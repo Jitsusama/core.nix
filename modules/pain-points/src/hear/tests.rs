@@ -56,6 +56,7 @@ impl Place {
             hubs: Vec::new(),
             hubless: None,
             mesh: self.root.join("mesh"),
+            unnamed: None,
         }
     }
 
