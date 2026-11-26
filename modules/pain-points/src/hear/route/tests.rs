@@ -339,6 +339,25 @@ fn a_finding_is_short_carries_links_and_asks_for_a_time() {
 }
 
 #[test]
+fn what_a_log_named_reaches_a_send_with_no_control_character() {
+    let cells = cells(SESSIONS);
+    let mut named = pain("s-gone\0", "e\n1", "why", 1);
+    named.tools = vec!["ba\0sh".into(), "edit\n2. push".into()];
+    named.failed = vec!["ed\u{1b}it".into()];
+    let said = finding(&[&named], &cells, 0);
+    assert!(
+        said.lines().count() == 2 && !said.contains(['\0', '\u{1b}']),
+        "a name from the log carried a control character into the send: {said:?}"
+    );
+    assert!(
+        said.contains("mycelium:session/s-gone #e 1")
+            && said.contains("ba sh, edit 2. push")
+            && said.contains("ed it failed"),
+        "each name was kept, said with spaces: {said:?}"
+    );
+}
+
+#[test]
 fn a_pain_from_elsewhere_says_where() {
     let cells = cells(SESSIONS);
     let ended = pain("s-ended", "e9", "why did it stop", 1);
