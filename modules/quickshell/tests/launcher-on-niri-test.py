@@ -5044,32 +5044,35 @@ def test_a_held_arrow_makes_one_drawer_once_it_rests(shell: Shell) -> None:
     A session's or a program's drawer was made on each key's own path, 56 to 122 ms a key in a
     VM (2026-11-09), so the highlight waited on it (Joel, 2026-11-08: "the highlight doesn't
     always perfectly match my keyboard interactions").
+    Windows are taught dear, since one made under the line rightly joins each key's frame, and
+    a quiet builder makes them quicker than a loaded one (#6737's council, 2026-11-26).
     """
-    windows = [shell.opened(f"Drawn {at}") for at in range(1, 5)]
-    try:
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_ready()
-        typed = shell.mark()
-        shell.type_in("drawn")
-        shell.reported("drawer follows ", lambda _: True, typed)
-        shell.held_still()
-        since = shell.mark()
-        # Three in one go, as a held arrow's repeat sends them, quicker than the drawer follows:
-        # sent while the shell is held stopped, so a loaded builder spacing wtype's keys apart
-        # can't make them three rests (two of RTOIMQ's runs, 2026-11-09).
-        with shell.frozen():
-            shell.as_account("wtype -k Down -k Down -k Down")
-        rested = shell.showing()["selected"]
-        shell.reported("drawer follows ", lambda _: True, since)
-        shell.held_still()
-        said, _ = shell.said_since(since)
-        followed = [report for report in said if report.startswith("drawer follows ")]
-        assert len(followed) == 1, f"the drawer was made for each key: {followed}"
-        assert shell.showing()["selected"] == rested, rested
-    finally:
-        shell.close_launcher()
-        for window in windows:
-            shell.close(window)
+    with taught(shell, {"home window": DEAR}):
+        windows = [shell.opened(f"Drawn {at}") for at in range(1, 5)]
+        try:
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_ready()
+            typed = shell.mark()
+            shell.type_in("drawn")
+            shell.reported("drawer follows ", lambda _: True, typed)
+            shell.held_still()
+            since = shell.mark()
+            # Three in one go, as a held arrow's repeat sends them, quicker than the drawer
+            # follows: sent while the shell is held stopped, so a loaded builder spacing wtype's
+            # keys apart can't make them three rests (two of RTOIMQ's runs, 2026-11-09).
+            with shell.frozen():
+                shell.as_account("wtype -k Down -k Down -k Down")
+            rested = shell.showing()["selected"]
+            shell.reported("drawer follows ", lambda _: True, since)
+            shell.held_still()
+            said, _ = shell.said_since(since)
+            followed = [report for report in said if report.startswith("drawer follows ")]
+            assert len(followed) == 1, f"the drawer was made for each key: {followed}"
+            assert shell.showing()["selected"] == rested, rested
+        finally:
+            shell.close_launcher()
+            for window in windows:
+                shell.close(window)
 
 
 def drawer_trace(said: list[str]) -> list[str]:
