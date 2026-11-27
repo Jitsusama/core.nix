@@ -72,6 +72,9 @@ QtObject {
             CarryBack.keyed({ key: "carry:served" }, "carry:7"), "carry:7");
         Expect.same("and one whose thing claims the launcher's own place stays under row:",
             CarryBack.keyed({ thing: "place:Harbour" }, "carry:7"), "row:place:Harbour");
+        Expect.same("as does one the agents daemon serves claiming a program",
+            CarryBack.keyed({ thing: "program:firefox" }, "carry:7", "daemons/agents.sock"),
+            "row:program:firefox");
 
         carrying();
     }
@@ -142,5 +145,16 @@ QtObject {
             [["becomes", "carry:7", side, "Harbour", "carry back"],
                 ["refused", "carry:7", "it named no carry to send"]]);
         Expect.same("nor ever ends carrying back as done", unasked.until.done(), false);
+
+        const served = recording();
+        CarryBack.carry({
+            row: { thing: "program:firefox", name: "Firefox" },
+            key: "carry:7",
+            ask,
+            daemon: "daemons/programs.sock"
+        }, words, served);
+        Expect.same("a carried row is keyed by the daemon that served it, as ReadyRows keyed it",
+            served.told.slice(0, 1),
+            [["becomes", "program:firefox", side, "Firefox", "carry back"]]);
     }
 }
