@@ -1613,6 +1613,18 @@ mod tests {
         let config = config();
         let picture = Picture::read(&history, &config, NOW).unwrap();
         let collected = collection(&picture, &[], &config);
+        // The pass keeps a tally for every period under every cut, by the
+        // id the command line asks for it by, as a read of its own sums.
+        for period in report::Period::ALL {
+            for by in report::Cut::ALL {
+                let id = format!("{}/{}", period.id(), by.id());
+                assert_eq!(
+                    collected.tallies.get(&id),
+                    Some(&report::tally(&picture, period, by)),
+                    "the pass kept no tally {id} as a read sums it"
+                );
+            }
+        }
         assert_eq!(
             collected.sessions,
             BTreeMap::from([

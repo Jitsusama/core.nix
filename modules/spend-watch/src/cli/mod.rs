@@ -124,8 +124,8 @@ pub fn act(context: &Context, help: &Help) -> Result<(), Failure> {
     }
     if wait
         && !matches!(
-            words.first(),
-            None | Some(&"report" | &"sessions" | &"session")
+            words.as_slice(),
+            [] | ["report", ..] | ["sessions" | "session"]
         )
     {
         return Err(Failure::new(Exit::Usage, "--wait is for reports alone")
@@ -356,6 +356,12 @@ fn report_command(
 ) -> Result<(), Failure> {
     let joined = match report_words(rest)? {
         Words::Cut(period, cut) => return cut_command(context, config, period, cut, wait),
+        Words::Focus(_) if wait => {
+            return Err(
+                Failure::new(Exit::Usage, "--wait is for a period cut one way alone")
+                    .try_this("spend-watch report today by budget --wait"),
+            );
+        }
         Words::Focus(joined) => joined,
     };
     let (history, picture) = picture(context, config)?;
@@ -452,11 +458,22 @@ fn cut_command(
                 None => whole(context),
             }
         }
-        Err(_) => {
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
             if let Some(reading) = reading {
                 let _ = reading.failed("cut off");
             }
             cut_off(context, config, &id, period, cut)
+        }
+        // The read ended without a word, as only a panic ends it, which
+        // is a fault of ours and not the history being slow.
+        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+            if let Some(reading) = reading {
+                let _ = reading.failed("stopped");
+            }
+            Err(Failure::new(
+                Exit::Bug,
+                "the read of the history stopped without an answer",
+            ))
         }
     }
 }
@@ -464,9 +481,14 @@ fn cut_command(
 /// The report of `period` cut by `cut` as the watch's last pass summed
 /// it, saying which pass, while the watch tells it (`told_tally`).
 fn told_report(config: &Config, period: Period, cut: Cut, now: f64) -> Option<Report> {
-    let tally = told_tally(config, &format!("{}/{}", period.id(), cut.id()), now)?;
-    let mut report = tally.report(period, cut, report::REPORTED);
     let zone = config.zone().ok()?;
+    let tally = told_tally(config, &format!("{}/{}", period.id(), cut.id()), now)?;
+    // A pass just before midnight, or a week's or a month's turn, summed
+    // other days than the period's now, however recent it is.
+    if (tally.from, tally.to) != period.days(&zone, now) {
+        return None;
+    }
+    let mut report = tally.report(period, cut, report::REPORTED);
     report.notes.push(format!(
         "As the watch's pass at {} summed it.",
         zone.clock(tally.at, now)
@@ -478,7 +500,10 @@ fn told_report(config: &Config, period: Period, cut: Cut, now: f64) -> Option<Re
 /// watch answers on its socket and that pass is within `WRITTEN_LASTS`.
 fn told_tally(config: &Config, id: &str, now: f64) -> Option<report::Tally> {
     use std::io::{BufRead, Write};
-    let mut stream = std::os::unix::net::UnixStream::connect(config.socket()).ok()?;
+    // With no runtime known, the socket would be a relative path: asked of
+    // whatever stands in the folder the command was run from.
+    let socket = config.runtime().ok()?.join("socket");
+    let mut stream = std::os::unix::net::UnixStream::connect(socket).ok()?;
     stream.set_read_timeout(Some(TOLD_WITHIN)).ok()?;
     stream.set_write_timeout(Some(TOLD_WITHIN)).ok()?;
     let ask = json!({"id": 1, "ask": "tally", "report": id});
@@ -505,7 +530,7 @@ fn cut_off(
 ) -> Result<(), Failure> {
     let asked = format!(
         "spend-watch report {} by {} --wait",
-        period.name(),
+        period.words()[0],
         cut.id()
     );
     let failure = Failure::new(
@@ -516,12 +541,7 @@ fn cut_off(
         ),
     )
     .try_this(asked);
-    // A JSON answer's stdout is the report's shape or nothing, so the
-    // watch's words are given only to the forms a person reads.
-    if context.format().is_json() {
-        return Err(failure.because("and what the watch last wrote is given as text alone"));
-    }
-    match last_written(config, id) {
+    match given_when_cut_off(&context.format(), config, id) {
         Some((words, at)) => {
             wrote(context.say(&words))?;
             let zone = config.zone().unwrap_or_else(|_| crate::time::Zone::utc());
@@ -530,8 +550,32 @@ fn cut_off(
                 zone.clock(at, crate::time::now())
             )))
         }
-        None => Err(failure.because("and the watch has written nothing to give instead")),
+        None if words_given(&context.format()) => {
+            Err(failure.because("and the watch has written nothing to give instead"))
+        }
+        None => {
+            Err(failure.because("and what the watch last wrote is given as text or markdown alone"))
+        }
     }
+}
+
+/// Whether a report cut off gives the watch's words in `format`: the
+/// watch writes them as markdown, which a JSON or CSV reader would take
+/// for its own shape.
+fn words_given(format: &Format) -> bool {
+    match format {
+        Format::Text => true,
+        Format::Own(form) => form != "csv",
+        Format::Json | Format::Jsonl => false,
+    }
+}
+
+/// The words a report cut off gives in `format`, and when the watch
+/// wrote them.
+fn given_when_cut_off(format: &Format, config: &Config, id: &str) -> Option<(String, f64)> {
+    words_given(format)
+        .then(|| last_written(config, id))
+        .flatten()
 }
 
 /// The words the watch last wrote for the report `id`, in

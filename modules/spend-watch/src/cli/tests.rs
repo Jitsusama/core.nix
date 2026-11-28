@@ -229,7 +229,11 @@ fn telling(dir: &Path, told: Value) -> std::thread::JoinHandle<String> {
 }
 
 fn tally_at(at: f64) -> Value {
-    let today = crate::time::Zone::utc().day(at);
+    tally_of(at, crate::time::Zone::utc().day(at))
+}
+
+/// A tally summed at `at` for the one day `day`.
+fn tally_of(at: f64, today: i64) -> Value {
     json!({"id": 1, "tally": {
         "at": at, "from": today, "to": today, "total": 3.0, "estimated": false,
         "source": "billed",
@@ -265,11 +269,19 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
         "the report didn't say whose sums it laid out: {:?}",
         report.notes
     );
-    // Through the command, a watch telling it answers at once.
+    // Through the command, a watch telling it answers at once, though the
+    // history is held so that a read of it would be cut off.
+    let holder = holding(&config.history());
     let _asked = telling(dir.path(), tally_at(now));
     let began = std::time::Instant::now();
     let ran = ran(dir.path(), &["report", "today", "by", "budget", "--json"]);
-    assert_eq!(ran.exit, Exit::Done, "{}", ran.stderr);
+    drop(holder);
+    assert_eq!(
+        ran.exit,
+        Exit::Done,
+        "the command read past the tally: {}",
+        ran.stderr
+    );
     assert!(
         began.elapsed() < Duration::from_secs(2),
         "{:?}",
@@ -303,22 +315,69 @@ fn a_cut_from_a_pass_long_gone_is_read_again() {
     assert_eq!(report.exit, Exit::Done, "{}", report.stderr);
 }
 
+// A pass a minute before midnight is recent a minute after it, but it
+// summed yesterday, so it isn't today's, nor is a week's or a month's at
+// their turn.
+#[test]
+fn a_tally_of_other_days_is_read_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = config_in(dir.path());
+    let now = crate::time::now();
+    let yesterday = crate::time::Zone::utc().day(now) - 1;
+    let asked = telling(dir.path(), tally_of(now - 120.0, yesterday));
+    let told = told_report(&config, Period::Today, Cut::Budget, now);
+    asked.join().expect("the watch");
+    assert!(told.is_none(), "yesterday's tally was laid out as today's");
+}
+
+/// A connection holding the history at `path` as a writer keeps it, so
+/// that nothing else can read it until the connection is dropped.
+fn holding(path: &Path) -> rusqlite::Connection {
+    drop(History::open(path).expect("a history is made"));
+    let holder = rusqlite::Connection::open(path).expect("the history opens");
+    holder
+        .execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; SELECT 1 FROM meta;")
+        .expect("the history is held");
+    holder
+}
+
+// --wait reads a period's cut whole; anywhere else it would be ignored
+// without a word, so it's refused.
+#[test]
+fn a_wait_with_nothing_to_wait_for_is_refused() {
+    let dir = tempfile::tempdir().expect("a folder");
+    for line in [
+        &["report", "waste", "--wait"][..],
+        &["--wait"],
+        &["sessions", "01a1271f", "--wait"],
+        &["budgets", "--wait"],
+    ] {
+        let refused = ran(dir.path(), line);
+        assert_eq!(refused.exit, Exit::Usage, "{line:?}: {}", refused.stderr);
+        assert!(
+            refused.stderr.contains("--wait"),
+            "{line:?}: {}",
+            refused.stderr
+        );
+    }
+}
+
 // A history held by another writer keeps even the look at its shape
 // waiting ten seconds, and the deadline counts that wait too, as a hold
 // on the Mac's own history showed on 28 November.
 #[test]
 fn a_cut_of_a_history_held_is_cut_off_in_time() {
     let dir = tempfile::tempdir().expect("a folder");
-    let path = config_in(dir.path()).history();
-    drop(History::open(&path).expect("a history is made"));
-    let holder = rusqlite::Connection::open(&path).expect("the history opens");
-    holder
-        .execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; SELECT 1 FROM meta;")
-        .expect("the history is held");
+    let holder = holding(&config_in(dir.path()).history());
     let began = std::time::Instant::now();
     let report = ran(dir.path(), &["report", "today", "by", "budget"]);
     let took = began.elapsed();
     assert_eq!(report.exit, Exit::TryAgain, "{}", report.stderr);
+    assert!(
+        report.stderr.contains("longer than 4 s"),
+        "cut off for another reason: {}",
+        report.stderr
+    );
     assert!(
         took < READ_WITHIN + Duration::from_secs(2),
         "a held history kept the report {took:?}"
@@ -352,15 +411,51 @@ fn a_cut_off_report_gives_what_the_watch_last_wrote() {
         .expect("the collection is written");
     let given = cut_short();
     assert_eq!(given.exit, Exit::TryAgain, "{}", given.stderr);
-    assert_eq!(
-        last_written(&config, "today/budget").map(|(words, _)| words),
-        Some("## Spend today by budget\n".to_owned())
-    );
     assert!(
         given.stderr.contains("last wrote") && given.stderr.contains("--wait"),
         "{}",
         given.stderr
     );
+    // Given to a person in text or markdown, never into a JSON or CSV
+    // reader's stdout, which would take the markdown for its own shape.
+    let words =
+        |format: Format| given_when_cut_off(&format, &config, "today/budget").map(|(w, _)| w);
+    let markdown = Some("## Spend today by budget\n".to_owned());
+    assert_eq!(words(Format::Text), markdown);
+    assert_eq!(words(Format::Own("markdown".into())), markdown);
+    assert_eq!(words(Format::Own("csv".into())), None);
+    assert_eq!(words(Format::Json), None);
+    assert_eq!(words(Format::Jsonl), None);
+}
+
+// The try-again a cut-off report gives is a line the command takes, for
+// every period, the last 30 days' included.
+#[test]
+fn a_cut_off_report_tries_again_with_words_it_takes() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = config_in(dir.path());
+    let help = help();
+    for period in Period::ALL {
+        let ending = terminal_kit::run(
+            &help,
+            "0",
+            &Environment::of([false; 3], &[]),
+            vec!["report".to_owned()],
+            |context| cut_off(context, &config, "x", period, Cut::Machine),
+        );
+        let tried = ending
+            .stderr
+            .lines()
+            .find_map(|line| line.trim().strip_prefix("try  spend-watch report "))
+            .and_then(|rest| rest.strip_suffix(" by machine --wait"))
+            .unwrap_or_else(|| panic!("no try-again for {}: {}", period.id(), ending.stderr));
+        assert_eq!(
+            Period::parse(tried),
+            Some(period),
+            "{tried:?} isn't {}",
+            period.id()
+        );
+    }
 }
 
 // Asking a daemon that isn't running is its being unavailable, so a
