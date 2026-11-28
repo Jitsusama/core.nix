@@ -985,7 +985,7 @@ mod tests {
             let sent = demand * (1.0 + loss);
             let (relay, passed) = (sent.min(was * 1.01), sent.min(was));
             self.second += 1;
-            let burst = if self.second % 2 == 0 {
+            let burst = if self.second.is_multiple_of(2) {
                 2.0 * over
             } else {
                 0.0
