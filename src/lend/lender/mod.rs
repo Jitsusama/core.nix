@@ -1027,13 +1027,16 @@ async fn carry(
     // may have stopped taking what it is sent, so a cut lend is in the
     // log however its borrower behaves.
     say(machine, &used, began.elapsed(), &outcome);
-    if let Some(Refusal {
-        status,
-        why,
-        elsewhere,
-    }) = told
-        && !(elsewhere && unsaid_elsewhere)
+    // A refusal left unsaid ends the answers by letting them go, which is
+    // all its borrower waits for, so nothing is left to be delivered.
+    if told
+        .as_ref()
+        .is_some_and(|refusal| refusal.elsewhere && unsaid_elsewhere)
     {
+        drop(in_flight);
+        return (outcome, used);
+    }
+    if let Some(Refusal { status, why, .. }) = told {
         // A borrower gone meanwhile has nothing to be told, and one that
         // stopped taking what it is sent holds the stop no longer than
         // its cut.
