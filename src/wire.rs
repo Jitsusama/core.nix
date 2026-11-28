@@ -116,10 +116,16 @@ pub enum Request {
     /// End the session held as `held` for good, on the machine holding
     /// it: here, or through the link reaching that machine. Only the
     /// person's own login ends one, or, on the machine where both run,
-    /// the session the node's record proves orchestrates it.
+    /// the session the node's record proves orchestrates it. Where its
+    /// starter has ended, the starter's orchestrator ends it, saying how
+    /// its tree stands.
     End {
         /// Its held id, as `holds` lists it.
         held: String,
+        /// What the ender says of the tree it worked in, which an end
+        /// passed from a starter that has ended needs.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tree: Option<crate::hold::end::Tree>,
     },
     /// End the session held here as `held` for good, as the node of the
     /// linked machine `from` asks for `cell`, whose start it is by that
@@ -134,6 +140,11 @@ pub enum Request {
         from: String,
         /// The cell whose start it is, as that node proved it asks.
         cell: String,
+        /// Where that cell has ended, the orchestrator that node proved
+        /// asks it in its place, the quest the work returns to and what
+        /// the orchestrator says of its tree; `cell` is then its starter.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        orphaned: Option<crate::hold::end::Orphaned>,
     },
     /// The latest messages to the groups `groups` hears, oldest first.
     Messages {

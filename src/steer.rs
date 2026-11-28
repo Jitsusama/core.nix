@@ -215,6 +215,28 @@ impl Steer {
     }
 }
 
+/// How many steers wait unread in `address`'s inbox in `inboxes`: each
+/// JSON file there, but one still being written under a dotted name or
+/// as `.tmp`. A missing or unreadable inbox holds none.
+#[must_use]
+pub fn unread(inboxes: &Path, address: &str) -> usize {
+    let Ok(entries) = fs::read_dir(inboxes.join(address)) else {
+        return 0;
+    };
+    entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.is_file()
+                && path.extension().is_some_and(|ext| ext == "json")
+                && path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| !name.starts_with('.'))
+        })
+        .count()
+}
+
 /// Why an answer isn't one, if it isn't: it names the want or the look it
 /// answers, never both, and gives a choice's value or, to a want only, the
 /// person's words, as the harness's `steerFrom` reads it.
@@ -579,6 +601,31 @@ mod tests {
                 .iter()
                 .all(|name| Path::new(name).extension().is_some_and(|it| it == "json")),
             "no temporary name is left: {names:?}"
+        );
+    }
+
+    #[test]
+    fn only_steers_delivered_and_not_yet_read_count_as_unread() {
+        let inboxes = tempfile::tempdir().expect("a temporary folder");
+        assert_eq!(unread(inboxes.path(), "AB12CD"), 0, "no inbox holds none");
+        let steer = Steer::new("AB12CD", &json!({"act": "pause"})).expect("a steer");
+        let read = steer.deliver(inboxes.path()).expect("delivered");
+        steer.deliver(inboxes.path()).expect("delivered");
+        let folder = inboxes.path().join("AB12CD");
+        fs::write(folder.join(".writing.json"), "{}").expect("written");
+        fs::write(folder.join("later.json.tmp"), "{}").expect("written");
+        fs::create_dir(folder.join("talks.json")).expect("made");
+        assert_eq!(unread(inboxes.path(), "AB12CD"), 2, "two steers wait");
+        fs::remove_file(folder.join(read)).expect("read and removed");
+        assert_eq!(
+            unread(inboxes.path(), "AB12CD"),
+            1,
+            "one is left once one is read"
+        );
+        assert_eq!(
+            unread(inboxes.path(), "EF34GH"),
+            0,
+            "another's inbox is its own"
         );
     }
 

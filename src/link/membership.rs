@@ -82,6 +82,13 @@ pub struct Hello {
     /// than this can't read who asks, and would end a link that asked.
     #[serde(default)]
     pub ends_starts: bool,
+    /// Whether it carries the end a starting cell's orchestrator asks of
+    /// that cell's start once the cell has ended, asking its node, which
+    /// ends it as a starter's end, but not while the session it holds is
+    /// at work or has steers unread; an end older than this can't read
+    /// who asks, and would end a link that asked.
+    #[serde(default)]
+    pub ends_orphans: bool,
     /// Whether its node judges a reopening relayed to it, taking pi's
     /// bare resume of a session only where that session ended there; an
     /// end older than this takes one as any start, so none is asked of it.
@@ -155,6 +162,7 @@ impl Membership for Realm {
             shows: true,
             ends: true,
             ends_starts: true,
+            ends_orphans: true,
             reopens: true,
             lends: true,
             parks: true,
