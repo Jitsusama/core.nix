@@ -911,7 +911,7 @@ pub fn file(
                 .extend(one.names.into_iter().map(|name| (name, now)));
         }
         let text = if held_to_a_fix(&key, m.class.name()) {
-            format!("{} {}", one.text, shown::closes_by(&key))
+            shown::asked_to_show(&one.text, &key)
         } else {
             one.text
         };

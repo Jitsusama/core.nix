@@ -73,6 +73,17 @@ pub(super) fn closes_by(key: &str) -> String {
     )
 }
 
+/// The question `text` asks of the line filed as `key`, held to a fix
+/// shown, told how it closes: its own sentence saying it closes by itself
+/// once back in gives way to `closes_by`, since it doesn't, and the two
+/// side by side told the owner both.
+pub(super) fn asked_to_show(text: &str, key: &str) -> String {
+    let asked = text
+        .rfind(" It closes by itself once")
+        .map_or(text, |at| &text[..at]);
+    format!("{asked} {}", closes_by(key))
+}
+
 /// Where the figure of a line held to a fix shown stands this hour.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Back {
