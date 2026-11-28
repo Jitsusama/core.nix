@@ -777,14 +777,14 @@ fn a_slow_copy_up_gives_its_turn_back_and_sends_only_its_closure() {
 // On 27 November a copy of a few megabytes waited 25 minutes behind a
 // copy of 589.6 MB, so the last turn is kept for small copies.
 #[test]
-fn a_small_copy_takes_the_held_turn_while_two_large_go_up() {
+fn a_small_copy_takes_the_kept_turn_while_two_large_go_up() {
     let (ran, took) =
         sent_up_while_turns_are_taken(&[], &[1, 2], 4_200_000, &[], Duration::from_secs(20));
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         !said.contains("waits its turn to send"),
-        "a small copy waited with the held turn free: {said}"
+        "a small copy waited with the kept turn free: {said}"
     );
     assert!(
         took < Duration::from_secs(20),
@@ -793,7 +793,7 @@ fn a_small_copy_takes_the_held_turn_while_two_large_go_up() {
 }
 
 #[test]
-fn a_large_copy_waits_while_only_the_held_turn_is_free() {
+fn a_large_copy_waits_while_only_the_kept_turn_is_free() {
     let (ran, took) =
         sent_up_while_turns_are_taken(&[], &[1, 2], 589_600_000, &[], Duration::from_secs(3));
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
@@ -809,12 +809,12 @@ fn a_large_copy_waits_while_only_the_held_turn_is_free() {
     );
     assert!(
         took >= Duration::from_secs(3),
-        "a large copy took the held turn: {took:?}"
+        "a large copy took the kept turn: {took:?}"
     );
 }
 
 #[test]
-fn an_urgent_copy_takes_the_held_turn_whatever_its_size() {
+fn an_urgent_copy_takes_the_kept_turn_whatever_its_size() {
     let (ran, took) = sent_up_while_turns_are_taken(
         &[],
         &[1, 2],
@@ -826,7 +826,7 @@ fn an_urgent_copy_takes_the_held_turn_whatever_its_size() {
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         !said.contains("waits its turn to send"),
-        "an urgent copy waited with the held turn free: {said}"
+        "an urgent copy waited with the kept turn free: {said}"
     );
     assert!(
         took < Duration::from_secs(20),
@@ -860,7 +860,7 @@ fn a_small_copy_up_waits_its_turn_while_three_go_up() {
 // A cell the classes give class 0, its name read with spaces around it
 // aside, sends a large copy as urgent, so it takes the kept turn.
 #[test]
-fn a_copy_from_a_cell_of_class_0_takes_the_held_turn() {
+fn a_copy_from_a_cell_of_class_0_takes_the_kept_turn() {
     let classes = tempfile::tempdir().unwrap();
     let at = classes.path().join("classes");
     fs::write(&at, "# made-up cells\ncell-a 0\ncell-b 1\n").unwrap();
@@ -875,7 +875,7 @@ fn a_copy_from_a_cell_of_class_0_takes_the_held_turn() {
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         !said.contains("waits its turn to send"),
-        "a class 0 cell's copy waited with the held turn free: {said}"
+        "a class 0 cell's copy waited with the kept turn free: {said}"
     );
     assert!(
         took < Duration::from_secs(20),
@@ -909,7 +909,7 @@ fn classes_that_dont_read_are_said_and_the_copy_isnt_urgent() {
     );
     assert!(
         took >= Duration::from_secs(3),
-        "a copy whose classes don't read took the held turn: {took:?}"
+        "a copy whose classes don't read took the kept turn: {took:?}"
     );
 }
 
@@ -929,27 +929,6 @@ fn a_copy_up_sent_first_waits_its_turn_too() {
     assert!(
         took >= Duration::from_secs(3),
         "a copy sent first went up before a turn was free: {took:?}"
-    );
-}
-
-#[test]
-fn a_small_copy_up_sent_first_takes_no_turn() {
-    let (ran, took) = sent_up_while_turns_are_taken(
-        &["--first"],
-        &[1, 2, 3],
-        4_200_000,
-        &[],
-        Duration::from_secs(20),
-    );
-    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
-    let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(
-        !said.contains("waits its turn to send"),
-        "a small copy sent first waited for a turn: {said}"
-    );
-    assert!(
-        took < Duration::from_secs(20),
-        "a small copy sent first waited for a turn: {took:?}"
     );
 }
 

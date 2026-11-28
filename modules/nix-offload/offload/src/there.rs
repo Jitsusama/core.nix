@@ -1746,28 +1746,57 @@ const UPLOADS: u32 = 3;
 /// 589.6 MB, every turn taken by large ones.
 const SMALL_UNDER: u64 = 100_000_000;
 
-/// How many of the [`UPLOADS`] turns a copy up of `bytes` may take:
-/// every one when it's small or `urgent`, and all but the last otherwise,
-/// so a small or urgent copy always has one that no large copy holds. A
-/// size unknown, or one that couldn't be read, counts as large.
-fn turns_open_to(bytes: Option<u64>, urgent: bool) -> u32 {
-    let small = bytes.is_some_and(|bytes| bytes > 0 && bytes < SMALL_UNDER);
-    if small || urgent {
-        UPLOADS
-    } else {
-        UPLOADS - 1
+/// The marks `NIX_OFFLOAD_URGENT` may be set to that say a run isn't
+/// urgent, any case, as a person turning it off would write them.
+const NOT_URGENT: [&str; 4] = ["0", "false", "no", "off"];
+
+/// Which of the [`UPLOADS`] turns a copy up may take, and in what order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Open {
+    /// A copy of [`SMALL_UNDER`] bytes or more, or of a size unknown: all
+    /// but the last turn, so a small or urgent copy always has one that
+    /// no large copy holds.
+    Large,
+    /// A large copy marked urgent: every turn, the kept last one only once
+    /// the others are taken, so it never holds the turn kept for small
+    /// copies while another stands free.
+    Urgent,
+    /// A copy under [`SMALL_UNDER`] bytes: every turn, the kept last one
+    /// first, so it leaves the others free for large copies.
+    Small,
+}
+
+impl Open {
+    /// How many of the [`UPLOADS`] turns are open to the copy.
+    fn turns(self) -> u32 {
+        match self {
+            Self::Large => UPLOADS - 1,
+            Self::Urgent | Self::Small => UPLOADS,
+        }
     }
 }
 
-/// The turns a copy up with `open` of the [`UPLOADS`] turns open to it
-/// ([`turns_open_to`]) looks at, in the order it tries them. One open to
-/// the kept last turn tries that first, so a small or urgent copy leaves
-/// the others free for large copies, which can take only those.
-fn turn_numbers(open: u32) -> Vec<u32> {
-    if open < UPLOADS {
-        (1..=open).collect()
+/// Which turns a copy up of `bytes` may take: a small one is known by
+/// its size alone, so whether the run is `urgent` is asked only of a
+/// large one. A size unknown, or one that couldn't be read, counts as
+/// large.
+fn open_to(bytes: Option<u64>, urgent: &dyn Fn() -> bool) -> Open {
+    if bytes.is_some_and(|bytes| bytes > 0 && bytes < SMALL_UNDER) {
+        Open::Small
+    } else if urgent() {
+        Open::Urgent
     } else {
-        std::iter::once(UPLOADS).chain(1..UPLOADS).collect()
+        Open::Large
+    }
+}
+
+/// The turns a copy up that `open` says of looks at, in the order it
+/// tries them.
+fn turn_numbers(open: Open) -> Vec<u32> {
+    match open {
+        Open::Large => (1..UPLOADS).collect(),
+        Open::Urgent => (1..=UPLOADS).collect(),
+        Open::Small => std::iter::once(UPLOADS).chain(1..UPLOADS).collect(),
     }
 }
 
@@ -1780,13 +1809,17 @@ fn every_turn() -> Vec<u32> {
 /// Whether this run's copies up are urgent ([`urgent_of`]): marked so by
 /// `NIX_OFFLOAD_URGENT`, or sent by the cell `NIX_OFFLOAD_CELL` names at
 /// class 0 in the classes file `NIX_OFFLOAD_CLASSES` names. The classes
-/// are read only when the mark doesn't settle it, so a file that can't
-/// be read is said of only when it matters.
+/// are read only when the mark doesn't settle it and a cell is named, so
+/// a file that can't be read is said of only when it matters.
 fn urgent() -> bool {
     static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let mark = std::env::var("NIX_OFFLOAD_URGENT").ok();
     if urgent_of(mark.as_deref(), None, None) {
         return true;
+    }
+    let cell = std::env::var("NIX_OFFLOAD_CELL").ok();
+    if cell.as_deref().is_none_or(|cell| cell.trim().is_empty()) {
+        return false;
     }
     let classes = std::env::var_os("NIX_OFFLOAD_CLASSES").and_then(|at| {
         let (classes, warning) = classes_at(Path::new(&at), &WARNED);
@@ -1795,11 +1828,7 @@ fn urgent() -> bool {
         }
         classes
     });
-    urgent_of(
-        None,
-        std::env::var("NIX_OFFLOAD_CELL").ok().as_deref(),
-        classes.as_deref(),
-    )
+    urgent_of(None, cell.as_deref(), classes.as_deref())
 }
 
 /// The classes in the file at `at`, and what to say of it when it can't
@@ -1827,12 +1856,16 @@ fn classes_at(
 }
 
 /// Whether a copy is urgent: marked so by `mark`, any word that isn't
-/// blank, or sent by the cell `cell`, spaces around it aside, whose first
+/// blank or one of [`NOT_URGENT`], or sent by the cell `cell`, spaces around it aside, whose first
 /// line in `classes` gives it class 0, the most urgent. Classes are lines
 /// of a cell and its class, `#` starting a comment; a cell unlisted is of
 /// no urgent class.
 fn urgent_of(mark: Option<&str>, cell: Option<&str>, classes: Option<&str>) -> bool {
-    if mark.is_some_and(|mark| !mark.trim().is_empty()) {
+    let marked = |mark: &str| {
+        let mark = mark.trim();
+        !mark.is_empty() && !NOT_URGENT.iter().any(|not| mark.eq_ignore_ascii_case(not))
+    };
+    if mark.is_some_and(marked) {
         return true;
     }
     let (Some(cell), Some(classes)) = (cell.map(str::trim), classes) else {
@@ -1925,7 +1958,7 @@ fn seconds_in(set: &str) -> Option<u64> {
 }
 
 /// A turn at sending up from this machine, for the copy `about` names,
-/// of `bytes`, among those open to it ([`turns_open_to`]). When none can
+/// of `bytes`, among those open to it ([`open_to`]). When none can
 /// be had, the copy goes on without one.
 ///
 /// A copy of the net's ([`the_nets`]) first holds the net's own turn
@@ -1943,7 +1976,7 @@ fn uplink_turn(rank: Rank, about: &str, bytes: Option<u64>) -> Option<Turn> {
     } else {
         None
     };
-    let open = turns_open_to(bytes, urgent());
+    let open = open_to(bytes, &urgent);
     let held = turn_in(&folder, about, open, TURN_SAID_EVERY, &mut say)?;
     Some(Turn {
         _held: held,
@@ -2071,8 +2104,8 @@ fn turn_folder_at(folder: &Path, uid: u32) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-/// One of the `open` of the [`UPLOADS`] turns in `folder` open to the
-/// copy `about` names, the first free in the order [`turn_numbers`] gives,
+/// One of the [`UPLOADS`] turns in `folder` that `open` says the copy
+/// `about` names may take, the first free in the order [`turn_numbers`] gives,
 /// waited for while all are taken, `say`ing so then and again `every`
 /// ([`TURN_SAID_EVERY`]) with how long it has waited, counting and naming
 /// only the turns open to it. Each is looked at in turn 10 times a
@@ -2088,16 +2121,19 @@ fn turn_folder_at(folder: &Path, uid: u32) -> Result<PathBuf, String> {
 fn turn_in(
     folder: &Path,
     about: &str,
-    open: u32,
+    open: Open,
     every: std::time::Duration,
     say: &mut dyn FnMut(String),
 ) -> Option<fs::File> {
     let numbers = turn_numbers(open);
     let (mut turns, unopened) = turn_files(folder, "uplink", &numbers);
-    let kept = if open < UPLOADS {
-        ", the last kept for copies under 100 MB or marked urgent"
+    let kept = if open.turns() < UPLOADS {
+        format!(
+            ", the last kept for copies under {} MB or marked urgent",
+            SMALL_UNDER / 1_000_000
+        )
     } else {
-        ""
+        String::new()
     };
     let mut unusable = unopened;
     let began = std::time::Instant::now();
@@ -2408,6 +2444,9 @@ fn sent_held(
     }
     let own: u64 = sending.iter().filter_map(|path| holds.get(*path)).sum();
     let size = held::sent_up(planned, fixed, &closure, &fetched).max(own);
+    // What they reference goes up too, so a closure that didn't read
+    // leaves the copy's size unknown, and it counts as large for a turn.
+    let measured = (!closure.is_empty()).then_some(size);
     let (outputs, them) = match sending.len() {
         1 => ("1 output".to_owned(), "it"),
         count => (format!("{count} outputs"), "them"),
@@ -2420,7 +2459,7 @@ fn sent_held(
     // ssh's control socket goes in TMPDIR, as when what's built comes back.
     let within = send_within(size);
     let about = format!("of {} of held outputs to {}", sized(size), lent.host);
-    let _turn = uplink_turn(rank, &about, Some(size));
+    let _turn = uplink_turn(rank, &about, measured);
     let mut copying = upload(nix, COPY_ALIVE);
     let ended = dies_with_run(&mut copying)
         .args(["copy", "--to", &lent.store, "--substitute-on-destination"])
@@ -7387,7 +7426,7 @@ mod tests {
         let at = folder.path().to_owned();
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
-            let had = turn_in(&at, "to b", UPLOADS, TURN_SAID_EVERY, &mut |line| {
+            let had = turn_in(&at, "to b", Open::Small, TURN_SAID_EVERY, &mut |line| {
                 said.push(line);
             });
             (had.is_some(), said)
@@ -7414,9 +7453,15 @@ mod tests {
                 .expect("a link");
         }
         let mut said = Vec::new();
-        let had = turn_in(none.path(), "to b", UPLOADS, TURN_SAID_EVERY, &mut |line| {
-            said.push(line);
-        });
+        let had = turn_in(
+            none.path(),
+            "to b",
+            Open::Small,
+            TURN_SAID_EVERY,
+            &mut |line| {
+                said.push(line);
+            },
+        );
         assert!(
             had.is_none() && said.len() == 1 && said[0].contains("takes no turn at sending"),
             "a waiter with no usable turn didn't say it takes none: {said:?}"
@@ -7502,7 +7547,7 @@ mod tests {
         let every = Duration::from_millis(200);
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
-            let had = turn_in(&at, "to b", UPLOADS, every, &mut |line| {
+            let had = turn_in(&at, "to b", Open::Small, every, &mut |line| {
                 said.push((std::time::Instant::now(), line));
                 if said.len() == 3 {
                     let _ = thrice.send(());
@@ -7620,21 +7665,43 @@ mod tests {
     #[test]
     fn only_a_small_or_urgent_copy_may_take_the_last_turn() {
         for (bytes, urgent, open) in [
-            (Some(4_200_000), false, UPLOADS),
-            (Some(SMALL_UNDER - 1), false, UPLOADS),
-            (Some(SMALL_UNDER), false, UPLOADS - 1),
-            (Some(589_600_000), false, UPLOADS - 1),
-            (Some(0), false, UPLOADS - 1),
-            (None, false, UPLOADS - 1),
-            (Some(589_600_000), true, UPLOADS),
-            (None, true, UPLOADS),
+            (Some(4_200_000), false, Open::Small),
+            (Some(4_200_000), true, Open::Small),
+            (Some(SMALL_UNDER - 1), false, Open::Small),
+            (Some(SMALL_UNDER), false, Open::Large),
+            (Some(589_600_000), false, Open::Large),
+            (Some(0), false, Open::Large),
+            (None, false, Open::Large),
+            (Some(589_600_000), true, Open::Urgent),
+            (None, true, Open::Urgent),
         ] {
             assert_eq!(
-                turns_open_to(bytes, urgent),
+                open_to(bytes, &|| urgent),
                 open,
                 "a copy of {bytes:?} bytes, urgent {urgent}, had the wrong turns open"
             );
         }
+        assert_eq!(
+            [Open::Large, Open::Urgent, Open::Small].map(Open::turns),
+            [UPLOADS - 1, UPLOADS, UPLOADS],
+            "a copy had the wrong count of turns open"
+        );
+    }
+
+    // Whether the run is urgent is asked only of a copy its size doesn't
+    // settle, so a small one never reads the classes or warns of them.
+    #[test]
+    fn a_small_copy_never_asks_whether_the_run_is_urgent() {
+        let asked = std::cell::Cell::new(false);
+        let urgent = || {
+            asked.set(true);
+            true
+        };
+        assert_eq!(open_to(Some(4_200_000), &urgent), Open::Small);
+        assert!(
+            !asked.get(),
+            "a small copy asked whether the run was urgent"
+        );
     }
 
     // A copy is urgent when it's marked so, or when its cell's first line
@@ -7646,10 +7713,12 @@ mod tests {
             urgent_of(Some("yes"), None, None),
             "a copy marked urgent wasn't"
         );
-        assert!(
-            !urgent_of(Some(" "), None, Some(classes)),
-            "an empty mark made a copy urgent"
-        );
+        for mark in [" ", "0", "false", "No", " off "] {
+            assert!(
+                !urgent_of(Some(mark), None, Some(classes)),
+                "the mark {mark:?} made a copy urgent"
+            );
+        }
         for cell in ["cell-a", " cell-a\n"] {
             assert!(
                 urgent_of(None, Some(cell), Some(classes)),
@@ -7699,14 +7768,15 @@ mod tests {
         );
     }
 
-    // A small or urgent copy tries the kept last turn first, so the turns
-    // large copies may take stay free for them; a large copy tries only
-    // those, from the first.
+    // A small copy tries the kept last turn first, so the turns large
+    // copies may take stay free for them; a large copy tries only those,
+    // from the first, and an urgent one takes the kept turn only last, so
+    // it never holds it while another stands free.
     #[test]
     fn a_small_copy_takes_the_kept_turn_before_the_others() {
         assert_eq!(
-            (turn_numbers(UPLOADS), turn_numbers(UPLOADS - 1)),
-            (vec![3, 1, 2], vec![1, 2]),
+            [Open::Small, Open::Large, Open::Urgent].map(turn_numbers),
+            [vec![3, 1, 2], vec![1, 2], vec![1, 2, 3]],
             "the turns weren't tried in the order kept for each copy"
         );
         let folder = tempfile::tempdir().expect("a folder");
@@ -7715,7 +7785,13 @@ mod tests {
                 .expect("a turn's file");
             matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
         };
-        let small = turn_in(folder.path(), "to b", UPLOADS, TURN_SAID_EVERY, &mut |_| {});
+        let small = turn_in(
+            folder.path(),
+            "to b",
+            Open::Small,
+            TURN_SAID_EVERY,
+            &mut |_| {},
+        );
         assert!(
             small.is_some() && taken(UPLOADS) && (1..UPLOADS).all(|turn| !taken(turn)),
             "a small copy, every turn free, didn't take the kept one"
@@ -7723,7 +7799,7 @@ mod tests {
         let large = turn_in(
             folder.path(),
             "to b",
-            UPLOADS - 1,
+            Open::Large,
             TURN_SAID_EVERY,
             &mut |_| {},
         );
@@ -7731,7 +7807,13 @@ mod tests {
             large.is_some() && taken(1) && (2..UPLOADS).all(|turn| !taken(turn)),
             "a large copy didn't take the first turn open to it"
         );
-        let second = turn_in(folder.path(), "to b", UPLOADS, TURN_SAID_EVERY, &mut |_| {});
+        let second = turn_in(
+            folder.path(),
+            "to b",
+            Open::Small,
+            TURN_SAID_EVERY,
+            &mut |_| {},
+        );
         assert!(
             second.is_some() && taken(2),
             "a small copy, the kept turn held, didn't take the next free"
@@ -7750,7 +7832,7 @@ mod tests {
         let at = folder.path().to_owned();
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
-            let had = turn_in(&at, "to b", UPLOADS - 1, TURN_SAID_EVERY, &mut |line| {
+            let had = turn_in(&at, "to b", Open::Large, TURN_SAID_EVERY, &mut |line| {
                 said.push(line);
             });
             (had.is_some(), said)
@@ -7824,7 +7906,7 @@ mod tests {
         let mut held = all_held(folder.path(), "uplink");
         let at = folder.path().to_owned();
         let waiting = std::thread::spawn(move || {
-            turn_in(&at, "to b", UPLOADS, TURN_SAID_EVERY, &mut |_| {}).is_some()
+            turn_in(&at, "to b", Open::Small, TURN_SAID_EVERY, &mut |_| {}).is_some()
         });
         // Long enough for the waiter to find every turn taken and wait.
         std::thread::sleep(Duration::from_millis(300));
