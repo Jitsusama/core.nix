@@ -638,16 +638,34 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
     let mission = root.path().join("state/mission");
     let good = cited(&[(NOW - 300, "16V6F4", "aa11bb22", "12:00")]);
     let bad = "{\"ts\": \"not a time\"}";
-    for (text, line) in [
-        (format!("{bad}\n{good}\n"), 1),
-        (format!("{good}\n\n{bad}\n"), 3),
+    let zoneless = good.replace('Z', "");
+    let ownerless = good.replace("\"owner\"", "\"who\"");
+    for (text, line, why) in [
+        (
+            format!("{bad}\n{good}\n"),
+            1,
+            "its ts not a time with its zone",
+        ),
+        (
+            format!("{good}\n\n{bad}\n"),
+            3,
+            "its ts not a time with its zone",
+        ),
+        (
+            format!("{zoneless}\n{good}\n"),
+            1,
+            "its ts not a time with its zone",
+        ),
+        (format!("{ownerless}\n{good}\n"), 1, "its owner not text"),
+        (format!("{{\n{good}\n"), 1, "not JSON"),
     ] {
         write_mission(root.path(), "cited.jsonl", &text);
         let m =
             read_at(root.path()).unwrap_or_else(|why| panic!("a bad citation read unread: {why}"));
         assert!(
             m.says.ends_with(&format!(
-                "(1 line of cited.jsonl can't be read, backing nothing; the first, line {line})"
+                "(1 line of cited.jsonl can't be read, backing nothing; the first, line {line}, \
+                 {why})"
             )),
             "a citation that can't be read went unsaid, or not by its line: {}",
             m.says

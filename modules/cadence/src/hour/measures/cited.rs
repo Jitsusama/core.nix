@@ -388,12 +388,12 @@ pub fn uncited(
     }
     behind.extend(noted_uncited(note, senders, writer)?);
     let mut measure = judged(behind, writer);
-    if let Some(first) = unreadable.first() {
+    if let Some((first, why)) = unreadable.first() {
         let count = unreadable.len();
         let lines = if count == 1 { "line" } else { "lines" };
         measure.says = format!(
             "{SAYS} ({count} {lines} of cited.jsonl can't be read, backing nothing; the first, \
-             line {first})"
+             line {first}, {why})"
         );
     }
     Ok(measure)
@@ -413,29 +413,37 @@ fn judged(behind: Vec<String>, writer: &str) -> Measure {
 }
 
 /// The citations in `cited`, each a line with its time, owner, message
-/// and words, and the number of each line that can't be read. One that
-/// can't is left out, backing nothing, rather than leaving every hour
-/// after it unjudged: the file only grows, so one bad line would
-/// otherwise take the measure off the card for good.
-fn cites(cited: &str) -> (Vec<Cite>, Vec<usize>) {
-    let read = |line: &Value| {
-        Some(Cite {
-            at: seconds(&line["ts"])?,
-            owner: line["owner"].as_str()?.to_owned(),
-            msgid: line["msgid"].as_str()?.to_owned(),
-            item: line["item"].as_str()?.to_lowercase(),
+/// and words, and the number of each line that can't be read, with what
+/// it lacks. One that can't is left out, backing nothing, rather than
+/// leaving every hour after it unjudged: the file only grows, so one bad
+/// line would otherwise take the measure off the card for good. What it
+/// lacks is said, since a line any JSON reader reads may still give its
+/// time with no zone or a field as no text.
+fn cites(cited: &str) -> (Vec<Cite>, Vec<(usize, &'static str)>) {
+    let text = |line: &Value, key: &'static str| {
+        line[key].as_str().map(str::to_owned).ok_or(match key {
+            "owner" => "its owner not text",
+            "msgid" => "its msgid not text",
+            _ => "its item not text",
+        })
+    };
+    let read = |line: &Value| -> Result<Cite, &'static str> {
+        Ok(Cite {
+            at: seconds(&line["ts"]).ok_or("its ts not a time with its zone")?,
+            owner: text(line, "owner")?,
+            msgid: text(line, "msgid")?,
+            item: text(line, "item")?.to_lowercase(),
         })
     };
     let (mut all, mut unreadable) = (Vec::new(), Vec::new());
     let numbered = cited.lines().zip(1..);
     for (line, number) in numbered.filter(|(line, _)| !line.trim().is_empty()) {
         match serde_json::from_str::<Value>(line)
-            .ok()
-            .as_ref()
-            .and_then(read)
+            .map_err(|_| "not JSON")
+            .and_then(|line| read(&line))
         {
-            Some(cite) => all.push(cite),
-            None => unreadable.push(number),
+            Ok(cite) => all.push(cite),
+            Err(why) => unreadable.push((number, why)),
         }
     }
     (all, unreadable)
