@@ -3095,15 +3095,10 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_quest_whose_own_copy_cant_move_aside_is_refused_and_the_rest_cross() {
-        use std::os::unix::fs::PermissionsExt;
-
-        // Sorted after QUEST, so its scratch is taken up after QUEST's
-        // fails, as a fault that stopped the rest would show.
-        let other = "QEST-20261026-IZH11J";
+    /// Skiff sharing QUEST with its notes and `other` with its bench, each
+    /// scratch folder named.
+    fn skiff_sharing_two(other: &str) -> Machine {
         let skiff = Machine::new("skiff");
-        let kestrel = Machine::new("kestrel");
         skiff.write("README.md", "# Shared\n");
         let notes = skiff.places.scratch.join(QUEST).join("notes");
         fs::create_dir_all(&notes).expect("made");
@@ -3124,6 +3119,18 @@ mod tests {
             .places
             .name_scratch(other, "bench")
             .expect("bench named");
+        skiff
+    }
+
+    #[test]
+    fn a_quest_whose_own_copy_cant_move_aside_is_refused_and_the_rest_cross() {
+        use std::os::unix::fs::PermissionsExt;
+
+        // Sorted after QUEST, so its scratch is taken up after QUEST's
+        // fails, as a fault that stopped the rest would show.
+        let other = "QEST-20261026-IZH11J";
+        let skiff = skiff_sharing_two(other);
+        let kestrel = Machine::new("kestrel");
         // Kestrel's own notes can't leave a scratch it may not write, as
         // one on another filesystem can't.
         let scratch = kestrel.places.scratch.join(QUEST);
