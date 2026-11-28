@@ -24,6 +24,8 @@ use serde_json::Value;
 use super::{Class, DAY, Measure, count, seconds, short};
 use crate::mesh::{Mesh, Sent};
 
+pub mod answered;
+
 /// The key the count of lines citing no owner takes.
 pub const KEY: &str = "lines-uncited";
 
@@ -114,14 +116,16 @@ struct Cite {
 /// `state_home` saying who sent each message cited and what it said.
 /// Whatever can't be read leaves it unjudged, saying why, rather than
 /// reading no lines as none uncited; a line of `cited.jsonl` that can't
-/// be read backs nothing instead, and the card says so.
+/// be read backs nothing instead, and the card says so. The questions
+/// among those lines another cell had already answered follow it, read
+/// from the same lines.
 #[must_use]
-pub fn read(state_home: &Path, now: i64, today: &str, orchestrator: Option<&str>) -> Measure {
+pub fn read(state_home: &Path, now: i64, today: &str, orchestrator: Option<&str>) -> Vec<Measure> {
     let writer = orchestrator.unwrap_or(WRITER);
     agent_folder()
         .ok_or_else(|| "no home here to find pi's logs under".to_owned())
         .and_then(|agent| gathered(state_home, &agent.join("sessions"), now, today, writer))
-        .unwrap_or_else(|why| unread(&why))
+        .unwrap_or_else(|why| vec![unread(&why), answered::unread(&why)])
 }
 
 /// The measure unjudged, saying `why` it can't be read.
@@ -143,7 +147,7 @@ fn gathered(
     now: i64,
     today: &str,
     writer: &str,
-) -> Result<Measure, String> {
+) -> Result<Vec<Measure>, String> {
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
@@ -172,12 +176,17 @@ fn gathered(
         said.extend(read);
     }
     said.sort_by_key(|s| s.at);
+    let heard = answered::heard(&mesh, &said, now - SAID_SINCE - answered::ANSWERED_WITHIN);
+    let questions = answered::answered(&said, &heard, writer);
     let mission = state_home.join("mission");
     let cited = absent_as_none(&mission.join("cited.jsonl"))?;
     let note = absent_as_none(&mission.join(format!("morning-{today}.md")))?;
     let ids = cited_ids(&cited, &note)?;
     let senders = mesh.senders((now - CITES_LAST) * 1000, &ids)?;
-    uncited(&said, &note, &cited, &senders, writer)
+    Ok(vec![
+        uncited(&said, &note, &cited, &senders, writer)?,
+        questions,
+    ])
 }
 
 /// The file at `path`, or nothing where none is written yet, which cites

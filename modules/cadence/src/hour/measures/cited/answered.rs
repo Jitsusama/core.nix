@@ -1,0 +1,157 @@
+//! Questions to Joel another cell had already answered. On 27 November
+//! at 23:51 he said "... meaningless qusitions you should be able to
+//! answer. we have a mycelium, use it to figure that out", a minute after
+//! 9R6RA6 had said on the mesh, to two other cells, what the
+//! orchestrator's question to him about joel4 and fresh4 asked. So each
+//! line to him ending in a question counts here when, in the hours before
+//! it, a cell other than the writer sent a message, not itself a
+//! question, naming what the line names: two of its names, or its one.
+//!
+//! A name is a word holding a letter and a digit, as `joel4`, `S5O7Z5` or
+//! a commit, or a number after `#`, as `#7485`; a count with its unit
+//! after it, as `24h` or `48GB`, names nothing. A question naming nothing
+//! can't be matched, and so never counts.
+
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+
+use super::super::{Class, Measure, count, seconds};
+use super::{KEEPER, Said, shown};
+use crate::mesh::{Mesh, Message};
+
+/// The key the count of questions already answered takes.
+pub const KEY: &str = "questions-answered";
+
+/// How long before a question a cell's message may have been sent and
+/// still answer it.
+pub const ANSWERED_WITHIN: i64 = 6 * 3600;
+
+/// What the measure counts, as the card says it.
+const SAYS: &str = "questions to Joel in the last day that another cell had already answered on \
+                    the mesh";
+
+/// How many of a question's names an answer must name, or all of them
+/// when it has fewer.
+const SHARED: usize = 2;
+
+/// The shortest word holding a letter and a digit that names something.
+const SHORTEST: usize = 4;
+
+/// Each line in `said` ending in a question that one of `heard` answered,
+/// by the rule above, with `writer` answering for the count.
+#[must_use]
+pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
+    let mut behind = Vec::new();
+    for message in said {
+        for line in message.text.lines().filter(|line| asks(line)) {
+            let named = names(line);
+            if named.is_empty() {
+                continue;
+            }
+            let needed = named.len().min(SHARED);
+            let since = message.at - ANSWERED_WITHIN;
+            let answer = heard.iter().find(|m| {
+                !m.from.eq_ignore_ascii_case(writer)
+                    && m.intent != "question"
+                    && sent_at(m).is_some_and(|at| (since..=message.at).contains(&at))
+                    && names(&m.text).intersection(&named).count() >= needed
+            });
+            if let Some(m) = answer {
+                let id = m.id.rsplit('-').next().unwrap_or(&m.id);
+                behind.push(format!(
+                    "{}, answered by {} in {id} · {writer}",
+                    shown(line),
+                    m.from
+                ));
+            }
+        }
+    }
+    Measure {
+        key: KEY.to_owned(),
+        class: Class::Cells,
+        says: SAYS.to_owned(),
+        now: count(behind.len()),
+        target: Some(0.0),
+        owner: writer.to_owned(),
+        behind,
+    }
+}
+
+/// The measure unjudged, saying `why` it can't be read.
+#[must_use]
+pub fn unread(why: &str) -> Measure {
+    Measure {
+        says: format!("{SAYS} (unread: {why})"),
+        target: None,
+        owner: KEEPER.to_owned(),
+        ..answered(&[], &[], KEEPER)
+    }
+}
+
+/// The messages on `mesh` sent at `from` or later, in seconds, that could
+/// answer a question in `said`: only those naming a name one of its
+/// questions names, so a day of the mesh isn't held at once, and none
+/// when it asks nothing that names anything.
+#[must_use]
+pub fn heard(mesh: &Mesh, said: &[Said], from: i64) -> Vec<Message> {
+    let named: BTreeSet<String> = said
+        .iter()
+        .flat_map(|message| message.text.lines())
+        .filter(|line| asks(line))
+        .flat_map(names)
+        .collect();
+    if named.is_empty() {
+        return Vec::new();
+    }
+    mesh.sent_since_kept(from * 1000, |m| {
+        m.intent != "question" && names(&m.text).iter().any(|name| named.contains(name))
+    })
+}
+
+/// Whether `line` ends in a question.
+fn asks(line: &str) -> bool {
+    super::plain(line)
+        .trim_end_matches(['"', ')', '*', '_'])
+        .ends_with('?')
+}
+
+/// When `m` was sent, in seconds.
+fn sent_at(m: &Message) -> Option<i64> {
+    seconds(&Value::from(m.at.as_str()))
+}
+
+/// The names `text` holds, lower case, by the rule above.
+fn names(text: &str) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let words = text.split(|c: char| !(c.is_alphanumeric() || matches!(c, '#' | '_' | '-')));
+    for word in words.map(str::to_lowercase) {
+        for (at, part) in word.split('#').enumerate() {
+            let digits: String = part.chars().take_while(char::is_ascii_digit).collect();
+            if at > 0 && !digits.is_empty() {
+                found.insert(format!("#{digits}"));
+                continue;
+            }
+            let part = part.trim_matches(['-', '_']);
+            if part.len() >= SHORTEST && names_one(part) {
+                found.insert(part.to_owned());
+            }
+        }
+    }
+    found
+}
+
+/// Whether `word` holds a letter and a digit and isn't a count with its
+/// unit after it.
+fn names_one(word: &str) -> bool {
+    let letter = word.chars().any(|c| c.is_ascii_alphabetic());
+    let digit = word.chars().any(|c| c.is_ascii_digit());
+    let unit = word
+        .trim_start_matches(|c: char| c.is_ascii_digit())
+        .chars()
+        .all(|c| c.is_ascii_alphabetic());
+    letter && digit && !unit
+}
+
+#[cfg(test)]
+mod tests;

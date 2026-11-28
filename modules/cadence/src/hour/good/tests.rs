@@ -12,6 +12,21 @@ fn at_risk(which: Tracking) -> Measure {
     measures::at_risk::at_risk("", NOW, which, &none, &no_branch)
 }
 
+/// World cells here judged while a World node is `live`, and unjudged
+/// while none is.
+fn world_here(live: bool) -> Measure {
+    let state = if live { "ready" } else { "gone" };
+    let machines = serde_json::json!({"Ok": {"Machines": [
+        {"name": "world", "state": state, "declared": {"costs_money": true}},
+    ]}});
+    let sessions = serde_json::json!({"Ok": {"Sessions": []}});
+    measures::world_here(
+        &[("work".to_owned(), sessions.to_string())],
+        &[machines.to_string()],
+        "here",
+    )
+}
+
 /// A measure the hour would show under `key`, held to `target`.
 fn held(key: &str, target: Option<f64>) -> Measure {
     Measure {
@@ -53,8 +68,11 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::unbilled::unbilled(None, None, NOW, "OWNER"),
         measures::unresolved::unresolved(None, None, NOW, "OWNER"),
         measures::carried(&[], &[], "here"),
+        world_here(true),
+        world_here(false),
         measures::mapped(None, "", "OWNER"),
         measures::cited::unread(""),
+        measures::cited::answered::answered(&[], &[], "OWNER"),
         measures::holds::holds(&[], "", NOW),
         at_risk(Tracking::His),
         at_risk(Tracking::Derived),

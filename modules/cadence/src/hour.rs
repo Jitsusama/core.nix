@@ -298,7 +298,7 @@ fn gather(
     ];
     all.extend(net::read_both(folder, state_home, &core, &quarantine, now));
     all.extend(measures::said_none(misses, now));
-    all.push(measures::cited::read(
+    all.extend(measures::cited::read(
         state_home,
         now,
         &today(now),

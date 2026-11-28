@@ -474,6 +474,7 @@ fn read_at(root: &Path) -> Result<Measure, String> {
         "2026-11-25",
         "WCJQSG",
     )
+    .map(|mut both| both.swap_remove(0))
 }
 
 fn read_machine(root: &Path) -> Measure {
@@ -705,12 +706,17 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
         "no session here goes by WCJQSG",
         "a writer with no session wasn't said unread"
     );
-    let measure = super::read(&root.path().join("state"), NOW, "2026-11-25", None);
-    assert_eq!(measure.target, None, "an unread hour was judged");
-    assert_eq!(measure.owner, KEEPER, "another answers for an unread hour");
-    assert!(
-        measure.says.starts_with(SAYS) && measure.says.contains("(unread: "),
-        "an unread hour didn't say why: {}",
-        measure.says
-    );
+    let both = super::read(&root.path().join("state"), NOW, "2026-11-25", None);
+    let keys: Vec<&str> = both.iter().map(|m| m.key.as_str()).collect();
+    assert_eq!(keys, [super::KEY, super::answered::KEY]);
+    for measure in &both {
+        assert_eq!(measure.target, None, "an unread hour was judged");
+        assert_eq!(measure.owner, KEEPER, "another answers for an unread hour");
+        assert!(
+            measure.says.contains("(unread: "),
+            "an unread hour didn't say why: {}",
+            measure.says
+        );
+    }
+    assert!(both[0].says.starts_with(SAYS));
 }
