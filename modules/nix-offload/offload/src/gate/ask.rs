@@ -308,7 +308,7 @@ pub fn ask(arguments: &[String]) -> Result<(), Failure> {
             "Check the quest's scratch folder.",
         ));
     }
-    started(&asked.quest, &on, &commit)?;
+    started(&asked.quest, &on, &commit, &gate)?;
     eprintln!(
         "nix-offload: asked {on} to gate {commit}; waiting for its result in {}",
         gate.display()
@@ -392,9 +392,35 @@ fn gated_here() -> Result<(String, Repo), Failure> {
     Ok((commit, repo))
 }
 
-/// The quest shared to `on` and `answer` started there for `commit`, or
-/// why not, already said.
-fn started(quest: &str, on: &str, commit: &str) -> Result<(), Failure> {
+/// What mycelium is asked to start `answer` on `on` with, for `quest`'s
+/// gate of `commit`, in the gate's folder `gate`. A start names its folder,
+/// found at the same place under the answering machine's home, since one
+/// naming none starts in that home, which the node's fence refuses as a
+/// folder to write (13 gates on 28 November ended 126 that way). The
+/// gate's own folder is the one `answer` works in, and the share carries
+/// it there before the start; a path that isn't UTF-8 is named as near as
+/// it can be, so it is found nowhere there and the start falls back to
+/// the home as it did before.
+fn answering(quest: &str, on: &str, commit: &str, gate: &Path) -> Vec<String> {
+    [
+        "start",
+        "--need",
+        &format!("machine={on}"),
+        "--folder",
+        &gate.to_string_lossy(),
+        "--",
+        "nix-offload",
+        "answer",
+        quest,
+        commit,
+    ]
+    .map(str::to_owned)
+    .into()
+}
+
+/// The quest shared to `on` and `answer` started there for `commit`, in
+/// the gate's folder `gate`, or why not, already said.
+fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failure> {
     // Shared to the machine and waited for, where both ends' mycelium
     // can; otherwise shared, and `answer` finds the gate once it crosses.
     // Any no to the narrow share falls back to the plain one, as before:
@@ -405,17 +431,8 @@ fn started(quest: &str, on: &str, commit: &str) -> Result<(), Failure> {
         mycelium(&["share", quest])
             .map_err(|said| failed_by(said, "ask couldn't share the quest", sharing))?;
     }
-    let machine = format!("machine={on}");
-    let answering = [
-        "start",
-        "--need",
-        &machine,
-        "--",
-        "nix-offload",
-        "answer",
-        quest,
-        commit,
-    ];
+    let answering = answering(quest, on, commit, gate);
+    let answering: Vec<&str> = answering.iter().map(String::as_str).collect();
     mycelium(&answering).map_err(|said| {
         failed_by(
             said,
@@ -575,6 +592,33 @@ mod tests {
     fn an_ask_ends_with_the_gates_own_codes() {
         assert_eq!(REFUSES.code(), REFUSED);
         assert_eq!(NOT_YET.code(), NOT_NOW);
+    }
+
+    // The start names the gate's folder, so the answering machine starts
+    // it there rather than in its home, which the node's fence refuses.
+    #[test]
+    fn the_answer_starts_in_the_gates_folder() {
+        let gate = Path::new(
+            "/home/t/.cache/pi/agentic-harness.pi/quest-workspace/QEST-20261115-ABC123\
+             /handover/gates/abc123",
+        );
+        assert_eq!(
+            answering("QEST-20261115-ABC123", "kestrel", "abc123", gate),
+            [
+                "start",
+                "--need",
+                "machine=kestrel",
+                "--folder",
+                "/home/t/.cache/pi/agentic-harness.pi/quest-workspace/QEST-20261115-ABC123\
+                 /handover/gates/abc123",
+                "--",
+                "nix-offload",
+                "answer",
+                "QEST-20261115-ABC123",
+                "abc123",
+            ],
+            "the start should name the gate's folder before the command"
+        );
     }
 
     #[test]
