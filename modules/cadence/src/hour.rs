@@ -276,7 +276,9 @@ fn hear_fixes(
         .into_iter()
         .filter(|reply| reply.re.as_ref().is_some_and(|re| asked.contains(re)))
         .collect();
-    owing::shown::hear(ledger, &questions, &replies);
+    for warning in owing::shown::hear(ledger, &questions, &replies, now) {
+        eprintln!("{warning}");
+    }
     let said = owing::shown::changes(ledger);
     if !said.is_empty() {
         let switches =

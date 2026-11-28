@@ -245,8 +245,19 @@ fn to_whom(question: &Message) -> impl Iterator<Item = String> + '_ {
 /// reply where the question held one line, else the item numbered as the
 /// question numbered the line. A word counts only from the line's owner,
 /// whoever it was put to, or whoever its question went to; anyone else's
-/// is left out, and said.
-pub fn hear(ledger: &mut [Entry], questions: &[Message], replies: &[Message]) {
+/// is left out, and said in the warnings returned for the hour run at
+/// `now`, in seconds, only where the reply came within its last hour, since
+/// each hour hears again the days of replies before. A word is taken as
+/// said no later than `now`, so a sender's clock running ahead can't keep
+/// it standing past the words after it.
+#[must_use]
+pub fn hear(
+    ledger: &mut [Entry],
+    questions: &[Message],
+    replies: &[Message],
+    now: i64,
+) -> Vec<String> {
+    let mut warnings = Vec::new();
     let by_id: BTreeMap<&str, &Message> = questions.iter().map(|q| (q.id.as_str(), q)).collect();
     let mut replies: Vec<&Message> = replies.iter().collect();
     replies.sort_by_key(|reply| stamped_at(&reply.id));
@@ -254,7 +265,8 @@ pub fn hear(ledger: &mut [Entry], questions: &[Message], replies: &[Message]) {
         let Some(question) = reply.re.as_deref().and_then(|re| by_id.get(re)) else {
             continue;
         };
-        let at = stamped_at(&reply.id).unwrap_or_default() / 1000;
+        let stamped = stamped_at(&reply.id).unwrap_or_default() / 1000;
+        let at = stamped.min(now);
         for entry in ledger.iter_mut().filter(|e| {
             e.open
                 && super::is_asked(e)
@@ -270,12 +282,17 @@ pub fn hear(ledger: &mut [Entry], questions: &[Message], replies: &[Message]) {
                 || entry.put_to.contains(&reply.from)
                 || to_whom(question).any(|to| to == reply.from);
             if !may {
-                eprintln!(
-                    "cadence: {} answered {} of {}, whose owner it isn't, so its word is left out",
-                    reply.from.replace(char::is_control, "?"),
-                    reply.id,
-                    entry.key
-                );
+                // Each is a stranger's text, so none of it reaches the
+                // terminal as a control character.
+                if stamped >= now - 3600 {
+                    warnings.push(format!(
+                        "cadence: {} answered {} of {}, whose owner it isn't, so its word is \
+                         left out",
+                        reply.from.replace(char::is_control, "?"),
+                        reply.id.replace(char::is_control, "?"),
+                        entry.key.replace(char::is_control, "?")
+                    ));
+                }
                 continue;
             }
             if entry.shown.word.as_ref().is_none_or(|word| word.at < at) {
@@ -283,6 +300,7 @@ pub fn hear(ledger: &mut [Entry], questions: &[Message], replies: &[Message]) {
             }
         }
     }
+    warnings
 }
 
 /// What of `reply`, sent by `from`, answers the line filed as `key` in

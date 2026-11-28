@@ -165,7 +165,7 @@ fn a_reply_naming_a_change_closes_its_line_once_the_change_runs_here() {
         Some(&questions[0].id),
         "OWNER: Fixed: core #7196, which stops it.",
     );
-    hear(&mut ledger, &questions, &[reply]);
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
     let said = "Fixed: core #7196, which stops it.".to_owned();
     let filed = start_of("2026-11-14");
     assert_eq!(
@@ -215,7 +215,7 @@ fn a_word_from_anyone_but_the_lines_owner_or_its_askee_is_left_out() {
         Some(&questions[0].id),
         "None: it fixed itself.",
     );
-    hear(&mut ledger, &questions, &[reply]);
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
     assert_eq!(
         ledger[0].shown.word, None,
         "another session's reply named the fix of a line not theirs"
@@ -252,7 +252,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
         numbered("parked-days")
     );
     let reply = message(NOW + 600, "OWNER", "CADENCE", Some(&questions[0].id), &text);
-    hear(&mut ledger, &questions, &[reply]);
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
     let word = |key: &str| {
         ledger
             .iter()
@@ -284,7 +284,7 @@ fn a_line_needing_no_fix_closes_once_back_counted_apart() {
         Some(&questions[0].id),
         "none: a holiday, nothing to fix.",
     );
-    hear(&mut ledger, &questions, &[reply]);
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
     file(&mut ledger, &[red("slips")], "2026-11-14", NOW + 3600);
     assert!(
         ledger[0].open,
@@ -367,7 +367,12 @@ fn a_reopened_line_takes_no_word_from_its_closed_runs_reply() {
         Some(&questions[0].id),
         "None: a holiday, nothing to fix.",
     );
-    hear(&mut ledger, &questions, std::slice::from_ref(&reply));
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&reply),
+        NOW + 3600,
+    );
     file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
     assert!(
         !ledger[0].open,
@@ -379,7 +384,7 @@ fn a_reopened_line_takes_no_word_from_its_closed_runs_reply() {
         (1, true, 1),
         "a fall after closing didn't reopen its own line"
     );
-    hear(&mut ledger, &questions, &[reply]);
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
     assert_eq!(
         ledger[0].shown.word, None,
         "a reopened line took the reply to its closed run's question as its word"
@@ -533,5 +538,72 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         how("hour:unnamed"),
         Some((true, None)),
         "a line carried no more with its fix unnamed closed"
+    );
+}
+
+/// A stranger's answer is said in the hour it came, its id rid of control
+/// characters, since a stranger wrote it and it reaches the terminal; each
+/// hour after hears it again, and says nothing of it.
+#[test]
+fn a_stranger_s_answer_is_said_once_rid_of_control_characters() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let mut reply = message(
+        NOW + 600,
+        "STRANGER",
+        "CADENCE",
+        Some(&questions[0].id),
+        "None: it fixed itself.",
+    );
+    reply.id.push_str("\u{1b}[2J");
+    let replies = std::slice::from_ref(&reply);
+    let said = hear(&mut ledger, &questions, replies, NOW + 3600);
+    assert!(
+        said.len() == 1 && !said[0].contains(char::is_control),
+        "a stranger's answer wasn't said once, rid of control characters: {said:?}"
+    );
+    let said = hear(&mut ledger, &questions, replies, NOW + 2 * 3600);
+    assert!(
+        said.is_empty(),
+        "a stranger's answer from an hour before was said again: {said:?}"
+    );
+}
+
+/// A word stamped ahead of the hour, as by a sender's clock running fast,
+/// is taken as said then, so the owner's word after it still stands.
+#[test]
+fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let ahead = message(
+        NOW + 10 * DAY,
+        "OWNER",
+        "CADENCE",
+        Some(&questions[0].id),
+        "None: a holiday.",
+    );
+    let _ = hear(&mut ledger, &questions, &[ahead], NOW + 3600);
+    let after = message(
+        NOW + 7200,
+        "OWNER",
+        "CADENCE",
+        Some(&questions[0].id),
+        "Fixed: core #7196.",
+    );
+    let _ = hear(&mut ledger, &questions, &[after], NOW + 7200);
+    assert_eq!(
+        ledger[0]
+            .shown
+            .word
+            .as_ref()
+            .map(|w| (w.said.clone(), w.at)),
+        Some((
+            Said::Change {
+                text: "Fixed: core #7196.".to_owned(),
+                live: Live::No
+            },
+            NOW + 7200
+        )),
+        "a word stamped ahead of the hour outstood the owner's word after it"
     );
 }
