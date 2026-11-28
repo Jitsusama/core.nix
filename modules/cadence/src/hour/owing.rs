@@ -802,7 +802,7 @@ pub fn file(
                 e.open = false;
             }
             _ if held_to_a_fix(&e.key, &e.axis) && !gone(&e.key, measures) => {
-                let back = back(e);
+                let back = shown::standing(&e.key, measures);
                 shown::close(e, back, date, now);
             }
             _ => e.open = !back(e),

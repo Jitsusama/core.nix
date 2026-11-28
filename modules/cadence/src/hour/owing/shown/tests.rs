@@ -283,6 +283,31 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
     );
 }
 
+/// An hour whose measure went unread, or that carried none, says nothing
+/// of a fall, so a line back in keeps the day it came back and stays open;
+/// only a fall read as one forgets it.
+#[test]
+fn a_line_back_in_keeps_its_day_back_through_an_hour_that_cant_read_it() {
+    let mut ledger = Vec::new();
+    file(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    let unread = measure("slips", Class::Slip, 0.0, None);
+    for (measures, what) in [(vec![unread], "unread"), (Vec::new(), "carried by none")] {
+        file(&mut ledger, &measures, "2026-11-15", NOW + DAY);
+        assert_eq!(
+            (ledger[0].open, ledger[0].back.as_deref()),
+            (true, Some("2026-11-14")),
+            "an hour whose measure was {what} read as a fall, forgetting the day it came back"
+        );
+    }
+    file(&mut ledger, &[red("slips")], "2026-11-15", NOW + DAY + 3600);
+    assert_eq!(
+        (ledger[0].open, ledger[0].back.as_deref()),
+        (true, None),
+        "a fall read as one didn't forget the day the line came back"
+    );
+}
+
 /// A line reopened by a fall is a new run, so the reply that closed its
 /// last run names no fix of this one.
 #[test]

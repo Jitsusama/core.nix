@@ -10,7 +10,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Class, DAY, Entry, FINDINGS, QUEUE, UNTESTED, causes, rounds, routed, told_late};
+use super::{
+    Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, told_late,
+};
 use crate::findings::shown::{Ended, How, Live, Said, Word};
 use crate::mesh::{Message, stamped_at};
 
@@ -70,17 +72,49 @@ pub(super) fn closes_by(key: &str) -> String {
     )
 }
 
+/// Where the figure of a line held to a fix shown stands this hour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Back {
+    /// Its measure was read and is within its target.
+    In,
+    /// Its measure was read and is past its target again.
+    Fallen,
+    /// Its measure went unread, or no measure this hour carries it, which
+    /// says nothing of whether it fell.
+    Unread,
+}
+
+/// Where the figure of the line filed as `key` stands among `measures`:
+/// back in as `back_in` says, fallen only where its measure was read and
+/// is past its target, and unread otherwise, so an hour that couldn't
+/// look is never taken for a fall.
+pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
+    if super::back_in(key, measures) {
+        return Back::In;
+    }
+    let key = key.strip_prefix("hour:").unwrap_or(key);
+    let fallen = measures
+        .iter()
+        .any(|m| m.key == key && m.target.is_some() && m.past().is_some());
+    if fallen { Back::Fallen } else { Back::Unread }
+}
+
 /// Closes `entry`, open and held to a fix shown, at the hour run on `date`
 /// at `now`, in seconds, once `back` says its figure is back in and its fix
 /// is shown: named with `--done`, or a change its owner's reply named
 /// running here. One whose owner said it needs no fix closes too, and one
 /// back `UNEXPLAINED_DAYS` with no word, each counted apart. Until then it
 /// is marked back, so it goes late to nobody, and as it is open it is
-/// asked nothing more; a fall again forgets when it came back.
-pub(super) fn close(entry: &mut Entry, back: bool, date: &str, now: i64) {
-    if !back {
-        entry.back = None;
-        return;
+/// asked nothing more; a fall again forgets when it came back, while an
+/// hour that couldn't read its figure leaves it as it was.
+pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
+    match back {
+        Back::In => {}
+        Back::Fallen => {
+            entry.back = None;
+            return;
+        }
+        Back::Unread => return,
     }
     let since = entry.back.get_or_insert_with(|| date.to_owned());
     let unexplained = days_between(since, date).is_some_and(|days| days >= UNEXPLAINED_DAYS);
