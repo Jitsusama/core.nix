@@ -15,22 +15,26 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/made-up" "$work/kept-only" "$work/none"
 # Makers' addresses, one for each of 0, 4, 8 and c as the second digit,
-# the second after an id's colon and the third and fifth before one, the
-# fifth's beyond it running on into a word that isn't hex, so an octet
-# alone is bounded by a word, not a hex digit. They're written with dashes and
-# given their colons here, since the check reads this file too and would
-# refuse them as written.
+# the second after an id's colon and the third, fifth and seventh before
+# one. Past the fifth's colon two hex digits run on into a letter that
+# isn't hex, and past the seventh's into a digit, so an octet after an
+# address is alone only where neither follows. The sixth follows a run of
+# three digits, so an octet before one is alone only where no digit comes
+# first. They're written with dashes and given their colons here, since
+# the check reads this file too and would refuse them as written.
 printf '%s\n' '00-00-00-00-00-01' 'mac:04-00-00-00-00-01' 'device:48-00-00-00-00-01:map' \
-  '0C-00-00-00-00-01' 'device:8c-00-00-00-00-01:cage' | tr - : >"$work/made-up/copied.txt"
+  '0C-00-00-00-00-01' 'device:8c-00-00-00-00-01:cage' '900-04-00-00-00-00-02' \
+  '0C-00-00-00-00-02:120' | tr - : >"$work/made-up/copied.txt"
 # Made-up ones of each kind, runs of seven and eight octets, one ending in
-# a template, one at the tail of a word and one running on into a word
-# (each the colon form of a maker's), seven octets ended by a hex word, and
-# a kept one in upper case.
+# a template, one at the tail of a word or a number and one running on
+# into a word or a number (each the colon form of a maker's), seven octets
+# ended by a hex word, and a kept one in upper case.
 echo '02:00:00:00:a0:00 52:54:00:12:34:56 ff:ff:ff:ff:ff:ff 01:00:5e:00:00:fb' \
   '00:00:5E:00:53:01 00:00:00:00:00:00 00:00:00:00:00:00:01:01 ac:00:1b:66:aa:bb:cc' \
   'mac:00:00:5e:00:53:4{n} 00:1B:66:AA:BB:CC' \
   >"$work/made-up/made-up.txt"
-printf '%s\n' 'id00-00-00-00-00-01' '00-00-00-00-00-01g' 'device:8c-00-00-00-00-01:fe' |
+printf '%s\n' 'id00-00-00-00-00-01' '900-00-00-00-00-01' '00-00-00-00-00-01g' \
+  '00-00-00-00-00-019' 'device:8c-00-00-00-00-01:fe' |
   tr - : >>"$work/made-up/made-up.txt"
 echo '00:1b:66:aa:bb:cc' >"$work/kept"
 echo 'A kept one: 00:1B:66:AA:BB:CC.' >"$work/kept-only/kept.txt"
