@@ -76,6 +76,13 @@
     previewed as it is; a file in the Nix store goes by its own name past its hash, kept whole
     where the store's own listing holds it
   '';
+  a-filter-passes-a-file-by-its-kind = ''
+    a program's filter in the launcher's chooser of files passes a file by a glob, in any letters
+    but folded as a program's glob always was, whole, a dot a dot, ? one letter, brackets a choice
+    and a lone ] itself, or by its kind: its whole name's, else its longest ending's, the heaviest
+    of shared-mime-info's globs for it, or a broader one it's said to be, kinds said in a loop
+    ending; a file whose kind is said goes by that; no filter passes every file
+  '';
   a-firmware-update-frees-pcr-0-only-for-fwupds-entry = ''
     the shutdown step takes PCR 0 out of the TPM's policy only when BootNext names fwupd's
     firmware updater, and leaves the policy alone for any other BootNext or none
@@ -960,12 +967,14 @@
     skill's page checks and its homes check passing at a phone's width and a desk's in both looks, a
     repository's weight and due upkeep said in its row and drawer, its ages told again each minute
     in place with the focused tree kept, today's growth yesterday's once the day turns, no row
-    moving as the cursor steps, a reload not shifting as the feeds arrive, a second's burst of
-    records drawing the list a few times, a first visit within its budget of files, bytes and
-    elements, both visits reaching only the sites' server and the second answered unchanged, the
-    map at the page's foot drawing a thread for each cell joining two repositories, walked by its
-    keys, opening one as the list does, and handing the keys to the list once its last tie goes,
-    and nothing logged
+    moving as the cursor steps, a reload not shifting as the feeds arrive, the headline and lede
+    it opens with holding two lines, those of its live ones and of those it writes for counts up
+    to 999 repositories and for one thing worth a look of each kind but a gone folder, at 390,
+    1440 and 1920 wide, a second's burst of records drawing the list a few times, a first visit
+    within its budget of files, bytes and elements, both visits reaching only the sites' server
+    and the second answered unchanged, the map at the page's foot drawing a thread for each cell
+    joining two repositories, walked by its keys, opening one as the list does, and handing the
+    keys to the list once its last tie goes, and nothing logged
   '';
   collector-keeps-what-it-is-sent = ''
     the collector reads a span it was sent back at its moment and in its trace, and keeps what a
@@ -1944,7 +1953,7 @@
   iris-tiles-memory-objects-as-anv-does = ''
     the patched source of the XPS 14's Mesa has iris prefer 4K tiles for every memory object, in a
     branch no earlier one can shadow, and anv still prefers them for an image it exports with no
-    modifier
+    modifier, while Mesa's own iris fails at that shadowing and edited copies fail as they should
   '';
   jobs-broker-passes-clippy = ''
     clippy finds nothing in the jobs broker or its tests
@@ -2018,7 +2027,7 @@
   kernel-source-files-are-taken-as-built = ''
     a few files of a kernel's source are taken from a folder or its tarball, one missing that a
     patch creates let be, one missing that none creates refused, and one the source has that a
-    patch would create refused, naming that patch
+    patch would create refused, naming that patch, unless a patch before it deletes the file
   '';
   kernel-trouble-is-named = ''
     `device-check` names a kernel that oopsed, locked up, saw a hardware fault or held a task stuck,
@@ -2131,15 +2140,15 @@
     item or a session's want, and History says how each went, newest first
   '';
   launcher-completes-in-zsh = ''
-    launcher completes in zsh, typed in a real line editor against a stand-in shell: its command,
-    each row as its step is typed, the rows inside the steps typed so far, its flags anywhere, and
-    nothing after a step that names nothing
+    launcher completes in zsh, typed in a real line editor against a stand-in desktop: its
+    command, each row as its step is typed, the rows inside the steps typed so far, its flags
+    anywhere, and nothing after a step that names nothing
   '';
   launcher-fits-what-it-shows-to-the-terminal = ''
-    `launcher` lays what the shell shows out to the terminal's width, a count and then a side giving
-    way by whole items and a name cut only at a word, inks it only where the terminal takes colour,
-    in its sixteen unless it says it takes 24-bit, sets every row's drawer after the rows when
-    asked, and says a miss and the nearest names in the launcher's words
+    `launcher` lays what the desktop shows out to the terminal's width, a count and then a side
+    giving way by whole items and a name cut only at a word, inks it only where the terminal takes
+    colour, in its sixteen unless it says it takes 24-bit, sets every row's drawer after the rows
+    when asked, and says a miss and the nearest names in the launcher's words
   '';
   launcher-passes-clippy = ''
     clippy finds nothing in launcher, the launcher in a terminal, or its tests
@@ -4707,9 +4716,11 @@
     kept and live once it's back, stale once the server goes with them kept, a murmur's words
     drawn as words and never as markup, j, k, g, G and ? answering, a tap on a key its head shows
     doing what typing it does, the web-design skill's page checks passing at a phone's width and a
-    desk's in both looks, a first visit within its budget of files, bytes and elements, both visits
-    reaching only the sites' server and the second answered unchanged, a tab whose renderer dies
-    before its first reading opened once more and said, and nothing logged
+    desk's in both looks, every headline it writes taking the lines the one it opens on takes and
+    every lede fitting whole in the four lines its box opens on, at 390 and 1440 wide, a first
+    visit within its budget of files, bytes and elements, both visits reaching only the sites'
+    server and the second answered unchanged, a tab whose renderer dies before its first reading
+    opened once more and said, and nothing logged
   '';
   start-new-work-asks-only-a-sprout = ''
     Start New Work asks the realm's node only a sprout of the trimmed words or link, after --,
@@ -6541,8 +6552,9 @@
   tuple-completes-in-zsh = ''
     Tab in zsh offers tuple's commands and subcommands, through Tuple's own completion and the real
     tuple, among them every command core runs against it and the flags its followers pass, in a
-    folder of its own whose daemon alone it stops; its editors' script refuses to run with a
-    runtime or data folder outside that folder
+    folder of its own whose daemon alone it stops; its editors' script refuses before any tuple runs
+    a home, runtime or data folder but that folder's own, a person's home holding its own runtime
+    and data folders among them
   '';
   tuple-ends-its-flags = ''
     The real tuple takes a name that starts with a dash after "--" as a name, never a flag, for each
@@ -6580,11 +6592,13 @@
     Started line from health is refused, each refusal proven first on a table of settings
   '';
   tuple-shares-through-the-portal = ''
-    Tuple reads the portal setting where the switch writes it, and the script refuses an empty data
-    folder to find; first, the folder of its own that the checks running the real tuple share
-    sends tuple's stop only to its own home, runtime and data folders, the runtime folder made
-    first, ends before any tuple runs when it can't be made, keeps a script's status, and is
-    removed as a script ends but for a stop cut off, which keeps it and says how to stop it
+    Tuple reads the portal setting where the switch writes it, and the script refuses before any
+    tuple runs a data folder to find that's empty, isn't a whole path or ends in a slash; first,
+    the folder of its own that the checks running the real tuple share is made under the TMPDIR
+    given, sends tuple's stop only to its own home and every folder XDG names, the runtime folder
+    made first, ends before any tuple runs when it can't be made, keeps a script's status, even
+    with no stderr, and is removed as a script ends but for a stop cut off, which keeps it and says
+    how to stop it
   '';
   tuple-takes-no-real-time-priority = ''
     Tuple's daemon may take no real-time priority, and goes first by a nice below 0 and a CPU weight
