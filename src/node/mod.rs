@@ -32309,10 +32309,16 @@ esac
             Some("FENCED=fence"),
             "a room whose pi fences itself starts the agent fence in its launcher"
         );
+        // pi fences itself only by the name the login finds it by, where
+        // every start is strict.
+        let bare = Start {
+            command: vec!["pi".to_owned()],
+            ..fenced.clone()
+        };
         assert_eq!(
-            fenced_as(&link, &given, false, fenced.clone()).await,
+            fenced_as(&link, &given, false, bare).await,
             Some("PI_SANDBOX=strict"),
-            "and one no key proved strict, fenced by pi itself"
+            "and a bare pi no key proved strict, fenced by pi itself"
         );
         // A session that ran strict here and ended here, as a relayed
         // reopening must have, resumed over a proven link declaring the
@@ -32327,12 +32333,16 @@ esac
         let ran = ("s-harbour".to_owned(), crate::declared::Kind::Strict);
         link.fences.raise(&BTreeMap::from([ran]));
         let resumed = Start {
-            command: ["pi", "--session", "s-harbour"].map(str::to_owned).to_vec(),
+            command: [PERSONS_PI, "--session", "s-harbour"]
+                .map(str::to_owned)
+                .to_vec(),
             ..fenced.clone()
         };
+        // pi fences itself only named bare, so one by its path is fenced
+        // strict by its launcher.
         assert_eq!(
             fenced_as(&link, &given, true, resumed).await,
-            Some("PI_SANDBOX=strict"),
+            Some("FENCED=strict"),
             "a resume of a session that ran strict here, strict"
         );
         // A session pi fenced as the node's own account can open its
@@ -32343,7 +32353,7 @@ esac
         link.client_started = Some(500);
         assert_eq!(
             fenced_as(&link, &given, true, fenced).await,
-            Some("PI_SANDBOX=strict"),
+            Some("FENCED=strict"),
             "a fenced process saying its relay was proven, strict"
         );
     }
@@ -32363,7 +32373,7 @@ esac
             ..fenced.clone()
         };
         assert_eq!(
-            fenced_as(&link, &given, true, running(&["pi", "tidy the docs"])).await,
+            fenced_as(&link, &given, true, running(&[PERSONS_PI, "tidy the docs"])).await,
             Some("FENCED=fence"),
             "pi opening a new session, in the agent fence declared"
         );
@@ -32377,7 +32387,13 @@ esac
         let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
         link.fences.raise(&BTreeMap::from([ran]));
         assert_eq!(
-            fenced_as(&link, &given, true, running(&["pi", "--session", "s-tern"])).await,
+            fenced_as(
+                &link,
+                &given,
+                true,
+                running(&[PERSONS_PI, "--session", "s-tern"])
+            )
+            .await,
             Some("FENCED=fence"),
             "a reopening of a session seen in the agent fence, in it"
         );
@@ -32390,12 +32406,53 @@ esac
                 "a pi an agent may have written",
             ),
             (
-                &["pi", "--session", "s-wren"],
+                &[PERSONS_PI, "--session", "s-wren"],
                 "a reopening of a session never seen",
             ),
         ] {
             assert_eq!(
                 fenced_as(&link, &given, true, running(words)).await,
+                Some("FENCED=strict"),
+                "{why}, strict"
+            );
+        }
+    }
+
+    // The login finds a bare pi on its path, whose first folder on a
+    // room is one its sessions' account may write, so a relay naming it
+    // starts strict, though the session it reopens was seen in the agent
+    // fence. Apart from the tests above, since a cell starts at most 8 an
+    // hour.
+    #[tokio::test]
+    async fn a_room_starts_a_bare_pi_strict() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.lock().state.set_sessions(vec![on_quest(
+            "s-tern",
+            "HARBOR",
+            "skiff",
+            "ended",
+            "QEST-20261115-HARBOR",
+        )]);
+        let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
+        link.fences.raise(&BTreeMap::from([ran]));
+        for (words, why) in [
+            (
+                &["pi", "tidy the docs"][..],
+                "a bare pi opening a new session",
+            ),
+            (
+                &["pi", "--session", "s-tern"],
+                "a bare pi reopening a session seen in the agent fence",
+            ),
+        ] {
+            let bare = Start {
+                command: words.iter().map(|&word| word.to_owned()).collect(),
+                ..fenced.clone()
+            };
+            assert_eq!(
+                fenced_as(&link, &given, true, bare).await,
                 Some("FENCED=strict"),
                 "{why}, strict"
             );
@@ -32464,6 +32521,10 @@ esac
     /// agent fence opens nothing, its starts fenced through the launcher,
     /// asked over a link a `mycelium link` SSH started; and a start for it
     /// declaring the agent fence.
+    /// The person's pi by a path a room's sessions can't write, the one
+    /// whose relay a room may keep looser than strict.
+    const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
+
     fn a_room_opening_nothing(dir: &Path) -> (Shared<Memory>, Start) {
         // The link's end, which SSH started, and a session's process
         // forked away from the pi that fenced it, still barred from
@@ -32505,7 +32566,7 @@ esac
             },
             folder: Some(dir.to_owned()),
             strict: false,
-            command: vec!["pi".to_owned()],
+            command: vec![PERSONS_PI.to_owned()],
             may_cost: false,
             carries: false,
             once: None,

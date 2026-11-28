@@ -392,16 +392,18 @@ pub fn reopens(command: &[String]) -> Option<&str> {
 /// choose its model, and nothing pi loads, reads or opens.
 const TOLD_FLAGS: [&str; 3] = ["--model", "--provider", "--thinking"];
 
-/// Whether the session `command` opens is told: it runs the person's pi,
-/// as [`persons_pi`] reads it, reopening a session as [`reopens`] reads
-/// it, which is raised to the strictest it ran in, or opening a new one
-/// given only first words and [`TOLD_FLAGS`]. First words are plain
-/// words to it: none begins `@`, which pi reads as a file, `/`, which it
-/// may read as a command, or `!`, which it may run. Anything else isn't,
-/// so its start keeps no looser fence than strict: a shell, `env` or
-/// another program, which may run pi itself, a program named pi
-/// elsewhere, which an agent may have written, or pi given any other
-/// flag, which may load an extension or open a session of its choosing.
+/// Whether the session `command` opens is told: it runs the person's pi
+/// by its path in [`PIS_FOLDERS`], reopening a session as [`reopens`]
+/// reads it, which is raised to the strictest it ran in, or opening a new
+/// one given only first words and [`TOLD_FLAGS`]. First words are plain
+/// words to it: none begins, past any space, `@`, which pi reads as a
+/// file, `/`, which it may read as a command, or `!`, which it may run,
+/// and none is only spaces. Anything else isn't, so its start keeps no
+/// looser fence than strict: a bare `pi`, which the login finds on a
+/// path a session there may write, a shell, `env` or another program,
+/// which may run pi itself, a program named pi elsewhere, which an agent
+/// may have written, or pi given any other flag, which may load an
+/// extension or open a session of its choosing.
 /// It tells only the session pi itself opens: one a session's own
 /// commands open runs within that session's fence, as all its commands
 /// do.
@@ -410,7 +412,7 @@ pub fn tells_what_it_opens(command: &[String]) -> bool {
     let Some((program, mut words)) = command.split_first() else {
         return false;
     };
-    if !persons_pi(program) {
+    if !persons_pi(program) || program == PI {
         return false;
     }
     if reopens(command).is_some() {
@@ -422,7 +424,9 @@ pub fn tells_what_it_opens(command: &[String]) -> bool {
                 Some((value, after)) if !value.starts_with('-') => after,
                 _ => return false,
             }
-        } else if word.is_empty() || word.starts_with(['-', '@', '/', '!']) {
+        } else if word.trim_start().is_empty()
+            || word.trim_start().starts_with(['-', '@', '/', '!'])
+        {
             return false;
         } else {
             rest
@@ -1195,16 +1199,39 @@ mod tests {
 
     const NOW: i64 = 1_800_000_000_000;
 
+    /// The person's pi by a path in [`PIS_FOLDERS`].
+    const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
+
+    // The login finds a bare pi on its path, and on a room the first
+    // folder there is one its sessions' account may write, so a pi a
+    // session wrote could open what it likes: what it opens is untold.
+    #[test]
+    fn a_bare_pi_tells_nothing_of_what_it_opens() {
+        for words in [
+            &["pi"][..],
+            &["pi", "go on"],
+            &["pi", "--session", "s-gone_1"],
+        ] {
+            let command: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+            assert!(!tells_what_it_opens(&command), "{words:?}");
+        }
+    }
+
     #[test]
     fn only_the_persons_pi_opening_a_new_session_or_a_reopening_tells_what_it_opens() {
+        // pi below is the person's by its path: a bare pi is judged apart.
         let tells = |words: &[&str]| {
-            let command: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+            let command: Vec<String> = words
+                .iter()
+                .map(|&word| if word == PI { PERSONS_PI } else { word })
+                .map(str::to_owned)
+                .collect();
             tells_what_it_opens(&command)
         };
         for (words, why) in [
             (&["pi", "--session", "s-gone_1"][..], "a reopening"),
             (&["pi", "go on"], "a new session"),
-            (&["pi"], "a bare pi"),
+            (&["pi"], "pi given nothing"),
             (
                 &[
                     "pi",
@@ -1250,6 +1277,13 @@ mod tests {
             (&["pi", "@notes.md"], "pi reading a file"),
             (&["pi", "/resume"], "pi given a command"),
             (&["pi", "!pi --session s-gone_1"], "pi given a shell line"),
+            (&["pi", " /resume"], "a command behind a space"),
+            (
+                &["pi", "\t!pi --session s-gone_1"],
+                "a shell line behind a tab",
+            ),
+            (&["pi", "\n@notes.md"], "a file behind a new line"),
+            (&["pi", "  "], "words of nothing but spaces"),
             (
                 &["pi", "go on", "--fork", "s-gone_1"],
                 "a flag after first words",
