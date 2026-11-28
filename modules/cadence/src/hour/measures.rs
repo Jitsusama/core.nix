@@ -1,6 +1,8 @@
 //! What the hour measures, each against its target, read from text the
 //! machine already keeps, so every rule here is tested without a machine.
-//! Every target is a most: lower is better for each of them.
+//! Every target is a most: lower is better for each of them. Long because
+//! its cases are over a third of it: each rule every measure shares, from
+//! an unread list to which measure leads as the drag, is pinned here.
 
 use std::collections::{BTreeMap, BTreeSet};
 

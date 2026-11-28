@@ -14,7 +14,8 @@
 //! says and keeps, `good` holds each measure to the definition of good,
 //! `owing` files its drag with each owner, `net` reads the merge net's two
 //! files, `records` reads the queues' records, and `reviews` the
-//! harness's review records.
+//! harness's review records. Long because it gathers every measure the
+//! hour reads into one list, so a measure is added in one place.
 
 mod card;
 mod good;

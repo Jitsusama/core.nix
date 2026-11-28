@@ -4,7 +4,10 @@
 //! landed, one recorded him using the thing, as done was counted at the
 //! merge and a switch checks the machine's health, never a given change.
 //! So each is asked of the cell that answers for its whole result: run the
-//! probe, fix what it shows, or say why it can't pass.
+//! probe, fix what it shows, or say why it can't pass. Long because
+//! judging one pass reads the asks, the probe runs, the switch record, the
+//! running system and each main's merges together, and each can leave the
+//! hour blind in a way of its own that the card must say apart.
 
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
@@ -76,6 +79,9 @@ pub fn read(
     now: i64,
     root: &Path,
 ) -> Measure {
+    // A record that can't be read names no generation here, so what runs
+    // falls back to the profile; `read_on` reads it again and leaves the
+    // measure unjudged while it's unread, so nothing counts on the default.
     let record = fs::read_to_string(state_home.join(SWITCHES)).unwrap_or_default();
     let running = named_running(&record, root).or_else(|| misses::running_generation(root));
     read_on(state_home, folder, checkouts, asks, now, running)
