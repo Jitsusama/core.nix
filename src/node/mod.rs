@@ -15457,6 +15457,31 @@ esac
         );
     }
 
+    // PR 587's review, F17: the node says once that no end is told while
+    // the carries can't be read, and says it again after they have read
+    // once in between, by its reading of ends alone, as a node that
+    // doesn't ease reads them.
+    #[tokio::test]
+    async fn no_end_told_for_carries_unread_is_said_again_once_they_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let carries = socket.with_file_name("carries.jsonl");
+        fs::create_dir(&carries).expect("a folder where the carries are read");
+        let why = format!(
+            "no end is told, as {}",
+            shared.carried_away().expect_err("they can't be read")
+        );
+        assert!(shared.ended_records().is_empty(), "no end is told");
+        assert!(!shared.unreadable.first(&why), "it was said: {why}");
+        fs::remove_dir(&carries).expect("the folder goes");
+        shared.ended_records();
+        assert!(
+            shared.unreadable.first(&why),
+            "so the same outage again is said again: {why}"
+        );
+    }
+
     #[tokio::test]
     async fn an_ordered_carry_never_lands_on_looser_ground() {
         let dir = tempfile::tempdir().expect("a temporary folder");
