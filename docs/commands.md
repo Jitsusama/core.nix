@@ -435,6 +435,43 @@ The kit walks the words down the tree the command declares
 commands-agree's `subcommands` point walks every subcommand of every
 command on the kit and fails one whose help is its parent's.
 
+### One Command
+
+`omni` is one command over every command of ours, so Joel learns one way
+in rather than a hundred names: it routes and replaces nothing, and each
+command keeps its own name, help and answers. Its words are Omnipotus's,
+as [the glossary][omnipotus] names them: eight parts, each holding nouns,
+and one set of actions, the launcher's word for what a row can do.
+
+```text
+omni                          how the whole system stands, as system says
+omni <part>                   the part's nouns
+omni <noun>                   its things, by its list action, else its show
+omni <noun> <action> [words]  the action's command, given the words after it
+omni <noun> <name> [action]   the action on that one thing; show when none
+omni help internal            the commands only machines run
+```
+
+- **A noun is singular, and its plural answers too**, unlisted:
+  `omni cell` and `omni cells` are one word, listed once. One word per
+  thing still holds, as above; it's spelled singular because its actions
+  come from one set and read as `omni cell new`, and because many of its
+  nouns, such as spend, the lan and vita, have no plural.
+- **A noun is unique across every part**, so `omni solum disk` and
+  `omni disk` are the same, and a part is never typed to reach one.
+- **The action may come before the name or after it.** Unlike a
+  collection's command above, a word after a noun is its action when
+  it's one of the noun's, and its name when it isn't, so
+  `omni cell talk ABC` and `omni cell ABC talk` both answer; a thing
+  named for an action is reached with its action first.
+- **Everything after the action is its command's**, its flags included,
+  and `--format` and `--color` given before the action are passed on, so
+  `omni --json lan list` answers as `net devices --format json` does.
+- **A route is a line of a table**, core's own in the omni module and a
+  machine's added through `jitsusama.omni.nouns`, never named in core.
+  commands-agree reads omni's help like any command's, so each action's
+  help answers alone.
+
 ## Errors
 
 An error is a conversation, not a trace (clig), and says three things in
@@ -664,6 +701,7 @@ it off, and a new command keeps every point from its first commit.
 [check]: ../tests/rules/commands-agree.py
 [waiting]: ../tests/rules/commands-agree-waiting.nix
 [clig]: https://clig.dev/
+[omnipotus]: glossary.md#omnipotus
 [kubectl]: https://kubernetes.io/docs/reference/kubectl/#resource-types
 [nocolor]: https://no-color.org/
 [force]: https://force-color.org/
