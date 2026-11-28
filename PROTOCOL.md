@@ -915,11 +915,12 @@ in order and says each step:
    own record there reading `busy` or `idle`, since a start that landed
    holds only the arrival, which may still fail before pi takes the
    session up. One seen so on any look has run there, whatever a later
-   look reads of it, and so has one parked there, since only a pi that
-   took the session up parks it. The step fails naming each that
-   doesn't, with the words that join its start to see why, and one
-   whose record there reads `unreachable` as out of reach, whether it
-   runs unknown, not ended; what started stays started.
+   look reads of it, and so has one parked there under the hold its
+   start made, since only a pi that took the session up parks it; a
+   park under another hold is left from before. The step fails naming
+   each that doesn't, with the words that join its start to see why,
+   and one whose record there reads `unreachable` as out of reach,
+   whether it runs unknown, not ended; what started stays started.
 
 Each step prints `{"step", "state", "said"}` on a line as it begins
 (`doing`) and ends (`done`, `skipped` or `failed`), and the last line is

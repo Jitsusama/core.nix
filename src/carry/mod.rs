@@ -691,9 +691,11 @@ fn rest<F: FnMut(&Value)>(
 /// look has run there, so a link to `to` that drops between looks, which
 /// reads each of its sessions out of reach, doesn't fail it after; one
 /// out of reach and never seen running is named as one whose running
-/// can't be told, not as one that ended. One parked there has run there
-/// too, though another machine's link lists it as ended, since only a
-/// pi that took the session up parks it, and its hold keeps it to wake.
+/// can't be told, not as one that ended. One parked there under the
+/// hold its start made has run there too, though another machine's link
+/// lists it as ended, since only a pi that took the session up parks it,
+/// and that hold keeps it to wake; a park under any other hold, or none,
+/// is left from before and says nothing of this start.
 fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
     let mut ran: BTreeSet<&str> = BTreeSet::new();
     loop {
@@ -706,7 +708,13 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
         ran.extend(
             arrived
                 .iter()
-                .filter(|one| record(one).is_some_and(|there| runs(there) || parked(there, None)))
+                .filter(|one| {
+                    record(one).is_some_and(|there| {
+                        runs(there)
+                            || (parked(there, None)
+                                && there.held.as_deref() == Some(one.held.as_str()))
+                    })
+                })
                 .map(|one| one.session.as_str()),
         );
         let silent: Vec<&Arrived> = arrived
