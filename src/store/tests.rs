@@ -161,27 +161,6 @@ fn a_machine_left_while_its_link_holds_its_claim_still_leaves() {
     drop(claim);
 }
 
-/// Saying a leaving its node kept keeps none again, so a make's end, which
-/// keeps it under the bookings' lock, holds no make booked since left.
-#[test]
-fn saying_a_leaving_keeps_none() {
-    let store = memory::Memory::default();
-    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
-    tern.declared = Some(crate::declared::Declared::default());
-    store.put_machine(&tern).expect("kept");
-
-    put_left(&store, "tern", jiff::Timestamp::UNIX_EPOCH);
-    assert_eq!(store.left_at("tern"), None, "no leaving is kept");
-    assert_eq!(
-        store.machines()[0]
-            .declared
-            .as_ref()
-            .and_then(|said| said.leaves_at),
-        Some(jiff::Timestamp::UNIX_EPOCH),
-        "but its record says it left"
-    );
-}
-
 /// A machine that declared nothing has no `leaves_at` to say it left by,
 /// so it stays among the machines, declaring nothing still, but out of
 /// reach, though its link puts it back as one that takes work.

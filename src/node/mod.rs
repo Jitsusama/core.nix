@@ -1684,15 +1684,14 @@ async fn keep_linked(
 }
 
 /// Where a machine made from an offer is kept: the book of what was made
-/// and let go, the store of the realm's machines it leaves once let go,
-/// and its booking, taken away then, so no start is held to a machine
-/// that is gone.
-struct Keeping<S> {
+/// and let go, its leaving from the realm's machines once let go, and
+/// its booking, taken away then, so no start is held to a machine that
+/// is gone.
+struct Keeping {
     book: Book,
-    store: S,
-    /// Keeps that the machine left at the time given, unless a make of
-    /// its name was booked since, and says which.
-    leaves: Box<dyn FnOnce(jiff::Timestamp) -> bool + Send>,
+    /// Says, whole, that the machine left at the time given, unless a
+    /// make of its name was booked since.
+    leaves: Box<dyn FnOnce(jiff::Timestamp) + Send>,
     unbook: Box<dyn FnOnce() + Send>,
 }
 
@@ -1850,10 +1849,9 @@ async fn keep_made(
     made: Made,
     Keeping {
         book,
-        store,
         leaves,
         unbook,
-    }: Keeping<impl Store>,
+    }: Keeping,
     unwanted: Arc<Notify>,
     linked: impl Future<Output = Linked>,
 ) {
@@ -1872,12 +1870,9 @@ async fn keep_made(
         }
     };
     // A make of the same name since stands, so its sessions and its
-    // record are its own. The leaving is kept as it is asked, under the
-    // bookings' lock, so it is only said here, never kept again.
-    let now = jiff::Timestamp::now();
-    if leaves(now) {
-        store::put_left(&store, &made.machine, now);
-    }
+    // record are its own: the leaving is said whole under the bookings'
+    // lock, where no such make can be booked meanwhile.
+    leaves(jiff::Timestamp::now());
     unbook();
     let why = match release {
         None => "its work handed over".to_owned(),
@@ -10509,23 +10504,26 @@ impl<S: Store> Shared<S> {
 
     /// Where a machine made is kept: this node's book and store, and its
     /// booking, let go with it.
-    fn keeping(&self, made: &Made) -> Keeping<S> {
+    fn keeping(&self, made: &Made) -> Keeping {
         let (shared, made) = (self.clone(), made.clone());
         let (leaving, left) = (self.clone(), made.clone());
         Keeping {
             book: self.book.clone(),
-            store: self.store.clone(),
-            leaves: Box::new(move |at| leaving.leaves(&left, at)),
+            leaves: Box::new(move |at| {
+                leaving.leaves(&left, at);
+            }),
             unbook: Box::new(move || shared.unbook(&made)),
         }
     }
 
-    /// Keeps that `made` left `at` ([`Store::mark_left`]) and says so,
-    /// unless a make of the same name was booked at another place since,
-    /// whose machine stands: the leaving is then the old one's alone, and
-    /// saying it by name would hold the new one left. Asked under the
-    /// bookings' lock, so a make booked meanwhile ([`Shared::book_for`])
-    /// forgets the mark after it rather than before.
+    /// Says that `made` left `at` ([`store::left`]), keeping it and
+    /// putting it in its record, unless a make of the same name was booked
+    /// at another place since, whose machine stands: the leaving is then
+    /// the old one's alone, and saying it by name would hold the new one
+    /// left and let go of its sessions. Said whole under the bookings'
+    /// lock, so a make booked meanwhile ([`Shared::book_for`]) forgets it
+    /// after rather than finding its record stamped. The store's claim is
+    /// only tried, so nothing here waits under the lock.
     fn leaves(&self, made: &Made, at: jiff::Timestamp) -> bool {
         let inner = self.lock();
         let ours = inner
@@ -10533,8 +10531,9 @@ impl<S: Store> Shared<S> {
             .get(&made.machine)
             .is_none_or(|(place, _)| *place == made.place);
         if ours {
-            self.store.mark_left(&made.machine, at);
+            store::left(&self.store, &made.machine, at);
         }
+        drop(inner);
         ours
     }
 
@@ -28435,25 +28434,46 @@ esac
 
     /// A make's end says its machine left only where no make of the same
     /// name was booked at another place since, and booking a make again
-    /// lets go of the old one's leaving, so the new machine's word stands.
+    /// lets go of the old one's leaving, so the new machine's word stands:
+    /// neither its record nor its kept leaving is stamped by the old end.
     #[test]
     fn a_makes_end_holds_no_newer_make_of_its_name_left() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
+        let describes = |shared: &Shared<Memory>| {
+            let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+            tern.declared = Some(crate::declared::Declared::default());
+            shared.store.put_machine(&tern).expect("kept");
+        };
+        let says_it_leaves = |shared: &Shared<Memory>| {
+            shared
+                .store
+                .machines()
+                .into_iter()
+                .find(|one| one.name == "tern")
+                .and_then(|tern| tern.declared?.leaves_at)
+        };
         let soon = jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1);
         let old = made_by("/usr/bin/lend", "tern", soon);
         let mut new = made_by("/usr/bin/lend", "tern", soon);
         new.place = "tern-elsewhere".to_owned();
         let at = jiff::Timestamp::now();
         shared.book_for(&old);
+        describes(&shared);
         assert!(shared.leaves(&old, at), "alone, a make's end leaves");
         assert_eq!(
             shared.store.left_at("tern"),
             Some(at),
             "and its leaving is kept"
         );
+        assert_eq!(
+            says_it_leaves(&shared),
+            Some(at),
+            "and its record says it left"
+        );
 
         shared.book_for(&new);
+        describes(&shared);
         assert_eq!(
             shared.store.left_at("tern"),
             None,
@@ -28467,6 +28487,11 @@ esac
             shared.store.left_at("tern"),
             None,
             "so the new machine isn't held left"
+        );
+        assert_eq!(
+            says_it_leaves(&shared),
+            None,
+            "nor is its record stamped with the old one's leaving"
         );
         assert!(shared.leaves(&new, at), "the new make's own end leaves");
     }

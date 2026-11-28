@@ -351,23 +351,15 @@ pub fn let_go(store: &impl Store, machine: &str, kept: impl Fn(&str) -> bool) {
 /// link no longer reaches does ([`held_left`]). Kept first
 /// ([`Store::mark_left`]), before its record is read, so the machines read
 /// it left from now, whatever a link describing it puts meanwhile or
-/// after; then said as [`put_left`] says.
+/// after. Where no link holds the machine's claim, it holds it while it
+/// puts back what it read, as the start's sweep does, so no link is let
+/// in meanwhile; one a link holds is that link's, let in already. The
+/// claim is only tried, never waited on, so a caller may say a leaving
+/// under a lock of its own, as a make's end does under the bookings'.
+/// Either way, whether it is a worker is put back as its last link said
+/// just before.
 pub fn left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     store.mark_left(machine, at);
-    put_left(store, machine, at);
-}
-
-/// Says that `machine`, whose leaving at `at` its node already kept
-/// ([`Store::mark_left`]), has left: its record's `leaves_at` is put no
-/// later than that, and each session it carried here is let go. Kept by
-/// the caller rather than here where the keeping is asked under a lock
-/// of its own, as a make's end asks the bookings', so no second keeping
-/// outside it holds a make booked meanwhile left. Where no link holds
-/// the machine's claim, it holds it while it puts back what it read, as
-/// the start's sweep does, so no link is let in meanwhile; one a link
-/// holds is that link's, let in already. Either way, whether it is a
-/// worker is put back as its last link said just before.
-pub fn put_left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     let _claim = store.claim(machine).unwrap_or_else(|error| {
         eprintln!("couldn't claim {machine} while saying it has left: {error}");
         None
