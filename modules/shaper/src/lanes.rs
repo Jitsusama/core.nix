@@ -116,6 +116,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use std::collections::VecDeque;
+
 use crate::rate::whole;
 
 /// What Joel gets past what he carried, as a share of it, and in kbit/s,
@@ -608,19 +610,17 @@ pub fn vpn_least(lane: f64, carried: f64, relay: f64, extra: f64) -> f64 {
 /// What the VPN's CAKE is given, in kbit/s, and the share of its lane at or
 /// under which its own hold lowers nothing, as each second takes them:
 /// `vpn_held` and `vpn_least`, with the relay's part of the floor from
-/// what it sent inside the VPN, `relay`, and what the CAKE was given the
-/// step before, `was` (`relay_kept`).
+/// what its tin carried and whether it was pressed, `relay` (`Relay`), and
+/// what the CAKE was given the step before, `was` (`relay_kept`).
 pub fn vpn_given(
     lane: f64,
     share: f64,
     carried: f64,
-    relay: f64,
+    (relay, pressed): (f64, bool),
     was: Option<f64>,
     extra: f64,
 ) -> (f64, f64) {
-    // The relay is counted before the CAKE, whose ACK filter drops some of
-    // what it counted, so it never counts past what the tins carried.
-    let kept = relay_kept(relay.clamp(0.0, carried.max(0.0)), was);
+    let kept = relay_kept(relay, was, pressed);
     let held = vpn_held(lane, share, carried, kept, extra);
     (held, vpn_least(lane, carried, kept, extra))
 }
@@ -632,37 +632,87 @@ pub fn vpn_given(
 /// it (model calls ahead round 3's F16).
 const RELAY_MOST: f64 = 6_000.0;
 
-/// The share of what the VPN's CAKE was given at or past which the relay
-/// is taken to fill it, and so to ask for more than it was given.
-const RELAY_FILLS: f64 = 0.95;
-
-/// How far the relay's part of the floor rises in a step while the relay
-/// fills what the CAKE was given: a quarter, so a relay asking more is
-/// given its most within a few seconds of any floor.
+/// How far the relay's part of the floor rises in a step while its tin is
+/// pressed: a quarter, so a relay asking more is given its most within a
+/// few seconds of any floor.
 const RELAY_RISE: f64 = 1.25;
 
-/// The room the relay's part of the floor keeps past what a relay that
-/// doesn't fill the CAKE sent, so it reads under `RELAY_FILLS` of what
-/// it's given and the floor stands still, rather than rising and falling
-/// by turns.
-const RELAY_ROOM: f64 = 1.1;
+/// The room the relay's part of the floor keeps past the most its tin
+/// carried while it wasn't pressed. The CAKE charges each packet 80 bytes
+/// past the IP bytes its tins and shaper.nft count: a sixteenth at 1,400
+/// bytes and a seventh at 600 (model calls ahead round 5's F1). A quarter
+/// covers that down to 320-byte packets, so a floor that took a relay's
+/// demand isn't pressed again by it.
+const RELAY_ROOM: f64 = 1.25;
 
-/// The relay's part of the VPN's floor, in kbit/s, from what shaper.nft
-/// counted it sending inside the VPN, `relay`, and the rate the VPN's CAKE
-/// was given the step before, `was`, never past `RELAY_MOST`. A relay that
-/// fills what was given asks for more than the CAKE passes it, and how much
-/// more no count shows: the count comes before the CAKE's drops, and with
-/// ECN marks it reads no more than was given. So the floor rises by
-/// `RELAY_RISE` a step while the relay fills it. Held at what was given, a
-/// relay asking more could never lift it while the hold sat at its floor
-/// (model calls ahead round 4's F17); taken from the count alone, it would
-/// creep up by the CAKE's drops (round 3's F2). A relay that doesn't fill
-/// it keeps what it sent with `RELAY_ROOM`, so the floor falls with it at
-/// once; and with nothing given before, as at a start or a VPN brought
-/// back, the same (round 4's F20).
-pub fn relay_kept(relay: f64, was: Option<f64>) -> f64 {
+/// The reads over which the relay's part of the floor keeps the most its
+/// tin carried: a relay's rate moves from one second to the next, and a
+/// floor that fell with each dip would be pressed at the next rise, and
+/// rise and fall by turns (model calls ahead round 5's F4). It falls once
+/// the relay has asked less for this many seconds.
+const RELAY_HELD: usize = 5;
+
+/// The least share of what the VPN's Best Effort tin carried that the
+/// relay sent for the tin to count as its own: under it, what presses the
+/// tin is Joel's or another's, and Joel's headroom already lifts the
+/// floor for his.
+const RELAY_PART: f64 = 0.25;
+
+/// What the VPN's Best Effort tins had dropped or marked when last read,
+/// to tell whether the relay's tin was pressed since.
+#[derive(Clone, Debug, Default)]
+pub struct Relay {
+    dropped: Option<u64>,
+    /// What the relay's tin carried at each of the last `RELAY_HELD`
+    /// reads, in kbit/s.
+    carried: VecDeque<f64>,
+}
+
+impl Relay {
+    /// What the relay's part of the floor follows, in kbit/s, and whether
+    /// its tin was pressed since the last read: from what its Best Effort
+    /// tins have dropped or marked since they were made, `dropped`, what
+    /// shaper.nft counted the relay sending, `relay`, and what the tins
+    /// carried, `best`. A press is a drop or a mark, which CAKE makes only
+    /// once its queue stands past its target, so it shows a tin asking more
+    /// than the CAKE gives whatever its packets' size or what shares it. A
+    /// tin the relay sends `RELAY_PART` of is followed whole, since the
+    /// relay's calls wait behind all of it; otherwise the relay alone. It
+    /// answers the most of that over the last `RELAY_HELD` reads.
+    pub fn read(&mut self, dropped: Option<u64>, relay: f64, best: f64) -> (f64, bool) {
+        let was = std::mem::replace(&mut self.dropped, dropped);
+        // The relay is counted before the CAKE, whose ACK filter drops some
+        // of what it counted, so it never counts past what its tin carried.
+        let relay = relay.clamp(0.0, best.max(0.0));
+        let ours = relay > 0.0 && relay >= best * RELAY_PART;
+        let tin = if ours { best } else { relay };
+        self.carried.push_back(tin);
+        while self.carried.len() > RELAY_HELD {
+            self.carried.pop_front();
+        }
+        let most = self.carried.iter().copied().fold(0.0, f64::max);
+        (most, ours && pressed(was, dropped))
+    }
+}
+
+/// The relay's part of the VPN's floor, in kbit/s, from what its tin
+/// carried, `relay`, whether it was pressed, `pressed` (`Relay`), and the
+/// rate the VPN's CAKE was given the step before, `was`, never past
+/// `RELAY_MOST`. A pressed tin asks for more than it was given, and how
+/// much more no count shows, so the floor rises by `RELAY_RISE` a step
+/// from what was given, or what the tin carried if more, as at a VPN
+/// brought back with nothing given (model calls ahead round 5's F13). Held
+/// at what was given, a relay asking more could never lift it while the
+/// hold sat at its floor (round 4's F17); taken from the count, which comes
+/// before the CAKE's drops, it would creep up by them (round 3's F2), and
+/// a ratio of the count to what was given is lost to the CAKE's overhead
+/// (round 5's F1). A tin not pressed keeps the most it carried lately
+/// with `RELAY_ROOM`, so the floor falls with it within `RELAY_HELD`
+/// seconds; and with nothing given before, as at a start, the same (round
+/// 4's F20).
+pub fn relay_kept(relay: f64, was: Option<f64>, pressed: bool) -> f64 {
     let kept = match was {
-        Some(was) if relay >= was * RELAY_FILLS => was * RELAY_RISE,
+        Some(was) if pressed => was.max(relay) * RELAY_RISE,
         _ => relay * RELAY_ROOM,
     };
     kept.clamp(0.0, RELAY_MOST)
@@ -880,8 +930,7 @@ mod tests {
         );
     }
 
-    // A relay that fills what it's given is counted a little over what the
-    // CAKE passed it, since the count comes before the CAKE's drops. From
+    // A relay that fills what it's given presses its tin each second. From
     // the whole lane, a hold to a quarter still brings the CAKE down to the
     // relay's most, each step at or under the last.
     #[test]
@@ -889,8 +938,9 @@ mod tests {
         let whole = 20_000.0 * VPN_HELD;
         let mut given = whole;
         for _ in 0..30 {
-            let sent = given * 1.02;
-            let next = vpn_held(20_000.0, 0.25, sent, relay_kept(sent, Some(given)), 0.0);
+            let sent = given * 0.94;
+            let kept = relay_kept(sent, Some(given), true);
+            let next = vpn_held(20_000.0, 0.25, sent, kept, 0.0);
             assert!(
                 next <= given + 1e-9,
                 "a relay sending {sent:.0} lifted the hold from {given:.0} to {next:.0}"
@@ -904,23 +954,71 @@ mod tests {
     }
 
     #[test]
-    fn the_relay_s_part_rises_by_a_quarter_while_it_fills_the_cake_up_to_its_most() {
-        // Counted 2% over what was given, or just at it under ECN, or a
-        // burst well past it: each rises by a quarter of what was given.
-        for counted in [4_080.0, 4_000.0, 5_500.0] {
-            let kept = relay_kept(counted, Some(4_000.0));
-            assert!(near(kept, 5_000.0), "a relay counted {counted} kept {kept}");
+    fn the_relay_s_part_rises_by_a_quarter_while_its_tin_is_pressed_up_to_its_most() {
+        // Read under what was given, as the CAKE's overhead leaves it, or at
+        // it: a press rises by a quarter of what was given, or of what the
+        // tin carried if more.
+        for carried in [3_700.0, 4_000.0] {
+            let kept = relay_kept(carried, Some(4_000.0), true);
+            assert!(
+                near(kept, 5_000.0),
+                "a pressed tin carrying {carried} kept {kept}"
+            );
         }
-        let kept = relay_kept(9_000.0, Some(9_000.0));
-        assert!(near(kept, RELAY_MOST), "over its most: {kept}");
-        let kept = relay_kept(3_000.0, Some(4_000.0));
+        let kept = relay_kept(4_400.0, Some(4_000.0), true);
         assert!(
-            near(kept, 3_300.0),
-            "a relay under what it's given kept {kept}"
+            near(kept, 5_500.0),
+            "a pressed tin past what was given kept {kept}"
         );
-        let kept = relay_kept(4_600.0, None);
-        assert!(near(kept, 5_060.0), "with nothing given before: {kept}");
-        assert!(near(relay_kept(-5.0, Some(4_000.0)), 0.0), "under nothing");
+        let kept = relay_kept(2_000.0, Some(0.0), true);
+        assert!(
+            near(kept, 2_500.0),
+            "a press after nothing given kept {kept}"
+        );
+        let kept = relay_kept(9_000.0, Some(9_000.0), true);
+        assert!(near(kept, RELAY_MOST), "over its most: {kept}");
+        let kept = relay_kept(3_000.0, Some(4_000.0), false);
+        assert!(near(kept, 3_750.0), "a tin not pressed kept {kept}");
+        let kept = relay_kept(4_600.0, None, true);
+        assert!(near(kept, 5_750.0), "with nothing given before: {kept}");
+        let kept = relay_kept(-5.0, Some(4_000.0), false);
+        assert!(near(kept, 0.0), "under nothing: {kept}");
+    }
+
+    #[test]
+    fn the_relay_s_tin_is_pressed_by_a_drop_or_mark_while_the_relay_sends_much_of_it() {
+        let mut relay = Relay::default();
+        let (tin, pressed) = relay.read(Some(5), 3_000.0, 4_000.0);
+        assert!(
+            near(tin, 4_000.0),
+            "the relay's tin, all it carried, read {tin}"
+        );
+        assert!(!pressed, "the first count of drops");
+        let (_, pressed) = relay.read(Some(6), 3_000.0, 4_000.0);
+        assert!(pressed, "a drop while the relay sent three quarters");
+        let (_, pressed) = relay.read(Some(6), 3_000.0, 4_000.0);
+        assert!(!pressed, "no drop since");
+        let (_, pressed) = relay.read(Some(9), 500.0, 4_000.0);
+        assert!(!pressed, "a drop while the relay sent an eighth");
+        let (_, pressed) = relay.read(None, 3_000.0, 4_000.0);
+        assert!(!pressed, "a count unread");
+        let (_, pressed) = relay.read(Some(10), 3_000.0, 4_000.0);
+        assert!(!pressed, "a count after one unread");
+    }
+
+    #[test]
+    fn the_relay_s_tin_keeps_the_most_it_carried_over_its_last_reads() {
+        let mut relay = Relay::default();
+        let mut most = Vec::new();
+        for carried in [3_000.0, 3_300.0].into_iter().chain([2_700.0; 5]) {
+            most.push(relay.read(Some(0), carried, carried).0);
+        }
+        let want: Vec<f64> = [3_000.0]
+            .into_iter()
+            .chain([3_300.0; 5])
+            .chain([2_700.0])
+            .collect();
+        assert_eq!(most, want, "the most of the last {RELAY_HELD} reads");
     }
 
     #[test]
@@ -952,16 +1050,39 @@ mod tests {
         );
     }
 
+    /// What the relay's path does in the loop: what the tunnel loses, which
+    /// the relay sends again; what WARP's own packets run past the count on
+    /// the whole, in a burst every other second (src/cost.rs); the size of
+    /// the relay's packets, which the CAKE charges 80 bytes past; and what
+    /// Joel asks of the same tin beside it, in kbit/s.
+    #[derive(Clone, Copy, Debug)]
+    struct Path {
+        loss: f64,
+        over: f64,
+        packet: f64,
+        joel: f64,
+    }
+
+    /// One second of the loop.
+    struct Second {
+        given: f64,
+        extra: f64,
+        least: f64,
+        relay: f64,
+        pressed: bool,
+    }
+
     /// The VPN's CAKE followed a second at a time, as each second takes it:
-    /// the relay asks to send `demand` inside it and sends again what the
-    /// tunnel loses, `loss`, never past what the CAKE was given, and
-    /// shaper.nft counts it before the CAKE's drops, a little over that.
-    /// WARP's own packets run `over` past the count on the whole, in a
-    /// burst every other second (src/cost.rs).
+    /// the CAKE passes what it was given less its overhead, Joel's ask in
+    /// the tin first up to half of it, and the relay the rest of what it
+    /// asks; the tin drops or marks one in each second it was asked for
+    /// more than it passed; and shaper.nft counts what passed, in IP bytes.
     struct Loop {
         cost: crate::cost::Cost,
+        relayed: Relay,
         given: Option<f64>,
         bytes: (u64, u64),
+        dropped: u64,
         second: u32,
     }
 
@@ -969,73 +1090,109 @@ mod tests {
         fn new() -> Self {
             let mut cost = crate::cost::Cost::default();
             cost.sample(0, 0, 0.0);
-            let (given, bytes, second) = (None, (0, 0), 0);
+            let (relayed, given, bytes, dropped, second) = (Relay::default(), None, (0, 0), 0, 0);
             Self {
                 cost,
+                relayed,
                 given,
                 bytes,
+                dropped,
                 second,
             }
         }
 
-        /// One second: the rate the CAKE is given, and the cost read.
-        fn step(&mut self, lane: f64, share: f64, demand: f64, path: (f64, f64)) -> (f64, f64) {
-            let (loss, over) = path;
-            let was = self.given.unwrap_or(lane * VPN_HELD);
-            let sent = demand * (1.0 + loss);
-            let (relay, passed) = (sent.min(was * 1.01), sent.min(was));
+        fn step(&mut self, lane: f64, share: f64, asked: f64, path: Path) -> Second {
+            let charge = (path.packet + 80.0) / path.packet;
+            let room = self.given.unwrap_or(lane * VPN_HELD) / charge;
+            let joel = path.joel.min(room / 2.0);
+            let relay = asked.min(room - joel);
+            let pressed = asked + path.joel > room + 1e-9;
+            self.dropped += u64::from(pressed);
             self.second += 1;
             let burst = if self.second.is_multiple_of(2) {
-                2.0 * over
+                2.0 * path.over
             } else {
                 0.0
             };
-            self.bytes.0 += whole((passed + burst) * 125.0);
-            self.bytes.1 += whole(passed * 125.0);
+            let best = relay + joel;
+            self.bytes.0 += whole((best * charge + burst) * 125.0);
+            self.bytes.1 += whole(best * charge * 125.0);
             let at = f64::from(self.second);
             let extra = crate::rate::float(self.cost.sample(self.bytes.0, self.bytes.1, at));
-            let (held, _) = vpn_given(lane, share, relay, relay, self.given, extra);
-            self.given = Some(held);
-            (held, extra)
+            let read = self.relayed.read(Some(self.dropped), relay, best);
+            let (given, least) = vpn_given(lane, share, best, read, self.given, extra);
+            self.given = Some(given);
+            Second {
+                given,
+                extra,
+                least,
+                relay,
+                pressed,
+            }
         }
     }
 
-    // The relay's demand rises, rises past its most, falls and stops,
-    // inside lanes of 20 and 6 Mbit/s, with and without the tunnel's loss
-    // and WARP's bursts, the hold at its floor and at its ceiling. From 8
-    // seconds after the demand moves, the CAKE is never held under what
-    // the relay asks, up to its most and the lane less its cost, so it
-    // neither pins nor slides; it is never sent past its lane with its
-    // cost; and when the relay asks less, the hold takes back all but the
-    // relay's demand with a tenth's room (model calls ahead round 4's F17,
-    // F13, F20 and F1).
+    // The relay's demand rises, rises past its most, falls and stops, and
+    // swings a tenth each way from one second to the next, inside lanes of
+    // 20 and 6 Mbit/s, with the tunnel's loss, WARP's bursts, small packets
+    // and Joel's own traffic in the tin beside it, the hold at its floor and
+    // at its ceiling. The CAKE is never sent past its lane with its cost,
+    // nor past the share its hold's least allows. From 8 seconds after the
+    // demand moves: the relay passes all it asks at its least, up to its
+    // most and the lane less its cost, so the CAKE neither pins nor slides;
+    // its tin isn't pressed again where the floor's room covers it, so the
+    // floor doesn't rise and fall by turns; and when it asks less, the hold
+    // takes back all but its demand with the floor's room (model calls
+    // ahead round 4's F17, F13, F20 and F1, and round 5's F1, F2 and F4).
     #[test]
     fn the_vpn_s_cake_follows_the_relay_at_its_floor_and_its_ceiling() {
-        let paths = [(0.0, 0.0), (0.05, 0.0), (0.0, 500.0), (0.05, 500.0)];
+        let path = |loss, over, packet, joel| Path {
+            loss,
+            over,
+            packet,
+            joel,
+        };
+        let paths = [
+            path(0.0, 0.0, 1_400.0, 0.0),
+            path(0.05, 0.0, 1_400.0, 0.0),
+            path(0.0, 500.0, 600.0, 0.0),
+            path(0.05, 500.0, 1_400.0, 800.0),
+            path(0.0, 0.0, 600.0, 1_500.0),
+        ];
         for (lane, share, path) in [20_000.0, 6_000.0]
             .into_iter()
             .flat_map(|lane| [0.25, 1.0].map(|share| (lane, share)))
             .flat_map(|(lane, share)| paths.map(|path| (lane, share, path)))
         {
             let whole = lane * VPN_HELD;
+            let charge = (path.packet + 80.0) / path.packet;
             let mut at = Loop::new();
             for demand in [3_000.0, 5_500.0, 9_000.0, 2_000.0, 0.0] {
-                let sent = demand * (1.0 + path.0);
-                for second in 0..20 {
-                    let (given, extra) = at.step(lane, share, demand, path);
+                let (low, high) = (demand * 0.9, demand * 1.1);
+                for second in 0..20_u32 {
+                    let swing = if second.is_multiple_of(2) { low } else { high };
+                    let s = at.step(lane, share, swing * (1.0 + path.loss), path);
                     let case = format!(
-                        "lane {lane}, share {share}, loss and bursts {path:?}, demand {demand}, \
-                         second {second}: given {given:.0}, cost {extra:.0}"
+                        "lane {lane}, share {share}, {path:?}, demand {demand}, second {second}: \
+                         given {:.0}, cost {:.0}, relay {:.0}, least {:.3}",
+                        s.given, s.extra, s.relay, s.least
                     );
-                    assert!(given + extra <= whole + 1.0, "past its lane: {case}");
+                    assert!(s.given + s.extra <= whole + 1.0, "past its lane: {case}");
+                    let allowed = share.max(s.least) * whole;
+                    assert!(s.given + s.extra <= allowed + 1.0, "past its least: {case}");
                     if second < 8 {
                         continue;
                     }
-                    let asked = sent.min(RELAY_MOST).min(whole - extra);
-                    assert!(given >= asked - 1.0, "held under the relay: {case}");
-                    let room = (sent * 1.1).min(RELAY_MOST);
-                    let most = (whole * share).max(need(sent).min(AHEAD_MOST)).max(room);
-                    assert!(given <= most + 1.0, "not taken back: {case}");
+                    let cap = RELAY_MOST.min(whole - s.extra) / charge - path.joel;
+                    let asked = (low * (1.0 + path.loss)).min(cap);
+                    assert!(s.relay >= asked - 1.0, "held under the relay: {case}");
+                    let tin = (high * (1.0 + path.loss) + path.joel) * charge;
+                    let covered = tin * RELAY_ROOM <= RELAY_MOST.min(whole - s.extra) - 1.0;
+                    assert!(!(covered && s.pressed), "pressed again: {case}");
+                    let room = (tin * RELAY_ROOM * RELAY_RISE).min(RELAY_MOST);
+                    let ahead = need(tin).min(AHEAD_MOST);
+                    let most = (whole * share).max(ahead).max(room);
+                    assert!(s.given <= most + 1.0, "not taken back: {case}");
                 }
             }
         }

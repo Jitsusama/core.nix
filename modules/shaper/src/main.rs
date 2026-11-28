@@ -1635,7 +1635,7 @@ fn moved(applied: Option<u64>, kbit: u64) -> bool {
 
 /// The VPNs the shaper holds, with what their packets cost the uplink past
 /// their count.
-type Vpns = (BTreeMap<String, Vpn>, cost::Cost);
+type Vpns = (BTreeMap<String, Vpn>, cost::Cost, lanes::Relay);
 
 /// Keeps a CAKE on each VPN that's there, each way: up, under the class
 /// the primary uplink's lanes give the VPNs riding it, less what their own
@@ -1648,7 +1648,7 @@ type Vpns = (BTreeMap<String, Vpn>, cost::Cost);
 /// whether every VPN there was taken up: one whose read failed is left as
 /// it was, and one with no link to ride is let go.
 fn follow_vpns(
-    (applied, spent): &mut Vpns,
+    (applied, spent, pressing): &mut Vpns,
     names: &[String],
     primary: Option<&mut Shaped>,
     (inside, relay, t): (Option<qdisc::Tins>, Option<u64>, f64),
@@ -1689,20 +1689,17 @@ fn follow_vpns(
         (Some(carried), Some(counted)) => spent.sample(carried, counted, t),
         _ => 0,
     };
-    // What the tins ahead of bulk carried: Joel's, and agents' model calls,
-    // which the split counts only up to the floor's most (model calls ahead
-    // round 6's F46). The floor keeps the relay's part, never over what the
-    // CAKE was given last (model calls ahead round 3's F2).
+    // Joel's and agents' model calls, counted up to the floor's most (F46).
     let ahead = inside.map_or(0.0, |k| float(k.best + k.video + k.voice));
     let relay = relay.map_or(0.0, float);
-    let joel = lanes::joel_inside(ahead, relay);
+    let best = inside.map_or(0.0, |k| float(k.best));
+    let relayed = pressing.read(qdisc::best_dropped(&read), relay, best);
     let given = applied.values().map(|v| float(v.up)).reduce(f64::max);
-    let cost = float(extra);
     let base = primary.map(|s| {
-        let vpn = s.share_lanes((joel, agents), t);
+        let vpn = s.share_lanes((lanes::joel_inside(ahead, relay), agents), t);
         // Held under its tunnel's pace while it waits inside it, so the
         // queue stands in this CAKE; agents' direct lane borrows the rest.
-        let (held, least) = lanes::vpn_given(vpn, s.vpn_share, ahead, relay, given, cost);
+        let (held, least) = lanes::vpn_given(vpn, s.vpn_share, ahead, relayed, given, float(extra));
         s.vpn_least = least;
         (rate::whole(held), s.applied.1, s.download.straight())
     });
