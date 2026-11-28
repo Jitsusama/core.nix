@@ -31,6 +31,7 @@ use crate::group::{Group, Pattern, Routes};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
+use crate::lend::lender::STOPPING;
 use crate::lend::{Lend, Lent};
 use crate::link::dial::{Dial, Program};
 use crate::link::refused::{self, Refusals};
@@ -71,13 +72,16 @@ mod viewed;
 pub use cell::{KIND as CELL_KIND, records as cell_records};
 mod crossing;
 mod ended;
+mod enters;
 mod feeding;
 mod fences;
 mod formed;
 pub use formed::Formed;
 mod glyph;
 mod hub;
-pub use hub::{Holder as HubHolder, KIND as HUB_KIND, records as hub_records};
+pub use hub::{
+    Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
+};
 mod network;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
@@ -104,8 +108,8 @@ const STARTS_LISTED: usize = 100;
 const START_WAITS_MOST: i64 = 60_000;
 
 /// The most starts one `Takes` weighs, so one line can't ask the node to
-/// place, and log, without end: past all a cell's resumes in an hour.
-const TAKES_MOST: usize = starts::RESUMED_AN_HOUR;
+/// place, and log, without end: a carry of more asks in parts.
+const TAKES_MOST: usize = 128;
 
 /// How long a link waits before dialling again after it dropped, at first
 /// and at most; each failure in a row doubles the wait.
@@ -247,7 +251,8 @@ const _: () = assert!(
 /// How long a carry the node carries on itself waits, all told, for its
 /// session to carry and then to end. Longer than a command's, since no
 /// one waits on it, and a session in a long turn took 18 minutes to carry
-/// on 23 November.
+/// on 23 November. Its answer, each session seen to run there, then
+/// waits the few minutes of its own every carry's does.
 const CARRIED_ON_WITHIN: Duration = Duration::from_secs(60 * 60);
 
 /// How many events a watch may fall behind by before the node lets it go;
@@ -888,15 +893,17 @@ fn past_quoted(quoted: &str) -> Option<&str> {
 /// `folder`, was raised before anything began: placed elsewhere or not
 /// taken now ([`Shared::here`]), or unable to begin it, lacking a
 /// launcher for its fence, a starter, a home, its folder or leave to
-/// begin at home ([`start::begins_strictly`]), or a reopening of a
-/// session that never ended there ([`Shared::reopened_here`]), so has no
-/// log there. Each is matched whole from its start, so words a refusal
-/// only quotes never match.
+/// begin at home ([`start::begins_strictly`]) or in a folder its
+/// launcher's account can't enter ([`Shared::enterable`]), or a
+/// reopening of a session that never ended there
+/// ([`Shared::reopened_here`]), so has no log there. Each is matched
+/// whole from its start, so words a refusal only quotes never match.
 fn began_nothing_here(why: &str, machine: &str, folder: Option<&Path>) -> bool {
     let opens = [
         RELAYED_ELSEWHERE.to_owned(),
         format!("{machine}{DECLINED_NOW}"),
         format!("{machine}{LAUNCHER_REFUSED}"),
+        format!("{machine}{}", enters::CANT_BEGIN_IN),
     ];
     let whole = [
         format!("{machine}{STARTS_NO_SESSIONS}"),
@@ -1215,10 +1222,11 @@ pub struct Given {
     /// Named on the node's own command line; with none, a lend asked
     /// here is refused, so a lender's own node hands on no lend.
     pub lends_from: Option<String>,
-    /// The sealed file saying what this machine lends the machines it
-    /// made, if it lends any (`lend::lender`): their links' ends answer
-    /// each lend they ask by it, and refuse every one without it.
-    pub lend: Option<PathBuf>,
+    /// What this machine lends the machines it made, as its sealed file
+    /// says, if it lends any (`lend::lender`): their links' ends answer
+    /// each lend they ask by it, and refuse every one without it. Made
+    /// by whoever runs the node, so its stop can wait on its lends.
+    pub lend: Option<Arc<crate::lend::lender::Lender>>,
     /// Where this machine's sessions, running as another account, are
     /// present and speak on the mesh through the node, if they do, as a
     /// worker machine's do (`worker`).
@@ -1395,7 +1403,7 @@ where
     // is missing, costs only the workers' sessions, said as it fails: the
     // node runs on for its own, rather than leaving the machine with no
     // node at all.
-    let (serving, workers) = match serve_workers(given.worker.take()) {
+    let (serving, workers) = match serve_workers(given.worker.clone()) {
         Ok(served) => served.unzip(),
         Err(said) => {
             eprintln!("{said}");
@@ -1732,6 +1740,10 @@ fn redial_standing(
                 made.machine
             );
             made.provider.clone_from(asked);
+            // Named again, as a make now is once its start lands: its
+            // start ended with the node that asked it, and one made before
+            // makes were named, or whose naming failed, is named now.
+            name_made_room(book, &made);
             // The loop that reads it hasn't started, so it holds the sender.
             // Nothing is told on this Notify: no start waits on a machine
             // made before the node did, so none finds it unwanted, and it is
@@ -1948,6 +1960,24 @@ fn leaving_as_made(
         said.leaves_at = Some(said.leaves_at.map_or(*end, |leaves| leaves.min(*end)));
     }
     machine
+}
+
+/// Of the machines `released`, those no link reaches, as
+/// [`let_go_ended`] judges one: one the realm doesn't list, or lists as
+/// unreachable. One of the same name a link reaches, made again
+/// elsewhere or whose release failed, isn't let go of yet.
+fn unreached(
+    released: std::collections::BTreeSet<String>,
+    store: &impl Store,
+) -> std::collections::BTreeSet<String> {
+    let machines = store.machines();
+    let unreached = |name: &String| {
+        machines
+            .iter()
+            .find(|one| one.name == *name)
+            .is_none_or(|one| one.state == Readiness::Unreachable)
+    };
+    released.into_iter().filter(unreached).collect()
 }
 
 /// Lets go of each machine `book` says was made and stands, though its
@@ -2310,6 +2340,40 @@ fn name_room_for(book: &Book, machine: &str, who: &str) -> Result<bool, String> 
     Ok(named)
 }
 
+/// Names a machine `made` for a proven agent a room, as its asker would
+/// ask, so every agent's work may go to its places: on 27 November a
+/// start naming no room asked for a thirteenth machine past the
+/// provider's cap of twelve while a spot machine an agent had made held
+/// 39 places free, since its booking kept it for that agent alone. One
+/// made for the person, or for no agent proven, stays as booked, as
+/// [`may_name_room`] judges, and is said on the log only where naming
+/// one fails for another reason. Its name is its provider's word, so it
+/// is held to what a rooms ask's is, [`room_named`]: a line's end or a
+/// `#` in it would write some other machine into `agent-rooms`.
+fn name_made_room(book: &Book, made: &Made) {
+    let Some(asker) = made.asker.as_deref() else {
+        return;
+    };
+    if asker == made::PERSON || asker == made::UNKNOWN {
+        return;
+    }
+    // Trimmed, it would be another machine's name than the one booked.
+    let plain = match room_named(Some(&made.machine)) {
+        Ok(name) if name == made.machine => Ok(()),
+        Ok(name) => Err(format!("\"{name}\" has spaces about it")),
+        Err(why) => Err(why),
+    };
+    if let Err(why) = plain {
+        eprintln!("a machine made for {asker} stays theirs alone: {why}");
+        return;
+    }
+    match name_room_for(book, &made.machine, asker) {
+        Ok(true) => eprintln!("{} is named a room, made for {asker}", made.machine),
+        Ok(false) => {}
+        Err(why) => eprintln!("{} stays {asker}'s alone: {why}", made.machine),
+    }
+}
+
 /// Whether `who` may name `machine` a room, as `rooms_asked_by` says, by
 /// what `book` holds standing now, or why not.
 fn may_name_room(book: &Book, machine: &str, who: &str) -> Result<(), String> {
@@ -2516,6 +2580,10 @@ struct Shared<S> {
     lender: Option<Arc<crate::lend::lender::Lender>>,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
+    /// The account its fences' launchers run what it starts as, where it
+    /// is another than the node's own, as a worker machine's is
+    /// (`worker`); none otherwise, and then no folder is judged for it.
+    launches_as: Option<u32>,
     /// The ids of the signals this node said as its receptors this run,
     /// the only messages from a receptor's name it takes (`signals`).
     spoken: Arc<Mutex<HashSet<String>>>,
@@ -2685,6 +2753,7 @@ impl<S: Clone> Clone for Shared<S> {
             lends_from: self.lends_from.clone(),
             lender: self.lender.clone(),
             gates: self.gates.clone(),
+            launches_as: self.launches_as,
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
             receptors_at: self.receptors_at.clone(),
@@ -2949,6 +3018,13 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             .chain(self.served.health())
             .chain(self.builders.health())
             .chain(self.murmurs.health())
+            // A lend not taken refuses every machine it lends to, so it
+            // is said here, not only in the log.
+            .chain(
+                self.lender
+                    .as_deref()
+                    .map(crate::lend::lender::Lender::health),
+            )
             .collect();
         serde_json::Map::from_iter([
             ("version".to_owned(), daemon::VERSION.into()),
@@ -4071,17 +4147,11 @@ impl<S: Store> Shared<S> {
             eases: _,
             settles,
             lends_from,
-            lend,
-            // Bound and served by `run` alone.
-            worker: _,
+            lend: lender,
+            // Bound and served by `run` alone; only its account is kept.
+            worker,
             gates,
         } = given;
-        let lender = lend.map(|file| {
-            Arc::new(crate::lend::lender::Lender::from_file(
-                file,
-                runs.declarers.clone(),
-            ))
-        });
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner::after(&flows, &hello.realm)));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
@@ -4154,6 +4224,9 @@ impl<S: Store> Shared<S> {
             lends_from: lends_from.map(Into::into),
             lender,
             gates,
+            launches_as: worker
+                .map(|worker| worker.uid)
+                .filter(|uid| *uid != rustix::process::geteuid().as_raw()),
             spoken: Arc::default(),
             refused: Arc::default(),
             receptors_at: receptors,
@@ -4896,23 +4969,7 @@ impl<S: Store> Shared<S> {
         // A session that arrived stands as its cell, whose name its talk
         // is heard under.
         self.arrivals.named(&mut sessions);
-        let holders: Vec<hub::Holder> = sessions
-            .into_iter()
-            // One ended, or out of reach, takes no need.
-            .filter(|session| matches!(session.state, SessionState::Busy | SessionState::Idle))
-            .filter(|session| forage::is_address(&session.address))
-            .map(|session| hub::Holder {
-                // Tie records are keyed in upper case.
-                heard: heard
-                    .get(&session.address.to_ascii_uppercase())
-                    .copied()
-                    .unwrap_or_default(),
-                subjects: crate::networks::subjects(&session.presence["subjects"]),
-                address: session.address,
-            })
-            .filter(|holder| !holder.subjects.is_empty())
-            .collect();
-        hub::records(&holders)
+        hub::records(&hub::holders(sessions, &heard))
     }
 
     /// The records `making` makes of what the node holds, as the networks
@@ -5224,7 +5281,66 @@ impl<S: Store> Shared<S> {
         for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now()) {
             self.unbook(&made);
         }
+        self.forget_let_go_apart();
         power
+    }
+
+    /// Lets go of machines released for good as [`Self::forget_let_go`]
+    /// does, off the node's one thread where there is a runtime to run
+    /// it on: it holds and writes ledgers of megabytes, which the node's
+    /// loop never waits on.
+    fn forget_let_go_apart(&self) {
+        if self.shares.is_none() {
+            return;
+        }
+        match tokio::runtime::Handle::try_current() {
+            Ok(runtime) => {
+                let shared = self.clone();
+                drop(runtime.spawn_blocking(move || shared.forget_let_go()));
+            }
+            Err(_) => self.forget_let_go(),
+        }
+    }
+
+    /// Lets go, in every shared quest's ledger, of each machine this
+    /// node made and its book shows released for good, and that no link
+    /// reaches, so no deletion waits on a machine that will never link
+    /// again. The person's own machines, never made, one merely unlinked,
+    /// and one of the same name a link reaches, as one made again
+    /// elsewhere or whose release failed, stay.
+    fn forget_let_go(&self) {
+        let Some(shares) = self.shares.as_deref() else {
+            return;
+        };
+        let let_go = match self.book.standing() {
+            Ok(standing) => standing.let_go,
+            Err(error) => {
+                eprintln!(
+                    "the book of machines made can't be read, so no ledger lets go of one: {error}"
+                );
+                return;
+            }
+        };
+        let let_go = unreached(let_go, &self.store);
+        if let_go.is_empty() {
+            return;
+        }
+        let done = match shares.ledgers().let_go(&let_go) {
+            Ok(done) => done,
+            Err(error) => {
+                eprintln!("the ledgers couldn't let go of machines released: {error}");
+                return;
+            }
+        };
+        if !done.quests.is_empty() {
+            eprintln!(
+                "{} let go of the machines released for good",
+                done.quests.join(", ")
+            );
+        }
+        for (quest, error) in done.failed {
+            eprintln!("{quest}'s ledger couldn't let go of machines released: {error}");
+        }
     }
 
     /// Reads the cell each session carried here arrived with, and tells
@@ -9788,7 +9904,9 @@ impl<S: Store> Shared<S> {
                 .iter()
                 .any(|one| one.machine == made.machine)
         };
-        if started.is_err() && !used() {
+        if started.is_ok() {
+            self.name_made_room_once_started(&made).await;
+        } else if !used() {
             if let_go_unstarted(&made) {
                 unwanted.notify_one();
             } else {
@@ -9800,6 +9918,20 @@ impl<S: Store> Shared<S> {
             }
         }
         started
+    }
+
+    /// Names `made` every agent's room, as [`name_made_room`] judges, once
+    /// the start it was made for has landed on it: named sooner, another
+    /// agent's work could take the places its asker's start was made for,
+    /// and a start that failed would let go a machine others sat on. The
+    /// rooms file is rewritten under a lock that waits, so off the node's
+    /// own threads.
+    async fn name_made_room_once_started(&self, made: &Made) {
+        let (book, made) = (self.book.clone(), made.clone());
+        let naming = tokio::task::spawn_blocking(move || name_made_room(&book, &made));
+        if let Err(error) = naming.await {
+            eprintln!("naming a machine made a room ended early: {error}");
+        }
     }
 
     /// Starts `asked` on `made` once it has linked and its own facts, not
@@ -10009,7 +10141,11 @@ impl<S: Store> Shared<S> {
             && !declared
                 .as_ref()
                 .is_some_and(|declared| declared.pi_fences_itself);
+        // Whether it runs within the launcher this machine declares, which
+        // may run it as another account than the node's.
+        let mut launched = false;
         let within = held_within(fences, fence, (&asked.command, &agent), |kind| {
+            launched = true;
             crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
                 .map_err(|why| format!("{machine}{LAUNCHER_REFUSED}{kind}: {why}"))
         })?;
@@ -10025,6 +10161,9 @@ impl<S: Store> Shared<S> {
             &home,
             &machine,
         )?;
+        if launched {
+            self.enterable(&machine, &folder)?;
+        }
         let realm = self.realm.clone();
         let begins = folder.clone();
         let command = asked.command;
@@ -10049,13 +10188,19 @@ impl<S: Store> Shared<S> {
     /// run an agent asked from another machine stands in a work tree here
     /// only where that tree's quests are shared with it, as this node finds
     /// the folder, never as the ask says, and it enters the very folder
-    /// found.
+    /// found. An agent's run, which goes through its fence's launcher, is
+    /// refused a folder that launcher's account can't enter
+    /// ([`Self::enterable`]).
     async fn ground(
         &self,
         folder: PathBuf,
         by: By,
         far: Option<&str>,
     ) -> Result<(run::Folder, Option<spares::Ground>), String> {
+        if let By::Agent(_) = by {
+            self.enterable(&self.machine, &folder)
+                .inspect_err(|why| refused(why))?;
+        }
         let (By::Agent(_), Some(far)) = (by, far) else {
             return Ok((run::Folder::At(folder), None));
         };
@@ -10069,6 +10214,23 @@ impl<S: Store> Shared<S> {
         .inspect_err(|why| refused(why))?;
         let (folder, ground) = footing.entered();
         Ok((folder, Some(ground)))
+    }
+
+    /// Refuses what would begin in `folder` on `machine`, this one, through
+    /// a fence's launcher that runs it as an account other than the
+    /// node's (`launches_as`), where that account can't enter the folder
+    /// or one on its way there, naming the first that stops it, since
+    /// begun there it could only fail. Where the launcher runs it as the
+    /// node's own account, or that account's groups are unknown, any
+    /// folder passes, as before.
+    fn enterable(&self, machine: &str, folder: &Path) -> Result<(), String> {
+        let Some(account) = self.launches_as.and_then(enters::Account::of) else {
+            return Ok(());
+        };
+        match account.first_barred(folder) {
+            Some(barred) => Err(account.refusal(machine, folder, &barred)),
+            None => Ok(()),
+        }
     }
 
     /// Why the run `asked`, asking as `by`, goes nowhere, every machine
@@ -11264,13 +11426,33 @@ const LENDER_AWAITED_MOST: Duration = Duration::from_secs(1);
 
 const LENDER_ASKED_EVERY: Duration = Duration::from_millis(250);
 
+/// How often a lend its lender refused as stopping is asked again. Each
+/// ask sends the lend whole over the link its lender's stop is draining,
+/// and that lender takes none until it is back, a minute or more on, so
+/// it is asked again far less often than one no link reaches.
+#[cfg(not(test))]
+const LENDER_STOPPING_ASKED_EVERY: Duration = Duration::from_secs(5);
+
+/// Within [`LENDER_AWAITED_MOST`] in the node's tests, which ask again,
+/// and apart from [`LENDER_ASKED_EVERY`], so they tell the two apart.
+#[cfg(test)]
+const LENDER_STOPPING_ASKED_EVERY: Duration = Duration::from_millis(400);
+
+#[cfg(test)]
+const _: () = assert!(
+    LENDER_STOPPING_ASKED_EVERY.as_millis() > LENDER_ASKED_EVERY.as_millis()
+        && LENDER_STOPPING_ASKED_EVERY.as_millis() < LENDER_AWAITED_MOST.as_millis()
+);
+
 /// How a lend handed to the link reaching its lender ended.
+#[derive(Debug)]
 enum Handed {
     /// It ended as its lender said, or its client hung up.
     Ended,
-    /// The link ended before the lender said anything of it, so asking
-    /// again gives pi what this would have.
-    Unsaid,
+    /// The link ended before the lender said anything of it, or the
+    /// lender refused it as stopping, so asking again gives pi what this
+    /// would have: why it went unsaid.
+    Unsaid(String),
 }
 
 /// Hands a lend asked here to the link reaching the machine this one
@@ -11299,7 +11481,7 @@ async fn hand_on_lend<S: Store>(
         let why = match shared.asks.lend(&lender, lend.clone()).await {
             Ok(answers) => match lent_on(answers, &mut lines, &mut writing).await {
                 Handed::Ended => return,
-                Handed::Unsaid => format!("the link to {lender} ended before its lend did"),
+                Handed::Unsaid(why) => why,
             },
             Err(Unsent { why, sent: false }) => why,
             Err(Unsent { why, sent: true }) => {
@@ -11307,23 +11489,42 @@ async fn hand_on_lend<S: Store>(
                 return;
             }
         };
-        if tokio::time::Instant::now() + LENDER_ASKED_EVERY > until {
-            let why = format!("{why}, and no link to it stood within {LENDER_AWAITED_MOST:?}");
+        let (every, why) = asking_again(&why);
+        if tokio::time::Instant::now() + every > until {
             let _ = write(&mut writing, &refused(503, why)).await;
             return;
         }
         tokio::select! {
-            () = tokio::time::sleep(LENDER_ASKED_EVERY) => {}
+            () = tokio::time::sleep(every) => {}
             // A client that hung up waits for nothing.
             _ = lines.next_line() => return,
         }
     }
 }
 
+/// How soon a lend that went unsaid for `why` is asked again, and what pi
+/// is told if the wait ends first. A lender refusing it as stopping
+/// takes none until its node is back, so it is asked far less often
+/// than one no link reaches.
+fn asking_again(why: &str) -> (Duration, String) {
+    if why == STOPPING {
+        let why = format!(
+            "its lender's node was stopping, and took no new lend within \
+             {LENDER_AWAITED_MOST:?}"
+        );
+        (LENDER_STOPPING_ASKED_EVERY, why)
+    } else {
+        let why = format!("{why}, and no link to it stood within {LENDER_AWAITED_MOST:?}");
+        (LENDER_ASKED_EVERY, why)
+    }
+}
+
 /// Writes what a lend's lender `answers` a line each until it ends, its
 /// client at `lines` hangs up, or the link ends first. Where it ends
 /// after something was written, pi hears it refused, since asking again
-/// would start pi's answer over.
+/// would start pi's answer over. A lender whose first word refuses it as
+/// stopping took nothing of it upstream, so it goes unsaid, to be asked
+/// again as a lender no link reaches is, rather than reaching pi.
 async fn lent_on(
     mut answers: mpsc::Receiver<Lent>,
     lines: &mut tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
@@ -11335,13 +11536,21 @@ async fn lent_on(
             said = answers.recv() => {
                 let Some(said) = said else {
                     if !said_any {
-                        return Handed::Unsaid;
+                        return Handed::Unsaid(
+                            "the link to its lender ended before its lend did".to_owned(),
+                        );
                     }
                     let why = "the link to the lender ended partway through its answer";
                     let _ = write(writing, &Lent::Refused { status: 503, why: why.to_owned() })
                         .await;
                     return Handed::Ended;
                 };
+                if !said_any
+                    && let Lent::Refused { status: 503, why } = &said
+                    && why == STOPPING
+                {
+                    return Handed::Unsaid(why.clone());
+                }
                 said_any = true;
                 if write(writing, &said).await.is_err() || said.ends() {
                     return Handed::Ended;
@@ -11543,6 +11752,67 @@ mod tests {
         .expect("written");
         let continues = continuing(dir.path(), &Arc::default()).expect("logs that read are read");
         assert_eq!(continues(session), Ok(Some("s-steward".to_owned())));
+    }
+
+    #[test]
+    fn logs_that_disagree_are_named_once_by_their_paths_escaped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let session = "01a1667f-f5bc-7ba6-9290-033e899fff34";
+        let log = format!("2026-11-24T10-00-00-000Z_{session}.jsonl");
+        // Its own log, and a copy planted under a folder whose name would
+        // move the terminal and forge a line of the node's log.
+        for (folder, continues) in [
+            ("--home-kestrel--", "s-steward"),
+            ("--home-\u{1b}[2J\nforged--", "s-elder"),
+        ] {
+            let folder = dir.path().join(folder);
+            fs::create_dir_all(&folder).expect("made");
+            fs::write(
+                folder.join(&log),
+                format!("{{\"id\":\"{session}\",\"parentSession\":\"{continues}\"}}\n"),
+            )
+            .expect("written");
+        }
+        let unreadable = Arc::new(through::Unreadable::default());
+        let continues = continuing(dir.path(), &unreadable).expect("logs that read are read");
+        assert!(
+            continues(session).is_err(),
+            "its logs disagree, so what it continues can't be told"
+        );
+        let said = format!("{unreadable:?}");
+        let why = chain::Logs::scan(dir.path())
+            .expect("logs that read are read")
+            .disagreeing(session)
+            .expect("its logs disagree");
+        assert!(
+            !unreadable.first(&why),
+            "the first look says which logs disagree: {why}"
+        );
+        assert!(
+            why.starts_with(&format!(
+                "the 2 logs named for {session} don't all say what it continues"
+            )),
+            "{why}"
+        );
+        let root = dir.path().display();
+        assert!(
+            why.contains(&format!("{root}/--home-kestrel--/{log}")),
+            "each log named by its path, so the copy that isn't its own can be found: {why}"
+        );
+        assert!(
+            !why.contains(['\u{1b}', '\n'])
+                && why.contains(&format!("{root}/--home-\\u{{1b}}[2J\\nforged--/{log}")),
+            "a path's control characters escaped, so it can't move the terminal or forge a \
+             line: {why}"
+        );
+        assert!(continues(session).is_err(), "looked at again");
+        let later = continuing(dir.path(), &unreadable).expect("logs that read are read");
+        assert!(later(session).is_err(), "and at a later lapse");
+        assert_eq!(
+            format!("{unreadable:?}"),
+            said,
+            "a second look, and a later lapse's, say nothing more"
+        );
     }
 
     /// A holder in `dir` that says it holds at once, writing down in the
@@ -20330,6 +20600,26 @@ esac
     }
 
     #[tokio::test]
+    async fn a_lend_not_taken_is_said_in_the_nodes_health() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let given = Given {
+            lend: crate::lend::lender::Lender::named(Some(dir.path().join("lend.json")), &[]),
+            ..given_beside(&socket, None, None)
+        };
+        let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
+        let (mut client, _hello) = Speaking::hello(&socket).await;
+        client.ask(json!({"id": 2, "ask": "health"})).await;
+        let health = client.next().await;
+        assert!(
+            health["sources"].as_array().is_some_and(|sources| sources
+                .iter()
+                .any(|source| source["name"] == "lend" && source["state"] == "refused")),
+            "a lend file that isn't there refuses every machine: {health}"
+        );
+    }
+
+    #[tokio::test]
     async fn a_lend_whose_lender_no_link_reaches_is_refused_as_unavailable() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -20376,8 +20666,61 @@ esac
     #[tokio::test]
     async fn a_lend_whose_link_ends_before_it_says_anything_may_be_asked_again() {
         let (outcome, heard) = handed(Vec::new()).await;
-        assert!(matches!(outcome, Handed::Unsaid), "it may be asked again");
+        assert!(
+            matches!(outcome, Handed::Unsaid(_)),
+            "it may be asked again"
+        );
         assert!(heard.is_empty(), "pi hears nothing of it yet: {heard:?}");
+    }
+
+    #[tokio::test]
+    async fn a_lend_its_stopping_lender_refuses_is_asked_again_rather_than_told_to_pi() {
+        let stopping = Lent::Refused {
+            status: 503,
+            why: STOPPING.to_owned(),
+        };
+        let (outcome, heard) = handed(vec![stopping]).await;
+        assert!(
+            matches!(&outcome, Handed::Unsaid(why) if why == STOPPING),
+            "it may be asked again, saying why: {outcome:?}"
+        );
+        assert!(heard.is_empty(), "pi hears nothing of it yet: {heard:?}");
+    }
+
+    #[test]
+    fn a_lend_its_lender_refused_as_stopping_is_asked_again_less_often() {
+        let stopping = "this machine's node is stopping, so it takes no new lend; ask again soon";
+        assert_eq!(
+            STOPPING, stopping,
+            "the wire's words, as PROTOCOL.md says them"
+        );
+        assert_eq!(
+            asking_again(stopping),
+            (
+                LENDER_STOPPING_ASKED_EVERY,
+                "its lender's node was stopping, and took no new lend within 1s".to_owned()
+            ),
+            "a stopping lender is asked again at its own pace, and pi hears why"
+        );
+        assert_eq!(
+            asking_again("no link reaches skiff"),
+            (
+                LENDER_ASKED_EVERY,
+                "no link reaches skiff, and no link to it stood within 1s".to_owned()
+            ),
+            "one no link reaches is asked again sooner"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_lend_refused_unavailable_for_another_reason_reaches_pi() {
+        let busy = Lent::Refused {
+            status: 503,
+            why: "the model relay is busy".to_owned(),
+        };
+        let (outcome, heard) = handed(vec![busy.clone()]).await;
+        assert!(matches!(outcome, Handed::Ended), "{outcome:?}");
+        assert_eq!(heard, vec![busy], "pi hears it, as before");
     }
 
     #[tokio::test]
@@ -20806,7 +21149,7 @@ esac
         );
     }
 
-    // An orchestrator past its eight starts an hour still carries, since
+    // An orchestrator past its cell's starts an hour still carries, since
     // its ordered arrivals start uncounted, and the ask weighs a carry's
     // starts together, so one past the limit is refused before any
     // session ends.
@@ -20829,6 +21172,7 @@ esac
             once: None,
         };
         let unstarted = Err("skiff's node starts no sessions".to_owned());
+        let at_most = format!("a cell starts at most {} an hour", starts::CELL_AN_HOUR);
         for _ in 0..starts::CELL_AN_HOUR - 1 {
             assert_eq!(
                 ask(socket.clone(), Request::Start(new_work())).await,
@@ -20854,11 +21198,11 @@ esac
         let one = takes(vec![arrival("s-a")], false).await;
         assert!(
             matches!(&one, Ok(Response::Placement(Placement::Placed { machine, .. })) if machine == "skiff"),
-            "one more start fits the cell's eight: {one:?}"
+            "one more start fits the cell's number: {one:?}"
         );
         let two = takes(vec![arrival("s-a"), arrival("s-b")], false).await;
         assert!(
-            matches!(&two, Err(why) if why.contains("a cell starts at most 8 an hour")),
+            matches!(&two, Err(why) if why.contains(&at_most)),
             "two don't, weighed together: {two:?}"
         );
         assert_eq!(kept(), before, "neither ask kept anything in the book");
@@ -20869,8 +21213,8 @@ esac
         let before = kept();
         let full = takes(vec![arrival("s-a")], false).await;
         assert!(
-            matches!(&full, Err(why) if why.contains("a cell starts at most 8 an hour")),
-            "the cell's eight leave no room: {full:?}"
+            matches!(&full, Err(why) if why.contains(&at_most)),
+            "the cell's number leaves no room: {full:?}"
         );
         let ordered = takes(vec![arrival("s-a"), arrival("s-b"), arrival("s-c")], true).await;
         assert!(
@@ -20886,18 +21230,19 @@ esac
         };
         let not_from_here = takes(vec![elsewhere("s-a")], true).await;
         assert!(
-            matches!(&not_from_here, Err(why) if why.contains("a cell starts at most 8 an hour")),
+            matches!(&not_from_here, Err(why) if why.contains(&at_most)),
             "an arrival from another machine is no carry from here: {not_from_here:?}"
         );
         let fooled = takes(vec![new_work(), new_work()], true).await;
         assert!(
-            matches!(&fooled, Err(why) if why.contains("a cell starts at most 8 an hour")),
+            matches!(&fooled, Err(why) if why.contains(&at_most)),
             "but ordered frees only a carry's arrival, word for word: {fooled:?}"
         );
         assert_eq!(kept(), before, "no ask keeps anything in the book");
         let many = takes(vec![arrival("s-a"); TAKES_MOST + 1], true).await;
+        let bound = format!("past the {TAKES_MOST} an ask weighs");
         assert!(
-            matches!(&many, Err(why) if why.contains("past the 128 an ask weighs")),
+            matches!(&many, Err(why) if why.contains(&bound)),
             "an ask is bounded: {many:?}"
         );
     }
@@ -21661,11 +22006,12 @@ esac
         // Charged to WCJQSG, the nearest claim, rather than to agents of no
         // known cell, whose refusal ends the same way.
         assert!(
-            refused.starts_with(
-                "WCJQSG started 8 sessions in the last hour, and a cell starts at most 8 an hour; \
-                 there is room again in 60 minutes"
-            ) && refused.ends_with("tell your orchestrator, as a finding"),
-            "a failed start counts toward the nearest claim, so the ninth is refused: {refused}"
+            refused.starts_with(&format!(
+                "WCJQSG started {0} sessions in the last hour, and a cell starts at most {0} an \
+                 hour; there is room again in 60 minutes",
+                starts::CELL_AN_HOUR
+            )) && refused.ends_with("tell your orchestrator, as a finding"),
+            "a failed start counts toward the nearest claim, so one past it is refused: {refused}"
         );
         let book = fs::read_to_string(socket.with_file_name("starts.jsonl"))
             .expect("every start is written down");
@@ -21765,9 +22111,12 @@ esac
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
         let at = jiff::Timestamp::now().to_string();
-        // More sessions ended here than the node starts in an hour.
+        // More sessions ended here than the node starts in an hour. Each id
+        // is as long as the rest, since a resume of one that begins another
+        // counts as a start (pi may open the other), and s-gone-10 would
+        // begin s-gone-100.
         let wave = (0..=starts::NODE_AN_HOUR)
-            .map(|one| format!("s-gone-{one:02}"))
+            .map(|one| format!("s-gone-{one:03}"))
             .collect::<Vec<_>>();
         let project = |one: usize| dir.path().join(format!("project-{one}"));
         for (one, session) in wave.iter().enumerate() {
@@ -21824,13 +22173,16 @@ esac
             );
         }
         let newest = booked(socket).await;
-        let first = newest
+        // The newest before the last, since the starts listed reach back
+        // only so far, and the wave is longer.
+        let before_last = wave.len() - 2;
+        let earlier = newest
             .iter()
-            .find(|kept| kept["resumes"] == wave[0].as_str())
-            .expect("the first brought back is kept");
+            .find(|kept| kept["resumes"] == wave[before_last].as_str())
+            .expect("one brought back is kept");
         assert_eq!(
-            first["folder"],
-            project(0).to_str().expect("a plain path"),
+            earlier["folder"],
+            project(before_last).to_str().expect("a plain path"),
             "it begins in its own folder"
         );
         let last = newest
@@ -21841,8 +22193,12 @@ esac
             last["folder"], "src/project-last",
             "one said from home goes as a folder within it: {last}"
         );
-        assert_eq!(first["started_by"], "WCJQSG", "{first}");
-        assert_eq!(first["reopens"], wave[0].as_str(), "it reopens its session");
+        assert_eq!(earlier["started_by"], "WCJQSG", "{earlier}");
+        assert_eq!(
+            earlier["reopens"],
+            wave[before_last].as_str(),
+            "it reopens its session"
+        );
     }
 
     /// The starts the node on `socket` keeps, newest last, as the person
@@ -21992,7 +22348,8 @@ esac
         )
         .await
         .expect_err("in another folder it counts");
-        assert!(refused.starts_with("WCJQSG started 8"), "{refused}");
+        let full = format!("WCJQSG started {}", starts::CELL_AN_HOUR);
+        assert!(refused.starts_with(&full), "{refused}");
         // One whose start failed brought nothing back, so it may come back
         // at once, still uncounted.
         assert_eq!(
@@ -22008,7 +22365,8 @@ esac
         )
         .await
         .expect_err("on another machine it counts");
-        assert!(refused.starts_with("WCJQSG started 8"), "{refused}");
+        let full = format!("WCJQSG started {}", starts::CELL_AN_HOUR);
+        assert!(refused.starts_with(&full), "{refused}");
         let newest = booked(socket).await;
         let there = newest.last().expect("its start is kept");
         assert_eq!(there["refused"], refused.as_str(), "{there}");
@@ -26281,6 +26639,75 @@ esac
         );
     }
 
+    #[test]
+    fn a_machine_made_for_a_proven_agent_is_named_every_agents_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        for (name, asker) in [
+            ("tern", Some("ASKER1")),
+            ("wren", Some(made::PERSON)),
+            ("osprey", None),
+            ("harbour", Some(made::UNKNOWN)),
+        ] {
+            let mut made = made_by("/usr/bin/lend", name, a_day_out());
+            made.asker = asker.map(str::to_owned);
+            book.made(&made).expect("the make is kept");
+            name_made_room(&book, &made);
+            name_made_room(&book, &made);
+        }
+        assert_eq!(
+            book.agent_rooms(),
+            std::collections::BTreeSet::from(["tern".to_owned()]),
+            "only the agent's, once, though named twice: the person's stay theirs"
+        );
+        // A make the book couldn't keep is judged on what it holds.
+        let mut unkept = made_by("/usr/bin/lend", "skiff", a_day_out());
+        unkept.asker = Some("ASKER1".to_owned());
+        name_made_room(&book, &unkept);
+        assert!(
+            !book.agent_rooms().contains("skiff"),
+            "one the book holds no make of is never named"
+        );
+        // Its name is its provider's word, held to a rooms ask's.
+        for name in ["kestrel\nwren", "kestrel # wren", " kestrel"] {
+            let mut made = made_by("/usr/bin/lend", name, a_day_out());
+            made.asker = Some("ASKER1".to_owned());
+            book.made(&made).expect("the make is kept");
+            name_made_room(&book, &made);
+        }
+        assert_eq!(
+            book.agent_rooms(),
+            std::collections::BTreeSet::from(["tern".to_owned()]),
+            "a name that would write another machine into the file is never named"
+        );
+    }
+
+    #[test]
+    fn a_node_started_again_names_an_agents_standing_make_a_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        for (name, asker) in [("skiff", "ASKER1"), ("wren", made::PERSON)] {
+            let mut made = made_by("/usr/bin/lend", name, a_day_out());
+            made.asker = Some(asker.to_owned());
+            book.made(&made).expect("the make is kept");
+        }
+        let (to_dial, _dialled) = mpsc::unbounded_channel();
+
+        redial_standing(
+            &book,
+            &["/usr/bin/lend".to_owned()],
+            &Memory::default(),
+            &to_dial,
+        );
+
+        assert_eq!(
+            book.agent_rooms(),
+            std::collections::BTreeSet::from(["skiff".to_owned()]),
+            "the agent's make, whose start ended with the node, is every agent's room; \
+             the person's stays theirs"
+        );
+    }
+
     #[tokio::test]
     async fn a_room_released_is_a_room_no_longer() {
         use crate::wire::RoomsAct;
@@ -27883,6 +28310,66 @@ esac
         );
     }
 
+    // On a worker machine a fence's launcher runs a start as the worker's
+    // account, and pi-fence there couldn't begin in a folder that account
+    // can't enter, failing each minute with "spawn bash EACCES": the node
+    // refuses it first, saying why, and so as having begun nothing.
+    #[tokio::test]
+    async fn a_start_in_a_folder_its_launchers_account_cant_enter_is_refused_first() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
+        runs_commands(&mut link, dir.path());
+        // The node's own process relays, as a linked node's does.
+        link.client = i32::try_from(std::process::id()).ok();
+        link.fences_held = true;
+        // Its own account, which no test can change, stands in for the
+        // worker's: a folder it can't search stops it as another would.
+        link.launches_as = Some(rustix::process::geteuid().as_raw());
+        let closed = dir.path().join("closed");
+        fs::create_dir(&closed).expect("made");
+        fs::set_permissions(&closed, fs::Permissions::from_mode(0o600)).expect("closed");
+        let asked = |folder: &Path| Start {
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Strict,
+                    from: FenceFrom::Default,
+                }),
+                ..work(vec![Need::Machine("skiff".to_owned())])
+            },
+            folder: Some(folder.to_owned()),
+            strict: false,
+            command: vec!["pi".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+        };
+        let Err(why) = link.relayed("tern", asked(&closed)).await else {
+            panic!("a start where its launcher's account can't enter is refused");
+        };
+        let resolved = closed.canonicalize().expect("it resolves");
+        assert!(
+            why.starts_with(&format!(
+                "skiff{}{}, since its launcher runs it as account ",
+                enters::CANT_BEGIN_IN,
+                closed.display()
+            )) && why.contains(&format!("can't enter {};", resolved.display()))
+                && why.ends_with("ask for `--folder /` or a folder that account owns"),
+            "naming the folder, the account and what stops it: {why}"
+        );
+        assert!(
+            began_nothing_here(&why, "skiff", Some(&closed)),
+            "and as having begun nothing: {why}"
+        );
+        link.relayed("tern", asked(dir.path()))
+            .await
+            .expect("a folder its account enters starts as ever");
+        link.launches_as = None;
+        link.relayed("tern", asked(&closed))
+            .await
+            .expect("and where the launcher runs it as the node's account, nothing is judged");
+    }
+
     #[test]
     fn a_start_sent_on_declares_at_least_the_fence_it_was_placed_in() {
         use crate::declared::Kind;
@@ -28052,6 +28539,28 @@ esac
     }
 
     #[test]
+    fn a_machine_released_is_let_go_of_only_while_no_link_reaches_it() {
+        let store = Memory::default();
+        for (name, state) in [
+            ("tern", Readiness::Ready),
+            ("kestrel", Readiness::Unreachable),
+        ] {
+            store
+                .put_machine(&facts::Machine {
+                    state,
+                    ..facts::measure(name, &facts::Sources::nowhere())
+                })
+                .expect("what it said is kept");
+        }
+        let released = ["tern", "kestrel", "wren"].map(str::to_owned);
+        assert_eq!(
+            unreached(released.into(), &store),
+            std::collections::BTreeSet::from(["kestrel".to_owned(), "wren".to_owned()]),
+            "one unreachable or unlisted is let go of; tern, linked, stays"
+        );
+    }
+
+    #[test]
     fn a_machine_made_whose_time_is_up_leaves_once_no_link_reaches_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let path = dir.path().join("made.jsonl");
@@ -28190,10 +28699,11 @@ esac
             .await
             .expect_err("and is counted here, as an agent's");
         assert!(
-            refused.starts_with(
+            refused.starts_with(&format!(
                 "no person works on skiff, so it takes a relayed start as an agent's, and \
-                 refused it: agents of no known cell started 8 sessions"
-            ),
+                 refused it: agents of no known cell started {} sessions",
+                starts::CELL_AN_HOUR
+            )),
             "and says it was judged an agent's: {refused}"
         );
         let refused = link
@@ -28202,7 +28712,10 @@ esac
             .expect_err("the person's carry is counted the same");
         assert!(
             refused.starts_with("no person works on skiff, so it takes the person's carry")
-                && refused.contains("agents of no known cell started 8 sessions")
+                && refused.contains(&format!(
+                    "agents of no known cell started {} sessions",
+                    starts::CELL_AN_HOUR
+                ))
                 && !refused.contains("orchestrator"),
             "the person reads why, and isn't sent to an orchestrator: {refused}"
         );
@@ -28532,7 +29045,10 @@ esac
             .await
             .expect_err("and is counted here, as an agent's");
         assert!(
-            refused.contains("and refused it: agents of no known cell started 8 sessions"),
+            refused.contains(&format!(
+                "and refused it: agents of no known cell started {} sessions",
+                starts::CELL_AN_HOUR
+            )),
             "{refused}"
         );
         assert!(
@@ -29276,6 +29792,17 @@ esac
                 None,
                 true,
                 "wren's node would place it elsewhere",
+            ),
+            (
+                said(format!(
+                    "wren{}{}, since its launcher runs it as account 1001, which can't enter \
+                     /home/kestrel; ask for `--folder /` or a folder that account owns",
+                    enters::CANT_BEGIN_IN,
+                    folder.display()
+                )),
+                None,
+                true,
+                "wren's launcher can't enter its folder",
             ),
             (
                 said("its program failed".to_owned()),
