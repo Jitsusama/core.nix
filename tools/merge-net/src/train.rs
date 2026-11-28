@@ -51,6 +51,8 @@
 //! words name a failed check: the train cuts again a minute on, keeping
 //! its riders and its search, and only once its candidates have gone
 //! untaken for half an hour do the last one's riders fall.
+//! Each rider of a red that falls, and each rider of a candidate that
+//! splits, is told to the dates ledger as a risk to its date (`risks.rs`).
 //! A rider that conflicts, or that rode a failed candidate alone, falls:
 //! `train/fell/<head>` says why, and `ready` runs that head again alone, as
 //! before the train. A rider whose pull request moved on, or closed, steps
@@ -69,6 +71,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::risks::{Risk, Risks, Seen};
 use crate::state::short;
 use right_of_way::Ended;
 pub use right_of_way::gives_way;
@@ -225,6 +228,16 @@ pub fn seat(rides: bool, fell: Option<String>) -> Seat {
         (None, true) => Seat::Rides,
         (None, false) => Seat::Board,
     }
+}
+
+/// The number of the open pull request into main of the repository
+/// `slug` whose head is `head`, found by its commit; none where GitHub has
+/// none or can't be asked.
+pub fn pull_number(slug: &str, head: &str) -> Option<u64> {
+    pulls::pull_at(slug, head)
+        .ok()
+        .flatten()
+        .map(|pull| pull.number)
 }
 
 /// The subject GitHub's merge button gives the merge of pull request
@@ -550,6 +563,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     let mut waits = pulls::Waits::new();
     let ask = |rider: &Rider| pulls::asked_of(&slug, rider);
     let mut flakes = flaky::Flakes::default();
+    let risks = Risks::from_env(&slug);
     loop {
         let waiting = riders(&root);
         if waiting.is_empty() {
@@ -564,6 +578,9 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         };
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
         let mut mergings = aboard.mergings;
+        // Every rider aboard, kept before the split takes some, so a red
+        // that drops them all tells the ledger each one's pull request.
+        let pulls = mergings.clone();
         mergings.truncate(splitting.take());
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
@@ -600,6 +617,10 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             Gated::Passed => {}
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
             Gated::Red => {
+                let told = Told {
+                    risks: &risks,
+                    pulls: &pulls,
+                };
                 after_red(
                     &root,
                     &gated_red,
@@ -607,6 +628,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                     &done.merged,
                     &git,
                     &mut splitting,
+                    &told,
                 );
                 continue;
             }
@@ -805,9 +827,10 @@ fn unsent(
 }
 
 /// What follows a candidate's red that's neither main's nor a flake's: the
-/// run ends, and on its first red each of the riders that rode it (`merged`, of
-/// `mergings`) is built apart, and only when that names none is the train
-/// halved or a lone rider dropped (`red`).
+/// run ends, and on its first red each of the riders that rode it (`merged`,
+/// of `mergings`) is built apart, and only when that names none is the
+/// train halved or a lone rider dropped (`red`), each told to the dates
+/// ledger through `told`.
 fn after_red(
     root: &Path,
     gated: &flaky::Red<'_>,
@@ -815,6 +838,7 @@ fn after_red(
     merged: &[String],
     git: &dyn Fn(&[&str]) -> Result<String, String>,
     splitting: &mut Splitting,
+    told: &Told,
 ) {
     right_of_way::run_ends(root);
     splitting.taken();
@@ -834,20 +858,21 @@ fn after_red(
         listed: &listed,
         until: std::time::Instant::now() + apart::MOST_TIME,
     };
-    if !splitting.searching() && told_apart(root, &riders, git) {
+    if !splitting.searching() && told_apart(root, &riders, git, told) {
         return;
     }
-    red(root, gated.candidate, gated.log, merged, splitting);
+    red(root, gated.candidate, gated.log, merged, splitting, told);
 }
 
 /// After the candidate of `riders` failed, under the net's state `root`:
 /// whether building them apart, through `git` in the train's checkout,
-/// told the riders that broke it, who fall, the rest boarding the next
-/// candidate whole.
+/// told the riders that broke it, who fall, each told to the dates ledger
+/// through `told`, the rest boarding the next candidate whole.
 fn told_apart(
     root: &Path,
     riders: &apart::Riders<'_>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
+    told: &Told,
 ) -> bool {
     let breaking = match apart::find(root, riders, git, &mut flaky::Lenders) {
         apart::Found::Breaking(breaking) => breaking,
@@ -878,6 +903,7 @@ fn told_apart(
             riders.log.display()
         );
         let _ = fall(root, head, &said);
+        told.tell(Risk::Red, head, riders.candidate, &said);
     }
     // Nothing landed, so a rider that fell alone before, or a refusal of
     // the front, still leaves the train one red from emptying; and no
@@ -885,10 +911,43 @@ fn told_apart(
     true
 }
 
+/// Where the train tells the dates ledger of a risk to its riders, and
+/// the riders' pull requests, by which it names each.
+struct Told<'a> {
+    risks: &'a Risks,
+    pulls: &'a [Merging],
+}
+
+impl Told<'_> {
+    /// Tell the ledger of `risk` to the rider at `head`, at `candidate`,
+    /// for `why`.
+    fn tell(&self, risk: Risk, head: &str, candidate: &str, why: &str) {
+        let pr = self
+            .pulls
+            .iter()
+            .find(|pull| pull.head == head)
+            .map(|pull| pull.number);
+        self.risks.tell(&Seen {
+            pr,
+            risk,
+            run: candidate,
+            why,
+        });
+    }
+}
+
 /// After the candidate `candidate` of `merged` riders failed, its words in
 /// `log`: the next takes fewer riders, or the rider that rode it alone
-/// falls, or every rider does, as `splitting` says.
-fn red(root: &Path, candidate: &str, log: &Path, merged: &[String], splitting: &mut Splitting) {
+/// falls, or every rider does, as `splitting` says, each told to the
+/// dates ledger through `told`.
+fn red(
+    root: &Path,
+    candidate: &str,
+    log: &Path,
+    merged: &[String],
+    splitting: &mut Splitting,
+    told: &Told,
+) {
     let (falling, why) = match splitting.red(merged.len()) {
         After::Falls => (merged.to_vec(), "the candidate it rode alone"),
         After::AllFall => (
@@ -897,13 +956,19 @@ fn red(root: &Path, candidate: &str, log: &Path, merged: &[String], splitting: &
              failed too, so its red is not one rider's; the last",
         ),
         After::Narrows => {
-            println!(
-                "merge-net: the candidate {} failed changed-checks, so the train takes its \
-                 first {} of {} riders next",
+            let said = format!(
+                "the candidate {} failed changed-checks, so the train takes its first {} of \
+                 {} riders next",
                 short(candidate),
                 splitting.take(),
                 merged.len()
             );
+            println!("merge-net: {said}");
+            // Each rider of the split waits on another run, those taken
+            // next as much as those left for after them.
+            for head in merged {
+                told.tell(Risk::Split, head, candidate, &said);
+            }
             return;
         }
     };
@@ -920,6 +985,7 @@ fn red(root: &Path, candidate: &str, log: &Path, merged: &[String], splitting: &
             log.display()
         );
         let _ = fall(root, head, &said);
+        told.tell(Risk::Red, head, candidate, &said);
     }
 }
 
@@ -944,7 +1010,7 @@ fn gate(checkout: &Path, log: &Path) -> (Gated, Option<i32>) {
 }
 
 /// `owner/name` of the repository at `url`.
-fn slug_of(url: &str) -> String {
+pub fn slug_of(url: &str) -> String {
     // An ssh origin names its host before a colon, git@github.com:owner/repo.
     let path = url.rsplit_once(':').map_or(url, |(_, path)| path);
     path.trim_end_matches('/')
