@@ -26,6 +26,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   characters, made within 612 MB and read within 152 MB, so a copy of
   each subject kept beside the records, or of each presence's subjects
   kept while the holders are read, fails them
+- `judged.rs`: a plain run's path judged by `mycelium kept-path`, its
+  words read as the run's shell gives them, an empty `HOME` among them
 - `made.rs`: a machine made for a start from a provider's offer, linked,
   started on and let go at its time or once it hands over, each node and
   link a process of its own; nothing of the asker's environment, or its
