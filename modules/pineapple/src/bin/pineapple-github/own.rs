@@ -73,7 +73,18 @@ pub(super) struct Searched {
     floor: u64,
     read: HashMap<String, String>,
     told: HashSet<String>,
-    untold: Vec<Untold>,
+    untold: Vec<Held>,
+}
+
+/// A stretch held as its row couldn't be written, with why the journal
+/// last said so since the reader started, none before its first try. Why
+/// is kept only while the reader runs, never in the judged file, so a
+/// restart, as likely after mending the rows file, says why afresh, and
+/// a why that changes is said again, while the same one isn't said a
+/// round.
+struct Held {
+    span: Untold,
+    said: Option<String>,
 }
 
 /// What one search found: each pull request or issue to read, when each
@@ -113,7 +124,10 @@ impl Searched {
             floor,
             read: HashMap::new(),
             told: HashSet::new(),
-            untold,
+            untold: untold
+                .into_iter()
+                .map(|span| Held { span, said: None })
+                .collect(),
         }
     }
 
@@ -123,7 +137,7 @@ impl Searched {
         Own {
             from: self.from,
             floor: self.floor,
-            untold: self.untold.clone(),
+            untold: self.untold.iter().map(|held| held.span.clone()).collect(),
         }
     }
 
@@ -243,8 +257,8 @@ impl Searched {
     /// moving on settles, and tells Joel in a row of its own (left.rs), as
     /// nothing searches it again.
     pub(super) fn moved_on(&mut self, began: u64, found: Found, tell: &Left) {
-        for untold in std::mem::take(&mut self.untold) {
-            self.tell_of(untold, tell);
+        for held in std::mem::take(&mut self.untold) {
+            self.tell_of(held, began, tell);
         }
         if !found.answered {
             return;
@@ -267,7 +281,11 @@ impl Searched {
                     to,
                     rounds: 0,
                 };
-                self.tell_of(untold, tell);
+                let held = Held {
+                    span: untold,
+                    said: None,
+                };
+                self.tell_of(held, began, tell);
             }
         }
     }
@@ -280,27 +298,51 @@ impl Searched {
     /// the fewer rounds, as that stretch is still being left out: in a
     /// lasting flood every round's search is cut short, and held apart
     /// they'd be a span a round, each tried and its file read every round.
-    /// Why it couldn't be written is said only on a stretch's first try.
-    fn tell_of(&mut self, untold: Untold, tell: &Left) {
-        let meets = |held: &Untold| {
+    /// Why it couldn't be written is said on a stretch's first try since
+    /// the reader started, and again whenever why changes; a span met by a
+    /// stretch held already goes by what that stretch last said. One that
+    /// ended more than [`missed::MISSED_FOR`] before the round `began`, as
+    /// one read back from the judged file may, goes to the journal alone,
+    /// as For You would drop its row at the next one written.
+    fn tell_of(&mut self, held: Held, began: u64, tell: &Left) {
+        let Held { span: untold, said } = held;
+        let kept_for = missed::MISSED_FOR / 1000;
+        if untold.to.saturating_add(kept_for) < began {
+            eprintln!(
+                "<3>{}'s search for what Joel said left out threads changed from {} to {}, more \
+                 than a week ago, so For You wouldn't keep his row and only the journal says \
+                 so: search there for a stop",
+                untold.login,
+                github::stamp(untold.from),
+                github::stamp(untold.to)
+            );
+            return;
+        }
+        let meets = |held: &Held| {
             let near = missed::MEET / 1000;
-            held.login == untold.login
-                && held.from <= untold.to.saturating_add(near)
-                && untold.from <= held.to.saturating_add(near)
+            held.span.login == untold.login
+                && held.span.from <= untold.to.saturating_add(near)
+                && untold.from <= held.span.to.saturating_add(near)
         };
-        let aloud = untold.rounds == 0 && !self.untold.iter().any(meets);
-        if tell.own(&untold.login, untold.from, untold.to, aloud) {
+        let stretch = self.untold.iter().position(meets);
+        let held_said = stretch.and_then(|at| self.untold.get(at));
+        let mut said = said.or_else(|| held_said.and_then(|held| held.said.clone()));
+        if tell.own(&untold.login, untold.from, untold.to, &mut said) {
             return;
         }
         let rounds = untold.rounds + 1;
         if rounds < UNTOLD_ROUNDS {
-            match self.untold.iter_mut().find(|held| meets(held)) {
+            match stretch.and_then(|at| self.untold.get_mut(at)) {
                 Some(held) => {
-                    held.from = held.from.min(untold.from);
-                    held.to = held.to.max(untold.to);
-                    held.rounds = held.rounds.min(rounds);
+                    held.span.from = held.span.from.min(untold.from);
+                    held.span.to = held.span.to.max(untold.to);
+                    held.span.rounds = held.span.rounds.min(rounds);
+                    held.said = said;
                 }
-                None => self.untold.push(Untold { rounds, ..untold }),
+                None => self.untold.push(Held {
+                    span: Untold { rounds, ..untold },
+                    said,
+                }),
             }
             return;
         }
@@ -475,7 +517,7 @@ mod tests {
             rounds: 1,
         };
         assert_eq!(
-            searched.untold,
+            searched.kept().untold,
             [held],
             "held while its row can't be written"
         );
@@ -540,7 +582,7 @@ mod tests {
             rounds: 1,
         };
         assert_eq!(
-            searched.untold,
+            searched.kept().untold,
             [held],
             "from the first's start to the second's end, at the fewer rounds"
         );
@@ -563,7 +605,7 @@ mod tests {
             searched
                 .untold
                 .iter()
-                .map(|held| held.rounds)
+                .map(|held| held.span.rounds)
                 .collect::<Vec<_>>(),
             [UNTOLD_ROUNDS - 1],
             "held a round short of its last"
@@ -576,6 +618,30 @@ mod tests {
         assert!(
             searched.untold.is_empty(),
             "a rows file that stays broken holds it no longer, the journal alone saying so"
+        );
+    }
+
+    #[test]
+    fn a_held_span_a_week_past_its_end_is_let_go_unwritten() {
+        let rows = Rows::new("own-week");
+        let week = pineapple::missed::MISSED_FOR / 1000;
+        let kept = Own {
+            from: SINCE + week,
+            floor: 0,
+            untold: vec![Untold {
+                login: "joel.example".to_owned(),
+                from: SINCE - OWN_LAG,
+                to: SINCE - 60,
+                rounds: 2,
+            }],
+        };
+        let mut searched = Searched::new(SINCE + week, Some(kept), false, LAG);
+        searched.moved_on(SINCE + week, moving_on(None), &rows.left);
+        let written = std::fs::read_to_string(rows.home.join("pineapple/missed-github.json"))
+            .unwrap_or_default();
+        assert!(
+            searched.untold.is_empty() && written.is_empty(),
+            "older than For You keeps a row, it's neither written nor held: {written}"
         );
     }
 

@@ -53,13 +53,15 @@ impl Left {
     /// `from` to `to`, in seconds, went unsearched, as a search cut short
     /// or failing left them, so a stop of his there wasn't heard, and
     /// whether it's written: the search holds one that isn't (own.rs), as
-    /// nothing searches that span again. The journal says it couldn't be
-    /// written only when `aloud`.
-    pub(super) fn own(&self, login: &str, from: u64, to: u64, aloud: bool) -> bool {
+    /// nothing searches that span again. The journal says why it couldn't
+    /// be written only when that differs from what `said` holds, the why
+    /// last said of its stretch, which it then holds.
+    pub(super) fn own(&self, login: &str, from: u64, to: u64, said: &mut Option<String>) -> bool {
         let at = now();
         let (from, to) = (from.saturating_mul(1000), to.saturating_mul(1000));
         let say =
             |from: Option<u64>, to: u64, whole: bool| self.own_row(login, from, to, at, whole);
+        let aloud = |error: &str| said.replace(error.to_owned()).as_deref() != Some(error);
         self.keep(say(Some(from), to, true), at, say, aloud)
     }
 
@@ -76,7 +78,7 @@ impl Left {
             say(Some(from.saturating_mul(1000)), at, true),
             at,
             say,
-            aloud,
+            |_: &str| aloud,
         )
     }
 
@@ -146,17 +148,18 @@ impl Left {
 
     /// Keeps `row`, raised `at`, said with the rows it meets as `say` makes
     /// them, says in the journal what Joel reads, and whether it's written.
-    /// Why it couldn't be is said only when `aloud`, as a row is tried
-    /// again each round while it can't be: a thread's is said on the tries
-    /// its wait chose (owed.rs), and a span's on the first try of the
-    /// stretch it's held in (own.rs), so a broken rows file says so once a
-    /// stretch, not once a round.
+    /// Why it couldn't be is said only when `aloud` says so of that why,
+    /// as a row is tried again each round while it can't be: a thread's is
+    /// said on the tries its wait chose (owed.rs), and a span's on its
+    /// stretch's first try since the reader started and whenever why
+    /// changes (own.rs), so a broken rows file says so once a stretch and
+    /// a why, not once a round.
     fn keep(
         &self,
         row: Value,
         at: u64,
         say: impl FnOnce(Option<u64>, u64, bool) -> Value,
-        aloud: bool,
+        aloud: impl FnOnce(&str) -> bool,
     ) -> bool {
         let why = row["why"].as_str().unwrap_or_default().to_owned();
         match missed::keep(&self.file, &self.prefix, row, at, say) {
@@ -164,12 +167,14 @@ impl Left {
                 eprintln!("<5>wrote Joel's row in {}: {written}", self.file.display());
                 true
             }
-            Err(_) if !aloud => false,
             Err(error) => {
-                eprintln!(
-                    "<3>couldn't write Joel's row in {}: {why}: {error}",
-                    self.file.display()
-                );
+                let error = error.to_string();
+                if aloud(&error) {
+                    eprintln!(
+                        "<3>couldn't write Joel's row in {}: {why}: {error}",
+                        self.file.display()
+                    );
+                }
                 false
             }
         }

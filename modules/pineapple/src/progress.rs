@@ -18,12 +18,14 @@
 //! lets that go unnamed, its `since` already past it. A reader from before
 //! held spans were kept ignores `untold` under `own` and writes the file
 //! back without it, so going back to one lets them go unnamed too, the
-//! search already past them. One owed that GitHub
-//! won't read again holds when it was last read whole back for the hours
-//! until it's let go, three more while its row in For You can't be
-//! written (six on a site searched by author, a round a minute), and on
-//! while what notifies Joel owes it afresh, so
-//! it reads as a reader that isn't reading, which there it isn't.
+//! search already past them. One read back more than a week after it
+//! ended is said in the journal alone, as For You wouldn't keep its row,
+//! and one that can't be read is named there as it's let go. One owed
+//! that GitHub won't read again holds when it was last read whole back
+//! for the hours until it's let go, three more while its row in For You
+//! can't be written (six on a site searched by author, a round a minute),
+//! and on while what notifies Joel owes it afresh, so it reads as a
+//! reader that isn't reading, which there it isn't.
 
 use std::path::Path;
 
@@ -123,7 +125,7 @@ pub fn read(state: &Path, site: &str) -> Option<Judged> {
         Some(Own {
             from: own.get("from")?.as_u64()?,
             floor: own.get("floor")?.as_u64()?,
-            untold: untold(own),
+            untold: untold(own, site),
         })
     });
     let owed = kept
@@ -155,22 +157,43 @@ pub fn read(state: &Path, site: &str) -> Option<Judged> {
     })
 }
 
-/// The spans `own` holds under `untold`, none where an older file kept
-/// none; one it can't read is left out.
-fn untold(own: &Value) -> Vec<Untold> {
-    own.get("untold")
+/// The spans `own` holds under `untold` in `site`'s file, none where an
+/// older file kept none; those it can't read are left out, the journal
+/// naming them in one line, as no row will ever tell Joel of them.
+fn untold(own: &Value, site: &str) -> Vec<Untold> {
+    let mut unread = Vec::new();
+    let spans = own
+        .get("untold")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
         .filter_map(|held| {
-            Some(Untold {
-                login: held.get("login")?.as_str()?.to_owned(),
-                from: held.get("from")?.as_u64()?,
-                to: held.get("to")?.as_u64()?,
-                rounds: u32::try_from(held.get("rounds")?.as_u64()?).ok()?,
-            })
+            let span = span(held);
+            if span.is_none() {
+                unread.push(held.to_string());
+            }
+            span
         })
-        .collect()
+        .collect();
+    if !unread.is_empty() {
+        eprintln!(
+            "<4>{} holds spans its search left out that it can't read, so they're let go and \
+             no row tells Joel of them: {}",
+            file(site),
+            unread.join(", ")
+        );
+    }
+    spans
+}
+
+/// The span `held` names, none where it can't be read.
+fn span(held: &Value) -> Option<Untold> {
+    Some(Untold {
+        login: held.get("login")?.as_str()?.to_owned(),
+        from: held.get("from")?.as_u64()?,
+        to: held.get("to")?.as_u64()?,
+        rounds: u32::try_from(held.get("rounds")?.as_u64()?).ok()?,
+    })
 }
 
 /// The count `owed` keeps under `name`, none where an older file kept none.
