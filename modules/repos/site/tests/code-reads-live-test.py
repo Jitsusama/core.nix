@@ -17,7 +17,8 @@ the lines the live ones take and those head.ts writes for counts up to 999
 repositories and for one thing worth a look of each kind but a gone folder,
 not shift as its feeds arrive on a first visit or a reload, nor hold room for
 what a reload forgets or at another width, show a first visit held unseen at a
-reader's first key, press or Tab, the press only showing it, but not at its own
+reader's first key, press or Tab, the press only showing it and one making no
+click leaving the next key its own, but not at its own
 landing on a deep link, draw a second's burst of records a few times rather
 than each, draw a thread for each cell joining two repositories on the map
 under the work and walk it by keys, and pass the web-design skill's page
@@ -52,6 +53,7 @@ from live_page import (
     Budget,
     Opened,
     Served,
+    a_press_with_no_click_lets_a_key_act,
     first_press_only_shows,
     readied,
     serving,
@@ -831,6 +833,18 @@ def test_the_press_that_shows_a_first_visit_only_shows_it(
     growing = '[data-place="growing"]'
     acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
     opened.first(lambda page: first_press_only_shows(page, growing, acted))
+    opened.close()
+
+
+def test_a_press_with_no_click_that_shows_a_first_visit_lets_a_key_act(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    growing = '[data-place="growing"]'
+    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
+    opened.first(lambda page: a_press_with_no_click_lets_a_key_act(page, "#lede", growing, acted))
     opened.close()
 
 

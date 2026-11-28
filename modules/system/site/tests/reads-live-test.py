@@ -15,7 +15,8 @@ and a good part read
 from a kept answer never among them, its note said where it belongs. Its keys and
 places must move the cursor from section to section, a machine's address
 must put it on that machine, and nothing may shift as it draws. Held unseen until it
-draws, it must be shown at a reader's first key, press or Tab, the press only showing it.
+draws, it must be shown at a reader's first key, press or Tab, the press only showing it,
+and a press making no click must leave the next key its own.
 Anything the page
 logs fails it, since that is how it drew four empty parts unseen on 16 November.
 The server, the browser and the tab are modules/local-sites/tests/live_page.py's.
@@ -40,6 +41,7 @@ from live_page import (
     Budget,
     Opened,
     Served,
+    a_press_with_no_click_lets_a_key_act,
     first_press_only_shows,
     readied,
     serving,
@@ -920,6 +922,19 @@ def test_the_press_that_shows_the_page_only_shows_it(
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
     acted = "() => document.getElementById('keys').open"
     opened.first(lambda page: first_press_only_shows(page, "#help", acted))
+    opened.close()
+
+
+def test_a_press_with_no_click_that_shows_the_page_lets_a_key_act(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    skipped = "() => location.hash === '#parts'"
+    opened.first(
+        lambda page: a_press_with_no_click_lets_a_key_act(page, ".wordmark", ".skip", skipped)
+    )
     opened.close()
 
 

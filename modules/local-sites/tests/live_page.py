@@ -416,6 +416,28 @@ def first_press_only_shows(page: Page, pressed: str, acted: str) -> None:
     page.wait_for_function(acted)
 
 
+def a_press_with_no_click_lets_a_key_act(page: Page, still: str, link: str, acted: str) -> None:
+    """Show `page` by a press on `still` that ends in no click, then find Enter on `link` acts.
+
+    Only the click of the press that shows the page is let go, so a press that
+    makes none, as a right button's, leaves the reader's next key its own: Enter
+    on a link follows it. `acted` is a script answering whether the link has
+    acted. The tab must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.locator(still).click(button="right")
+    expect(
+        page.locator("html"), f"a press on {still} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    page.locator(link).focus()
+    page.keyboard.press("Enter")
+    # A click acts on the frame it lands in, so a frame later shows whether it did.
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => done(null)))")
+    assert page.evaluate(acted), (
+        f"Enter on {link} after a press that made no click did nothing, so its click was let go"
+    )
+
+
 def _holds_its_cap(page: Page) -> None:
     held = page.evaluate("() => globalThis.capHeld === true")
     assert held, "the tab wasn't readied with CAP_HELD, so the cap could show the page instead"
