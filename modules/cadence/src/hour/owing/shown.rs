@@ -156,6 +156,26 @@ pub fn asked(ledger: &[Entry]) -> BTreeSet<String> {
     held(ledger).flat_map(|e| e.asked.iter().cloned()).collect()
 }
 
+/// How far back the hour reads the questions of the lines held to a fix
+/// shown, and their replies: a line waits a week back in for its owner's
+/// word, and it may have been asked a week before it came back.
+const HEARD_FOR: i64 = 14 * DAY;
+
+/// From when the hour, at `now` in seconds, reads the mesh for the lines
+/// held to a fix shown, in milliseconds: the oldest question any of them
+/// was asked in, since a line held open is asked nothing more and its
+/// owner may answer days on, but never more than `HEARD_FOR` back.
+#[must_use]
+pub fn heard_from(ledger: &[Entry], now: i64) -> i64 {
+    let furthest = (now - HEARD_FOR) * 1000;
+    held(ledger)
+        .flat_map(|e| e.asked.iter())
+        .filter_map(|id| stamped_at(id))
+        .min()
+        .unwrap_or(now * 1000)
+        .max(furthest)
+}
+
 /// Who may name the fix of a line asked in one of `questions`: its owner,
 /// each it was put to, and each its question went to.
 #[must_use]

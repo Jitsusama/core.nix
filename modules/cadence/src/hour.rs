@@ -248,7 +248,8 @@ fn tell_shown(ledger: &[findings::Entry], now: i64, card: &mut String) {
 }
 
 /// Hears the replies to the hour's questions naming the fixes of the lines
-/// it holds to a fix shown, from the mesh's last `ASKED_FOR`, opening only
+/// it holds to a fix shown, from the oldest question they were asked in, at
+/// most two weeks back, opening only
 /// the files of cadence and of those who may answer, and judges whether
 /// each change a reply names runs here, as a miss's check is judged.
 fn hear_fixes(
@@ -263,7 +264,7 @@ fn hear_fixes(
     if asked.is_empty() {
         return Ok(());
     }
-    let from = (now - findings::ASKED_FOR) * 1000;
+    let from = owing::shown::heard_from(ledger, now);
     let questions: Vec<Message> = mesh
         .sent_since_by(from, &BTreeSet::from([crate::FROM.to_owned()]))
         .into_iter()

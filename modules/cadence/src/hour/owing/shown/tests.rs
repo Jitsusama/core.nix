@@ -442,3 +442,40 @@ fn a_line_with_a_rule_of_its_own_or_routed_to_each_owner_still_closes_by_it() {
         "a drag or red line wasn't held to a fix shown"
     );
 }
+
+/// A line held open is asked nothing more, so its owner's answer may come
+/// days after its question, past the two days a question is kept for
+/// asking; the hour still hears it, from as far back as two weeks.
+#[test]
+fn an_answer_days_after_its_question_still_names_the_fix() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let dir = tempfile::tempdir().expect("a folder for the test");
+    let mesh = crate::mesh::Mesh {
+        root: dir.path().to_owned(),
+    };
+    std::fs::create_dir_all(dir.path().join("mesh-workflow/messages")).expect("the messages");
+    let reply = message(
+        NOW + 4 * DAY,
+        "OWNER",
+        "CADENCE",
+        Some(&questions[0].id),
+        "None: a holiday.",
+    );
+    for sent in [&questions[0], &reply] {
+        mesh.send(sent).expect("a message sent");
+    }
+    let now = NOW + 5 * DAY;
+    super::super::super::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &[], now)
+        .expect("the fixes heard");
+    assert_eq!(
+        ledger[0].shown.word.as_ref().map(|w| w.said.clone()),
+        Some(Said::Unneeded("a holiday.".to_owned())),
+        "an answer five days after its question went unheard"
+    );
+    assert_eq!(
+        heard_from(&ledger, NOW + 20 * DAY),
+        (NOW + 6 * DAY) * 1000,
+        "the mesh was read from further back than two weeks"
+    );
+}
