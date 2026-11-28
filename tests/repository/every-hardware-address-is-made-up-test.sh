@@ -16,11 +16,12 @@ trap 'rm -rf "$work"' EXIT
 mkdir "$work/made-up" "$work/kept-only" "$work/none"
 # Makers' addresses, one for each of 0, 4, 8 and c as the second digit,
 # the second after an id's colon and the third and fifth before one, the
-# fifth's beyond it running on into a word. They're written with dashes and
+# fifth's beyond it running on into a word that isn't hex, so an octet
+# alone is bounded by a word, not a hex digit. They're written with dashes and
 # given their colons here, since the check reads this file too and would
 # refuse them as written.
 printf '%s\n' '00-00-00-00-00-01' 'mac:04-00-00-00-00-01' 'device:48-00-00-00-00-01:map' \
-  '0C-00-00-00-00-01' 'device:8c-00-00-00-00-01:cafe' | tr - : >"$work/made-up/copied.txt"
+  '0C-00-00-00-00-01' 'device:8c-00-00-00-00-01:cage' | tr - : >"$work/made-up/copied.txt"
 # Made-up ones of each kind, runs of seven and eight octets, one ending in
 # a template, one at the tail of a word and one running on into a word
 # (each the colon form of a maker's), seven octets ended by a hex word, and
