@@ -547,6 +547,14 @@ ShellRoot {
             expect("For You's History asked again hands back the rows it held",
                 whole.length > 0 && wholeFresh.length === 0,
                 `${wholeFresh.length} of ${whole.length} new`);
+            // History's drawer says what its side's count is made of, term
+            // by term of resolvedCount, so its facts add up to that count
+            // (#7188's round, 2).
+            const keptFacts = now.historyRow.drawer()?.facts ?? [];
+            const keptSum = keptFacts.reduce((sum, one) => sum + Number(one.value), 0);
+            expect("History's drawer counts add up to its row's own count",
+                now.resolvedCount > 0 && keptSum === now.resolvedCount,
+                JSON.stringify([keptFacts, now.resolvedCount]));
             // Each notice's row is the one the daemon served, muted and
             // For You's as it came (row.rs), with nothing made of it here.
             const served = new Set(pastNotices.pastRows(["desktop", "slack"]));
@@ -2140,7 +2148,28 @@ ShellRoot {
                 follows: "It stays as it is." }, { value: "Roll It Back", label: "Roll It Back" }],
                 wants: { choices: [{ label: "Keep It", follows: "It stays as it is." }] } }),
             "f.json": secondText("f", { happened: "" }),
-            "c.json": secondText("c", { act: "Clear It" }) });
+            "c.json": secondText("c", { act: "Clear It" }),
+            // And one whose choices are named as the launcher's own acts, one
+            // of them only where a line break hides the rest, which, outside
+            // the closed set, is held back for its character.
+            "p.json": secondText("p", { choices: [
+                { value: "clear", label: now.lookActNames[2], follows: "It goes." },
+                { value: "talk", label: now.lookActNames[5], follows: "You talk." },
+                { value: "hid", label: `${now.lookActNames[2]}\nfor good`, follows: "Gone." },
+                { value: "Keep It", label: "Keep It", follows: "It stays as it is." }],
+                wants: undefined }),
+            // And one whose every choice is named as the launcher's own act,
+            // so none is left to press.
+            "q.json": secondText("q", { choices: [
+                { value: "clear", label: now.lookActNames[2] },
+                { value: "talk", label: now.lookActNames[5] }], wants: undefined }),
+            // And one whose every choice is held back, each for another cause:
+            // a character outside the set, a length past what's read, and a
+            // letter that draws as an act's.
+            "r.json": secondText("r", { choices: [
+                { value: "da", label: "\u0414\u0430" },
+                { value: "long", label: `Keep ${"x".repeat(92)}` },
+                { value: "clear", label: "Cle@r It" }], wants: undefined }) });
         const secondRow = () => looked().find(row => row.key === "on:look:s");
         const seconds = secondRow();
         const informing = looked().find(row => row.key === "on:look:i");
@@ -2185,6 +2214,42 @@ ShellRoot {
         expect("an act named as another act is, named as the launcher names it",
             posing !== undefined && posing.name === firstOpen?.name,
             JSON.stringify([posing?.name, firstOpen?.name]));
+        const posed = looked().find(row => row.key === "on:look:p");
+        const posedAnswers = (posed?.verbs() ?? []).map(act => act.key)
+            .filter(key => key.startsWith("verb:on:look:answer:p:"));
+        const posedFacts = (posed?.drawer().facts ?? []).map(each => each.label);
+        expect("a choice named as one of the launcher's own acts is left out of its row's acts"
+            + " and drawer, however its name hides the rest",
+            JSON.stringify(posedAnswers) === JSON.stringify(["verb:on:look:answer:p:Keep It"])
+                && posedFacts.includes("Keep It")
+                && !posedFacts.some(label => label.startsWith(now.lookActNames[2])
+                    || label === now.lookActNames[5]),
+            JSON.stringify([now.lookActNames, posedAnswers, posedFacts]));
+        // What was held back is counted in the drawer, and only where some
+        // was, each cause apart, so it says only what's true of each (#6562,
+        // 229 and 235); and a row whose every choice was held back, for
+        // whatever cause, doesn't say it asks you, since nothing is left to
+        // press (#6562's eighth review).
+        const posedValues = (posed?.drawer().facts ?? []).map(each => [each.label, each.value]);
+        const unposed = (seconds?.drawer().facts ?? []).map(each => each.label);
+        const allPosed = looked().find(row => row.key === "on:look:q");
+        const allHeld = looked().find(row => row.key === "on:look:r");
+        const heldValues = (allHeld?.drawer().facts ?? []).map(each => [each.label, each.value]);
+        const worded = "worded as the launcher's own acts, so not offered";
+        const unvouched = "with a character the launcher can't vouch for, so not offered";
+        const heldOf = (values, said) => values.some(each => JSON.stringify(each)
+            === JSON.stringify(["Held Back", said]));
+        expect("a drawer counts the choices held back by cause, only where some were, and a"
+            + " row left none to press doesn't ask you",
+            heldOf(posedValues, `2 ${worded} \u00b7 1 ${unvouched}`)
+                && heldOf(heldValues, `1 ${worded} \u00b7 1 ${unvouched}`
+                    + " \u00b7 1 too long to check, so not offered")
+                && !unposed.includes("Held Back")
+                && allPosed !== undefined && allPosed.side === informing?.side
+                && !String(allPosed.side).startsWith("asks you")
+                && allHeld !== undefined && allHeld.side === informing?.side,
+            JSON.stringify([posedValues, heldValues, unposed, allPosed?.side, allHeld?.side,
+                informing?.side]));
         const secondOpen = secondActs.find(act => act.key === "verb:on:look:open:s");
         expect("its act named in its own words, its verb the launcher's",
             secondOpen?.name === "Review It" && secondOpen?.verb === firstOpen?.verb
@@ -2346,6 +2411,26 @@ ShellRoot {
         // anew at each revision, so they're kept by what they say.
         const toDo = (title, deadline) => ({ v: 2, title: title, ready: true,
             raisedAt: Date.now() - 2 * 3600000, deadline: deadline ?? null });
+        // Later's drawer names each item it holds that says what it waits
+        // for or how long it has, as its row says it at its side, and
+        // names them all as any place does where none says either
+        // (#7188's round, 2).
+        // The node says when an item was raised as a time in words, as
+        // NeedsYou.waited reads it.
+        const laterRaised = new Date(Date.now() - 2 * 3600000).toISOString();
+        WaitingOnYou.later = [{ v: 2, title: "Pay The Bill", ready: false, raisedAt: laterRaised,
+            minutes: 5 }, { v: 2, title: "Say Nothing", ready: false, raisedAt: null }];
+        const laterFacts = now.laterRow?.drawer()?.facts ?? [];
+        expect("Later's drawer says what one waits for and how long, and leaves out the other",
+            laterFacts.length === 1 && laterFacts[0].label === "Pay The Bill"
+                && laterFacts[0].value.startsWith("5 min \u00b7 waiting "),
+            JSON.stringify(laterFacts));
+        WaitingOnYou.later = [{ v: 2, title: "Say Nothing", ready: false, raisedAt: null }];
+        const laterNamed = now.laterRow?.drawer() ?? null;
+        expect("Later's drawer names them as any place does where none says either",
+            laterNamed !== null && JSON.stringify(laterNamed).includes("Say Nothing"),
+            JSON.stringify(laterNamed));
+        WaitingOnYou.later = [];
         WaitingOnYou.now = [toDo("Sign In"), toDo("Say Yes")];
         now.lookTexts = { "d.json": lookAt("d", "Read D") };
         Sessions.wanting = [{ address: "WANTB", title: "Session B", presence: {

@@ -15,7 +15,8 @@
 // sources' waking counts home found after its fill as a slice, which only
 // home's fill leaves to one, searching home again but for a chord. What
 // was presented is said by
-// place, each change timed from the earliest line not yet drawn
+// place, each change timed from the earliest line not yet drawn, and a
+// drawer only from a key its own opening heard shortly before
 // (launcher/Presented.js). A closing makes again only the spots of the
 // things whose stamp moved (launcher/Spots.js). y's flash starts its
 // time a turn after the frame that draws it, only for the newest yank
@@ -291,6 +292,31 @@ QtObject {
             Collector.standingSaid(0.4, stoodAtAsk), "");
         check(failures, "nor does one with no standing read",
             Collector.standingSaid(30, null) + Collector.standingSaid(30, {}), "");
+        // Past the rooms, what the sweeps kept since set the collector.
+        const stoodPastRooms = Object.assign({}, stoodAtAsk,
+            { roomsCapAt: 310.2, collectsBy: "kept" });
+        check(failures, "a stall says where the rooms cap the chunks and what set the collector",
+            Collector.standingSaid(30, stoodPastRooms),
+            "; at the ask, chunks 300 of 322 MB (the rooms 310 MB, set by the rooms and what"
+            + " the sweeps kept since) and outside 27 of 59 MB");
+        check(failures, "Qt's own limit is said by its name",
+            Collector.limitSaid(Object.assign({}, stoodPastRooms, { collectsBy: "sweep" })),
+            " (the rooms 310 MB, set by Qt's own limit)");
+        check(failures, "as are the room and the rooms",
+            Collector.limitSaid(Object.assign({}, stoodPastRooms, { collectsBy: "room" }))
+            + Collector.limitSaid(Object.assign({}, stoodPastRooms, { collectsBy: "rooms" })),
+            " (the rooms 310 MB, set by the room past what they held)"
+            + " (the rooms 310 MB, set by the rooms)");
+        check(failures, "a heap with no room asked says so, not that it has none left",
+            Collector.limitSaid({ roomsCapAt: -1, collectsBy: "sweep" }),
+            " (no room asked, set by Qt's own limit)");
+        check(failures, "a limit it doesn't know is left unsaid, the cap kept",
+            Collector.limitSaid({ roomsCapAt: 310.2, collectsBy: "later" }),
+            " (the rooms 310 MB)");
+        check(failures, "and a cap that isn't a number says nothing",
+            Collector.limitSaid({ roomsCapAt: NaN, collectsBy: "kept" })
+            + Collector.limitSaid({ roomsCapAt: "310", collectsBy: "kept" })
+            + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
     }
@@ -1882,10 +1908,32 @@ QtObject {
             Pacing.drawerCame(false, 0, true), "the frame after its letter");
     }
 
+    // A For You drawer said it was presented 785660 ms from its key, and
+    // another 392870 (Joel's journal, 27 November): the key kept while a
+    // drawer served apart was awaited timed one that came minutes on, or
+    // in a later opening. A drawer is timed only from a key of its own
+    // opening, pressed shortly before.
+    function drawersFromTheirKeys(failures) {
+        check(failures, "a drawer a round trip after its key is timed from it",
+            Presented.drawerKeyed(1000, 0, 1071), 1000);
+        check(failures, "and one just inside the bound still is",
+            Presented.drawerKeyed(1000, 0, 10999), 1000);
+        check(failures, "but one made as long after its key as the bound isn't",
+            Presented.drawerKeyed(1000, 0, 11000), 0);
+        check(failures, "nor one minutes on in the same opening",
+            Presented.drawerKeyed(1000, 0, 393870), 0);
+        check(failures, "nor one whose key was pressed before the launcher last shut",
+            Presented.drawerKeyed(1000, 1500, 2000), 0);
+        check(failures, "nor one no key brought", Presented.drawerKeyed(0, 0, 50), 0);
+        check(failures, "a key pressed since the launcher shut times its drawer",
+            Presented.drawerKeyed(2000, 1500, 2060), 2000);
+    }
+
     function run() {
         const failures = [];
         const every = 250;
         drawers(failures);
+        drawersFromTheirKeys(failures);
 
         const first = Pacing.heard(Pacing.rested(), 1000, every);
         check(failures, "the first change is taken at once", first.now, true);
