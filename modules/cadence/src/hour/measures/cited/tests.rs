@@ -296,6 +296,37 @@ fn labelled_descriptions_nested_points_and_a_need_denied_are_no_asks() {
 }
 
 #[test]
+fn plain_labelled_descriptions_are_no_asks_but_one_asking_after_its_label_is() {
+    // WCJQSG's own backlog lines of 28 November, its labels unbolded
+    // (d564e06d): asks restated, not asks or dates.
+    let text = "These need you:\n\
+                - Scale: the views handle thousands of machines, not about a hundred.\n\
+                - The local web pages: they're useful and fast instead of messy and slow. \
+                You called one useless.\n\
+                - Small fixes: no stuck text in the footer, and old trees and quests are \
+                cleaned up.\n\
+                - Value: less hunting, and you act wherever you already are.\n\
+                - Value: your own work stays smooth however many agents run.\n\
+                - Why: it's your biggest daily frustration, and it decides the rest.\n\
+                - The flag: could you turn it on?\n\
+                - 12:00 suits, or say another.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = [
+        "The flag: could you turn it on",
+        "12:00 suits, or say another",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a plain labelled description was read as an ask, or one asking after its label or \
+         a point opening with a time was missed"
+    );
+}
+
+#[test]
 fn a_line_both_timing_and_asking_counts_once() {
     let line = said("Can you check it goes live at 12:00?");
     let m = judged(&line, "", "", &BTreeMap::new());
@@ -653,6 +684,15 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
         ),
         (
             format!("{zoneless}\n{good}\n"),
+            1,
+            "its ts not a time with its zone",
+        ),
+        // As WCJQSG's cited.jsonl gave lines 316 to 318 on 28 November.
+        (
+            format!(
+                "{{\"ts\": \"2026-11-28T00:01\", \"owner\": \"16V6F4\", \"msgid\": \
+                 \"aa11bb22\", \"item\": \"12:00\"}}\n{good}\n"
+            ),
             1,
             "its ts not a time with its zone",
         ),

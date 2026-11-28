@@ -502,8 +502,8 @@ fn timed_uncited<'a>(
 /// work is blocked, and each sentence opening with a request or a
 /// question for him to decide. Of the points under such a line, only
 /// those as shallow as its first are asks, the deeper carrying the one
-/// above; and one opening with a bold label, as "**Scale:** ...", is a
-/// description unless its words after the label ask.
+/// above; and one opening with a label, as "**Scale:** ..." or "Small
+/// fixes: ...", is a description unless its words after the label ask.
 fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     let asking = |sentence: &&str| {
         let opening = plain(sentence).to_lowercase();
@@ -567,14 +567,30 @@ fn heads(line: &str) -> bool {
 /// The words that deny a need said after them in its clause.
 const DENIED: [&str; 5] = ["no", "not", "nothing", "none", "never"];
 
-/// A point's words after its bold label, as "**Scale:** the views ..."
-/// gives "the views ..."; none when it opens with no label.
+/// A point's words after its label, as "**Scale:** the views ..." or
+/// "Small fixes: no stuck text ..." gives what follows; none when it
+/// opens with no label. A plain label is at most `LABEL_WORDS` words
+/// opening with a capital, its colon followed by a space, so a point
+/// opening with a time, as "12:00 suits", has none.
 fn labelled(listed: &str) -> Option<&str> {
-    let rest = listed.trim_start().strip_prefix("**")?;
-    let (label, after) = rest.split_once("**")?;
-    (label.ends_with(':') || after.starts_with(':'))
-        .then(|| after.trim_start_matches(':').trim_start())
+    let listed = listed.trim_start();
+    if let Some(rest) = listed.strip_prefix("**") {
+        let (label, after) = rest.split_once("**")?;
+        return (label.ends_with(':') || after.starts_with(':'))
+            .then(|| after.trim_start_matches(':').trim_start());
+    }
+    let (label, after) = listed.split_once(": ")?;
+    let words: Vec<&str> = label.split(' ').collect();
+    let named = words.len() <= LABEL_WORDS
+        && label.starts_with(|c: char| c.is_uppercase())
+        && words
+            .iter()
+            .all(|word| !word.is_empty() && word.chars().all(char::is_alphabetic));
+    named.then(|| after.trim_start())
 }
+
+/// The most words a plain label runs to, as "The local web pages".
+const LABEL_WORDS: usize = 4;
 
 /// Each item the morning note `note` puts to Joel with no message from a
 /// cell other than `writer` named, by `senders`, or why the note can't be
