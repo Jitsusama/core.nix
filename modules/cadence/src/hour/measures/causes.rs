@@ -30,7 +30,7 @@ mod folds;
 mod heard;
 
 use folds::{MAIN_MOVES, PIN_LAGS, TEST_PASSES_UNDONE, TIMING, UNSENT, fold};
-use heard::{message_in, sender_of};
+use heard::{opened, sender_of};
 
 use super::misses::symbiosis;
 use super::{Class, DAY, Measure, count, lines};
@@ -248,18 +248,14 @@ pub fn read(state_home: &Path, folder: &Path, now: i64, keeps: bool) -> Measure 
         return unread("the mesh's messages can't be listed");
     };
     // Each message is let go once read, keeping only the cases and the
-    // withdrawal it says: a week of the mesh held whole is hundreds of
-    // megabytes, past the high mark the hour's unit holds it to.
+    // withdrawal it says.
     let mut withdrawn = kept.withdrawn;
     let mut heard_cases = Vec::new();
-    for (path, name, written) in listed {
-        let Some(message) = message_in(&path, &name) else {
-            continue;
-        };
+    let through_ms = opened(listed, now_ms, since_ms, |message, written| {
         let heard = [(message, written)];
-        withdrawn = withdrawals(withdrawn, &heard);
+        withdrawn = withdrawals(std::mem::take(&mut withdrawn), &heard);
         heard_cases.extend(said(&heard));
-    }
+    });
     let mut cases: Vec<Case> = kept
         .cases
         .into_iter()
@@ -288,7 +284,7 @@ pub fn read(state_home: &Path, folder: &Path, now: i64, keeps: bool) -> Measure 
         .then(|| {
             let next = Kept {
                 v: VERSION,
-                through_ms: now * 1000,
+                through_ms,
                 cases: cases.clone(),
                 withdrawn: kept_withdrawals(&withdrawn, now),
             };
