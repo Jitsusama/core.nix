@@ -1,0 +1,1 @@
+Not an entry: a waiting folder holds only its note and .nix files.

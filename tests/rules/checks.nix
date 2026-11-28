@@ -34,7 +34,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # may only fall.
   programs-live-in-their-own-files = self.lib.programsLiveInTheirOwnFiles pkgs {
     src = ../..;
-    waiting = waitingLists.set ./programs-live-in-their-own-files-waiting;
+    waiting = waitingLists.counts ./programs-live-in-their-own-files-waiting;
   };
 
   # A test waits on the event it needs, and a fixed wait stands only for
@@ -45,7 +45,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # fall.
   every-fixed-wait-says-why = self.lib.everyFixedWaitSaysWhy pkgs {
     src = ../..;
-    waiting = waitingLists.set ./every-fixed-wait-says-why-waiting;
+    waiting = waitingLists.counts ./every-fixed-wait-says-why-waiting;
   };
 
   # A file read whose failure becomes empty text counts a file lost, torn
@@ -56,7 +56,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # only fall.
   every-failed-read-says-why = self.lib.everyFailedReadSaysWhy pkgs {
     src = ../..;
-    waiting = waitingLists.set ./every-failed-read-says-why-waiting;
+    waiting = waitingLists.counts ./every-failed-read-says-why-waiting;
   };
 
   # A bound on how long a test's step took is stated at idle, and a busy
@@ -77,7 +77,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # count may only fall.
   every-assert-says-what-was-wrong = self.lib.everyAssertSaysWhatWasWrong pkgs {
     src = ../..;
-    waiting = waitingLists.set ./every-assert-says-what-was-wrong-waiting;
+    waiting = waitingLists.counts ./every-assert-says-what-was-wrong-waiting;
   };
 
   # A test that can't run, for want of a filesystem, a device or a tool,
@@ -87,7 +87,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # fall.
   every-test-runs-or-fails = self.lib.everyTestRunsOrFails pkgs {
     src = ../..;
-    waiting = waitingLists.set ./every-test-runs-or-fails-waiting;
+    waiting = waitingLists.counts ./every-test-runs-or-fails-waiting;
   };
 
   # A suppression is a judgement that the linter is wrong here, and one with
@@ -97,7 +97,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # fall.
   every-suppression-says-why = self.lib.everySuppressionSaysWhy pkgs {
     src = ../..;
-    waiting = waitingLists.set ./every-suppression-says-why-waiting;
+    waiting = waitingLists.counts ./every-suppression-says-why-waiting;
   };
 
   # A comment saying where something lives is a guide, and one left behind
@@ -111,7 +111,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     # check takes a line for each.
     waiting = pkgs.lib.concatLists (
       pkgs.lib.mapAttrsToList (line: times: pkgs.lib.replicate times line) (
-        waitingLists.set ./comments-name-what-exists-waiting
+        waitingLists.counts ./comments-name-what-exists-waiting
       )
     );
   };
@@ -126,7 +126,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     self.lib.everyScriptMeetsShellcheckAtItsStrictest pkgs
       {
         src = ../..;
-        waiting = waitingLists.set ./every-script-meets-shellcheck-at-its-strictest-waiting;
+        waiting = waitingLists.counts ./every-script-meets-shellcheck-at-its-strictest-waiting;
         includes = [ "modules/quickshell/in-a-terminal/tests/qs" ];
       };
 
@@ -136,7 +136,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # only fall.
   every-test-function-lives-once = self.lib.everyTestFunctionLivesOnce pkgs {
     src = ../..;
-    waiting = waitingLists.set ./every-test-function-lives-once-waiting;
+    waiting = waitingLists.counts ./every-test-function-lives-once-waiting;
   };
 
   # A Cargo.lock names each dependency its crates' manifests take, since Nix
@@ -195,7 +195,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   daemons-agree = self.lib.daemonsAgree pkgs {
     src = ../..;
     home = exampleLaptop.config.home-manager.users.joel;
-    waiting = waitingLists.set ./daemons-agree-waiting;
+    waiting = waitingLists.points ./daemons-agree-waiting;
   };
 
   # Every command keeps docs/commands.md's convention, so learning one teaches
@@ -492,7 +492,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         zathura-command = pkgs.callPackage ../../modules/zathura/command/package.nix { };
         zathura-next-document = pkgs.callPackage ../../modules/zathura/next-document/package.nix { };
       };
-    waiting = waitingLists.set ./commands-agree-waiting;
+    waiting = waitingLists.points ./commands-agree-waiting;
     views =
       let
         # A stand-in a script builds, where kept files would be folders a

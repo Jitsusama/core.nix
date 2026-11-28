@@ -239,6 +239,14 @@ mod tests {
                 "tests/rules/every-fixed-wait-says-why.py",
                 "a rule's own script isn't its list",
             ),
+            (
+                "tests/rules/every-fixed-wait-says-why-waiting.nix",
+                "a waiting list in the old single-file shape isn't one",
+            ),
+            (
+                "tests/rules/waiting.nix",
+                "the reader of every list isn't any one list",
+            ),
         ] {
             assert_eq!(
                 lists(&owned(&[file]), record, quarantine),

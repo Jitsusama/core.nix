@@ -200,9 +200,15 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
         .filter(|file| file.path.starts_with(DAEMONS_WAITING))
         .collect();
     if !waiting.is_empty() {
+        // Only the folder's own .nix files are entries, as
+        // tests/rules/waiting.nix reads it, refusing anything deeper.
         let points: Vec<String> = waiting
             .iter()
-            .filter(|file| extension(&file.path) == "nix")
+            .filter(|file| {
+                file.path
+                    .strip_prefix(DAEMONS_WAITING)
+                    .is_some_and(|entry| !entry.contains('/') && extension(entry) == "nix")
+            })
             .flat_map(|file| waiting_points(&file.text))
             .collect();
         let count = points.len();
@@ -641,7 +647,8 @@ mod tests {
     #[test]
     fn each_point_a_daemon_waits_on_is_counted_by_its_daemon() {
         // Each daemon in a file of its own, beside the folder's note,
-        // which holds no points however it reads.
+        // which holds no points however it reads, and a file in a folder
+        // under it, which isn't an entry.
         let note = "Each \"one\" = [ \"a\" ]\n";
         let agents = "{ agents = [ \"shown\" ]; }\n";
         let calls = "{\n  calls = [\n    \"held\"\n    \"named\"\n  ];\n}\n";
@@ -649,6 +656,7 @@ mod tests {
             file(&format!("{DAEMONS_WAITING}README.md"), note),
             file(&format!("{DAEMONS_WAITING}agents.nix"), agents),
             file(&format!("{DAEMONS_WAITING}calls.nix"), calls),
+            file(&format!("{DAEMONS_WAITING}old/kept.nix"), agents),
         ];
         let health = measure(&paths(&files), &files);
         assert_eq!(
@@ -659,6 +667,19 @@ mod tests {
         assert!(
             (health.figures["daemons-waiting"] - 3.0).abs() < f64::EPSILON,
             "the figure didn't match the points named: {health:?}"
+        );
+    }
+
+    #[test]
+    fn a_waiting_folder_holding_only_its_note_counts_no_points() {
+        // Every daemon agrees once each entry's file is gone, which is a
+        // figure of 0, not a repository holding none to the convention.
+        let files = [file(&format!("{DAEMONS_WAITING}README.md"), "Daemons.\n")];
+        let health = measure(&paths(&files), &files);
+        assert_eq!(
+            health.figures.get("daemons-waiting"),
+            Some(&0.0),
+            "a folder every daemon left wasn't counted as 0: {health:?}"
         );
     }
 

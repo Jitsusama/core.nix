@@ -13,9 +13,13 @@
   # entry. A list read that way has to say what the file said: a rule given
   # the entries of waiting-planted/ passes a planted tree whose long file
   # waits, and fails it, saying which, once an entry waits on a file that
-  # isn't long. An entry under a name that isn't its own is refused, so two
-  # changes adding the same entry still meet in one file, and so is one that
-  # isn't the kind its list holds.
+  # isn't long, and each of a folder's entries comes back, its note aside.
+  # An entry under a name that isn't its own is refused, so two changes
+  # adding the same entry still meet in one file, and so is one that isn't
+  # the kind its list holds, a key its file's name can't hold, and a file
+  # that isn't an entry. The reader's only throws are its refusals, and
+  # tryEval catches nothing else, so each refused read below is refused for
+  # what it plants, as its kept reads show a planted entry reads otherwise.
   waiting-lists-hold-one-entry-a-file =
     let
       inherit (pkgs) lib;
@@ -31,12 +35,14 @@
         seq 801 >$out/long.rs
         echo 'fn main() {}' >$out/short.rs
       '';
+      # The folder holding `entries`, with the note every folder holds.
+      folder = entries: planted ([ "README.md" ] ++ entries);
       judged =
         name: entries:
         self.lib.everyLongFileSaysWhy pkgs {
           inherit name;
           src = tree;
-          waiting = waitingLists.list (planted entries);
+          waiting = waitingLists.list (folder entries);
         };
       holding = judged "planted-long-file-waits" [ "long.rs.nix" ];
       failing = pkgs.testers.testBuildFailure (
@@ -46,22 +52,55 @@
         ]
       );
       refused = read: !(builtins.tryEval (builtins.deepSeq read true)).success;
+      kept = {
+        "the paths of a folder came back as others" =
+          lib.sort lib.lessThan (
+            waitingLists.list (folder [
+              "long.rs.nix"
+              "short.rs.nix"
+            ])
+          ) != [
+            "long.rs"
+            "short.rs"
+          ];
+        "the counts of a folder came back as others" =
+          waitingLists.counts (folder [
+            "src+a.rs.nix"
+            "src+b@c.rs.nix"
+          ]) != {
+            "src/a.rs" = 2;
+            "src/b c.rs" = 1;
+          };
+        "a daemon's points came back as others" =
+          waitingLists.points (folder [ "agents.nix" ]) != { agents = [ "shown" ]; };
+      };
+      unrefused = {
+        "an entry under a name that isn't its own was read" = waitingLists.list (folder [
+          "elsewhere.nix"
+        ]);
+        "a path was read as a count" = waitingLists.counts (folder [ "short.rs.nix" ]);
+        "a count was read as a path" = waitingLists.list (folder [ "src+a.rs.nix" ]);
+        "a count was read as points" = waitingLists.points (folder [ "src+a.rs.nix" ]);
+        "points were read as a count" = waitingLists.counts (folder [ "agents.nix" ]);
+        "a count of 0 was read" = waitingLists.counts (folder [ "none.rs.nix" ]);
+        "a key holding a + was read" = waitingLists.counts (folder [ "a+b.nix" ]);
+        "a file that isn't an entry was read" = waitingLists.list (folder [
+          "long.rs.nix"
+          "stray.txt"
+        ]);
+      };
       wrong =
-        lib.optional (
-          waitingLists.set (planted [ "src+a.rs.nix" ]) != { "src/a.rs" = 2; }
-        ) "a count read from its own file came out as something else"
-        ++ lib.optional (
-          !refused (waitingLists.list (planted [ "elsewhere.nix" ]))
-        ) "an entry under a name that isn't its own was read"
-        ++ lib.optional (
-          !refused (waitingLists.set (planted [ "short.rs.nix" ]))
-        ) "a path was read as a count";
+        lib.attrNames (lib.filterAttrs (_: differs: differs) kept)
+        ++ lib.attrNames (lib.filterAttrs (_: read: !refused read) unrefused);
+      told =
+        lib.concatMapStrings (said: "echo ${lib.escapeShellArg said} >&2; ") wrong
+        + lib.optionalString (wrong != [ ]) "exit 1";
     in
     pkgs.runCommandLocal "waiting-lists-hold-one-entry-a-file" { } ''
-      ${lib.concatMapStrings (said: "echo ${lib.escapeShellArg said} >&2; ") wrong}
-      ${lib.optionalString (wrong != [ ]) "exit 1"}
-      test -e ${holding}
-      grep -qF "short.rs waits to be split" ${failing}/testBuildFailure.log || { cat ${failing}/*.log; exit 1; }
+      ${told}
+      test -e ${holding}; l=${failing}/testBuildFailure.log
+      grep -qF "short.rs waits to be split" $l || { cat $l; exit 1; }
+      ! grep -qF "long.rs is past" $l || { cat $l; exit 1; }
       touch $out
     '';
 }

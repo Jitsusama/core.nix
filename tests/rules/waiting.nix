@@ -3,14 +3,17 @@
 # entry. Each list was one file once, and two changes adding or taking off
 # entries next to each other conflicted in it, so the second waited on a
 # rebase and a fresh review. An entry's file is named for its key, each "/"
-# as "+" and each space as "@", which no path in the repository holds, so two
-# changes meet in one file only when they change the same entry.
+# as "+" and each space as "@", so two changes meet in one file only when
+# they change the same entry; a key holding a "+" or an "@" is refused, since
+# its file's name would be another key's too.
 #
 # `list` reads a folder whose files each hold a path in quotes, as the list
-# of them; `set` reads one whose files each hold an attribute set of one
-# entry, a path's count or a name's points, as one set of them all. Either
+# of them. `counts` reads one whose files each hold a set of one path and how
+# many times it waits, above 0, and `points` one whose files each hold a set
+# of one name and the points it waits on, each as one set of them all. Each
 # refuses a file named for another entry, or holding another kind, saying
-# which, as it does anything in the folder but its note and its entries.
+# which, as it does anything in the folder but its note and its entries. A
+# refusal is a throw, which changed-checks reads as that one check broken.
 { lib }:
 let
   # The file the entry `key` lives in.
@@ -31,11 +34,32 @@ let
       in
       if type != "regular" || !lib.hasSuffix ".nix" name then
         refuse "isn't an entry: a waiting folder holds its README.md and a .nix file for each"
+      else if lib.hasInfix "+" key || lib.hasInfix "@" key then
+        refuse "holds ${key}, whose + or @ a file's name can't tell from a / or a space"
       else if named != name then
         refuse "holds ${key}, so it's named ${named}, where a change adding it again meets it"
       else
         { inherit key value; }
     ) (lib.filterAttrs (name: _: name != "README.md") (builtins.readDir folder));
+
+  # A folder whose files each hold a set of one entry, whose value `fits`
+  # says is the `kind` its list holds, as one set of them all.
+  ofOne =
+    kind: fits: folder:
+    lib.foldl' (all: entry: all // entry.value) { } (
+      entries folder (
+        value: refuse:
+        let
+          key = lib.head (lib.attrNames value);
+        in
+        if !builtins.isAttrs value || lib.length (lib.attrNames value) != 1 then
+          refuse "holds a ${builtins.typeOf value}, where this list's entries are each a set of one"
+        else if !fits value.${key} then
+          refuse "holds ${key} = ${builtins.toJSON value.${key}}, where it waits on ${kind}"
+        else
+          key
+      )
+    );
 in
 {
   list =
@@ -50,15 +74,9 @@ in
       )
     );
 
-  set =
-    folder:
-    lib.foldl' (all: entry: all // entry.value) { } (
-      entries folder (
-        value: refuse:
-        if builtins.isAttrs value && lib.length (lib.attrNames value) == 1 then
-          lib.head (lib.attrNames value)
-        else
-          refuse "holds a ${builtins.typeOf value}, where this list's entries are each a set of one"
-      )
-    );
+  counts = ofOne "a count above 0" (count: builtins.isInt count && count > 0);
+
+  points = ofOne "a list of points" (
+    points: builtins.isList points && points != [ ] && lib.all builtins.isString points
+  );
 }
