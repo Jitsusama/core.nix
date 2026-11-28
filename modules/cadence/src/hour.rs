@@ -751,10 +751,19 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
 /// `reachable` in this boot.
 fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
     // A boot that couldn't be read is said as none, which `reached_here`
-    // takes as every session here reached, not as every one gone.
+    // takes as every session here reached, not as every one gone: each
+    // owner is asked directly, as before gone owners were passed on. The
+    // journal says so each hour it lasts, since an ended owner's lines
+    // then wait on it.
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|b| b.trim().to_owned());
+    if boot.is_none() {
+        eprintln!(
+            "cadence hour: the boot id couldn't be read, so every session here is taken as \
+             reached and no owner's lines are passed on"
+        );
+    }
     let rosters = mesh.rostered(now);
     let here = terminal_kit::environment::machine();
     move |address: &str| {
@@ -910,10 +919,14 @@ mod tests {
             !reached_here(&gone, Some("now"), &held, up),
             "a session from another boot was reached with the boot read"
         );
-        assert!(
-            reached_here(&gone, None, &held, up),
-            "with no boot read, a session here was judged gone"
-        );
+        // Each owner is asked directly then, as before gone owners were
+        // passed on, an ended one too: nothing here says it ended this boot.
+        for state in ["busy", "parked", "ended"] {
+            assert!(
+                reached_here(&presence(state, "then", false), None, &held, up),
+                "with no boot read, a {state} session here was judged gone"
+            );
+        }
     }
 
     #[test]
