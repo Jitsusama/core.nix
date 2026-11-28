@@ -73,6 +73,37 @@ fn ten_thousand_cells_weave_their_networks_within_the_bar() {
     );
 }
 
+#[test]
+fn ten_thousand_cells_weave_again_from_where_they_were_within_the_bar() {
+    let many = ties(CELLS);
+    let (first, kept) = weave(&many, &Kept::default());
+    let mut took = Duration::MAX;
+    let mut again = Vec::new();
+    for _ in 0..TIMINGS {
+        let begun = Instant::now();
+        let (woven, _) = weave(&many, &kept);
+        took = took.min(begun.elapsed());
+        again = woven;
+    }
+    println!("{CELLS} cells woven again from where they were in {took:?}");
+    assert!(
+        took <= WITHIN,
+        "{CELLS} cells took {took:?}, past {WITHIN:?}"
+    );
+    let named = |woven: &[mycelium::networks::woven::Woven]| -> usize {
+        woven
+            .iter()
+            .filter(|network| first.iter().any(|was| was.name == network.name))
+            .count()
+    };
+    assert!(
+        named(&again) * 10 >= first.len() * 9,
+        "nine in ten networks keep their names: {} of {}",
+        named(&again),
+        first.len()
+    );
+}
+
 /// How long `ties` took to weave from nothing kept, and what they wove.
 fn timed(ties: &[Tie]) -> (Duration, Vec<mycelium::networks::woven::Woven>) {
     let begun = Instant::now();

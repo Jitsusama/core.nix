@@ -218,7 +218,8 @@ impl Shape {
     fn of_group(group: &str) -> Option<Self> {
         match group.split_once('.').map_or(group, |(first, _)| first) {
             "peer" => None,
-            "ties" => Some(Self::Ties),
+            // A network of ties is the node's weaving, never a group's
+            // name, so a group called `ties.kite` is a group.
             "orchestration" => Some(Self::Orchestration),
             "quest" => Some(Self::Project),
             "repo" => Some(Self::Repository),
@@ -272,7 +273,13 @@ impl Network {
         swarm::Naming {
             address: &self.name,
             short: Some(&self.short),
-            title: self.title.as_deref().unwrap_or_default(),
+            // A network of ties takes its title from a project's, so it
+            // is found by its name, never as a second answer to the
+            // project's title.
+            title: match self.shape {
+                Shape::Ties => "",
+                _ => self.title.as_deref().unwrap_or_default(),
+            },
         }
     }
 

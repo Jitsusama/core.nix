@@ -26,6 +26,13 @@ pub(crate) enum Kept {
 
 use Kept::{Only, Whole};
 
+/// What the networks read of a network of ties' record, as
+/// `woven::read` does. A team's record has `bridges` too, a list for
+/// each repository its sessions share with others of every team sharing
+/// it, so these are kept for this ask alone rather than in [`RECORD`],
+/// which every team is read and asked for by.
+pub(super) const WOVEN: Kept = Only(&[("bridges", Whole), ("cells", Whole), ("name", Whole)]);
+
 /// What the networks read of a record: a team's, a session's, a
 /// machine's or a receptor's fields, as `Mycelium::of`,
 /// `Mycelium::sensing` and the swarm's names read them.
@@ -110,10 +117,12 @@ pub(super) fn paths(kept: &Kept) -> Vec<String> {
 /// The answers to the asks numbered from one to `many`, read from
 /// `reading` as the node sends them: which ask each answers and why it was
 /// refused, with each record it lists handed to `each` with its ask's
-/// number as it is read, kept as [`RECORD`] says. So an answer's records
-/// are never all held unless `each` holds them, and a reader making one
-/// small thing of each record holds only those. Any other line, such as
-/// the hello's, is read and let go.
+/// number as it is read, kept as `kept` says for that ask. So an answer's
+/// records are never all held unless `each` holds them, and a reader
+/// making one small thing of each record holds only those. A record sent
+/// before its answer's `id`, which a node never does since it writes its
+/// fields in their names' order, is read whole until the id says how to
+/// keep it. Any other line, such as the hello's, is read and let go.
 ///
 /// # Errors
 ///
@@ -122,6 +131,7 @@ pub(super) fn paths(kept: &Kept) -> Vec<String> {
 pub(super) fn answered(
     mut reading: impl io::BufRead,
     many: u64,
+    kept: fn(u64) -> &'static Kept,
     mut each: impl FnMut(u64, Value),
 ) -> io::Result<BTreeMap<u64, Value>> {
     let mut answers = BTreeMap::new();
@@ -138,6 +148,7 @@ pub(super) fn answered(
         }
         let answering = Answer {
             many,
+            kept,
             each: &mut each,
         };
         let mut json = serde_json::Deserializer::from_slice(&line);
@@ -175,6 +186,7 @@ pub(crate) fn pruned(value: &Value, kept: &Kept) -> Value {
 /// record it lists handed to `each` as it is read.
 struct Answer<'a, F> {
     many: u64,
+    kept: fn(u64) -> &'static Kept,
     each: &'a mut F,
 }
 
@@ -213,6 +225,7 @@ impl<'de, F: FnMut(u64, Value)> Visitor<'de> for Answer<'_, F> {
                 }
                 "records" => map.next_value_seed(Records {
                     id: asked(&answer),
+                    kept: self.kept,
                     each: &mut *self.each,
                     early: &mut early,
                 })?,
@@ -221,17 +234,19 @@ impl<'de, F: FnMut(u64, Value)> Visitor<'de> for Answer<'_, F> {
         }
         if let Some(id) = asked(&answer) {
             for record in early {
-                (self.each)(id, record);
+                (self.each)(id, pruned(&record, (self.kept)(id)));
             }
         }
         Ok(Value::Object(answer))
     }
 }
 
-/// An answer's records, each handed to `each` as answering ask `id`, or
-/// held in `early` while which ask it answers isn't yet known.
+/// An answer's records, each handed to `each` as answering ask `id`, kept
+/// as `kept` says for it, or held whole in `early` while which ask it
+/// answers isn't yet known.
 struct Records<'a, F> {
     id: Option<u64>,
+    kept: fn(u64) -> &'static Kept,
     each: &'a mut F,
     early: &'a mut Vec<Value>,
 }
@@ -252,7 +267,8 @@ impl<'de, F: FnMut(u64, Value)> Visitor<'de> for Records<'_, F> {
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
-        while let Some(record) = seq.next_element_seed(Pruned(&RECORD))? {
+        let kept = self.id.map_or(&Whole, self.kept);
+        while let Some(record) = seq.next_element_seed(Pruned(kept))? {
             match self.id {
                 Some(id) => (self.each)(id, record),
                 None => self.early.push(record),

@@ -385,10 +385,11 @@ fn named(
             .then_with(|| names[one.0[0].0].cmp(&names[other.0[0].0]))
     });
     let mut taken: BTreeSet<String> = BTreeSet::new();
+    let held: BTreeSet<&str> = kept.0.values().map(String::as_str).collect();
     let mut woven: Vec<Woven> = made
         .into_iter()
         .map(|(weighed, bridges)| {
-            let name = name_of(&weighed, names, kept, &mut taken);
+            let name = name_of(&weighed, names, (kept, &held), &mut taken);
             Woven {
                 name,
                 cells: weighed
@@ -418,14 +419,16 @@ type Weighed = (Vec<(usize, f64)>, Vec<usize>);
 
 /// The name of the network of `weighed` cells: the one its cells held
 /// most of their weight under, where a heavier network hasn't taken it,
-/// or else its strongest cell's, in lower case, with a count after it
-/// where that is taken or was another network's. Only the name held most
-/// is tried, so a network never takes one most of whose cells went on
-/// to another.
+/// or else its strongest cell's, in lower case and of its letters, digits
+/// and dashes only, with a count after it where that is taken or was
+/// another network's (`held`). Only the name held most is tried, so a
+/// network never takes one most of whose cells went on to another. A
+/// cell's name is its peer's to choose, so a name of nothing else is
+/// named as a network.
 fn name_of(
     weighed: &[(usize, f64)],
     names: &[String],
-    kept: &Kept,
+    (kept, held_by): (&Kept, &BTreeSet<&str>),
     taken: &mut BTreeSet<String>,
 ) -> String {
     let mut held: BTreeMap<&str, f64> = BTreeMap::new();
@@ -441,10 +444,17 @@ fn name_of(
         taken.insert(name.to_owned());
         return name.to_owned();
     }
-    let strongest = names[weighed[0].0].to_lowercase();
+    let mut strongest: String = names[weighed[0].0]
+        .chars()
+        .filter(|each| each.is_ascii_alphanumeric() || *each == '-')
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if strongest.is_empty() {
+        "network".clone_into(&mut strongest);
+    }
     let mut name = strongest.clone();
     let mut count = 1;
-    while taken.contains(&name) || kept.0.values().any(|held| *held == name) {
+    while taken.contains(&name) || held_by.contains(name.as_str()) {
         count += 1;
         name = format!("{strongest}-{count}");
     }
@@ -577,9 +587,10 @@ mod tests {
     #[test]
     fn a_cell_tied_outside_by_a_third_of_its_weight_is_a_bridge() {
         let mut ties = two_threes();
-        // C's tie to D now weighs as much as either of its ties within.
+        // C's tie to D now weighs as much as its strongest within, so
+        // more than a third of C's weight, and of D's, runs outside.
         ties.retain(|tie| tie.ends != ["C", "D"]);
-        ties.push(tie("C", "D", 4.5));
+        ties.push(tie("C", "D", 5.0));
         let (woven, _) = weave(&ties, &Kept::default());
         let bridges: Vec<&str> = woven
             .iter()
@@ -610,6 +621,89 @@ mod tests {
             .collect();
         assert_eq!(named.get("A"), Some(&"old"), "the heavier keeps the name");
         assert_eq!(named.get("C"), Some(&"c"), "the lighter is named afresh");
+    }
+
+    #[test]
+    fn a_new_network_named_as_another_was_is_counted_past_it() {
+        // X and Y were the network "q", and stay tied; P, Q and R are new,
+        // and Q the strongest of them.
+        let kept = Kept(
+            ["X", "Y"]
+                .into_iter()
+                .map(|cell| (cell.to_owned(), "q".to_owned()))
+                .collect(),
+        );
+        let ties = [
+            tie("X", "Y", 9.0),
+            tie("P", "Q", 5.0),
+            tie("Q", "R", 5.0),
+            tie("P", "R", 4.0),
+        ];
+        let (woven, _) = weave(&ties, &kept);
+        let named: BTreeMap<&str, &str> = woven
+            .iter()
+            .map(|network| (network.cells[0].as_str(), network.name.as_str()))
+            .collect();
+        assert_eq!(named.get("X"), Some(&"q"), "X and Y keep theirs");
+        assert_eq!(
+            named.get("Q"),
+            Some(&"q-2"),
+            "the new one is counted past the name another holds"
+        );
+    }
+
+    #[test]
+    fn a_strongest_cell_named_oddly_names_its_network_plainly() {
+        let ties = [tie("Q.1/../", "R", 5.0), tie("#$", "S", 5.0)];
+        let (woven, _) = weave(&ties, &Kept::default());
+        let mut names: Vec<&str> = woven.iter().map(|network| network.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            ["network", "q1"],
+            "only letters, digits and dashes name a network, and nothing as one"
+        );
+    }
+
+    #[test]
+    fn two_networks_tied_closely_weave_as_one_under_the_heavier_name() {
+        let (_, kept) = weave(&two_threes(), &Kept::default());
+        let mut joined = two_threes();
+        // E and F are tied to the first three more than they were apart.
+        joined.extend([
+            tie("A", "E", 6.0),
+            tie("B", "E", 6.0),
+            tie("C", "F", 6.0),
+            tie("B", "F", 6.0),
+            tie("A", "D", 6.0),
+        ]);
+        let (woven, _) = weave(&joined, &kept);
+        assert_eq!(
+            cells(&woven),
+            [["A", "B", "C", "D", "E", "F"]],
+            "one network"
+        );
+        assert_eq!(
+            woven[0].name, "b",
+            "named as the heavier of the two was, ties breaking by name"
+        );
+    }
+
+    #[test]
+    fn a_weaving_started_from_its_own_settles() {
+        let mut ties = two_threes();
+        ties.extend([
+            tie("H", "A", 3.0),
+            tie("H", "F", 3.0),
+            tie("G", "C", 2.0),
+            tie("G", "D", 2.5),
+            tie("I", "G", 1.0),
+        ]);
+        let (_, first) = weave(&ties, &Kept::default());
+        let (second, kept) = weave(&ties, &first);
+        let (third, again) = weave(&ties, &kept);
+        assert_eq!(third, second, "a second weaving from its own moves none");
+        assert_eq!(again, kept, "and keeps the same");
     }
 
     #[test]

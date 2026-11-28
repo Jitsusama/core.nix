@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use super::kept::{RECORD, answered, paths, pruned};
-use super::made::asks;
+use super::made::{asks, kept_for};
 use super::{Is, Mycelium, Shape, cell, cells, network, overview};
 use crate::daemon::fields::{MOST_FIELDS, projected};
 use crate::forage::one_line;
@@ -289,8 +289,10 @@ fn answers_are_read_by_their_ask_as_they_stream_in_and_a_hang_up_is_said() {
         "\n",
     );
     let mut records = Vec::new();
-    let answers = answered(sent.as_bytes(), 3, |id, record| records.push((id, record)))
-        .expect("each answered");
+    let answers = answered(sent.as_bytes(), 3, kept_for, |id, record| {
+        records.push((id, record));
+    })
+    .expect("each answered");
     assert_eq!(answers[&3]["error"]["message"], "no such kind");
     assert_eq!(answers[&2].get("records"), None, "records aren't held");
     assert_eq!(
@@ -301,7 +303,8 @@ fn answers_are_read_by_their_ask_as_they_stream_in_and_a_hang_up_is_said() {
         ],
         "each record is handed on, pruned, as answering its ask, even before its id"
     );
-    let hung_up = answered(sent.as_bytes(), 4, |_, _| ()).expect_err("four never answers");
+    let hung_up =
+        answered(sent.as_bytes(), 4, kept_for, |_, _| ()).expect_err("four never answers");
     assert_eq!(hung_up.to_string(), "the node hung up before it answered");
 }
 
@@ -2710,6 +2713,151 @@ fn a_network_of_ties_holds_only_live_sessions_and_two_of_them() {
             .iter()
             .any(|name| name.starts_with("ties.")),
         "and a cell left alone is in none"
+    );
+}
+
+#[test]
+fn a_network_of_ties_as_the_node_streams_it_keeps_its_cells_and_bridges() {
+    let sent = concat!(
+        r#"{"id":1,"records":[{"address":"HARBOR","bridges":[{"repo":"r"}]}]}"#,
+        "\n",
+        r#"{"id":2}"#,
+        "\n",
+        r#"{"id":3}"#,
+        "\n",
+        r#"{"id":4}"#,
+        "\n",
+        r#"{"id":5}"#,
+        "\n",
+        r#"{"id":6}"#,
+        "\n",
+        r#"{"records":[{"key":"woven:kite01","name":"kite01","#,
+        r#""cells":["KITE01","GULL01"],"bridges":["GULL01"],"heard":5}],"id":7}"#,
+        "\n",
+    );
+    let (mut teams, mut read) = (Vec::new(), Vec::new());
+    answered(sent.as_bytes(), 7, kept_for, |id, record| match id {
+        1 => teams.push(record),
+        _ => read.push(record),
+    })
+    .expect("answered");
+    assert_eq!(
+        read,
+        [json!({"name": "kite01", "cells": ["KITE01", "GULL01"], "bridges": ["GULL01"]})],
+        "its cells and bridges outlast what the networks keep, even sent before its id"
+    );
+    assert_eq!(
+        teams,
+        [json!({"address": "HARBOR"})],
+        "while a team's bridges, which the networks never read, are passed over"
+    );
+    let team_asked = &asks()[0]["fields"];
+    assert!(
+        !team_asked
+            .as_array()
+            .expect("fields")
+            .iter()
+            .any(|field| field == "bridges" || field == "cells"),
+        "nor asked for: {team_asked}"
+    );
+}
+
+#[test]
+fn a_network_of_ties_holds_each_cell_once_and_bridges_only_among_them() {
+    let mycelium = tied_sessions().with_ties(&[woven(
+        "kite01",
+        &["KITE01", "WREN01", "kite01"],
+        &["GULL01", "WREN01", "wren01"],
+    )]);
+    let tied = mycelium
+        .network("ties.kite01")
+        .expect("the network of ties");
+    assert_eq!(tied.cells, ["KITE01", "WREN01"], "each cell once");
+    assert_eq!(
+        tied.bridges,
+        ["WREN01"],
+        "a bridge outside its cells, or named twice, is left out"
+    );
+}
+
+#[test]
+fn a_group_named_as_a_network_of_ties_is_a_group_and_keeps_its_name() {
+    let sessions = [
+        session("WREN01", 1, "Wren", "idle", &["ties.kite01"]),
+        session("KITE01", 2, "Kite", "idle", &["ties.kite01"]),
+    ];
+    let mycelium = Mycelium::of("work", &[], &sessions, &[]).with_ties(&[woven(
+        "kite01",
+        &["KITE01", "WREN01"],
+        &[],
+    )]);
+    let named: Vec<(&str, Shape)> = mycelium
+        .networks
+        .iter()
+        .filter(|network| network.name == "ties.kite01")
+        .map(|network| (network.name.as_str(), network.shape))
+        .collect();
+    assert_eq!(
+        named,
+        [("ties.kite01", Shape::Group)],
+        "the group keeps its name, and the weaving gives way"
+    );
+}
+
+#[test]
+fn a_quest_is_found_by_its_title_beside_the_network_of_ties_it_titles() {
+    let mycelium = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
+    assert_eq!(
+        mycelium
+            .network("ties.kite01")
+            .and_then(|tied| tied.title.as_deref()),
+        Some("Tides"),
+        "the network of ties is drawn under the quest's title"
+    );
+    assert_eq!(
+        mycelium
+            .named_network("Tides")
+            .map(|each| each.name.as_str()),
+        Ok("quest.tides"),
+        "and the title finds the quest alone"
+    );
+    assert_eq!(
+        mycelium
+            .named_network("ties.kite01")
+            .map(|each| each.name.as_str()),
+        Ok("ties.kite01"),
+        "while its name finds the network of ties"
+    );
+}
+
+#[test]
+fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_nothing() {
+    let mycelium = tied_sessions().with_ties(&[
+        // Tern on no quest, Gull on oars: the repository all share.
+        woven("tern01", &["TERN01", "GULL01"], &[]),
+    ]);
+    assert_eq!(
+        mycelium
+            .network("ties.tern01")
+            .and_then(|tied| tied.title.clone()),
+        Some("harbour".to_owned()),
+        "no quest holds half, so the repository holding most titles it"
+    );
+    let apart = [
+        session("WREN01", 1, "Wren", "idle", &[]),
+        session("KITE01", 2, "Kite", "idle", &[]),
+    ];
+    let mycelium = Mycelium::of("work", &[], &apart, &[]).with_ties(&[woven(
+        "wren01",
+        &["WREN01", "KITE01"],
+        &[],
+    )]);
+    assert_eq!(
+        mycelium
+            .network("ties.wren01")
+            .map(|tied| tied.title.clone()),
+        Some(None),
+        "cells sharing nothing title it with nothing"
     );
 }
 

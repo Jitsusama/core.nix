@@ -5171,12 +5171,21 @@ impl<S: Store> Shared<S> {
         hub::records(&hub::holders(sessions, &heard))
     }
 
-    /// The realm's networks of ties, woven from its ties now, each as its
-    /// record.
+    /// The realm's networks of ties, as its ties weave them now, each as
+    /// its record, a session that arrived named as it goes by.
     fn woven_records(&self) -> BTreeMap<String, daemon::Record> {
-        let ties = self.tie_records();
-        let now = jiff::Timestamp::now().as_millisecond();
-        woven::records(&self.weaving.woven(&ties, now), &ties)
+        let weave = self.woven();
+        let own = self.arrivals.own(&self.lock().state.sessions());
+        woven::records(&weave, &own)
+    }
+
+    /// The realm's networks of ties, as its ties weave them now, or as
+    /// they were woven a moment ago.
+    fn woven(&self) -> Arc<woven::Weave> {
+        self.weaving
+            .woven(jiff::Timestamp::now().as_millisecond(), || {
+                self.tie_records()
+            })
     }
 
     /// The records `making` makes of what the node holds, as the networks
@@ -5189,9 +5198,7 @@ impl<S: Store> Shared<S> {
         let machines = self.machine_records();
         let receptors = self.receptor_records();
         let builders = self.builder_records();
-        let woven = self
-            .weaving
-            .woven(&self.tie_records(), jiff::Timestamp::now().as_millisecond());
+        let woven = self.woven();
         let parked = standing::parked(&self.parked);
         let mut sessions = self.lock().state.sessions();
         self.arrivals.named(&mut sessions);
@@ -5207,7 +5214,7 @@ impl<S: Store> Shared<S> {
             receptors: &receptors,
             builders: &builders,
             formed: &self.formed,
-            woven: &woven,
+            woven: &woven.networks,
         };
         making(&holding, &standing)
     }

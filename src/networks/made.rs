@@ -105,8 +105,10 @@ impl Mycelium {
     /// two of its cells are in, each named `ties.<name>` and titled by the
     /// project, else the repository, holding most of its cells, and its
     /// cells told they are in it. A network of ties is who works with whom
-    /// now, so it holds sessions only, and its cells stay in the order
-    /// the weaving put them, the most strongly tied first.
+    /// now, so it holds sessions only, each once, and its cells stay in
+    /// the order the weaving put them, the most strongly tied first; its
+    /// bridges are those among them. One whose name another network
+    /// already has is left out, so a name always says one network.
     #[must_use]
     pub fn with_ties(mut self, woven: &[Woven]) -> Self {
         // By name in upper case, as ties name their cells.
@@ -116,26 +118,36 @@ impl Mycelium {
             .filter(|cell| cell.is == Is::Session)
             .map(|cell| (cell.name.to_ascii_uppercase(), cell))
             .collect();
+        let mut named: BTreeSet<String> = self
+            .networks
+            .iter()
+            .map(|network| network.name.clone())
+            .collect();
         let mut tied: Vec<Network> = woven
             .iter()
             .filter_map(|network| {
+                let mut seen = BTreeSet::new();
                 let cells: Vec<&Cell> = network
                     .cells
                     .iter()
                     .filter_map(|name| sessions.get(&name.to_ascii_uppercase()).copied())
+                    .filter(|cell| seen.insert(cell.name.as_str()))
                     .collect();
-                (cells.len() >= 2).then(|| {
-                    let name = format!("ties.{}", network.name);
-                    Network {
-                        title: shared_title(&self.networks, &cells),
-                        bridges: network
-                            .bridges
-                            .iter()
-                            .filter_map(|bridge| sessions.get(&bridge.to_ascii_uppercase()))
-                            .map(|cell| cell.name.clone())
-                            .collect(),
-                        ..network_of(&name, Shape::Ties, &cells)
-                    }
+                let bridging: BTreeSet<&str> = network
+                    .bridges
+                    .iter()
+                    .filter_map(|bridge| sessions.get(&bridge.to_ascii_uppercase()))
+                    .map(|cell| cell.name.as_str())
+                    .collect();
+                let name = format!("ties.{}", network.name);
+                (cells.len() >= 2 && named.insert(name.clone())).then(|| Network {
+                    title: shared_title(&self.networks, &cells),
+                    bridges: cells
+                        .iter()
+                        .filter(|cell| bridging.contains(cell.name.as_str()))
+                        .map(|cell| cell.name.clone())
+                        .collect(),
+                    ..network_of(&name, Shape::Ties, &cells)
                 })
             })
             .collect();
@@ -357,7 +369,7 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
     // so each is made its cell as it is read rather than all held first.
     let (mut teams, mut sessions, mut machines) = (Vec::new(), Sessions::default(), Vec::new());
     let (mut receptors, mut builders, mut tied) = (Vec::new(), Vec::new(), Vec::new());
-    let answers = kept::answered(reading, WOVEN_ASKED, |id, record| match id {
+    let answers = kept::answered(reading, WOVEN_ASKED, kept_for, |id, record| match id {
         1 => teams.push(record),
         2 => sessions.add(&record),
         3 => machines.push(record),
@@ -506,10 +518,18 @@ pub(super) fn asks() -> [Value; 7] {
         .map(|kind| json!({"ask": "list", "kind": kind, "fields": fields}));
     let builders = json!({"ask": "list", "kind": "builder", "fields": BUILDER_FIELDS});
     let formed = json!({"ask": "list", "kind": FORMED, "fields": ["name"]});
-    let woven = json!({"ask": "list", "kind": woven::KIND, "fields": ["name", "cells", "bridges"]});
+    let woven = json!({"ask": "list", "kind": woven::KIND, "fields": kept::paths(&kept::WOVEN)});
     [
         teams, sessions, machines, receptors, builders, formed, woven,
     ]
+}
+
+/// What the networks keep of each record answering ask `id`.
+pub(super) fn kept_for(id: u64) -> &'static kept::Kept {
+    match id {
+        WOVEN_ASKED => &kept::WOVEN,
+        _ => &kept::RECORD,
+    }
 }
 
 /// What the networks read of a builder's record.

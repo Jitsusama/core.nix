@@ -4179,8 +4179,11 @@ machines' own network's `builders` beside its machines, a network of
 ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
 `moving`, `quiet` and `dormant`. A network of ties is each `woven`
 record two living sessions or more of it are in, named
-`ties.<name>`, holding only those sessions, in the order woven, and
-its bridges among them; its title is the project holding at least
+`ties.<name>` where no other network has that name, holding only
+those sessions, each once, in the order woven, and its bridges among
+them; a mesh group named `ties.<name>` is a group. A network of ties
+is found by its name or short name, never by its title, which is a
+project's or a repository's; its title is the project holding at least
 half its cells, else the repository holding at least half, else the
 project holding most where that is two cells or more. It is drawn
 first, under `tied by work`, and a realm with no network of ties
@@ -4399,22 +4402,29 @@ The `woven` kind holds who works with whom now, as networks of ties:
 the node's `tie` records between two cells, each weighed by its
 strength faded to now and a 24th of each of the day's messages on it,
 so two cells that talked all day stay woven through an hour's quiet,
-and woven by weighted Louvain, each cell moved to the network it
+the day's messages adding at most the tie's strength again and a tie
+heard later than now fading none, and woven by weighted Louvain, each cell moved to the network it
 adds most to and each network then parted into the pieces its ties
 hold together, level on level until nothing moves. A record is keyed
 `woven:<name>` and says its `name`, its `cells`, the most strongly
 tied first, and its `bridges`, the cells with a third or more of their
 weight tied outside it; it holds two cells or more, and a cell tied to
-nobody is in none. A network keeps the name it had last where its
+nobody is in none. A session that arrived from another machine is
+named in `cells` and `bridges` by its own address, as its `session`
+record says it, though its ties name the cell it brought. A network keeps the name it had last where its
 cells hold most of their weight under that name and no heavier
 network takes it, and is otherwise named for its most strongly tied
-cell, in lower case, with `-2`, `-3` and on where that is taken. Each
+cell, in lower case and of its letters, digits and dashes alone
+(`network` where none is left), with `-2`, `-3` and on where that is
+taken or was another network's. Each
 weaving starts from where the last left each cell, so a network keeps
 its name while its cells come and go, but only while the node runs: a
 node started anew names its networks afresh. A record is heard when
 the latest of its cells' ties was. The kind is made with the
 `network` records, off the node's main thread, and told as the
-sessions change, not a message at a time. Each node weaves the ties
+sessions change, not a message at a time; one weaving serves the
+`network`, `cell`, `formed` and `woven` records made within five
+seconds of it. Each node weaves the ties
 it holds, so two nodes may weave a realm differently for a while.
 
 The `ended` kind holds each session of this machine's whose work

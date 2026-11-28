@@ -280,6 +280,23 @@ impl Arrivals {
         }
     }
 
+    /// The address each of `sessions` that arrived under another cell
+    /// goes by, by that cell in upper case, as its ties name it.
+    pub(super) fn own<'a>(
+        &self,
+        sessions: impl IntoIterator<Item = &'a Session>,
+    ) -> HashMap<String, String> {
+        let cells = self.cells();
+        sessions
+            .into_iter()
+            .filter_map(|session| {
+                let cell = cells.get(&session.id)?;
+                (!session.address.eq_ignore_ascii_case(cell))
+                    .then(|| (cell.to_ascii_uppercase(), session.address.clone()))
+            })
+            .collect()
+    }
+
     /// `aliases`, as the tie kind names cells, with each session's
     /// address, and every alias of it, naming the cell it arrived with
     /// instead, as `sessions` say each session's address.
@@ -876,6 +893,11 @@ mod tests {
                 ("KELP01".to_owned(), "KELP01".to_owned()),
             ]),
             "its address and every alias of it name its cell"
+        );
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
+            "and its cell names its own address back"
         );
 
         arrivals.named(&mut sessions);
