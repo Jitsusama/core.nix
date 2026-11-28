@@ -179,9 +179,8 @@ pub fn settle(ledger: &mut [Entry], key: &str) -> bool {
         .is_some()
 }
 
-/// Whether a line of `kind` is one of the hour's: a drag, or a red line,
-/// which is filed as a drag marked red, so either may come back as the
-/// other.
+/// Whether a line of `kind` is one of the hour's drags: a red line is
+/// one too, a drag with `red` set, so there is no second kind to match.
 fn drags(kind: &str) -> bool {
     kind == "drag"
 }

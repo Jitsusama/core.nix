@@ -25,8 +25,9 @@ use super::measures::{
 /// dated change it asks for to land.
 const QUEUE_DUE: i64 = 7 * DAY;
 
-/// The kind of what the hour files for its owner by name, each keeping a
-/// late line of its own; which those are is listed once, at `red`.
+/// The kind of what the hour files for its owner by name, red lines among
+/// them, marked `red`: those go late as one count, and which keep a late
+/// line of their own is listed once, at `red`.
 const DRAG: &str = "drag";
 
 /// Text from outside cadence, a finding's or a miss's words, a file's or

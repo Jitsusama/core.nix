@@ -72,6 +72,11 @@ pub fn asks(told: Vec<(String, String)>) -> Vec<(String, String)> {
 /// The states a session mirrored from another machine says it's there in.
 const THERE: [&str; 3] = ["busy", "listening", "parked"];
 
+/// How far ahead of the hour a mirrored presence may say it was written
+/// and still be believed: a machine's clock a little fast, not one whose
+/// word stamped far ahead would keep a session gone reached for good.
+const AHEAD_AT_MOST: i64 = 5 * 60;
+
 /// When `presence` says it was written, if it says so readably, to the
 /// fraction of a second it says.
 fn written(presence: &Presence) -> Option<jiff::Timestamp> {
@@ -90,7 +95,8 @@ fn said_at(presence: &Presence) -> Option<i64> {
 /// by the moment each says it was written: one with no readable moment
 /// ranks below every dated one, so a file missing its time can't decide
 /// where a question goes; two in one second are told apart by its
-/// fraction, never by which was read last.
+/// fraction, and only two stamped the same to the fraction, or two
+/// undated, by which was read last.
 pub fn newest<'a>(presences: &'a [Presence], address: &str) -> Option<&'a Presence> {
     presences
         .iter()
@@ -101,8 +107,9 @@ pub fn newest<'a>(presences: &'a [Presence], address: &str) -> Option<&'a Presen
 /// Whether the mesh can reach the session going by `address` at `now`, in
 /// seconds, by its newest presence: one mirrored from another machine
 /// than `here` by the state it says, while it was written within
-/// `QUIET_AT_MOST`, since its pid and boot are that machine's and a
-/// machine gone quiet leaves its last word behind; and one of this
+/// `QUIET_AT_MOST` and stamped no more than `AHEAD_AT_MOST` ahead, since
+/// its pid and boot are that machine's and a machine gone quiet leaves
+/// its last word behind; and one of this
 /// machine's as `local` says. An address with no presence is one no
 /// session goes by now, unless none was read at all: an empty or
 /// unreadable folder says nothing of who is gone, so every address is
@@ -120,7 +127,8 @@ pub fn reaches(
     newest(presences, address).is_some_and(|p| match p.machine.as_deref() {
         Some(machine) if machine != here => {
             THERE.contains(&p.state.as_str())
-                && said_at(p).is_some_and(|at| now - at <= QUIET_AT_MOST)
+                && said_at(p)
+                    .is_some_and(|at| now - at <= QUIET_AT_MOST && at - now <= AHEAD_AT_MOST)
         }
         _ => local(p),
     })
@@ -365,6 +373,14 @@ mod tests {
         assert!(
             !reached(WRITTEN + QUIET_AT_MOST + 1),
             "a mirrored busy session quiet past half a day was still reached"
+        );
+        assert!(
+            reached(WRITTEN - AHEAD_AT_MOST),
+            "a mirrored session a clock a little fast stamped ahead wasn't reached"
+        );
+        assert!(
+            !reached(WRITTEN - AHEAD_AT_MOST - 1),
+            "a mirrored session stamped far ahead of the hour was reached, so it would be for good"
         );
         let undated = [presence_at(
             "AWAY01",
