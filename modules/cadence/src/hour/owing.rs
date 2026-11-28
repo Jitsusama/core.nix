@@ -17,8 +17,8 @@ use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
-    BLIND, Class, FINDINGS, HELD, Measure, UNRUN, UNSEEN, UNTESTED, apps, causes, drag,
-    held_for_good, held_unseen, rounds, site, told_late,
+    BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, UNTESTED, apps, causes,
+    held_for_good, held_unseen, rounds, site, told_late, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -189,27 +189,32 @@ fn findings_filed(m: &Measure) -> Vec<Filed> {
         .collect()
 }
 
-/// How a line opens: the `lead` as the hour's biggest drag, any other as
-/// past its target, for a line naming its owner's files and one not.
-const fn told_as(lead: bool) -> (&'static str, &'static str) {
-    if lead {
-        (
-            "the biggest drag this hour is",
-            "the biggest drag this hour is yours",
-        )
-    } else {
-        (
+/// How a line opens by its `rank` among the hour's worst: the first as the
+/// hour's biggest drag, the next two as among its three worst, each its
+/// owners' first work, and any other as past its target, for a line
+/// naming its owner's files and one not.
+const fn told_as(rank: Option<usize>) -> (&'static str, &'static str) {
+    match rank {
+        Some(0) => (
+            "the biggest drag this hour, and so its owners' first work, is",
+            "the biggest drag this hour is yours, and so your first work",
+        ),
+        Some(_) => (
+            "one of the hour's three worst red lines, and so its owners' first work, is",
+            "one of the hour's three worst red lines is yours, and so your first work",
+        ),
+        None => (
             "a measure is past its target,",
             "a measure past its target is yours",
-        )
+        ),
     }
 }
 
 /// What the drag files: one entry for its measure, or, for Joel's misses,
 /// one for each miss with that miss's own owner, since each owner names
-/// the check its own miss needs. The `lead`, the hour's biggest drag, is
-/// told so; any other measure only that it's past its target.
-fn filed(m: &Measure, lead: bool) -> Vec<Filed> {
+/// the check its own miss needs. One of the hour's worst, by its `rank`,
+/// is told so; any other measure only that it's past its target.
+fn filed(m: &Measure, rank: Option<usize>) -> Vec<Filed> {
     if m.class == Class::Miss {
         return misses_filed(m);
     }
@@ -228,7 +233,7 @@ fn filed(m: &Measure, lead: bool) -> Vec<Filed> {
     if m.key.starts_with(rounds::FRUITLESS) {
         return vec![fruitless_asked(m, says)];
     }
-    filed_by_kind(m, lead, says)
+    filed_by_kind(m, rank, says)
 }
 
 /// Each miss of a miss measure, filed with its own owner, each owner
@@ -281,7 +286,7 @@ fn misses_filed(m: &Measure) -> Vec<Filed> {
 /// kind of line it is: a date told late, the findings, the worst queue,
 /// the untested misses, a routed line for each owner, or the measure's
 /// own line, with `says` its figure against its target.
-fn filed_by_kind(m: &Measure, lead: bool, says: String) -> Vec<Filed> {
+fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
     if m.key.starts_with(told_late::KEY) {
         return told_late_asked(m, &says);
     }
@@ -301,7 +306,7 @@ fn filed_by_kind(m: &Measure, lead: bool, says: String) -> Vec<Filed> {
         return vec![on_the_way_asked(m, &what, says)];
     }
     let owners = by_owner(m);
-    let (is, yours) = told_as(lead);
+    let (is, yours) = told_as(rank);
     if !owners.is_empty() {
         return owners
             .into_iter()
@@ -802,11 +807,16 @@ pub fn file(
     for key in closing {
         owe::settle(ledger, &key);
     }
-    let lead = drag(measures).map(|m| m.key.clone());
+    let first: Vec<String> = worst(measures, FIRST_WORK)
+        .into_iter()
+        .map(|m| m.key.clone())
+        .collect();
+    let rank = |m: &Measure| first.iter().position(|key| *key == m.key);
+    let lead = first.first();
     // A line filed as red that now leads keeps its own late line, as the
     // lead does, though its owner was asked of it already; one already
     // folded into the late count is said again by name.
-    if let Some(lead) = &lead {
+    if let Some(lead) = lead {
         let (whole, routed) = (format!("hour:{lead}"), format!("hour:{lead}:"));
         for e in ledger.iter_mut().filter(|e| {
             e.open && e.red && is_asked(e) && (e.key == whole || e.key.starts_with(&routed))
@@ -815,7 +825,10 @@ pub fn file(
             e.late = false;
         }
     }
-    let mut dragging: Vec<&Measure> = drag(measures).into_iter().collect();
+    // The lead is filed whatever it is; the two worst after it are filed
+    // with the rest below, told they're first work, so a pains measure
+    // among them, its hearer telling each, isn't.
+    let mut dragging: Vec<&Measure> = worst(measures, 1);
     // A measure filed twice is owed once, as the ledger holds it open. A
     // cause found again and again, a miss with no test that runs, the
     // findings and each count past its ceiling of the way the calls go out
@@ -832,11 +845,10 @@ pub fn file(
         .any(|e| e.key.starts_with(&format!("hour:{QUEUE}")) && e.first == date);
     dragging.extend(queues::worst(measures).filter(|_| !asked_today));
     let mut told = Vec::new();
-    for (m, one) in dragging.into_iter().flat_map(|m| {
-        filed(m, lead.as_deref() == Some(m.key.as_str()))
-            .into_iter()
-            .map(move |f| (m, f))
-    }) {
+    for (m, one) in dragging
+        .into_iter()
+        .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
+    {
         // Owed once while open, and each thing it names asked at most once
         // a day from when it was last asked, whatever its due: a measure
         // hovering at its line, back in one hour and out the next, would
@@ -899,7 +911,7 @@ pub fn file(
         // A line come back within the day keeps what its owner heard of
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
-            e.red = red(m, lead.as_deref() == Some(m.key.as_str()));
+            e.red = red(m, rank(m) == Some(0));
             e.names = heard;
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));
@@ -912,7 +924,7 @@ pub fn file(
 #[cfg(test)]
 mod tests {
     use super::super::measure;
-    use super::super::measures::cited;
+    use super::super::measures::{cited, drag};
     use super::*;
 
     #[test]
@@ -922,7 +934,7 @@ mod tests {
             "the host crashed · OSPHT4{HELD}core #5800{UNRUN}cadence can't see what runs here"
         )];
         assert!(
-            filed(&m, true).is_empty(),
+            filed(&m, Some(0)).is_empty(),
             "the owner was asked about what only the hour can mend"
         );
     }
@@ -933,7 +945,7 @@ mod tests {
         m.behind = vec![format!(
             "the host crashed · OSPHT4{HELD}core #5800{UNRUN}the pi hosts don't load it yet"
         )];
-        let filed = filed(&m, true);
+        let filed = filed(&m, Some(0));
         assert_eq!(filed.len(), 1, "the miss wasn't put to its owner");
         assert_eq!(filed[0].owner, "OSPHT4");
         assert_eq!(filed[0].key, "hour:miss-held:the host crashed");
@@ -1294,6 +1306,46 @@ mod tests {
     }
 
     #[test]
+    fn the_three_worst_red_lines_are_told_their_owners_first_work_and_the_rest_not() {
+        let owned = |key: &str, now: f64| {
+            let mut m = measure(key, Class::Ship, now, Some(1.0));
+            m.owner = key.to_uppercase();
+            m
+        };
+        let measures = [
+            owned("fourth", 2.0),
+            owned("first", 9.0),
+            owned("third", 3.0),
+            owned("second", 5.0),
+        ];
+        let told = file(&mut Vec::new(), &measures, "2026-11-28", 1000);
+        let to = |owner: &str| {
+            told.iter()
+                .find(|(to, _)| to == owner)
+                .map(|(_, text)| text.as_str())
+                .unwrap_or_default()
+        };
+        assert!(
+            to("FIRST").contains("the biggest drag this hour is yours, and so your first work"),
+            "the lead wasn't told it's its owner's first work: {told:?}"
+        );
+        for owner in ["SECOND", "THIRD"] {
+            assert!(
+                to(owner).contains(
+                    "one of the hour's three worst red lines is yours, and so your \
+                                    first work"
+                ),
+                "{owner} wasn't told its line is among the three worst: {told:?}"
+            );
+        }
+        assert!(
+            to("FOURTH").contains("a measure past its target is yours")
+                && !to("FOURTH").contains("first work"),
+            "the fourth worst was told it's first work, or not told at all: {told:?}"
+        );
+    }
+
+    #[test]
     fn every_measure_past_its_target_is_filed_with_its_owner_not_only_the_lead() {
         let mut ledger = Vec::new();
         let lead = measure("slips", Class::Slip, 3.0, Some(0.0));
@@ -1342,9 +1394,10 @@ mod tests {
         let ship_told = told_to("SHIP01");
         assert!(
             ship_told.is_some_and(
-                |t| t.contains("past its target is yours") && !t.contains("biggest drag")
+                |t| t.contains("three worst red lines is yours") && !t.contains("biggest drag")
             ),
-            "a measure that doesn't lead was told it's the biggest drag: {ship_told:?}"
+            "a measure second worst wasn't told it's among the three worst, or was told it's \
+             the biggest drag: {ship_told:?}"
         );
         let lead_told = told_to("OWNER");
         assert!(
@@ -2199,7 +2252,7 @@ mod tests {
         ] {
             found.behind = vec![format!("cd34 from CIJMZQ: the hosts{blind} · A2VLJN")];
             assert!(
-                filed(&found, true).is_empty()
+                filed(&found, Some(0)).is_empty()
                     && file(&mut ledger, &[found.clone()], "2026-11-21", at).is_empty()
                     && ledger.iter().filter(|e| e.open).count() == 1,
                 "a finding held by {blind:?} was put to its owner, or its drag closed"

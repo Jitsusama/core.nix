@@ -158,15 +158,30 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// else drags.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
-    measures
+    worst(measures, 1).into_iter().next()
+}
+
+/// How many of the hour's worst red lines are their owners' first work.
+pub const FIRST_WORK: usize = 3;
+
+/// The `most` worst measures past their targets, worst first, ranked as
+/// the drag is: by class, then by how far past. The first is the drag;
+/// the first three are their owners' first work (1JQPPC's report of 26
+/// November: the card's top three reds are their owners' first work).
+#[must_use]
+pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
+    let mut past: Vec<(&Measure, f64)> = measures
         .iter()
         .filter(|m| !m.key.starts_with(rounds::FRUITLESS) && !m.key.starts_with(told_late::KEY))
         .filter(|m| m.key != super::falling::KEY && m.key != causes::KEY)
+        .filter(|m| m.key != super::stuck::A_WEEK_KEY)
         .filter(|m| !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
         .filter_map(|m| m.past().map(|past| (m, past)))
-        .min_by(|(a, pa), (b, pb)| a.class.cmp(&b.class).then(pb.total_cmp(pa)))
-        .map(|(m, _)| m)
+        .collect();
+    // Stable, so of two alike the first listed leads, as `min_by` chose.
+    past.sort_by(|(a, pa), (b, pb)| a.class.cmp(&b.class).then(pb.total_cmp(pa)));
+    past.into_iter().take(most).map(|(m, _)| m).collect()
 }
 
 fn lines(text: &str) -> impl Iterator<Item = Value> + '_ {
@@ -565,6 +580,46 @@ mod tests {
             owner: "OWNER".to_owned(),
             behind: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_three_worst_rank_as_the_drag_does_and_the_first_is_the_drag() {
+        let measures = [
+            measure("ship", Class::Ship, 90.0, Some(18.0)),
+            measure("near", Class::Ship, 19.0, Some(18.0)),
+            measure(
+                super::super::stuck::A_WEEK_KEY,
+                Class::Functional,
+                9.0,
+                Some(5.0),
+            ),
+            measure("misses", Class::Miss, 1.0, Some(0.0)),
+            measure("in", Class::Functional, 1.0, Some(4.0)),
+            measure("broken", Class::Functional, 4.0, Some(0.0)),
+            measure("tie", Class::Functional, 4.0, Some(0.0)),
+        ];
+        let keys = |most| -> Vec<&str> {
+            worst(&measures, most)
+                .into_iter()
+                .map(|m| m.key.as_str())
+                .collect()
+        };
+        assert_eq!(
+            keys(FIRST_WORK),
+            ["misses", "broken", "tie"],
+            "the three worst weren't ranked by class then by how far past, the first listed of \
+             two alike first; or the count of those out a week ranked among them"
+        );
+        assert_eq!(
+            keys(9),
+            ["misses", "broken", "tie", "ship", "near"],
+            "one in its target was ranked, or one past was left out"
+        );
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some("misses"),
+            "the drag isn't the worst"
+        );
     }
 
     #[test]

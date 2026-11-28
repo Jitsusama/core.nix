@@ -426,6 +426,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: a loop that only counts shows the same red lines every hour for a week, and
   nothing he asked to get better does.
 
+## Red a Week Running
+
+- Measures: `reds-a-week`
+- Target: 5 measures out of spec at every hour for a week, at most; unjudged until a week of
+  runs is kept.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: about 40 measures stayed red on every card from 04:00 to 10:00 on 26
+  November, and none of them changed what a cell did next.
+
 ## Causes Recurring
 
 - Measures: `causes-recurring`

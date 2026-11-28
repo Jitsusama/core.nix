@@ -176,6 +176,9 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // its line too, comes after it.
     let this_hour = falling::hour(&measures, now);
     measures.push(falling::falling(&kept.red, this_hour));
+    // And by how many stay out at every hour for a week, by the runs last
+    // hour kept, which this hour carries on once the card is composed.
+    measures.push(stuck::a_week(&kept, &measures, now, &TimeZone::system()));
     // Every measure read, each is held to its line on the definition of
     // good, and one with none, or another target, is counted.
     measures.push(good::undefined(&measures));

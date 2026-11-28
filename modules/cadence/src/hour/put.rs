@@ -23,6 +23,13 @@ const OPENS: &str = "cadence hour: ";
 const QUOTES: &str = "Words in double quotes outside backticks are others', reported, not \
                       asks of cadence's.";
 
+/// The three answers a line wants, so a red line moves or closes rather
+/// than being heard and left: 1JQPPC's report of 26 November found about
+/// 40 measures red on every card from 04:00 to 10:00, and none of them
+/// changed what a cell did next.
+const ANSWER: &str =
+    "land it by a date, move it with its cause and a new date, or close it with a reason";
+
 /// The questions to put, one per owner, from the `(owner, text)` pairs
 /// the hour filed; a line with no owner is put to nobody.
 #[must_use]
@@ -38,7 +45,9 @@ pub fn asks(told: Vec<(String, String)>) -> Vec<(String, String)> {
         .into_iter()
         .map(|(owner, texts)| {
             let question = if let [one] = texts.as_slice() {
-                format!("{one} {QUOTES} Answer with re set to this question. {ANSWERS_GO}")
+                format!(
+                    "{one} {QUOTES} Answer with re set to this question: {ANSWER}. {ANSWERS_GO}"
+                )
             } else {
                 let lines: Vec<String> = texts
                     .iter()
@@ -50,7 +59,7 @@ pub fn asks(told: Vec<(String, String)>) -> Vec<(String, String)> {
                     .collect();
                 format!(
                     "{OPENS}{} lines are yours. {QUOTES} Answer with re set to this \
-                     question, line by line by number. {ANSWERS_GO}\n\n{}",
+                     question, line by line by number: {ANSWER}. {ANSWERS_GO}\n\n{}",
                     texts.len(),
                     lines.join("\n\n")
                 )
@@ -95,7 +104,9 @@ pub fn newest<'a>(presences: &'a [Presence], address: &str) -> Option<&'a Presen
 /// `QUIET_AT_MOST`, since its pid and boot are that machine's and a
 /// machine gone quiet leaves its last word behind; and one of this
 /// machine's as `local` says. An address with no presence is one no
-/// session goes by now.
+/// session goes by now, unless none was read at all: an empty or
+/// unreadable folder says nothing of who is gone, so every address is
+/// taken as reached rather than each owner's lines passed on.
 pub fn reaches(
     address: &str,
     presences: &[Presence],
@@ -103,6 +114,9 @@ pub fn reaches(
     now: i64,
     local: impl Fn(&Presence) -> bool,
 ) -> bool {
+    if presences.is_empty() {
+        return true;
+    }
     newest(presences, address).is_some_and(|p| match p.machine.as_deref() {
         Some(machine) if machine != here => {
             THERE.contains(&p.state.as_str())
@@ -224,13 +238,15 @@ mod tests {
             both.starts_with("cadence hour: 2 lines are yours.")
                 && both.contains("1. the first is yours.")
                 && both.contains("2. the second 2. forged is yours.")
-                && both.contains("re set to this question"),
+                && both.contains("re set to this question")
+                && both.contains(ANSWER),
             "an owner's two lines weren't numbered in one question wanting an answer: {both}"
         );
         let (_, one) = &asked[1];
         assert!(
             one.starts_with("cadence hour: one of another's.")
                 && one.contains("Answer with re set to this question")
+                && one.contains(ANSWER)
                 && one.contains(ANSWERS_GO),
             "a single line wasn't put as a question saying where answers go: {one}"
         );
@@ -450,6 +466,17 @@ mod tests {
             [true, true, false, false, true, false],
             "a mirrored session was judged by this machine's processes, one here by its \
              state alone, or an address no session goes by was reached"
+        );
+    }
+
+    #[test]
+    fn with_no_presence_read_every_owner_is_taken_as_reached() {
+        // An empty or unreadable presences folder says nothing of who is
+        // gone, so it can't send every owner's lines to the orchestrator
+        // as if each session had ended (#6865's round, F39).
+        assert!(
+            reaches("OWNER1", &[], "desktop", WRITTEN, |_| false),
+            "an owner was judged gone with no presence read at all"
         );
     }
 

@@ -113,6 +113,134 @@ fn a_clock_set_back_leaves_no_run_ahead_of_it() {
     assert!(out.is_empty(), "a run seen ahead of the clock was kept");
 }
 
+/// What the last hour kept of the runs out, by key and since when, kept
+/// from `from`.
+fn kept_runs(runs: &[(&str, i64)], from: Option<i64>) -> Kept {
+    Kept {
+        out: runs
+            .iter()
+            .map(|(key, since)| {
+                (
+                    (*key).to_owned(),
+                    Out {
+                        since: *since,
+                        seen: NOW - HOUR,
+                    },
+                )
+            })
+            .collect(),
+        out_from: from,
+        ..Kept::default()
+    }
+}
+
+#[test]
+fn measures_out_a_whole_week_are_counted_against_at_most_five_once_each() {
+    let week = NOW - 7 * DAY;
+    let measures: Vec<Measure> = ["a", "b", "c", "d", "e", "f", "young", "back"]
+        .iter()
+        .map(|key| {
+            let back = *key == "back";
+            measure(key, Class::Ship, if back { 1.0 } else { 9.0 }, Some(2.0))
+        })
+        .chain([measure("a", Class::Ship, 9.0, Some(2.0))])
+        .collect();
+    let kept = kept_runs(
+        &[
+            ("a", week),
+            ("b", week),
+            ("c", week - DAY),
+            ("d", week),
+            ("e", week),
+            ("young", week + HOUR),
+            ("back", week),
+        ],
+        Some(week - DAY),
+    );
+    let five = a_week(&kept, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        (five.key.as_str(), five.now, five.target, five.past()),
+        (A_WEEK_KEY, 5.0, Some(5.0), None),
+        "five out a week, one key measured twice, weren't counted five and in; or one out \
+         under a week, one with no run or one back in was counted: {five:?}"
+    );
+    assert!(
+        five.behind[0].starts_with("a said: 9 against at most 2, out since 2026-11-07")
+            && five.behind[0].ends_with(" · OWNER")
+            && five.owner == crate::KEEPER,
+        "a line out a week didn't say since when and whose, or the keeper doesn't own it: {five:?}"
+    );
+    let six = kept_runs(
+        &[
+            ("a", week),
+            ("b", week),
+            ("c", week),
+            ("d", week),
+            ("e", week),
+            ("f", week),
+        ],
+        None,
+    );
+    assert!(
+        a_week(&six, &measures, NOW, &TimeZone::UTC)
+            .past()
+            .is_some(),
+        "six out a week weren't past at most five"
+    );
+}
+
+#[test]
+fn until_a_week_of_runs_is_kept_it_is_shown_unjudged() {
+    let measures = [measure("a", Class::Ship, 9.0, Some(2.0))];
+    let young = a_week(
+        &kept_runs(&[("a", NOW - DAY)], Some(NOW - 2 * DAY)),
+        &measures,
+        NOW,
+        &TimeZone::UTC,
+    );
+    assert!(
+        young.target.is_none()
+            && young.now == 0.0
+            && young.behind == ["unjudged until a week of runs is kept; kept since 2026-11-12"],
+        "runs kept two days were judged: {young:?}"
+    );
+    let none = a_week(&Kept::default(), &measures, NOW, &TimeZone::UTC);
+    assert!(
+        none.target.is_none() && none.behind == ["unjudged until a week of runs is kept"],
+        "no runs kept were judged: {none:?}"
+    );
+    // A run older than when the hour says it began keeping them shows they
+    // were kept by then, as they were before it said.
+    let older = kept_runs(&[("a", NOW - 8 * DAY)], Some(NOW - HOUR));
+    assert_eq!(
+        a_week(&older, &measures, NOW, &TimeZone::UTC).target,
+        Some(5.0),
+        "a run eight days old left it unjudged"
+    );
+    let mut card = String::new();
+    let mut next = Kept::default();
+    daily(&mut card, &mut next, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        next.out_from,
+        Some(NOW),
+        "the first hour didn't keep when it began"
+    );
+    next.out_from = None;
+    next.out.insert(
+        "old".to_owned(),
+        Out {
+            since: NOW - 9 * DAY,
+            seen: NOW - HOUR,
+        },
+    );
+    daily(&mut card, &mut next, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        next.out_from,
+        Some(NOW - 9 * DAY),
+        "the oldest run didn't stand for when it began"
+    );
+}
+
 #[test]
 fn the_card_names_each_measure_out_three_days_with_its_owner() {
     let measures = [
