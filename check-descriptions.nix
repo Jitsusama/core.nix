@@ -636,10 +636,10 @@
     it and waiting on its start, which under load outlasts home-manager's wait and sends the whole
     switch back, and each is a oneshot setting a start timeout of its own systemd reads that ends a
     hang now that no switch does, a key it can't read refused as such; each timer's run is found
-    by the reading the base module finds it with, the tick, day, review and hour must each be
-    among the runs found, a failure names each run and what it lacks, stand-in units each wrong
-    one way must each be refused in their own words, and ones right in each way allowed must each
-    pass
+    by the reading the base module finds it with, the tick, day, review and hour, and the path
+    and site samples the example laptop names, must each be among the runs found, a failure
+    names each run and what it lacks, stand-in units each wrong one way must each be refused in
+    their own words, and ones right in each way allowed must each pass
   '';
   cadence-passes-clippy = ''
     clippy finds nothing in cadence or its tests
@@ -651,6 +651,12 @@
     is still the one spend-watch writes, and is a line of cadence's own rather than of
     a test's fixture; each struct written derives Serialize and none is written by
     hand; and copies renamed as each guard means are refused by that guard
+  '';
+  cadence-site-reads-each-order = ''
+    the site's sampler times a watch live then records, or records then live, to its records;
+    waits through a broken watch that comes live again; leaves records then broken, a refusal
+    and a failed connection unanswered, each saying why in the feed's or websocat's words; and
+    refuses a wss, portless, user-named or bracketed feed, writing it as a failed sample
   '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
@@ -780,7 +786,9 @@
     mounts it
   '';
   cargo-links-with-mold = ''
-    cargo links an account's Rust builds with mold
+    cargo links an account's Rust builds with mold, as its linker rather than through rustflags,
+    and still with mold when rustflags ask for another; the account sets rustflags in neither its
+    config nor its environment
   '';
   changed-checks-names-what-moved = ''
     changed-checks names a check added, changed, removed or broken by its derivation, fails on a
@@ -1355,6 +1363,10 @@
   every-folder-says-what-it-holds = ''
     every folder says what goes in it, but those still waiting for their note
   '';
+  every-hardware-address-is-made-up = ''
+    no hardware address in the repository could be a real device's, but the ten kept on purpose
+    under a maker's prefix, and a copied one is refused
+  '';
   every-linked-prompt-keeps-key-time = ''
     every Prompt of the shell whose linked() its file calls is given keyNow in its own block, so
     its link's quiet is timed on the launcher's monotonic clock rather than a wall clock that can
@@ -1655,11 +1667,14 @@
     For You weighs what needs Joel by what it blocks, what's due, what he can do now, its kind
     and how long it has waited, the heaviest first and ties as they came, says each row's
     strongest reason at its side, reads the looks folder's files into what waits and what's
-    history, newest first, leaving out any it can't read, offers a look's choices, answered by a
-    steer to the session that left it or its quest's and then in History, and gathers what other
-    sources give it, as Passwords' one to-do, into what waits, weighed beside the rest, and what's
-    done, and has Later's drawer say what each waits for and how long, and History's how many each
-    source keeps
+    history, newest first, leaving out any it can't read, offers a look's choices, but none
+    named as one of the launcher's own acts, even where a line break or a run of spaces hides the
+    rest of its name, nor any holding a character outside the closed set it trusts, which holds
+    the marks sessions write, saying which of those causes held each back, and keeps a look's act
+    beside a choice held back, answered by a steer to the session that left it or its quest's and
+    then in History, and gathers what other sources give it, as Passwords' one to-do, into what
+    waits, weighed beside the rest, and what's done, and has Later's drawer say what each waits
+    for and how long, and History's how many each source keeps
   '';
   formatting = ''
     everything is formatted and passes the linters
@@ -2720,7 +2735,9 @@
     and out about its middle, panned a step across and down and fitted whole again, -
     climbing from a cell to its network, the
     tree stepping, closing, opening, going in and out of a branch and opening a row, and the
-    theme switch wrapping),
+    theme switch wrapping), a realm of ten thousand cells drawn within 6 s and Return, j then
+    Return and Now each answered and painted within half a second, no task holding the page
+    past 400 ms,
     the web-design skill's page checks and the map's own (each opened thing in view, its drawer
     saying what it is, no more names than it's engaged with) passing at a phone's width and a
     desk's in both looks, a first visit within its budget of files, bytes and elements, both
@@ -3787,11 +3804,12 @@
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its
     conversations' unit names, saying the realm, the percent, the node and what to do, as node 22
     and the tree's own node refuse an option they don't know, one whose node fails another way,
-    never ends, ignores being told to end, is killed before its limit or can't be run, a package's
-    folder among them, fails saying which and what to do, node 22, which pi is built with, takes
-    it and the rendered unit files name that proof, and a machine cross-built for another platform
-    has the proof stand unproven and warns of it unless its realm accepts that, where one built on
-    its own platform doesn't
+    exits 124 itself, never ends, ignores being told to end, is killed before its limit or can't be
+    run, a package's folder among them, fails saying which and what to do, node 22, which pi is
+    built with, takes it and the rendered unit files name that proof, and a machine cross-built
+    for another platform has the proof stand unproven and warns of it unless its realm vouches for
+    that very node, where one built on its own platform doesn't, and a realm still giving the bare
+    yes the vouched node replaced is refused, saying what to set instead
   '';
   pi-conversations-take-heap-growth = ''
     node 22, which pi is built with, and the tree's own node, each started with the word a realm's
@@ -4682,7 +4700,9 @@
   forage-site-reads-live = ''
     the forage page, served by the local sites' server beside a stand-in node, reads live in
     headless Chromium: every cell drawn in order, a started or split cell under the one it grew
-    from, what waits on its person and the plan furthest to go said in its lede, each cell's plans,
+    from, what waits on its person and the plan furthest to go said in its lede, every lede it
+    writes fitting whole in the four lines its box opens on at a phone's width and the three at a
+    desk's and a wide desk's, each cell's plans,
     quest, needs and split in its panel and a need as a dotted arc, its keys stepping the cursor, a
     purpose written followed and drawn as words though it holds markup, a cell a purpose takes out
     of the view of cells without purpose taking the cursor with it, a wait answered no longer
@@ -5382,6 +5402,11 @@
     the shell's holders once, then weighs what letting go of each of the six largest by that count
     would free, one a turn, leaving out names folded under a tilde; and a busy count or weighing
     stays owed for the next closing to take up rather than being dropped
+  '';
+  the-foot-weighs-each-action-once = ''
+    the launcher's foot keeps room after Return for the widest action the words file names, a
+    state's included, measuring each distinct action once, keeping the earlier of two as wide,
+    never less than connect, and leaving out an action that isn't a string
   '';
   an-act-shows-before-its-daemon-answers = ''
     a row an act asked a daemon to change is drawn as it will be, keeping what the launcher made
@@ -6611,7 +6636,7 @@
     window put back before it didn't take, unless a session took that connector, when the
     session's twin goes with it; gives windows no connector from sessions handed over outside a
     walk; keeps, for a walk joined after Joel's focus moved, the screen in use as it began; gives
-    twin sessions of one boot a connector each, as the places their boot kept say; puts a session
+    twin sessions a connector each, as the places each one's own boot kept say; puts a session
     kept on a screen that's gone on the screen in use as its walk began, the other twin; notes a
     window away from a screen named constructor or __proto__ as any other, without a throw; and
     ends each walk before the next case begins, starting nothing for a session in a gone folder

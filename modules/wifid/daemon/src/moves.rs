@@ -27,11 +27,20 @@ use crate::state::{Joined, State};
 pub enum Back {
     /// The card's look ended in time for it to be chosen for again.
     Looked(String),
-    /// The card's move to `to` began, or was refused as out of reach
-    /// (`Refused::NotNearby`): unheard, or forgotten by wpa_supplicant as
-    /// the move was asked, even after a look. Its chooser follows the move
-    /// as one that may never get there (`Chooser::answered`).
+    /// The card's move to `to` began. Its chooser follows the move as one
+    /// that may never get there (`Chooser::answered`).
     Answered {
+        card: String,
+        to: String,
+        asked: Instant,
+    },
+    /// The card's move to `to` was refused as out of reach
+    /// (`Refused::NotNearby`): unheard, or forgotten by wpa_supplicant as
+    /// the move was asked, even after a look. Its chooser follows a
+    /// give-way or trial as one that may never get there, and takes a
+    /// way back as refused, as the card never went back
+    /// (`Chooser::out_of_reach`).
+    OutOfReach {
         card: String,
         to: String,
         asked: Instant,
@@ -57,8 +66,9 @@ enum Whence {
     Lately,
     /// Learned at this hour, heard about as loud.
     Learned,
-    /// Learned at this hour and the hour just gone, heard about as loud,
-    /// as the card was on it within the hour (`Learned::just_left`).
+    /// Learned at this hour and the hour just gone, the worse of the two,
+    /// heard about as loud, as the card was on it within the hour
+    /// (`Learned::just_left`).
     JustLeft,
     /// Learned while the card brought a download down, heard about as
     /// loud.
@@ -91,10 +101,12 @@ struct Asked {
 /// quick idle but lossy is no floor, and would hold the download however
 /// slow. The chooser leaves a floor out of a trial's bar, where it would
 /// send a download back for carrying worse than no download could.
+/// Within the hour is judged on the boot clock as of `booted`, which
+/// counts the machine's sleep, as `now` doesn't (`learn::booted`).
 fn known<'a>(
     lately: &'a Measures,
     learned: &'a Learned,
-    (now, hour): (Instant, u8),
+    (now, booted, hour): (Instant, Duration, u8),
 ) -> impl Fn(&str, i16, Asked) -> Option<(Measured, Whence)> + 'a {
     move |point, signal, Asked { own, loaded }| {
         let lately = lately
@@ -111,7 +123,7 @@ fn known<'a>(
                 .of(point, hour, signal)
                 .map(|measured| (measured, Whence::Learned))
                 .or_else(|| {
-                    let left = learned.just_left(point, hour, signal, now);
+                    let left = learned.just_left(point, hour, signal, booted);
                     left.filter(|_| !own)
                         .map(|measured| (measured, Whence::JustLeft))
                 })
@@ -147,7 +159,7 @@ type Known<'a> = dyn Fn(&str, i16, Asked) -> Option<(Measured, Whence)> + 'a;
 /// so no caller can hand the chooser a point that just shed the card.
 pub fn choose(
     chooser: &mut Chooser,
-    (now, hour): (Instant, u8),
+    (now, booted, hour): (Instant, Duration, u8),
     (on, measured): (&Joined, &Measured),
     (lately, learned): (&Measures, &Learned),
     (asks, air, back): (
@@ -157,7 +169,7 @@ pub fn choose(
     ),
     call: bool,
 ) {
-    let known = known(lately, learned, (now, hour));
+    let known = known(lately, learned, (now, booted, hour));
     let (around, warned) = {
         let air = air.borrow();
         let warned = air.warned_from(&on.card, now).map(str::to_owned);
@@ -530,7 +542,7 @@ async fn roam(
         Err(refused) => {
             eprintln!("<4>{card} couldn't move to {to}: {refused:?}");
             if refused == Refused::NotNearby {
-                Back::Answered { card, to, asked }
+                Back::OutOfReach { card, to, asked }
             } else {
                 Back::Refused { card, to, asked }
             }
@@ -743,7 +755,7 @@ fn tried(
         }
         (Some(known), Some(Whence::JustLeft)) => {
             format!(
-                "carried {} at p95 at this hour and the one before",
+                "carried {} at p95 at worst, over this hour and the one before",
                 measure::ms(known.p95)
             )
         }
@@ -803,11 +815,13 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+    use crate::arrive::Arrivals;
     use crate::learn::{self, Here};
     use crate::measure::tests::joined;
     use crate::measure::{Counts, Echo};
     use crate::radio::{Load, Radio};
     use crate::state::Security;
+    use crate::transition::Heed;
 
     const DESK: &str = "02:00:00:00:a4:00";
     const HALL: &str = "02:00:00:00:a6:00";
@@ -887,7 +901,7 @@ mod tests {
             hour,
             signal: -50,
             trusted: true,
-            at: Instant::now(),
+            booted: Duration::ZERO,
         };
         for _ in 0..10 {
             learned.carried(&here, measured).unwrap();
@@ -995,7 +1009,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_move_to_a_point_unheard_after_a_look_is_answered_as_one_to_follow() {
+    async fn a_move_to_a_point_unheard_after_a_look_is_handed_back_as_out_of_reach() {
         let (asks, mut taken) = mpsc::channel(1);
         let (back, mut came) = mpsc::channel(1);
         let (state, air) = watch::channel(State::default());
@@ -1022,12 +1036,13 @@ mod tests {
 
         assert_eq!(
             came.try_recv().ok(),
-            Some(Back::Answered {
+            Some(Back::OutOfReach {
                 card: "wlan0".into(),
                 to: HALL.into(),
                 asked
             }),
-            "a point out of reach wasn't answered as a move to follow, to keep off as unreached"
+            "a point out of reach wasn't handed back as one, for its chooser to follow a give-way \
+             or forget a way back"
         );
     }
 
@@ -1111,11 +1126,10 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 15);
         let lately = Measures::default();
 
-        let at_eight = known(&lately, &learned, (Instant::now(), 20));
+        let at_eight = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
         // An hour past the card's last minute on the hall, the hour just
         // gone no longer stands for it (`Learned::just_left`).
-        let an_hour_on = Instant::now() + learn::LEFT_WITHIN;
-        let at_nine = known(&lately, &learned, (an_hour_on, 21));
+        let at_nine = known(&lately, &learned, (Instant::now(), learn::LEFT_WITHIN, 21));
 
         let (hall, whence) = at_eight(HALL, -50, IDLE).expect("the hall was learned at eight");
         assert_eq!(hall.p95, Some(ms(15)), "what it carried then is known");
@@ -1134,7 +1148,7 @@ mod tests {
         hall_carried(&mut learned, 3, &carried(80));
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), 20));
+        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
 
         let (hall, whence) = known(HALL, -50, LOADED).expect("the hall was learned under load");
         assert_eq!(
@@ -1160,7 +1174,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 119);
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), 20));
+        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
 
         let (hall, whence) = known(HALL, -50, LOADED).expect("119 ms idle is slow loaded");
         assert_eq!(hall.p95, Some(ms(119)), "so it isn't tried as untried");
@@ -1188,7 +1202,7 @@ mod tests {
         hall_carried(&mut learned, 20, &lossy);
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), 20));
+        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
 
         let (hall, _) = known(HALL, -50, LOADED).expect("a lossy point isn't tried blind");
         assert_eq!(hall.p95, Some(ms(15)), "so it's known by what it lost");
@@ -1209,7 +1223,7 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let learned = the_hall_at_eight(dir.path(), p95);
             let lately = Measures::default();
-            let known = known(&lately, &learned, (Instant::now(), 20));
+            let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
             let own = Asked {
                 own: true,
                 ..LOADED
@@ -1227,7 +1241,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 15);
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), 20));
+        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
 
         assert_eq!(
             known(HALL, -50, LOADED),
@@ -1257,7 +1271,11 @@ mod tests {
             lately.counted(HALL, at, counts);
         }
 
-        let known = known(&lately, &learned, (start + Duration::from_secs(99), 20));
+        let known = known(
+            &lately,
+            &learned,
+            (start + Duration::from_secs(99), Duration::ZERO, 20),
+        );
 
         let (hall, whence) = known(HALL, -50, IDLE).expect("the hall was learned idle");
         assert_eq!(hall.p95, Some(ms(15)), "40 ms moving 100 Mbit/s isn't idle");
@@ -1282,7 +1300,11 @@ mod tests {
             lately.echoed(HALL, at, Echo::Answered(ms(40)));
         }
 
-        let known = known(&lately, &learned, (start + Duration::from_secs(99), 20));
+        let known = known(
+            &lately,
+            &learned,
+            (start + Duration::from_secs(99), Duration::ZERO, 20),
+        );
 
         let (hall, whence) = known(HALL, -50, OWN).expect("the hall was learned");
         assert_eq!(
@@ -1304,7 +1326,11 @@ mod tests {
             lately.echoed(HALL, at, Echo::Answered(ms(40)));
         }
 
-        let known = known(&lately, &learned, (start + Duration::from_secs(99), 20));
+        let known = known(
+            &lately,
+            &learned,
+            (start + Duration::from_secs(99), Duration::ZERO, 20),
+        );
 
         let (hall, whence) = known(HALL, -50, IDLE).expect("the hall was measured lately");
         assert_eq!(hall.p95, Some(ms(40)), "what it carried lately is known");
@@ -1316,12 +1342,16 @@ mod tests {
     const LEFT_AT_TEN: &str = "02:00:00:00:27:00";
     const TRIED_AT_TEN: &str = "02:00:00:00:28:00";
 
-    /// What an access point carried over a minute ending `at`, heard this
-    /// loud, at this hour.
+    /// How long after boot the card's minute on the point it left at 10:03
+    /// on 27 Nov 2026 began, standing for 09:00.
+    const NINE: Duration = Duration::from_hours(5);
+
+    /// What an access point carried over a minute ending at `booted` on
+    /// the boot clock, heard this loud, at this hour.
     fn minute_on(
         learned: &mut Learned,
         (point, signal): (&str, i16),
-        (hour, at): (u8, Instant),
+        (hour, booted): (u8, Duration),
         measured: &Measured,
     ) {
         let here = Here {
@@ -1330,17 +1360,16 @@ mod tests {
             hour,
             signal,
             trusted: true,
-            at,
+            booted,
         };
         learned.carried(&here, measured).unwrap();
     }
 
     /// What the card learned of the point it left at 10:03 on 27 Nov 2026:
     /// all of hour 9 at about 35 ms at p95, then two minutes of hour 10 at
-    /// 250 and one at 519 under load, timed from `nine`, standing for
-    /// 09:00.
-    fn left_at_ten(learned: &mut Learned, nine: Instant) {
-        let past_nine = |minutes: u64| nine + Duration::from_secs(minutes * 60);
+    /// 250 and one at 519 under load, timed on the boot clock from `NINE`.
+    fn left_at_ten(learned: &mut Learned) {
+        let past_nine = |minutes: u64| NINE + Duration::from_mins(minutes);
         for minute in 1..=60 {
             minute_on(
                 learned,
@@ -1369,18 +1398,17 @@ mod tests {
     fn another_point_left_within_the_hour_is_known_by_the_hour_just_gone_too() {
         let dir = tempfile::tempdir().unwrap();
         let mut learned = Learned::kept_in(&dir.path().join("carried"));
-        let nine = Instant::now();
-        left_at_ten(&mut learned, nine);
+        left_at_ten(&mut learned);
         let lately = Measures::default();
-        let half_past_ten = nine + Duration::from_secs(89 * 60 + 44);
+        let half_past_ten = NINE + Duration::from_secs(89 * 60 + 44);
 
-        let known_then = known(&lately, &learned, (half_past_ten, 10));
+        let known_then = known(&lately, &learned, (Instant::now(), half_past_ten, 10));
 
         let (left, whence) = known_then(LEFT_AT_TEN, -44, IDLE).expect("left 26 minutes before");
         assert_eq!(
             left.p95.map(|p95| p95.as_millis()),
-            Some(41),
-            "hour 9's sixty minutes of 35 ms and hour 10's two of 250, by their minutes"
+            Some(250),
+            "the worse of hour 9's sixty minutes of 35 ms and hour 10's two of 250"
         );
         assert_eq!(
             whence,
@@ -1397,14 +1425,14 @@ mod tests {
             None,
             "nor is it known so from a room or two away"
         );
-        let after_a_suspend = known(&lately, &learned, (half_past_ten, 7));
+        let at_another_hour = known(&lately, &learned, (Instant::now(), half_past_ten, 7));
         assert_eq!(
-            after_a_suspend(LEFT_AT_TEN, -44, IDLE),
+            at_another_hour(LEFT_AT_TEN, -44, IDLE),
             None,
-            "nor at an hour other than the one after, as an instant doesn't count a suspend"
+            "nor at an hour other than the one after, as only the hour just gone stands in"
         );
-        let an_hour_on = nine + Duration::from_hours(1) + learn::LEFT_WITHIN;
-        let known_later = known(&lately, &learned, (an_hour_on, 10));
+        let an_hour_on = NINE + Duration::from_hours(1) + learn::LEFT_WITHIN;
+        let known_later = known(&lately, &learned, (Instant::now(), an_hour_on, 10));
         assert_eq!(
             known_later(LEFT_AT_TEN, -44, IDLE),
             None,
@@ -1420,13 +1448,14 @@ mod tests {
         // at -44 dBm, though it had been on it for all of hour 9.
         let dir = tempfile::tempdir().unwrap();
         let mut learned = Learned::kept_in(&dir.path().join("carried"));
-        let nine = Instant::now();
-        left_at_ten(&mut learned, nine);
+        left_at_ten(&mut learned);
         for _ in 0..10 {
-            minute_on(&mut learned, (TRIED_AT_TEN, -50), (3, nine), &carried(119));
+            minute_on(&mut learned, (TRIED_AT_TEN, -50), (3, NINE), &carried(119));
         }
-        let past_nine =
-            |minutes: u64, seconds: u64| nine + Duration::from_secs(minutes * 60 + seconds);
+        // The chooser goes by instants, and what's learned by the boot
+        // clock, so each time past nine is had on both.
+        let nine = Instant::now();
+        let past_nine = |minutes: u64, seconds: u64| Duration::from_secs(minutes * 60 + seconds);
         let lately = Measures::default();
         let wider = Heard {
             frequency: 5180,
@@ -1434,8 +1463,9 @@ mod tests {
         };
         let around = [heard(LEFT_AT_TEN, -44), wider];
         let mut chooser = crate::choose::tests::after_a_bad_minute(LEFT_AT_TEN);
-        let mut choose = |now: Instant, on: &str, measured: &Measured| {
-            let known = known(&lately, &learned, (now, 10));
+        let mut choose = |since_nine: Duration, on: &str, measured: &Measured| {
+            let (now, booted) = (nine + since_nine, NINE + since_nine);
+            let known = known(&lately, &learned, (now, booted, 10));
             let on = joined(on);
             chosen(
                 &mut chooser,
@@ -1476,6 +1506,22 @@ mod tests {
             "the point left 26 minutes before carried 35 ms all of hour 9 and 250 since, \
              so 42.9 ms is no reason to try it as untried"
         );
+        // Weighed by their minutes, hour 9's sixty drown hour 10's two, and
+        // the point left for 250 ms reads as 41 ms, quicker than 60 by the
+        // margin, so the card would go back to it as known better. The
+        // middle stays slow, so the wider band may yield as it did then.
+        let slower = Measured {
+            p95: Some(ms(60)),
+            ..slow
+        };
+        let third = choose(past_nine(90, 44), TRIED_AT_TEN, &slower);
+        let fourth = choose(past_nine(91, 44), TRIED_AT_TEN, &slower);
+        let back = Some(Next::Move(LEFT_AT_TEN.into()));
+        assert!(
+            third != back && fourth != back,
+            "60 ms sent the card back within the half hour to the point it left for 250, \
+             as {third:?} then {fourth:?}"
+        );
     }
 
     fn other(point: &str, measured: Option<Measured>) -> Other {
@@ -1512,7 +1558,7 @@ mod tests {
                 &other(HALL, quick.clone()),
                 Some(Whence::JustLeft)
             ),
-            format!("{why} carried 10.0 ms at p95 at this hour and the one before"),
+            format!("{why} carried 10.0 ms at p95 at worst, over this hour and the one before"),
             "a move made on what was learned of a point just left says over which hours"
         );
         assert_eq!(
@@ -1624,11 +1670,11 @@ mod tests {
 
     #[test]
     fn a_losing_call_never_gives_way_to_the_point_that_warned_it_drops_the_card() {
-        let mut air = State::default();
-        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)));
-        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)));
-        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
         let start = Instant::now();
+        let mut air = State::default();
+        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)), start);
+        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)), start);
+        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
         let on = joined(HALL);
 
         let unwarned = given_hearing(&mut Chooser::default(), start, &on, &air, LOSING);
@@ -1653,11 +1699,11 @@ mod tests {
 
     #[test]
     fn a_losing_call_waits_on_the_warned_move_off_its_point_before_it_gives_way() {
-        let mut air = State::default();
-        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)));
-        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)));
-        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
         let start = Instant::now();
+        let mut air = State::default();
+        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)), start);
+        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)), start);
+        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
         let on = joined(HALL);
         air.warned_off(
             "wlan2",
@@ -1701,11 +1747,11 @@ mod tests {
 
     #[test]
     fn a_losing_call_let_go_from_its_warned_point_gives_way_at_once() {
-        let mut air = State::default();
-        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)));
-        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)));
-        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
         let start = Instant::now();
+        let mut air = State::default();
+        air.heard("/Interfaces/0/BSSs/1", Some(heard(DESK, -40)), start);
+        air.heard("/Interfaces/0/BSSs/2", Some(heard(HALL, -60)), start);
+        air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
         // Looked first for the points named, then let go as its look found
         // none: no heed of wifid's is under way to wait on.
         let until = start + Duration::from_secs(600);
@@ -1718,6 +1764,61 @@ mod tests {
             given,
             Some(Next::Move(DESK.into())),
             "a call let go from its warned point waited on a move nothing made"
+        );
+    }
+
+    /// #7139's regression replayed as far as wifid runs it without
+    /// wpa_supplicant: a warned move heeded as `Wifid::asked` heeds it, its
+    /// refusal taken in as it takes one in, and the call's give-way asked
+    /// as each second's does. What `Wifid::asked` and `roam_card` do over
+    /// D-Bus between them, and whether `roam_card` leaves a move followed
+    /// as each refusal says, stays unchecked: main.rs has no way to run
+    /// them without a bus and a wpa_supplicant to answer.
+    #[test]
+    fn a_losing_call_gives_way_at_once_once_its_warned_move_is_refused() {
+        let (desk, hall) = ("02:00:00:00:01:00", "02:00:00:00:02:00");
+        let start = Instant::now();
+        let warned = || {
+            let mut air = State::default();
+            air.heard("/Interfaces/0/BSSs/1", Some(heard(desk, -40)), start);
+            air.heard("/Interfaces/0/BSSs/2", Some(heard(hall, -60)), start);
+            air.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+            air
+        };
+        let heeded = (start, start + Duration::from_secs(600));
+        let refused = |arrivals: &Arrivals| {
+            let mut air = warned();
+            Heed::Move(desk.into()).keep_warned(&mut air, ("wlan2", hall), false, heeded);
+            Heed::move_refused(&mut air, arrivals, ("wlan2", hall));
+            let soon = start + Duration::from_secs(1);
+            given_hearing(&mut Chooser::default(), soon, &joined(hall), &air, LOSING)
+        };
+        let mut resumed = Arrivals::default();
+        resumed.asked("wlan2", Some(hall), desk, start);
+        let mut toward = Arrivals::default();
+        toward.asked("wlan2", Some(desk), hall, start);
+        let mut back = Arrivals::default();
+        back.back("wlan2", hall, start);
+
+        assert_eq!(
+            refused(&Arrivals::default()),
+            Some(Next::Move(desk.into())),
+            "a call waited out fading::BETWEEN on a warned move that was refused"
+        );
+        assert_eq!(
+            refused(&resumed),
+            None,
+            "a call raced a move still under way after the warned one was refused"
+        );
+        assert_eq!(
+            refused(&toward),
+            Some(Next::Move(desk.into())),
+            "a call waited on a move resumed onto the point that warned"
+        );
+        assert_eq!(
+            refused(&back),
+            Some(Next::Move(desk.into())),
+            "a call waited on a way back onto the point that warned"
         );
     }
 
@@ -1876,6 +1977,35 @@ mod tests {
             "wlan2 gives way during a call only once its link is gone for 10 minutes, as a \
              second give-way within an hour never got there",
             "a held call doesn't say how long it's held, or that a gone link still moves"
+        );
+    }
+
+    #[test]
+    fn a_call_with_nowhere_to_give_way_to_says_what_faded_and_what_it_keeps_off() {
+        let (desk, hall, stairs) = (
+            "02:00:00:00:01:00",
+            "02:00:00:00:02:00",
+            "02:00:00:00:03:00",
+        );
+
+        let keeping = stranded(&joined(desk), &Why::Lossy(2), &[hall, stairs]);
+        let faint = stranded(&joined(desk), &Why::Faint(-75), &[]);
+
+        assert_eq!(
+            keeping,
+            format!(
+                "wlan2 is fading during a call, as {desk} lost 2 echoes in 10 s, and hears \
+                 nowhere to give way to, keeping off {hall}, {stairs}"
+            ),
+            "a stranded call doesn't say what faded, or each point it keeps off"
+        );
+        assert_eq!(
+            faint,
+            format!(
+                "wlan2 is fading during a call, as {desk} has faded to -75 dBm, and hears \
+                 nowhere to give way to"
+            ),
+            "a stranded call keeping nothing off says it keeps some off, or not how it faded"
         );
     }
 
@@ -2208,7 +2338,7 @@ mod tests {
             ..heard(HALL, -45)
         };
         let around = [heard(DESK, -34), wide];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2232,7 +2362,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 10);
         let (lately, now) = (Measures::default(), Instant::now());
         let around = [heard(DESK, -50), heard(HALL, -50)];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2256,7 +2386,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 10);
         let (lately, now) = (Measures::default(), Instant::now());
         let around = [heard(DESK, -50), heard(HALL, -50)];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
         let downloading = Measured {
             moving: Some(50),
             ..carried(30)
@@ -2295,7 +2425,7 @@ mod tests {
             ..heard(HALL, -50)
         };
         let around = [heard(DESK, -50), wide];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2315,7 +2445,7 @@ mod tests {
         let learned = Learned::kept_in(&dir.path().join("carried"));
         let (lately, now) = (Measures::default(), Instant::now());
         let around = [heard(DESK, -50)];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let next = chosen(
             &mut choose::tests::after_a_bad_minute(DESK),
@@ -2339,7 +2469,7 @@ mod tests {
             ..heard(bssid, -50)
         };
         let around = [on_5_ghz(DESK), on_5_ghz(HALL)];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2358,7 +2488,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let learned = the_hall_at_eight(dir.path(), 10);
         let (lately, start) = (Measures::default(), Instant::now());
-        let known = known(&lately, &learned, (start, 20));
+        let known = known(&lately, &learned, (start, Duration::ZERO, 20));
         // A trial of the hall, learned far quicker, carrying far worse
         // than the desk it left once there, which the card no longer
         // hears, as wpa_supplicant forgets a point unheard a while, or
@@ -2442,7 +2572,7 @@ mod tests {
             ..heard(bssid, -42)
         };
         let around = [on_5_ghz(HALL, 5745, 56), on_5_ghz(DESK, 5260, 20)];
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2472,7 +2602,7 @@ mod tests {
             },
             ..heard(HALL, -41)
         };
-        let known = known(&lately, &learned, (now, 20));
+        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
 
         let next = chosen(
             &mut Chooser::default(),
