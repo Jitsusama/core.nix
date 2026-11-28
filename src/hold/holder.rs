@@ -622,6 +622,7 @@ pub async fn hold(
         id: holding.id.to_owned(),
         saying: Mutex::new(None),
         log: logs,
+        drew: watch::Sender::new(0),
     });
     // Said before the program's output is read, so it comes first.
     if first.is_some() {
@@ -639,7 +640,7 @@ pub async fn hold(
             match joining_until(waited, &socket, &mut joined, &serving).await {
                 Some(()) => {
                     resuming.finished("turn");
-                    let drawn = shown.output.subscribe();
+                    let drawn = shown.drew.subscribe();
                     let child = match start(&command, terminal.size()) {
                         Ok(child) => child,
                         Err(error) => {
@@ -756,15 +757,13 @@ pub async fn hold(
                     let woke = told.before(woken_within(parked, &terminal, &files, again));
                     // A parked program has saved all it holds, so being told
                     // to end then ends only the holder.
-                    if joining_until(woke, &socket, &mut joined, &serving)
-                        .await
-                        .is_none()
-                    {
+                    let Some(woken) = joining_until(woke, &socket, &mut joined, &serving).await
+                    else {
                         break 'held status;
-                    }
+                    };
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
-                    resuming = Some(Resuming::at(Instant::now()));
+                    resuming = woken.then(|| Resuming::at(Instant::now()));
                     shown.started();
                     shown.show(FOCUS_OFF);
                 }
@@ -776,7 +775,7 @@ pub async fn hold(
                 let its_own = named(&files.naming);
                 command = named(&files.chosen).or(its_own).unwrap_or(command);
                 // Heard from before it starts, so its first drawing is.
-                let drawn = shown.output.subscribe();
+                let drawn = shown.drew.subscribe();
                 let started = start(&command, terminal.size());
                 if let Some(mut resuming) = resuming {
                     resuming.finished("start");
@@ -889,13 +888,15 @@ impl Resuming {
 /// hold where it names none, took, once its program first draws, as
 /// `drawn` hears, with a last step `drawn`; where it never draws within
 /// [`DRAWN_PATIENCE`], it is kept as failed there, and where it never
-/// started, `drawn` being none, as failed at its start. Kept from a
-/// blocking task, so the holder goes on as its program draws.
+/// started, `drawn` being none, as failed at its start. One that drew is
+/// kept from a blocking task, so the holder goes on as its program draws;
+/// one that never started is kept before this returns, since the holder
+/// may end next, and a task left to run would end unrun with it.
 fn times_resume(
     holding: &Holding<'_>,
     command: &[String],
     mut resuming: Resuming,
-    drawn: Option<broadcast::Receiver<Arc<[u8]>>>,
+    drawn: Option<watch::Receiver<u64>>,
 ) {
     let Some(timed) = holding.timed else {
         return;
@@ -903,20 +904,16 @@ fn times_resume(
     let session = turn::resumed(command).unwrap_or_else(|| holding.id.to_owned());
     let log = timed.log.clone();
     let machine = timed.machine.to_owned();
+    let Some(mut drawn) = drawn else {
+        log.keep_today(&resuming.record(session, machine, true));
+        return;
+    };
     tokio::spawn(async move {
-        let failed = match drawn {
-            None => true,
-            Some(mut drawn) => {
-                let drew = tokio::time::timeout(DRAWN_PATIENCE, drawn.recv()).await;
-                resuming.finished("drawn");
-                // Fallen behind, it drew all the same.
-                !matches!(
-                    drew,
-                    Ok(Ok(_) | Err(broadcast::error::RecvError::Lagged(_)))
-                )
-            }
-        };
-        let record = resuming.record(session, machine, failed);
+        // Only the program's own drawing, never the holder's lines nor
+        // the echo of what was typed, and none before it started.
+        let drew = tokio::time::timeout(DRAWN_PATIENCE, drawn.changed()).await;
+        resuming.finished("drawn");
+        let record = resuming.record(session, machine, !matches!(drew, Ok(Ok(()))));
         let _ = tokio::task::spawn_blocking(move || log.keep_today(&record)).await;
     });
 }
@@ -987,20 +984,23 @@ fn stands_parked(record: &Record, shown: &Shown, line: &'static [u8]) {
 
 /// Waits as [`woken`] does, or until `after` has passed, if given: a
 /// program whose pi host is gone tries again by itself, as the host may
-/// be back.
+/// be back. Whether it was woken, rather than trying again by itself,
+/// which is no resume.
 async fn woken_within(
     parked: watch::Receiver<bool>,
     terminal: &Terminal,
     files: &Files,
     after: Option<Duration>,
-) {
+) -> bool {
     let Some(after) = after else {
-        return woken(parked, terminal, &files.waking, &files.steering).await;
+        woken(parked, terminal, &files.waking, &files.steering).await;
+        return true;
     };
     tokio::select! {
-        () = woken(parked, terminal, &files.waking, &files.steering) => {}
+        () = woken(parked, terminal, &files.waking, &files.steering) => true,
         () = tokio::time::sleep(after) => {
             terminal.parked.send_replace(false);
+            false
         }
     }
 }
@@ -1439,6 +1439,10 @@ struct Shown {
     /// Where what the holder says of the starting line goes: [`logs`], the
     /// node's log, but for a test, which reads what was said.
     log: fn(&str),
+    /// How many times the program has drawn, more than the echo of what
+    /// was typed, so a resume is timed to its first drawing and never to
+    /// a line of the holder's own.
+    drew: watch::Sender<u64>,
 }
 
 /// The most of what took [`STARTING_LINE`] away that the log quotes.
@@ -1494,7 +1498,10 @@ impl Shown {
     /// only after the line was said, and attach's leaving the alternate
     /// screen and focus reporting would otherwise hide it from a window
     /// already joined, and leave a focus there waking nothing.
-    fn show(&self, bytes: &[u8]) {
+    ///
+    /// Whether any of `bytes` was more than the echo of what was typed,
+    /// which, of the program's output, is it drawing.
+    fn show(&self, bytes: &[u8]) -> bool {
         // Past the bound, what came is the echo of what was typed, which
         // `unsays_start` never quotes, as a key was typed to be echoed:
         // it alone decides what the log quotes.
@@ -1503,7 +1510,8 @@ impl Shown {
             None => (0, "more echo came than it holds"),
         };
         // A read that is only echo leaves the line standing.
-        if echo == 0 || echo < bytes.len() {
+        let drew = echo == 0 || echo < bytes.len();
+        if drew {
             self.unsays_start(why, Some(&bytes[echo..]));
             self.passes(&bytes[echo..], None);
         }
@@ -1514,6 +1522,7 @@ impl Shown {
             self.passes(FOCUS_ON, None);
             self.passes(line, None);
         }
+        drew
     }
 
     /// Holds back as much of `bytes`, the program's output, as begins as
@@ -1839,7 +1848,11 @@ async fn read_output(mut reading: Reading, shown: Arc<Shown>, starts: impl Again
     // its end elsewhere; there is no more unless a start opens it again.
     loop {
         match reading.read(&mut buffer).await {
-            Ok(read) if read > 0 => shown.show(&buffer[..read]),
+            Ok(read) if read > 0 => {
+                if shown.show(&buffer[..read]) {
+                    shown.drew.send_modify(|drawings| *drawings += 1);
+                }
+            }
             _ => {
                 if !starts.again().await {
                     return;
@@ -2332,19 +2345,30 @@ mod tests {
         assert!(found.is_ok(), "{} never appeared", path.display());
     }
 
-    /// The resumes kept in `root`'s timings today, once there are `count`.
+    /// The day file `root`'s timings keep today.
+    fn kept_today(root: &Path) -> PathBuf {
+        root.join(timings::FOLDER)
+            .join(format!("{}.jsonl", jiff::Zoned::now().date()))
+    }
+
+    /// The resumes kept in `root`'s timings today, as they stand.
+    fn resumes_now(root: &Path) -> Vec<timings::Record> {
+        fs::read_to_string(kept_today(root))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
+    }
+
+    /// The resumes kept in `root`'s timings today, once there are at
+    /// least `count`; a test whose holder has ended checks there are no
+    /// more.
     async fn resumes_kept(root: &Path, count: usize) -> Vec<timings::Record> {
-        let day = root
-            .join(timings::FOLDER)
-            .join(format!("{}.jsonl", jiff::Zoned::now().date()));
+        let day = kept_today(root);
         let mut look = tokio::time::interval(Duration::from_millis(20));
         tokio::time::timeout(PATIENCE, async {
             loop {
-                let kept: Vec<timings::Record> = fs::read_to_string(&day)
-                    .unwrap_or_default()
-                    .lines()
-                    .filter_map(|line| serde_json::from_str(line).ok())
-                    .collect();
+                let kept = resumes_now(root);
                 if kept.len() >= count {
                     return kept;
                 }
@@ -3264,6 +3288,7 @@ mod tests {
             id: "HELD".to_owned(),
             saying: Mutex::new(None),
             log: logged,
+            drew: watch::Sender::new(0),
         }
     }
 
@@ -3379,6 +3404,11 @@ mod tests {
         );
         window.types("echo back $((6 * 7))\r").await;
         window.sees("back 42").await;
+        assert_eq!(
+            resumes_now(root.path()),
+            [],
+            "trying again by itself is no resume, as nobody woke it"
+        );
     }
 
     /// A command resuming the session `01a1-ab`, saying so as it starts.
@@ -4208,6 +4238,11 @@ mod tests {
         // Its wake is a resume, timed from the wake to its first drawing,
         // named by its hold, since its program names no session.
         let kept = resumes_kept(root.path(), 1).await;
+        assert_eq!(
+            kept.len(),
+            1,
+            "its first start is no resume, and its wake is kept once: {kept:?}"
+        );
         let resume = &kept[0];
         assert_eq!(
             (resume.act, resume.subject.as_str(), resume.from.as_str()),
@@ -4569,6 +4604,15 @@ mod tests {
         window.types("\r").await;
         let ended = exited(holder).await;
         assert_eq!(ended, Some(5), "the mended command ran");
+        let kept = resumes_kept(root.path(), 2).await;
+        let failed: Vec<Option<&str>> = kept.iter().map(|one| one.failed.as_deref()).collect();
+        assert_eq!(
+            failed,
+            [Some("start"), None],
+            "the wake that couldn't start is kept as failed there, before the one \
+             that did: {kept:?}"
+        );
+        assert_eq!(steps_of(&kept[0]), ["start"], "{kept:?}");
     }
 
     #[tokio::test]

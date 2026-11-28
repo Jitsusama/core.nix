@@ -984,9 +984,14 @@ they finished. Each line is appended in one write, so lines kept at
 once never interleave.
 
 - `carry`: kept by the command that carried, or by the node for a carry
-  handed to it, timed from when it was told; its steps are the carry's.
+  handed to it, timed from when it was told; its steps are the carry's,
+  and a step said only as it ended is timed from the step before it.
+  The command's last line names in `handed` each session the node
+  carries on, where any were, the whole carry or some of it, and the
+  command then keeps none, so each carry is kept once.
 - `resume`: kept by a holder each time a parked session it holds is
-  woken, or one waiting its turn is given it, as `turn` (the wait for
+  woken (never when it starts again by itself or restarts), or one
+  waiting its turn is given it, as `turn` (the wait for
   the node's turn, at a first start only), `start` (until its program
   runs) and `drawn` (until the program first draws, failing there when
   it doesn't within two minutes); `ms` is their sum. Its subject is the

@@ -147,6 +147,11 @@ pub struct Carried {
     /// record holds them, so who orchestrates them can't be told.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skipped: Vec<String>,
+    /// Each session this machine's node carries on, by address, which
+    /// the node times as it finishes them: every one where it was
+    /// `handed`, and otherwise some, where the node carries on only part.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub handed: Vec<String>,
     /// How long this carry took here, all told, in milliseconds.
     pub ms: u64,
     /// How long each step took, in the order they finished.
@@ -467,6 +472,7 @@ pub fn carry(
         // Its own session can't end while this runs below it, so the
         // node carries on from here, once it has ended.
         said.line(Step::Push, Stood::Done, handed_said(&names, to));
+        said.handed = names.iter().map(|&name| name.to_owned()).collect();
         return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
     let whole = skipped.is_empty();
@@ -501,6 +507,7 @@ fn handed_on<F: FnMut(&Value)>(
         .cloned()
         .partition(|one| carried_on.contains(&one.address));
     let told: Vec<&str> = theirs.iter().map(|one| one.address.as_str()).collect();
+    said.handed = theirs.iter().map(|one| one.address.clone()).collect();
     if ours.is_empty() {
         said.line(Step::Push, Stood::Done, handed_said(&told, to));
         return Ok(said.carried("handed", to, Vec::new(), skipped));
@@ -780,14 +787,20 @@ fn passed_over(quest: &str, skipped: &[String]) -> String {
 }
 
 /// Where a carry says its lines, timing each step from the first line
-/// that says it was begun to the one that says it finished.
+/// that says it was begun to the one that says it finished, or, where no
+/// line said it was begun, from when the step before it finished, or the
+/// carry began, so every step that finishes or fails says how long.
 struct Saying<'a, F> {
     say: &'a mut F,
     clock: Clock,
     /// When the carry began here.
     began: std::time::Instant,
+    /// When the last step finished, or the carry began.
+    last: std::time::Instant,
     /// Each step begun and not yet finished, with when it began.
     open: Vec<(Step, std::time::Instant)>,
+    /// Each session handed to this machine's node to carry on, by address.
+    handed: Vec<String>,
     /// How long each finished step took, in the order they finished.
     took: Vec<Took>,
 }
@@ -800,7 +813,9 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
             say,
             clock,
             began,
+            last: began,
             open: Vec::new(),
+            handed: Vec::new(),
             took: Vec::new(),
         }
     }
@@ -814,9 +829,10 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
                 self.open.push((step, now));
                 None
             }
-            (Stood::Doing, Some(_)) | (_, None) => None,
-            (Stood::Done | Stood::Skipped | Stood::Failed, Some(at)) => {
-                let (_, since) = self.open.remove(at);
+            (Stood::Doing, Some(_)) => None,
+            (Stood::Done | Stood::Skipped | Stood::Failed, opened) => {
+                let since = opened.map_or(self.last, |at| self.open.remove(at).1);
+                self.last = now;
                 let ms = millis(now.saturating_duration_since(since));
                 self.took.push(Took {
                     step: step.name().to_owned(),
@@ -850,6 +866,7 @@ impl<'a, F: FnMut(&Value)> Saying<'a, F> {
             machine: to.to_owned(),
             sessions,
             skipped,
+            handed: self.handed.clone(),
             ms: millis(now.saturating_duration_since(self.began)),
             steps: self.took.clone(),
         }
@@ -1607,8 +1624,8 @@ mod tests {
 
     use super::cell::Brought;
     use super::{
-        Asked, Carried, Done, Failed, Hands, Lent, Ordered, PI_CARRY, Refused, Step, Told, Untaken,
-        carry, carry_told, ground, runs_on, session_id, unordered_arrival,
+        Asked, Carried, Done, Failed, Hands, Lent, Ordered, PI_CARRY, Refused, Saying, Step, Stood,
+        Told, Untaken, carry, carry_told, ground, runs_on, session_id, unordered_arrival,
     };
     use crate::placement::Need;
     use crate::record::{Session, State};
@@ -2683,6 +2700,29 @@ mod tests {
     }
 
     #[test]
+    fn a_step_said_only_once_finished_is_timed_from_the_step_before() {
+        let passed = Rc::new(Cell::new(Duration::ZERO));
+        let clock: Clock = {
+            let (began, passed) = (Instant::now(), Rc::clone(&passed));
+            Box::new(move || began + passed.get())
+        };
+        let mut lines = Vec::new();
+        let mut say = |line: &Value| lines.push(line.clone());
+        let mut said = Saying::new(&mut say, clock);
+        passed.set(Duration::from_millis(40));
+        said.line(Step::Find, Stood::Done, "found".to_owned());
+        passed.set(Duration::from_millis(100));
+        said.line(Step::Push, Stood::Failed, "refused".to_owned());
+        drop(said);
+        assert_eq!(
+            timed(&lines),
+            ["find 40", "push 60"],
+            "neither said it was doing anything, yet each says its time, the \
+             failed one too: {lines:?}"
+        );
+    }
+
+    #[test]
     fn a_step_waited_on_is_timed_from_its_first_line_to_its_last() {
         let mut realm = realm();
         // Neither told carries at once: the push looks twice before
@@ -3691,6 +3731,11 @@ mod tests {
         let carried = done.expect("handed");
         assert_eq!(carried.step, "handed", "its last line says so: {lines:?}");
         assert_eq!(carried.sessions, [], "none has arrived yet");
+        assert_eq!(
+            carried.handed,
+            ["BUSY01", "NAPS02"],
+            "each one the node carries on, so the node alone keeps its timing"
+        );
         assert!(
             realm.started.is_empty() && realm.shared.is_empty(),
             "nothing is shared or started from the command, whose end can't leave the \
@@ -3741,6 +3786,7 @@ mod tests {
             carried.step, "carried",
             "a node too old to read `with` leaves every one to the command: {lines:?}"
         );
+        assert!(carried.handed.is_empty(), "none is handed: {lines:?}");
         assert_eq!(
             arrivals(&realm.started),
             ["s-busy01", "s-naps02", QUEST, "s-gone"],
@@ -3758,6 +3804,12 @@ mod tests {
         let (done, lines) = ordered(&mut realm);
         let carried = done.expect("carried");
         assert_eq!(carried.step, "carried", "{lines:?}");
+        assert_eq!(
+            carried.handed,
+            ["BUSY01"],
+            "it names the one the node carries on and times, so the command keeps \
+             no second record: {lines:?}"
+        );
         assert_eq!(
             arrivals(&realm.started),
             ["s-naps02"],

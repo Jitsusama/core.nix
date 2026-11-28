@@ -94,7 +94,8 @@ pub struct Record {
 
 /// What an act said of its steps, heard one line at a time, as a carry
 /// says them: each line with an `ms` is a step that finished, and one
-/// whose `state` is `failed` is the step it went no further than.
+/// whose `state` is `failed` is the step it went no further than, whether
+/// or not it says how long it took.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Heard {
     steps: Vec<Took>,
@@ -102,18 +103,21 @@ pub struct Heard {
 }
 
 impl Heard {
-    /// Takes what `line` says of a step, where it says one finished.
+    /// Takes what `line` says of a step, where it says one finished or
+    /// failed.
     pub fn hear(&mut self, line: &Value) {
-        let (Some(step), Some(ms)) = (line["step"].as_str(), line["ms"].as_u64()) else {
+        let Some(step) = line["step"].as_str() else {
             return;
         };
         if line["state"] == "failed" {
             self.failed = Some(step.to_owned());
         }
-        self.steps.push(Took {
-            step: step.to_owned(),
-            ms,
-        });
+        if let Some(ms) = line["ms"].as_u64() {
+            self.steps.push(Took {
+                step: step.to_owned(),
+                ms,
+            });
+        }
     }
 
     /// The record of `act` on `subject` from `from` to `to`, finished at
@@ -359,8 +363,8 @@ mod tests {
             json!({"step": "find", "state": "doing", "said": "finding"}),
             json!({"step": "find", "state": "done", "said": "found", "ms": 40}),
             json!({"step": "push", "state": "doing", "said": "waiting"}),
+            json!({"step": "push", "state": "doing", "said": "still waiting"}),
             json!({"step": "push", "state": "failed", "said": "refused", "ms": 900}),
-            json!({"step": "carried", "state": "done", "machine": "tern"}),
         ] {
             heard.hear(&line);
         }
@@ -382,12 +386,34 @@ mod tests {
                 ms: 1_234,
                 steps: vec![took("find", 40), took("push", 900)],
             },
-            "a line with no ms, the last one's too, is no step finished"
+            "a line with no ms is no step finished"
         );
         assert_eq!(
             serde_json::to_value(&record).expect("a line")["act"],
             "carry",
             "an act is kept by its name"
+        );
+    }
+
+    #[test]
+    fn a_step_failed_with_no_time_is_still_where_it_failed() {
+        let mut heard = Heard::default();
+        for line in [
+            json!({"step": "find", "state": "done", "said": "found", "ms": 40}),
+            json!({"step": "push", "state": "failed", "said": "refused"}),
+        ] {
+            heard.hear(&line);
+        }
+        let at: jiff::Timestamp = "2026-11-28T20:00:00Z".parse().expect("a time");
+        let record = heard.record(
+            (Act::Carry, "QEST-20261128-HARBOR"),
+            ("skiff", Some("tern")),
+            (at, Duration::from_millis(50)),
+        );
+        assert_eq!(
+            (record.failed.as_deref(), record.steps),
+            (Some("push"), vec![took("find", 40)]),
+            "it failed at push, though push says no time"
         );
     }
 

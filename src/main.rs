@@ -3105,9 +3105,12 @@ fn carry(
             failed.get_or_insert(error);
         }
     });
-    // A carry handed to the node is timed by the node as it finishes,
-    // from when it was told, so it is kept once.
-    if !matches!(&carried, Ok(one) if one.step == "handed") {
+    // A carry handed to the node, whole or in part, is timed by the node
+    // as it finishes, from when it was told, so it is kept once. One whose
+    // quest isn't a quest's id is kept by none, since the log names its
+    // subject by id alone, never words of the asker's.
+    let handed = matches!(&carried, Ok(one) if !one.handed.is_empty());
+    if !handed && mycelium::share::ledger::is_quest(quest) {
         timings.keep_today(&heard.record(
             (mycelium::timings::Act::Carry, quest),
             (machine, Some(to)),
