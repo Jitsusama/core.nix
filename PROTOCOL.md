@@ -3313,7 +3313,10 @@ can't be reached or counts that can't be kept, as where its state
 folder faults, before anything is said. Every other refusal
 stands, a cut's and a day's count's among them. The key goes to an
 upstream under the borrowing login's own runtime folder, which an
-agent a worker runs can't write.
+agent a worker runs can't write. A hand is taken only where each
+budget's `upstream` lies within that folder, named in it by plain names
+or whole below it, never through `.` or `..`; another is refused, and
+leaves nothing handed.
 
 A machine that falls back counts a lend on both machines, so in a day
 it may make up to twice `requests_a_day` and spend up to twice

@@ -20462,7 +20462,7 @@ esac
             lend: json!({
                 "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
                 "budgets": {"room": {
-                    "upstream": "/elsewhere/relay.sock", "host": "models.example",
+                    "upstream": "relay/room.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -20502,7 +20502,7 @@ esac
             lend: json!({
                 "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
                 "budgets": {"room": {
-                    "upstream": "/elsewhere/relay.sock", "host": "models.example",
+                    "upstream": "relay/room.sock", "host": "models.example",
                     "paths": ["/v1/messages"], "auth_header": "authorization",
                 }},
             }),
@@ -20632,7 +20632,7 @@ esac
         shared.handed = Arc::new(crate::lend::lender::Lender::handed_in(
             own.join("handed"),
             own.clone(),
-            None,
+            Some(dir.path().to_owned()),
         ));
         let hands = crate::lend::Hands {
             lend: json!({
@@ -20692,7 +20692,7 @@ esac
         shared.handed = Arc::new(crate::lend::lender::Lender::handed_in(
             own.join("handed"),
             own.clone(),
-            None,
+            Some(dir.path().to_owned()),
         ));
         let hands = crate::lend::Hands {
             lend: json!({

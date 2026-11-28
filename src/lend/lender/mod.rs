@@ -374,7 +374,9 @@ impl Lender {
     ///
     /// # Errors
     ///
-    /// When this lender reads its file, or `hands` is no lend.
+    /// When this lender reads its file, or `hands` is no lend, as where a
+    /// budget runs a key command or reaches an upstream outside this
+    /// login's runtime folder.
     pub fn hand(&self, hands: Hands) -> Result<(), String> {
         let Source::Handed(held) = &self.source else {
             return Err(
@@ -384,7 +386,7 @@ impl Lender {
         let (handed, taken) = if hands.is_taken_back() {
             (None, Ok(()))
         } else {
-            match handed_written(&hands) {
+            match handed_written(&hands, self.runtime.as_deref()) {
                 Ok(_) => (Some((hands, Instant::now())), Ok(())),
                 Err(why) => (None, Err(why)),
             }
@@ -467,7 +469,8 @@ impl Lender {
                     ));
                 };
                 // Checked as it was handed, so this fails only as no lend.
-                return handed_written(&hands).map_err(|why| refused(503, why));
+                return handed_written(&hands, self.runtime.as_deref())
+                    .map_err(|why| refused(503, why));
             }
         };
         raw(file, declarers)
@@ -1410,7 +1413,8 @@ async fn reached(
     };
     // A key handed here goes to a relay under the room login's own
     // runtime folder, which an agent a worker runs can't write, so none
-    // can stand a socket there to read the key.
+    // can stand a socket there to read the key: a hand naming an
+    // upstream anywhere else was refused when it was taken.
     let stream = UnixStream::connect(&upstream).await.map_err(|error| {
         refused_elsewhere(
             503,
@@ -1675,9 +1679,10 @@ fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {
 }
 
 /// What `hands` lends, its key in each budget, where it is a lend whose
-/// budgets run no command of their own for a key and whose key can stand
-/// in a request's head.
-fn handed_written(hands: &Hands) -> Result<Written, String> {
+/// budgets run no command of their own for a key, each reaching an
+/// upstream within `runtime`, this login's runtime folder, and whose key
+/// can stand in a request's head.
+fn handed_written(hands: &Hands, runtime: Option<&Path>) -> Result<Written, String> {
     let mut written: Written = serde_json::from_value(hands.lend.clone())
         .map_err(|error| format!("what was handed {}", unparsed(&error)))?;
     if hands.key.0.is_empty() || !spoken(&hands.key.0) {
@@ -1687,9 +1692,35 @@ fn handed_written(hands: &Hands) -> Result<Written, String> {
         if budget.key.is_some() {
             return Err(format!("the budget {name} handed runs a key command"));
         }
+        if !within_runtime(&budget.upstream, runtime) {
+            return Err(format!(
+                "the budget {name} handed reaches an upstream outside this login's runtime \
+                 folder, where another account's process could read its key"
+            ));
+        }
         budget.handed = Some(hands.key.clone());
     }
     Ok(written)
+}
+
+/// Whether `upstream` lies within `runtime`: named within it by plain
+/// names alone, or whole below it, but never by `.` or `..`, which could
+/// reach past it, and never whole where there is no runtime folder.
+fn within_runtime(upstream: &Path, runtime: Option<&Path>) -> bool {
+    use std::path::Component;
+
+    let below = if upstream.is_absolute() {
+        let Some(rest) = runtime.and_then(|runtime| upstream.strip_prefix(runtime).ok()) else {
+            return false;
+        };
+        rest
+    } else {
+        upstream
+    };
+    below.components().next().is_some()
+        && below
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)))
 }
 
 /// Why a lend file doesn't parse, as the log may keep it: what kind of

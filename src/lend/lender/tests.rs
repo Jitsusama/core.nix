@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -960,13 +960,13 @@ fn hands(relay: &Path, key: &str) -> Hands {
 
 #[tokio::test]
 async fn a_lender_handed_its_lend_lends_nothing_until_handed_and_then_with_the_key_handed() {
-    // No runtime folder, so no spend-watch here: a budget handed is held
-    // by its day's cap and count alone.
+    // Spend-watch is never asked here: a budget handed is held by its
+    // day's cap and count alone.
     let mut lending = Lending::new();
     let handed = Arc::new(Lender::handed_in(
         lending.folder.path().join("handed"),
         lending.folder.path().join("own"),
-        None,
+        Some(lending.folder.path().to_owned()),
     ));
     assert!(!handed.lends(), "nothing was handed yet");
     let mut answers = answer(&handed, "skiff-1", lend("/v1/messages"));
@@ -1003,10 +1003,14 @@ async fn a_lender_handed_its_lend_lends_nothing_until_handed_and_then_with_the_k
 }
 
 #[tokio::test]
-async fn a_hand_running_a_key_command_or_with_a_key_of_two_lines_or_to_a_file_is_refused() {
+async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
     let folder = tempfile::tempdir().expect("a folder");
     let relay = folder.path().join("relay.sock");
-    let handed = Lender::handed_in(folder.path().join("handed"), folder.path().to_owned(), None);
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    );
     handed
         .hand(hands(&relay, "Bearer handed-key"))
         .expect("a lend is taken first");
@@ -1024,6 +1028,41 @@ async fn a_hand_running_a_key_command_or_with_a_key_of_two_lines_or_to_a_file_is
         "the key isn't said: {why}"
     );
     assert!(why.contains("can't stand"), "{why}");
+    // Round 3's F2, F10, F17 and F25: a key goes only to an upstream
+    // within the login's runtime folder, where no other account's
+    // process can stand a socket to read it.
+    handed
+        .hand(hands(Path::new("relay/room.sock"), "Bearer handed-key"))
+        .expect("an upstream named within the runtime folder is taken");
+    for upstream in [
+        PathBuf::from("/elsewhere/relay.sock"),
+        PathBuf::from("../relay.sock"),
+        folder.path().join("../relay.sock"),
+    ] {
+        let why = handed
+            .hand(hands(&upstream, "Bearer handed-key"))
+            .expect_err("an upstream outside the runtime folder can't be trusted with the key");
+        assert!(
+            why.contains("outside this login's runtime folder"),
+            "{}: {why}",
+            upstream.display()
+        );
+    }
+    // Where there is no runtime folder, an upstream named whole is
+    // outside it too.
+    let homeless = Lender::handed_in(
+        folder.path().join("homeless"),
+        folder.path().to_owned(),
+        None,
+    );
+    let why = homeless
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect_err("no runtime folder holds an upstream named whole");
+    assert!(why.contains("outside this login's runtime folder"), "{why}");
+    assert!(!homeless.lends(), "and nothing is handed");
+    homeless
+        .hand(hands(Path::new("relay/room.sock"), "Bearer handed-key"))
+        .expect("one named within it is found there once there is one");
     // Round 2's F18: a refused hand can't stand in for the lend before
     // it, but leaves it standing neither, so it fails closed.
     assert!(
@@ -1102,7 +1141,7 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
     let taking = Lender::handed_in(
         lending.folder.path().join("handed"),
         lending.folder.path().to_owned(),
-        None,
+        Some(lending.folder.path().to_owned()),
     );
     taking.hand(handing).expect("what is handed is taken");
     let uncapped = lending
@@ -1195,7 +1234,7 @@ async fn a_handed_lend_past_its_days_count_or_asked_an_unpriced_model_is_refused
     let handed = Arc::new(Lender::handed_in(
         lending.folder.path().join("handed"),
         lending.folder.path().join("own"),
-        None,
+        Some(lending.folder.path().to_owned()),
     ));
     let relay = lending.folder.path().join("relay/agents.sock");
     handed
@@ -1234,7 +1273,7 @@ async fn a_handed_lend_taken_back_partway_through_an_answer_ends_it_short() {
     let handed = Arc::new(Lender::handed_in(
         lending.folder.path().join("handed"),
         lending.folder.path().join("own"),
-        None,
+        Some(lending.folder.path().to_owned()),
     ));
     let relay = lending.folder.path().join("relay/agents.sock");
     handed
@@ -1267,7 +1306,11 @@ async fn a_handed_lend_taken_back_partway_through_an_answer_ends_it_short() {
 async fn a_handed_lend_is_cut_off_by_this_machines_own_cuts() {
     let mut lending = Lending::new();
     let own = lending.folder.path().join("own");
-    let handed = Arc::new(Lender::handed_in(own.join("handed"), own.clone(), None));
+    let handed = Arc::new(Lender::handed_in(
+        own.join("handed"),
+        own.clone(),
+        Some(lending.folder.path().to_owned()),
+    ));
     let relay = lending.folder.path().join("relay/agents.sock");
     handed
         .hand(hands(&relay, "Bearer handed-key"))
@@ -1293,7 +1336,7 @@ async fn a_lend_taken_back_or_standing_too_long_lends_nothing_here() {
     let handed = Arc::new(Lender::handed_in(
         folder.path().join("handed"),
         folder.path().to_owned(),
-        None,
+        Some(folder.path().to_owned()),
     ));
     handed
         .hand(hands(&relay, "Bearer handed-key"))
@@ -1310,8 +1353,12 @@ async fn a_lend_taken_back_or_standing_too_long_lends_nothing_here() {
         "it is borrowed from the lender instead, unsaid here"
     );
 
-    let stale = Lender::handed_in(folder.path().join("stale"), folder.path().to_owned(), None)
-        .lasting(Duration::ZERO);
+    let stale = Lender::handed_in(
+        folder.path().join("stale"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(Duration::ZERO);
     stale
         .hand(hands(&relay, "Bearer handed-key"))
         .expect("the lend is taken");
@@ -1325,8 +1372,12 @@ fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
     let folder = tempfile::tempdir().expect("a folder");
     let relay = folder.path().join("relay.sock");
     let lasts = Duration::from_secs(60 * 60);
-    let handed = Lender::handed_in(folder.path().join("handed"), folder.path().to_owned(), None)
-        .lasting(lasts);
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(lasts);
     handed
         .hand(hands(&relay, "Bearer first"))
         .expect("the lend is taken");
@@ -1353,7 +1404,11 @@ fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
 async fn a_handed_lend_says_its_cuts_but_leaves_unsaid_what_its_lender_may_lend() {
     let folder = tempfile::tempdir().expect("a folder");
     let own = folder.path().join("own");
-    let handed = Arc::new(Lender::handed_in(own.join("handed"), own.clone(), None));
+    let handed = Arc::new(Lender::handed_in(
+        own.join("handed"),
+        own.clone(),
+        Some(folder.path().to_owned()),
+    ));
     // No relay answers there, so its upstream can't be reached.
     let relay = folder.path().join("relay.sock");
     handed
