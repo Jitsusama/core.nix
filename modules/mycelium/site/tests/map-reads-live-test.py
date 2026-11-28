@@ -1158,7 +1158,10 @@ AIM = """([selector, key]) => { const e = document.querySelector(selector);
   const under = hit?.closest('[data-key]')?.dataset.key
     || hit?.closest('[data-mark]')?.dataset.mark;
   return { at: [x, y], under: under || null }; }"""
-AIMED = f"(aim) => {{ const seen = ({AIM})(aim); return seen.under === aim[1] ? seen.at : null; }}"
+# The wait keeps the last reading it judged, so a wait that times out says
+# what it saw rather than what a later read of AIM finds once the map moved.
+AIMED = f"""(aim) => {{ const seen = ({AIM})(aim); window.lastAimed = seen;
+  return seen.under === aim[1] ? seen.at : null; }}"""
 
 
 def is_drawn(box: list[float] | None) -> bool:
@@ -1190,12 +1193,14 @@ def drawn_boxes(page: Page, cells: list[str], why: str) -> list[list[float]]:
 def aimed(page: Page, selector: str, key: str, why: str) -> tuple[float, float]:
     """Give the point a pointer opens the mark keyed key at, once the map opens it there.
 
-    A mark never drawn there fails saying what its middle opens instead.
+    A mark never drawn there fails saying what its middle opened when the wait
+    last read it.
     """
+    page.evaluate("window.lastAimed = { at: null, under: null }")
     try:
         at = page.wait_for_function(AIMED, arg=[selector, key], timeout=PACE_MS).json_value()
     except PlaywrightTimeoutError as missed:
-        seen = page.evaluate(AIM, [selector, key])
+        seen = page.evaluate("window.lastAimed")
         message = f"{why}: the middle of {selector}, at {seen['at']}, opens {seen['under']}"
         raise AssertionError(message) from missed
     return at[0], at[1]
