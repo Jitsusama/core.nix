@@ -221,12 +221,15 @@ in
         # then goes direct. Its sockets come from systemd, so of the runtime
         # folder it hides it sees only systemd's notify socket, to say a
         # build it hands over to is the main process now, and its control
-        # socket, for the reload to ask on.
+        # socket, for the reload to ask on. That one may be missing, as on
+        # the first switch to a build with it, if the reload runs before
+        # its socket starts; the reload then says nothing answers there
+        # and to start the relay, rather than failing to set up its sandbox.
         ProtectSystem = "strict";
         ProtectHome = "tmpfs";
         BindPaths = [
           "%t/systemd/notify"
-          control
+          "-${control}"
         ];
         PrivateTmp = true;
         CapabilityBoundingSet = "";

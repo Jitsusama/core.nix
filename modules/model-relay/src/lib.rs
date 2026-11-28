@@ -818,6 +818,26 @@ impl Busy {
 /// given up on.
 struct InHand(Arc<Busy>);
 
+/// What keeps a relay from leaving idle while it holds work no request
+/// does, as a hand-over under way.
+#[derive(Clone)]
+pub struct Keeper(Arc<Busy>);
+
+impl Keeper {
+    /// Kept from leaving idle until what's returned is dropped.
+    #[must_use]
+    pub fn keep(&self) -> Kept {
+        Kept {
+            _in_hand: self.0.one(),
+        }
+    }
+}
+
+/// A relay kept from leaving idle, until it's dropped.
+pub struct Kept {
+    _in_hand: InHand,
+}
+
 impl Drop for InHand {
     fn drop(&mut self) {
         if self.0.now.fetch_sub(1, Ordering::SeqCst) == 1 {
@@ -1458,6 +1478,13 @@ impl Relay {
             alone: AtomicU64::new(0),
             alone_now: Arc::new(Connections::default()),
         })
+    }
+
+    /// What keeps it from leaving idle, for work it holds that no request
+    /// does.
+    #[must_use]
+    pub fn keeper(&self) -> Keeper {
+        Keeper(Arc::clone(&self.busy))
     }
 
     /// Answers `listener` until it has sat idle as long as its clocks say,

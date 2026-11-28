@@ -36,8 +36,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use model_relay::{
-    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Relay,
-    Roots,
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Keeper, Origin,
+    Relay, Roots,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -480,6 +480,13 @@ fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
             eprintln!("model-relay: handed over to this build, running as {pid}");
             Ok(())
         }
+        // Taken and then left unanswered: the relay left as it took the
+        // ask, as one does that has sat idle, and its sockets start this
+        // build when next asked.
+        None if answer.trim().is_empty() => Err(refused(format!(
+            "the relay at {control} left before it answered, as an idle one does"
+        ))
+        .try_this("start it, which runs this build: systemctl --user start model-relay-agents")),
         None => Err(refused(answer.trim().to_owned())),
     }
 }
@@ -577,11 +584,12 @@ async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result
     // Open across this build's later execs, they'd reach whatever else it
     // started; it starts nothing else, but holds them closed all the same.
     let closed = shared.across_exec(false);
-    let mut child =
+    let mut started =
         started.map_err(|why| format!("{} couldn't start: {why}", Path::new(exe).display()))?;
+    let pid = started.id();
+    let stdout = started.stdout.take();
+    let mut child = Starting(Some(started));
     closed.map_err(|why| format!("its sockets couldn't be closed across execs again: {why}"))?;
-    let pid = child.id();
-    let stdout = child.stdout.take();
     let heard = tokio::task::spawn_blocking(move || {
         let mut line = String::new();
         if let Some(stdout) = stdout {
@@ -593,9 +601,7 @@ async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result
         Ok(Ok(line)) if line.trim() == READY => Ok(()),
         Ok(Ok(line)) if line.is_empty() => Err(format!(
             "the new build left before it listened: {}",
-            child
-                .wait()
-                .map_or_else(|why| why.to_string(), |status| status.to_string())
+            child.ended()
         )),
         Ok(Ok(line)) => Err(format!(
             "the new build said {:?}, not that it listens",
@@ -619,12 +625,41 @@ async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result
         })
         .and_then(|()| notify(&format!("MAINPID={pid}")));
     if let Err(why) = made_main {
-        // Killed, its read ends, and nothing is left of it to wait on.
-        let _ = child.kill();
-        let _ = child.wait();
+        child.ended();
         return Err(why);
     }
+    child.made_main();
     Ok(pid)
+}
+
+/// A new build not yet made the main process. It's stopped if its
+/// hand-over ends half done, as when the relay's runtime ends under it,
+/// since a child std starts outlives its handle.
+struct Starting(Option<std::process::Child>);
+
+impl Starting {
+    /// Stops it, if it still runs, and says how it ended. It's killed
+    /// before it's waited on, since one that has closed its output may
+    /// still run, and a wait on it would hold the relay's one thread.
+    fn ended(&mut self) -> String {
+        self.0.take().map_or_else(String::new, |mut child| {
+            let _ = child.kill();
+            child
+                .wait()
+                .map_or_else(|why| why.to_string(), |status| status.to_string())
+        })
+    }
+
+    /// Leaves it running, as systemd's main process now.
+    fn made_main(mut self) {
+        self.0.take();
+    }
+}
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        self.ended();
+    }
 }
 
 /// Answers asks to hand over on `control` until one is taken, then says so
@@ -634,6 +669,7 @@ async fn answer_hand_overs(
     control: tokio::net::UnixListener,
     shared: Shared,
     stopping: Arc<AtomicBool>,
+    keeper: Keeper,
     handed_over: tokio::sync::oneshot::Sender<()>,
 ) {
     loop {
@@ -659,8 +695,22 @@ async fn answer_hand_overs(
             }
             Ok(Ok(_)) => {
                 // Its asker waits only `ASKED_WITHIN` for this, and one
-                // that has hung up is refused nothing it can still hear.
-                let _ = stream.write_all(format!("{ASKED}\n").as_bytes()).await;
+                // that has hung up was told to restart the relay, so
+                // nothing is started for it.
+                if stream
+                    .write_all(format!("{ASKED}\n").as_bytes())
+                    .await
+                    .is_err()
+                {
+                    eprintln!(
+                        "model-relay: a hand-over's asker left before it heard its ask was \
+                         taken, so nothing was started"
+                    );
+                    continue;
+                }
+                // Kept while the new build starts, so a quiet relay doesn't
+                // leave idle under it.
+                let _kept = keeper.keep();
                 take_over(&ask, &shared, &stopping).await
             }
             Ok(Err(why)) => Err(format!("its ask couldn't be read: {why}")),
@@ -745,8 +795,9 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     // A build that took over waits out the longest the one it took over
     // from may still answer before it counts itself idle: it's systemd's
     // main process, so its leaving would take the unit down, and with it
-    // the answers the other still holds.
-    let idle_exit = if given[TAKEN_OVER].is_some() {
+    // the answers the other still holds. It keeps that longer clock for as
+    // long as it runs, and one told never to leave idle still never does.
+    let idle_exit = if given[TAKEN_OVER].is_some() && !idle_exit.is_zero() {
         idle_exit.max(HANDED_OVER_ANSWERS_WITHIN)
     } else {
         idle_exit
@@ -805,6 +856,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 control,
                 shared,
                 Arc::clone(&stopping),
+                relay.keeper(),
                 handed_over,
             ));
         }
