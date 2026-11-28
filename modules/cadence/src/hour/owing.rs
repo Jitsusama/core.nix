@@ -791,6 +791,8 @@ pub fn file(
 /// after sending them doesn't ask the same senders again the next hour:
 /// each wakes its cell, and one ask lost costs less than a cell woken
 /// twice, since its claim leaves the count within the day all the same.
+/// Switched off, as [`ruled::asking`] reads it, it files and asks nothing,
+/// and the asks already open close by their age in [`file`] within the day.
 pub fn ask_claims(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
@@ -800,6 +802,7 @@ pub fn ask_claims(
     let Some(m) = measures
         .iter()
         .find(|m| m.key == ruled::KEY && m.past().is_some())
+        .filter(|_| ruled::asking())
     else {
         return Vec::new();
     };

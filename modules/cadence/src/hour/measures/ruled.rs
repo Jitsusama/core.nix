@@ -25,6 +25,10 @@
 //! reader sees it, so neither a line break inside its sentence nor
 //! spacing of another width, as two spaces or a no-break one, hides it.
 //!
+//! A question, as "Is this Joel's rule?", or a sentence opening on a
+//! supposition, as "If Joel wants it shut, ...", claims nothing. A stop
+//! after a month's short name, as "Nov. 22", ends no sentence.
+//!
 //! A denial, as "not Joel's rule", claims nothing, and nor does a line
 //! of cadence's own card passed on: a measure's line, every line set in
 //! deeper beneath it, as `    [0000000a] ... · T6E7X6`, or beneath the
@@ -68,6 +72,18 @@ use crate::mesh::{Mesh, Message, stamped_at};
 
 /// The key the count of claims with no word of his behind them takes.
 pub const KEY: &str = "rulings-unsourced";
+
+/// The setting home.nix gives `off` to stop asking senders about their
+/// claims while the card still counts them, so the asks can be switched
+/// off without a revert: those open close by their age within the day.
+const ASKING: &str = "CADENCE_RULINGS_ASK";
+
+/// Whether the hour asks senders about their claims, as [`ASKING`] says:
+/// unless it's `off`, it does.
+#[must_use]
+pub fn asking() -> bool {
+    std::env::var(ASKING).ok().is_none_or(|said| said != "off")
+}
 
 /// Who answers for the measure when none is unsourced, or the mesh
 /// can't be read: the keeper of his rulings.
@@ -147,14 +163,18 @@ const WEEKDAYS: [&[&str]; 7] = [
 ];
 
 /// How many words of saying may stand between his name and a date or
-/// clock time for it to be when he said it.
-const BESIDE: usize = 3;
+/// clock time for it to be when he said it: four, so "Joel said this
+/// morning at 09:12" reaches its hour.
+const BESIDE: usize = 4;
 
 /// The words of saying that may stand between his name and when he said
-/// it, as "Joel said on 22 Nov" or "his words of 10:05", lower case.
-const SAYING: [&str; 17] = [
+/// it, as "Joel said on 22 Nov", "his words of 10:05", "Joel told me at
+/// 10:05" or "Joel said yesterday at 15:49", lower case: whom he said it
+/// to and which day, named beside the hour, still say when he said it.
+const SAYING: [&str; 29] = [
     "said", "says", "wrote", "asked", "ruled", "told", "on", "at", "in", "of", "from", "his",
-    "words", "message", "verbatim", "it", "so",
+    "words", "message", "verbatim", "it", "so", "me", "us", "yesterday", "today", "tonight",
+    "earlier", "this", "last", "morning", "afternoon", "evening", "night",
 ];
 
 /// The words of his saying, lower case: a date by he, his or him, or one
@@ -690,10 +710,12 @@ fn from_his_name(sentence: &str) -> Option<String> {
 /// stand-ins, as [`unquoted`] does, and each run of blanks within a line
 /// made one space.
 fn plain(text: &str) -> String {
-    let text = text
-        .replace(unseen, "")
-        .replace(['\u{2018}', '\u{2019}'], "'")
-        .replace(FILLERS, " ");
+    let text = undotted(
+        &text
+            .replace(unseen, "")
+            .replace(['\u{2018}', '\u{2019}'], "'")
+            .replace(FILLERS, " "),
+    );
     let kept = unquoted(&uncarded(&unfenced(&text)));
     // A claim is matched as words with one space between, so two spaces,
     // or a no-break or thin space, would otherwise hide one its reader
@@ -703,6 +725,28 @@ fn plain(text: &str) -> String {
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// `text` with the stop after a month's short name taken off where a day
+/// follows, as "Nov. 22" is "Nov 22": that stop ends no sentence, so the
+/// date stays in the sentence it dates.
+fn undotted(text: &str) -> String {
+    let mut plain = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(". ") {
+        let (head, tail) = rest.split_at(at);
+        let word = head
+            .rsplit(|c: char| !c.is_alphabetic())
+            .next()
+            .unwrap_or_default();
+        let short = word.len() <= 4 && named(&MONTHS, &word.to_lowercase());
+        let day = tail[2..].starts_with(|c: char| c.is_ascii_digit());
+        plain.push_str(head);
+        plain.push_str(if short && day { " " } else { ". " });
+        rest = &tail[2..];
+    }
+    plain.push_str(rest);
+    plain
 }
 
 /// `text` with each block it quotes put by a line of three dots: a fenced
@@ -862,10 +906,21 @@ fn unquoted(text: &str) -> String {
     plain
 }
 
+/// The words that open a sentence supposing a claim rather than making
+/// it, as "If Joel wants it shut, I'll shut it", lower case.
+const SUPPOSING: [&str; 3] = ["if", "whether", "unless"];
+
 /// Whether `sentence` claims a rule or wish of Joel's, as [`claimed`]
-/// finds one.
+/// finds one. A question, as "Is this Joel's rule?", asks whether he
+/// ruled it, and a sentence opening on a word of [`SUPPOSING`] supposes
+/// it: neither claims it, so neither is asked of its sender.
 fn claims(sentence: &str) -> bool {
-    claimed(sentence).is_some()
+    let asks = sentence.trim_end().ends_with('?');
+    let supposes = sentence
+        .split_whitespace()
+        .next()
+        .is_some_and(|first| SUPPOSING.contains(&bare(first).as_str()));
+    !asks && !supposes && claimed(sentence).is_some()
 }
 
 /// Where the first claim of a rule or wish of Joel's in `sentence` opens,

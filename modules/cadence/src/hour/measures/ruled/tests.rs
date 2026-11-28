@@ -99,6 +99,10 @@ fn a_date_or_a_clock_given_as_when_he_said_it_backs_a_claim() {
         "Joel wants it, his words of 10:05.",
         "Joel at 10:05 said he wants it.",
         "Joel wants it. Joel (22 Nov 15:49): security never blocks the work.",
+        "Joel wants the lab shut; he told me at 10:05.",
+        "Joel said yesterday at 15:49 that the lab shuts.",
+        "Joel said this morning at 09:12 that the lab shuts.",
+        "Joel ruled it on Nov. 22, and it stands.",
     ];
     for text in backed {
         assert!(
@@ -306,6 +310,31 @@ fn a_denial_of_his_rule_claims_nothing() {
     assert!(
         unbacked("No, Joel wants the lab shut.").is_some(),
         "a claim after a no set off by a stop went uncounted"
+    );
+}
+
+/// A question about his rule asks whether he ruled it, and a sentence
+/// opening on "if" supposes it, so neither is asked of its sender; a
+/// claim beside either is still counted.
+#[test]
+fn a_question_or_a_supposition_about_his_rule_claims_nothing() {
+    for text in [
+        "Is this Joel's rule?",
+        "Is this\nJoel's rule?",
+        "If Joel wants it shut, I'll shut it.",
+        "Whether Joel wants it is WCJQSG's to say.",
+        "Unless Joel wants it shut, it stays up.",
+    ] {
+        assert_eq!(
+            unbacked(text),
+            None,
+            "a question or a supposition was counted as a claim: {text}"
+        );
+    }
+    assert_eq!(
+        unbacked("Is this done? Joel wants it shut.").as_deref(),
+        Some("Joel wants it shut."),
+        "a claim after a question went uncounted"
     );
 }
 

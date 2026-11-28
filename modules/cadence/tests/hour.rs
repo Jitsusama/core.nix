@@ -16,6 +16,12 @@ const MISS: &str = r#"{"at": "2026-11-14T11:15:00-05:00", "words": "the notice s
 /// `cadence hour` with `args` over the account in `folder`, with nothing it
 /// reads by command able to run, so only the files there count.
 fn hour(folder: &Path, args: &[&str]) -> Output {
+    hour_set(folder, args, &[])
+}
+
+/// `cadence hour` as [`hour`] runs it, with each of `set` set as home.nix
+/// would set it in the unit.
+fn hour_set(folder: &Path, args: &[&str], set: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cadence"))
         .arg("hour")
         .args(args)
@@ -23,6 +29,7 @@ fn hour(folder: &Path, args: &[&str]) -> Output {
         .env("XDG_STATE_HOME", folder.join("state"))
         .env("XDG_DATA_HOME", folder.join("data"))
         .env("PATH", "")
+        .envs(set.iter().copied())
         .output()
         .expect("cadence runs")
 }
@@ -410,15 +417,10 @@ fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
     );
 }
 
-/// A claim of Joel's rule an hour old, with no word of his, is named on
-/// the card and asked of its sender by the run sending the card; the next
-/// run, finding that ask open in the ledger it kept, asks no one again.
-#[test]
-fn a_claim_of_his_rule_is_asked_of_its_sender_once_a_day() {
-    let account = account();
-    let messages = account
-        .path()
-        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+/// The mesh's messages folder in `account`, holding one claim of Joel's
+/// rule from T6E7X6 an hour old, with no word of his.
+fn claimed(account: &Path) -> std::path::PathBuf {
+    let messages = account.join("state/pi/agentic-harness.pi/mesh-workflow/messages");
     let ms = (std::time::SystemTime::now() - std::time::Duration::from_hours(1))
         .duration_since(std::time::UNIX_EPOCH)
         .expect("a clock past 1970")
@@ -432,16 +434,30 @@ fn a_claim_of_his_rule_is_asked_of_its_sender_once_a_day() {
         ),
     )
     .expect("a claim");
-    let asks = || {
-        files(&messages)
-            .iter()
-            .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
-            .filter(|text| {
-                text.contains("\"@T6E7X6\"")
-                    && text.contains("\"text\":\"cadence hour: your message 1f2e3d4c ")
-            })
-            .count()
-    };
+    messages
+}
+
+/// How many of cadence's asks in `messages` went to T6E7X6 about its claim.
+fn asks(messages: &Path) -> usize {
+    files(messages)
+        .iter()
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .filter(|text| {
+            text.contains("\"@T6E7X6\"")
+                && text.contains("\"text\":\"cadence hour: your message 1f2e3d4c ")
+        })
+        .count()
+}
+
+/// A claim of Joel's rule an hour old, with no word of his, is named on
+/// the card and asked of its sender by the run sending the card; the next
+/// run, straight after, finds that ask open in the ledger it kept and asks
+/// no one again. That a sender is asked at most once a day, its ask open
+/// or closed, is owing.rs's to test, with a clock it can set.
+#[test]
+fn a_claim_of_his_rule_is_asked_of_its_sender_once_while_its_ask_is_open() {
+    let account = account();
+    let messages = claimed(account.path());
     for run in ["first", "second"] {
         let ran = hour(account.path(), &["--to", "WCJQSG"]);
         let said = String::from_utf8_lossy(&ran.stderr);
@@ -452,11 +468,38 @@ fn a_claim_of_his_rule_is_asked_of_its_sender_once_a_day() {
             "the {run} hour didn't name the unanswered claim: {card}"
         );
         assert_eq!(
-            asks(),
+            asks(&messages),
             1,
-            "after the {run} hour its sender wasn't asked, or was asked again within the day"
+            "after the {run} hour its sender wasn't asked, or was asked again while its ask \
+             was open"
         );
     }
+}
+
+/// With the asks switched off, as home.nix's `askRulings = false` sets
+/// it, the run sending the card still names a claim of his rule there and
+/// asks its sender nothing.
+#[test]
+fn switched_off_the_hour_names_a_claim_of_his_rule_and_asks_no_one() {
+    let account = account();
+    let messages = claimed(account.path());
+    let ran = hour_set(
+        account.path(),
+        &["--to", "WCJQSG"],
+        &[("CADENCE_RULINGS_ASK", "off")],
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains("[1f2e3d4c] I broke Joel's rule. · T6E7X6"),
+        "the hour switched off didn't name the unanswered claim: {card}"
+    );
+    assert_eq!(
+        asks(&messages),
+        0,
+        "the hour switched off asked the claim's sender"
+    );
 }
 
 #[test]

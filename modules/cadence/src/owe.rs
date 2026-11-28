@@ -744,13 +744,14 @@ mod tests {
         }
         for prefix in [
             "hour:",
-            "hour:rulings",
+            "hour:rulings:",
             "hour:rulings-unsourced:T6E7X6:0000000a:",
         ] {
             let said = done(&mut ledger, prefix, None, 2 * DAY).map_err(|f| f.exit);
             assert!(
-                said.is_err() && ledger.iter().all(|e| e.open),
-                "a prefix outside the asks about claims closed a must: {prefix}"
+                matches!(said, Err(Exit::Usage)) && ledger.iter().all(|e| e.open),
+                "a prefix outside the asks about claims closed a must, or wasn't refused: \
+                 {prefix} gave {said:?}"
             );
         }
         let one = done(&mut ledger, "hour:rulings-unsourced:T6E7X6:", None, 2 * DAY);
