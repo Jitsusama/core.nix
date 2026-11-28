@@ -384,6 +384,32 @@ fn an_ask_that_fails_or_runs_out_of_time_says_which_and_why() {
     );
 }
 
+// Under qemu-user a missing program's spawn error is lost, and the spawn
+// comes back as a child exiting 127 with nothing on stderr, so a command
+// exiting 127 silently is told as one that couldn't be run, here as on
+// any host. A timeout that can't find what it runs exits 127 too, but
+// says so, and that still blames the program.
+#[test]
+fn a_silent_127_is_a_command_that_couldnt_run_and_one_with_words_blames_the_program() {
+    let mut silent = Command::new("sh");
+    silent.args(["-c", "exit 127"]);
+    assert_eq!(
+        answer(silent),
+        Err("sh couldn't be run for exit 127: it exited 127 saying nothing".to_owned()),
+        "a command exiting 127 silently was blamed on what it would have run"
+    );
+    let mut missing = Command::new("timeout");
+    missing.args(["5", "merge-net-no-such-program"]);
+    let said = answer(missing);
+    assert!(
+        said.as_ref().is_err_and(|why| why
+            .starts_with("merge-net-no-such-program failed, saying ")
+            && why.contains("merge-net-no-such-program")
+            && !why.ends_with("saying nothing")),
+        "a timeout that couldn't find its program didn't blame it, in its words: {said:?}"
+    );
+}
+
 /// A repo whose main holds a lock with mycelium at A, and a branch from
 /// it that pins mycelium at B as `after` locks it, touching `beside`
 /// too when it's given.
