@@ -65,6 +65,7 @@ import "Arming.js" as Arming
 import "Changes.js" as Changes
 import "Hearing.js" as Hearing
 import "QueryKeys.js" as QueryKeys
+import "KeyActs.js" as KeyActs
 import "ModeMarks.js" as ModeMarks
 import "Reading.js" as Reading
 import "SetWords.js" as SetWords
@@ -80,6 +81,7 @@ import "launcher/ActForms.js" as ActForms
 import "launcher/Spots.js" as Spots
 import "launcher/Standing.js" as Standing
 import "launcher/Steady.js" as Steady
+import "launcher/Found.js" as Found
 import "launcher/Held.js" as Held
 import "launcher/Joined.js" as Joined
 import "launcher/Looks.js" as Looks
@@ -97,6 +99,7 @@ import "launcher/Order.js" as Order
 import "launcher/PlaceRow.js" as PlaceRow
 import "launcher/SystemPart.js" as SystemPart
 import "launcher/Weighing.js" as Weighing
+import "launcher/WidestVerb.js" as WidestVerb
 import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
@@ -560,7 +563,7 @@ Scope {
             about: said.about ?? "",
             side: "",
             chord: [],
-            verb: said.verb ?? ((said.copy ?? said.headline) === "" ? "close" : "copy"),
+            verb: said.verb ?? (KeyActs.answerPut(said) === "" ? "close" : "copy"),
             now: true,
             // One whose doing takes a while keeps the launcher open, as
             // asking a question does, its whole words below the rows.
@@ -569,9 +572,9 @@ Scope {
             changes: said.changes,
             reads: said.reads ?? "",
             note: said.note ?? "",
-            copies: said.run ? "" : said.copy ?? said.headline,
+            copies: said.run ? "" : KeyActs.answerPut(said),
             run: said.run ?? (() => {
-                const copy = said.copy ?? said.headline;
+                const copy = KeyActs.answerPut(said);
                 if (copy !== "")
                     Quickshell.clipboardText = copy;
             }),
@@ -744,7 +747,7 @@ Scope {
         // Counted by its kind when Return picks it (answered's `counted`).
         counted: trials.answerCounted(answer.asker?.answerKind, answer.about),
         // An answer still being asked for has nothing to copy yet.
-        verb: answer.verb ?? ((answer.copy ?? answer.headline) === "" ? "close" : "copy"),
+        verb: answer.verb ?? (KeyActs.answerPut(answer) === "" ? "close" : "copy"),
         now: true,
         stays: answer.stays ?? false,
         thing: answer.thing ?? false,
@@ -755,9 +758,9 @@ Scope {
         note: answer.note ?? "",
         // Asked by a name it had, it says so, as a row found by one does.
         once: oldWords[Fuzzy.plainly(typed)] ? [oldWords[Fuzzy.plainly(typed)]] : [],
-        copies: answer.run ? "" : answer.copy ?? answer.headline,
+        copies: answer.run ? "" : KeyActs.answerPut(answer),
         run: answer.run ?? (() => {
-            const copy = answer.copy ?? answer.headline;
+            const copy = KeyActs.answerPut(answer);
             if (copy !== "")
                 Quickshell.clipboardText = copy;
         })
@@ -2723,6 +2726,13 @@ Scope {
         return current !== -1 && selected?.start !== undefined;
     }
 
+    // What Ctrl+Y's completion does now (KeyActs.completing): the prompt's
+    // onCompleted does it, and fillLeaves says it first, by the one rule.
+    function completingNow(): string {
+        return KeyActs.completing({ completion, fills: fillsStart(), question,
+            selected: current !== -1, answered: !!selected?.answered, answer });
+    }
+
     // What a collection says at its right, { side, sideItems }, its items
     // made once: said as items, its side is them joined, as Now's first
     // thing waiting is, else what it says whole (homeSays), null for
@@ -3707,19 +3717,14 @@ Scope {
     // far end for the widest Return word the words file names"). A room
     // kept for "connect" alone let "\u21b5 brighten" move Return on the
     // first letter; "connect", which a network's source says, stays the
-    // least. A source's own wider verb may still move it once.
+    // least. A source's own wider verb may still move it once. Each
+    // distinct verb is weighed once (launcher/WidestVerb.js): the first
+    // opening since the shell started, with nothing weighed yet, measured
+    // every one of about 1,803 things' verbs twice, against the widest so
+    // far, 6 to 8 ms of the 141 and 209 ms before its frame (2026-11-27),
+    // though most things share a handful of verbs.
     function widestVerb(things) {
-        let widest = "connect";
-        for (const entry of things) {
-            const states = Object.values(entry.states ?? {});
-            for (const verb of [entry.verb].concat(states.map(state => state.verb))) {
-                if (typeof verb === "string"
-                    && statusLine.keys.advance("\u21b5", verb)
-                        > statusLine.keys.advance("\u21b5", widest))
-                    widest = verb;
-            }
-        }
-        return widest;
+        return WidestVerb.among(things, verb => statusLine.keys.advance("\u21b5", verb));
     }
     // Return and its widest word on the find, where the launcher opens,
     // and the completion key the first letter brings, since room is held
@@ -9349,7 +9354,18 @@ Scope {
             return drawn;
         const here = (trail ?? "") + "/" + String(item).replace(/\(0x[0-9a-f]+\)/, "")
             .replace(/_QMLTYPE_[0-9]+/, "");
-        const at = item.mapToItem(into, 0, 0);
+        // A mark says where its glyph's ink stands down its parent
+        // (Mark.qml's inkFrom), which a box its face's line tall, and
+        // taller than the name's, leaves empty above and below; judged
+        // by that box, a whole mark at a list's foot read as cut.
+        const marked = typeof item.inkFrom === "number" && typeof item.inkTo === "number"
+            && item.inkTo > item.inkFrom && item.parent !== null;
+        // A mark is placed from its parent, whose terms its ink is said in
+        // and which its own transform doesn't move: a turned mark's half
+        // turn (Mark.qml) maps its own top left to about twice its turn's
+        // origin, which put its room, its ink and its x that far off.
+        const at = marked ? item.parent.mapToItem(into, item.x, item.y)
+            : item.mapToItem(into, 0, 0);
         const own = { x: at.x, y: at.y, width: item.width, height: item.height };
         const shows = item.clip && item !== floor
             ? (clipped === null ? own : Contained.shared(clipped, own)) : clipped;
@@ -9371,11 +9387,15 @@ Scope {
             const down = item.height - item.contentHeight;
             const aligned = item.verticalAlignment === Qt.AlignBottom ? down
                 : item.verticalAlignment === Qt.AlignVCenter ? down / 2 : 0;
+            const inkTop = marked ? item.parent.mapToItem(into, 0, item.inkFrom) : null;
+            const inkFoot = marked ? item.parent.mapToItem(into, 0, item.inkTo) : null;
             const inked = {
                 x: at.x + (item.horizontalAlignment === Qt.AlignRight ? across
                     : item.horizontalAlignment === Qt.AlignHCenter ? across / 2 : 0),
-                y: at.y + (fixed && item.lineCount > 0 ? lines.top : aligned),
-                width: item.contentWidth, height: lines.height
+                y: marked ? inkTop.y
+                    : at.y + (fixed && item.lineCount > 0 ? lines.top : aligned),
+                width: item.contentWidth,
+                height: marked ? inkFoot.y - inkTop.y : lines.height
             };
             const ink = shows === null ? inked : Contained.shared(inked, shows);
             if (ink !== null) {
@@ -9736,6 +9756,10 @@ Scope {
     // so it's timed from its key as it comes, a round trip on, rather than
     // never (VKCF3Z, 2026-11-12, bcbe9a24).
     property bool drawerAwaited: false
+    // When the launcher last shut, on KeyTimes's clock, or 0 where it never
+    // has, so no drawer is timed from a key another opening heard
+    // (Presented.drawerKeyed).
+    property real drawerShutAt: 0
     function drawerUnread(row) {
         return typeof row?.drawerUnread === "function" && row.drawerUnread();
     }
@@ -9998,7 +10022,11 @@ Scope {
         drawerAfterLetter = false;
         const split = drawerSplit;
         drawerSplit = null;
-        const presenting = drawerKeyAt > 0 ? { key: said, from: drawerKeyAt, followed: began,
+        // Timed only from a key of this opening pressed shortly before, as a
+        // drawer awaited can come minutes on or in a later opening, while
+        // its key is kept.
+        const from = Presented.drawerKeyed(drawerKeyAt, drawerShutAt, made);
+        const presenting = from > 0 ? { key: said, from, followed: began,
             place: drawerRow?.from?.settings?.name ?? held[0]?.row?.category?.id ?? "home",
             came } : null;
         drawerKeyAt = 0;
@@ -10528,6 +10556,11 @@ Scope {
             // whether the wheel or a flick still moves the view.
             groundCut: list.groundCut(),
             moving: list.moving,
+            // How many times it has come to rest, and whether it stands at
+            // its top or its foot, where the wheel can't move it that way.
+            movements: list.movementsEnded,
+            atTop: list.atYBeginning,
+            atFoot: list.atYEnd,
             // How wide its caret is drawn, and whether it's drawn: not in
             // normal. How lit it is as it blinks isn't said, since this is
             // said on every change.
@@ -10562,8 +10595,9 @@ Scope {
             // How many rows there are in all, beyond the twenty named.
             count: root.matches.length,
             // How many of them are kept dimmed where they were, gone from what
-            // their source answers last (Steady.kept's `went`), which `found`
-            // counts too; a row its source draws dimmed itself isn't among them.
+            // their source answers last (Steady.kept's `went`), which the find's
+            // head leaves out of what it found (Found.foundSaid); a row its source
+            // draws dimmed itself isn't among them.
             went: root.matches.filter(row => row.went).length,
             // What each of those rows is, and how it reads whole, so a
             // test can say no thing is listed twice.
@@ -11525,6 +11559,11 @@ Scope {
         markOpen(open);
         if (!open) {
             Report.say("closing");
+            // A drawer still awaited as it shut is no longer anything Joel
+            // waits on, and the key that brought it was this opening's.
+            drawerShutAt = KeyTimes.now();
+            drawerKeyAt = 0;
+            drawerAwaited = false;
             // Why Return held still was about the row it was on: closed,
             // it would come back over another, whose Return runs.
             unheld();
@@ -14592,13 +14631,9 @@ Scope {
                         // the mark, the path and what's typed alone.
                         aside: ""
                         // A find narrowing the rows says how many it found,
-                        // in normal.
-                        narrowed: root.typed === "" || root.matches.length === 0 ? ""
-                            : root.foundPast > 0 ? (Words.field.foundOf ?? "")
-                                .replace("{count}", String(root.matches.length))
-                                .replace("{all}", String(root.matches.length + root.foundPast))
-                            : (Words.field.found ?? "").replace("{count}",
-                                String(root.matches.length))
+                        // in normal, never counting a row kept where it went.
+                        narrowed: root.typed === "" ? ""
+                            : Found.foundSaid(root.matches, root.foundPast, Words.field)
                         onPressing: root.keyPressing()
                         // A talk's caret is kept with its words, moved by
                         // a vi motion as much as by typing, as insert would
@@ -14729,21 +14764,36 @@ Scope {
                             // his Neovim's completion menu does; stepping in
                             // is normal's right arrow's (Joel, 2026-10-26).
                             // At home there's none, since nothing is typed.
-                            if (root.completion === "")
+                            // A command puts its start in the field, and a
+                            // question only started is finished first.
+                            // Nothing to put returns at once: the search
+                            // above left nothing due, so another finds
+                            // nothing.
+                            const does = root.completingNow();
+                            switch (does) {
+                            case "":
                                 return;
-                            // A command puts its start in the field.
-                            if (root.fillsStart())
+                            case "start":
                                 root.fill(root.selected.start);
-                            // A question only started is finished first.
-                            else if (root.question !== ""
-                                && (root.current === -1 || root.selected?.answered))
+                                break;
+                            case "question":
                                 text = root.question;
-                            else if (root.current !== -1 || !root.answer)
+                                break;
+                            case "rest":
                                 text = text + root.completion;
-                            // An answer that does something has nothing to
-                            // put in the question's place.
-                            else if (!root.answer.run && (root.answer.copy ?? root.answer.headline) !== "")
-                                text = root.answer.copy ?? root.answer.headline;
+                                break;
+                            case "answer":
+                                text = KeyActs.answerPut(root.answer);
+                                break;
+                            default:
+                                // KeyActs.completing said what no case
+                                // here does, so Ctrl+Y would quietly do
+                                // nothing; said, so it's seen. Each of
+                                // KeyActs.completions has its case above.
+                                console.warn(`launcher: Ctrl+Y's completion said "${does}", `
+                                    + "which the field doesn't do");
+                                return;
+                            }
                             root.searchNow();
                         }
                         // Normal's Escape at rest: the key list let go, or
@@ -14824,8 +14874,7 @@ Scope {
                         // asked of the row it will find, as intoHere is.
                         fillLeaves: () => {
                             root.searchNow();
-                            return root.held.length > 0 && root.completion !== ""
-                                && root.fillsStart();
+                            return root.held.length > 0 && root.completingNow() === "start";
                         }
                         upHere: root.canGoUp
                         // The ask takes a key as answerAsk does, through
@@ -15434,12 +15483,17 @@ Scope {
                             // And the widest any row has said there.
                             readonly property int sides: root.sidesWidest
                             boundsBehavior: Flickable.StopAtBounds
+                            // How many times the wheel or a flick has come to
+                            // rest, so a check can tell a turn that rested
+                            // where it set off from one not yet heard.
+                            property int movementsEnded: 0
                             // Where the wheel or a flick leaves a list that
                             // rests whole, it rests on a row's top, as a
                             // step does (Headings.rested).
                             onMovementEnded: {
                                 if (root.restsWhole)
                                     list.contentY = Headings.rested(list.contentY, list.headed());
+                                list.movementsEnded += 1;
                             }
                             // A row built past the view each way, so the
                             // next an arrow reaches is drawn before it's
