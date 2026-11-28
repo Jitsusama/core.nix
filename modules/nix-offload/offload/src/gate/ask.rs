@@ -167,14 +167,41 @@ fn mycelium(arguments: &[&str]) -> Result<(), Said> {
     )
 }
 
+/// The words mycelium's link puts in an `Err` when the machine asked gave
+/// no answer, rather than a no: it didn't answer in time, or the link to it
+/// dropped before or after the ask went (mycelium's `src/link/starts.rs`,
+/// `send`, and `src/link/carried.rs` for a start relayed over a link).
+/// They're looked for anywhere in the reply, since a relay may wrap them.
+const UNANSWERED: [&str; 3] = [
+    " didn't answer within ",
+    " has just dropped",
+    " dropped before it answered",
+];
+
+/// Whether the node's `Err` reply `why` says no answer came, which asking
+/// again may get, rather than that the node said no.
+fn unanswered(why: &str) -> bool {
+    UNANSWERED.iter().any(|words| why.contains(words))
+}
+
 /// What a run of mycelium that `ran` cleanly or not comes to, from what it
 /// `said` and its `errors`. The node's reply, where it printed one as
 /// `{"Ok": …}` or `{"Err": …}`, decides whatever mycelium's exit: it ends
 /// 0 once it has the reply, whatever that says, so a refused start read by
-/// its exit alone left ask waiting for a gate that was never started.
+/// its exit alone left ask waiting for a gate that was never started. An
+/// `Err` saying the machine didn't answer in time, or that the link to it
+/// dropped, is no refusal but a failure, so the caller asks again: on 28
+/// November "optimus didn't answer within 90s" ended two gates of #7485 as
+/// refused, saying asking again wouldn't change the answer.
 fn judged(ran: bool, said: &str, errors: &str) -> Result<(), Said> {
     match reply(said) {
-        Some(answer) => answer.map_err(Said::Refused),
+        Some(answer) => answer.map_err(|why| {
+            if unanswered(&why) {
+                Said::Failed(why)
+            } else {
+                Said::Refused(why)
+            }
+        }),
         None if ran => Ok(()),
         None => Err(Said::Failed(
             Some(errors.trim())
@@ -414,6 +441,42 @@ mod tests {
             refusal("this asks as a fenced agent, so it starts nothing"),
             "a reply of Err must read as the node's refusal, whatever the exit"
         );
+    }
+
+    // mycelium's link says these when the machine gave no answer, which
+    // asking again may get, so each ends as unavailable, never refused.
+    #[test]
+    fn a_start_unanswered_or_whose_link_dropped_failed_rather_than_was_refused() {
+        for why in [
+            "optimus didn't answer within 90s",
+            "the link to optimus has just dropped",
+            "the link to optimus dropped before it answered",
+            "the link dropped before it answered",
+            "its node took the ask and didn't answer within 30 seconds",
+        ] {
+            let said = format!("{{\"Err\":\"{why}\"}}\n");
+            let judged = judged(true, &said, "");
+            assert_eq!(
+                judged,
+                Err(Said::Failed(why.to_owned())),
+                "an unanswered start was read as a refusal: {why}"
+            );
+            let ended = failed_by(judged.unwrap_err(), "it", "Try.");
+            assert_eq!(ended.exit, Exit::Unavailable, "{why}");
+        }
+    }
+
+    // A node's own no, even one about a machine, stays a refusal.
+    #[test]
+    fn a_plain_no_is_still_a_refusal() {
+        for why in [
+            "no room",
+            "tern hasn't the folder src/rows",
+            "this asks as a fenced agent, so it starts nothing",
+        ] {
+            let said = format!("{{\"Err\":\"{why}\"}}\n");
+            assert_eq!(judged(true, &said, ""), refusal(why), "{why}");
+        }
     }
 
     #[test]
