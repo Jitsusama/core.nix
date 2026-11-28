@@ -365,6 +365,10 @@ impl Hands for Through {
     fn wait_afresh(&mut self) {
         self.until = Instant::now() + ANSWERED_WITHIN;
     }
+
+    fn clock(&self) -> crate::timings::Clock {
+        crate::timings::clock()
+    }
 }
 
 /// What a done file's name ends with, after its session's id.

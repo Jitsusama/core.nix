@@ -981,6 +981,46 @@ sessions to carry and then to end, or an hour for a carry the node
 carries on itself, and then 5 minutes of its own for them to run
 there, whatever the steps before spent.
 
+A line that finishes a step says how long it took as `ms`, from the
+first line that said it was begun, and the last line says how long the
+whole carry took here as `ms` and each step's as `steps`, each
+`{"step", "ms"}`.
+
+### How Long Each Act Took
+
+Each carry, resume and fork finished on a machine, or failed, is kept
+as a JSON line in `timings/<date>.jsonl` in mycelium's folder, a file
+for each day of the machine's calendar: `{"at", "act", "subject",
+"from", "to", "failed", "ms", "steps"}`, with `act` one of `carry`,
+`resume`, `fork`, `handover` and `arrive`, `subject` the quest's or
+the session's id and never words of its own, `to` only where the act
+went to another machine, `failed` only where it failed, naming the step
+it went no further than, and `steps` each `{"step", "ms"}` in the order
+they finished. Each line is appended in one write, so lines kept at
+once never interleave.
+
+- `carry`: kept by the command that carried, or by the node for a carry
+  handed to it, timed from when it was told; its steps are the carry's,
+  and a step said only as it ended is timed from the step before it.
+  The command's last line names in `handed` each session the node
+  carries on, where any were, the whole carry or some of it, and the
+  command then keeps none, so each carry is kept once.
+- `resume`: kept by a holder each time a parked session it holds is
+  woken (never when it starts again by itself or restarts), or one
+  waiting its turn is given it, as `turn` (the wait for
+  the node's turn, at a first start only), `start` (until its program
+  runs) and `drawn` (until the program first draws, failing there when
+  it doesn't within two minutes); `ms` is their sum. Its subject is the
+  session the program resumes, or the hold's id where it names none.
+- `handover` and `arrive`: kept by `pi-carry` as it packs a session's
+  work and lays it down again, in the same form.
+
+When a day's file is first written by mycelium, the files of days more
+than 14 before it are let go, as placements' are. `mycelium timings`
+says, over the last day (`--hours` for more), how many of each act there
+were, how many failed, how long they took at the middle, the ninetieth
+and the worst, the same for each step, and the slowest step.
+
 ### A Carry an Orchestrator Orders
 
 An orchestrator carries a session of a quest it orchestrates with a steer

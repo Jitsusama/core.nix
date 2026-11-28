@@ -338,6 +338,14 @@ enum Action {
     /// kept answers, asks of where and runs, it would have given elsewhere.
     #[command(after_help = "Example:\n  mycelium placements --hours 168 --replay weights.json")]
     Placements(PlacementsAsked),
+    /// Says how long carries, resumes and forks took, step by step.
+    ///
+    /// Reads the timings this machine kept, a line for each act finished
+    /// here, and says for each act how many there were, how many failed,
+    /// how long they took at the middle, the ninetieth and the worst, the
+    /// same for each of their steps, and the slowest, as a JSON line.
+    #[command(after_help = "Example:\n  mycelium timings --hours 24")]
+    Timings(TimingsAsked),
     /// Speaks in a quest's web of murmurs and ties.
     ///
     /// A web is what a quest's sessions on every machine share: this says
@@ -1533,6 +1541,15 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
 }
 
 #[derive(clap::Args)]
+struct TimingsAsked {
+    /// How many hours back to read.
+    #[arg(long, default_value_t = 24)]
+    hours: u16,
+    #[command(flatten)]
+    here: Here,
+}
+
+#[derive(clap::Args)]
 struct PlacementsAsked {
     /// How many hours back to judge.
     #[arg(long, default_value_t = 1)]
@@ -1828,6 +1845,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             why,
             itself,
         } => {
+            let timings = timings_kept(&here);
             let (_, membership, shares) = open(here, realm)?;
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
@@ -1845,7 +1863,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                     why,
                 },
             };
-            carry(&socket, shares, carrying, asked)
+            carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions => print_reply(&socket, &Request::Sessions),
         Action::Unanswered(output) => unanswered(&socket, &output),
@@ -1853,6 +1871,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Health { here } => health(&socket, here, realm),
         Action::Balance(asked) => balance(&socket, &realm, asked),
         Action::Placements(asked) => placements(asked),
+        Action::Timings(asked) => timings(&asked),
         Action::Swarm {
             words,
             output,
@@ -2695,6 +2714,31 @@ fn placements(asked: PlacementsAsked) -> io::Result<()> {
     }
 }
 
+/// Prints how long the acts kept in this machine's timings over the last
+/// `hours` took, each act and each of its steps.
+fn timings(asked: &TimingsAsked) -> io::Result<()> {
+    let now = jiff::Zoned::now();
+    let since = now
+        .timestamp()
+        .checked_sub(jiff::SignedDuration::from_hours(i64::from(asked.hours)))
+        .map_err(io::Error::other)?;
+    let since_day = since.to_zoned(now.time_zone().clone()).date();
+    let folder = timings_folder(&asked.here);
+    let records: Vec<mycelium::timings::Record> = kept_lines(&folder, since_day)?
+        .into_iter()
+        .filter(|record: &mycelium::timings::Record| {
+            record
+                .at
+                .parse()
+                .is_ok_and(|at: jiff::Timestamp| at >= since)
+        })
+        .collect();
+    print_line(&serde_json::json!({
+        "hours": asked.hours,
+        "acts": mycelium::timings::summary(&records),
+    }))
+}
+
 /// Every line of the day files in `folder` from `since` on that reads as
 /// a `T`, in day order; a folder not yet made holds none, and a line that
 /// doesn't read is passed over, as one cut short by a crash would be.
@@ -3064,23 +3108,53 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
+/// Where this machine's timings are kept: in the node's state, or the
+/// one `here` names.
+fn timings_kept(here: &Here) -> mycelium::timings::Log {
+    mycelium::timings::Log::at(timings_folder(here))
+}
+
+/// The folder this machine's timings are kept in, as [`timings_kept`]
+/// says.
+fn timings_folder(here: &Here) -> PathBuf {
+    here.state
+        .clone()
+        .unwrap_or_else(place::state)
+        .join(mycelium::timings::FOLDER)
+}
+
 /// Carries `quest` from `machine`, as its node names it, to the machine
 /// `to`, as the person or, given `why`, as its orchestrator, a JSON line
 /// on standard output for each step as it goes and the last saying where
 /// each session went.
 fn carry(
     socket: &Path,
-    shares: Places,
+    (shares, timings): (Places, &mycelium::timings::Log),
     (quest, machine, to): (&str, &str, &str),
     asked: carry::Asked,
 ) -> io::Result<()> {
     let mut hands = Through::new(socket.to_owned(), shares, quest, carry::through::PATIENCE);
     let mut failed = None;
+    let mut heard = mycelium::timings::Heard::default();
+    let began = std::time::Instant::now();
     let carried = carry::carry(&mut hands, quest, machine, to, asked, &mut |line| {
+        heard.hear(line);
         if let Err(error) = print_line(line) {
             failed.get_or_insert(error);
         }
     });
+    // A carry handed to the node, whole or in part, is timed by the node
+    // as it finishes, from when it was told, so it is kept once. One whose
+    // quest isn't a quest's id is kept by none, since the log names its
+    // subject by id alone, never words of the asker's.
+    let handed = matches!(&carried, Ok(one) if !one.handed.is_empty());
+    if !handed && mycelium::share::ledger::is_quest(quest) {
+        timings.keep_today(&heard.record(
+            (mycelium::timings::Act::Carry, quest),
+            (machine, Some(to)),
+            (jiff::Timestamp::now(), began.elapsed()),
+        ));
+    }
     if let Some(error) = failed {
         return Err(error);
     }
@@ -3470,7 +3544,8 @@ fn hold(
 /// Holds `command` here as the session `id`, in `folder`, each start of
 /// it inside the words `through` ([`held_through`]), until its scope's
 /// stop tells it to end, asking the node at `node` for a turn
-/// first when it resumes a session.
+/// first when it resumes a session, and keeping how long each resume
+/// took in the node's timings, where the machine's name reads.
 fn hold_here(
     realm: &str,
     id: &str,
@@ -3479,6 +3554,10 @@ fn hold_here(
     command: &[String],
     node: &Path,
 ) -> io::Result<()> {
+    let state = place::state();
+    let timings = mycelium::timings::Log::at(state.join(mycelium::timings::FOLDER));
+    // A timing lost costs a number, never the hold.
+    let machine = place::machine(None, &state).ok();
     be_holder(&hold::holder::Holding {
         dir: &place::held(realm),
         realm,
@@ -3490,6 +3569,10 @@ fn hold_here(
         journal: &SystemJournal::here(),
         ending: hold::holder::Ending::Signalled,
         node: Some(node),
+        timed: machine.as_deref().map(|machine| hold::holder::Timed {
+            log: &timings,
+            machine,
+        }),
     })
 }
 
