@@ -24,8 +24,8 @@ use crate::link::dial::Program;
 use crate::made::{Book, Doubt, Made, Marks};
 use crate::offer::Costs;
 
-/// How long a room made for agents stands with no session running there
-/// and no start on its way before it is let go: long enough that a cell
+/// How long a room made for agents stands with no work in it or on its
+/// way ([`Seen::room_use`]) before it is let go: long enough that a cell
 /// between two pieces of work, or one whose start is a while coming, finds
 /// it still there, and short enough that an hour of an idle machine is
 /// never paid for.
@@ -370,10 +370,7 @@ pub async fn emptied(look: impl Fn() -> Use) {
 
 /// Why a machine stood empty is let go, as the book keeps it.
 pub fn emptied_why() -> String {
-    format!(
-        "no session ran there for {} minutes",
-        EMPTY_FOR.as_secs() / 60
-    )
+    format!("no work ran there for {} minutes", EMPTY_FOR.as_secs() / 60)
 }
 
 /// The budget a realm's makes are held to, from the file `--makes-within`
@@ -406,6 +403,29 @@ struct Budget {
 pub struct Reserved {
     makes: Arc<Makes>,
     number: u64,
+}
+
+impl Reserved {
+    /// Writes `made`'s line in `book`, letting this reservation go once
+    /// the book counts the machine. Where the line can't be written, the
+    /// reservation is kept till the make ends, as it is `now`, since the
+    /// machine stands though the book doesn't say so, and is let go by
+    /// then at the latest.
+    pub fn booked(self, book: &Book, made: &Made, now: jiff::Timestamp) {
+        let Err(error) = book.made(made) else {
+            return;
+        };
+        eprintln!(
+            "{} was made, but the book doesn't say so, so it counts against the budget \
+             till its make ends at {}: {error}",
+            made.machine, made.until
+        );
+        let left = Duration::try_from(now.duration_until(made.until)).unwrap_or_default();
+        tokio::spawn(async move {
+            tokio::time::sleep(left).await;
+            drop(self);
+        });
+    }
 }
 
 impl Drop for Reserved {
@@ -472,6 +492,10 @@ impl Makes {
             Ok(None) => return Judged::Room(self.reserve(None)),
             Err(why) => return Judged::Refused(why),
         };
+        // The book is read under the lock, so a make that lets its
+        // reservation go once its line is written is counted by one or
+        // the other, never by neither.
+        let mut reserved = self.reserved();
         let standing = match book.standing() {
             Ok(standing) => standing,
             Err(error) => {
@@ -495,7 +519,6 @@ impl Makes {
             .map(|made| nanos_an_hour(&made.costs))
             .collect();
         let this = nanos_an_hour(costs);
-        let mut reserved = self.reserved();
         let made: Vec<Option<u128>> = standing
             .into_iter()
             .chain(reserved.1.values().copied())
@@ -561,31 +584,39 @@ impl Makes {
         }
     }
 
-    /// This realm's budget, none where none is written, said once each
-    /// time that changes.
+    /// This realm's budget, none where no `--makes-within` names one, so
+    /// a node asked for no cap makes without bound. Each time what it
+    /// says changes, the journal says so once.
     ///
     /// # Errors
     ///
-    /// When the file is there but can't be read or isn't a budget, so
-    /// nothing is made past a budget the person meant to write.
+    /// When `--makes-within` names a file that isn't there, can't be read,
+    /// isn't a budget or names none for this realm, so nothing is made
+    /// past a cap the person asked for but this node can't see.
     fn budget(&self) -> Result<Option<Budget>, String> {
         let Some(file) = &self.file else {
-            self.say_unbounded(Some("no --makes-within names a budget"));
+            self.say(Some(
+                "machines are made without bound, as no --makes-within names a budget",
+            ));
             return Ok(None);
         };
-        let text = match std::fs::read(file) {
-            Ok(text) => text,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                self.say_unbounded(Some(&format!("{} isn't there", file.display())));
-                return Ok(None);
-            }
-            Err(error) => {
-                return Err(format!(
-                    "the budget in {} can't be read, so nothing is made: {error}",
-                    file.display()
-                ));
-            }
-        };
+        let budget = self.read_budget(file);
+        self.say(budget.as_ref().err().map(String::as_str));
+        budget.map(Some)
+    }
+
+    /// This realm's budget, as `file` writes it.
+    fn read_budget(&self, file: &std::path::Path) -> Result<Budget, String> {
+        let text = std::fs::read(file).map_err(|error| match error.kind() {
+            std::io::ErrorKind::NotFound => format!(
+                "the budget {} isn't there, so nothing is made",
+                file.display()
+            ),
+            _ => format!(
+                "the budget in {} can't be read, so nothing is made: {error}",
+                file.display()
+            ),
+        })?;
         let mut budgets: BTreeMap<String, Budget> =
             serde_json::from_slice(&text).map_err(|error| {
                 format!(
@@ -593,21 +624,22 @@ impl Makes {
                     file.display()
                 )
             })?;
-        let budget = budgets.remove(&self.realm);
-        let unnamed = budget
-            .is_none()
-            .then(|| format!("{} names no budget for {}", file.display(), self.realm));
-        self.say_unbounded(unnamed.as_deref());
-        Ok(budget)
+        budgets.remove(&self.realm).ok_or_else(|| {
+            format!(
+                "the budget in {} names none for {}, so nothing is made",
+                file.display(),
+                self.realm
+            )
+        })
     }
 
-    /// Says once, each time it changes, why makes are unbounded, or that
-    /// they are bounded again.
-    fn say_unbounded(&self, why: Option<&str>) {
+    /// Says `why` makes are unbounded or refused, once each time it
+    /// changes, or that they are held to a budget again.
+    fn say(&self, why: Option<&str>) {
         let mut said = self.said.lock().unwrap_or_else(PoisonError::into_inner);
         if said.as_deref() != why {
             match why {
-                Some(why) => eprintln!("machines are made without bound, as {why}"),
+                Some(why) => eprintln!("{why}"),
                 None => eprintln!("machines made are held to a budget again"),
             }
             *said = why.map(str::to_owned);

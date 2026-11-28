@@ -122,7 +122,7 @@ async fn a_room_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_whi
 
     let book = fs::read_to_string(dir.path().join("made.jsonl")).expect("the book reads");
     assert!(
-        book.contains("no session ran there for 20 minutes"),
+        book.contains("no work ran there for 20 minutes"),
         "the book says why it was let go: {book}"
     );
     assert!(
@@ -400,8 +400,10 @@ async fn a_make_past_the_dollars_an_hour_is_refused_with_what_they_cost() {
         .expect("a machine that costs nothing fits");
 }
 
+// The r1 council (28 November), M1: a budget file that wasn't there, or
+// left the realm out, let every make through.
 #[tokio::test(start_paused = true)]
-async fn makes_are_unbounded_without_a_budget_and_refused_by_one_that_doesnt_read() {
+async fn makes_are_unbounded_without_a_budget_flag_and_refused_by_a_budget_not_seen() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (unnamed_realm, book, standing) = budgeted(dir.path(), "{}");
     let written = |name: &str, budget: &str| {
@@ -409,31 +411,75 @@ async fn makes_are_unbounded_without_a_budget_and_refused_by_one_that_doesnt_rea
         fs::write(&file, budget).expect("the budget is written");
         Arc::new(Makes::at(Some(file), "work"))
     };
-    let other_realm = written("home.json", r#"{"home": {"machines_at_most": 0}}"#);
-    let unnamed = Arc::new(Makes::at(None, "work"));
-    let missing = Arc::new(Makes::at(Some(dir.path().join("none.json")), "work"));
-    for makes in [unnamed_realm, other_realm, unnamed, missing] {
-        makes
-            .room_for(&book, &standing.costs)
-            .await
-            .expect("a make no budget names is unbounded");
-    }
-    let broken = written("broken.json", r#"{"work": {"machines": 4}}"#);
-    let began = tokio::time::Instant::now();
-    let refused = broken
+    Arc::new(Makes::at(None, "work"))
         .room_for(&book, &standing.costs)
         .await
+        .expect("a node asked for no cap makes without bound");
+    let refusing = [
+        (unnamed_realm, "names none for work, so nothing is made"),
+        (
+            written("home.json", r#"{"home": {"machines_at_most": 9}}"#),
+            "names none for work, so nothing is made",
+        ),
+        (
+            Arc::new(Makes::at(Some(dir.path().join("none.json")), "work")),
+            "isn't there, so nothing is made",
+        ),
+        (
+            written("broken.json", r#"{"work": {"machines": 4}}"#),
+            "doesn't read, so nothing is made",
+        ),
+    ];
+    for (makes, said) in refusing {
+        let began = tokio::time::Instant::now();
+        let refused = makes
+            .room_for(&book, &standing.costs)
+            .await
+            .err()
+            .expect("a budget asked for but not seen refuses every make");
+        assert!(refused.contains(said), "{refused}");
+        assert_eq!(
+            began.elapsed(),
+            Duration::ZERO,
+            "at once, as no room will come"
+        );
+    }
+}
+
+// The r1 council (28 November), M2: a make whose line the book couldn't
+// keep let its reservation go, so the next make passed the budget.
+#[tokio::test(start_paused = true)]
+async fn a_make_the_book_cant_keep_counts_against_the_budget_till_it_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let file = dir.path().join("budget.json");
+    fs::write(&file, r#"{"work": {"machines_at_most": 1}}"#).expect("the budget is written");
+    let makes = Arc::new(Makes::at(Some(file), "work"));
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    let now = jiff::Timestamp::from_second(1_800_000_000).expect("a time");
+    let made = made_by(
+        "/nowhere/lend",
+        "kestrel",
+        now + jiff::SignedDuration::from_hours(2),
+    );
+    let reserved = makes
+        .room_for(&book, &made.costs)
+        .await
+        .expect("the first make is within the budget");
+    let unwritable = Book::at(dir.path().join("no-folder").join("made.jsonl")).of_realm("work");
+    fs::write(dir.path().join("no-folder"), "a file, not a folder").expect("in the way");
+    reserved.booked(&unwritable, &made, now);
+
+    let refused = makes
+        .room_for(&book, &made.costs)
+        .await
         .err()
-        .expect("a budget that doesn't read refuses every make");
-    assert!(
-        refused.contains("doesn't read, so nothing is made"),
-        "{refused}"
-    );
-    assert_eq!(
-        began.elapsed(),
-        Duration::ZERO,
-        "at once, as no room will come"
-    );
+        .expect("the make the book lost still counts");
+    assert!(refused.contains("as 1 are made"), "{refused}");
+    tokio::time::sleep(Duration::from_secs(2 * 60 * 60)).await;
+    makes
+        .room_for(&book, &made.costs)
+        .await
+        .expect("once its make has ended it no longer counts");
 }
 
 #[tokio::test]

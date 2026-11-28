@@ -2709,10 +2709,15 @@ at `until`, at once when nothing started on it, and once its work has
 handed over, but for a machine named in `agent-rooms`. A room is a
 shared machine cells are packed onto up to the most it holds, so its
 first work handing over before the last ten minutes of its time lets
-nothing go: its link is dialled again, and the room is let go once no
-session has run there for 20 minutes, as the sessions the node hears
-from it and the starts it placed there say, a while long enough that
-one cell's work following another's finds it still there. A start
+nothing go: its link is dialled again, and the room is let go once it
+has stood empty for 20 minutes, a while long enough that one cell's
+work following another's finds it still there. It stands empty while
+no session there runs a turn, no start the node placed there is on its
+way, no run it handed on there still runs, and the room's own facts
+say in `holds` that it holds no program, such as a build, but its idle
+sessions. A room whose facts say nothing of what it holds never stands
+empty; a session that ended, is parked, idles unheld or is out of
+reach is no work. A start
 whose needs a room with room meets goes to it before any make. Each
 make and release is kept as a JSON line in `made.jsonl` in mycelium's
 folder, `{"at", "made", "realm"}` with the machine, its place, shape,
@@ -2746,21 +2751,25 @@ person's configuration wrote it; a `--via` with none is read as a
 machine not made here, and a `--via-marks` naming a place no `--via`
 dials stops the node starting.
 
-The node holds makes to a budget it reads from a plain JSON file named
-by `--makes-within FILE`, read again at each make, so it may change as
-the node runs,
+The node holds its own makes to a budget it reads from a plain JSON
+file named by `--makes-within FILE`, read again at each make, so it may
+change as the node runs,
 `{"REALM": {"machines_at_most": N, "usd_an_hour_at_most": "D"}}`,
 either limit left out for none. The machines counted are those the
-realm's lines say are made and not let go, with the makes under way,
-and their hourly costs summed in
-dollars. A make that would pass either limit is refused, saying which
+realm's lines in this machine's book say are made and not let go, with
+the node's makes under way, and their hourly costs summed in dollars.
+So the budget bounds each node of the realm, not the realm as a whole:
+a realm whose nodes on several machines each make may make up to it on
+each. A make that would pass either limit is refused, saying which
 and the counts, and waits for room as a start short of room does, up
-to a minute, taking room a machine let go frees. A file that can't be
-read or doesn't read as a budget, a book that may hide a make, or a
-cost not in dollars against a limit in dollars refuses every make at
-once, so a budget can't fail open. With no `--makes-within`, no file
-there, or no budget for the realm, makes are unbounded, as before, said
-in the node's journal once each time that changes.
+to a minute, taking room a machine let go frees. A make whose line the
+book can't keep counts against the budget until its `until`. A
+`--makes-within` file that isn't there, can't be read, doesn't read as
+a budget or names none for the realm, a book that may hide a make, or
+a cost not in dollars against a limit in dollars refuses every make at
+once, so a budget can't fail open. With no `--makes-within`, makes stay
+unbounded, said once in the node's journal: no cap was asked for. The
+journal says once each time why makes are refused or unbounded.
 
 An agent starts sessions within limits the node keeps, so a cell gone
 wrong can't start without end. Each start an agent asks counts toward

@@ -9899,8 +9899,9 @@ impl<S: Store> Shared<S> {
                 made::UNKNOWN
             );
         }
-        // Counted against the budget till the book keeps its line, so two
-        // makes at once can't both pass it.
+        // Counted against the budget till the book keeps its line, or its
+        // make ends where the book can't keep it, so two makes at once
+        // can't both pass it.
         let reserved = self.demand.makes.room_for(&self.book, &offer.costs).await?;
         let made = made::make(offer, lasting, &who.told)
             .await
@@ -9911,13 +9912,7 @@ impl<S: Store> Shared<S> {
                 ),
                 None => refused,
             })?;
-        if let Err(error) = self.book.made(&made) {
-            eprintln!(
-                "{} was made, but the book doesn't say so: {error}",
-                made.machine
-            );
-        }
-        drop(reserved);
+        reserved.booked(&self.book, &made, jiff::Timestamp::now());
         let unwanted = Arc::new(Notify::new());
         // The loop runs for as long as the node answers anything.
         let _ = self.to_dial.send((made.clone(), unwanted.clone()));
