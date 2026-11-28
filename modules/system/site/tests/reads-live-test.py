@@ -67,8 +67,10 @@ COUNTED = "Two machines, both worth a look."
 # out of reach are named apart, a cost worth the page reading well with many down;
 # 403 elements since each machine's look carries its act, opening it in the launcher;
 # 413 elements since the builders' card, which the fixture's one good builder always
-# draws, and its code, about 4.4 KB of source on main's.
-BUDGET = Budget(files=25, kilobytes=455, elements=416)
+# draws, and its code, about 4.4 KB of source on main's; about 457 KB since a page held unseen
+# tells the reader's first act from its own focus and lets the press that shows it only show it,
+# about 1.9 KB of index.html, most of it the comments saying why.
+BUDGET = Budget(files=25, kilobytes=457, elements=416)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a machine's places or looks arriving don't.
 STILL = 0.01

@@ -98,7 +98,9 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # the foot's reasons. One kilobyte is the theme's 12 px floor on each step of its type, which
 # every page reads. One is what holds a first visit unseen until it draws, and one more shows
 # it at a reader's first act, lets the cap be site.css's alone and waits for a part kept no room.
-BUDGET = Budget(files=37, kilobytes=538, elements=276)
+# Two more, about 1.9 KB of index.html, tell the reader's first act from the page's own focus,
+# as its landing on a deep link moves, and let the press that shows a first visit only show it.
+BUDGET = Budget(files=37, kilobytes=540, elements=276)
 CELLS_SITE = "cells/"
 
 
