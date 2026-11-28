@@ -23,6 +23,16 @@ set models5 { typeof socket cgroupv2 level 5; }
 set bulk5 { typeof socket cgroupv2 level 5; }
 set typed5 { typeof socket cgroupv2 level 5; }
 set typed_video5 { typeof socket cgroupv2 level 5; }
+# What each of a typed turn's connections may still send as video, and
+# those held out of it a while for having sent past that (chain typed).
+set typed_calls {
+  typeof ct id; size 4096;
+  flags dynamic, timeout; timeout 1m;
+}
+set typed_held {
+  typeof ct id; size 4096;
+  flags dynamic, timeout; timeout 4s;
+}
 set first5 { typeof socket cgroupv2 level 5; }
 set first6 { typeof socket cgroupv2 level 6; }
 set first7 { typeof socket cgroupv2 level 7; }
@@ -98,7 +108,7 @@ chain classify {
   # Calls: Tuple's daemon, an app's UDP to anything but 443, which is how
   # WebRTC sends a call's sound and pictures, and anything an app sends
   # Meet's media servers; other UDP to 443 is QUIC, a page. A turn Joel
-  # typed goes as video too, while no call is on, but from its own set,
+  # typed goes as video too, while no call may be on, but from its own set,
   # below, read after what marks itself bulk.
   socket cgroupv2 level 5 @video5 goto video
   udp dport != 443 socket cgroupv2 level 4 @app4 goto video
@@ -135,15 +145,17 @@ chain classify {
   socket cgroupv2 level 5 @awaited5 goto best
 
   # A pi window or host running a turn Joel typed, while no call may be on,
-  # goes as video, ahead of agents' model calls in best effort, which reach
-  # the same origin and, as one host there to CAKE, would leave a typed
-  # turn about one flow's part of it (src/classes.rs's place_typed says
-  # why). It's read after the CS1 rule, where a pi host's turns nobody
-  # typed go as bulk though the host holds a typed one, and after the work
-  # put first and awaited, which keep their classes (model calls ahead
-  # round 2's F20 and F28). While a call may be on, the same windows and
-  # hosts are in typed5 instead, below, and the call goes first.
-  socket cgroupv2 level 5 @typed_video5 goto video
+  # sends its model calls as video, ahead of agents' model calls in best
+  # effort, which reach the same origin and, as one host there to CAKE,
+  # would leave a typed turn about one flow's part of it (src/classes.rs's
+  # place_typed says why). It's read after the CS1 rule, where a pi host's
+  # turns nobody typed go as bulk though the host holds a typed one, and
+  # after the work put first and awaited, which keep their classes (model
+  # calls ahead round 2's F20 and F28). While a call may be on, the same
+  # windows and hosts are in typed5 alone, below, and the call goes first.
+  # Only what its model calls send goes as video (chain typed says how);
+  # the rest falls through to typed5's best effort.
+  socket cgroupv2 level 5 @typed_video5 jump typed
 
   # Agents' model calls leave from one relay in background, but an agent
   # waits on each, so they go as best effort, ahead of the uploads beside
@@ -167,8 +179,8 @@ chain classify {
   # to the model's server open between turns, and the next rule keeps a
   # connection's class, so on 14 November a turn he typed after one nobody
   # typed went as bulk on the connection that one opened, behind every
-  # agent's. Each of its packets goes as best effort instead while a call
-  # may be on; otherwise as video, from typed_video5, above.
+  # agent's. Each of its packets goes as best effort instead: while a call
+  # may be on, and for what chain typed holds out of video.
   socket cgroupv2 level 5 @typed5 goto best
 
   # A unit that ends with bytes still to send leaves them in a socket whose
@@ -177,6 +189,41 @@ chain classify {
   # upload sent as best effort.
   ct mark and 0x07000000 != 0 return
   goto best
+}
+
+# A typed turn's connection goes as video for its model calls, not for all
+# a window's tools send in the turn, which would go ahead of Joel's own
+# apps; what this doesn't send as video returns to typed5's best effort.
+# pi sends the whole conversation with each call, about a megabyte for a
+# long context and a few for a turn with its images, on a connection it
+# keeps open between calls, a turn of 15 steps sending about 6 MB on it.
+# So each connection may send 4 MiB as video at once, one such call, and
+# that refills at 256 KB/s while the call waits on its answer, a megabyte
+# in 4 s. A tool's upload empties it within seconds, and is then held out
+# of video while it sends full packets and for 4 s after; let back each
+# time the meter refilled, it would move between tins every few packets,
+# out of order. A download sends only acks, which the meter never fills
+# on, so a connection that has received 16 MiB stays out of video, though
+# a model call's streamed answer is tens of KB: pi's own connection gets
+# there only after hundreds of calls. nft turns on conntrack's accounting
+# for a rule that reads it, but a connection opened before that reads 0,
+# so one already open when the shaper first loads keeps a download in
+# video. A set full sends a new connection as best effort, and one whose
+# element timed out, idle, starts again as if just opened.
+chain typed {
+  ct id @typed_held meta length > 1000 update @typed_held { ct id } return
+  ct id @typed_held return
+  ct reply bytes >= 16777216 return
+  update @typed_calls { ct id limit rate 256 kbytes/second burst 4194304 bytes } goto typed_video
+  add @typed_held { ct id }
+}
+
+# A goto from a chain classify jumped to returns to classify once it ends,
+# where typed5 would send the packet as best effort after all, so this one
+# ends classify itself; nothing comes after it in chain output.
+chain typed_video {
+  jump video
+  accept
 }
 
 chain output {

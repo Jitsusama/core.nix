@@ -1179,7 +1179,8 @@ impl Call {
     /// `CALL_EVERY` has passed, says so in the journal when the answer
     /// changes, and gives the `calling` set's members. When it can't tell,
     /// what was last known stands, for under `CALL_UNSURE`, after which a
-    /// call is taken to have ended.
+    /// call is taken to have ended, though typed turns go as if one may be
+    /// on until it answers (`may_be_on_for_typed`).
     fn heed(&mut self, now: Instant, ask: impl FnOnce() -> Option<bool>) -> Vec<String> {
         if self.asked.is_none_or(|at| now - at >= CALL_EVERY) {
             self.asked = Some(now);
@@ -1195,11 +1196,20 @@ impl Call {
     /// What was last known stands through answers missed for under
     /// `CALL_UNSURE`, and a call is taken to have ended after that. The
     /// pin's rounds, held off meanwhile, are said to go again once it
-    /// answers that no call is on (download hold round 3's F4).
+    /// answers that no call is on (download hold round 3's F4). With no
+    /// call known, the first answer missed is said, since typed turns then
+    /// go as best effort, and so is the answer that ends it.
     fn answered(&mut self, on: Option<bool>, now: Instant) -> Option<&'static str> {
         let Some(on) = on else {
+            let first = self.unsure.is_none();
             let since = *self.unsure.get_or_insert(now);
-            if !self.on || now.saturating_duration_since(since) < CALL_UNSURE {
+            if !self.on {
+                return first.then_some(
+                    "a-call-is-on can't answer, so a call may be on, and typed turns go as \
+                     best effort until it answers",
+                );
+            }
+            if now.saturating_duration_since(since) < CALL_UNSURE {
                 return None;
             }
             self.on = false;
@@ -1209,12 +1219,19 @@ impl Call {
                  and the VPN's pin starts no round of probes until it answers",
             );
         };
-        self.unsure = None;
+        let was_unsure = self.unsure.take().is_some();
         let was_unheard = std::mem::take(&mut self.unheard);
         if on == self.on {
-            return was_unheard.then_some(
-                "a-call-is-on answers again with no call on, so the pin's rounds go again",
-            );
+            return if was_unheard {
+                Some("a-call-is-on answers again with no call on, so the pin's rounds go again")
+            } else if was_unsure && !on {
+                Some(
+                    "a-call-is-on answers again with no call on, so typed turns go as video \
+                     again",
+                )
+            } else {
+                None
+            };
         }
         self.on = on;
         Some(if on {
@@ -1228,6 +1245,18 @@ impl Call {
     /// to have ended only because it stopped answering.
     fn may_be_on(&self) -> bool {
         self.on || self.unheard
+    }
+
+    /// Whether a call may be on, for where a typed turn goes: as
+    /// `may_be_on`, and too from the first answer a-call-is-on misses with
+    /// no call known until it answers again. Sent as video meanwhile, a
+    /// typed turn would go beside a call nothing sees for as long as
+    /// a-call-is-on stays broken, and as best effort it goes as it did
+    /// before typed turns went as video. The VPN's pin keeps to
+    /// `may_be_on`, unchanged, holding its rounds off only for a call it
+    /// knew of that went silent.
+    fn may_be_on_for_typed(&self) -> bool {
+        self.may_be_on() || self.unsure.is_some()
     }
 }
 
@@ -1270,9 +1299,9 @@ fn sorted(
 /// Hears whether a call is on, by `ask`, and puts the units running a
 /// typed turn, `typed`, where that says. It hears first, so a call that
 /// starts this step takes a typed turn out of the video tin this step too,
-/// and it places them by whether a call may be on, as the VPN's pin does,
-/// so a call a-call-is-on has gone silent on still keeps them out of it
-/// (model calls ahead round 2's F25 and F29).
+/// and it places them by whether a call may be on, so a call a-call-is-on
+/// has gone silent on still keeps them out of it (model calls ahead round
+/// 2's F25 and F29), as does a-call-is-on that can't answer at all.
 fn place_for_the_call(
     sets: &mut classes::Sets,
     typed: Vec<String>,
@@ -1281,7 +1310,7 @@ fn place_for_the_call(
     ask: impl FnOnce() -> Option<bool>,
 ) {
     sets.calling = call.heed(now, ask);
-    classes::place_typed(sets, typed, call.may_be_on());
+    classes::place_typed(sets, typed, call.may_be_on_for_typed());
 }
 
 /// Runs each of `texts` through nft as a transaction of its own, so one
@@ -1373,6 +1402,9 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut up_tins = qdisc::TinRates::default();
     let mut primary: Option<String> = None;
     let mut call = Call::default();
+    // Whether the last sets let a typed turn go as video, which tells its
+    // video from a call's (src/realtime.rs).
+    let mut typed_lifted = false;
     let mut live = started_live(options);
     // Each network's ceiling holds its links whatever the controller asks,
     // or before it asks anything (`led`), and so does its house's.
@@ -1419,7 +1451,7 @@ fn run(options: &Options) -> Result<(), Failure> {
                 }
             }
             reach = local(&shaped, &vpns.0);
-            watch_real_time(&mut shaped, (now - began).as_secs_f64());
+            watch_real_time(&mut shaped, (now - began).as_secs_f64(), typed_lifted);
             live.tune(live::trial(&options.trial));
             tell_live(
                 &mut live,
@@ -1433,6 +1465,7 @@ fn run(options: &Options) -> Result<(), Failure> {
         // step. nixos-rebuild loads the table afresh on a switch, empty, so
         // the sets are also written every few seconds, changed or not.
         let sets = sorted(options, &sessions, &mut call, &mut first, now);
+        typed_lifted = !sets.typed_video5.is_empty();
         let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
         read_vpns(&vpns.0, (&mut heard, &mut up_tins), rides, t);
         let on_a_call = call.may_be_on();
@@ -1859,9 +1892,10 @@ fn look(
 }
 
 /// Follows whether real-time traffic crosses each link, from the packets
-/// its video tins sent each way, for its status, and tells the journal
-/// when that changes.
-fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64) {
+/// its video tins sent each way, and whether a typed turn's may be all of
+/// it, from whether the sets let one go as video, `typed_lifted`, for its
+/// status, and tells the journal when that changes.
+fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64, typed_lifted: bool) {
     for (name, s) in shaped {
         let packets = [&s.uplink.name, &s.ifb]
             .iter()
@@ -1870,13 +1904,13 @@ fn watch_real_time(shaped: &mut BTreeMap<String, Shaped>, t: f64) {
                     .map_or(0, |json| qdisc::video_packets(&json))
             })
             .sum();
-        let was = s.real_time.flows();
-        let live = s.real_time.count(packets, t);
-        if live != was {
-            if live {
-                eprintln!("{name}: {}", realtime::FLOWS);
+        let was = s.real_time.flowing();
+        let flowing = s.real_time.count(packets, t, typed_lifted);
+        if flowing != was {
+            if let Some(said) = flowing.said() {
+                eprintln!("{name}: {said}");
             } else {
-                // Worded apart from the line it ends, which the VM tests
+                // Worded apart from the lines it ends, which the VM tests
                 // look for.
                 eprintln!("{name}: the real-time traffic stopped");
             }
@@ -2644,6 +2678,10 @@ struct LinkStatus {
     /// Whether real-time traffic crosses the link now.
     #[serde(default)]
     live: bool,
+    /// Whether it was seen only while a typed turn could go as video, so
+    /// it may be the turn's alone (src/realtime.rs).
+    #[serde(default)]
+    live_typed: bool,
     /// Whether what the link receives goes straight in, past its IFB.
     #[serde(default)]
     straight: bool,
@@ -2678,7 +2716,8 @@ fn write_status(
             state: format!("{:?}", s.state).to_lowercase(),
             baselines: s.trips.quiet(),
             follows: s.follows.clone(),
-            live: s.real_time.flows(),
+            live: s.real_time.flowing() != realtime::Flowing::Nothing,
+            live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
             straight: s.download.straight(),
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
@@ -3353,6 +3392,64 @@ mod tests {
             sets.typed_video5,
             [WINDOW],
             "an answer of no call kept a typed turn out of video"
+        );
+    }
+
+    // a-call-is-on that can't answer, with no call known, hasn't said no
+    // call is on, so a typed turn goes as best effort until it answers, and
+    // the journal says so once each way. As video meanwhile it would go
+    // beside a call nothing sees for as long as a-call-is-on stays broken.
+    // The VPN's pin still waits out a minute's silence of a call it knew.
+    #[test]
+    fn a_typed_turn_goes_as_best_effort_while_a_call_is_on_can_t_answer() {
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        let mut call = Call::default();
+        let sets = placed(&mut call, None, start);
+        assert!(
+            sets.typed_video5.is_empty(),
+            "a typed turn went as video though a-call-is-on couldn't answer: {sets:?}"
+        );
+        assert_eq!(
+            sets.typed5,
+            [WINDOW],
+            "a typed turn left best effort while a-call-is-on couldn't answer"
+        );
+        let sets = placed(&mut call, Some(false), at(2));
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "an answer of no call kept a typed turn out of video"
+        );
+
+        let mut call = Call::default();
+        assert_eq!(
+            call.answered(None, start),
+            Some(
+                "a-call-is-on can't answer, so a call may be on, and typed turns go as \
+                 best effort until it answers"
+            ),
+            "a-call-is-on unanswered wasn't said"
+        );
+        assert_eq!(call.answered(None, at(2)), None, "no answer was said twice");
+        assert_eq!(
+            call.answered(None, at(90)),
+            None,
+            "a minute unanswered with no call known was said again"
+        );
+        assert!(
+            !call.may_be_on(),
+            "a-call-is-on unanswered with no call known held the pin's rounds"
+        );
+        assert_eq!(
+            call.answered(Some(false), at(92)),
+            Some("a-call-is-on answers again with no call on, so typed turns go as video again"),
+            "an answer after none wasn't said"
+        );
+        assert_eq!(
+            call.answered(Some(false), at(94)),
+            None,
+            "no call said twice"
         );
     }
 

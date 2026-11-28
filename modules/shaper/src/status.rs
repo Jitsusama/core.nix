@@ -109,8 +109,8 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
     if let Some(leader) = &link.follows {
         say(format!("at {leader}'s rate: both reach the same router"));
     }
-    if link.live {
-        say(realtime::FLOWS.to_owned());
+    if let Some(flowing) = realtime::Flowing::of(link.live, link.live_typed).said() {
+        say(flowing.to_owned());
     }
     let found = link.heard.as_ref().and_then(|heard| heard.plateau);
     if let Some(plateau) = found {
@@ -457,6 +457,7 @@ mod tests {
             ],
             follows: Some("enp0s13f0u1u4".to_owned()),
             live: true,
+            live_typed: false,
             straight: false,
             heard: Some(crate::live::Heard {
                 why: Some(
