@@ -15962,11 +15962,14 @@ esac
     /// session held for real as `e0d4`, which this node's book says
     /// KESTRL started. KESTRL's open quest is orchestrated by OSPHT4, and
     /// OSPHT4's by WCJQSG, as each tells the node, but none tells it it
-    /// orchestrates HARBOR's. With that hold's folder, holder and program.
+    /// orchestrates HARBOR's; or, where `ended`, KESTRL's quest has ended,
+    /// orchestrated by OSPHT4 as the record of ended quests says. With
+    /// that hold's folder, holder and program.
     async fn kestrels_start_held(
         store: &Memory,
         socket: &Path,
         also: &[Value],
+        ended: bool,
     ) -> (Orchestrated, PathBuf, u32, u32) {
         fs::DirBuilder::new()
             .recursive(true)
@@ -15977,22 +15980,34 @@ esac
         let line = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "KESTRL",
                           "machine": "skiff", "held": "e0d4"});
         fs::write(socket.with_file_name("starts.jsonl"), format!("{line}\n")).expect("a book");
+        let mut kestrel = json!({"id": "QEST-20261120-KESTRL", "address": "KESTRL",
+                                 "orchestrator": "OSPHT4", "sessions": ["s-kestrel"]});
         let mut quests = orchestrations();
-        quests["quests"]
-            .as_array_mut()
-            .expect("a list")
-            .push(json!({"id": "QEST-20261120-KESTRL", "address": "KESTRL",
-                         "orchestrator": "OSPHT4", "sessions": ["s-kestrel"]}));
+        if ended {
+            kestrel["status"] = json!("concluded");
+            let ended = json!({"quests": [kestrel]});
+            fs::write(socket.with_file_name("ended.json"), ended.to_string()).expect("written");
+        } else {
+            quests["quests"]
+                .as_array_mut()
+                .expect("a list")
+                .push(kestrel);
+        }
         let node = orchestrated_in(store, socket, &quests, also).await;
+        let kestrels: &[&str] = if ended {
+            &[]
+        } else {
+            &["QEST-20261120-KESTRL"]
+        };
         let told = [
-            (7001, "QEST-20261007-WCJQSG", "QEST-20261108-OSPHT4"),
-            (7002, "QEST-20261108-OSPHT4", "QEST-20261120-KESTRL"),
+            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (7002, "QEST-20261108-OSPHT4", kestrels),
         ];
-        for (pid, heads, quest) in told {
+        for (pid, heads, quests) in told {
             assert_eq!(
-                claims(socket, pid, Some(heads), &[quest]).await,
+                claims(socket, pid, Some(heads), quests).await,
                 Ok(Response::Orchestrated),
-                "{heads}'s orchestration of {quest} is recorded"
+                "{heads}'s orchestration of {quests:?} is recorded"
             );
         }
         let (held, holder, program) = harbour_held(store, socket).await;
@@ -16059,7 +16074,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let store = Memory::default();
-        let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[]).await;
+        let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], false).await;
         let pushed = Some(hold::end::Tree::Pushed);
 
         let above = ends_e0d4_saying(&socket, 7001, pushed).await;
@@ -16113,6 +16128,40 @@ esac
         );
     }
 
+    // KP0L6A (3043a61a): once the starter's quest has ended too, the
+    // orchestrator the record of ended quests names ends its hold, as this
+    // node's record says the asker is, and no one above it does.
+    #[tokio::test]
+    async fn an_ended_quests_starter_hold_is_ended_by_the_orchestrator_its_record_names() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[], true).await;
+        let dropped = Some(hold::end::Tree::Drop);
+
+        let above = ends_e0d4_saying(&socket, 7001, dropped).await;
+        assert!(
+            above.as_ref().is_err_and(|why| why.contains(
+                "QEST-20261120-KESTRL ended orchestrated by OSPHT4, and WCJQSG isn't OSPHT4"
+            )),
+            "WCJQSG didn't orchestrate KESTRL's ended quest: {above:?}"
+        );
+        assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
+        assert_eq!(
+            ends_e0d4_saying(&socket, 7002, dropped).await,
+            Ok(Response::Ended {
+                machine: "skiff".to_owned(),
+                held: "e0d4".to_owned(),
+                ending: hold::end::Ending::Gently,
+            }),
+            "OSPHT4, which the record of ended quests names, ends it"
+        );
+        assert!(
+            !runs(holder) && !runs(program),
+            "its holder and program are gone"
+        );
+    }
+
     // KP0L6A (3043a61a): a starter that still stands keeps its start's
     // end, so its orchestrator doesn't end it in its place, though the
     // person still does.
@@ -16128,7 +16177,8 @@ esac
             "orchestratedBy": "OSPHT4", "fence": "strict",
             "owner": {"pid": 7004, "startTicks": started_at(7004)},
         });
-        let (_node, held, holder, program) = kestrels_start_held(&store, &socket, &[kestrel]).await;
+        let (_node, held, holder, program) =
+            kestrels_start_held(&store, &socket, &[kestrel], false).await;
 
         let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
         assert!(
