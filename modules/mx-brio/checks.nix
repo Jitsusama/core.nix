@@ -90,6 +90,8 @@ onLinux {
       };
     in
     assert lib.assertMsg (wrong == [ ]) (lib.concatStringsSep "; " wrong);
+    # Kept in Nix because each line runs a test file on what Nix gives it, or
+    # reads a file Nix wrote, so the script is only their glue.
     pkgs.runCommandLocal "the-mx-brio-is-shared" tools ''
       bash ${./tests/the-brio-is-kept-from-the-seat.sh} ${environment.etc."udev/rules.d".source}
       # The relay's plugins alone, as its service has them.
