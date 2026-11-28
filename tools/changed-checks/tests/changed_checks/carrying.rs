@@ -204,6 +204,9 @@ fn a_keep_past_its_bound_whose_base_a_gate_kept_as_it_began_counts_one_more_carr
 
     let keep = stand_in.started(&KEEPING, &[]);
     let began = (0..200).any(|_| {
+        // The keep, a process of its own, sets the gate's file aside
+        // meanwhile: the file has no event to wait on, so it's looked for
+        // every 50 ms, for 10 s at most.
         std::thread::sleep(std::time::Duration::from_millis(50));
         aside.exists() && !stand_in.path(KEPT).exists()
     });
