@@ -1128,12 +1128,20 @@ fn own_vm_extra_dirs() -> Vec<PathBuf> {
 /// second sat idle. A builder past the first that stands while root
 /// doesn't vouch for it takes none, since a run split there would wait
 /// on root while the first had room. One kept for the runs that name it
-/// takes none past the first, as it's the first only for those runs.
+/// takes none past the first, as it's the first only for those runs, and
+/// such a run sends it all its VM tests, cold or not, since it named the
+/// lane for what only that lane gives: on 28 November a run naming the
+/// bare metal lane went to a warm nested one, and each boot it timed was
+/// void.
 fn overflowed(vm: Option<there::Asked>, vm_dirs: &[PathBuf]) -> Vec<Option<there::Asked>> {
     let mut parts: Vec<Option<there::Asked>> = vm_dirs.iter().map(|_| None).collect();
     let Some(part) = vm else {
         return parts;
     };
+    if there::named_only(&vm_dirs[0]) {
+        parts[0] = Some(part);
+        return parts;
+    }
     let spills_onto =
         |index: &usize| there::lends(&vm_dirs[*index]) && !there::named_only(&vm_dirs[*index]);
     let lending: Vec<usize> = (0..vm_dirs.len())

@@ -150,6 +150,17 @@ let
       }
       // reloaded;
       Service = {
+        # `there` reads the lane's named-only file as it chooses lanes, so
+        # the lender writes it, or takes it away, as namedOnly says before
+        # it lends anything.
+        ExecStartPre =
+          let
+            marked = "/run/nix-offload-vm-${toString number}/named-only";
+          in
+          if lender.namedOnly then
+            "${lib.getExe' pkgs.coreutils "touch"} ${marked}"
+          else
+            "${lib.getExe' pkgs.coreutils "rm"} -f ${marked}";
         ExecStart = lib.concatStringsSep " " (
           serving
           ++ [
@@ -367,6 +378,17 @@ in
                         What the helper is told for this builder, such as the
                         port its way to it takes and the host its ssh entry
                         names, so it holds one beside the others'.
+                      '';
+                    };
+                    namedOnly = lib.mkOption {
+                      type = lib.types.bool;
+                      default = false;
+                      description = ''
+                        Whether this lane takes only the runs that name its
+                        folder, every VM test of each, and none spilled from
+                        the lanes before it: for a builder that costs many
+                        times another's, as a bare metal one costs about 21
+                        times an n2's for the same four builds.
                       '';
                     };
                   };
