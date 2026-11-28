@@ -149,7 +149,7 @@ function shownSaid(times, at) {
 // frame after it, or null: the frame an opening is first drawn at its size in. Niri answers
 // frames in order, so a frame it dropped is shown by the next. The opening's frame is known only
 // once the shell hears it swapped, and niri's answer for it can come first, so the answers are
-// kept until then (answered). Asked once and again on each answer, the frame was missed when the
+// kept until then (answersWith). Asked once and again on each answer, the frame was missed when the
 // shell's thread was busy after its sync, and the next one timed: Joel's 14:54 opening said
 // 269 ms from his chord by the drawer's frame, swapped 87 ms after its own (2026-11-27).
 function shownFirst(answers, frame) {

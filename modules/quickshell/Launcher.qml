@@ -13804,26 +13804,32 @@ Scope {
             else
                 presentedWaiting = [];
         }
-        if (presentedFrom < 0)
-            return;
-        if (cardUp)
-            surface.FramePresentation.ask();
-        else
+        // An opening's frame dropped with the card up was replaced by a
+        // later one, which following is told of too, so nothing is asked:
+        // asking would only draw a frame more, and while Qt commits faster
+        // than niri presents, each such frame could be dropped in turn.
+        if (presentedFrom >= 0 && !cardUp)
             presentedSaid(-1);
     }
     function presentedSaid(ms) {
         const from = presentedFromChord ? "the chord" : "the ask";
         presentedFrom = -1;
         presentedAnswers = [];
+        // Only a timed opening has made its record, so one shut before it
+        // was timed leaves the opening before it as it was.
         const last = openingsTimed[openingsTimed.length - 1];
-        if (last)
+        if (last && presentedTimed)
             openingsTimed = openingsTimed.slice(0, -1)
                 .concat([Object.assign({}, last, { presented: ms })]);
         const shown = ms >= 0 && presentedShown > 0
             ? Presented.shownSaid(surface.FramePresentation.timesOf(presentedShown), presentedAt)
             : "";
+        // Followed past its presenting, an opening shut before it was timed
+        // was presented all the same, and is said so.
         console.info(ms >= 0
             ? `launcher: opening presented ${ms} ms from ${from}${shown}`
+            : presentedAt >= 0
+            ? "launcher: opening closed before it was timed, though niri presented it"
             : "launcher: opening closed before niri presented it");
         presentedFill("presented");
     }
