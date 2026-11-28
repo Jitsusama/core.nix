@@ -335,15 +335,7 @@ async fn serve(
             .receive_prepare_for_sleep()
             .await?,
     );
-    let mut networks = Networks {
-        checker: Arc::new(Checker {
-            settings: settings(),
-            tls: trusted(),
-        }),
-        asked: watch::Sender::new(0),
-        state: state.clone(),
-        followed: HashMap::new(),
-    };
+    let mut networks = Networks::new(state.clone());
     let (asks, taken) = mpsc::channel(1);
     if let Err(error) = learn::let_go_of_before(Path::new(STATE)) {
         eprintln!("<4>can't let go of the hours learned before video was weighed: {error}");
@@ -687,6 +679,20 @@ struct Networks {
 }
 
 impl Networks {
+    /// None followed yet, each checked with the settings and certificates
+    /// the laptop has now.
+    fn new(state: watch::Sender<State>) -> Self {
+        Networks {
+            checker: Arc::new(Checker {
+                settings: settings(),
+                tls: trusted(),
+            }),
+            asked: watch::Sender::new(0),
+            state,
+            followed: HashMap::new(),
+        }
+    }
+
     /// Hands the link to its card's task, starting one for a card new to
     /// wifid, and says whether it was.
     fn follow(&mut self, link: Link) -> bool {
