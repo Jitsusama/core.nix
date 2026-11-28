@@ -1147,8 +1147,10 @@ HEALTH_SAID = re.compile(r"^(Well|Watch|Tend): \S")
 # The middle of a mark and what a pointer let go there opens, read in one
 # task as the map's own release reads it (the nearest data-key, else
 # data-mark, under elementFromPoint). A mark taken out, drawn with no width
-# or covered by another mark is aimed at nowhere, so the click that follows
-# goes where the read said it opens.
+# or covered by another mark is aimed at nowhere. This narrows the gap
+# between reading and clicking but doesn't close it: the click is a task of
+# its own, so a redraw between the two can still put another mark under the
+# point, and clicked_open checks what the click opened.
 AIM = """([selector, key]) => { const e = document.querySelector(selector);
   const r = e && e.isConnected ? e.getBoundingClientRect() : null;
   if (!r || !(r.right > r.left && r.bottom > r.top)) return { at: null, under: null };
