@@ -18,8 +18,8 @@
 
 mod card;
 mod good;
-// The axes judge whether each line of the asks list is a record by the
-// hour's rule; the hour alone keeps the count that finds a list written over.
+// The axes read the asks list whole, and judge each of its lines a record,
+// by the hour's rule.
 pub(crate) mod ledger;
 mod lines;
 // The axes read an ask's dates as the hour's measures do.
@@ -47,8 +47,13 @@ use crate::findings;
 use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::tracking::Tracking;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
-use card::{Kept, compose};
+// Asked For reads the asks list against what the hour saw of it, and
+// names an ask's owner and reads its dates as the hour does
+// (axes/asked.rs).
+pub(crate) use card::Kept;
+use card::compose;
 use measures::{Class, Measure};
+pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
 use owing::file;
 pub use owing::held_when_fixed;
@@ -320,6 +325,7 @@ fn gather(
     let apps = fs::read_to_string(state_home.join(measures::apps::FILE)).ok();
     all.extend(measures::apps::apps(apps.as_deref(), now));
     all.extend(met::met(state_home, now));
+    all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.
     let day = |at| text(&state_home.join(format!("mycelium/balance/{}.jsonl", today(at))));
     let minutes = [day(now - DAY), day(now)].join("\n");
