@@ -8,6 +8,11 @@
 //! pipe's status is only its last command's in an sh with no pipefail, so
 //! a step failing would read as one that found nothing. The files lie
 //! beside the copy, not in the handover, since the handover crosses home.
+//!
+//! Long because its steps are pieces of one far script, whose helpers
+//! (`unlinked`, `copies`, `stays`) one step defines and the others call
+//! and describe, so parting them would part a helper from the words that
+//! say what it guards.
 
 use super::{
     BACK, BROUGHT, CROSSES_AT, CROSSES_WITHIN, CUT, END, HANDOVER, LARGEST_FILE, LEFT, MOST_BYTES,
@@ -68,19 +73,23 @@ pub(super) const A_PASS_SPENDS_AT_MOST: u64 = 10;
 /// first, so nothing is read through it and that job isn't refused for
 /// it, and is said, since what crossed through it is then out of reach
 /// and the wait may run out for it; one that can't be cleared ends the
-/// line untaken, as this machine's to answer.
+/// line untaken, as this machine's to answer, as one at the quest's
+/// scratch does, which is never cleared.
 pub(super) fn waiting(bytes: u64, untaken: &str) -> String {
     // No more than a share carries, which keeps the far sum in range.
     let bytes = bytes.min(MOST_BYTES);
     format!(
         r#"relinked=
 unlinked || {{
-  printf "elsewhere: a link at the job's handover couldn't be cleared\n" >&2
+  if [ -n "$scratched" ]; then printf 'elsewhere: %s\n' "$scratch_link" >&2
+  else printf "elsewhere: a link at the job's handover couldn't be cleared\n" >&2; fi
   say {untaken}
   exit {UNTAKEN}
 }}
 [ -z "$relinked" ] ||
   printf "elsewhere: what crossed through it is out of reach, so the wait may run out\n" >&2
+# Only a link cleared from here on is one the cut can say was put back.
+relinked=
 # By the clock, since a pass over a large tree takes long itself: each
 # pass spends what the clock moved over it, never less than the second
 # it slept, as when the clock steps back or stands still, nor more than
@@ -135,23 +144,38 @@ done"#
 /// here clear it. The copy, what lies beside it and its run's file go
 /// only once this line wrote that file, `mine`: before then, any there
 /// are another run's, of this job or of another job of the quest, and
-/// only where no link stands at the copies' folder, as `copies` makes
-/// sure, since a job of the quest may put one there. What
-/// lies in the handover is cleared only once no link the job left stands
-/// at it or above it, as `unlinked` makes sure. Every copy, and what lies
-/// beside it, is taken away by `CLEARING`'s `cleared`.
+/// only where no link stands at the copies' folder or the quest's
+/// scratch, as `copies` makes sure, since a job of the quest may put one
+/// there. What lies in the handover is cleared only once no link the job
+/// left stands at it or above it, as `unlinked` makes sure. Every copy,
+/// and what lies beside it, is taken away by `CLEARING`'s `cleared`.
 pub(super) fn stopping() -> String {
     format!(
         r#"# True once neither the job's handover folder nor either folder above
-# it in the quest's scratch is a link, any one there cleared first: a job
-# may leave one, and whatever the far line writes or clears below goes
-# through it. Each is opened, top down from the scratch, once it's known
-# to be a folder of its own, since a job may close one so that nothing
-# below it, a link included, can be seen or cleared. False only when a
-# link stays, never for a folder that couldn't be opened, which fails what
-# follows in its own words. One cleared is said, and noted in `relinked`.
+# it in the quest's scratch is a link, any one there cleared first, and
+# none stands at the scratch itself: a job may leave one, and whatever
+# the far line writes or clears below goes through it. One at the
+# scratch is never cleared, since a scratch that went is never made
+# again, so it stays. Each is opened, top down from the scratch, once
+# it's known to be a folder of its own, since a job may close one so
+# that nothing below it, a link included, can be seen or cleared. False
+# only when a link stays, never for a folder that couldn't be opened,
+# which fails what follows in its own words. One cleared is said, and
+# noted in `relinked`; one at the scratch is noted in `scratched`. The
+# folder the quests' scratches lie in, above the scratch, is asked here
+# no more than `copies` or `linked` ask it: a link put at it takes a
+# write in the folder above it, which the fence around the far line,
+# writing only the quest's scratch, never lets a job make. Whatever no
+# such fence holds could as well put one at any folder above, up to
+# the home, and clear what the line keeps itself, so asking stops at
+# the scratch. One put there once the copy is made, before it's
+# entered, leaves the job untaken, as `entered` measures where the copy
+# was made, not names; through any other, the line reads, writes and
+# clears only where it leads, which whatever put it there can write.
 unlinked() {{
-  [ -L "${{job%/*/*/*}}" ] || chmod u+rwx "${{job%/*/*/*}}" 2>/dev/null
+  scratched=
+  [ ! -L "${{job%/*/*/*}}" ] || {{ scratched=1; return 1; }}
+  chmod u+rwx "${{job%/*/*/*}}" 2>/dev/null
   for at in "${{job%/*/*}}" "${{job%/*}}" "$job"; do
     [ ! -L "$at" ] || {{ rm -f "$at" 2>/dev/null
       [ -L "$at" ] || {{ relinked=1
@@ -232,8 +256,10 @@ if [ -n "$judged" ] && [ -d "$runs" ] && [ ! -L "$runs" ]; then
       *) continue ;;
     esac
     copies || {{
-      printf "elsewhere: a link at its copies' folder couldn't be cleared, so the sweep stops, \
-and this run is untaken if it still stands once its files cross\n" >&2
+      if [ -n "$scratched" ]; then stand=$scratch_link
+      else stand="a link at its copies' folder couldn't be cleared"; fi
+      printf 'elsewhere: %s, so the sweep stops, %s\n' "$stand" \
+        "and this run is untaken if it still stands once its files cross" >&2
       break
     }}
     {{ cleared "$copy.names" "$copy.tar" "$copy.back" "$copy.back".* "$copy" &&
@@ -302,8 +328,12 @@ cleared() {
 # a link is caught: a folder put in its place is taken as the copies'
 # own. Under a strict fence either gains a job of the quest nothing it
 # couldn't write itself, so what this guards is which machine is blamed
-# and what is kept. One cleared is said.
+# and what is kept. One cleared is said. A link at the quest's scratch,
+# which the copies' folder lies in, is refused as `unlinked` refuses it,
+# never cleared, and noted in `scratched`.
 copies() {
+  scratched=
+  [ ! -L "${work%/*/*}" ] || { scratched=1; return 1; }
   [ ! -L "${work%/*}" ] || { rm -f "${work%/*}" 2>/dev/null
     [ -L "${work%/*}" ] || printf "elsewhere: a link at its copies' folder was cleared\n" >&2; }
   [ ! -L "${work%/*}" ]
@@ -338,11 +368,20 @@ moved() {
   printf "elsewhere: the job's copy was moved or linked from its place\n" >&2
 }
 # Says the copy stays, as a link at the copies' folder couldn't be
-# cleared, and fails, so what would clear it is passed over.
+# cleared or one stands at the quest's scratch, as `scratched` says,
+# and fails, so what would clear it is passed over.
 stays() {
-  printf "elsewhere: a link at its copies' folder couldn't be cleared, so its copy stays\n" >&2
+  if [ -n "$scratched" ]; then stand=$scratch_link
+  else stand="a link at its copies' folder couldn't be cleared"; fi
+  printf 'elsewhere: %s, so its copy stays\n' "$stand" >&2
   return 1
-}"#;
+}
+# What a link at the quest's scratch is said to be: neither `unlinked`
+# nor `copies` clears one, since a scratch that went is never made
+# again, so it stands, and the quest is untaken on this machine, until
+# it's removed there by hand.
+scratch_link="a link stands at the quest's scratch, which only its removal there by hand clears"
+scratched="#;
 
 /// The far line's step making the job's tree of its files, `copied`: 0
 /// once made, 1 for the tree's own fault, which every try meets, and 2
@@ -510,10 +549,12 @@ pub(super) fn copying() -> String {
 /// folder above it in the quest's scratch, goes first, so neither the
 /// copies, their list nor the tree's removal is carried through it. Where
 /// one can't be cleared, nothing is written or cleared in the handover:
-/// only the copy goes. Otherwise the handover, the folders above it and
-/// those under its copies' folder are opened, so a job that closed them
-/// changes nothing, and whatever lies at its list's name goes, a folder
-/// the job made there included, so the list's own write never fails on it.
+/// only the copy goes, and not even it where the link stands at the
+/// quest's scratch, which is never cleared. Otherwise the handover, the
+/// folders above it and those under its copies' folder are opened, so a
+/// job that closed them changes nothing, and whatever lies at its list's
+/// name goes, a folder the job made there included, so the list's own
+/// write never fails on it.
 /// `cleared` takes a link it meets as itself alone, so nothing past the
 /// handover is opened.
 /// Where the folder still can't be made new, as on a disk gone wrong, the
@@ -529,6 +570,7 @@ stuck="a link it left at its handover couldn't be cleared"
 if unlinked; then
   stuck="its folder for copies or its list couldn't be made new"
   cleared "$job/{BACK}" "$job/{BROUGHT}" && mkdir -p "$job/{BACK}" && stuck=
+elif [ -n "$scratched" ]; then stuck=$scratch_link
 fi
 if [ -n "$stuck" ]; then
   printf 'elsewhere: %s, so nothing is brought back\n' "$stuck" >&2
@@ -604,16 +646,22 @@ lose() {{
     printf '%s\t%s\n' - "$path" || return 1
   done
 }}
-# A link put at the handover, a folder above it or its folder for
-# copies, or anything at a copy's name, as the files are listed or cross
-# would have the list begun, the one crossing read or cleared, or each
-# later file copied, through it, so nothing more is brought back and
-# the list gets no end of its own.
+# A link put at the handover, a folder above it, the quest's scratch or
+# its folder for copies, or anything at a copy's name, as the files are
+# listed or cross would have the list begun, the one crossing read or
+# cleared, or each later file copied, through it, so nothing more is
+# brought back and the list gets no end of its own. The quest's scratch
+# is asked too, since a job of the quest may move it aside for a link as
+# it may any folder below it.
 linked() {{
-  [ -L "${{job%/*/*}}" ] || [ -L "${{job%/*}}" ] || [ -L "$job" ] || [ -L "$job/{BACK}" ]
+  [ -L "${{job%/*/*/*}}" ] || [ -L "${{job%/*/*}}" ] || [ -L "${{job%/*}}" ] ||
+    [ -L "$job" ] || [ -L "$job/{BACK}" ]
 }}
 halted() {{
   {HALTING}
+}}
+strayed() {{
+  {STRAYING}
 }}
 crowded() {{
   {CROWDING}
@@ -635,42 +683,50 @@ LC_ALL=C sort -u "$names" > "$names.in" ||
   {{ rm -f "$names.in" "$names.lost" && true > "$names.in" && lose > "$names.lost" ||
     exit 1; }}
 ! linked || {{ halted; exit 1; }}
+# Keeps where the copies' folder is, read once, so what's cleared at a
+# copy's name is cleared from inside that very folder: a link put at
+# the handover, or above it, between a look and a clearing would
+# otherwise have the clearing take what it points at. The dot keeps a
+# name's trailing newlines, as `pinned`'s does. The pin is then held to
+# where it must be, the folder the quests' scratches lie in, which the
+# fence keeps the job from writing, with the job's own names below it:
+# a link put from the quest's scratch down as it was read would have it
+# land elsewhere, so the far line stops rather than trust it.
+above=${{job%/*/*/*/*}}
+above_at=$(cd -P "$above" && pwd -P && echo .) && above_at=${{above_at%?.}} &&
+  copies_at=$(cd -P "$job/{BACK}" && pwd -P && echo .) && copies_at=${{copies_at%?.}} &&
+  [ "$copies_at" = "$above_at${{job#"$above"}}/{BACK}" ] ||
+  {{ strayed; exit 1; }}
 {{
   n=0 files=0 bytes=0 most_files={MOST_FILES} most_bytes={MOST_BYTES}
-  # One that can't be read or copied keeps its number, listed with no
-  # size, so the near side lands the rest and says it's missing.
-  missing() {{
-    rm -f "$job/{BACK}/$n"
-    printf "elsewhere: %s didn't come back\n" "$file" >&2
-    printf '%s\t%s\n' - "$file" || exit 1
-    n=$((n + 1))
-  }}
-  # One past what a share holds, alone or with what crossed before it,
-  # is listed marked with its size and never crosses, so the near side
-  # lands the rest and says why without waiting for it.
-  past() {{
-    [ $1 -gt {LARGEST_FILE} ] || [ $((files + 1)) -gt $most_files ] ||
-      [ $(($bytes + $1)) -gt $most_bytes ]
-  }}
-  kept() {{
-    rm -f "$job/{BACK}/$n"
-    printf '>%s\t%s\n' $(($1)) "$file" || exit 1
-    n=$((n + 1))
-  }}
+{each_file}
   while IFS= read -r file; do
     # Where its folder for copies is made new, nothing stands at a
     # copy's name until it's written: a link there is one put at the
     # handover, and anything else is said in words of its own.
     ! linked && [ ! -L "$job/{BACK}/$n" ] || {{ halted; exit 1; }}
     [ ! -e "$job/{BACK}/$n" ] || {{ crowded; exit 1; }}
-    size=$(wc -c 2>/dev/null < "$file") || {{ missing; continue; }}
+    # Only a plain file is sized, and only a plain copy, so a pipe, a
+    # socket or a device a job's process put at either name since find
+    # listed it or since it crossed is missing, never opened: wc's open
+    # of a pipe would hold the far line. cp -RP copies what stands at
+    # the file's name as it stands, never reading a pipe or a device, or
+    # through a link, so what was put there after the look is copied as
+    # itself and is then no plain copy, and a link halts as one at the
+    # copy's name does. What stays open is each span from a look to the
+    # open after it: wc's here and below, and cp's own.
+    [ -f "$file" ] && [ ! -L "$file" ] && size=$(wc -c 2>/dev/null < "$file") ||
+      {{ missing; continue; }}
     past $size && {{ kept $size; continue; }}
-    cp "$file" "$job/{BACK}/$n"; crossed=$?
-    # A link put as it crossed took the copy through it, so neither its
-    # size nor a clearing of it is read through the link, and the file
+    cp -RP "$file" "$job/{BACK}/$n"; crossed=$?
+    # A link put as it crossed, at the handover or at the copy's own
+    # name, took the copy through it, so neither its size nor a clearing
+    # of it is read through the link, which at a pipe would hold the far
+    # line and at a file would list it at that file's size, and the file
     # is left unlisted with the rest.
-    ! linked || {{ halted; exit 1; }}
-    [ $crossed -eq 0 ] && copied=$(wc -c < "$job/{BACK}/$n") || {{ missing; continue; }}
+    ! linked && [ ! -L "$job/{BACK}/$n" ] || {{ halted; exit 1; }}
+    [ $crossed -eq 0 ] && [ -f "$job/{BACK}/$n" ] && copied=$(wc -c < "$job/{BACK}/$n") ||
+      {{ missing; continue; }}
     # Only what crossed counts toward the totals, at the size it crossed.
     past $copied && {{ kept $copied; continue; }}
     files=$((files + 1)) bytes=$(($bytes + $copied))
@@ -688,7 +744,56 @@ else
 fi
 ) || wrote=$?
 {ended}"#,
+        each_file = each_file(),
         ended = ended(),
+    )
+}
+
+/// What the far line says where the copies' folder isn't the one it
+/// pinned as it brought back, so it stops rather than clear elsewhere.
+const STRAYING: &str = "printf \"elsewhere: its folder for copies isn't where it was as it \
+brought back, so nothing more is brought back\\n\" >&2";
+
+/// What `bringing` does with each file it lists that can't cross as it
+/// is: one missing, one kept past what a share holds, and the test of
+/// which.
+fn each_file() -> String {
+    format!(
+        r#"  # One that can't be read or copied keeps its number, listed with no
+  # size, so the near side lands the rest and says it's missing. Its
+  # copy is cleared whole, since what cp met there may be a folder.
+  missing() {{
+    uncopied cleared
+    printf "elsewhere: %s didn't come back\n" "$file" >&2
+    printf '%s\t%s\n' - "$file" || exit 1
+    n=$((n + 1))
+  }}
+  # Takes away what stands at the copy's name by `$@`, from inside the
+  # copies' folder only once the cd landed in the very one `copies_at`
+  # pinned, by its path and by the folder itself, so a link put at the
+  # handover or above it since can't lead the clearing to what it points
+  # at. Where it didn't land there, nothing is cleared and the far line
+  # stops, as it does for a link it sees.
+  uncopied() {{
+    (
+      cd -P "$job/{BACK}" 2>/dev/null && landed=$(pwd -P && echo .) &&
+        [ "${{landed%?.}}" = "$copies_at" ] && [ . -ef "$copies_at" ] || exit 1
+      "$@" "./$n"
+      exit 0
+    ) || {{ strayed; exit 1; }}
+  }}
+  # One past what a share holds, alone or with what crossed before it,
+  # is listed marked with its size and never crosses, so the near side
+  # lands the rest and says why without waiting for it.
+  past() {{
+    [ $1 -gt {LARGEST_FILE} ] || [ $((files + 1)) -gt $most_files ] ||
+      [ $(($bytes + $1)) -gt $most_bytes ]
+  }}
+  kept() {{
+    uncopied rm -f
+    printf '>%s\t%s\n' $(($1)) "$file" || exit 1
+    n=$((n + 1))
+  }}"#
     )
 }
 
@@ -712,6 +817,13 @@ back, so nothing more is brought back\\n\" >&2";
 /// isn't cut through it and the near side waits it out.
 const RELINKED: &str = "printf \"elsewhere: a link was put back at its handover once cleared, so \
 its list isn't cut and nothing is brought back\\n\" >&2";
+
+/// What the far line says where a link stands at the handover, or at the
+/// list's name, as it would cut the list, though `unlinked` cleared none
+/// there, so it was put there since rather than put back, and the list
+/// isn't cut through it and the near side waits it out.
+const LINKED: &str = "printf \"elsewhere: a link stands at its handover, so its list isn't cut \
+and nothing is brought back\\n\" >&2";
 
 /// What the far line says where a list that couldn't be written whole
 /// couldn't be cut either, so the near side waits it out.
@@ -743,20 +855,24 @@ fi
 # hide it, and never through a link that couldn't be cleared at its name
 # or at the handover. Where one cleared there took the job's folder with
 # it, the folder is made again, so the near side still reads the cut:
-# only the levels `unlinked` clears, each where no folder stands, one
-# another far line of the quest made meanwhile kept as its own, and the
-# cut written only where none of them, nor the list's name, is a link as
-# it looks, which it says in words of its own. Each mkdir, and the
-# write, goes by name, so that narrows a link put back meanwhile to the
-# span from that look to them rather than closing it. A quest's scratch
-# that went is never made again.
+# only the levels `unlinked` clears, each where no folder stands and
+# only while no link stands at the quest's scratch, one another far line
+# of the quest made meanwhile kept as its own, and the cut written only
+# where none of them, nor the scratch, nor the list's name, is a link as
+# it looks, which it says in words of its own: put back where `unlinked`
+# cleared one, as `relinked` notes, and otherwise only standing there.
+# Each mkdir, and the write, goes by name, so that narrows a link put
+# there meanwhile to the span from that look to them rather than closing
+# it. A quest's scratch that went is never made again.
 if [ $wrote -ne 0 ] && [ -n "$handed" ]; then
   for at in "${{job%/*/*}}" "${{job%/*}}" "$job"; do
-    {{ [ -d "$at" ] || mkdir "$at" 2>/dev/null || [ -d "$at" ]; }} && [ ! -L "$at" ] || break
+    [ ! -L "${{job%/*/*/*}}" ] &&
+      {{ [ -d "$at" ] || mkdir "$at" 2>/dev/null || [ -d "$at" ]; }} && [ ! -L "$at" ] || break
   done
-  if [ -L "${{job%/*/*}}" ] || [ -L "${{job%/*}}" ] || [ -L "$job" ] ||
-    [ -L "$job/{BROUGHT}" ]; then
-    {RELINKED}
+  if [ -L "${{job%/*/*/*}}" ] || [ -L "${{job%/*/*}}" ] || [ -L "${{job%/*}}" ] ||
+    [ -L "$job" ] || [ -L "$job/{BROUGHT}" ]; then
+    if [ -n "$relinked" ]; then {RELINKED}
+    else {LINKED}; fi
   else
     {{ printf '\n%s\n' {CUT} >> "$job/{BROUGHT}"; }} 2>/dev/null || {UNCUT}
   fi
@@ -771,14 +887,16 @@ fi
 /// refused, and then its run's file, once they went. The tree goes only
 /// where no link stood at the job's handover or above it as `unlinked`
 /// looked, and the copy and its run's file only where none stood at the
-/// copies' folder as `copies` looked, which narrows a link put at either
-/// after to the span from that look to the clearing's `rm`, past its walk
-/// of what it clears, rather than closing it. Each kept
-/// is said, and each goes whether or not the other could.
+/// copies' folder or the quest's scratch as `copies` looked, which
+/// narrows a link put at either after to the span from that look to the
+/// clearing's `rm`, past its walk of what it clears, rather than closing
+/// it. Each kept is said, and each goes whether or not the other could.
 pub(super) fn freed() -> String {
     format!(
         r#"handed=
-if unlinked; then handed=1; else
+if unlinked; then handed=1; elif [ -n "$scratched" ]; then
+  printf 'elsewhere: %s, so its tree stays\n' "$scratch_link" >&2
+else
   printf "elsewhere: a link at the job's handover couldn't be cleared, so its tree stays\n" >&2
 fi
 cd / && {{
