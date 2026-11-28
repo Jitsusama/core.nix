@@ -64,6 +64,11 @@ const UNUSED: Duration = Duration::from_mins(2);
 /// kilobytes an hour.
 const KEPT_ENDED: usize = 4;
 
+/// The most takes a load of Parakeet that failed is waited out for before
+/// it's loaded again: a take is at most 14 s of one side, so a device
+/// that comes back is heard again within a few minutes of the call.
+const LONGEST_LOAD_WAIT: usize = 16;
+
 /// What a side of a call gives to be heard.
 pub enum Job {
     /// A take, starting `start` samples into the call.
@@ -248,6 +253,7 @@ pub fn hear(
     me: &str,
 ) {
     let mut speech: Option<Parakeet> = None;
+    let mut loads = Loads::default();
     let mut speakers = Speakers::default();
     let mut calls: HashMap<String, Writing> = HashMap::new();
     let mut ended: Vec<(String, Writing)> = Vec::new();
@@ -257,6 +263,8 @@ pub fn hear(
     compile_ahead(settings);
     loop {
         if calls.is_empty() && !unsummed.is_empty() {
+            // The next call tries a load at once, whatever this one's did.
+            loads = Loads::default();
             speakers = Speakers::default();
             if speech.take().is_some() {
                 eprintln!("call-transcripts: Parakeet let go");
@@ -279,7 +287,7 @@ pub fn hear(
                     .entry(key.clone())
                     .or_insert_with(|| taken_up(&mut ended, book, &key, me));
                 let take = start..start + samples.len();
-                let parakeet = match loaded(settings, &mut speech) {
+                let parakeet = match loads.model(&mut speech, || load_speech(settings)) {
                     Ok(parakeet) => parakeet,
                     Err(why) => {
                         let heard = !writing.lines.is_empty();
@@ -290,10 +298,15 @@ pub fn hear(
                 };
                 let heard = transcribe_take(parakeet, start, &samples);
                 let ((text, words), failed) = heard_or_left_out(heard);
-                if let Some(why) = failed {
-                    let notice = || notices::not_all_heard(&title_of(book, &key), &why);
+                if let Some(why) = &failed {
+                    let notice = || notices::not_all_heard(&title_of(book, &key), why);
                     shown(not_heard(book, &key, writing, me, take, &mut told, notice));
                 }
+                // What's told is as ever: the call's first take not heard,
+                // whichever way, is told once, so a model loaded afresh that
+                // fails again is counted as not heard and told only if the
+                // call wasn't told already.
+                loads.after(&mut speech, failed.as_deref());
                 // Embedded once Parakeet has heard it, so a call's first
                 // line never waits on the speaker model's loading.
                 if side == Side::Theirs {
@@ -395,6 +408,88 @@ fn heard_or_left_out(
     }
 }
 
+/// How the speech model (Parakeet, or a case's stand-in) is loaded and
+/// let go over a call. A lost device, as the NPU's, fails every take
+/// until its model is let go, so one that heard and then fails is let go
+/// to be loaded afresh at the next take. A load that fails, by an error
+/// or by failing the first take it's given, is waited out for a number
+/// of takes before the next, so a device still lost isn't given every
+/// take, nor loaded again on the hear thread for every take while takes
+/// back up behind it. The wait is counted in takes rather than time,
+/// since takes are what a failed load costs and what waiting loses, and
+/// a take waited out costs nothing, so those backed up drain. It doubles
+/// with each load in a row that fails, to at most `LONGEST_LOAD_WAIT`,
+/// and starts again from one once a take is heard.
+#[derive(Default)]
+struct Loads {
+    /// Whether the model kept has heard a take since it was loaded.
+    heard: bool,
+    /// How many loads in a row have failed.
+    failed: u32,
+    /// How many more takes the last load that failed is waited out for.
+    waiting: usize,
+    /// Why it failed, as a call's notice says it.
+    why: String,
+}
+
+impl Loads {
+    /// The model for a take: the one kept, else one `load` gives, unless
+    /// a load that failed is still being waited out; else why there's
+    /// none, as a call's notice says it. A model loaded has heard nothing
+    /// yet.
+    fn model<'a, T>(
+        &mut self,
+        speech: &'a mut Option<T>,
+        load: impl FnOnce() -> Result<T, String>,
+    ) -> Result<&'a mut T, String> {
+        let model = if let Some(model) = speech.take() {
+            model
+        } else {
+            self.heard = false;
+            if self.waiting > 0 {
+                self.waiting -= 1;
+                eprintln!(
+                    "call-transcripts: a take wasn't heard, Parakeet's failed load waited out \
+                     for {} more",
+                    self.waiting
+                );
+                return Err(self.why.clone());
+            }
+            load().map_err(|why| self.failed_to_load(why))?
+        };
+        Ok(speech.insert(model))
+    }
+
+    /// Once a take was heard through the model or `failed`, saying why:
+    /// one that heard and then fails is let go to be loaded afresh, and
+    /// one that fails the first take it's given is let go and waited out,
+    /// as a load that fails is.
+    fn after<T>(&mut self, speech: &mut Option<T>, failed: Option<&str>) {
+        let Some(why) = failed else {
+            self.heard = true;
+            self.failed = 0;
+            return;
+        };
+        *speech = None;
+        if self.heard {
+            eprintln!("call-transcripts: Parakeet let go, to be loaded afresh");
+        } else {
+            eprintln!("call-transcripts: Parakeet let go, failing the first take it was given");
+            self.failed_to_load(format!("The speech model failed once loaded: {why}"));
+        }
+    }
+
+    /// A load that failed, saying `why`, waited out for longer than the
+    /// one before it, up to `LONGEST_LOAD_WAIT` takes; `why` is given
+    /// back.
+    fn failed_to_load(&mut self, why: String) -> String {
+        self.waiting = 2_usize.saturating_pow(self.failed).min(LONGEST_LOAD_WAIT);
+        self.failed = self.failed.saturating_add(1);
+        self.why.clone_from(&why);
+        why
+    }
+}
+
 /// A take of `key`'s call that wasn't heard, spanning the samples of the
 /// call in `take`, its model not loading or failing on it: counted in
 /// what the call's file says wasn't heard, the file written at once so a
@@ -477,20 +572,12 @@ fn compile_ahead(settings: &Settings) {
     }
 }
 
-/// Parakeet, loaded first if it isn't, or why it won't load, as a
-/// call's notice says it.
-fn loaded<'a>(
-    settings: &Settings,
-    speech: &'a mut Option<Parakeet>,
-) -> Result<&'a mut Parakeet, String> {
-    let parakeet = match speech.take() {
-        Some(parakeet) => parakeet,
-        None => settings.load().map_err(|why| {
-            eprintln!("call-transcripts: Parakeet didn't load: {why}");
-            format!("The speech model didn't load: {why}")
-        })?,
-    };
-    Ok(speech.insert(parakeet))
+/// Parakeet, loaded, or why it won't load, as a call's notice says it.
+fn load_speech(settings: &Settings) -> Result<Parakeet, String> {
+    settings.load().map_err(|why| {
+        eprintln!("call-transcripts: Parakeet didn't load: {why}");
+        format!("The speech model didn't load: {why}")
+    })
 }
 
 /// The next job, or none once no more can come. With no call being
