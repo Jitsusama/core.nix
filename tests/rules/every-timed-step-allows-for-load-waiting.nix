@@ -10,7 +10,7 @@
   "modules/last-seconds/tests/each_sleep_is_heard.rs" = 1;
   "modules/local-sites/tests/serve.rs" = 1;
   "modules/machine/tests/daemon.rs" = 1;
-  "modules/model-relay/tests/relay.rs" = 8;
+  "modules/model-relay/tests/relay.rs" = 9;
   "modules/night-shift/tests/away/mod.rs" = 3;
   "modules/night-shift/tests/run.rs" = 2;
   "modules/night-shift/tests/turn.rs" = 3;
@@ -31,7 +31,7 @@
   "modules/pineapple/tests/reader/github/late.rs" = 11;
   "modules/pineapple/tests/reader/github/partial.rs" = 1;
   "modules/pineapple/tests/reader/github.rs" = 6;
-  "modules/pineapple/tests/reader/github/watch.rs" = 3;
+  "modules/pineapple/tests/reader/github/watch.rs" = 4;
   "modules/pineapple/tests/reader/guard.rs" = 2;
   "modules/pineapple/tests/reader/keyring.rs" = 2;
   "modules/pineapple/tests/reader/late.rs" = 1;

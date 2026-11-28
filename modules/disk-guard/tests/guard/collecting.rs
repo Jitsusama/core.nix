@@ -845,15 +845,16 @@ fn heard_later(guard: &mut Guard, seconds: f64, senses: &Senses) {
         wall: later(seconds),
         ..tick()
     };
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     loop {
         guard.step(&at, senses).unwrap();
         if !guard.lists_garbage() {
             return;
         }
         assert!(
-            started.elapsed() < AT_IDLE,
-            "the listing let go was still unheard {seconds} s on"
+            started.within(AT_IDLE),
+            "the listing let go was still unheard {seconds} s on, {}",
+            started.said(AT_IDLE)
         );
         std::thread::sleep(Duration::from_millis(20));
     }
