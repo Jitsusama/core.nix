@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING, TypeGuard
 
 import launcher_on_niri
 import pytest
-from launcher_on_niri import placed
+from launcher_on_niri import layout_now, placed
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -65,7 +65,9 @@ RESTS = 2.0
 # shell to hear them on a loaded builder.
 SPARE = 0.5
 # How far, in ms, the shell's date of a scroll may fall before the keys that set it off were
-# sent, both read from the one wall clock: niri's whole milliseconds of how long ago it began.
+# sent, both read from the one wall clock. niri says how long ago it began to a fraction of a
+# millisecond, but the shell's clock, which it takes that from, reads in whole ones, up to one
+# short; the other is room for the clocks' reads on either side.
 CLOCKED = 2
 # The shortest of a walk's beats, its crouch, in ms: a frame of the nested niri's longer than
 # it may hide it.
@@ -157,9 +159,7 @@ def awake(request: pytest.FixtureRequest) -> Iterator[None]:
     with the launcher up would leave the cat held for the next, so each
     closes it, to fail alone. The cat is held from the card's first frame,
     while it's still opening, when the launcher doesn't yet say it's open,
-    so the opening is waited out first. One that never ends is unopened by
-    a toggle, and then closed if it had already opened, as the launcher's
-    own shut does; the wait's failure is still said. A case that asks for no
+    which launcher_left_closed waits out first. A case that asks for no
     shell judges logic alone, so it neither starts one nor waits on one.
     """
     if "shell" not in request.fixturenames:
@@ -168,16 +168,7 @@ def awake(request: pytest.FixtureRequest) -> Iterator[None]:
     shell: Shell = request.getfixturevalue("shell")
     wake(shell)
     yield
-    try:
-        shell.launcher_until(lambda shown: not shown["opening"])
-    finally:
-        try:
-            if shell.showing()["opening"]:
-                print("the launcher was left opening, so it's unopened for the next test")
-                shell.as_account(shell.ipc("toggle"))
-                shell.launcher_until(lambda shown: not shown["opening"], timedelta(seconds=10))
-        finally:
-            shell.launcher_left_closed()
+    shell.launcher_left_closed()
 
 
 def wake(shell: Shell) -> None:
@@ -686,8 +677,17 @@ def test_keys_back_on_its_column_ride_it_back_with_its_window(shell: Shell) -> N
     said, _ = shell.said_since(back)
     places = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
     # It rides back or sits there at once, never walks: its column is neither grown nor was it
-    # held short of its seat (MarginCatCarried.js's backOn).
-    walked = [at for at in places if at is not None and at.get("walk")]
+    # held short of its seat (MarginCatCarried.js's backOn). Only a walk to its seat on its own
+    # window counts. On a loaded builder the keys' rest on the other column can still set one
+    # off there, whose reports name the window it sat on until it arrives, departing it.
+    walked = [
+        at
+        for at in places
+        if at is not None
+        and at.get("walk")
+        and at.get("window") == third["id"]
+        and not at.get("departing")
+    ]
     assert not walked, f"the cat walked back to its seat rather than riding: {walked[:1]}"
     back_on = [
         at
@@ -1857,12 +1857,6 @@ def test_a_click_beside_the_cat_reaches_the_window(shell: Shell) -> None:
         # Closed even on a failure, so the cases after start with no float over the columns.
         for window in (floated, beside):
             shell.close(window)
-
-
-def layout_now(shell: Shell, window: Json) -> Json:
-    """Give where niri lays this window out now, its target as it slides there."""
-    layout: Json = next(one for one in shell.windows() if one["id"] == window["id"])["layout"]
-    return layout
 
 
 def laid_out(shell: Shell, window: Json) -> Json:

@@ -146,6 +146,13 @@ in
         RestartMaxDelaySec = "1min";
         StateDirectory = "wifid";
         StateDirectoryMode = "0700";
+        # Each point that warned a card it drops it, which a restart must
+        # remember and a boot needn't, as no warning lasts past an hour.
+        # Beside the sockets in /run/wifid, and kept as wifid stops, so a
+        # switch's stop and start remember it as a restart does.
+        RuntimeDirectory = "wifid/kept";
+        RuntimeDirectoryMode = "0700";
+        RuntimeDirectoryPreserve = "yes";
         UMask = "0077";
         # networkd reads what wifid writes here, so it must exist before the
         # filesystem is made read-only around wifid.
