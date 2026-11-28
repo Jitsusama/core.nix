@@ -133,7 +133,7 @@
   "modules/hibernate/unlock/src/oneshot.rs" = 1;
   "modules/hibernate/unlock/src/restored.rs" = 1;
   "modules/lag-watch/src/kernel.rs" = 1;
-  "modules/lag-watch/src/main.rs" = 2;
+  "modules/lag-watch/src/main.rs" = 1;
   "modules/last-seconds/src/bin/last-seconds-keep.rs" = 1;
   "modules/last-seconds/src/main.rs" = 1;
   "modules/last-seconds/src/sample.rs" = 1;
