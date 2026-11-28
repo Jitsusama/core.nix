@@ -223,7 +223,10 @@ its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
 when the range starts on main, or its diff is the head's whole change
 against main, as from a stacked parent since squashed into main, so one
-over the newest commit alone doesn't; a squash or a reworded subject asks
+over the newest commit alone doesn't. A stack round's witness counts too
+when its diff from the witness below it in that round is the head's
+change against main, as for an upper change rebased once the lower
+landed; a squash or a reworded subject asks
 for a round again. A rebase
 needs no run of its own when that run passed at an earlier commit of the
 same change, by git's patch id of a diff without context lines, so an
