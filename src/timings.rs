@@ -31,7 +31,6 @@ pub const FOLDER: &str = "timings";
 pub type Clock = Box<dyn FnMut() -> Instant>;
 
 /// The clock that reads the time as it passes.
-#[must_use]
 pub fn clock() -> Clock {
     Box::new(Instant::now)
 }
