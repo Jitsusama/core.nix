@@ -636,10 +636,10 @@
     it and waiting on its start, which under load outlasts home-manager's wait and sends the whole
     switch back, and each is a oneshot setting a start timeout of its own systemd reads that ends a
     hang now that no switch does, a key it can't read refused as such; each timer's run is found
-    by the reading the base module finds it with, the tick, day, review and hour must each be
-    among the runs found, a failure names each run and what it lacks, stand-in units each wrong
-    one way must each be refused in their own words, and ones right in each way allowed must each
-    pass
+    by the reading the base module finds it with, the tick, day, review and hour, and the path
+    and site samples the example laptop names, must each be among the runs found, a failure
+    names each run and what it lacks, stand-in units each wrong one way must each be refused in
+    their own words, and ones right in each way allowed must each pass
   '';
   cadence-passes-clippy = ''
     clippy finds nothing in cadence or its tests
@@ -651,6 +651,12 @@
     is still the one spend-watch writes, and is a line of cadence's own rather than of
     a test's fixture; each struct written derives Serialize and none is written by
     hand; and copies renamed as each guard means are refused by that guard
+  '';
+  cadence-site-reads-each-order = ''
+    the site's sampler times a watch live then records, or records then live, to its records;
+    waits through a broken watch that comes live again; leaves records then broken, a refusal
+    and a failed connection unanswered, each saying why in the feed's or websocat's words; and
+    refuses a wss, portless, user-named or bracketed feed, writing it as a failed sample
   '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
@@ -2729,7 +2735,9 @@
     and out about its middle, panned a step across and down and fitted whole again, -
     climbing from a cell to its network, the
     tree stepping, closing, opening, going in and out of a branch and opening a row, and the
-    theme switch wrapping),
+    theme switch wrapping), a realm of ten thousand cells drawn within 6 s and Return, j then
+    Return and Now each answered and painted within half a second, no task holding the page
+    past 400 ms,
     the web-design skill's page checks and the map's own (each opened thing in view, its drawer
     saying what it is, no more names than it's engaged with) passing at a phone's width and a
     desk's in both looks, a first visit within its budget of files, bytes and elements, both
@@ -3796,11 +3804,12 @@
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its
     conversations' unit names, saying the realm, the percent, the node and what to do, as node 22
     and the tree's own node refuse an option they don't know, one whose node fails another way,
-    never ends, ignores being told to end, is killed before its limit or can't be run, a package's
-    folder among them, fails saying which and what to do, node 22, which pi is built with, takes
-    it and the rendered unit files name that proof, and a machine cross-built for another platform
-    has the proof stand unproven and warns of it unless its realm accepts that, where one built on
-    its own platform doesn't
+    exits 124 itself, never ends, ignores being told to end, is killed before its limit or can't be
+    run, a package's folder among them, fails saying which and what to do, node 22, which pi is
+    built with, takes it and the rendered unit files name that proof, and a machine cross-built
+    for another platform has the proof stand unproven and warns of it unless its realm vouches for
+    that very node, where one built on its own platform doesn't, and a realm still giving the bare
+    yes the vouched node replaced is refused, saying what to set instead
   '';
   pi-conversations-take-heap-growth = ''
     node 22, which pi is built with, and the tree's own node, each started with the word a realm's
@@ -5394,6 +5403,11 @@
     would free, one a turn, leaving out names folded under a tilde; and a busy count or weighing
     stays owed for the next closing to take up rather than being dropped
   '';
+  the-foot-weighs-each-action-once = ''
+    the launcher's foot keeps room after Return for the widest action the words file names, a
+    state's included, measuring each distinct action once, keeping the earlier of two as wide,
+    never less than connect, and leaving out an action that isn't a string
+  '';
   an-act-shows-before-its-daemon-answers = ''
     a row an act asked a daemon to change is drawn as it will be, keeping what the launcher made
     of it, until its source's row reads the same; one to go is left out until it's gone; a hold
@@ -6622,7 +6636,7 @@
     window put back before it didn't take, unless a session took that connector, when the
     session's twin goes with it; gives windows no connector from sessions handed over outside a
     walk; keeps, for a walk joined after Joel's focus moved, the screen in use as it began; gives
-    twin sessions of one boot a connector each, as the places their boot kept say; puts a session
+    twin sessions a connector each, as the places each one's own boot kept say; puts a session
     kept on a screen that's gone on the screen in use as its walk began, the other twin; notes a
     window away from a screen named constructor or __proto__ as any other, without a throw; and
     ends each walk before the next case begins, starting nothing for a session in a gone folder
