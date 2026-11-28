@@ -26,6 +26,7 @@ import "../When.js" as When
 import "Ago.js" as Ago
 import "ForYou.js" as ForYou
 import "ForYouCells.js" as Cells
+import "ForYouDrawers.js" as ForYouDrawers
 import "ForYouFilter.js" as Filter
 import "Lately.js" as Lately
 import "LookForm.js" as LookForm
@@ -993,6 +994,8 @@ Provider {
         key: "on:waiting:later",
         verb: "more",
         stays: true,
+        thing: true,
+        drawer: () => provider.laterDrawer(),
         name: Words.name("on:waiting:later"),
         glyph: Words.glyph("on:waiting:later"),
         hue: "muted",
@@ -1005,6 +1008,25 @@ Provider {
         targets: () => WaitingOnYou.later.map(each => provider.item(each)),
         run: () => provider.launcher?.enter(provider.laterRow)
     })))
+    // Later's drawer, a place's (ForYouDrawers.js's laterDrawer): what
+    // each it holds waits for, as its own row in Later says it at its
+    // side, and how long it has waited, by its whole name; where none
+    // says either, their names, as any place's.
+    function laterDrawer() {
+        const now = Date.now();
+        const name = Words.name("on:waiting:later");
+        const eyebrow = (Words.field.drawer ?? {}).place ?? "";
+        const items = WaitingOnYou.later;
+        return ForYouDrawers.laterDrawer(name, items.map(each => {
+            const span = NeedsYou.waited(each.raisedAt, now);
+            return {
+                name: each.title,
+                waits: [ownerSaid(each), sideOf(each)].filter(part => part !== "")
+                    .join(" \u00b7 "),
+                waited: span === "" ? "" : waitingSaid("waitedFor", { span: span })
+            };
+        }), eyebrow) ?? PlaceRow.drawer(name, items.map(each => each.title), eyebrow);
+    }
     // What moved for each workstream since Joel last looked, one row
     // stepping into a row for each quest, as the quests daemon serves them
     // (Quests.qml's moved), so he needn't ask for updates (Joel,
@@ -1428,8 +1450,8 @@ Provider {
     // an answer since replaced changes nothing (`sent`).
     function answerLook(one, choice) {
         if (Looks.awaiting(one, lookAnswers)) {
-            console.warn(`Now: not sending ${JSON.stringify(choice.label)} to look`
-                + ` ${JSON.stringify(one.id)}, whose answer may still reach its session`);
+            console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
+                + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
             return;
         }
         answersSent += 1;
@@ -1437,9 +1459,9 @@ Provider {
         const at = Date.now();
         const told = Looks.answer(one, choice, lookCell(one), at);
         if (told === null) {
-            console.warn(`Now: nobody to tell the answer to look ${JSON.stringify(one.id)}:`
-                + ` address ${JSON.stringify(one.address ?? null)},`
-                + ` quest ${JSON.stringify(one.quest ?? null)}`);
+            console.warn(`Now: nobody to tell the answer to look ${Presented.quoted(one.id)}:`
+                + ` address ${Presented.quoted(one.address ?? null)},`
+                + ` quest ${Presented.quoted(one.quest ?? null)}`);
             lookAnswers = Object.assign({}, lookAnswers, { [one.id]: { label: choice.label,
                 at: at, sent: sent, failed: "nobody" } });
             return;
@@ -1459,12 +1481,19 @@ Provider {
             const words = {
                 unsent: "never sent, with no node connected",
                 dropped: "sent, but the node went before saying it took it",
-                untaken: answer?.error?.message
-                    ? `not given by the node, which said ${JSON.stringify(answer.error.message)}`
+                // The node's refusal by its codes, its words said only by how
+                // many letters while reports are off, which the journal
+                // doesn't keep (#5949); one with words and no code is still
+                // a refusal that said why.
+                untaken: answer?.error
+                    ? `not given by the node, which refused it as ${ActsSaid.errorShown(
+                        answer.error, Options.reports)}`
                     : "not given by the node, which said nothing of why"
             };
-            console.warn(`Now: the answer to look ${JSON.stringify(one.id)} for`
-                + ` ${JSON.stringify(told.address)} was ${words[failed]}`);
+            // Its id and address quoted with the line ends JSON leaves raw
+            // escaped too, since a reader may split on any of them.
+            console.warn(`Now: the answer to look ${Presented.quoted(one.id)} for`
+                + ` ${Presented.quoted(told.address)} was ${words[failed]}`);
             left[one.id] = { label: choice.label, at: Date.now(), sent: sent, failed: failed };
             provider.lookAnswers = left;
         });
@@ -1512,7 +1541,19 @@ Provider {
             : [];
         const choices = followed.length > 0 ? []
             : [fact("choices", offered.map(choice => choice.label).join(" \u00b7 "))];
+        // A choice held back is named as left out, with why, rather than
+        // gone without a word (docs/design.md, a figure shown or named as
+        // left out), each cause counted apart so each says only what's true
+        // of its own (#6562, 229 and 235): most are held for a character the
+        // launcher can't vouch for, not for their words.
+        const held = waits ? one.offers.filter(choice => !offered.includes(choice)) : [];
+        const heldSaid = [["worded", "heldBack"], ["character", "heldUnvouched"],
+            ["length", "heldLong"]].map(([cause, id]) => {
+            const count = held.filter(choice => LookForm.heldFor(choice.label) === cause).length;
+            return count > 0 ? waitingSaid(id, { count: count }) : "";
+        }).filter(part => part !== "").join(" \u00b7 ");
         const facts = followed.concat(choices, [
+            fact("heldBack", heldSaid),
             fact("ifNothing", waits ? Looks.ifNothingOf(one) || lookLapses(one, say) : ""),
             fact("since", one.since === null ? "" : say.clock(one.since)),
             fact("resolved", waits ? "" : ForYou.historySide(one, say)),
@@ -1675,7 +1716,8 @@ Provider {
             return ForYou.historySide(one, say);
         const reason = ForYou.reason(lookThing(one), now, say);
         if (LookForm.secondForm(one))
-            return [LookForm.asksBack(one) ? waitingSaid("asksYou", {}) : "", reason]
+            return [LookForm.asksBack(one, lookOffers(one)) ? waitingSaid("asksYou", {}) : "",
+                reason]
                 .filter(part => part !== "").join(" \u00b7 ");
         return Looks.askOf(one) || reason;
     }
@@ -1975,10 +2017,36 @@ Provider {
         note: (Words.of("on:waiting:history").said ?? {}).note ?? "",
         empty: Words.of("on:waiting:history").empty,
         nested: true,
+        thing: true,
+        drawer: () => provider.historyDrawer(),
         verbs: () => provider.historyRows(),
         targets: () => provider.historyRows(),
         run: () => provider.launcher?.enter(provider.historyRow)
     }))
+    // History's drawer, a place's (ForYouDrawers.js's historyDrawer): how
+    // many it keeps from each source, as resolvedCount counts them, For
+    // You's own first, its to-dos and looks, then the mail, Slack and the
+    // desktop's notices, then what other sources gave it, each named as
+    // :filter's head names it.
+    function historyDrawer() {
+        const came = from => cameDone.filter(one => one.source === from).length;
+        const gave = {};
+        for (const one of given.done) {
+            const from = String(one.row.forYou?.source ?? "");
+            gave[from] = (gave[from] ?? 0) + 1;
+        }
+        const kept = [
+            { name: Words.name("for-you:kind:do"), count: doneItems.length },
+            { name: Words.name("on:waiting:history:looks"), count: looks.history.length },
+            { name: Words.name("for-you:source:mail"), count: came("mail") },
+            { name: Words.name("for-you:source:slack"),
+                count: came("slack") + pastKept("slack") },
+            { name: Words.name("for-you:source:desktop"), count: pastKept("desktop") }
+        ].concat(Object.keys(gave).map(from => ({ name: Filter.sourceName(from, filterSaid),
+            count: gave[from] })));
+        return ForYouDrawers.historyDrawer(Words.name("on:waiting:history"), kept,
+            (Words.field.drawer ?? {}).place ?? "");
+    }
 
     // How many History keeps, said as what it counts, "1 kept", never a
     // bare number, and "none" while it keeps nothing, as every place says

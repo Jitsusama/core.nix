@@ -42,6 +42,11 @@ pub struct Sets {
     /// jobs and ahead of the rest of it: it goes at an app's pace, not
     /// bulk's.
     pub awaited5: Vec<String>,
+    /// The relay that carries agents' model calls, inside background but
+    /// ahead of the rest of it: a model call is a turn some agent waits
+    /// on, and as bulk inside a held VPN it waited behind uploads until
+    /// the origin gave up on it.
+    pub models5: Vec<String>,
     /// The windows in an account's apps whose pi sessions run turns nobody
     /// typed, which `untyped` finds.
     pub bulk5: Vec<String>,
@@ -84,6 +89,8 @@ const ACCOUNT_BULK: [&str; 5] = [
 ];
 const CALLS: [&str; 1] = ["app.slice/tuple.service"];
 const AWAITED: [&str; 1] = ["jobs.slice/jobs-awaited.slice"];
+/// The model relay's unit, as modules/model-relay/home.nix names it.
+const MODELS: [&str; 1] = ["background.slice/model-relay-agents.service"];
 
 /// Reads the classes' cgroups from a cgroup tree mounted at `root`. Only
 /// cgroups that exist are named, since nft refuses a path it can't find.
@@ -119,7 +126,11 @@ pub fn read(root: &Path) -> Sets {
         if exists(&apps) {
             sets.app4.push(apps);
         }
-        for (cgroups, set) in [(&CALLS, &mut sets.video5), (&AWAITED, &mut sets.awaited5)] {
+        for (cgroups, set) in [
+            (&CALLS, &mut sets.video5),
+            (&AWAITED, &mut sets.awaited5),
+            (&MODELS, &mut sets.models5),
+        ] {
             for cgroup in cgroups {
                 let path = format!("{manager}/{cgroup}");
                 if exists(&path) {
@@ -286,10 +297,12 @@ pub fn managers(root: &Path) -> Vec<String> {
 
 /// The links the shaper holds, and the addresses they reach without the
 /// router, which it leaves unshaped, and the marks its VPNs' own packets
-/// carry on them, which it counts.
+/// carry on them, which it counts. Of the links, the VPNs' are named again
+/// alone, so what the model relay sends inside them is counted apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Local {
     pub links: Vec<String>,
+    pub vpn_links: Vec<String>,
     pub v4: Vec<String>,
     pub v6: Vec<String>,
     pub marks: Vec<String>,
@@ -324,10 +337,12 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
         fill(&format!("first{}", n + first::DEPTH), set, true);
     }
     fill("awaited5", &sets.awaited5, true);
+    fill("models5", &sets.models5, true);
     fill("bulk5", &sets.bulk5, true);
     fill("typed5", &sets.typed5, true);
     fill("calling", &sets.calling, false);
     fill("vpns", &local.marks, false);
+    fill("vpnlinks", &local.vpn_links, true);
     fill("local4", &local.v4, false);
     fill("local6", &local.v6, false);
     fill("uplinks", &local.links, true);
@@ -446,6 +461,36 @@ mod tests {
             [format!("{ACCOUNT}/jobs.slice/jobs-awaited.slice")]
         );
         assert_eq!(sets.bulk4, [format!("{ACCOUNT}/jobs.slice")]);
+    }
+
+    #[test]
+    fn the_model_relay_is_named_apart_from_the_rest_of_background() {
+        let root = tree(&[
+            &format!("{ACCOUNT}/background.slice/model-relay-agents.service"),
+            &format!("{ACCOUNT}/background.slice/other.service"),
+        ]);
+        let sets = read(&root);
+        assert_eq!(
+            sets.models5,
+            [format!(
+                "{ACCOUNT}/background.slice/model-relay-agents.service"
+            )],
+            "the relay wasn't named for its own set"
+        );
+        assert_eq!(
+            sets.bulk4,
+            [format!("{ACCOUNT}/background.slice")],
+            "the rest of background wasn't left as bulk"
+        );
+    }
+
+    #[test]
+    fn an_account_with_no_relay_names_none() {
+        let root = tree(&[&format!("{ACCOUNT}/background.slice")]);
+        assert!(
+            read(&root).models5.is_empty(),
+            "a relay that isn't running was named, which nft would refuse"
+        );
     }
 
     #[test]
@@ -609,39 +654,40 @@ mod tests {
             ..Sets::default()
         };
         let local = Local {
-            links: vec!["enp1".into()],
+            links: vec!["enp1".into(), "wg0".into()],
+            vpn_links: vec!["wg0".into()],
             v4: vec!["192.168.4.0/22".into()],
             v6: vec![],
             marks: vec!["0xca6c".into(), "0x80000".into()],
         };
-        let text = transaction("shaper", &sets, &local);
-        assert!(
-            text.contains(
-                "flush set inet shaper bulk1\nadd element inet shaper bulk1 { \"build.slice\" }\n"
-            ),
-            "bulk1 is emptied, then filled with build.slice:\n{text}"
-        );
-        assert!(
-            text.contains(
-                "flush set inet shaper awaited5\nflush set inet shaper bulk5\n\
-                 flush set inet shaper typed5\nflush set inet shaper calling\n\
-                 flush set inet shaper vpns\n\
-                 add element inet shaper vpns { 0xca6c, 0x80000 }\n\
-                 flush set inet shaper local4\n"
-            ),
-            "the empty sets are flushed, then vpns filled with both marks:\n{text}"
-        );
-        assert!(
-            text.contains("add element inet shaper local4 { 192.168.4.0/22 }\n"),
-            "local4 is filled with the v4 range:\n{text}"
-        );
-        assert!(
-            text.contains("flush set inet shaper local6\nflush set inet shaper uplinks\n"),
-            "local6, having no v6 range, is only flushed:\n{text}"
-        );
-        assert!(
-            text.ends_with("add element inet shaper uplinks { \"enp1\" }\n"),
-            "the transaction ends by filling uplinks with enp1:\n{text}"
+        assert_eq!(
+            transaction("shaper", &sets, &local),
+            "flush set inet shaper bulk1\n\
+             add element inet shaper bulk1 { \"build.slice\" }\n\
+             flush set inet shaper bulk2\n\
+             flush set inet shaper bulk4\n\
+             flush set inet shaper voice2\n\
+             flush set inet shaper app4\n\
+             flush set inet shaper video5\n\
+             flush set inet shaper first5\n\
+             flush set inet shaper first6\n\
+             flush set inet shaper first7\n\
+             flush set inet shaper first8\n\
+             flush set inet shaper awaited5\n\
+             flush set inet shaper models5\n\
+             flush set inet shaper bulk5\n\
+             flush set inet shaper typed5\n\
+             flush set inet shaper calling\n\
+             flush set inet shaper vpns\n\
+             add element inet shaper vpns { 0xca6c, 0x80000 }\n\
+             flush set inet shaper vpnlinks\n\
+             add element inet shaper vpnlinks { \"wg0\" }\n\
+             flush set inet shaper local4\n\
+             add element inet shaper local4 { 192.168.4.0/22 }\n\
+             flush set inet shaper local6\n\
+             flush set inet shaper uplinks\n\
+             add element inet shaper uplinks { \"enp1\", \"wg0\" }\n",
+            "the transaction left a set unflushed, filled an empty one, or named a member wrong"
         );
     }
 
