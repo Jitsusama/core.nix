@@ -9513,6 +9513,33 @@ impl<S: Store> Shared<S> {
         asked.work.fence.map(|declared| declared.kind.into())
     }
 
+    /// `asked`, declaring at least the strictest fence this node's book
+    /// says a start here ran the session it reopens in, as
+    /// [`starts::reopens`] reads it ([`starts::Starts::fence_of`]), and
+    /// strict where that session was never seen here in any fence. What a
+    /// session shows of its fence is looked at only now and then, so one
+    /// may have run strict and ended unseen, or be seen looser than it ran,
+    /// and an agent's relay reopening it can't be let looser than it ran.
+    /// The person's own reopenings aren't judged so, as their fence is
+    /// theirs to choose.
+    fn reopened_no_looser_than_it_ran(&self, mut asked: Start) -> Start {
+        use crate::declared::Kind;
+        let Some(session) = starts::reopens(&asked.command).map(str::to_owned) else {
+            return asked;
+        };
+        let unseen = self
+            .fences
+            .strictest(&session)
+            .is_ok_and(|kind| kind == Kind::None);
+        if unseen {
+            asked.work.fence = declaring_at_least(asked.work.fence, Some(Kind::Strict));
+        }
+        let sessions = self.lock().state.sessions();
+        let booked = self.starts.fence_of(&session, &self.machine, &sessions);
+        asked.work.fence = declaring_at_least(asked.work.fence, booked);
+        asked
+    }
+
     /// `asked` declaring at least the fence its session ran in here, where
     /// it brings one carried from here back ([`declaring_carried`]): the
     /// fence its carry was judged by, as the newest carry of it kept here
@@ -9523,25 +9550,6 @@ impl<S: Store> Shared<S> {
     /// bare resume of a session ([`declaring_resumed`]) declares at least
     /// the strictest fence it was seen in here, strict where that can't
     /// be read.
-    /// `asked`, declaring strict where it reopens, as [`starts::reopens`]
-    /// reads it, a session never seen here in any fence. What a session
-    /// shows of its fence is looked at only now and then, so one may have
-    /// run strict and ended unseen, and an agent's relay reopening it
-    /// can't be let looser than it ran. The person's own reopenings aren't
-    /// judged so, as their fence is theirs to choose.
-    fn unseen_comes_back_strict(&self, mut asked: Start) -> Start {
-        use crate::declared::Kind;
-        let unseen = starts::reopens(&asked.command).is_some_and(|session| {
-            self.fences
-                .strictest(session)
-                .is_ok_and(|kind| kind == Kind::None)
-        });
-        if unseen {
-            asked.work.fence = declaring_at_least(asked.work.fence, Some(Kind::Strict));
-        }
-        asked
-    }
-
     fn brought_back_declaring(&self, mut asked: Start) -> Start {
         use crate::declared::Kind;
         asked.work.fence = declaring_resumed(&asked.command, asked.work.fence, |session| {
@@ -10078,7 +10086,7 @@ impl<S: Store> Shared<S> {
         // A session that ran here, resumed or carried back, comes back no
         // looser than it ran, as a start asked here does, so a room taking
         // a proven relay's declaration never lets it down to that.
-        let asked = self.unseen_comes_back_strict(self.brought_back_declaring(asked));
+        let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
         let persons_carry = asked.carries;
         let judged = judged_as(
             by,
@@ -32457,6 +32465,48 @@ esac
                 "{why}, strict"
             );
         }
+    }
+
+    // What a session shows of its fence comes and goes, so one seen in
+    // the agent fence may have run strict unseen: a start this node's
+    // book says reopened it strict here brings it back strict over a
+    // proven relay declaring the agent fence. Apart from the tests above,
+    // since a cell starts at most 8 an hour.
+    #[tokio::test]
+    async fn a_room_reopens_a_session_no_looser_than_its_book_started_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        let book = dir.path().join("book").join("starts.jsonl");
+        fs::create_dir_all(dir.path().join("book")).expect("its folder");
+        // Long enough ago that the reopening below isn't its second.
+        let reopened = json!({
+            "at": jiff::Timestamp::now().as_millisecond() - 2 * 3_600_000,
+            "by": {"Agent": "strict"}, "program": "pi", "reopens": "s-osprey",
+            "machine": "skiff", "held": "e0d4",
+        });
+        fs::write(&book, format!("{reopened}\n")).expect("a book");
+        link.starts = Arc::new(starts::Starts::at(book));
+        link.lock().state.set_sessions(vec![on_quest(
+            "s-osprey",
+            "HARBOR",
+            "skiff",
+            "ended",
+            "QEST-20261115-HARBOR",
+        )]);
+        let seen = ("s-osprey".to_owned(), crate::declared::Kind::Fence);
+        link.fences.raise(&BTreeMap::from([seen]));
+        let resumed = Start {
+            command: [PERSONS_PI, "--session", "s-osprey"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, resumed).await,
+            Some("FENCED=strict"),
+            "a reopening of a session the book reopened strict, strict"
+        );
     }
 
     // Each other room the ruling names starts that relay strict. Apart

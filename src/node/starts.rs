@@ -1072,6 +1072,43 @@ impl Starts {
             .and_then(|one| one.relayed_from.clone())
     }
 
+    /// The strictest fence the book says an agent's start let go ahead on
+    /// `here` ran `session` in: one that reopened, resumed or carried it,
+    /// or one whose hold a session of that id on `here` among `sessions`
+    /// names. None where the book names none, or only the person's. A
+    /// hold is the session's own claim, so it only ever raises the fence.
+    #[must_use]
+    pub fn fence_of(
+        &self,
+        session: &str,
+        here: &str,
+        sessions: &[Session],
+    ) -> Option<crate::declared::Kind> {
+        let holds: Vec<&str> = sessions
+            .iter()
+            .filter(|one| one.id == session && one.machine == here)
+            .filter_map(|one| one.held.as_deref())
+            .collect();
+        self.lock()
+            .kept
+            .iter()
+            .filter(|one| one.refused.is_none() && one.machine.as_deref() == Some(here))
+            .filter(|one| {
+                [&one.reopens, &one.resumes, &one.carried]
+                    .into_iter()
+                    .any(|named| named.as_deref() == Some(session))
+                    || one
+                        .held
+                        .as_deref()
+                        .is_some_and(|held| holds.contains(&held))
+            })
+            .filter_map(|one| match one.by {
+                By::Agent(kind) => Some(kind),
+                By::Person => None,
+            })
+            .max()
+    }
+
     /// The machine the newest start the book keeps as `held` landed on,
     /// if it keeps one: the book is kept on disk, so a node started
     /// again still knows where it started each hold, as far back as
