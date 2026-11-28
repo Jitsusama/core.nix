@@ -1575,7 +1575,10 @@ mod tests {
             let mut doubt = Doubt::Of {
                 machines: BTreeMap::from([(
                     "wren".to_owned(),
-                    places.iter().map(|place| Some((*place).to_owned())).collect(),
+                    places
+                        .iter()
+                        .map(|place| Some((*place).to_owned()))
+                        .collect(),
                 )]),
                 why: String::new(),
             };
