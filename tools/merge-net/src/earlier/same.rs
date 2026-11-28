@@ -59,7 +59,7 @@ fn read_in_repo(
             read_in(
                 commit,
                 rounds,
-                on_main_at(repo, main),
+                whole_at(repo, main, read_patch_id),
                 |witnessed| candidates_at(repo, commit, main, files, witnessed).unwrap_or_default(),
                 |read| same_patch(repo, commit, main, read, read_patch_id),
             )
@@ -105,12 +105,13 @@ fn here_or_mirrored(
 /// Whether `rounds` read `commit` in full, or an earlier commit of its
 /// change: `could_be`, given every commit the rounds read, sorted, names
 /// those that might be its change, and `same` keeps those of the ones read
-/// in full that are. A base is put to `on_main` only for the rounds of
-/// `commit` and of what `could_be` names, which keeps the gits to a few.
+/// in full that are. A range round's commit and base are put to `whole`
+/// only for the rounds of `commit` and of what `could_be` names, which
+/// keeps the gits to a few.
 fn read_in(
     commit: &str,
     rounds: &HashSet<seen::Read>,
-    mut on_main: impl FnMut(&str) -> bool,
+    mut whole: impl FnMut(&str, &str) -> bool,
     could_be: impl FnOnce(&[String]) -> Vec<String>,
     same: impl FnOnce(Vec<String>) -> Vec<String>,
 ) -> Result<(), String> {
@@ -118,7 +119,7 @@ fn read_in(
         let of_them = rounds
             .iter()
             .filter(|read| among.contains(read.commit.as_str()));
-        in_full(of_them, &mut on_main)
+        in_full(of_them, &mut whole)
     };
     if !full(&HashSet::from([commit])).is_empty() {
         return Ok(());
@@ -136,9 +137,10 @@ fn read_in(
         .collect();
     read.sort();
     if same(read).is_empty() {
-        // A range round that read the head itself, from a base that's no
-        // commit on main, is told apart from no round at all: asking the
-        // same range again reads from the same base. A rebased head, read
+        // A range round that read the head itself, from a base off main
+        // that read less than its whole change, is told apart from no
+        // round at all: asking the same range again reads from the same
+        // base. A rebased head, read
         // by no round itself, is left to `seen::unread`, since what could
         // be its change was searched above.
         let mut bases: Vec<String> = rounds
@@ -160,16 +162,56 @@ fn read_in(
 }
 
 /// The commits of `rounds` read in full: each a change's round read, and
-/// each a range's whose base `on_main` finds on main, so a round over only
-/// a head's newest commit doesn't stand for the commits under it.
+/// each a range's that `whole` finds read its commit's whole change from
+/// its base, so a round over only a head's newest commit doesn't stand for
+/// the commits under it.
 fn in_full<'a>(
     rounds: impl Iterator<Item = &'a seen::Read>,
-    on_main: &mut impl FnMut(&str) -> bool,
+    whole: &mut impl FnMut(&str, &str) -> bool,
 ) -> HashSet<String> {
     rounds
-        .filter(|read| read.from.as_deref().is_none_or(&mut *on_main))
+        .filter(|read| {
+            read.from
+                .as_deref()
+                .is_none_or(|base| whole(&read.commit, base))
+        })
         .map(|read| read.commit.clone())
         .collect()
+}
+
+/// Whether a range round of a commit, from a base, read that commit's
+/// whole change, in the repo at `repo`: from a base on `main`, or from one
+/// whose diff to the commit is, by `id`, the very patch from the commit's
+/// base on main. A base off main, as a stacked change's parent left behind
+/// once the parent merged, still shows a reviewer the diff that merges; a
+/// base partway up the branch shows only the commits above it, which is
+/// another patch. Only a base off main costs more gits, a merge base and
+/// two patch ids at most, and each answer is kept.
+fn whole_at<'a>(repo: &'a Path, main: &'a str, id: PatchId) -> impl FnMut(&str, &str) -> bool + 'a {
+    let mut on_main = on_main_at(repo, main);
+    let mut changes: HashMap<String, Option<String>> = HashMap::new();
+    let mut known = HashMap::new();
+    move |commit: &str, base: &str| {
+        if on_main(base) {
+            return true;
+        }
+        // One git would read as an option is no base, nor no commit.
+        if [commit, base]
+            .iter()
+            .any(|one| one.is_empty() || one.starts_with('-'))
+        {
+            return false;
+        }
+        *known
+            .entry((commit.to_owned(), base.to_owned()))
+            .or_insert_with(|| {
+                let change = changes.entry(commit.to_owned()).or_insert_with(|| {
+                    let from = git_at(repo, &["merge-base", main, commit]).ok()?;
+                    id(repo, &from, commit)
+                });
+                change.is_some() && *change == id(repo, base, commit)
+            })
+    }
 }
 
 /// Whether a base is on `main`, in the repo at `repo`, one git a base.
@@ -542,7 +584,7 @@ mod tests {
             round("bbb", Some("main")),
             round("eee", Some("off")),
         ]);
-        let on_main = |base: &str| base == "main";
+        let on_main = |_: &str, base: &str| base == "main";
         let never = |_: &[String]| -> Vec<String> { panic!("searched for a head a round read") };
         assert_eq!(read_in("aaa", &rounds, on_main, never, |read| read), Ok(()));
         let mut searched = Vec::new();
@@ -594,7 +636,7 @@ mod tests {
             round("ddd", Some("origin/release-2026")),
             round("eee", Some("elsewhere")),
         ]);
-        let on_main = |base: &str| base == "main";
+        let on_main = |_: &str, base: &str| base == "main";
         let refused = read_in("ddd", &rounds, on_main, |_| Vec::new(), |read| read).unwrap_err();
         // A commit id is named short and once, a ref whole, a base that
         // was no commit id as such, and another commit's base not at all.
@@ -622,7 +664,7 @@ mod tests {
         let _ = read_in(
             "aaa",
             &rounds,
-            |base: &str| {
+            |_: &str, base: &str| {
                 asked.push(base.to_owned());
                 false
             },
@@ -678,7 +720,7 @@ mod tests {
             read_in(
                 head,
                 &rounds,
-                |_| true,
+                |_, _| true,
                 <[String]>::to_vec,
                 |read| same_patch(&repo, head, &main, read, read_patch_id),
             )
@@ -712,7 +754,12 @@ mod tests {
         let unread = commit(&repo, "b\n");
         let head = commit(&repo, "c\n");
         let read = |from: Option<&str>| round(&head, from);
-        let full = |read: seen::Read| in_full([&read].into_iter(), &mut on_main_at(&repo, &main));
+        let full = |read: seen::Read| {
+            in_full(
+                [&read].into_iter(),
+                &mut whole_at(&repo, &main, read_patch_id),
+            )
+        };
         assert_eq!(
             full(read(None)),
             HashSet::from([head.clone()]),
@@ -731,6 +778,57 @@ mod tests {
         for base in [unread.as_str(), "", "--all", "gone"] {
             assert!(full(read(Some(base))).is_empty(), "from {base:?}");
         }
+        fs::remove_dir_all(&repo).unwrap();
+    }
+
+    // A range from a base off main reads its head in full when its diff is
+    // the whole change, as from a stacked change's parent once the parent
+    // merged as a squash; one from a commit partway up the branch reads
+    // only the newest commit and is refused, saying the base it read from.
+    #[test]
+    fn a_range_from_a_stale_base_reads_its_head_in_full_when_its_diff_is_whole() {
+        let repo = env::temp_dir().join(format!("merge-net-stale-base-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&repo);
+        fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        fs::write(repo.join("w"), "a\n").unwrap();
+        git_in(&repo, &["add", "w"]);
+        git_in(&repo, &["commit", "-qm", "base"]);
+        git_in(&repo, &["checkout", "-qb", "parent"]);
+        fs::write(repo.join("p"), "p\n").unwrap();
+        git_in(&repo, &["add", "p"]);
+        git_in(&repo, &["commit", "-qm", "parent"]);
+        let stale = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-qb", "child"]);
+        commit(&repo, "b\n");
+        git_in(&repo, &["checkout", "-q", "main"]);
+        git_in(&repo, &["merge", "-q", "--squash", "parent"]);
+        git_in(&repo, &["commit", "-qm", "parent, squashed"]);
+        git_in(
+            &repo,
+            &["rebase", "-q", "--onto", "main", "parent", "child"],
+        );
+        let partway = git_in(&repo, &["rev-parse", "HEAD"]);
+        let head = commit(&repo, "c\n");
+        let gate = |from: &str| {
+            read_in(
+                &head,
+                &HashSet::from([round(&head, Some(from))]),
+                whole_at(&repo, "main", read_patch_id),
+                |_| Vec::new(),
+                |read| read,
+            )
+        };
+        assert_eq!(
+            gate(&stale),
+            Ok(()),
+            "a range from a stale base over the whole change was refused"
+        );
+        assert_eq!(
+            gate(&partway),
+            Err(seen::read_from_no_base(short(&head), short(&partway))),
+            "a range from partway up the branch wasn't refused as read from no base"
+        );
         fs::remove_dir_all(&repo).unwrap();
     }
 
