@@ -11791,6 +11791,9 @@ Scope {
     property int openingsDrawn: 0
     function askedToOpen() {
         toldFromOutside += 1;
+        // A chord into a place while it's open asks here and does the
+        // place's work without opening again, so it counts as heard.
+        idleShown = KeyTimes.now();
         if (!open && !opening) {
             Heap.leaveRoom(openingRoom);
             openAskedHeap = Heap.standing();
@@ -13023,15 +13026,18 @@ Scope {
     // as collectClosed does (Collector.idleCollectionDue says when, and why
     // then). KeyTimes hears every key, click and scroll however it reaches
     // the launcher, so nothing here marks them, but not the chord that
-    // opens it nor : in a viewer, so its being shown counts as heard too
-    // (idleShown). Never while it opens or parts, which time their own
-    // frames.
+    // opens it, a chord into a place while it's open, nor : in a viewer,
+    // so its being shown and every ask count as heard too (idleShown).
+    // Never while it opens or parts, nor until the opening's felt record
+    // has settled or while a key waits for answers, which time their own
+    // frames and would blame a collection of ours on Qt's.
     property real idleChunksFrom: 0
     property real idleShown: 0
     Timer {
         interval: 100
         repeat: true
-        running: root.open && !root.opening && root.parting === ""
+        running: root.open && !root.opening && root.parting === "" && !feltTicking.running
+            && root.answersAwaited === null
         onRunningChanged: {
             if (running)
                 root.idleShown = KeyTimes.now();
