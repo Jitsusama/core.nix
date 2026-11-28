@@ -53,6 +53,8 @@ impl Lively {
 struct Listing {
     lively: Lively,
     machine: String,
+    /// Whether its groups hold World's repository.
+    world: bool,
 }
 
 /// The measure, from each realm's `sessions` answer beside its name and
@@ -129,6 +131,89 @@ pub fn carried(sessions: &[(String, String)], machines: &[String], here: &str) -
     }
 }
 
+/// The group a session working in World's repository is in.
+const WORLD: &str = "repo.world";
+
+/// The busy World cells on `here` against those off it, from the same
+/// answers as [`carried`]: held to none here while a World node is live,
+/// a worker of the realm (one that costs money, leaves, or reaches
+/// aquifer, as mycelium's `is_worker` says) whose node says it's ready,
+/// and shown unjudged while none is. On 27 November 30 World cells were
+/// busy here all evening and none on the World node, and nothing said so
+/// (WCJQSG, 764e2e74), against A210E4CA's bar of under 40 here.
+#[must_use]
+pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str) -> Measure {
+    let nodes: Vec<String> = machines
+        .iter()
+        .filter_map(|answer| crate::elsewhere::machines(answer))
+        .flatten()
+        .filter(|m| m["state"] == "ready" && worker(&m["declared"]))
+        .filter_map(|m| m["name"].as_str().map(str::to_owned))
+        .filter(|name| name != here)
+        .collect();
+    let (listed, unread) = listings(sessions, here);
+    let mut each: BTreeMap<String, usize> = BTreeMap::new();
+    for listing in listed
+        .into_iter()
+        .filter(|l| l.world && l.lively == Lively::Busy)
+    {
+        *each.entry(listing.machine).or_default() += 1;
+    }
+    let mine = each.remove(here).unwrap_or_default();
+    let on_nodes: usize = nodes.iter().filter_map(|n| each.get(n)).sum();
+    let elsewhere = each.values().sum::<usize>() - on_nodes;
+    let live = !nodes.is_empty();
+    let mut against = Vec::new();
+    if live {
+        against.push(format!("{on_nodes} on World nodes"));
+    }
+    against.push(format!("{elsewhere} elsewhere"));
+    let when = if live {
+        " while a World node is live"
+    } else {
+        " (no World node is live, so unjudged)"
+    };
+    let unsure = silent(&unread).map_or_else(String::new, |why| format!(" ({why})"));
+    let mut behind = vec![format!("{here}: {mine} busy World cells")];
+    behind.extend(
+        nodes
+            .iter()
+            .map(|n| format!("{n} (World node): {}", each.remove(n).unwrap_or_default())),
+    );
+    let mut rest: Vec<(String, usize)> = each.into_iter().collect();
+    rest.sort_by(|(a, x), (b, y)| y.cmp(x).then(a.cmp(b)));
+    behind.extend(rest.into_iter().map(|(name, busy)| {
+        let name = if name.is_empty() {
+            "no machine named"
+        } else {
+            &name
+        };
+        format!("{name}: {busy}")
+    }));
+    Measure {
+        key: "world-here".to_owned(),
+        class: Class::Apps,
+        says: format!(
+            "busy World cells on this machine{when}, against {}{unsure}",
+            against.join(" and ")
+        ),
+        now: count(mine),
+        target: live.then_some(0.0),
+        owner: OWNER.to_owned(),
+        behind,
+    }
+}
+
+/// Whether a machine's declaration makes it a worker, as mycelium's
+/// `Declared::is_worker` says: lent or paid for, not one of Joel's own.
+fn worker(declared: &Value) -> bool {
+    declared["costs_money"] == true
+        || !declared["leaves_at"].is_null()
+        || declared["reach"]
+            .as_array()
+            .is_some_and(|reach| reach.iter().any(|r| r == "aquifer"))
+}
+
 /// Each session the realms list, as its liveliest listing says it stands
 /// and where it runs, so an ended copy one realm still lists can't hide
 /// the busy one another does, as `cells` prefers a live listing; and the
@@ -152,6 +237,9 @@ fn listings<'a>(sessions: &'a [(String, String)], here: &str) -> (Vec<Listing>, 
             let listing = Listing {
                 lively: Lively::of(session),
                 machine: session["machine"].as_str().unwrap_or_default().to_owned(),
+                world: session["groups"]
+                    .as_array()
+                    .is_some_and(|groups| groups.iter().any(|g| g == WORLD)),
             };
             let id = ["id", "address"]
                 .into_iter()

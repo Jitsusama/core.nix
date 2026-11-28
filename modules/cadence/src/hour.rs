@@ -135,6 +135,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // The kit's reader, which every tool matching mycelium's names shares.
         let here = terminal_kit::environment::machine();
         measures.push(measures::carried(&sessions, &answers, &here));
+        measures.push(measures::world_here(&sessions, &answers, &here));
         measures.extend(measures::cells(
             &sessions,
             quests.as_deref(),
