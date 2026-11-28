@@ -191,8 +191,9 @@ fn unanswered(why: &str) -> bool {
 /// its exit alone left ask waiting for a gate that was never started. An
 /// `Err` saying the machine didn't answer in time, or that the link to it
 /// dropped, is no refusal but a failure, so the caller asks again: on 28
-/// November "optimus didn't answer within 90s" ended two gates of #7485 as
-/// refused, saying asking again wouldn't change the answer.
+/// November a gating machine that "didn't answer within 90s" ended two
+/// gates of #7485 as refused, saying asking again wouldn't change the
+/// answer.
 fn judged(ran: bool, said: &str, errors: &str) -> Result<(), Said> {
     match reply(said) {
         Some(answer) => answer.map_err(|why| {
@@ -465,9 +466,9 @@ mod tests {
     #[test]
     fn a_start_unanswered_or_whose_link_dropped_failed_rather_than_was_refused() {
         for why in [
-            "optimus didn't answer within 90s",
-            "the link to optimus has just dropped",
-            "the link to optimus dropped before it answered",
+            "the-lender didn't answer within 90s",
+            "the link to the-lender has just dropped",
+            "the link to the-lender dropped before it answered",
             "the link dropped before it answered",
             "its node took the ask and didn't answer within 30 seconds",
         ] {
