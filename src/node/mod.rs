@@ -4646,6 +4646,13 @@ impl<S: Store> Shared<S> {
         self.said.sessions_moved();
     }
 
+    /// How each line saying the carries kept here can't be read begins,
+    /// past any words before it, so that forgetting what was said, once
+    /// they read again, goes by the same words as saying it.
+    fn carries_unread(&self) -> String {
+        format!("the carries in {} can't be read", self.carries.display())
+    }
+
     /// The sessions carried from here lately, as [`ended::carried`] says,
     /// judged before the node's state is locked, as judging reads the
     /// carries' handovers.
@@ -4655,12 +4662,8 @@ impl<S: Store> Shared<S> {
     /// Where the carries can't be read, saying so, since which session
     /// is away can't be told then.
     fn carried_away(&self) -> Result<HashSet<String>, String> {
-        let carries = kept::read(&self.carries, shown_since()).map_err(|error| {
-            format!(
-                "the carries in {} can't be read: {error}",
-                self.carries.display()
-            )
-        })?;
+        let carries = kept::read(&self.carries, shown_since())
+            .map_err(|error| format!("{}: {error}", self.carries_unread()))?;
         let now = jiff::Timestamp::now().as_millisecond();
         let runs_on = self.runs_on();
         // By the carried session alone, never its quest: a sibling of the
@@ -4686,7 +4689,7 @@ impl<S: Store> Shared<S> {
     /// are on their way can't be told then.
     fn easing_on_way(&self, now: jiff::Timestamp) -> Result<Vec<ease::Moved>, String> {
         let sightings = self.sightings();
-        let about = format!("the carries in {} can't be read", self.carries.display());
+        let about = self.carries_unread();
         let carries = self
             .carries_here_read(now - kept::STUCK_AFTER)
             .map_err(|error| {
@@ -4737,7 +4740,14 @@ impl<S: Store> Shared<S> {
         // Where the carries can't be read, which ended for one can't be
         // told, so none is.
         let away = match self.carried_away() {
-            Ok(away) => away,
+            Ok(away) => {
+                // The record read, so a later outage of it is said again,
+                // though its error be the same, by a node that doesn't
+                // ease as well as one that does.
+                self.unreadable
+                    .read_again(&format!("no end is told, as {}", self.carries_unread()));
+                away
+            }
             Err(error) => {
                 let why = format!("no end is told, as {error}");
                 if self.unreadable.first(&why) {
