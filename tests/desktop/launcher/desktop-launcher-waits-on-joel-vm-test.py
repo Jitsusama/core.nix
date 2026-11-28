@@ -44,6 +44,8 @@ JOELS_SCALES = ("1.5", "2")
 READ_ON_TWICE = dt.timedelta(seconds=30)
 # How many times a selected row reads on before it rests (Choice.qml's readings).
 READ_THROUGH = 2
+# How long a session's window takes to leave niri's list once it's asked to close.
+WINDOW_GONE = dt.timedelta(seconds=30)
 
 
 # Each test closes the launcher after it, so one failing with it open fails alone.
@@ -263,6 +265,48 @@ def test_the_launchers_agents_list_the_sessions_from_the_moment_the_shell_starts
     assert named in first, first
 
 
+def window_gone(desktop: Desktop, title: str) -> None:
+    """Wait until niri lists no window under this title.
+
+    A session's window is waited for by its title, since the title pi gives one now holds
+    no address, so a wait for the address in niri's list passes at once, gone or not.
+    """
+    retry(
+        lambda _: all(window["title"] != title for window in desktop.windows()),
+        timeout=WINDOW_GONE,
+    )
+
+
+def session_gone(desktop: Desktop, address: str, title: str) -> None:
+    """End a session, its presence first, whatever the case it served left, and wait for it.
+
+    Nothing here reads the launcher, which can be what failed, and a read that raised here
+    skipped the rest (round 1 on #7104, 1, 6, 10 and 11). Its callers close the launcher
+    first, through session_gone_after_closing: the area's launcher_closed_after asks whether
+    it's open by a read that never raises, so a launcher too broken to say it's open reads as
+    closed and is left as it is.
+    """
+    try:
+        desktop.as_account(f"rm -f {PI_PRESENCE}/{address.lower()}.json")
+    finally:
+        windows = [w for w in desktop.windows() if w["title"] == title]
+        for window in windows:
+            desktop.as_account(f"niri msg action close-window --id {window['id']}")
+        window_gone(desktop, title)
+
+
+def session_gone_after_closing(desktop: Desktop, address: str, title: str) -> None:
+    """Close the launcher, then end a session as session_gone does, even if the close fails.
+
+    Closed first, the launcher never has the session's row taken from under it, which it
+    had on green runs too while it stayed open on the row.
+    """
+    try:
+        desktop.close_launcher()
+    finally:
+        session_gone(desktop, address, title)
+
+
 def test_the_launchers_home_says_how_its_sessions_stand_rather_than_naming_them(
     desktop: Desktop,
 ) -> None:
@@ -277,24 +321,22 @@ def test_the_launchers_home_says_how_its_sessions_stand_rather_than_naming_them(
     long = "\u03c0 - Bootstrap the Lighthouse to Replace Every Other Machine on the Desk - tree"
     desktop.pi_window("TESTQC", long)
     desktop.presence_says({"addresses": ["TESTQC"], "busy": True, "title": long}, "TESTQC")
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.launcher_until(
-        lambda shown: any(
-            thing["is"] == "collection:agents"
-            and re.fullmatch(r"Agents \u00b7 \d+ working(?: \u00b7 \S+ today)?", thing["reads"])
-            for thing in shown["things"]
-        )
-    )
+    # Its session goes however this ends, a wait for home failing as much as
+    # its shot: left, an open launcher and a busy session would wait on Joel
+    # in the cases after it, hiding its failure behind theirs.
     try:
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_ready()
+        desktop.launcher_until(
+            lambda shown: any(
+                thing["is"] == "collection:agents"
+                and re.fullmatch(r"Agents \u00b7 \d+ working(?: \u00b7 \S+ today)?", thing["reads"])
+                for thing in shown["things"]
+            )
+        )
         desktop.shoot("launcher-home-agents", ticking=NOWS_CLOCK)
     finally:
-        # Left, a failed shot's open launcher and busy session would wait on
-        # Joel in the cases after it, hiding its failure behind theirs.
-        desktop.close_launcher()
-        window = desktop.window_titled(long)["id"]
-        desktop.as_account(f"niri msg action close-window --id {window}")
-        desktop.as_account(f"rm -f {PI_PRESENCE}/testqc.json")
+        session_gone_after_closing(desktop, "TESTQC", long)
 
 
 def test_the_launchers_agents_hold_still_as_one_changes_the_selection_on_its_row(
@@ -313,62 +355,64 @@ def test_the_launchers_agents_hold_still_as_one_changes_the_selection_on_its_row
         """Replace a session's presence with this, by rename, as pi does."""
         desktop.presence_says(said, address)
 
-    present("TESTQB", {"addresses": ["TESTQB"], "busy": True})
-    desktop.as_account("qs ipc call launcher toggle")
-    desktop.launcher_ready()
-    desktop.type_in("agents")
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
-    machine.send_key("ret")
-    # The window titled the new way is its session, named by its title, once the agents
-    # daemon has heard of it from the node, which is after the window opens.
-    desktop.launcher_until(lambda shown: shown["held"] == ["agents"] and "Another" in shown["rows"])
-    # The later of the two, which would go first once it wants Joel.
-    both = {"Another", "A quest of its own & whole"}
-    later = [row for row in desktop.showing()["rows"] if row in both][-1]
-    desktop.down_to(later)
-    # Its address leads its drawer's eyebrow, since the row says only how
-    # it stands and what it spent.
-    desktop.launcher_until(
-        lambda shown: (
-            (shown["selected"] or {}).get("name") == later
-            and shown["drawer"]["eyebrow"].split(" \u00b7 ")[0] in {"TESTQA", "TESTQB"}
+    # Its session goes and TESTQA stops wanting Joel however this ends: left, either would
+    # wait on Joel in the cases after it, hiding this one's failure behind theirs.
+    try:
+        present("TESTQB", {"addresses": ["TESTQB"], "busy": True})
+        desktop.as_account("qs ipc call launcher toggle")
+        desktop.launcher_ready()
+        desktop.type_in("agents")
+        desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Agents")
+        machine.send_key("ret")
+        # The window titled the new way is its session, named by its title, once the agents
+        # daemon has heard of it from the node, which is after the window opens.
+        desktop.launcher_until(
+            lambda shown: shown["held"] == ["agents"] and "Another" in shown["rows"]
         )
-    )
-    shown = desktop.showing()
-    order = shown["rows"]
-    chosen = shown["selected"]["name"]
-    address = shown["drawer"]["eyebrow"].split(" \u00b7 ")[0]
-    stays = "TESTQA" if address == "TESTQB" else "TESTQB"
-    # It comes to want Joel, a want older than the shell so no notice
-    # takes the screen, and the other stops working.
-    present(
-        address,
-        {
-            "addresses": [address],
-            "busy": False,
-            "wants": {"kind": "question", "since": "2000-01-01T00:00:00Z", "said": "Which?"},
-        },
-    )
-    present(stays, {"addresses": [stays], "busy": False})
-    desktop.launcher_until(
-        lambda shown: (
-            "needs you" in (shown["selected"] or {}).get("side", "")
-            and any("listening" in thing["reads"] for thing in shown["things"])
+        # The later of the two, which would go first once it wants Joel.
+        both = {"Another", "A quest of its own & whole"}
+        later = [row for row in desktop.showing()["rows"] if row in both][-1]
+        desktop.down_to(later)
+        # Its address leads its drawer's eyebrow, since the row says only how
+        # it stands and what it spent.
+        desktop.launcher_until(
+            lambda shown: (
+                (shown["selected"] or {}).get("name") == later
+                and shown["drawer"]["eyebrow"].split(" \u00b7 ")[0] in {"TESTQA", "TESTQB"}
+            )
         )
-    )
-    # Said in place: the same rows in the same order, the selection
-    # still on its row.
-    shown = desktop.showing()
-    assert shown["rows"] == order, "the agents moved under the selection"
-    assert shown["selected"]["name"] == chosen, "the selection left its row"
-    desktop.close_launcher()
-    desktop.as_account(f"niri msg action close-window --id {desktop.window_titled(other)['id']}")
-    desktop.as_account(f"rm -f {PI_PRESENCE}/testqb.json")
-    present("TESTQA", {"addresses": ["TESTQA"], "busy": False})
-    machine.wait_until_fails(
-        desktop.in_session("niri msg --json windows | grep -q TESTQB"),
-        timeout=dt.timedelta(seconds=30),
-    )
+        shown = desktop.showing()
+        order = shown["rows"]
+        chosen = shown["selected"]["name"]
+        address = shown["drawer"]["eyebrow"].split(" \u00b7 ")[0]
+        stays = "TESTQA" if address == "TESTQB" else "TESTQB"
+        # It comes to want Joel, a want older than the shell so no notice
+        # takes the screen, and the other stops working.
+        present(
+            address,
+            {
+                "addresses": [address],
+                "busy": False,
+                "wants": {"kind": "question", "since": "2000-01-01T00:00:00Z", "said": "Which?"},
+            },
+        )
+        present(stays, {"addresses": [stays], "busy": False})
+        desktop.launcher_until(
+            lambda shown: (
+                "needs you" in (shown["selected"] or {}).get("side", "")
+                and any("listening" in thing["reads"] for thing in shown["things"])
+            )
+        )
+        # Said in place: the same rows in the same order, the selection
+        # still on its row.
+        shown = desktop.showing()
+        assert shown["rows"] == order, "the agents moved under the selection"
+        assert shown["selected"]["name"] == chosen, "the selection left its row"
+    finally:
+        try:
+            session_gone_after_closing(desktop, "TESTQB", other)
+        finally:
+            present("TESTQA", {"addresses": ["TESTQA"], "busy": False})
 
 
 def test_where_an_agents_title_is_cut_holds_still_as_its_side_changes(desktop: Desktop) -> None:
@@ -436,10 +480,7 @@ def test_where_an_agents_title_is_cut_holds_still_as_its_side_changes(desktop: D
     try:
         holds_still()
     finally:
-        if desktop.showing()["open"]:
-            desktop.close_launcher()
-        desktop.as_account(f"niri msg action close-window --id {desktop.window_titled(long)['id']}")
-        desktop.as_account(f"rm -f {PI_PRESENCE}/testqc.json")
+        session_gone_after_closing(desktop, "TESTQC", long)
 
 
 # Each quest keeps what only Joel can do in a file of its own, written by
@@ -461,13 +502,19 @@ def shoots_now_at_joels_scales(desktop: Desktop, reads: str) -> None:
     with desktop.told("gone notifications"):
         desktop.as_account("qs ipc call notices putAway")
     desktop.shoot("launcher-home-now-waiting", ticking=NOWS_CLOCK)
-    for scale in JOELS_SCALES:
-        desktop.as_account(f"niri msg output winit scale {scale}")
-        desktop.launcher_until(
-            lambda shown: any(thing["reads"] == reads for thing in shown["things"])
-        )
-        desktop.shoot(f"launcher-home-now-waiting-at-{scale.replace('.', '-')}", ticking=NOWS_CLOCK)
-    desktop.as_account("niri msg output winit scale 1")
+    # Back at 1 however a shot ends, since a scale left at 2 would lay out
+    # every case after it at Joel's laptop's size.
+    try:
+        for scale in JOELS_SCALES:
+            desktop.as_account(f"niri msg output winit scale {scale}")
+            desktop.launcher_until(
+                lambda shown: any(thing["reads"] == reads for thing in shown["things"])
+            )
+            desktop.shoot(
+                f"launcher-home-now-waiting-at-{scale.replace('.', '-')}", ticking=NOWS_CLOCK
+            )
+    finally:
+        desktop.as_account("niri msg output winit scale 1")
 
 
 def test_the_safe_words_slack_reader_stays_down_and_tells_for_you_nothing(
@@ -1225,6 +1272,38 @@ PAST_THE_WAIT = 0.5
 NOTICE_WITHDRAWN = dt.timedelta(seconds=15)
 
 
+def resumed_on_a_second_return(desktop: Desktop, stop: str) -> None:
+    """Go into the picked stop's verbs, arm Resume, then resume it, once the notice goes."""
+    machine = desktop.machine
+
+    def resumed() -> object:
+        """Say who resumed the stop, as its record says, or None while it stands."""
+        record = json.loads(desktop.as_account(f"cat {stop}"))
+        return (record.get("resumed") or {}).get("by")
+
+    desktop.follow()
+    desktop.launcher_until(lambda shown: "Resume" in shown["rows"])
+    desktop.down_to("Resume")
+    machine.send_key("ret")
+    desktop.launcher_until(
+        lambda shown: (
+            shown["returned"].get("act") == "armed"
+            and shown["armed"] == "again resumes"
+            and "\u21b5 again resumes" in (shown["selected"] or {}).get("told", [])
+        )
+    )
+    assert resumed() is None, "the first Return on Resume resumed the stop"
+    time.sleep(PAST_THE_WAIT)
+    machine.send_key("ret")
+    retry(lambda _: resumed() == "joel", timeout=dt.timedelta(seconds=10))
+    if desktop.showing()["open"]:
+        desktop.close_launcher()
+    # The live stop knocked with a critical notice, which stays until it's dealt with; once
+    # the stop is resumed the daemon withdraws it, so the alarm goes with what it was about,
+    # read rather than missed, and For You's tray stays out for the tests after.
+    machine.wait_until_fails(desktop.in_session(NOTICES), timeout=NOTICE_WITHDRAWN)
+
+
 def test_a_safe_word_stop_resumes_only_on_a_second_return(desktop: Desktop) -> None:
     """A live safe-word stop is in For You, and its Resume arms before it lifts it.
 
@@ -1233,7 +1312,6 @@ def test_a_safe_word_stop_resumes_only_on_a_second_return(desktop: Desktop) -> N
     2026-11-13: "only require confirmation if it is really a dangerous action or an action of
     significant consequence").
     """
-    machine = desktop.machine
     stop = f"{SAFE_WORD}/stops/vm-safe-word.json"
     title = "Someone stopped your agents on quest SAFEQA"
     kept(
@@ -1253,39 +1331,70 @@ def test_a_safe_word_stop_resumes_only_on_a_second_return(desktop: Desktop) -> N
             "resumed": None,
         },
     )
-
-    def resumed() -> object:
-        """Say who resumed the stop, as its record says, or None while it stands."""
-        record = json.loads(desktop.as_account(f"cat {stop}"))
-        return (record.get("resumed") or {}).get("by")
-
     try:
         retry(lambda _: title in waiting_inside(desktop)[1], timeout=dt.timedelta(seconds=30))
         waiting_opened(desktop)
         desktop.step_in("ret")
         picked(desktop, title)
-        # Return on the stop opens where it was said, so its verbs are gone into.
-        desktop.follow()
-        desktop.launcher_until(lambda shown: "Resume" in shown["rows"])
-        desktop.down_to("Resume")
-        machine.send_key("ret")
+        # It's a thing, so its drawer is out, saying what was said, and that Return opens
+        # where, Resume being inside it rather than Return's.
         desktop.launcher_until(
             lambda shown: (
-                shown["returned"].get("act") == "armed"
-                and shown["armed"] == "again resumes"
-                and "\u21b5 again resumes" in (shown["selected"] or {}).get("told", [])
+                (shown.get("drawer") or {}).get("out") is True
+                and shown["drawer"]["title"] == title
+                and "pineapple override" in shown["drawer"].get("values", [])
+                and shown["drawer"].get("acts", [])[:1] == ["\u21b5 Open"]
+                and "Resume" in shown["drawer"]["acts"]
             )
         )
-        assert resumed() is None, "the first Return on Resume resumed the stop"
-        time.sleep(PAST_THE_WAIT)
-        machine.send_key("ret")
-        retry(lambda _: resumed() == "joel", timeout=dt.timedelta(seconds=10))
+        # Return on the stop opens where it was said, so its verbs are gone into.
+        resumed_on_a_second_return(desktop, stop)
+    finally:
+        desktop.as_account(f"rm -f {stop} {SAFE_WORD}/acted.jsonl")
         if desktop.showing()["open"]:
             desktop.close_launcher()
-        # The live stop knocked with a critical notice, which stays until it's dealt with; once
-        # the stop is resumed the daemon withdraws it, so the alarm goes with what it was about,
-        # read rather than missed, and For You's tray stays out for the tests after.
-        machine.wait_until_fails(desktop.in_session(NOTICES), timeout=NOTICE_WITHDRAWN)
+
+
+def test_a_safe_word_stop_said_nowhere_to_open_names_no_open(desktop: Desktop) -> None:
+    """A stop whose where is words, as Joel's own stop on every agent's is, opens nothing.
+
+    So its drawer names no Open by Return, and says nothing of Return opening it, while Resume
+    is still inside it.
+    """
+    stop = f"{SAFE_WORD}/stops/vm-safe-word-here.json"
+    title = "Someone stopped your agents on quest SAFEQB"
+    kept(
+        desktop,
+        stop,
+        {
+            "id": "vm-safe-word-here",
+            "shadow": False,
+            "said_by": "U0OTHER001",
+            "where": "pineapple stop all on vm",
+            "words": "pineapple override",
+            "said_at": 10,
+            "heard_at": 10,
+            "by_joel": False,
+            "reaches": ["quest:SAFEQB"],
+            "fell_back": False,
+            "resumed": None,
+        },
+    )
+    try:
+        retry(lambda _: title in waiting_inside(desktop)[1], timeout=dt.timedelta(seconds=30))
+        waiting_opened(desktop)
+        desktop.step_in("ret")
+        picked(desktop, title)
+        desktop.launcher_until(
+            lambda shown: (
+                (shown.get("drawer") or {}).get("out") is True
+                and shown["drawer"]["title"] == title
+                and "Resume" in shown["drawer"].get("acts", [])
+                and not any(act.endswith("Open") for act in shown["drawer"]["acts"])
+                and shown["drawer"].get("body") == "Your agents stopped here until you resume them."
+            )
+        )
+        resumed_on_a_second_return(desktop, stop)
     finally:
         desktop.as_account(f"rm -f {stop} {SAFE_WORD}/acted.jsonl")
         if desktop.showing()["open"]:
