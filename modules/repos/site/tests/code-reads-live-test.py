@@ -13,14 +13,15 @@ drawn, when it's back, say stale when the server goes, move its ages on while
 nothing is written, make today's growth yesterday's once the day turns, move no
 row or tree as the cursor steps, keep focus where it was through a redraw, let
 Tab reach the head's keys once, not shift as its feeds arrive on a first visit
-or a reload, nor hold room for what a reload forgets or at another width, draw a
-second's burst of records a few times rather than each, draw a thread for
-each cell joining two repositories on the map under the work and walk it by
-keys, and pass the web-design skill's page checks, its homes check and its
-walked map's check at a phone's width and a desk's in both looks. Anything
-the page logs fails it, but for the browser's own lines once the test takes
-the server away. The server, the browser and the
-tab are modules/local-sites/tests/live_page.py's.
+or a reload, nor hold room for what a reload forgets or at another width, show a
+first visit held unseen at a reader's first key, press or Tab, the press only
+showing it, but not at its own landing on a deep link, draw a second's burst
+of records a few times rather than each, draw a thread for each cell joining
+two repositories on the map under the work and walk it by keys, and pass the
+web-design skill's page checks, its homes check and its walked map's check at
+a phone's width and a desk's in both looks. Anything the page logs fails it,
+but for the browser's own lines once the test takes the server away. The
+server, the browser and the tab are modules/local-sites/tests/live_page.py's.
 
 Long because each case is one thing the page does, on the same server, stand-ins
 and browser, and the fixtures that start them live here alone.
@@ -37,25 +38,28 @@ from typing import TYPE_CHECKING
 
 import pytest
 from live_page import (
+    CAP_HELD,
     CAPPED_MS,
     FIRST_SEEN,
     LOOKS,
     SIZES,
     TABBED,
-    UNSEEN_MS,
     Budget,
     Opened,
     Served,
+    first_press_only_shows,
     readied,
     serving,
     shown_by_its_cap,
+    shows_at_a_key,
+    shows_at_a_press,
     shows_at_a_tab,
 )
-from playwright.sync_api import Browser, BrowserContext, Locator, Page, expect
+from playwright.sync_api import Browser, BrowserContext, Locator, Page, WebSocketRoute, expect
 from stand_in_daemon import StandIn, standing_in
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 HERE = Path(__file__).parent
 # Code draws on the frame after a record moves, then at most twice a second while records keep
@@ -753,7 +757,7 @@ def test_a_first_visit_holds_the_page_still(
 ) -> None:
     root, _ = code_served
     width, _ = size
-    opened = Opened(browser, f"{root}code/", size, "dark", before=readied(SHIFTS, HELD))
+    opened = Opened(browser, f"{root}code/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
 
     def reading(page: Page) -> None:
         says_it_stands(page, "live")
@@ -768,10 +772,6 @@ def test_a_first_visit_holds_the_page_still(
         assert opacity == UNSEEN, f"a first visit was at opacity {opacity} before it drew"
         shown = page.evaluate("() => globalThis.shown")
         assert shown is not None, "a first visit's mark went before the page had loaded"
-        # Only a draw inside the cap shows the page, so past it neither its stillness nor its
-        # draw showing it is what this reads.
-        at = shown["at"]
-        assert at < UNSEEN_MS, f"a first visit was shown at {at:.0f} ms, by the cap, not its draw"
         assert shown["drawn"], "a first visit was shown before its repositories drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"a first visit was at opacity {opacity} once shown"
@@ -787,9 +787,83 @@ def test_a_tab_while_a_first_visit_waits_shows_it_and_its_ring(
     browser: Browser, code_served: Served
 ) -> None:
     root, _ = code_served
-    ready = readied(TABBED, silent=True)
+    ready = readied(TABBED, CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
     opened.first(lambda page: shows_at_a_tab(page, "Skip to the repositories"))
+    opened.close()
+
+
+def test_a_key_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(shows_at_a_key)
+    opened.close()
+
+
+def test_a_press_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_press(page, "#lede"))
+    opened.close()
+
+
+def test_the_press_that_shows_a_first_visit_only_shows_it(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    growing = '[data-place="growing"]'
+    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
+    opened.first(lambda page: first_press_only_shows(page, growing, acted))
+    opened.close()
+
+
+# The kinds a deep link lands by, a repository named in the reading, let through to a first visit
+# while the rest are held, so it lands before the repositories have drawn whole.
+LANDS_BY = {"reading", "repository"}
+
+
+def holding_all_but(kinds: set[str]) -> Callable[[WebSocketRoute], None]:
+    """Route each of the repos feed's sockets to the server, holding every watch not of `kinds`."""
+
+    def route(socket: WebSocketRoute) -> None:
+        server = socket.connect_to_server()
+
+        def asked(message: str | bytes) -> None:
+            kind = json.loads(message).get("kind")
+            if kind is None or kind in kinds:
+                server.send(message)
+
+        socket.on_message(asked)
+
+    return route
+
+
+def test_a_deep_link_landing_leaves_a_first_visit_waiting(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+
+    def ready(page: Page) -> None:
+        page.add_init_script(CAP_HELD)
+        page.route_web_socket("**/feed/repos", holding_all_but(LANDS_BY))
+
+    opened = Opened(browser, f"{root}code/#repo=owl%2Fcore", SIZES[-1], "dark", before=ready)
+
+    def reading(page: Page) -> None:
+        expect(
+            row(page, "github:owl/core"), "the deep link's repository never drew"
+        ).to_be_visible()
+        # Landing puts the cursor on the repository and focus on the list, the page's own move.
+        page.wait_for_function("() => document.activeElement?.id === 'list'", timeout=PACE_MS)
+        expect(
+            page.locator("html"), "the page's own landing focus showed a first visit half drawn"
+        ).to_have_class(WAITS)
+
+    opened.first(reading)
     opened.close()
 
 

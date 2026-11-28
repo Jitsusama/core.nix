@@ -14,7 +14,9 @@ saying why it matters with its one act, the launcher's row, at both widths,
 and a good part read
 from a kept answer never among them, its note said where it belongs. Its keys and
 places must move the cursor from section to section, a machine's address
-must put it on that machine, and nothing may shift as it draws. Anything the page
+must put it on that machine, and nothing may shift as it draws. Held unseen until it
+draws, it must be shown at a reader's first key, press or Tab, the press only showing it.
+Anything the page
 logs fails it, since that is how it drew four empty parts unseen on 16 November.
 The server, the browser and the tab are modules/local-sites/tests/live_page.py's.
 Long because every case reads the one page against the one stand-in daemon and its
@@ -29,18 +31,21 @@ from typing import TYPE_CHECKING
 
 import pytest
 from live_page import (
+    CAP_HELD,
     CAPPED_MS,
     FIRST_SEEN,
     LOOKS,
     SIZES,
     TABBED,
-    UNSEEN_MS,
     Budget,
     Opened,
     Served,
+    first_press_only_shows,
     readied,
     serving,
     shown_by_its_cap,
+    shows_at_a_key,
+    shows_at_a_press,
     shows_at_a_tab,
 )
 from playwright.sync_api import Browser, Page, expect
@@ -848,7 +853,7 @@ def test_the_system_page_holds_still_as_it_draws(
 ) -> None:
     root, _ = system_served
     width, _ = size
-    opened = Opened(browser, f"{root}system/", size, "dark", before=readied(SHIFTS, HELD))
+    opened = Opened(browser, f"{root}system/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
 
     def reading(page: Page) -> None:
         says_it_stands(page, "live")
@@ -863,10 +868,6 @@ def test_the_system_page_holds_still_as_it_draws(
         assert opacity == UNSEEN, f"the page was at opacity {opacity} before it drew"
         shown = page.evaluate("() => globalThis.shown")
         assert shown is not None, "the page's mark went before the page had loaded"
-        # Only a draw inside the cap shows the page, so past it neither its stillness nor its
-        # draw showing it is what this reads.
-        at = shown["at"]
-        assert at < UNSEEN_MS, f"the page was shown at {at:.0f} ms, by the cap, not its draw"
         assert shown["drawn"], "the page was shown before its machines drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"the page was at opacity {opacity} once shown"
@@ -882,9 +883,36 @@ def test_a_tab_while_the_page_waits_shows_it_and_its_ring(
     browser: Browser, system_served: Served
 ) -> None:
     root, _ = system_served
-    ready = readied(TABBED, silent=True)
+    ready = readied(TABBED, CAP_HELD, silent=True)
     opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
     opened.first(lambda page: shows_at_a_tab(page, "Skip to each machine"))
+    opened.close()
+
+
+def test_a_key_while_the_page_waits_shows_it(browser: Browser, system_served: Served) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened.first(shows_at_a_key)
+    opened.close()
+
+
+def test_a_press_while_the_page_waits_shows_it(browser: Browser, system_served: Served) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_press(page, ".wordmark"))
+    opened.close()
+
+
+def test_the_press_that_shows_the_page_only_shows_it(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    acted = "() => document.getElementById('keys').open"
+    opened.first(lambda page: first_press_only_shows(page, "#help", acted))
     opened.close()
 
 
