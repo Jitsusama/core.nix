@@ -9,12 +9,18 @@ use dictation::transcript;
 /// How the note opens, by which it's read back.
 const OPENS: &str = "Part of the call wasn't heard: the speech model failed on ";
 
-/// How the note opens while no line of the call has been heard: takes
-/// heard may hold no word, so it says no more than that no word was.
-const OPENS_NONE: &str = "No words of the call were heard: the speech model failed on ";
+/// How the note opens while no line of the call has been heard, the one
+/// opening of it the last release reads: a rollback puts that release's
+/// reader back, and a note it can't read is gone from the file at the
+/// next line written.
+const OPENS_NONE: &str = "None of the call was heard: the speech model failed on ";
 
-/// How that note opened before, which files written then still say.
-const OPENED_NONE: &str = "None of the call was heard: the speech model failed on ";
+/// How that note is to open, since takes heard may hold no word, so it
+/// should say no more than that no word was. It's read now, and written
+/// once a release with this reader has shipped, so a rollback from the
+/// release that writes it still reads it.
+const OPENS_NONE_ONCE_SHIPPED: &str =
+    "No words of the call were heard: the speech model failed on ";
 
 /// The stretches of a call not heard: how many, and the sample of the
 /// call the first starts at.
@@ -63,7 +69,7 @@ impl Unheard {
     pub fn read(said: &str) -> Option<Self> {
         said.split("\n\n").find_map(|paragraph| {
             let paragraph = paragraph.trim();
-            let rest = [OPENS, OPENS_NONE, OPENED_NONE]
+            let rest = [OPENS, OPENS_NONE, OPENS_NONE_ONCE_SHIPPED]
                 .iter()
                 .find_map(|opens| paragraph.strip_prefix(opens))?;
             let (stretches, at) = if let Some(at) = rest.strip_prefix("a stretch of it, at ") {
@@ -136,16 +142,38 @@ mod tests {
     }
 
     #[test]
+    fn every_note_written_is_read_by_the_last_release() {
+        // A rollback puts the last release's reader back, which reads a
+        // note it doesn't know as none: the call then loses its note at
+        // the next line written, and its summary says too little was
+        // said rather than that none was heard. So these are the
+        // openings the last release reads, as it has them.
+        let read_by_the_last_release = [
+            "Part of the call wasn't heard: the speech model failed on ",
+            "None of the call was heard: the speech model failed on ",
+        ];
+        let one = and(None, 2 * RATE);
+        for unheard in [one, and(Some(one), 14 * MINUTE)] {
+            for note in [unheard.note(), unheard.note_with_none_heard()] {
+                assert!(
+                    read_by_the_last_release
+                        .iter()
+                        .any(|opens| note.starts_with(opens)),
+                    "a note the last release can't read was written: {note}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_call_none_of_which_was_heard_says_so() {
         let unheard = and(Some(and(None, 2 * RATE)), 14 * MINUTE);
         let note = unheard.note_with_none_heard();
-        // Takes heard may hold no word too, so it says only that no word
-        // was heard, never that the model failed on all of it.
         assert_eq!(
             note,
-            "No words of the call were heard: the speech model failed on 2 stretches of it, \
+            "None of the call was heard: the speech model failed on 2 stretches of it, \
              the first at 0:02.",
-            "a call none of which was heard was said to be heard in part, or failed on whole"
+            "a call none of which was heard was said to be heard in part"
         );
         let said = format!("# Transcript\n\n{note}");
         assert_eq!(Unheard::read(&said), Some(unheard), "{said}");
@@ -153,7 +181,7 @@ mod tests {
 
     #[test]
     fn a_note_of_none_heard_as_first_written_is_read_back() {
-        // Files written before keep the note as it opened then.
+        // The note as it's written, and as files written before say it.
         let written = "# Transcript\n\nNone of the call was heard: the speech model failed on \
             a stretch of it, at 0:02.";
         let one = Unheard {
@@ -161,6 +189,19 @@ mod tests {
             first: 2 * RATE,
         };
         assert_eq!(Unheard::read(written), Some(one), "{written}");
+    }
+
+    #[test]
+    fn a_note_of_no_words_heard_is_read_back() {
+        // Not written yet, but read now, so a release that writes it can
+        // be rolled back to this one without losing the note.
+        let written = "# Transcript\n\nNo words of the call were heard: the speech model \
+            failed on 2 stretches of it, the first at 0:02.";
+        let two = Unheard {
+            stretches: 2,
+            first: 2 * RATE,
+        };
+        assert_eq!(Unheard::read(written), Some(two), "{written}");
     }
 
     #[test]
