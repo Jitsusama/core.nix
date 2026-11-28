@@ -21,8 +21,13 @@ fi
 # so no locale translates them, and from a file the node can't write to:
 # the node's own stderr goes straight on to the log, as each message says
 # it's above, so a line it leaves unended or one it prints can't hide or
-# fake timeout's.
-heard=$(mktemp)
+# fake timeout's. A signal timeout forwards from outside is said the same
+# way, but then timeout exits by that signal, 143 for a TERM, which reads
+# as failed, not slow.
+heard=$(mktemp) || {
+  echo "$failed: no file to read timeout's words from" >&2
+  exit 1
+}
 exec 3>&2
 # shellcheck disable=SC2016 # expanded by the inner shell, from its arguments
 LC_ALL=C timeout --verbose --kill-after=5 "$seconds" \
@@ -33,6 +38,13 @@ fired=0
 if grep -q '^timeout: sending signal ' "$heard"; then
   fired=1
 fi
+# Whatever timeout said goes on to the log beneath the failure's message, so
+# a timeout that couldn't run the node, or a signal it sent, is seen rather
+# than read only as the node's fault. A pass says nothing.
+if [ "$said" -ne 0 ]; then
+  cat "$heard" >&2
+fi
+rm -f "$heard"
 case $said:$fired in
   0:*) touch "$out" ;;
   9:*)
