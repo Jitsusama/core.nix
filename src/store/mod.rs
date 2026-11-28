@@ -27,6 +27,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use crate::facts::{Machine, Readiness};
+use crate::link::tally::Tally;
 
 /// A session's presence, as the store holds it.
 #[derive(Debug, Clone, PartialEq)]
@@ -165,6 +166,14 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Forgets why a link with `machine` was refused, once one is admitted.
     fn link_admitted(&self, machine: &str) -> io::Result<()>;
+
+    /// Keeps what the link with `machine` has sent since it began, over
+    /// what the last link kept.
+    fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()>;
+
+    /// What the last link with `machine` sent, as it last kept it
+    /// ([`Store::put_tally`]), if one did.
+    fn tally(&self, machine: &str) -> Option<Tally>;
 
     /// Keeps the presence of a session that runs on `machine`, another
     /// machine, as that machine wrote it. Refused when the id names this

@@ -42,6 +42,7 @@ use super::ends::Ends;
 use super::folder::{Folder, Kind, Stamp};
 use super::{Change, Changes, Claim, Presence, Store};
 use crate::facts::Machine;
+use crate::link::tally::Tally;
 
 /// A machine's claim, held as a lock on its file and let go when dropped.
 ///
@@ -516,6 +517,16 @@ impl Store for Folders {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         }
+    }
+
+    fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
+        let file = format!("{}.sent", safe(machine)?);
+        let body = serde_json::to_value(tally).map_err(io::Error::other)?;
+        write_whole(&self.claims, &file, &body)
+    }
+
+    fn tally(&self, machine: &str) -> Option<Tally> {
+        read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
     }
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {

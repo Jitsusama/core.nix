@@ -3,7 +3,8 @@
 //! the last day and, while it is down, for how long, the sessions on
 //! each machine, the presences written in the last day that still say
 //! they run with their process gone, how long the node took to answer,
-//! and, while this machine's node refuses its kit, why.
+//! what each link up has sent by the kind of frame, and all of them
+//! together, and, while this machine's node refuses its kit, why.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -11,6 +12,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::facts::{Machine, Readiness};
+use crate::link::tally::{Count, Tally};
 use crate::record::{Session, State};
 
 /// What one read of a node found.
@@ -30,7 +32,7 @@ pub struct Read<'a> {
 }
 
 /// What the store kept of each link, by the machine at its other end.
-pub struct Kept<Ended, Refused, Linked> {
+pub struct Kept<Ended, Refused, Linked, Tallied> {
     /// How many times the link dropped in the last day.
     pub ended: Ended,
     /// Why its last was refused, if none was admitted since.
@@ -40,6 +42,9 @@ pub struct Kept<Ended, Refused, Linked> {
     /// which a link moves only once it has stood a minute past its
     /// catch-up, never when it is merely let in.
     pub linked: Linked,
+    /// What its last link sent, by the kind of frame, as that link last
+    /// kept it ([`crate::store::Store::tally`]).
+    pub tallied: Tallied,
 }
 
 /// The line `read` makes, with what `kept` says of each link. A link not
@@ -48,13 +53,23 @@ pub struct Kept<Ended, Refused, Linked> {
 /// for a restart reads apart from one down all night, and one the other
 /// end keeps turning away, or that drops each time before it stands,
 /// reads as down since it last stood, not since its last try.
+///
+/// A link up says what it has sent since it began as `sent`, where it
+/// kept a tally, and the line says all those links' tallies summed as its
+/// own `sent`; a link down sends nothing, so what its last one sent is
+/// left out of both.
 #[must_use]
-pub fn line<Ended, Refused, Linked>(read: &Read<'_>, kept: &Kept<Ended, Refused, Linked>) -> Value
+pub fn line<Ended, Refused, Linked, Tallied>(
+    read: &Read<'_>,
+    kept: &Kept<Ended, Refused, Linked, Tallied>,
+) -> Value
 where
     Ended: Fn(&str) -> usize,
     Refused: Fn(&str) -> Option<String>,
     Linked: Fn(&str) -> Option<i64>,
+    Tallied: Fn(&str) -> Option<Tally>,
 {
+    let mut summed: BTreeMap<String, Count> = BTreeMap::new();
     let mut links: Vec<Value> = read
         .machines
         .iter()
@@ -63,7 +78,16 @@ where
             let ended = (kept.ended)(&machine.name);
             match machine.state {
                 Readiness::Ready => {
-                    return json!({"machine": machine.name, "state": "up", "ended24h": ended});
+                    let mut link =
+                        json!({"machine": machine.name, "state": "up", "ended24h": ended});
+                    if let Some(tally) = (kept.tallied)(&machine.name) {
+                        for (kind, count) in &tally.kinds {
+                            let all = summed.entry(kind.clone()).or_default();
+                            *all = all.and(*count);
+                        }
+                        link["sent"] = sent(&tally.kinds, Some(tally.since));
+                    }
+                    return link;
                 }
                 Readiness::Unreachable => {}
             }
@@ -112,6 +136,9 @@ where
         "deadPresences": dead,
         "slowestAsk": u64::try_from(slowest).unwrap_or(u64::MAX),
     });
+    if !summed.is_empty() {
+        line["sent"] = sent(&summed, None);
+    }
     // A kit this machine's node refused stays off every path until the
     // node starts again, so the read says why while it lasts, escaped as
     // the node's start-up line says it, since a planted file's name can be
@@ -125,6 +152,20 @@ where
         line["kitRefused"] = json!(crate::declared::controls_escaped(why));
     }
     line
+}
+
+/// What `kinds` of frames went, each kind's frames and bytes and all of
+/// them together, and since when, in milliseconds since the epoch, where
+/// that is one link's.
+fn sent(kinds: &BTreeMap<String, Count>, since: Option<i64>) -> Value {
+    let whole = kinds
+        .values()
+        .fold(Count::default(), |all, one| all.and(*one));
+    let mut sent = json!({"frames": whole.frames, "bytes": whole.bytes, "kinds": kinds});
+    if let Some(since) = since {
+        sent["since"] = json!(since);
+    }
+    sent
 }
 
 /// How long a presence left saying it runs is counted: a day, as the
@@ -199,13 +240,18 @@ mod tests {
     /// A reader of what a store kept of a link, by its machine.
     type Reads<T> = fn(&str) -> T;
 
-    /// What a store kept of links that never dropped, were never refused
-    /// and never stood.
-    fn nothing_kept() -> Kept<Reads<usize>, Reads<Option<String>>, Reads<Option<i64>>> {
+    /// What a store kept of links, each part read by a plain function.
+    type KeptBy =
+        Kept<Reads<usize>, Reads<Option<String>>, Reads<Option<i64>>, Reads<Option<Tally>>>;
+
+    /// What a store kept of links that never dropped, were never refused,
+    /// never stood and sent nothing.
+    fn nothing_kept() -> KeptBy {
         Kept {
             ended: |_: &str| 0,
             refused: |_: &str| None,
             linked: |_: &str| None,
+            tallied: |_: &str| None,
         }
     }
 
@@ -241,6 +287,7 @@ mod tests {
                 ended: |machine: &str| usize::from(machine == "osprey") * 1_410,
                 refused: |_: &str| None,
                 linked: |_: &str| Some((1_794_470_400 - 7 * 60) * 1000),
+                tallied: |_: &str| None,
             },
         );
         assert_eq!(
@@ -292,6 +339,7 @@ mod tests {
                 ended: |_: &str| 0,
                 refused: |_: &str| Some(why.to_owned()),
                 linked: |_: &str| None,
+                tallied: |_: &str| None,
             },
         );
         assert_eq!(
@@ -304,6 +352,76 @@ mod tests {
                 {"machine": "tern", "state": "up", "ended24h": 0},
             ]),
             "a refusal says why while no link reaches the machine, and a link up outranks it"
+        );
+    }
+
+    #[test]
+    fn each_link_up_says_what_it_sent_by_kind_and_the_line_sums_them() {
+        // Proves health says each link up's frames and bytes by kind, and
+        // their sum over the links up, leaving out what a link down last
+        // sent.
+        let machines = [
+            machine("skiff", Readiness::Ready),
+            machine("tern", Readiness::Ready),
+            machine("osprey", Readiness::Ready),
+            machine("wren", Readiness::Unreachable),
+        ];
+        let read = Read {
+            realm: "personal",
+            at: 1_794_470_400,
+            here: "skiff",
+            machines: &machines,
+            sessions: &[],
+            slowest: Duration::ZERO,
+        };
+        let tallied = |machine: &str| {
+            let mut tally = Tally::since(1_794_470_000_000);
+            match machine {
+                "tern" => {
+                    tally.count("Presence", 400);
+                    tally.count("Presence", 600);
+                    tally.count("Message", 60_000);
+                }
+                "osprey" => tally.count("Presence", 500),
+                "wren" => tally.count("Share", 9_000_000),
+                _ => {}
+            }
+            Some(tally)
+        };
+        let line = line(
+            &read,
+            &Kept {
+                ended: |_: &str| 0,
+                refused: |_: &str| None,
+                linked: |_: &str| None,
+                tallied,
+            },
+        );
+        assert_eq!(
+            line["links"][1]["sent"],
+            json!({
+                "since": 1_794_470_000_000_i64, "frames": 3, "bytes": 61_000,
+                "kinds": {
+                    "Message": {"frames": 1, "bytes": 60_000},
+                    "Presence": {"frames": 2, "bytes": 1_000},
+                },
+            }),
+            "tern's link says each kind it sent: {line}"
+        );
+        assert_eq!(
+            line["sent"],
+            json!({
+                "frames": 4, "bytes": 61_500,
+                "kinds": {
+                    "Message": {"frames": 1, "bytes": 60_000},
+                    "Presence": {"frames": 3, "bytes": 1_500},
+                },
+            }),
+            "the line sums the links up, leaving out wren's, which is down: {line}"
+        );
+        assert!(
+            line["links"][2].get("sent").is_none(),
+            "a link down says nothing sent: {line}"
         );
     }
 
@@ -336,6 +454,7 @@ mod tests {
                 },
                 ended: |_: &str| 0,
                 refused: |_: &str| None,
+                tallied: |_: &str| None,
             },
         );
         let down: Vec<(&str, &Value)> = line["links"]
