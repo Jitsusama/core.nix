@@ -283,6 +283,38 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
     );
 }
 
+/// A line reopened by a fall is a new run, so the reply that closed its
+/// last run names no fix of this one.
+#[test]
+fn a_reopened_line_takes_no_word_from_its_closed_runs_reply() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let reply = message(
+        NOW + 600,
+        "OWNER",
+        "CADENCE",
+        Some(&questions[0].id),
+        "None: a holiday, nothing to fix.",
+    );
+    hear(&mut ledger, &questions, std::slice::from_ref(&reply));
+    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    assert!(
+        !ledger[0].open,
+        "a line needing no fix didn't close once back"
+    );
+    file(&mut ledger, &[red("slips")], "2026-11-16", NOW + 2 * DAY);
+    assert_eq!(
+        (ledger.len(), ledger[0].open, ledger[0].reopened),
+        (1, true, 1),
+        "a fall after closing didn't reopen its own line"
+    );
+    hear(&mut ledger, &questions, &[reply]);
+    assert_eq!(
+        ledger[0].shown.word, None,
+        "a reopened line took the reply to its closed run's question as its word"
+    );
+}
+
 /// A line routed to each cell's owner closes as its cell goes, and the
 /// cell idle again within the week reopens its owner's own line, counted,
 /// so it reads as a recurrence rather than a fresh line (1JQPPC's rider

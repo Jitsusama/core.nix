@@ -140,6 +140,9 @@ pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
         entry.fixed = None;
         entry.closed = None;
         entry.shown = Shown::default();
+        // The questions of its closed run asked of that run, so a reply to
+        // one would read as the word of this run's fix and close it at once.
+        entry.asked.clear();
         return;
     }
     ledger.push(Entry {
