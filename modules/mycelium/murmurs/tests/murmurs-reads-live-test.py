@@ -473,15 +473,15 @@ def said_quiet(page: Page, why: str) -> None:
 # The kit's italic code face, by file: what a quiet day's line once sent for the
 # two words of the command it names.
 ITALIC_CODE = "fonts/monaspace-italic.woff2"
-# The family the kit draws code in, whichever of Monaspace's faces it names.
-CODE_FAMILY = "Monaspace "
-
 # The family and slant each piece of code on the quiet line is drawn in, and its line's slant,
-# read in one task from the line's own computed style. The head draws its keys in the upright
-# code face whatever the quiet line draws, so a face loaded or asked for says nothing of it.
+# read in one task from the line's own computed style, beside the first family the kit's mono
+# role names, so the case follows whatever face the theme sets. The head draws its keys in the
+# upright code face whatever the quiet line draws, so a face loaded or asked for says nothing.
 QUIET_CODE = """() => [...document.querySelectorAll('#quiet code')].map((code) => ({
     words: code.textContent,
     family: getComputedStyle(code).fontFamily.split(',')[0].trim().replace(/["']/gu, ''),
+    mono: getComputedStyle(document.documentElement).getPropertyValue('--mono')
+        .split(',')[0].trim().replace(/["']/gu, ''),
     style: getComputedStyle(code).fontStyle,
     line: getComputedStyle(code.parentElement).fontStyle,
 }))"""
@@ -506,7 +506,7 @@ def test_a_quiet_day_sends_no_italic_code_face(
             assert all(each["line"] == "italic" for each in code), (
                 f"the quiet line is no longer italic, so nothing here is tested: {code}"
             )
-            assert all(each["family"].startswith(CODE_FAMILY) for each in code), (
+            assert all(each["mono"] and each["family"] == each["mono"] for each in code), (
                 f"the quiet line's code isn't drawn in the kit's code face: {code}"
             )
             assert all(each["style"] == "normal" for each in code), (
