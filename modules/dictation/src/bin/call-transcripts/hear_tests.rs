@@ -757,7 +757,8 @@ fn a_take_not_heard_is_written_down_at_once_and_read_back_after_a_restart() {
 fn takes_of_both_sides_not_heard_over_one_stretch_count_once() {
     // Both sides are recorded at once, so when the model fails on a take
     // of Joel's and one of theirs said over it, one stretch of the call
-    // wasn't heard, not two; a take past them is another.
+    // wasn't heard, not two, however the takes overlap or come late; a
+    // take past them is another.
     let folder = tempfile::tempdir().unwrap();
     let book = Shared::new(Book::default());
     book.lock().put(Record {
@@ -790,12 +791,30 @@ fn takes_of_both_sides_not_heard_over_one_stretch_count_once() {
         "a take not heard wasn't counted"
     );
     assert_eq!(
-        lose(45 * SECOND..52 * SECOND),
+        lose(45 * SECOND..55 * SECOND),
         one,
         "a take of each side over one stretch was counted as two stretches"
     );
     assert_eq!(
-        lose(52 * SECOND..60 * SECOND).map(|unheard| unheard.stretches),
+        lose(51 * SECOND..54 * SECOND),
+        one,
+        "a take within what a later take stretched the stretch by was counted as another"
+    );
+    assert_eq!(
+        lose(38 * SECOND..50 * SECOND),
+        Some(Unheard {
+            stretches: 1,
+            first: 38 * SECOND,
+        }),
+        "a take of the other side starting before the stretch didn't move its start back"
+    );
+    assert_eq!(
+        lose(20 * SECOND..30 * SECOND).map(|unheard| unheard.stretches),
+        Some(1),
+        "a take given late, wholly before the stretch, was counted"
+    );
+    assert_eq!(
+        lose(55 * SECOND..60 * SECOND).map(|unheard| unheard.stretches),
         Some(2),
         "a take past the stretch counted wasn't counted"
     );
@@ -839,7 +858,7 @@ fn a_call_none_of_which_was_heard_has_a_file_saying_so() {
     );
     let file = std::fs::read_to_string(folder.path().join(TRANSCRIPT)).unwrap();
     assert!(
-        file.contains("No words of the call were heard"),
+        file.contains("None of the call was heard"),
         "a call none of which was heard was said to be heard in part: {file}"
     );
 }
