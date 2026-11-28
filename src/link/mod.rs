@@ -63,6 +63,7 @@ pub mod starts;
 pub mod steers;
 mod takeover;
 pub mod tally;
+mod usable;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -449,6 +450,8 @@ pub async fn run(
         said: other,
         reach,
         has: HashSet::new(),
+        held_back: HashSet::new(),
+        routes: HashMap::new(),
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
@@ -1335,6 +1338,14 @@ struct End<S> {
     said: Hello,
     reach: i64,
     has: HashSet<String>,
+    /// The messages within reach held back from the other end, since no
+    /// peer they are for lives there, until one does, a Have asks for
+    /// them, or a message from there answers one.
+    held_back: HashSet<String>,
+    /// What each session the other end sent says messages reach it by,
+    /// as it last said, so the messages held back are judged again only
+    /// when that moves.
+    routes: HashMap<String, Value>,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
     /// When each session's presence last went, and those held back
@@ -1609,7 +1620,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         match change {
-            Change::Message(id) => self.send_messages(vec![id], writing).await,
+            Change::Message(id) => self.send_messages(vec![id], writing, true).await,
             Change::Presence => {
                 self.put_unkept();
                 self.send_presence(writing).await
@@ -1757,19 +1768,24 @@ impl<S: Store> End<S> {
                 let living: HashSet<String> = living.into_iter().flatten().collect();
                 store::let_go(&self.store, &self.other, |session| living.contains(session));
                 self.has.extend(messages);
-                self.catch_up(writing).await?;
+                self.catch_up_asked(writing).await?;
             }
-            Frame::Message { id, body } if self.worker => {
-                self.hear_message(&id, &said_on_worker(body, &self.other));
-            }
-            Frame::Message { id, body } => self.hear_message(&id, &body),
+            Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
             Frame::Presence {
                 session,
                 body,
                 leases,
                 held,
                 started_by,
-            } => self.hear_presence(&session, body, leases, held, started_by),
+            } => {
+                let routed = paced::routed(&body);
+                let moved = self.routes.get(&session) != Some(&routed);
+                if moved {
+                    self.routes.insert(session.clone(), routed);
+                }
+                self.hear_presence(&session, body, leases, held, started_by);
+                self.send_held_back(moved, writing).await?;
+            }
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
@@ -2272,6 +2288,7 @@ impl<S: Store> End<S> {
     /// so one said of it later is said again.
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
         self.carried.remove(session);
+        self.routes.remove(session);
         self.unkept.remove(session);
         self.refusals.forget(session);
         self.store.remove_presence(session, &self.other)
@@ -3032,18 +3049,21 @@ impl<S: Store> End<S> {
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         self.put_unkept();
         let ids = self.store.message_ids(self.reach);
-        self.send_messages(ids, writing).await?;
+        self.send_messages(ids, writing, true).await?;
         self.hearing.caught_up.get_or_insert_with(now);
         self.send_presence(writing).await
     }
 
     /// Sends the messages among `ids` the other end doesn't hold yet,
-    /// except those that stay on this machine.
+    /// except those that stay on this machine and, when `judged`, those
+    /// it can't use, which are held back until it can.
     async fn send_messages(
         &mut self,
         ids: Vec<String>,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
+        judged: bool,
     ) -> io::Result<()> {
+        let mut lives = None;
         for id in ids {
             if self.has.contains(&id) {
                 continue;
@@ -3051,12 +3071,72 @@ impl<S: Store> End<S> {
             let Some(body) = self.store.message(&id) else {
                 continue;
             };
-            self.has.insert(id.clone());
-            if !mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
-                send(writing, &Frame::Message { id, body }).await?;
+            if mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+                self.has.insert(id);
+                continue;
             }
+            if judged {
+                let lives = lives
+                    .get_or_insert_with(|| usable::Lives::of(&self.store.presences(), &self.other));
+                if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
+                    self.held_back.insert(id);
+                    continue;
+                }
+            }
+            self.held_back.remove(&id);
+            self.has.insert(id.clone());
+            send(writing, &Frame::Message { id, body }).await?;
         }
         Ok(())
+    }
+
+    /// Sends every message within reach the other end didn't say it holds,
+    /// those held back too, since its Have asks for them, then catches up.
+    async fn catch_up_asked(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let ids = self.store.message_ids(self.reach);
+        self.send_messages(ids, writing, false).await?;
+        self.catch_up(writing).await
+    }
+
+    /// Sends the messages held back from the other end that it can use
+    /// now, once a presence of a session there arrived that `moved` what
+    /// messages reach it by: its first, or one whose addresses, groups
+    /// or stops moved.
+    async fn send_held_back(
+        &mut self,
+        moved: bool,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if !moved || self.held_back.is_empty() {
+            return Ok(());
+        }
+        let held: Vec<String> = self.held_back.iter().cloned().collect();
+        self.send_messages(held, writing, true).await
+    }
+
+    /// Takes a message from the other end, and sends it what it answers
+    /// if that was held back, since a peer there asked it.
+    async fn take_message(
+        &mut self,
+        id: &str,
+        body: Value,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
+        if self.worker {
+            self.hear_message(id, &said_on_worker(body, &self.other));
+        } else {
+            self.hear_message(id, &body);
+        }
+        match answered {
+            Some(answered) if self.held_back.contains(&answered) => {
+                self.send_messages(vec![answered], writing, false).await
+            }
+            _ => Ok(()),
+        }
     }
 
     /// Sends what changed in this machine's living sessions since last
@@ -4485,6 +4565,31 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_moved_group_goes_within_the_pace() {
+        // Proves a session that joined a group goes again at once, within
+        // the pace of its last send, since far ends route messages by its
+        // groups.
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let sent_at = tokio::time::Instant::now();
+
+        let grouped = json!({"session": "16V6F4", "groups": ["#harbour"]});
+        skiff.start_here("16V6F4", grouped, true);
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let gone_at = tokio::time::Instant::now();
+
+        assert!(gone_at < sent_at + paced::PACE, "it waited on the pace");
+        assert!(
+            matches!(
+                heard.last(),
+                Some(Frame::Presence { body, .. }) if body["groups"] == json!(["#harbour"])
+            ),
+            "the moved group went: {heard:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_read_change_within_its_pace_goes_once_as_it_last_reads() {
         // Proves a change of a field a far end reads, ten seconds after the
         // session's last send, goes once, when the clock passes them, with
@@ -4547,6 +4652,139 @@ mod tests {
         assert!(
             tokio::time::Instant::now() < sent_at + paced::PACE,
             "a new session or an end waited on the pace"
+        );
+    }
+
+    /// Whether `frame` is the message `id`.
+    fn message_of(frame: &Frame, id: &str) -> bool {
+        matches!(frame, Frame::Message { id: said, .. } if said == id)
+    }
+
+    /// A skiff, its end of a link, and what the far end writes and reads.
+    type SkiffLinked = (
+        Memory,
+        tokio::task::JoinHandle<io::Result<Ending>>,
+        WriteHalf<DuplexStream>,
+        FarLines,
+    );
+
+    /// A skiff with a session of its own, which knows a session of osprey
+    /// with the address 20KSI7, linked to kestrel, which has none.
+    async fn skiff_knowing_osprey() -> SkiffLinked {
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        skiff
+            .put_presence(
+                "osprey-1",
+                "osprey",
+                &json!({"session": "osprey-1", "addresses": ["20KSI7"]}),
+            )
+            .expect("a memory store puts");
+        skiff
+            .mark_linked("kestrel", now() - 60_000)
+            .expect("a memory store marks");
+        let (skiff_end, far_writing, lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        (skiff, skiff_end, far_writing, lines)
+    }
+
+    #[tokio::test]
+    async fn a_message_for_a_peer_elsewhere_waits_for_its_first_presence_there() {
+        // Proves a message for a peer on another machine doesn't go to a
+        // link whose far end lacks it, and goes once that peer's first
+        // presence arrives over that link.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let unknown = recent(0, "16V6F4", 1);
+        said(&skiff, &unknown, "@CIJMZQ");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "kestrel-1".to_owned(),
+                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "a message for osprey's peer went to kestrel: {early:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_message_held_back_goes_once_a_far_session_takes_its_address() {
+        // Proves a message held back goes, before the minute's judging,
+        // once a session already there says again with the address it is
+        // for, not only with a session's first presence.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let kestrel = |addresses: Value| Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": addresses}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T"]))]).await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let unknown = recent(0, "16V6F4", 1);
+        said(&skiff, &unknown, "@CIJMZQ");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
+        says(&mut far_writing, &[kestrel(json!(["7ARV2T", "20KSI7"]))]).await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "a message for osprey's peer went to kestrel: {early:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_message_whose_addressing_cant_be_judged_goes_everywhere() {
+        // Proves a message sent to no target a link can judge, or to none
+        // at all, goes to a far end with no peer it names.
+        let (skiff, _skiff_end, _far_writing, mut lines) = skiff_knowing_osprey().await;
+        let unjudged = recent(0, "16V6F4", 0);
+        skiff.send_here(
+            &unjudged,
+            json!({"id": unjudged, "to": ["@20KSI7", "person"], "text": "who"}),
+        );
+        let unnamed = recent(0, "16V6F4", 1);
+        skiff.send_here(&unnamed, json!({"id": unnamed, "text": "no one named"}));
+
+        heard_until(&mut lines, |frame| message_of(frame, &unjudged)).await;
+        heard_until(&mut lines, |frame| message_of(frame, &unnamed)).await;
+    }
+
+    #[tokio::test]
+    async fn a_have_still_gets_a_message_held_back() {
+        // Proves a message held back from a link goes once the far end's
+        // Have doesn't list it, though no peer it is for lives there.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let unknown = recent(0, "16V6F4", 1);
+        said(&skiff, &unknown, "@CIJMZQ");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
+        says(
+            &mut far_writing,
+            &[Frame::Have {
+                messages: vec![unknown.clone()],
+                living: Some(Vec::new()),
+            }],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "the message was held back before the Have: {early:?}"
         );
     }
 
