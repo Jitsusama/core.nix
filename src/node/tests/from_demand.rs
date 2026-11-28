@@ -1,6 +1,9 @@
 //! The tests of machines made from demand ([`crate::node::demand`]): a
 //! room kept while it is used, the budget makes are held to, starts
 //! packed onto a room, and marks taken from a machine's maker.
+//!
+//! Long because its cases share the room, book and budget its helpers
+//! make, and a case split from them would make those again elsewhere.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
