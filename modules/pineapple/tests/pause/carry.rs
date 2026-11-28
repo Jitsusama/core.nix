@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away, unreached};
 use serde_json::{Value, json};
 
 use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
@@ -196,6 +196,16 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
         }],
         "the Mac's refusal is said, and it isn't asked again for the other stop"
     );
+    assert_eq!(
+        unreached(&state, "slack-C1-1.000000"),
+        ["mac"],
+        "the stop names the machine that couldn't take it, for Joel's row"
+    );
+    assert_eq!(
+        unreached(&state, "slack-C2-2.000000"),
+        ["mac"],
+        "the other stop names it too, though it waits out its minute untried"
+    );
     let early = carry(&mut carrier, &state, AGAIN_MS - 1, &mut here);
     assert!(
         early.is_empty(),
@@ -212,6 +222,43 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
             gave("slack-C2-2.000000", "mac", Gift::Stop),
         ],
         "after a minute it's tried again, and takes both"
+    );
+    assert!(
+        unreached(&state, "slack-C1-1.000000").is_empty()
+            && unreached(&state, "slack-C2-2.000000").is_empty(),
+        "and neither names it once it has taken both"
+    );
+}
+
+#[test]
+fn a_stop_goes_to_every_machine_lacking_it_at_once_so_one_out_of_reach_holds_none_up() {
+    let state = scratch("carry-at-once");
+    keep(&state, "slack-C1-1.000000", &heard("slack:C1:1.000000"));
+    let named = Plan {
+        machines: vec!["mac".to_owned(), "builder".to_owned(), "far".to_owned()],
+        ..plan()
+    };
+    let mut here = Machine {
+        unreached: Some("machine=builder"),
+        ..machine()
+    };
+
+    let (gives, _) = Carrier::default().carry(&named, &state, "here", 0, &mut here);
+
+    let failed: Vec<(&str, bool)> = gives
+        .iter()
+        .map(|one| (one.machine.as_str(), one.failed.is_some()))
+        .collect();
+    assert_eq!(
+        failed,
+        vec![("mac", false), ("builder", true), ("far", false)],
+        "each is given it, and only the one out of reach fails: {gives:?}"
+    );
+    assert_eq!(
+        here.batches,
+        vec![3],
+        "all three are asked in one batch, run together: {:?}",
+        here.asked
     );
 }
 
