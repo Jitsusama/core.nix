@@ -647,7 +647,7 @@ def test_the_map_draws_before_the_node_says_what_passed(
         READING_TALK
     )
     x, y = aimed(page, '#world circle.cell[data-key="c:TERN01"]', "c:TERN01", "TERN01's click")
-    page.mouse.click(x, y)
+    clicked_open(page, x, y, "TERN01")
     the_drawer_is(page, HEADED["TERN01"], why="a click on TERN01 didn't open its drawer")
     drawer = page.locator("#panel-body")
     expect(drawer, "a cell's drawer said nothing passed before it was heard").to_contain_text(
@@ -1111,8 +1111,7 @@ def test_the_map_draws_how_cells_connect_and_answers_a_click_in_one_window(
     assert window[1] <= window[0], f"the map's page scrolls: {window[1]} px in {window[0]}"
     assert window[2] <= window[0], f"the map runs {window[2]} px down a {window[0]} px window"
     x, y = aimed(page, '#world circle.cell[data-key="c:TERN03"]', "c:TERN03", "TERN03's click")
-    page.mouse.click(x, y)
-    expect(page, "a click on a cell didn't open it").to_have_url(re.compile("#cell=TERN03$"))
+    clicked_open(page, x, y, "TERN03")
     expect(
         page.locator('#panel-body a[href^="mycelium:cell/TERN03"][href$="/go"]'),
         "a click on a cell left its drawer shut",
@@ -1204,6 +1203,28 @@ def aimed(page: Page, selector: str, key: str, why: str) -> tuple[float, float]:
         message = f"{why}: the middle of {selector}, at {seen['at']}, opens {seen['under']}"
         raise AssertionError(message) from missed
     return at[0], at[1]
+
+
+# The drawer a click opened, by the cell its hash names, kept as the wait
+# last read it, as AIMED keeps its aim.
+CLICK_OPENED = "(want) => { window.lastOpened = location.hash; return location.hash === want; }"
+
+
+def clicked_open(page: Page, x: float, y: float, cell: str) -> None:
+    """Click at x, y and wait until the drawer it opened is `cell`'s own.
+
+    The aim and the click run as tasks of their own, so a redraw between the
+    two can put another mark under the point. A click that opens another
+    cell's drawer, or none, fails saying what it opened.
+    """
+    page.evaluate("window.lastOpened = null")
+    page.mouse.click(x, y)
+    try:
+        page.wait_for_function(CLICK_OPENED, arg=f"#cell={cell}", timeout=PACE_MS)
+    except PlaywrightTimeoutError as missed:
+        opened = page.evaluate("window.lastOpened") or "nothing"
+        message = f"a click aimed at {cell} opened {opened}, not #cell={cell}"
+        raise AssertionError(message) from missed
 
 
 def strongest(page: Page, cell: str) -> float:
