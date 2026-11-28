@@ -2741,15 +2741,24 @@ later, since a machine may say anything of itself and only its maker
 knows it was made to reach world. No other machine reaches `world`,
 whatever it says, so only work naming world lands where the maker's
 world taint is, and world work lands only where the maker said world
-is. A machine whose make's line can't be read never reaches `world`
-and carries a world taint, so nothing unmarked lands on it either: it
-fails closed, and one that ever carried the world taint keeps it until it
-is let go. A machine given by `--via` is marked from the node's own
-command line, `--via-marks PLACE=MARKS`, MARKS in the shape of a make
-line's `marks`, such as `sandbox-1={"reach":["world"]}`, as the
-person's configuration wrote it; a `--via` with none is read as a
-machine not made here, and a `--via-marks` naming a place no `--via`
-dials stops the node starting.
+is. A machine its maker marks as reaching `world` carries the world
+taint too, whatever taints its marks name. A machine whose make's line
+can't be read never reaches `world` and carries a world taint, so
+nothing unmarked lands on it either: it fails closed, and one that ever
+carried the world taint keeps it until it is let go. A machine given
+by `--via` is marked from the node's own command line,
+`--via-marks PLACE=MARKS`, MARKS in the shape of a make line's
+`marks`, such as `sandbox-1={"reach":["world"]}`, as the person's
+configuration wrote it; a `--via` with none is read as a machine not
+made here, and a `--via-marks` naming a place no `--via` dials stops
+the node starting. The marks are kept by the name the machine says for
+itself, which its link holds it to: a made machine's provider names
+it, and a `--via` machine's first hello does. A node started again
+reads its marks again from its book and its command line, and the
+world taint with them, but that a machine once carried the world taint
+lasts only in the node's memory: a taint a machine said of itself, or
+one a doubt since cleared gave it, lasts only until a restart, which
+loses nothing, since such a machine never reaches `world`.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may

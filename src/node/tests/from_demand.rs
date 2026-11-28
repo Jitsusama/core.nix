@@ -694,3 +694,74 @@ fn via_marks_read_as_a_place_and_its_marks() {
         assert!(Marks::of_via(wrong).is_err(), "{wrong} is refused");
     }
 }
+
+// The r1 council (28 November), M4: the world taint a machine carried
+// was kept only in its maker's memory, so a node started again let a
+// world machine whose marks named no taint take ground work.
+#[test]
+fn a_node_started_again_keeps_world_machines_off_ground_work() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    let mut tern = made_by("/usr/bin/lend", "tern", a_day_out());
+    tern.marks = Some(Marks {
+        reach: vec![WORLD.to_owned()],
+        taints: Vec::new(),
+    });
+    book.made(&tern).expect("the make is booked");
+
+    // Started again: only the book and its command line say what it made.
+    let harbour = Program::parse("/usr/bin/lend:harbour-1").expect("a --via");
+    let via = Marks::of_via(r#"harbour-1={"reach":["world"],"taints":[]}"#).expect("marks");
+    let mut given = bare("/nowhere/steer".into(), None);
+    given.book = book.clone();
+    given.demand = demand::Given {
+        via_marks: demand::via_marks(std::slice::from_ref(&harbour), vec![via])
+            .expect("it marks a --via"),
+        makes_within: None,
+    };
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let (shared, _) = Shared::of(
+        Memory::default(),
+        (membership.hello(), "/nowhere/node".into()),
+        given,
+        to_dial,
+    );
+    let (standing, mut redialled) = mpsc::unbounded_channel();
+    redial_standing(
+        &book,
+        &["/usr/bin/lend".to_owned()],
+        &shared.store,
+        &standing,
+    );
+    while let Ok((made, _)) = redialled.try_recv() {
+        shared.book_for(&made);
+    }
+    harbour.named.set("harbour".to_owned()).expect("named once");
+    for name in ["tern", "harbour"] {
+        shared
+            .store
+            .put_machine(&claiming(name, &["basin"]))
+            .expect("what it says is kept");
+    }
+
+    let person = Admits::Asker(made::PERSON.to_owned());
+    for name in ["tern", "harbour"] {
+        let mut on_it = work(vec![Need::Machine(name.to_owned())]);
+        let placed = |work: &Work| {
+            matches!(
+                shared.place(work, Counts::Never, None, Screen::Ground, &person),
+                Placement::Placed { .. }
+            )
+        };
+        assert!(
+            !placed(&on_it),
+            "{name}, marked to reach world, takes no ground work once started again"
+        );
+        on_it.tolerates = vec![WORLD.to_owned()];
+        assert!(placed(&on_it), "{name} still takes work naming world");
+    }
+}
