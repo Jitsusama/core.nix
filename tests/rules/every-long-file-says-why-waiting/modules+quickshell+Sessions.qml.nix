@@ -1,0 +1,1 @@
+"modules/quickshell/Sessions.qml"

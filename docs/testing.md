@@ -63,7 +63,7 @@ Biome refuse theirs without one, and `every-suppression-says-why` holds the
 rest: a `# noqa`, `# type: ignore`, `# shellcheck disable=` or `qmllint
 disable` says why after the codes it names or in a comment just above.
 Those before the rule wait, counted by file, in
-`tests/rules/every-suppression-says-why-waiting.nix`, where a count only
+`tests/rules/every-suppression-says-why-waiting/`, where a count only
 falls.
 shellcheck's four optional checks that find faults but that many scripts
 still break, for a hidden failure, a `set -e` turned off, an uppercase
@@ -249,7 +249,7 @@ rebase moved and takes the rest from the builders. The one exception is a
 list every change adds to, which main moves faster than a run takes: when
 each shared file is one, the run at the head is that list's own check
 (`every-check-says-what-it-proves` for `check-descriptions.nix`, the check
-a `tests/rules/<check>-waiting.nix` is named for) with
+a file of `tests/rules/<check>-waiting/` is named for) with
 `nix-offload there . checks.x86_64-linux.<check>`, and the quarantine list
 needs only to read as a list of tests, each held whole once or each of its
 subtests once. Passing at more commits of the same change speaks no
@@ -385,7 +385,7 @@ under pytest do, nothing is added; where it can't, as with Rust's `assert!`
 and a Python `assert` of anything but a comparison, the assertion carries a
 message saying what was expected. `every-assert-says-what-was-wrong` holds
 it, and those before the rule wait, counted by file, in
-`tests/rules/every-assert-says-what-was-wrong-waiting.nix`, where a count
+`tests/rules/every-assert-says-what-was-wrong-waiting/`, where a count
 only falls.
 
 ### Promises
@@ -806,7 +806,7 @@ emptying, and then look. `every-fixed-wait-says-why` holds it: a sleep in
 a test polls, inside a loop that looks again, or says what passes while it
 waits, in a comment on its line or just above, or by sleeping for a named
 constant such as `UNHEARD`. Those before the rule wait, counted by file, in
-`tests/rules/every-fixed-wait-says-why-waiting.nix`, and a count only falls.
+`tests/rules/every-fixed-wait-says-why-waiting/`, and a count only falls.
 
 A bound on how long a step took, "asked, it ended within two seconds",
 states what an idle host takes, and a builder running sixteen builds makes
@@ -833,7 +833,7 @@ proved nothing; it runs where it can, such as in a VM. An `#[ignore]` says
 what runs it instead, as `#[ignore = "needs OpenSSH, which ... gives"]`
 does. `every-test-runs-or-fails` holds it, and the skips before the rule
 wait, counted by file, in
-`tests/rules/every-test-runs-or-fails-waiting.nix`.
+`tests/rules/every-test-runs-or-fails-waiting/`.
 
 A function, fake or fixture two tests need lives once, in the test
 library both import (`tests/lib/` for VM tests' Python), since a copy
@@ -842,7 +842,7 @@ drifts from the first the next time one is fixed.
 more in a second test file, whatever its name there, reading a Rust file's
 `#[cfg(test)]` module as test code too, and the copies before the rule
 wait, counted by file, in
-`tests/rules/every-test-function-lives-once-waiting.nix`.
+`tests/rules/every-test-function-lives-once-waiting/`.
 
 A Cargo.lock names every dependency its crates' manifests take, since Nix
 builds a crate offline but not locked: a lock left behind its manifest

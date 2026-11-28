@@ -1,0 +1,6 @@
+{
+  google = [
+    "shown"
+    "speaks"
+  ];
+}

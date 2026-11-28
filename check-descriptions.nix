@@ -7861,6 +7861,11 @@
     launcher's own words rather than libvirt's, each state offers its own acts and tells virsh its
     own command, and the VMs are ordered and counted as Programs shows them
   '';
+  waiting-lists-hold-one-entry-a-file = ''
+    a rule's waiting list read from a folder of one file for each entry passes a tree whose
+    entries wait and fails one with an entry that no longer waits, saying which, and an entry
+    under a name that isn't its own, or of another kind than its list holds, is refused
+  '';
   warp-passes-clippy = ''
     clippy finds nothing in warp or its tests
   '';

@@ -1,0 +1,7 @@
+{
+  dictation = [
+    "placed"
+    "shown"
+    "speaks"
+  ];
+}
