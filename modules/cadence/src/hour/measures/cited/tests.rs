@@ -657,16 +657,9 @@ fn a_message_whose_name_and_body_name_different_senders_backs_nothing() {
 }
 
 #[test]
-fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
+fn a_citation_line_that_can_t_be_read_is_said_by_its_line_and_what_it_lacks() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    let unread = |root: &Path| read_at(root).err().unwrap_or_default();
-    assert_eq!(
-        unread(root.path()),
-        "no mesh messages folder here",
-        "a machine with no mesh wasn't said unread"
-    );
     machine(root.path(), NOW - 600);
-    let mission = root.path().join("state/mission");
     let good = cited(&[(NOW - 300, "16V6F4", "aa11bb22", "12:00")]);
     let bad = "{\"ts\": \"not a time\"}";
     let zoneless = good.replace('Z', "");
@@ -716,6 +709,20 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
             m.behind
         );
     }
+}
+
+#[test]
+fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let unread = |root: &Path| read_at(root).err().unwrap_or_default();
+    assert_eq!(
+        unread(root.path()),
+        "no mesh messages folder here",
+        "a machine with no mesh wasn't said unread"
+    );
+    machine(root.path(), NOW - 600);
+    let mission = root.path().join("state/mission");
+    write_mission(root.path(), "cited.jsonl", "");
     write_mission(
         root.path(),
         "morning-2026-11-25.md",
@@ -766,7 +773,11 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
     );
     let both = super::read(&root.path().join("state"), NOW, "2026-11-25", None);
     let keys: Vec<&str> = both.iter().map(|m| m.key.as_str()).collect();
-    assert_eq!(keys, [super::KEY, super::answered::KEY]);
+    assert_eq!(
+        keys,
+        [super::KEY, super::answered::KEY],
+        "an unread hour didn't give both its measures, in order"
+    );
     for measure in &both {
         assert_eq!(measure.target, None, "an unread hour was judged");
         assert_eq!(measure.owner, KEEPER, "another answers for an unread hour");
@@ -776,5 +787,9 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
             measure.says
         );
     }
-    assert!(both[0].says.starts_with(SAYS));
+    assert!(
+        both[0].says.starts_with(SAYS),
+        "the unread citations measure lost its words: {}",
+        both[0].says
+    );
 }

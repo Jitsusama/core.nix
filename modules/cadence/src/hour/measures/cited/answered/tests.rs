@@ -61,9 +61,20 @@ fn a_question_to_joel_another_cell_had_already_answered_counts() {
         "the orchestrator's question of 27 November at 23:51 wasn't counted, though 9R6RA6 \
          had named both machines a minute before"
     );
-    assert!((m.now - 1.0).abs() < f64::EPSILON);
-    assert_eq!(m.target, Some(0.0));
-    assert_eq!(m.owner, "WCJQSG");
+    assert!(
+        (m.now - 1.0).abs() < f64::EPSILON,
+        "one answered question read as {}",
+        m.now
+    );
+    assert_eq!(
+        m.target,
+        Some(0.0),
+        "answered questions weren't held to none"
+    );
+    assert_eq!(
+        m.owner, "WCJQSG",
+        "another answers for the writer's questions"
+    );
 }
 
 #[test]

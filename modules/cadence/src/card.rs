@@ -135,8 +135,7 @@ const HELD_WHY_CHARS: usize = 120;
 /// lag, which read as gating gone stale while a hold stood: the hold stops
 /// only the watch after each merge, never a change's gate before it.
 fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
-    let held = crate::watch::held::standing(s);
-    match (&s.round, held) {
+    match (&s.round, crate::watch::held::standing(s)) {
         (round, Some(hold)) => {
             let by = hold
                 .from

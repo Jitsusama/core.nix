@@ -319,6 +319,18 @@ fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
         ],
         "a machine's World cells were miscounted, or the node wasn't named"
     );
+    let marked = json!({"Ok": {"Machines": [
+        {"name": "here", "state": "ready", "declared": {"costs_money": false}},
+        {"name": "v2s-gcp-1", "state": "ready", "worker": true,
+         "declared": {"costs_money": false, "reach": ["a-work-network"]}},
+    ]}});
+    let reached = world_here(&sessions, &[marked.to_string()], "here");
+    assert_eq!(
+        reached.target,
+        Some(0.0),
+        "a node its node reached as a worker, declaring no cost, wasn't a World node: {}",
+        reached.says
+    );
     let gone = world_here(&sessions, &[with_node("v2s-gcp-1", "gone")], "here");
     assert_eq!(
         judged(&gone),

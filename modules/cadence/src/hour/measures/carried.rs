@@ -136,8 +136,8 @@ const WORLD: &str = "repo.world";
 
 /// The busy World cells on `here` against those off it, from the same
 /// answers as [`carried`]: held to none here while a World node is live,
-/// a worker of the realm (one that costs money, leaves, or reaches
-/// aquifer, as mycelium's `is_worker` says) whose node says it's ready,
+/// a worker of the realm (one its node reached as a worker, or one that
+/// costs money or leaves) whose node says it's ready,
 /// and shown unjudged while none is. On 27 November 30 World cells were
 /// busy here all evening and none on the World node, and nothing said so
 /// (WCJQSG, 764e2e74), against A210E4CA's bar of under 40 here.
@@ -147,7 +147,7 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         .iter()
         .filter_map(|answer| crate::elsewhere::machines(answer))
         .flatten()
-        .filter(|m| m["state"] == "ready" && worker(&m["declared"]))
+        .filter(|m| m["state"] == "ready" && worker(m))
         .filter_map(|m| m["name"].as_str().map(str::to_owned))
         .filter(|name| name != here)
         .collect();
@@ -204,14 +204,14 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
     }
 }
 
-/// Whether a machine's declaration makes it a worker, as mycelium's
-/// `Declared::is_worker` says: lent or paid for, not one of Joel's own.
-fn worker(declared: &Value) -> bool {
-    declared["costs_money"] == true
-        || !declared["leaves_at"].is_null()
-        || declared["reach"]
-            .as_array()
-            .is_some_and(|reach| reach.iter().any(|r| r == "aquifer"))
+/// Whether the machines answer makes `machine` a worker, lent or paid
+/// for, not one of Joel's own: its node reached it as one, which mycelium
+/// marks `worker` and never takes from the machine's own word, or it
+/// declares a cost or a time it leaves. The network a work node reaches is
+/// left to mycelium's mark, since core names nothing built on it.
+fn worker(machine: &Value) -> bool {
+    let declared = &machine["declared"];
+    machine["worker"] == true || declared["costs_money"] == true || !declared["leaves_at"].is_null()
 }
 
 /// Each session the realms list, as its liveliest listing says it stands
