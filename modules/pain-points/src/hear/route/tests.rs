@@ -1,3 +1,7 @@
+//! Where each pain goes and what it says there: a session's cell, a hub's
+//! holder or the fallback, never the void, and a finding short enough to
+//! send that quotes his words and the window's title so neither can speak.
+
 use super::super::stalled;
 use super::*;
 
@@ -35,6 +39,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         routed_at: None,
         tries: 0,
         sends_failed_at: Vec::new(),
+        sent_late_at: None,
         unnoted_since: None,
         taken_by: None,
         answered_at: None,
@@ -184,7 +189,7 @@ fn a_hub_gives_the_narrowest_subjects_least_held_live_holder_never_one_refused()
         subject_hubs::Hub::new("launcher:dock", "HUB001", &["C00003"]),
     ];
     let held: BTreeMap<String, usize> = [("A00001".to_owned(), 2), ("B00002".to_owned(), 1)].into();
-    let took = holder(&said, &hubs, &live, &held, &routes, &[])
+    let took = holder(&said, &hubs, &live, &held, &routes, &[], None)
         .map(|(hub, fit, words)| (hub.cell.as_str(), fit, words));
     assert_eq!(
         took,
@@ -198,7 +203,8 @@ fn a_hub_gives_the_narrowest_subjects_least_held_live_holder_never_one_refused()
     );
     let retried = |held: &BTreeMap<String, usize>, failed_at: &[&str]| {
         let failed_at: Vec<String> = failed_at.iter().map(|f| (*f).to_owned()).collect();
-        holder(&said, &hubs, &live, held, &routes, &failed_at).map(|(_, fit, _)| fit.to_owned())
+        holder(&said, &hubs, &live, held, &routes, &failed_at, None)
+            .map(|(_, fit, _)| fit.to_owned())
     };
     // A00001 now holds fewer than B00002, which reorders the holders:
     // the one failed at still isn't given it.
@@ -208,17 +214,29 @@ fn a_hub_gives_the_narrowest_subjects_least_held_live_holder_never_one_refused()
             retried(&held, &["B00002"]),
             retried(&moved, &["A00001"]),
             retried(&held, &["B00002", "A00001"]),
+            retried(&held, &["B00002", "A00001", "C00003"]),
         ],
         [
             Some("A00001".to_owned()),
             Some("B00002".to_owned()),
+            Some("C00003".to_owned()),
             Some("B00002".to_owned())
         ],
-        "a pain whose send failed went to the holder it failed at while another fit, or \
-         with every holder failed at, not to the one holding fewest"
+        "a pain whose send failed went to a holder it failed at while another fit, the \
+         broader hub's included, or with every holder failed at, not to the narrowest \
+         hub's holder holding fewest"
+    );
+    let late = |at: &str| {
+        holder(&said, &hubs, &live, &held, &routes, &[], Some(at)).map(|(_, fit, _)| fit)
+    };
+    assert_eq!(
+        [late("A00001"), late("GONE01")],
+        [Some("A00001"), Some("B00002")],
+        "a pain whose send ran late went to a second holder while the first fit, or to \
+         the first gone, not to the one holding fewest"
     );
     let none = BTreeSet::from(["HUB001".to_owned(), "VOID01".to_owned()]);
-    let took = holder(&said, &hubs, &none, &held, &routes, &[])
+    let took = holder(&said, &hubs, &none, &held, &routes, &[], None)
         .map(|(hub, fit, _)| (hub.cell.as_str(), fit));
     assert_eq!(
         took, None,
@@ -231,7 +249,8 @@ fn a_hub_gives_the_narrowest_subjects_least_held_live_holder_never_one_refused()
             &live,
             &held,
             &routes,
-            &[]
+            &[],
+            None
         )
         .is_none(),
         "a hub took a pain missing a word of its subject"

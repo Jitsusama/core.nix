@@ -230,9 +230,12 @@ pub fn said(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> Ve
 /// the narrowest subject whose hub is live, the live holder holding the
 /// fewest of `held`, never one the routes say never to send to. A holder
 /// in `failed_at`, where a send of the pain failed, isn't given it again
-/// while another fits. Counting failures into the list instead would land
-/// back on one of them once the counts reordered it (#6774's round, F1
-/// and F7).
+/// while another fits, a broader hub's included. Counting failures into
+/// the list instead would land back on one of them once the counts
+/// reordered it (#6774's round, F1 and F7). A holder at `late_at`, where
+/// a send of it ran past its limit and so may have gone, is given it
+/// again while it fits, so no second holder works on it beside the first
+/// (#6774's round, F16).
 pub fn holder<'a>(
     said: &[String],
     hubs: &'a [subject_hubs::Hub],
@@ -240,20 +243,35 @@ pub fn holder<'a>(
     held: &BTreeMap<String, usize>,
     routes: &Routes,
     failed_at: &[String],
+    late_at: Option<&str>,
 ) -> Option<(&'a subject_hubs::Hub, &'a str, Vec<String>)> {
     let takes = |a: &str| live.contains(a) && !routes.refuses(a);
-    subject_hubs::taking(said, hubs, &takes)
-        .into_iter()
-        .find_map(|(hub, subject)| {
-            let mut fits: Vec<&String> = hub.fits.iter().filter(|f| takes(f)).collect();
-            // Stable, so holders holding as many keep the node's order.
-            fits.sort_by_key(|f| held.get(f.as_str()).copied().unwrap_or_default());
-            let fit = fits
-                .iter()
-                .find(|f| !failed_at.contains(f))
-                .or_else(|| fits.first())?;
-            Some((hub, fit.as_str(), subject))
+    // Each hub that takes it, narrowest first, with its live holders
+    // least-held first.
+    let taking: Vec<(&subject_hubs::Hub, Vec<String>, Vec<&String>)> =
+        subject_hubs::taking(said, hubs, &takes)
+            .into_iter()
+            .map(|(hub, subject)| {
+                let mut fits: Vec<&String> = hub.fits.iter().filter(|f| takes(f)).collect();
+                // Stable, so holders holding as many keep the node's order.
+                fits.sort_by_key(|f| held.get(f.as_str()).copied().unwrap_or_default());
+                (hub, subject, fits)
+            })
+            .collect();
+    let pick = |fit_for: &dyn Fn(&str) -> bool| {
+        taking.iter().find_map(|(hub, subject, fits)| {
+            let fit = fits.iter().copied().find(|f| fit_for(f))?;
+            Some((*hub, fit.as_str(), subject.clone()))
         })
+    };
+    // A late send may have landed, so its holder keeps the pain wherever
+    // it still fits. Else it goes to a holder no send failed at, of any
+    // hub that takes it, before going back to one that failed, so a hub
+    // of one holder doesn't hold a pain a broader hub could take (#6774's
+    // round, F6).
+    pick(&|f| late_at == Some(f))
+        .or_else(|| pick(&|f| !failed_at.iter().any(|x| x == f)))
+        .or_else(|| pick(&|_| true))
 }
 
 /// Whether a pain said in `session` goes to its own cell: live, not the
@@ -357,8 +375,12 @@ pub fn finding_held(
          commit, or name its #entry beside them in your landing note.",
     );
     for (n, pain) in pains.iter().take(NAMED_AT_MOST).enumerate() {
+        // A subject is a cell's own word, which the node gives only as
+        // one plain word of at most 80 characters, with no space or quote
+        // mark: it is quoted as the name it is, so it reads as no
+        // instruction of this finding's (#6774's round, F14).
         let to = held_as.get(&pain.key).map_or(String::new(), |subject| {
-            format!(", put to you as a holder of {subject}")
+            format!(", put to you as a holder of the subject \"{subject}\"")
         });
         let mut parts = vec![line(n, pain, &to, cells, offset_s)];
         if let Some(window) = &pain.looking_at {
