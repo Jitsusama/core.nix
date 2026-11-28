@@ -839,6 +839,54 @@ def test_a_line_saying_the_map_couldnt_draw_outlasts_its_patience_with_messages(
     opened.close()
 
 
+# A tab's timers can run late, as Chrome throttles a hidden one's, so the map's patience with
+# its messages can pass before its own timer (site.ts's, at TALK_PATIENCE_MS + 1) says so; this
+# holds that timer back by PATIENCE_LATE_MS, from before the page's first script.
+PATIENCE_LATE_MS = 6000
+PATIENCE_RUNS_LATE = f"""(() => {{
+  const set = globalThis.setTimeout;
+  globalThis.setTimeout = (run, wait, ...rest) =>
+    set(run, wait === {TALK_PATIENCE_MS + 1} ? wait + {PATIENCE_LATE_MS} : wait, ...rest);
+}})();"""
+# The next reading handed to the drawing fails to draw, as a broken one would, once site.ts
+# has handed it over: what the drawing first reads of it throws.
+BREAK_NEXT_READING = """() => {
+  const broken = { get() { throw new Error("a broken reading"); } };
+  const breaks = (e) => Object.defineProperty(e.detail, "machines", broken);
+  addEventListener("mycelium:now", breaks, { capture: true, once: true });
+}"""
+
+
+def test_a_drawer_hears_its_messages_waited_on_after_a_reading_that_couldnt_draw(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened.expecting("a reading failed to draw")
+    page = opened.page
+    page.add_init_script(PATIENCE_RUNS_LATE)
+    page.reload()
+    the_map_stands(page, "live")
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    # Past the patience, with its timer yet to say so, a reading handed over says the messages
+    # are waited on, and fails to draw, so the drawer still says they are read.
+    page.wait_for_timeout(TALK_PATIENCE_MS + 500)
+    page.evaluate(BREAK_NEXT_READING)
+    slow_talk_node.tell("cell", changed=[{"key": f"cell:{HEARD}", "standing": "moving"}])
+    asof = page.locator("#asof")
+    expect(asof, "a reading that failed to draw wasn't said").to_contain_text(
+        COULDNT_DRAW, timeout=PACE_MS
+    )
+    # Once the timer says the patience has passed, the drawer is told, as the reading that
+    # would have told it never drew.
+    expect(drawer, "a drawer kept reading what a reading that never drew waits on").to_contain_text(
+        DRAWER_WAITING, timeout=PATIENCE_LATE_MS + PACE_MS
+    )
+    opened.close()
+
+
 def test_a_stale_map_says_nothing_of_reading_its_messages(
     browser: Browser, slow_talk_served: Served
 ) -> None:
