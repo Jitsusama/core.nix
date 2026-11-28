@@ -28441,7 +28441,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let shared = made_for(dir.path(), &[]);
         let describes = |shared: &Shared<Memory>| {
-            let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+            let mut tern = placement::tests::machine("tern", "linux", 32, &[]);
             tern.declared = Some(crate::declared::Declared::default());
             shared.store.put_machine(&tern).expect("kept");
         };
