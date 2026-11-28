@@ -32,7 +32,7 @@ import {
 } from "./draw.ts";
 import { keptOf, looksOf } from "./looks.ts";
 import { machineHeadline, whenSaid } from "./machine.ts";
-import { allTold, type System, systemOf, type Thing, thingsHeld } from "./model.ts";
+import { allTold, type System, systemOf, thingsHeld } from "./model.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function element<T extends Element>(selector: string, kind: new () => T): T {
@@ -283,8 +283,7 @@ function landAsked(read: System, overdue = Date.now() - askedSince >= PATIENCE):
     return;
   }
   const records = recordsOf(read, machineWatch(), overdue);
-  const names = (things: readonly Thing[]): string[] => things.map((thing) => thing.name);
-  const landing = landingOf(names(reachedOf(read)), asked, records, names(awayOf(read)));
+  const landing = landingOf(reachedOf(read), asked, records, awayOf(read));
   if (landing.waits) {
     return;
   }

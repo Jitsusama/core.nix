@@ -62,13 +62,15 @@ pub struct Look {
 pub struct Thing {
     /// What kind of thing it is, as VKCF3Z's home addresses name kinds.
     pub kind: &'static str,
+    /// The name it is shown by, the node's made plain (parts.rs).
     pub name: String,
-    /// The name the node gave it, where that isn't `name`: a reader is shown
-    /// its name made plain, but a page that finds it by the node's name, as
-    /// the map finds a machine or a builder, is led there by this one. It is never shown,
-    /// only matched, so it stays as the node wrote it. None where the two
-    /// agree, or where the node gave it no name the map could find.
-    pub called: Option<String>,
+    /// The name the node gave it, as the node wrote it; none where it gave
+    /// none. A reader is shown `name`, but the thing is keyed, asked for and
+    /// found on the map by this one, so two shown alike stay two. It is never
+    /// shown, only matched.
+    pub own: Option<String>,
+    /// Its key in the daemon's records, which no other thing's is (keys.rs).
+    pub key: String,
     pub health: Health,
     /// How it stands, in a short sentence's words.
     pub says: String,
@@ -88,6 +90,16 @@ pub struct Thing {
     /// machine's cells, network, code, figures and acts (parts/ties.rs).
     /// Null for a thing with none.
     pub ties: Value,
+}
+
+impl Thing {
+    /// The name the node gave it, where that isn't `name`: a page that finds
+    /// it by the node's name, as the map finds a machine or a builder, is led
+    /// there by this one. None where the two agree, or where the node gave it
+    /// no name the map could find.
+    pub fn called(&self) -> Option<&str> {
+        self.own.as_deref().filter(|own| *own != self.name)
+    }
 }
 
 /// One of the system's four parts.
@@ -154,9 +166,10 @@ impl System {
 
     /// One machine's record, as `system.machine/1`: its record as the
     /// daemon holds it (`records`), with where and when it was read; none
-    /// when no part lists a machine by that name.
+    /// when no part lists a machine the node named so. A name is as the node
+    /// gave it, hidden characters and all, since that is what keys it.
     pub fn machine(&self, name: &str) -> Option<Value> {
-        let key = format!("machine:{name}");
+        let key = crate::keys::of("machine", name)?;
         let mut said = self
             .records()
             .into_iter()
@@ -210,7 +223,7 @@ impl System {
                     "says": thing.says,
                     "side": thing.side,
                     "looks": looks_json(thing),
-                    "called": thing.called,
+                    "called": thing.called(),
                     "address": thing.address,
                     "ties": thing.ties,
                 })
@@ -223,10 +236,10 @@ impl System {
     }
 }
 
-/// A thing's key, its kind and its name, as the daemon interface keys a
-/// record and VKCF3Z's home addresses name one.
+/// A thing's key, as the daemon interface keys its record: its kind and
+/// the node's own name for it, or its place where it has none (keys.rs).
 fn thing_key(thing: &Thing) -> Value {
-    json!(format!("{}:{}", thing.kind, thing.name))
+    json!(thing.key)
 }
 
 /// A thing's looks, each an object holding its own health, its side's
@@ -255,7 +268,7 @@ fn part_json(part: &Part) -> Value {
             "says": thing.says,
             "side": thing.side,
             "looks": looks_json(thing),
-            "called": thing.called,
+            "called": thing.called(),
             "address": thing.address,
             "ties": thing.ties,
         })).collect::<Vec<_>>(),
@@ -303,7 +316,8 @@ mod tests {
             says: format!("{name} says so"),
             side: Vec::new(),
             looks: Vec::new(),
-            called: None,
+            own: Some(name.to_owned()),
+            key: format!("machine:{name}"),
             address: None,
             ties: Value::Null,
         }
@@ -447,7 +461,8 @@ mod tests {
         let mut machines = part("machines", Health::Good);
         let mut kite = machine("kite", Health::Good);
         kite.kind = "builder";
-        kite.called = Some("kite\u{200b}".to_owned());
+        kite.own = Some("kite\u{200b}".to_owned());
+        kite.key = "builder:kite%E2%80%8B".to_owned();
         machines.things = vec![kite, machine("laptop", Health::Good)];
         let system = system(vec![machines]);
         let things = &system.json()["parts"][0]["things"];

@@ -39,9 +39,14 @@ system machine NAME          # one machine whole, and what can be done with it
 system machine NAME --json   # system.machine/1, that machine's record
 ```
 
-A machine's record is its thing, as in `things` below, with its `key`
-(`machine:NAME`), `part`, and the `machine` and `read_at` it was read
-at.
+A machine's record is its thing, as in `things` below, with its `key`,
+`part`, and the `machine` and `read_at` it was read at. Its key is
+`machine:` and the name the node gave it, each byte but letters, digits
+and `-._~` percent-encoded (`machine:kite`, `machine:kite%E2%80%8B`), so
+two shown alike by one plain name keep a record each; one the node gave
+no name is `machine:#1`, `machine:#2` in the node's order, and a name the
+node gives twice is `machine:kite#2` from its second. A builder's is
+`builder:` so too.
 
 `system machine` exits 66 (not found) for a name no part lists, and 69
 (unavailable) when the machines couldn't be read at all, so a node that

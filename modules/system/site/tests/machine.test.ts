@@ -15,7 +15,7 @@ import {
   whenSaid,
 } from "../machine.ts";
 import { tiesOf } from "../ties.ts";
-import type { Part, System, Thing } from "../model.ts";
+import { keyOf, type Part, type System, type Thing } from "../model.ts";
 
 const deeper = { command: "mycelium machines", site: "mycelium/", launcher: "Machines" };
 
@@ -55,6 +55,7 @@ const ties = {
 function machine(name: string, health: Thing["health"], side: string[] = []): Thing {
   return {
     kind: "machine",
+    key: keyOf("machine", name),
     name,
     health,
     says: "",

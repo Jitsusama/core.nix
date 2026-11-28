@@ -18,6 +18,7 @@
 use serde_json::Value;
 
 use super::plain_name;
+use crate::keys::keyed;
 use crate::record::{Health, Look, Thing};
 
 /// The most of a node's reason a builder's line carries, in characters:
@@ -38,7 +39,9 @@ const PROOFS: [&str; 6] = ["none", "unproven", "passing", "failing", "dropped", 
 /// record, so only the worse is kept: a fine one never hides a failing one.
 /// Two as bad are joined, each saying its own words, so neither the node's
 /// order nor a tie decides which the reader hears of. Builders without a
-/// name are all said unnamed, so they too are one, said at its worst.
+/// name are all said unnamed, so they too are one, said at its worst. Each
+/// kept is keyed by the node's own name for the one that leads it (keys.rs),
+/// and as no two kept are drawn alike, no two share a key.
 pub fn builders(said: &Value) -> Vec<(Thing, Vec<String>)> {
     let mut read: Vec<(Thing, Vec<String>)> = said
         .pointer("/Ok/Builders")
@@ -65,6 +68,7 @@ pub fn builders(said: &Value) -> Vec<(Thing, Vec<String>)> {
             kept.push((thing, looks));
         }
     }
+    keyed(kept.iter_mut().map(|(thing, _)| thing));
     kept
 }
 
@@ -106,16 +110,15 @@ fn joined(first: &mut (Thing, Vec<String>), other: Thing, words: Vec<String>) {
 /// reason whole, since what to do about a builder is in it. Its name is
 /// made plain as any text the system shows, and a state or lender's word is
 /// matched in the one form a look would show it (`plain`), so no look ever
-/// names a word this build knows. The map draws a builder by the node's own
-/// name, so where the plain one differs the builder is called by that too,
-/// for the page to find it there; a name the map drops, an empty one, it is
-/// called by none.
+/// names a word this build knows. The node's own name is kept beside it, as
+/// the builder is keyed and found on the map by that; an empty one is none,
+/// since nothing finds it by that.
 fn builder(said: &Value) -> (Thing, Vec<String>) {
     let name = plain_name(said);
-    let called = said
+    let own = said
         .get("name")
         .and_then(Value::as_str)
-        .filter(|own| !own.is_empty() && *own != name)
+        .filter(|own| !own.is_empty())
         .map(str::to_owned);
     let lender = said.get("said").and_then(Value::as_str).and_then(plain);
     let proof = lender.as_deref().filter(|said| PROOFS.contains(said));
@@ -175,7 +178,9 @@ fn builder(said: &Value) -> (Thing, Vec<String>) {
             })
             .collect(),
         side: look.into_iter().collect(),
-        called,
+        own,
+        // Each builder is keyed once those drawn alike are joined (keys.rs).
+        key: String::new(),
         address: None,
         ties: Value::Null,
     };
@@ -674,7 +679,7 @@ mod tests {
         ] } }));
         let called: Vec<(&str, Option<&str>)> = said
             .iter()
-            .map(|(thing, _)| (thing.name.as_str(), thing.called.as_deref()))
+            .map(|(thing, _)| (thing.name.as_str(), thing.called()))
             .collect();
         assert_eq!(
             called,
@@ -688,7 +693,8 @@ mod tests {
         for nameless in [json!(""), json!(7), Value::Null] {
             let said = builders(&json!({ "Ok": { "Builders": [{ "name": nameless }] } }));
             assert_eq!(
-                said[0].0.called, None,
+                said[0].0.called(),
+                None,
                 "a builder named {nameless} gives the map no name to find it by"
             );
         }

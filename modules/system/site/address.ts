@@ -2,8 +2,11 @@
 // the launcher and the map link to: the machine it names, and the row the
 // cursor lands on for it once the page is drawn.
 
-import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW, machineRow } from "./draw.ts";
-import type { System } from "./model.ts";
+import { AWAY_MORE_ROW, AWAY_NAMED, MACHINES_DRAWN, MORE_ROW } from "./draw.ts";
+import { keyOf, type System, type Thing } from "./model.ts";
+
+/** A machine as a landing finds it: by its key, which its row is drawn under. */
+type Keyed = Pick<Thing, "key">;
 
 /** The page's address for a machine, its name still encoded. */
 const ASKED = /^#machine=(?<name>.+)$/u;
@@ -81,15 +84,18 @@ function askedOf(hash: string): string | undefined {
 /**
  * Where the cursor lands for `name`, among `machines` in reach in the order
  * they are drawn, or `away`, those out of reach, each a row of its own, as
- * the `records` that may name it stand.
+ * the `records` that may name it stand. The name is the node's own, as the
+ * map and the launcher link by, so it finds the machine by its key: one
+ * shown alike, by the same plain name or unnamed, is never taken for it.
  */
 function landingOf(
-  machines: readonly string[],
+  machines: readonly Keyed[],
   name: string,
   records: Records,
-  away: readonly string[] = [],
+  away: readonly Keyed[] = [],
 ): Landing {
-  const gone = away.indexOf(name);
+  const key = keyOf("machine", name);
+  const gone = away.findIndex((thing) => thing.key === key);
   if (gone >= AWAY_NAMED) {
     return {
       row: AWAY_MORE_ROW,
@@ -97,9 +103,9 @@ function landingOf(
     };
   }
   if (gone >= 0) {
-    return { row: machineRow(name) };
+    return { row: key };
   }
-  const at = machines.indexOf(name);
+  const at = machines.findIndex((thing) => thing.key === key);
   if (at < 0 && records === "coming") {
     return { waits: true };
   }
@@ -123,7 +129,7 @@ function landingOf(
       note: `${name} isn't among the first ${MACHINES_DRAWN} machines drawn here; the map has it.`,
     };
   }
-  return { row: machineRow(name) };
+  return { row: key };
 }
 
 export { askedOf, type Landing, landingOf, type Records, recordsOf, type Watch };

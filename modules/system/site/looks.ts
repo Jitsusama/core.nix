@@ -11,6 +11,7 @@ import { worstOf } from "./machine.ts";
 import {
   capital,
   type Health,
+  keyName,
   named,
   numbered,
   type Part,
@@ -179,7 +180,7 @@ function thingLooks(part: Part, drawn: number): readonly Look[] {
         // is, or "osprey: Not answering" reads as the machine going down.
         words: thing.kind === "machine" ? capital(words) : `${capital(thing.kind)} ${words}`,
         href: hrefOf(thing),
-        row: `look:${thing.kind}:${encodeURIComponent(thing.name)}:${key}`,
+        row: `look:${thing.kind}:${keyName(thing)}:${key}`,
         matters,
         act: thing.ties.acts.link,
       }));

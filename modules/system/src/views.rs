@@ -164,7 +164,7 @@ fn tied(thing: &Thing, here: &str) -> Vec<Record> {
         ("network", said::network(&thing.ties)),
         (
             "code",
-            said::code(&thing.ties, &thing.name, thing.name == here),
+            said::code(&thing.ties, &thing.name, thing.own.as_deref() == Some(here)),
         ),
     ]
     .into_iter()
@@ -182,17 +182,20 @@ fn told(said: &Said) -> String {
 }
 
 /// One machine, whole: how it stands, its kind, its ties to the other
-/// parts, and what can be done with it; none when no part lists it by
-/// that name. `now` is the moment it's read at, in seconds since 1970.
+/// parts, and what can be done with it; none when no part lists one the
+/// node named so. It is asked for by the node's own name, as it is keyed,
+/// but said by its plain one, so no hidden character the node wrote reaches
+/// the terminal. `now` is the moment it's read at, in seconds since 1970.
 pub fn machine(system: &System, name: &str, pen: &Pen, room: Room, now: i64) -> Option<String> {
-    let thing = machines(system).find(|thing| thing.name == name)?;
+    let thing = machines(system).find(|thing| thing.own.as_deref() == Some(name))?;
+    let shown = thing.name.as_str();
     let head = vec![format!(
         "{}{}",
-        pen.title(&format!("machine {name}")),
+        pen.title(&format!("machine {shown}")),
         pen.role("muted", &format!("{ITEMS}read on {}", system.machine))
     )];
     let stands = (
-        name.to_owned(),
+        shown.to_owned(),
         Some(thing.health),
         thing.says.clone(),
         None,
@@ -214,7 +217,7 @@ pub fn machine(system: &System, name: &str, pen: &Pen, room: Room, now: i64) -> 
         ("network", Some(told(&said::network(ties)))),
         (
             "code",
-            Some(told(&said::code(ties, name, name == system.machine))),
+            Some(told(&said::code(ties, shown, name == system.machine))),
         ),
         ("itself", Some(told(&said::itself(ties, now)))),
         ("home", home(thing)),
@@ -284,7 +287,8 @@ mod tests {
                         says: "is short of memory, runs 3 busy sessions".to_owned(),
                         side: Vec::new(),
                         looks: Vec::new(),
-                        called: None,
+                        own: Some("laptop".to_owned()),
+                        key: "machine:laptop".to_owned(),
                         address: Some("mycelium/#machine=laptop".to_owned()),
                         ties: ties(),
                     }],

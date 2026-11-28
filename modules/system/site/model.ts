@@ -18,6 +18,14 @@ type Health = "good" | "watch" | "bad" | "unread";
 interface Thing {
   /** Its kind, as its key opens: machine or builder. */
   readonly kind: string;
+  /**
+   * Its record's key, which no other thing's is: its kind and the node's own
+   * name for it, encoded as `keyOf` encodes one, or its place among those the
+   * node named none (the daemon's keys.rs). Two shown by one name are told
+   * apart by it, so every row drawn of a thing is keyed by it.
+   */
+  readonly key: string;
+  /** The name it is shown by, the node's made plain. */
   readonly name: string;
   /**
    * The name the node gave it, where the daemon shows it by another made
@@ -237,6 +245,7 @@ function thingOf(held: Holds, key: string, unread: string[]): Thing | undefined 
   }
   return {
     kind: kindOf(key),
+    key,
     name,
     ...(called === undefined ? {} : { called }),
     health: healthOf(text(record, "health")),
@@ -268,6 +277,32 @@ function thingsHeld(machines: Held, builders: Held): Holds {
 /** The kind a thing's key names, as `machine:kestrel` opens. */
 function kindOf(key: string): string {
   return key.slice(0, Math.max(0, key.indexOf(":")));
+}
+
+/** The bytes a key holds as they are, as the daemon's does (its homes.rs). */
+const UNRESERVED = /^[A-Za-z0-9._~-]$/u;
+
+/**
+ * The key of a thing of `kind` the node named `name`, as the daemon keys one
+ * (its keys.rs): each byte of the name but letters, digits and `-._~`
+ * percent-encoded, so an address naming a machine as its node does finds
+ * the one so named and no other shown alike. One the node named none is
+ * keyed by its place, so no name finds it.
+ */
+function keyOf(kind: string, name: string): string {
+  const encoded = [...new TextEncoder().encode(name)].map((byte) => {
+    const char = String.fromCodePoint(byte);
+    return UNRESERVED.test(char) ? char : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+  });
+  return `${kind}:${encoded.join("")}`;
+}
+
+/**
+ * A thing's key past its kind, which no other thing of its kind holds, for a
+ * row drawn of it to be told from one drawn of another shown alike.
+ */
+function keyName(thing: Pick<Thing, "key">): string {
+  return thing.key.slice(thing.key.indexOf(":") + 1);
 }
 
 /** The things of the kind `kind` in `part`, in its order. */
@@ -350,4 +385,4 @@ function allTold(
 }
 
 export type { Deeper, Health, Part, System, Thing, ThingLook };
-export { allTold, capital, named, numbered, systemOf, thingsHeld, thingsOf, WORDS };
+export { allTold, capital, keyName, keyOf, named, numbered, systemOf, thingsHeld, thingsOf, WORDS };

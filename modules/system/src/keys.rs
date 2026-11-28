@@ -1,6 +1,51 @@
 //! Each thing's key in the daemon's records, which the page's record map
 //! holds each thing by: a key two things share is one record, the later
 //! dropping the earlier, so a healthy machine could hide a failing one.
+//!
+//! A thing is keyed by its kind and the name its node gave it, as it was
+//! given, so two whose names differ only by hidden or escape characters,
+//! which a reader is shown alike, are kept apart: `machine:kite` and
+//! `machine:kite%E2%80%8B`. The name is encoded as an address carries it
+//! (homes.rs), so a key stays visible ASCII whatever the node wrote. A thing
+//! the node gave no name is keyed by its place among those of its kind that
+//! have none, in the node's order, `machine:#1`, so one the node named
+//! "unnamed" keeps `machine:unnamed`. A name the node gives twice is keyed
+//! by its showing from the second on, `machine:kite#2`. No encoded name
+//! holds a `#`, so no name can make another thing's key.
+
+use std::collections::HashMap;
+
+use crate::homes::encoded;
+use crate::record::Thing;
+
+/// The key of a thing of `kind` the node named `own`, as `System::machine`
+/// asks for one; none for no name, since a thing the node named none is
+/// known only by its place.
+pub fn of(kind: &str, own: &str) -> Option<String> {
+    (!own.is_empty()).then(|| format!("{kind}:{}", encoded(own)))
+}
+
+/// Gives each of `things` a key no other of them holds. They are taken in
+/// the node's order rather than one that changes as they stand, so a key
+/// follows a thing rather than its health.
+pub fn keyed<'a>(things: impl IntoIterator<Item = &'a mut Thing>) {
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut nameless: HashMap<&str, usize> = HashMap::new();
+    for thing in things {
+        let Some(key) = thing.own.as_deref().and_then(|own| of(thing.kind, own)) else {
+            let place = nameless.entry(thing.kind).or_default();
+            *place += 1;
+            thing.key = format!("{}:#{place}", thing.kind);
+            continue;
+        };
+        let showing = seen.entry(key.clone()).or_default();
+        *showing += 1;
+        thing.key = match *showing {
+            1 => key,
+            showing => format!("{key}#{showing}"),
+        };
+    }
+}
 
 #[cfg(test)]
 mod tests {

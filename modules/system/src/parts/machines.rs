@@ -13,6 +13,7 @@ use serde_json::Value;
 use super::builders::builders;
 use super::ties::ties;
 use super::{Answer, and, count, plain_name, side_of, unread};
+use crate::keys::keyed;
 use crate::record::{Deeper, Health, Look, Part, Thing};
 use crate::words::grouped;
 
@@ -141,6 +142,8 @@ pub fn machines(
             (thing, looks)
         })
         .collect();
+    // Keyed in the node's order, before they are sorted as they stand.
+    keyed(read.iter_mut().map(|(thing, _)| thing));
     // The worst first, then by name, so the line a look wants leads. The
     // builders follow the machines, each kind the worst first.
     read.sort_by(|(a, _), (b, _)| b.health.cmp(&a.health).then_with(|| a.name.cmp(&b.name)));
@@ -248,10 +251,8 @@ impl Said {
 /// it, its worst first. Its name is made plain as a builder's is, and said
 /// unnamed where nothing of it is left, so the node's text never reaches
 /// the page unplain and a machine that can't be named is still seen. The
-/// map draws a machine by the node's own name, so where the plain one
-/// differs the machine is called by that too, for the page to find it
-/// there; a name the map can't find it by, an empty one, it is called by
-/// none.
+/// node's own name is kept beside it, as the machine is keyed and found on
+/// the map by that; an empty one is none, since nothing finds it by that.
 fn machine(
     said: &Value,
     sessions: Option<&Value>,
@@ -279,18 +280,18 @@ fn machine(
     if let Some(sessions) = sessions {
         line.push(format!("runs {}", sessions_said(sessions)));
     }
-    let name = plain_name(said);
-    let called = Some(name_of(said))
-        .filter(|own| !own.is_empty() && *own != name)
-        .map(str::to_owned);
     let thing = Thing {
         kind: "machine",
-        name,
+        name: plain_name(said),
         health,
         says: line.join(", "),
         side,
         looks,
-        called,
+        own: Some(name_of(said))
+            .filter(|own| !own.is_empty())
+            .map(str::to_owned),
+        // Each machine is keyed once all are read (keys.rs).
+        key: String::new(),
         address: None,
         ties: Value::Null,
     };
@@ -1214,7 +1215,7 @@ mod tests {
         let called: Vec<(&str, Option<&str>)> = part
             .things
             .iter()
-            .map(|thing| (thing.name.as_str(), thing.called.as_deref()))
+            .map(|thing| (thing.name.as_str(), thing.called()))
             .collect();
         assert_eq!(
             called,
@@ -1228,7 +1229,8 @@ mod tests {
         for nameless in [json!(""), json!(7), Value::Null] {
             let part = machines_named(std::slice::from_ref(&nameless));
             assert_eq!(
-                part.things[0].called, None,
+                part.things[0].called(),
+                None,
                 "a machine named {nameless} gives the map no name to find it by"
             );
         }

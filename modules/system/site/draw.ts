@@ -28,6 +28,7 @@ import type { Look, Looks } from "./looks.ts";
 import {
   capital,
   type Health,
+  keyName,
   named,
   numbered,
   type Part,
@@ -51,11 +52,6 @@ const AWAY = "away";
 
 /** The row the machines out of reach past those named are reached by. */
 const AWAY_MORE_ROW = `${AWAY}:more`;
-
-/** The row a machine's name sits on, the first of its section. */
-function machineRow(name: string): string {
-  return `machine:${name}`;
-}
 
 /** The other parts, said across the machines, in the order they are drawn. */
 const ACROSS = ["mycelium", "network", "code"] as const;
@@ -237,7 +233,7 @@ function actsOf(thing: Thing): string {
   const open =
     link === undefined
       ? ""
-      : `<a class="row act" data-row="act:${escaped(thing.name)}" href="${escaped(link)}">Open in the Launcher</a>`;
+      : `<a class="row act" data-row="act:${escaped(keyName(thing))}" href="${escaped(link)}">Open in the Launcher</a>`;
   const said = commands.map(command).join("");
   return open === "" && said === "" ? "" : `<p class="acts">${open}${said}</p>`;
 }
@@ -249,10 +245,10 @@ function machineOf(thing: Thing, at: number, here: string, when: (at: string) =>
   const kind = kindOf(thing, here);
   const kindLine = kind === undefined ? "" : `<p class="kind">${escaped(kind)}</p>`;
   const ties = tiesOf(thing, here, when)
-    .map((tie) => tieOf(tie, `${tie.name.toLowerCase()}:${thing.name}`))
+    .map((tie) => tieOf(tie, `${tie.name.toLowerCase()}:${keyName(thing)}`))
     .join("");
   return `<section class="machine ${thing.health}" id="${id}" data-part="${id}"${homeHere(thing)} aria-labelledby="name-${id}">
-  <h2 class="name" id="name-${id}"><a class="row" data-row="${escaped(machineRow(thing.name))}" data-health="${thing.health}" href="${escaped(onTheMap(thing))}"><span translate="no">${name}</span>${spoken(thing.health)}</a></h2>
+  <h2 class="name" id="name-${id}"><a class="row" data-row="${escaped(thing.key)}" data-health="${thing.health}" href="${escaped(onTheMap(thing))}"><span translate="no">${name}</span>${spoken(thing.health)}</a></h2>
   ${kindLine}
   <p class="standing health ${thing.health}">${mark(thing.health)}${escaped(standing(thing))}</p>
   <div class="ties">${ties}</div>
@@ -312,7 +308,7 @@ function awayRow(thing: Thing, when: (at: string) => string): string {
   const cells = thing.ties.cells;
   const left = cells === undefined ? 0 : cells.busy + cells.idle;
   const stranded = left === 0 ? "" : `, ${counted(left, "cell")} still on it`;
-  return `<li><a class="row" data-row="${escaped(machineRow(thing.name))}" data-health="${thing.health}" href="${escaped(onTheMap(thing))}"><span translate="no">${escaped(thing.name)}</span></a><span class="heard">${escaped(`${heard}${stranded}`)}</span></li>`;
+  return `<li><a class="row" data-row="${escaped(thing.key)}" data-health="${thing.health}" href="${escaped(onTheMap(thing))}"><span translate="no">${escaped(thing.name)}</span></a><span class="heard">${escaped(`${heard}${stranded}`)}</span></li>`;
 }
 
 /** `count` of `thing`, in figures, the word made plural past one. */
@@ -497,7 +493,6 @@ export {
   looksDrawn,
   MACHINES_DRAWN,
   MORE_ROW,
-  machineRow,
   machinesOf,
   NOT_KNOWN,
   NOTHING,
