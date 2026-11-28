@@ -309,7 +309,8 @@ pub fn hear(
 /// What of `reply`, sent by `from`, answers the line filed as `key` in
 /// `question`: all of it where the question held one line naming the key,
 /// else the item numbered as the question numbered the line naming it.
-/// A reply opening with its sender's address is read past it.
+/// A reply opening with its sender's address is read past it, and one to
+/// a question of one line past the `1.` an owner may number its answer.
 fn item_for(question: &str, reply: &str, from: &str, key: &str) -> Option<String> {
     let needle = flat(&causes::shell_quoted(key));
     let reply = reply
@@ -325,13 +326,24 @@ fn item_for(question: &str, reply: &str, from: &str, key: &str) -> Option<String
         })
         .collect();
     if numbered.is_empty() {
-        return question.contains(&needle).then(|| reply.to_owned());
+        return question
+            .contains(&needle)
+            .then(|| unnumbered(reply).to_owned());
     }
     let (number, _) = numbered.iter().find(|(_, said)| said.contains(&needle))?;
     items(reply)
         .into_iter()
         .find(|(n, _)| n == number)
         .map(|(_, item)| item)
+}
+
+/// `reply` read past the `1.`, `1:` or `1)` it opens with, if it does.
+fn unnumbered(reply: &str) -> &str {
+    reply
+        .strip_prefix('1')
+        .and_then(|rest| rest.strip_prefix(['.', ':', ')']))
+        .filter(|rest| rest.starts_with(char::is_whitespace))
+        .map_or(reply, str::trim_start)
 }
 
 /// `text` with its whitespace runs made one space, as a question is sent.
@@ -367,8 +379,11 @@ fn items(reply: &str) -> Vec<(usize, String)> {
 /// `None:` and why, or the change that fixed it, the item opening with it,
 /// as `core #123`, or with `Fixed:` before it. A change named anywhere
 /// else, as "went red after core #6865", is the line's history, not its
-/// fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words.
+/// fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words,
+/// rid of backticks, since an owner often quotes a change as code, and a
+/// change so quoted would read as no change, here or where it runs.
 fn word_of(item: &str) -> Option<Said> {
+    let item = item.replace('`', "");
     let item = flat(item.trim_start_matches(['*', '_', ' ']));
     let said = |text: &str| text.trim().chars().take(SAID_AT_MOST).collect::<String>();
     if item

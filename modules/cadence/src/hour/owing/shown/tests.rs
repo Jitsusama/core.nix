@@ -619,3 +619,49 @@ fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
         "a word stamped ahead of the hour outstood the owner's word after it"
     );
 }
+
+/// An owner often quotes a change as code, and may number the one answer
+/// to a question of one line; neither hides the word it says.
+#[test]
+fn a_quoted_or_numbered_answer_still_names_its_fix() {
+    let change = |text: &str| {
+        Some(Said::Change {
+            text: text.to_owned(),
+            live: Live::No,
+        })
+    };
+    for (fix, said) in [
+        ("`core #7196` stops it.", "core #7196 stops it."),
+        ("Fixed: `core #7196`.", "Fixed: core #7196."),
+    ] {
+        assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
+    }
+    assert_eq!(
+        word_of("`None:` a holiday."),
+        Some(Said::Unneeded("a holiday.".to_owned())),
+        "a quoted None: wasn't read as needing no fix"
+    );
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    for (n, numbered) in [
+        "1. None: a holiday.",
+        "1) None: a holiday.",
+        "1: None: a holiday.",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let at = NOW + 600 * (i64::try_from(n).expect("a few") + 1);
+        let reply = message(at, "OWNER", "CADENCE", Some(&questions[0].id), numbered);
+        let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
+        assert_eq!(
+            ledger[0]
+                .shown
+                .word
+                .as_ref()
+                .map(|w| (w.said.clone(), w.at)),
+            Some((Said::Unneeded("a holiday.".to_owned()), at)),
+            "{numbered:?}, the answer to a question of one line, wasn't heard"
+        );
+    }
+}
