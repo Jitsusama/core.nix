@@ -407,13 +407,14 @@ fn cut_command(
     if let Some(report) = told_report(config, period, cut, now) {
         return give_report(context, schema, &report, false);
     }
-    // A history of an older shape is brought up to date as it's read,
-    // which takes minutes and says so as it goes, and is left to finish.
-    if wait || History::older(&config.history()).is_some() {
+    let whole = |context: &Context| {
         let history = readable(context, config)?;
         let picture = Picture::read_spend(&history, config, now).map_err(unread)?;
         let report = report::cut(&picture, period, cut, report::REPORTED);
-        return give_report(context, schema, &report, false);
+        give_report(context, schema, &report, false)
+    };
+    if wait {
+        return whole(context);
     }
     // Said on stderr but for the JSON forms, whose stderr carries the
     // error as JSON, as `moved` says its wait.
@@ -422,18 +423,34 @@ fn cut_command(
         .and_then(Result::ok);
     let (said, heard) = std::sync::mpsc::channel();
     let owned = config.clone();
+    // Even learning the history's shape opens it, which a writer holding
+    // it keeps waiting ten seconds, so that is timed with the read.
     std::thread::spawn(move || {
+        if History::older(&owned.history()).is_some() {
+            let _ = said.send(None);
+            return;
+        }
         let read = History::open(&owned.history())
             .and_then(|history| Picture::read_spend(&history, &owned, now))
             .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
-        let _ = said.send(read);
+        let _ = said.send(Some(read));
     });
     match heard.recv_timeout(READ_WITHIN) {
         Ok(read) => {
             if let Some(reading) = reading {
-                let _ = reading.done("read");
+                let _ = reading.done(if read.is_some() {
+                    "read"
+                } else {
+                    "of an older shape"
+                });
             }
-            give_report(context, schema, &read.map_err(unread)?, false)
+            match read {
+                Some(read) => give_report(context, schema, &read.map_err(unread)?, false),
+                // A history of an older shape is brought up to date as it's
+                // read, which takes minutes and says so as it goes, and is
+                // left to finish.
+                None => whole(context),
+            }
         }
         Err(_) => {
             if let Some(reading) = reading {
@@ -499,10 +516,12 @@ fn cut_off(
         ),
     )
     .try_this(asked);
-    let written = (!context.format().is_json())
-        .then(|| last_written(config, id))
-        .flatten();
-    match written {
+    // A JSON answer's stdout is the report's shape or nothing, so the
+    // watch's words are given only to the forms a person reads.
+    if context.format().is_json() {
+        return Err(failure.because("and what the watch last wrote is given as text alone"));
+    }
+    match last_written(config, id) {
         Some((words, at)) => {
             wrote(context.say(&words))?;
             let zone = config.zone().unwrap_or_else(|_| crate::time::Zone::utc());

@@ -303,6 +303,29 @@ fn a_cut_from_a_pass_long_gone_is_read_again() {
     assert_eq!(report.exit, Exit::Done, "{}", report.stderr);
 }
 
+// A history held by another writer keeps even the look at its shape
+// waiting ten seconds, and the deadline counts that wait too, as a hold
+// on the Mac's own history showed on 28 November.
+#[test]
+fn a_cut_of_a_history_held_is_cut_off_in_time() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = config_in(dir.path()).history();
+    drop(History::open(&path).expect("a history is made"));
+    let holder = rusqlite::Connection::open(&path).expect("the history opens");
+    holder
+        .execute_batch("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE; SELECT 1 FROM meta;")
+        .expect("the history is held");
+    let began = std::time::Instant::now();
+    let report = ran(dir.path(), &["report", "today", "by", "budget"]);
+    let took = began.elapsed();
+    assert_eq!(report.exit, Exit::TryAgain, "{}", report.stderr);
+    assert!(
+        took < READ_WITHIN + Duration::from_secs(2),
+        "a held history kept the report {took:?}"
+    );
+    drop(holder);
+}
+
 // Cut off before the history was read, a report gives what the watch
 // last wrote for it and says it's to try again; with nothing written it
 // gives nothing, and says that.
