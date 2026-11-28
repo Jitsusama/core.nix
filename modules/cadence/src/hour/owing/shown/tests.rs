@@ -501,10 +501,11 @@ fn a_held_line_s_question_says_only_how_it_closes() {
     }
 }
 
-/// A line whose fix its owner named closes fixed once no measure carries
-/// it, whether its source made nothing this hour or made others but it,
-/// rather than staying open for good or closing as gone, its fix
-/// uncounted. One whose fix wasn't named closes no such way.
+/// A line whose fix its owner named closes fixed once a read finds no
+/// measure carrying it, whether its source made nothing this hour or made
+/// others but it, rather than staying open for good or closing as gone,
+/// its fix uncounted. An hour whose measure came back unread tells nothing,
+/// so leaves it open, and one whose fix wasn't named closes no such way.
 #[test]
 fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     let mut ledger = Vec::new();
@@ -520,7 +521,18 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
             at: NOW + 100,
         });
     }
-    file(&mut ledger, &[red("relay:y")], "2026-11-15", NOW + 2 * DAY);
+    let unread = measure("slips", Class::Slip, 0.0, None);
+    file(
+        &mut ledger,
+        &[unread, red("relay:y")],
+        "2026-11-15",
+        NOW + 2 * DAY,
+    );
+    assert!(
+        ledger.iter().any(|e| e.open && e.key == "hour:slips"),
+        "a line whose fix was named closed in an hour that couldn't read its measure"
+    );
+    file(&mut ledger, &[], "2026-11-16", NOW + 3 * DAY);
     let how = |key: &str| {
         ledger
             .iter()

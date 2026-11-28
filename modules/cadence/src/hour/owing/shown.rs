@@ -149,7 +149,10 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
 /// Whether `entry`, open and held to a fix shown, has its fix named with
 /// `--done` while no measure this hour carries it. Its figure can't come
 /// back in to show the fix, so it would stay open for good, or close a day
-/// on as gone with the fix its owner named left uncounted.
+/// on as gone with the fix its owner named left uncounted. A measure that
+/// came back unread still carries its key, so that hour, which tells
+/// nothing, leaves the line as it is; a read that makes no lines at all
+/// shows the line isn't carried.
 pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure]) -> bool {
     let key = entry.key.strip_prefix("hour:").unwrap_or(&entry.key);
     // A line filed for each of its measure's owners carries the owner
