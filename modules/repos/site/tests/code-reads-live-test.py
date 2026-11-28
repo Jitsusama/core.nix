@@ -211,7 +211,10 @@ def code_opened(browser: Browser, code_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def code_page(code_opened: Opened) -> Page:
-    return code_opened.page
+    """Hand over Code once shown, since a first press on a page still waiting only shows it."""
+    page = code_opened.page
+    expect(page.locator("html"), "Code was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+    return page
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:

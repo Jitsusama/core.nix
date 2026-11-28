@@ -135,7 +135,12 @@ def system_opened(browser: Browser, system_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def system_page(system_opened: Opened) -> Page:
-    return system_opened.page
+    """Hand over the page once shown, since a first press on a page still waiting only shows it."""
+    page = system_opened.page
+    expect(page.locator("html"), "the page was never shown").not_to_have_class(
+        WAITS, timeout=PACE_MS
+    )
+    return page
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
