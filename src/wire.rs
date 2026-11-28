@@ -461,7 +461,7 @@ pub struct Fork {
 pub struct Forked {
     /// The new session's id.
     pub session: String,
-    /// The new session's address: its id's last eight characters.
+    /// The new session's address, as its presence says it.
     pub address: String,
     /// The session it was forked from, by its id.
     pub from: String,
