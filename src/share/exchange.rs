@@ -1267,7 +1267,9 @@ impl Exchange {
     /// Hears again what the other end said it holds of each quest refused
     /// before and taken up since ([`Exchange::refused_holds`]), keeping
     /// what this end asks for of them until it is said
-    /// ([`Exchange::owed`]).
+    /// ([`Exchange::owed`]). Heard as a live Holds is, but one whose
+    /// hearing fails is refused again and keeps what it holds for the
+    /// next try, since that Holds isn't said again until it changes.
     fn hear_refused_holds(&mut self) {
         let passed: Vec<String> = self
             .refused_holds
@@ -1280,15 +1282,20 @@ impl Exchange {
             let Some(files) = self.refused_holds.remove(&id) else {
                 continue;
             };
-            let heard = if self.takes(&id) {
-                self.take_holds(&id, &files)
-            } else {
-                Ok(None)
-            };
-            match heard {
-                Ok(said) => wants.extend(said.unwrap_or_default()),
+            if !self.takes(&id) {
+                continue;
+            }
+            match self.take_holds(&id, &files) {
+                Ok(Some(said)) => wants.extend(said),
+                // Only what the hold refused is heard again, as it lifts.
+                Ok(None) => {
+                    if self.above_withheld() {
+                        self.keep_back(id, files);
+                    }
+                }
                 Err(error) => {
-                    eprintln!("what {} holds of {id} isn't taken up: {error}", self.other);
+                    self.refuse(&id, &error);
+                    self.refused_holds.entry(id).or_default().extend(files);
                 }
             }
         }
@@ -1690,9 +1697,10 @@ impl Exchange {
     /// where it is, neither read nor said, until the other end's copy
     /// first comes, and only then moves aside ([`Self::aside_first`]), so
     /// a link that drops before leaves it as it was. One the other end
-    /// shares only as a quest above others is shared so here too, and isn't taken up once no shared quest is under it. None
-    /// of its scratch is shared until a folder of it is named. One that
-    /// has ended here is taken up only as [`Self::brings_back`] says.
+    /// shares only as a quest above others is shared so here too, and
+    /// isn't taken up once no shared quest is under it. None of its
+    /// scratch is shared until a folder of it is named. One that has ended
+    /// here is taken up only as [`Self::brings_back`] says.
     fn take_up(&self, id: &str, files: &BTreeMap<String, State>) -> io::Result<bool> {
         let ledgers = self.places.ledgers();
         if !is_quest(id) || ledgers.shares(id) {
@@ -1768,10 +1776,13 @@ impl Exchange {
         let mut wants = Vec::new();
         for (quest, files) in self.held_back.clone() {
             // A quest refused as it was taken up above keeps what it holds
-            // for when it is taken up again, since the replay lets it go.
+            // for when it is taken up again, since the replay lets it go,
+            // and is heard now too, as a live Holds of a refused quest is.
             if self.refused.contains(&quest) {
-                self.refused_holds.entry(quest).or_default().extend(files);
-                continue;
+                self.refused_holds
+                    .entry(quest.clone())
+                    .or_default()
+                    .extend(files.clone());
             }
             let heard = if self.takes(&quest) {
                 self.take_holds(&quest, &files)
@@ -2042,7 +2053,8 @@ impl Exchange {
             let kept = if name == "record" {
                 "it stays there, as copies moved into mycelium's own folder do"
             } else {
-                "it is kept when the quest ends and the rest of its scratch is taken away"
+                "it is kept when the quest ends and the rest of its scratch is taken away, \
+                 though concluding the quest here takes it with the rest"
             };
             eprintln!(
                 "moved this machine's copy of {id}'s {name} aside to {}, beside it, as mycelium's own folder is on another filesystem; {kept}",
@@ -3131,6 +3143,14 @@ mod tests {
 
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         talk(&mut near, &mut far);
+        // Tried again while what refused it stands, it waits twice as long.
+        far.take_up_again = Some(Instant::now());
+        talk(&mut near, &mut far);
+        assert_eq!(
+            far.take_up_wait,
+            TAKE_UP_AGAIN * 2,
+            "refused again, it waits twice as long"
+        );
         fs::set_permissions(&scratch, fs::Permissions::from_mode(0o755)).expect("unlocked");
 
         assert_eq!(

@@ -616,16 +616,16 @@ hearing the other end is said at the next look:
   though a session concluding the quest on that machine takes the whole
   scratch, the copy with it; a record's copy lies beside the record in
   the mesh's quests folder, which no sweep goes through, so it stays,
-  as copies in `before-share` do. A quest whose copy can't move aside
-  is refused, logged with its id, and the rest are still taken up; what
-  of it crossed before stays. The quests refused, a scratch refused
-  as a Holds brings an ended quest back included, are taken up again a
-  minute on, with what the other end last said it holds of them, and
-  while any is refused again the next try waits twice as long as the
-  last, to half an hour; each Shares the other end says tries them all
-  again, and the wait starts over at a minute. What is asked of one
-  taken up again is said with the next look that stands, so a look
-  that fails loses none of it.
+  as copies in `before-share` do. A quest whose scratch folder's copy
+  can't move aside is refused, logged with its id, and the rest are
+  still taken up; what of it crossed before stays. The quests refused,
+  a scratch refused as a Holds brings an ended quest back included, are
+  taken up again a minute on, with what the other end last said it
+  holds of them, and while any is refused again the next try waits
+  twice as long as the last, to half an hour; each Shares the other
+  end says tries them all again, and the wait starts over at a minute.
+  What is asked of one taken up again is said with the next look that
+  stands, so a look that fails loses none of it.
   A quest's own record moves only once the first of the sharing end's
   files comes to be written in its place; until then it stays where it
   was, neither read nor said, so a link that drops first leaves it
@@ -641,8 +641,9 @@ hearing the other end is said at the next look:
   working folder or an open file is let be, with the quest still
   shared, and tried again a minute on; one that can't be removed, or
   read through to find its copies aside, is left and said, and one
-  that is a link is only unlinked. Linux's `/proc` says what works where, and `lsof`
-  does on a Mac; where neither answers, the scratch counts as in use.
+  that is a link is only unlinked. Linux's `/proc` says what works
+  where, and `lsof` does on a Mac; where neither answers, the scratch
+  counts as in use.
   An end older than `ended` names none, so a quest stays shared with
   it.
 - `{"Holds": {"quest", "files"}}`: each changed file's state.
