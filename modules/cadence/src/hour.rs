@@ -222,8 +222,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // on stays asked, and its owner wouldn't be asked it while it's red.
     let presences = mesh.all();
     let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
-    let reaches = reaching(&mesh, &presences, now);
-    let reached = |address: &str| resuming || reaches(address);
+    let live = reaching(&mesh, &presences, now);
+    let reached = |address: &str| resuming || live(address);
     let whom = |owner: &str, text: &str| {
         let over = orchestrator_of(&presences, owner);
         put::reach(owner, text, reached, over.as_deref(), to)
