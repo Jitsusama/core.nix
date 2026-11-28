@@ -1872,10 +1872,11 @@ async fn keep_made(
         }
     };
     // A make of the same name since stands, so its sessions and its
-    // record are its own.
+    // record are its own. The leaving is kept as it is asked, under the
+    // bookings' lock, so it is only said here, never kept again.
     let now = jiff::Timestamp::now();
     if leaves(now) {
-        store::left(&store, &made.machine, now);
+        store::put_left(&store, &made.machine, now);
     }
     unbook();
     let why = match release {

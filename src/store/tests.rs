@@ -161,23 +161,57 @@ fn a_machine_left_while_its_link_holds_its_claim_still_leaves() {
     drop(claim);
 }
 
-/// A machine that declared nothing has no `leaves_at` to say it left by,
-/// so it stays among the machines, declaring nothing still.
+/// Saying a leaving its node kept keeps none again, so a make's end, which
+/// keeps it under the bookings' lock, holds no make booked since left.
 #[test]
-fn a_machine_that_declared_nothing_stays_when_it_leaves() {
+fn saying_a_leaving_keeps_none() {
+    let store = memory::Memory::default();
+    let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+    tern.declared = Some(crate::declared::Declared::default());
+    store.put_machine(&tern).expect("kept");
+
+    put_left(&store, "tern", jiff::Timestamp::UNIX_EPOCH);
+    assert_eq!(store.left_at("tern"), None, "no leaving is kept");
+    assert_eq!(
+        store.machines()[0]
+            .declared
+            .as_ref()
+            .and_then(|said| said.leaves_at),
+        Some(jiff::Timestamp::UNIX_EPOCH),
+        "but its record says it left"
+    );
+}
+
+/// A machine that declared nothing has no `leaves_at` to say it left by,
+/// so it stays among the machines, declaring nothing still, but out of
+/// reach, though its link puts it back as one that takes work.
+#[test]
+fn a_machine_that_declared_nothing_stays_out_of_reach_when_it_leaves() {
     // Followup 544(4): left's doc says one that declared nothing stays; this holds it to that.
     let store = memory::Memory::default();
     let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
     tern.declared = None;
+    tern.state = Readiness::Ready;
     store.put_machine(&tern).expect("kept");
+    let kept = |store: &memory::Memory| {
+        store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == "tern")
+            .expect("it stays among the machines")
+    };
 
     left(&store, "tern", jiff::Timestamp::UNIX_EPOCH);
-    let kept = store
-        .machines()
-        .into_iter()
-        .find(|one| one.name == "tern")
-        .expect("it stays among the machines");
-    assert_eq!(kept.declared, None, "and still declares nothing");
+    assert_eq!(kept(&store).declared, None, "and still declares nothing");
+    assert_eq!(kept(&store).state, Readiness::Unreachable, "out of reach");
+    // A released worker whose link puts it back declaring nothing, as a
+    // machine whose release failed may, takes no work.
+    store.put_machine(&tern).expect("its link puts it back");
+    assert_eq!(
+        kept(&store).state,
+        Readiness::Unreachable,
+        "its link's word doesn't bring it back"
+    );
 }
 
 /// A worker's mark that moves is told as its machine's change, as a put

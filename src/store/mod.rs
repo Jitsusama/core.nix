@@ -317,10 +317,18 @@ pub trait Store: Clone + Send + Sync + 'static {
 /// Has `machine` read as left at `left`, where its node said so
 /// ([`Store::mark_left`]): its `leaves_at` is then no later than that,
 /// whatever its record says. One that declared nothing has no `leaves_at`
-/// to say it by, so it reads as its record says, as [`left`] leaves it.
+/// to say it by, so it reads out of reach instead, as [`left`] leaves it,
+/// though its link puts it back as one that takes work: a worker whose
+/// release failed may link again declaring nothing.
 pub(crate) fn held_left(machine: &mut Machine, left: Option<jiff::Timestamp>) {
-    if let (Some(at), Some(declared)) = (left, machine.declared.as_mut()) {
-        declared.leaves_at = Some(declared.leaves_at.map_or(at, |own| own.min(at)));
+    let Some(at) = left else {
+        return;
+    };
+    match machine.declared.as_mut() {
+        Some(declared) => {
+            declared.leaves_at = Some(declared.leaves_at.map_or(at, |own| own.min(at)));
+        }
+        None => machine.state = Readiness::Unreachable,
     }
 }
 
@@ -340,19 +348,30 @@ pub fn let_go(store: &impl Store, machine: &str, kept: impl Fn(&str) -> bool) {
 /// isn't, and every session it carried here is let go, since a machine
 /// released is never dialled again. One that declared nothing has no
 /// `leaves_at` to say it by, so it stays, out of reach, as any machine a
-/// link no longer reaches does. Where no link holds the machine's claim,
-/// it holds it while it puts back what it read, as the start's sweep
-/// does, so no link is let in meanwhile; one a link holds is that link's,
-/// let in already. Either way, whether it is a worker is put back as its
-/// last link said just before.
+/// link no longer reaches does ([`held_left`]). Kept first
+/// ([`Store::mark_left`]), before its record is read, so the machines read
+/// it left from now, whatever a link describing it puts meanwhile or
+/// after; then said as [`put_left`] says.
 pub fn left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
+    store.mark_left(machine, at);
+    put_left(store, machine, at);
+}
+
+/// Says that `machine`, whose leaving at `at` its node already kept
+/// ([`Store::mark_left`]), has left: its record's `leaves_at` is put no
+/// later than that, and each session it carried here is let go. Kept by
+/// the caller rather than here where the keeping is asked under a lock
+/// of its own, as a make's end asks the bookings', so no second keeping
+/// outside it holds a make booked meanwhile left. Where no link holds
+/// the machine's claim, it holds it while it puts back what it read, as
+/// the start's sweep does, so no link is let in meanwhile; one a link
+/// holds is that link's, let in already. Either way, whether it is a
+/// worker is put back as its last link said just before.
+pub fn put_left(store: &impl Store, machine: &str, at: jiff::Timestamp) {
     let _claim = store.claim(machine).unwrap_or_else(|error| {
         eprintln!("couldn't claim {machine} while saying it has left: {error}");
         None
     });
-    // Kept before the record is read, so the machines read it left from
-    // now, whatever a link describing it puts meanwhile or after.
-    store.mark_left(machine, at);
     if let Some(mut said) = store.machines().into_iter().find(|one| one.name == machine)
         && let Some(declared) = said.declared.as_mut()
     {
