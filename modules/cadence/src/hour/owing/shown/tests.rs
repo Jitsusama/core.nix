@@ -665,3 +665,33 @@ fn a_quoted_or_numbered_answer_still_names_its_fix() {
         );
     }
 }
+
+/// Whoever a line was put to may name its fix, and so may whoever its
+/// question went to beside its owner; a stranger to both may not.
+#[test]
+fn a_word_counts_from_whoever_the_line_was_put_to_or_its_question_went_to() {
+    for (sender, put, went) in [
+        ("HELPER", true, false),
+        ("DELEGATE", false, true),
+        ("STRANGER", false, false),
+    ] {
+        let mut ledger = Vec::new();
+        let mut questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+        ledger[0].put_to.push("HELPER".to_owned());
+        questions[0].to.push("@DELEGATE".to_owned());
+        let reply = message(
+            NOW + 600,
+            sender,
+            "CADENCE",
+            Some(&questions[0].id),
+            "None: a holiday.",
+        );
+        let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
+        assert_eq!(
+            ledger[0].shown.word.is_some(),
+            put || went,
+            "{sender}'s word counted where it shouldn't, or not where it should (put to it: \
+             {put}, its question went to it: {went})"
+        );
+    }
+}
