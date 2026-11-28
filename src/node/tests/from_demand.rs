@@ -10,6 +10,11 @@ use crate::declared::{Effect, Taint};
 use crate::made::{Doubt, Marks};
 use crate::node::demand::{self, Demand, EMPTY_FOR, Makes, Use, WORLD};
 
+/// The time of day the tests take as now, so none hangs on the clock.
+fn pinned_now() -> jiff::Timestamp {
+    jiff::Timestamp::from_second(1_800_000_000).expect("a time")
+}
+
 /// A node of the realm `work` on skiff, keeping its book in `dir`, that
 /// made `machine` for the agent QK4T7Z and named it a room.
 fn room_made(dir: &Path, machine: &str) -> (Shared<Memory>, Made) {
@@ -141,12 +146,21 @@ async fn a_room_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_whi
 async fn a_room_a_start_is_on_its_way_to_is_used() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (shared, _) = room_made(dir.path(), "tern");
-    assert_eq!(shared.used("tern"), Use::Empty, "nothing runs there yet");
-    shared.lock().starts.placed("tern", jiff::Timestamp::now());
     assert_eq!(
-        shared.used("tern"),
+        shared.used("tern", pinned_now()),
+        Use::Empty,
+        "nothing runs there yet"
+    );
+    shared.lock().starts.placed("tern", pinned_now());
+    assert_eq!(
+        shared.used("tern", pinned_now()),
         Use::Used,
         "a start placed there that hasn't shown in its room yet uses it"
+    );
+    assert_eq!(
+        shared.used("tern", pinned_now() + placement::STARTS_COUNT_FOR),
+        Use::Empty,
+        "until it is past the time a start counts for"
     );
 }
 
@@ -187,12 +201,20 @@ async fn a_room_a_run_was_handed_on_to_is_used_till_it_ends() {
     let (shared, _) = room_made(dir.path(), "tern");
     let running = shared.demand.running_on("tern");
     let beside = shared.demand.running_on("tern");
-    assert_eq!(shared.used("tern"), Use::Used, "a run there uses it");
+    assert_eq!(
+        shared.used("tern", pinned_now()),
+        Use::Used,
+        "a run there uses it"
+    );
     drop(running);
-    assert_eq!(shared.used("tern"), Use::Used, "so does the other");
+    assert_eq!(
+        shared.used("tern", pinned_now()),
+        Use::Used,
+        "so does the other"
+    );
     drop(beside);
     assert_eq!(
-        shared.used("tern"),
+        shared.used("tern", pinned_now()),
         Use::Empty,
         "with both ended, it is empty"
     );
@@ -207,7 +229,7 @@ async fn a_room_whose_node_hasnt_said_what_it_holds_is_used() {
         .put_machine(&claiming("tern", &[]))
         .expect("its word is kept");
     assert_eq!(
-        shared.used("tern"),
+        shared.used("tern", pinned_now()),
         Use::Used,
         "a room that may hold work is never read empty"
     );
@@ -229,20 +251,20 @@ async fn a_room_used_only_by_sessions_ended_parked_idle_or_out_of_reach_is_empty
     ];
     shared.lock().state.set_sessions(gone.clone());
     assert_eq!(
-        shared.used("tern"),
+        shared.used("tern", pinned_now()),
         Use::Empty,
         "none of those is work there"
     );
 
     holding(&shared, "tern", 1);
     assert_eq!(
-        shared.used("tern"),
+        shared.used("tern", pinned_now()),
         Use::Empty,
         "an idle session its holder keeps running is still no work"
     );
     holding(&shared, "tern", 2);
     assert_eq!(
-        shared.used("tern"),
+        shared.used("tern", pinned_now()),
         Use::Used,
         "a program held beside it that no session is, is work"
     );
@@ -251,7 +273,11 @@ async fn a_room_used_only_by_sessions_ended_parked_idle_or_out_of_reach_is_empty
     let mut busy = gone;
     busy.push(session_on("TERNA5", "tern", "busy", None));
     shared.lock().state.set_sessions(busy);
-    assert_eq!(shared.used("tern"), Use::Used, "a session's turn is work");
+    assert_eq!(
+        shared.used("tern", pinned_now()),
+        Use::Used,
+        "a session's turn is work"
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -269,11 +295,14 @@ async fn a_machine_made_for_the_person_is_let_go_as_its_work_hands_over() {
         !shared.kept_past_handover(&made)(),
         "a machine made for the person is released as its work hands over, as before"
     );
-    assert_eq!(shared.used("osprey"), Use::NoRoom);
+    assert_eq!(shared.used("osprey", pinned_now()), Use::NoRoom);
     assert!(
-        tokio::time::timeout(EMPTY_FOR * 6, demand::emptied(|| shared.used("osprey")))
-            .await
-            .is_err(),
+        tokio::time::timeout(
+            EMPTY_FOR * 6,
+            demand::emptied(|| shared.used("osprey", pinned_now()))
+        )
+        .await
+        .is_err(),
         "a machine that is no room is never let go for standing empty"
     );
 
@@ -295,7 +324,7 @@ async fn a_machine_made_for_the_person_is_let_go_as_its_work_hands_over() {
 
 #[test]
 fn a_room_is_kept_past_its_handover_only_till_near_its_end() {
-    let now = jiff::Timestamp::now();
+    let now = pinned_now();
     let until = now + jiff::SignedDuration::from_hours(2);
     assert!(demand::kept_past_handover(true, now, until));
     assert!(
@@ -314,7 +343,11 @@ fn budgeted(dir: &Path, budget: &str) -> (Arc<Makes>, Book, Made) {
     let file = dir.join("budget.json");
     fs::write(&file, budget).expect("the budget is written");
     let book = Book::at(dir.join("made.jsonl")).of_realm("work");
-    let standing = made_by("/nowhere/lend", "kestrel", a_day_out());
+    let standing = made_by(
+        "/nowhere/lend",
+        "kestrel",
+        pinned_now() + jiff::SignedDuration::from_hours(24),
+    );
     book.made(&standing).expect("the make is booked");
     (Arc::new(Makes::at(Some(file), "work")), book, standing)
 }
@@ -327,7 +360,7 @@ async fn a_make_past_the_budget_waits_for_room_and_takes_it_once_a_machine_is_le
 
     let began = tokio::time::Instant::now();
     let refused = makes
-        .room_for(&book, &costs)
+        .room_for(&book, &costs, pinned_now())
         .await
         .err()
         .expect("a make past the budget is refused");
@@ -351,7 +384,7 @@ async fn a_make_past_the_budget_waits_for_room_and_takes_it_once_a_machine_is_le
     };
     let began = tokio::time::Instant::now();
     let reserved = makes
-        .room_for(&book, &costs)
+        .room_for(&book, &costs, pinned_now())
         .await
         .expect("a make takes the room a machine let go frees");
     assert!(
@@ -361,7 +394,7 @@ async fn a_make_past_the_budget_waits_for_room_and_takes_it_once_a_machine_is_le
     freeing.await.expect("the machine was let go");
 
     let refused = makes
-        .room_for(&book, &costs)
+        .room_for(&book, &costs, pinned_now())
         .await
         .err()
         .expect("a make under way counts against the budget");
@@ -371,7 +404,7 @@ async fn a_make_past_the_budget_waits_for_room_and_takes_it_once_a_machine_is_le
     );
     drop(reserved);
     makes
-        .room_for(&book, &costs)
+        .room_for(&book, &costs, pinned_now())
         .await
         .expect("a make done with frees its room");
 }
@@ -382,7 +415,7 @@ async fn a_make_past_the_dollars_an_hour_is_refused_with_what_they_cost() {
     let (makes, book, standing) =
         budgeted(dir.path(), r#"{"work": {"usd_an_hour_at_most": "0.20"}}"#);
     let refused = makes
-        .room_for(&book, &standing.costs)
+        .room_for(&book, &standing.costs, pinned_now())
         .await
         .err()
         .expect("a make past the dollars an hour is refused");
@@ -396,7 +429,7 @@ async fn a_make_past_the_dollars_an_hour_is_refused_with_what_they_cost() {
         currency: "USD".to_owned(),
     };
     makes
-        .room_for(&book, &free)
+        .room_for(&book, &free, pinned_now())
         .await
         .expect("a machine that costs nothing fits");
 }
@@ -413,7 +446,7 @@ async fn makes_are_unbounded_without_a_budget_flag_and_refused_by_a_budget_not_s
         Arc::new(Makes::at(Some(file), "work"))
     };
     Arc::new(Makes::at(None, "work"))
-        .room_for(&book, &standing.costs)
+        .room_for(&book, &standing.costs, pinned_now())
         .await
         .expect("a node asked for no cap makes without bound");
     let refusing = [
@@ -434,7 +467,7 @@ async fn makes_are_unbounded_without_a_budget_flag_and_refused_by_a_budget_not_s
     for (makes, said) in refusing {
         let began = tokio::time::Instant::now();
         let refused = makes
-            .room_for(&book, &standing.costs)
+            .room_for(&book, &standing.costs, pinned_now())
             .await
             .err()
             .expect("a budget asked for but not seen refuses every make");
@@ -456,14 +489,14 @@ async fn a_make_the_book_cant_keep_counts_against_the_budget_till_it_ends() {
     fs::write(&file, r#"{"work": {"machines_at_most": 1}}"#).expect("the budget is written");
     let makes = Arc::new(Makes::at(Some(file), "work"));
     let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
-    let now = jiff::Timestamp::from_second(1_800_000_000).expect("a time");
+    let now = pinned_now();
     let made = made_by(
         "/nowhere/lend",
         "kestrel",
         now + jiff::SignedDuration::from_hours(2),
     );
     let reserved = makes
-        .room_for(&book, &made.costs)
+        .room_for(&book, &made.costs, pinned_now())
         .await
         .expect("the first make is within the budget");
     let unwritable = Book::at(dir.path().join("no-folder").join("made.jsonl")).of_realm("work");
@@ -471,14 +504,14 @@ async fn a_make_the_book_cant_keep_counts_against_the_budget_till_it_ends() {
     reserved.booked(&unwritable, &made, now);
 
     let refused = makes
-        .room_for(&book, &made.costs)
+        .room_for(&book, &made.costs, pinned_now())
         .await
         .err()
         .expect("the make the book lost still counts");
     assert!(refused.contains("as 1 are made"), "{refused}");
     tokio::time::sleep(Duration::from_secs(2 * 60 * 60)).await;
     makes
-        .room_for(&book, &made.costs)
+        .room_for(&book, &made.costs, pinned_now())
         .await
         .expect("once its make has ended it no longer counts");
 }

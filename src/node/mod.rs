@@ -9902,7 +9902,11 @@ impl<S: Store> Shared<S> {
         // Counted against the budget till the book keeps its line, or its
         // make ends where the book can't keep it, so two makes at once
         // can't both pass it.
-        let reserved = self.demand.makes.room_for(&self.book, &offer.costs).await?;
+        let reserved = self
+            .demand
+            .makes
+            .room_for(&self.book, &offer.costs, jiff::Timestamp::now())
+            .await?;
         let made = made::make(offer, lasting, &who.told)
             .await
             .map_err(|refused| match &who.unknown_because {
@@ -10527,14 +10531,15 @@ impl<S: Store> Shared<S> {
             book: self.book.clone(),
             store: self.store.clone(),
             unbook: Box::new(move || shared.unbook(&made)),
-            used: Box::new(move || looking.used(&machine)),
+            used: Box::new(move || looking.used(&machine, jiff::Timestamp::now())),
         }
     }
 
     /// How `machine`, made by this node, is used now: whether it is a room
     /// made for agents, and if so whether work runs there or is on its
-    /// way, as [`demand::Seen::room_use`] judges what this node sees.
-    fn used(&self, machine: &str) -> demand::Use {
+    /// way, as [`demand::Seen::room_use`] judges what this node sees
+    /// `now`.
+    fn used(&self, machine: &str, now: jiff::Timestamp) -> demand::Use {
         if !self.book.agent_rooms().contains(machine) {
             return demand::Use::NoRoom;
         }
@@ -10562,7 +10567,7 @@ impl<S: Store> Shared<S> {
                 SessionState::Idle | SessionState::Ended | SessionState::Unreachable => {}
             }
         }
-        seen.starting = inner.starts.placed_on(machine, jiff::Timestamp::now());
+        seen.starting = inner.starts.placed_on(machine, now);
         seen.room_use()
     }
 

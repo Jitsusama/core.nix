@@ -473,7 +473,7 @@ impl Makes {
     }
 
     /// Room for one more make at `costs` within the budget, as `book` says
-    /// what stands made, reserved till it is dropped. Past the budget, it
+    /// what stands made as of `now`, reserved till it is dropped. Past the budget, it
     /// looks again each [`BUDGET_LOOKED_EVERY`], as a machine made before
     /// may be let go meanwhile, for [`BUDGET_WAITS_MOST`] at most.
     ///
@@ -485,10 +485,14 @@ impl Makes {
         self: &Arc<Self>,
         book: &Book,
         costs: &Costs,
+        now: jiff::Timestamp,
     ) -> Result<Reserved, String> {
         let waiting = tokio::time::Instant::now();
         loop {
-            match self.judged(book, costs) {
+            // The time of day moves on with the wait, so the clock that
+            // times it is the one a test pins.
+            let then = now + waiting.elapsed();
+            match self.judged(book, costs, then) {
                 Judged::Room(reserved) => return Ok(reserved),
                 Judged::Refused(why) => return Err(why),
                 Judged::Past(why) if waiting.elapsed() >= BUDGET_WAITS_MOST => {
@@ -502,8 +506,8 @@ impl Makes {
         }
     }
 
-    /// What the budget says now of one more make at `costs`.
-    fn judged(self: &Arc<Self>, book: &Book, costs: &Costs) -> Judged {
+    /// What the budget says of one more make at `costs`, `now`.
+    fn judged(self: &Arc<Self>, book: &Book, costs: &Costs, now: jiff::Timestamp) -> Judged {
         let budget = match self.budget() {
             Ok(Some(budget)) => budget,
             Ok(None) => return Judged::Room(self.reserve(None)),
@@ -528,7 +532,6 @@ impl Makes {
                  budget: {why}"
             ));
         }
-        let now = jiff::Timestamp::now();
         let standing: Vec<Option<u128>> = standing
             .made
             .iter()
