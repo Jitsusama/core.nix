@@ -415,11 +415,11 @@ pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
     }
     // Summed in the order of each name's first group, so a name's dollars
     // come out the same every pass.
-    let mut named: HashMap<String, usize> = HashMap::new();
+    let mut places: HashMap<String, usize> = HashMap::new();
     let mut names: Vec<(String, f64, bool, i64)> = Vec::new();
     for (spent, estimated, first, piece) in groups {
         let name = key(picture, cut, piece);
-        let at = *named.entry(name.clone()).or_insert_with(|| {
+        let at = *places.entry(name.clone()).or_insert_with(|| {
             names.push((name, 0.0, false, first));
             names.len() - 1
         });

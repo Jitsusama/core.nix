@@ -27,10 +27,7 @@ pub fn help() -> Help {
                     "a period and by a cut, or waste, caps, quests, outliers or forecast",
                 )
                 .option("--wait", "read the whole history however long it takes")
-                .exit(
-                    Exit::TryAgain,
-                    "cut off reading, after what the watch last wrote",
-                ),
+                .exit(Exit::TryAgain, "cut off, giving what the watch last wrote"),
         )
         .subcommand(
             reads("budgets", "each budget against its allowances")

@@ -1,7 +1,9 @@
 //! The command line's tests: each refusal and exit, run through the kit
 //! as a caller would see them.
 
+use super::cut::{READ_WITHIN, cut_off, given_when_cut_off, last_written, told_report};
 use super::*;
+use std::time::Duration;
 use terminal_kit::{Ending, Environment};
 
 fn config_in(dir: &Path) -> Config {
@@ -305,7 +307,10 @@ fn a_cut_from_a_pass_long_gone_is_read_again() {
     let _listening =
         std::os::unix::net::UnixListener::bind(config.socket()).expect("a socket to listen on");
     let began = std::time::Instant::now();
-    assert!(told_report(&config, Period::Today, Cut::Budget, crate::time::now()).is_none());
+    assert!(
+        told_report(&config, Period::Today, Cut::Budget, crate::time::now()).is_none(),
+        "a watch that said nothing was laid out"
+    );
     assert!(
         began.elapsed() < Duration::from_secs(2),
         "{:?}",
