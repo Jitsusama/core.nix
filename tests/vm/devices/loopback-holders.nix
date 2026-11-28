@@ -4,10 +4,13 @@
 # leaves out the relay that fills the camera by its unit, however a program
 # names itself, yet names a reader in a person's own unit of the relay's
 # name, keeps each name to one line, catches a holder that changes
-# without an open or close, empties when they close it, stays in a folder
-# that outlives the camera's service and says nobody while it's down,
-# follows the camera to its next loopback, takes no loopback of another
-# name for it, and waits rather than failing while the camera isn't there.
+# without an open or close, names one holding the node bound elsewhere in
+# a mount namespace of its own, even unmounted once it's open, keeps
+# naming a holder through a run that's killed and started again, empties
+# when they close it, stays in a folder that outlives the camera's service
+# and says nobody while it's down, follows the camera to its next loopback,
+# takes no loopback of another name for it, and waits rather than failing
+# while the camera isn't there.
 # The tests are loopback-holders-vm-test.py, which pytest runs inside the
 # driver (tests/lib/vm_pytest.py).
 { self, pkgs }:
@@ -47,6 +50,9 @@ let
       sleep = "${pkgs.coreutils}/bin/sleep";
       doze = "${doze}/bin/doze";
       renamed = pkgs.lib.getExe renamed;
+      unshare = "${pkgs.util-linux}/bin/unshare";
+      mount = "${pkgs.util-linux}/bin/mount";
+      umount = "${pkgs.util-linux}/bin/umount";
     }
   );
 in

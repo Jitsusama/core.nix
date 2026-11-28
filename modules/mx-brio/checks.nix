@@ -37,7 +37,14 @@ onLinux {
   the-mx-brio-is-shared =
     let
       inherit (shared.config) environment services systemd;
-      claims = systemd.tmpfiles.settings.camera-holders or { };
+      # The tmpfiles file the holders folder's settings are written to, as
+      # systemd-tmpfiles reads it at boot.
+      claims = lib.findFirst (
+        package: package.name == "camera-holders.conf"
+      ) (throw "no tmpfiles file makes the cameras' holders folder") systemd.tmpfiles.packages;
+      # Its line claiming the Brio's file name, a plain file made at boot, as
+      # nixpkgs writes it: each field quoted.
+      claim = "'f' '/run/camera-holders/.claimed/${card}' '0644' ";
       relay = systemd.services.mx-brio or (throw "no service relays the MX Brio");
       holders = systemd.services.mx-brio-holders or (throw "no service says who holds the MX Brio");
       watch =
@@ -65,10 +72,6 @@ onLinux {
           lib.hasSuffix "'/run/camera-holders/${card}'" holders.serviceConfig.ExecStart;
         "the loopback's holders file stays once the Brio has gone" =
           lib.any (lib.hasInfix "/bin/rm -f '/run/camera-holders/${card}'") holders.serviceConfig.ExecStopPost;
-        # Without its claim, a second Brio's own watch finds the name free,
-        # writes over the loopback's file and empties it as it goes.
-        "the loopback's holders file name isn't claimed from boot" =
-          claims ? "/run/camera-holders/.claimed/${card}".f;
         "the Brio's own watch doesn't write in the hidden folder" =
           lib.hasSuffix " /run/camera-holders/.relayed" watch.serviceConfig.ExecStart;
         # The sharing drops the seat's give-back (nixos.nix's disabledModules),
@@ -92,6 +95,12 @@ onLinux {
       # The relay's plugins alone, as its service has them.
       unset GST_PLUGIN_SYSTEM_PATH_1_0
       bash ${./tests/the-relay-takes-either-format.sh} ${lib.escapeShellArg input}
+      # Without its claim, a second Brio's own watch finds the name free,
+      # writes over the loopback's file and empties it as it goes.
+      grep -q -F -- ${lib.escapeShellArg claim} ${claims}/lib/tmpfiles.d/camera-holders.conf || {
+        echo "no tmpfiles line claims the loopback's holders file name from boot" >&2
+        exit 1
+      }
       touch $out
     '';
 }

@@ -12,6 +12,11 @@
     a machine with Bluetooth lets a USB or PCI controller of Bluetooth's class wake it, so a paired
     keyboard's key does, in a rule udev reads without a complaint
   '';
+  a-camera-watch-refuses-a-file-that-isnt-a-plain-name = ''
+    a machine naming a loopback camera's holders file with a slash, a leading dot, a quote, a
+    backslash, a % or a line end, or naming it nothing, never builds, while one naming it as a
+    camera calls itself, spaces and all, does
+  '';
   a-camera-watch-refuses-a-unit-holding-everyone = ''
     a machine whose loopback camera's watch leaves out a person's manager, a session's scope,
     init.scope, a slice or a path never builds, while one leaving out a relay's own service or
@@ -7350,8 +7355,10 @@
   vm-loopback-says-who-holds-it = ''
     a loopback camera's file names each program another account holds it with, not its relay's unit
     however a program names itself, yet names one in that account's own unit of the relay's name,
-    one line a name, catches a holder that forks, empties when they close it or the camera stops,
-    keeps its folder, follows a new loopback, and takes no loopback of another name
+    one line a name, catches a holder that forks, names one holding the node bound in a mount
+    namespace of its own, even unmounted once open, keeps a holder named through a run killed and
+    started again, empties when they close it or the camera stops, keeps its folder, follows a new
+    loopback, and takes no loopback of another name
   '';
   vm-machines-find-each-other-at-home = ''
     a machine on a network it trusts finds another there by its .local name through both
