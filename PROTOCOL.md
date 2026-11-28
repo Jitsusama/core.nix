@@ -349,19 +349,26 @@ same code, each line a JSON value:
    agent fence declares no forge and no secret, accepts none from
    another machine and has a launcher, a relay marked `proven` takes
    the fence it declares, never looser than the agent fence. Only one
-   whose session is told keeps it: the person's pi, named bare or by
-   a path in the system's or the person's profile, opening a new
-   session given only first words and `--model`, `--provider` or
-   `--thinking`, each with its value, or reopening one by a bare
-   `--session` and its id, which comes back no looser than the
-   strictest fence it was seen to run in there, and strict where it
-   was never seen. First words beginning `@`, `/` or `!`, which pi
-   may read as a file, a command or a shell line, any other flag,
-   such as `-e`, `--session=`, `-c` or `--continue`, a pi by any
+   whose session is told keeps it: the person's pi by a path in the
+   system's or the person's profile, opening a new session given only
+   first words and `--model`, `--provider` or `--thinking`, each with
+   its value, or reopening one by a bare `--session` and its id, which
+   comes back no looser than the strictest fence it was seen to run in
+   there or the node's book says a start there ran it in, and strict
+   where it was never seen. A bare `pi` starts strict, since the login
+   finds it on a path a session there may write: so on a cloud room
+   whose pi lies on the worker's own PATH, outside the profiles, where
+   `~/.pi/agent/bin` comes first, every relay starts strict. First
+   words beginning `@`, `/` or `!`, past any space, or only spaces,
+   which pi may read as a file, a command or a shell line, any other
+   flag, such as `-e`, `--session=`, `-c` or `--continue`, a pi by any
    other path, which an agent may have written, and any other
    program, `sh -c`, `env` or the realm's `agent`, which may run pi
    itself, start strict. A pi a session runs runs within that
-   session's fence. The node logs each it so takes, with the machine
+   session's fence. So this judges only what a relay opens: a looser
+   session there resuming a strict one's id itself, or reading a
+   folder a strict one wrote, is a known limit it doesn't close.
+   The node logs each it so takes, with the machine
    that relayed it, what it runs, its name, the session it holds, how
    it judged the link's end and the cell it charged, and why it kept
    no looser fence one declared. Only a link's end can mark a relay
@@ -370,7 +377,11 @@ same code, each line a JSON value:
    unit or session's claim holds and no fence marks, by privileges it
    can't gain or mounts of its own. So a strict session pi fenced as
    the node's account, which can open its socket, can't, even forked
-   away from its pi;
+   away from its pi. Nor can one the account's service manager runs
+   outside the node's own unit, as `systemd-run --user` starts it with
+   neither mark, nor one whose group can't be read: an end below SSH's
+   login session, or within the node's own unit, as the links a node
+   run as a user service dials are, can;
    where sessions run as the node's account, nothing is kept. Elsewhere, a
    link's end an agent ran is taken so too, as is one whose owner the
    kernel can't tell, but one marked as the person's carry is refused,
