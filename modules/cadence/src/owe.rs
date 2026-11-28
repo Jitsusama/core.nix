@@ -202,9 +202,9 @@ fn drags(kind: &str) -> bool {
 /// lands after its class dips under the bar, and its old cases still
 /// count. A line the hour holds to a fix shown keeps the fix named and
 /// stays open until an hour finds it back in, since the fix is shown only
-/// by its figure then; one the hour closed back unexplained takes a fix
-/// named after. Another drag the hour closed holds nothing, so it is
-/// unfiled.
+/// by its figure then, or carries it no more; one the hour closed back
+/// unexplained takes a fix named after. Another drag the hour closed holds
+/// nothing, so it is unfiled.
 fn done(ledger: &mut [Entry], key: &str, fix: Option<&str>, now: i64) -> Result<String, Failure> {
     if let Some(entry) = ledger
         .iter_mut()
@@ -217,7 +217,8 @@ fn done(ledger: &mut [Entry], key: &str, fix: Option<&str>, now: i64) -> Result<
                 at: now,
             });
             return Ok(format!(
-                "cadence: {key} is fixed by {fix}, closing at the next hour that finds it back in"
+                "cadence: {key} is fixed by {fix}, closing at the next hour that finds it back in \
+                 or carries it no more"
             ));
         }
         entry.open = false;
@@ -655,7 +656,7 @@ mod tests {
             (
                 Ok(format!(
                     "cadence: {key} is fixed by core #6000, closing at the next hour that \
-                     finds it back in"
+                     finds it back in or carries it no more"
                 )),
                 true,
                 Some(Word {

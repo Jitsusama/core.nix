@@ -146,6 +146,40 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
     }
 }
 
+/// Whether `entry`, open and held to a fix shown, has its fix named with
+/// `--done` while no measure this hour carries it. Its figure can't come
+/// back in to show the fix, so it would stay open for good, or close a day
+/// on as gone with the fix its owner named left uncounted.
+pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure]) -> bool {
+    let key = entry.key.strip_prefix("hour:").unwrap_or(&entry.key);
+    // A line filed for each of its measure's owners carries the owner
+    // after the measure's key.
+    let carried = |m: &Measure| {
+        key == m.key
+            || key
+                .strip_prefix(m.key.as_str())
+                .is_some_and(|rest| rest.starts_with(':'))
+    };
+    held_to_a_fix(&entry.key, &entry.axis)
+        && matches!(
+            entry.shown.word,
+            Some(Word {
+                said: Said::Fix(_),
+                ..
+            })
+        )
+        && !measures.iter().any(carried)
+}
+
+/// Closes `entry` at `now`, counted fixed by the fix its owner named.
+pub(super) fn close_fixed(entry: &mut Entry, now: i64) {
+    entry.open = false;
+    entry.shown.ended = Some(Ended {
+        how: How::Fixed,
+        at: now,
+    });
+}
+
 /// The days from the date `from` to the date `to`, if both read as dates.
 fn days_between(from: &str, to: &str) -> Option<i64> {
     let from = from.parse::<jiff::civil::Date>().ok()?;

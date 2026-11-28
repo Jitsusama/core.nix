@@ -791,13 +791,15 @@ pub fn file(
     date: &str,
     now: i64,
 ) -> Vec<(String, String)> {
-    // A line whose subject is gone closes with nothing to show; one held
-    // to a fix shown closes once back in with its fix shown, and any
-    // other once back in.
+    // A line whose subject is gone closes with nothing to show, but one
+    // held to a fix shown whose fix was named closes fixed; one held to a
+    // fix shown closes once back in with its fix shown, and any other once
+    // back in.
     for e in ledger.iter_mut().filter(|e| e.open && is_asked(e)) {
         let back = |e: &Entry| back_in(&e.key, measures);
         match e.key.strip_prefix("hour:") {
             Some(key) if key.starts_with(QUEUE) => e.open = !queues::answered(key, measures),
+            _ if shown::named_and_gone(e, measures) => shown::close_fixed(e, now),
             Some(key) if vanished(key, e.owner.as_deref(), measures) && now >= e.last_to + DAY => {
                 e.open = false;
             }

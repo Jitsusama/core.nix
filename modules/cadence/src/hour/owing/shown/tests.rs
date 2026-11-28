@@ -495,3 +495,43 @@ fn a_held_line_s_question_says_only_how_it_closes() {
         );
     }
 }
+
+/// A line whose fix its owner named closes fixed once no measure carries
+/// it, whether its source made nothing this hour or made others but it,
+/// rather than staying open for good or closing as gone, its fix
+/// uncounted. One whose fix wasn't named closes no such way.
+#[test]
+fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
+    let mut ledger = Vec::new();
+    file_and_ask(
+        &mut ledger,
+        &[red("slips"), red("relay:x"), red("unnamed")],
+        "2026-11-14",
+        NOW,
+    );
+    for e in ledger.iter_mut().filter(|e| e.key != "hour:unnamed") {
+        e.shown.word = Some(Word {
+            said: Said::Fix("core #7196".to_owned()),
+            at: NOW + 100,
+        });
+    }
+    file(&mut ledger, &[red("relay:y")], "2026-11-15", NOW + 2 * DAY);
+    let how = |key: &str| {
+        ledger
+            .iter()
+            .find(|e| e.key == key)
+            .map(|e| (e.open, e.shown.ended.map(|ended| ended.how)))
+    };
+    for key in ["hour:slips", "hour:relay:x"] {
+        assert_eq!(
+            how(key),
+            Some((false, Some(How::Fixed))),
+            "{key}, its fix named and carried no more, didn't close as fixed"
+        );
+    }
+    assert_eq!(
+        how("hour:unnamed"),
+        Some((true, None)),
+        "a line carried no more with its fix unnamed closed"
+    );
+}
