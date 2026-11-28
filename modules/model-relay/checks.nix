@@ -192,12 +192,13 @@ onLinux {
         # sees no more of the machine than reaching the origin needs.
         && service.ProtectSystem or null == "strict"
         # Of the runtime folder it sees only systemd's notify socket and
-        # its control socket.
+        # its control socket, the latter bound only where it's there, so
+        # a relay started before the control socket existed still starts.
         && service.ProtectHome or null == "tmpfs"
         &&
           service.BindPaths or null == [
             "%t/systemd/notify"
-            controls.ListenStream
+            "-${controls.ListenStream}"
           ]
         && service.PrivateTmp or null == true
         && service.CapabilityBoundingSet or null == ""
