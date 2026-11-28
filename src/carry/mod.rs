@@ -1589,6 +1589,10 @@ mod tests {
         /// The sessions, by id, whose record once started reads ended
         /// there, as one whose pi exited as it was taken up.
         ended_there: BTreeSet<String>,
+        /// The sessions, by id, whose record once started reads parked
+        /// there, as one whose pi took it up and parked it idle, which
+        /// another machine's link lists as ended.
+        parked_there: BTreeSet<String>,
         /// The sessions, by id, whose record once started reads out of
         /// reach there, as one on a machine whose link has dropped.
         unreachable_there: BTreeSet<String>,
@@ -1672,8 +1676,9 @@ mod tests {
         /// Each session started, as the node it started on lists it once
         /// pi runs it there: by the address it went by here, or its id, on
         /// the machine its start needs, idle, but on wren for one `astray`
-        /// and ended for one `ended_there`, and under another id for one
-        /// `misnamed`. None for the quest's own
+        /// and ended for one `ended_there` or `parked_there`, the second
+        /// parked, and under another id for one `misnamed`. None for the
+        /// quest's own
         /// trees, which no pi takes up, nor for one `silent`.
         fn arrived_there(&self) -> Vec<Session> {
             self.started
@@ -1700,7 +1705,8 @@ mod tests {
                         .flapping
                         .get(id)
                         .is_some_and(|parity| self.looks % 2 != *parity);
-                    let state = if self.ended_there.contains(id) {
+                    let parks = self.parked_there.contains(id);
+                    let state = if self.ended_there.contains(id) || parks {
                         "ended"
                     } else if self.unreachable_there.contains(id) || flapped {
                         "unreachable"
@@ -1713,7 +1719,11 @@ mod tests {
                     } else {
                         id.clone()
                     };
-                    there.presence = Arc::new(json!({"session": listed}));
+                    there.presence = Arc::new(if parks {
+                        json!({"session": listed, "state": "parked"})
+                    } else {
+                        json!({"session": listed})
+                    });
                     Some(there)
                 })
                 .collect()
@@ -2897,6 +2907,19 @@ mod tests {
         assert!(
             said.contains("NAPS02") && !said.contains("BUSY01"),
             "naming the one that ended, not one running there: {said}"
+        );
+    }
+
+    #[test]
+    fn a_session_parked_there_has_run_there() {
+        let mut realm = Realm {
+            parked_there: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert!(
+            done.is_ok(),
+            "only a pi that took the session up parks it, so it ran there: {lines:?}"
         );
     }
 
