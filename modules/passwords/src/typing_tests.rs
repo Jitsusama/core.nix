@@ -134,7 +134,8 @@ fn a_listener_whose_caller_has_ended_holds_no_address() {
     // ends while another keeps the socket, and wait for pids to come round
     // until kitty is given the child's: the kernel still names the ended
     // child as the listener (findings 38, 40, 44 and 45 on #6643). Here
-    // the test binds the name and keeps it, and a child listens and ends.
+    // the test binds the name and keeps it, and a child listens and ends,
+    // so the socket still listens, held by the test alone.
     let name = format!("ended-{}", std::process::id());
     let (at, length) = abstract_address(name.as_bytes()).expect("the name fits an address");
     // SAFETY: socket only makes a descriptor, owned by `kept` below.
@@ -164,16 +165,34 @@ fn a_listener_whose_caller_has_ended_holds_no_address() {
         "the child couldn't listen at {name}"
     );
     let ended = u32::try_from(child).expect("a forked child's pid is positive");
-    assert_eq!(
-        listener(name.as_bytes()),
-        None,
-        "a listener whose caller had ended was said to be held by pid {ended}"
+    assert!(
+        listening(name.as_bytes()).is_some(),
+        "the socket the ended child listened on wasn't found listening at {name}"
     );
     assert!(
         !kitty_holds(ended, &format!("unix:@{name}")),
         "a kitty given an ended listener's pid was taken to hold its address"
     );
+    assert!(
+        kitty_holds(std::process::id(), &format!("unix:@{name}")),
+        "the process keeping the listening socket wasn't found to hold it"
+    );
     drop(kept);
+}
+
+/// The socket address of the abstract `name`, and its length: a nul, then
+/// the name, which nothing ends. None for a name too long for it.
+fn abstract_address(name: &[u8]) -> Option<(libc::sockaddr_un, libc::socklen_t)> {
+    let mut at = libc::sockaddr_un {
+        sun_family: libc::sa_family_t::try_from(libc::AF_UNIX).ok()?,
+        sun_path: [0; 108],
+    };
+    let path = at.sun_path.get_mut(1..=name.len())?;
+    for (slot, byte) in path.iter_mut().zip(name) {
+        *slot = libc::c_char::from_ne_bytes([*byte]);
+    }
+    let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + 1 + name.len();
+    Some((at, libc::socklen_t::try_from(length).ok()?))
 }
 
 #[test]
