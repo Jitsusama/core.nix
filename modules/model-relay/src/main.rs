@@ -36,8 +36,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use model_relay::{
-    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Keeper, Origin,
-    Relay, Roots,
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Relay,
+    Roots, Stay,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -669,7 +669,7 @@ async fn answer_hand_overs(
     control: tokio::net::UnixListener,
     shared: Shared,
     stopping: Arc<AtomicBool>,
-    keeper: Keeper,
+    stay: Stay,
     handed_over: tokio::sync::oneshot::Sender<()>,
 ) {
     loop {
@@ -710,7 +710,7 @@ async fn answer_hand_overs(
                 }
                 // Kept while the new build starts, so a quiet relay doesn't
                 // leave idle under it.
-                let _kept = keeper.keep();
+                let _staying = stay.keep();
                 take_over(&ask, &shared, &stopping).await
             }
             Ok(Err(why)) => Err(format!("its ask couldn't be read: {why}")),
@@ -856,7 +856,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 control,
                 shared,
                 Arc::clone(&stopping),
-                relay.keeper(),
+                relay.stay(),
                 handed_over,
             ));
         }

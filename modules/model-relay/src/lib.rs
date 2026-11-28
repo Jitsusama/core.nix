@@ -821,20 +821,20 @@ struct InHand(Arc<Busy>);
 /// What keeps a relay from leaving idle while it holds work no request
 /// does, as a hand-over under way.
 #[derive(Clone)]
-pub struct Keeper(Arc<Busy>);
+pub struct Stay(Arc<Busy>);
 
-impl Keeper {
+impl Stay {
     /// Kept from leaving idle until what's returned is dropped.
     #[must_use]
-    pub fn keep(&self) -> Kept {
-        Kept {
+    pub fn keep(&self) -> Staying {
+        Staying {
             _in_hand: self.0.one(),
         }
     }
 }
 
 /// A relay kept from leaving idle, until it's dropped.
-pub struct Kept {
+pub struct Staying {
     _in_hand: InHand,
 }
 
@@ -1483,8 +1483,8 @@ impl Relay {
     /// What keeps it from leaving idle, for work it holds that no request
     /// does.
     #[must_use]
-    pub fn keeper(&self) -> Keeper {
-        Keeper(Arc::clone(&self.busy))
+    pub fn stay(&self) -> Stay {
+        Stay(Arc::clone(&self.busy))
     }
 
     /// Answers `listener` until it has sat idle as long as its clocks say,
