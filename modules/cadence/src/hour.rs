@@ -93,10 +93,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     hour(to.as_deref(), &checkouts, &realms).map_err(failed)
 }
 
+/// What the hour kept, in its folder; the axes read it there too.
+pub(crate) const KEPT: &str = "hour.json";
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (_, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
-    let kept_at = folder.join("hour.json");
+    let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
     // Read once, so the misses measured and the words told for them come
     // from the same ledger; one not read whole leaves the misses unjudged.
