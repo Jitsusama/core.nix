@@ -465,10 +465,14 @@ pub const UNHELD: &str = "that kitty's address isn't held by kitty";
 /// connection to it: none where nothing listens there or none is let in
 /// at once, as while its queue is full, so a listener that never accepts
 /// can't hold a type up. A listening socket's peer is the process that
-/// listened on it, and only one socket can listen at an abstract name, so
-/// no table of names written as text is read, which a name holding a
-/// newline could forge a row of (findings 26, 28 and 31 on #6643). The
-/// connection is closed as soon as it's answered.
+/// called listen on it, and only one socket can listen at an abstract
+/// name, so no table of names written as text is read, which a name
+/// holding a newline could forge a row of (findings 26, 28 and 31 on
+/// #6643). The kernel goes on naming that process's pid after it has
+/// ended and its pid has gone to another, so the peer is asked for as a
+/// pidfd, which only a live process is given, and its pid is read from
+/// the kernel's own fdinfo of it, where an ended one's is -1 (findings
+/// 38, 40, 44 and 45). The connection is closed as soon as it's answered.
 fn listener(name: &[u8]) -> Option<u32> {
     // SAFETY: socket only makes a descriptor, owned by `socket` below.
     let made = unsafe {
@@ -489,12 +493,8 @@ fn listener(name: &[u8]) -> Option<u32> {
     if connected != 0 {
         return None;
     }
-    let mut peer = libc::ucred {
-        pid: 0,
-        uid: 0,
-        gid: 0,
-    };
-    let whole = std::mem::size_of::<libc::ucred>();
+    let mut peer: libc::c_int = -1;
+    let whole = std::mem::size_of::<libc::c_int>();
     let mut size = libc::socklen_t::try_from(whole).ok()?;
     // SAFETY: getsockopt writes at most `size` bytes into `peer`, its own
     // size, and says how many it wrote in `size`.
@@ -502,16 +502,24 @@ fn listener(name: &[u8]) -> Option<u32> {
         libc::getsockopt(
             socket.as_raw_fd(),
             libc::SOL_SOCKET,
-            libc::SO_PEERCRED,
+            libc::SO_PEERPIDFD,
             (&raw mut peer).cast(),
             &raw mut size,
         )
     };
-    if asked != 0 || usize::try_from(size).ok() != Some(whole) {
+    if asked != 0 || usize::try_from(size).ok() != Some(whole) || peer < 0 {
         return None;
     }
-    // A listener outside the daemon's pid namespace is said as pid 0.
-    u32::try_from(peer.pid).ok().filter(|pid| *pid != 0)
+    // SAFETY: `peer` is the pidfd the kernel just made, which nothing
+    // else owns.
+    let peer = unsafe { OwnedFd::from_raw_fd(peer) };
+    let info = std::fs::read_to_string(format!("/proc/self/fdinfo/{}", peer.as_raw_fd())).ok()?;
+    // An ended listener's pid is said as -1, which no u32 reads as, and
+    // one outside the daemon's pid namespace as 0.
+    info.lines()
+        .find_map(|line| line.strip_prefix("Pid:"))
+        .and_then(|pid| pid.trim().parse::<u32>().ok())
+        .filter(|pid| *pid != 0)
 }
 
 /// The socket address of the abstract `name`, and its length: a nul, then
