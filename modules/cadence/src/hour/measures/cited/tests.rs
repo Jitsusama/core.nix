@@ -170,6 +170,49 @@ fn a_clock_time_is_matched_whole_and_each_in_a_line_needs_citing() {
 }
 
 #[test]
+fn a_clock_time_is_the_same_on_twelve_or_twenty_four_hours_and_with_a_leading_naught() {
+    // WCJQSG's 19:11 line gave 6:18 as 16V6F4 said 18:18, cited both ways.
+    let ago = NOW - 300;
+    for (line, item, told) in [
+        (
+            "The update is live, since 6:18.",
+            "since 6:18 (18:18)",
+            "live at 18:18",
+        ),
+        (
+            "- 05:08: it was live on your laptop",
+            "live 5:08",
+            "live since 5:08",
+        ),
+        ("It went live at 5:08.", "05:08", "live at 17:08"),
+    ] {
+        let cites = cited(&[(ago, "16V6F4", "aa11bb22", item)]);
+        let m = judged(
+            &said(line),
+            "",
+            &cites,
+            &sent(&[("aa11bb22", "16V6F4", told)]),
+        );
+        assert!(
+            m.behind.is_empty(),
+            "{line:?} cited as {item:?} from {told:?} counted: {:?}",
+            m.behind
+        );
+    }
+    let other = cited(&[(ago, "16V6F4", "aa11bb22", "6:19")]);
+    let m = judged(
+        &said("The update is live, since 6:18."),
+        "",
+        &other,
+        &sent(&[("aa11bb22", "16V6F4", "live at 18:19")]),
+    );
+    assert!(
+        (m.now - 1.0).abs() < f64::EPSILON,
+        "a time a minute off was read as cited"
+    );
+}
+
+#[test]
 fn a_time_with_no_live_word_or_a_live_word_with_no_time_is_no_timed_line() {
     let line = said("The train lands by 12:45. The fix is live now. A 3:1 vote.");
     let m = judged(&line, "", "", &BTreeMap::new());

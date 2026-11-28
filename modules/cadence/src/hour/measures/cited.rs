@@ -460,8 +460,8 @@ fn timed_uncited<'a>(
         let switch = said.iter().any(|w| w.starts_with("switch"));
         let gives = |cite: &&Cite, clock: &String| {
             let told = senders.get(&cite.msgid).map(|sent| sent.text.as_str());
-            clock_times(&cite.item).contains(clock)
-                && told.is_some_and(|told| clock_times(told).contains(clock))
+            names_clock(&cite.item, clock)
+                && told.is_some_and(|told| names_clock(told, clock))
                 && (!switch || cite.owner.eq_ignore_ascii_case(SWITCHES))
         };
         if !clocks
@@ -681,6 +681,25 @@ fn words(text: &str) -> BTreeSet<String> {
         .filter(|word| !word.is_empty())
         .map(str::to_lowercase)
         .collect()
+}
+
+/// Whether `text` names the clock time `clock`, on either a twelve- or a
+/// twenty-four-hour clock and with or without a leading naught: a cell
+/// says 18:18 where the line to Joel says 6:18, and 05:08 where it says
+/// 5:08, and both are the one time.
+fn names_clock(text: &str, clock: &str) -> bool {
+    let Some(wanted) = on_twelve_hours(clock) else {
+        return false;
+    };
+    clock_times(text)
+        .iter()
+        .any(|named| on_twelve_hours(named) == Some(wanted))
+}
+
+/// The clock time `clock` as minutes past the hour on a twelve-hour clock.
+fn on_twelve_hours(clock: &str) -> Option<u32> {
+    let (hours, minutes) = clock.split_once(':')?;
+    Some(hours.parse::<u32>().ok()? % 12 * 60 + minutes.parse::<u32>().ok()?)
 }
 
 /// Each clock time in `text`, as `9:05` or `10:06`, leaving out the
