@@ -691,7 +691,9 @@ fn rest<F: FnMut(&Value)>(
 /// look has run there, so a link to `to` that drops between looks, which
 /// reads each of its sessions out of reach, doesn't fail it after; one
 /// out of reach and never seen running is named as one whose running
-/// can't be told, not as one that ended.
+/// can't be told, not as one that ended. One parked there has run there
+/// too, though another machine's link lists it as ended, since only a
+/// pi that took the session up parks it, and its hold keeps it to wake.
 fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
     let mut ran: BTreeSet<&str> = BTreeSet::new();
     loop {
@@ -702,12 +704,11 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                 .find(|session| {
                     session.machine == to && session_id(session) == Some(one.session.as_str())
                 })
-                .map(|session| session.state)
         };
         ran.extend(
             arrived
                 .iter()
-                .filter(|one| matches!(record(one), Some(State::Busy | State::Idle)))
+                .filter(|one| record(one).is_some_and(|there| runs(there) || parked(there, None)))
                 .map(|one| one.session.as_str()),
         );
         let silent: Vec<&Arrived> = arrived
@@ -722,7 +723,7 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                 .iter()
                 .map(|one| {
                     let attach: Vec<String> = one.attach.iter().map(|word| quoted(word)).collect();
-                    match record(one) {
+                    match record(one).map(|there| there.state) {
                         Some(State::Ended) => format!(
                             "{} started on {to} but its pi there has ended, its start with \
                              it, so {to}'s node log says why",
