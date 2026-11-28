@@ -1081,6 +1081,7 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
         },
     });
     fs::write(lending.folder.path().join("lend.json"), lend.to_string()).expect("the lend");
+    lending.spend_watch_says(&proxy(1.0));
 
     let handing = lending
         .lender
@@ -1128,6 +1129,138 @@ async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
         Ok(None),
         "a vm handed no budget is handed nothing"
     );
+}
+
+/// Spend-watch's word on `proxy`: its week's $100, `spent` of it.
+fn proxy(spent: f64) -> serde_json::Value {
+    json!([{
+        "name": "proxy",
+        "allowances": [{"label": "Week", "unit": "dollars", "allowance": 100.0,
+                        "spent": spent}],
+    }])
+}
+
+#[tokio::test]
+async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will() {
+    let lending = Lending::with(&json!({
+        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room",
+                 "requests_a_day": 3}],
+        "budgets": {"room": {
+            "upstream": "relay/room.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+        }},
+    }));
+    assert_eq!(
+        lending.lender.hands_to("skiff-1"),
+        Ok(true),
+        "within its week"
+    );
+    lending.spend_watch_says(&proxy(100.0));
+    let spent = lending.lender.hands_to("skiff-1");
+    assert!(
+        spent
+            .as_ref()
+            .is_err_and(|why| why.contains("past its Week allowance")),
+        "a budget spent is handed no one, so what was handed is taken back: {spent:?}"
+    );
+    assert!(
+        lending.lender.handing("skiff-1").await.is_err(),
+        "nor is its key had"
+    );
+    let stale = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(20);
+    lending.spend_watch_said(stale, &proxy(1.0));
+    let silent = lending.lender.hands_to("skiff-1");
+    assert!(
+        silent
+            .as_ref()
+            .is_err_and(|why| why.contains("spend-watch is silent")),
+        "nor while spend-watch is silent: {silent:?}"
+    );
+    lending.spend_watch_says(&proxy(1.0));
+    let handing = lending
+        .lender
+        .handing("skiff-1")
+        .await
+        .expect("the lend reads")
+        .expect("within its week again, it is handed again");
+    assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
+}
+
+#[tokio::test]
+async fn a_handed_lend_past_its_days_count_or_asked_an_unpriced_model_is_refused_here() {
+    let mut lending = Lending::new();
+    let handed = Arc::new(Lender::handed_in(
+        lending.folder.path().join("handed"),
+        lending.folder.path().join("own"),
+        None,
+    ));
+    let relay = lending.folder.path().join("relay/agents.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    let unpriced = Lend {
+        body: STANDARD.encode(br#"{"model":"another","max_tokens":64,"messages":[]}"#),
+        ..lend("/v1/messages")
+    };
+    let mut answers = answer_handed(&handed, "skiff-1", unpriced);
+    let (status, why) = refusal_and_why(&mut answers).await;
+    assert_eq!(
+        status, 403,
+        "a model it doesn't price is refused here: {why}"
+    );
+    assert!(why.contains("has no price"), "{why}");
+    for _ in 0..3 {
+        let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+        let asked = lending.relay.asked().await;
+        asked
+            .answer
+            .send(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n".to_vec())
+            .expect("the relay answers");
+        let (lent, _) = whole(&mut answers).await;
+        assert_eq!(lent.last(), Some(&Lent::Done), "{lent:?}");
+    }
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    let (status, why) = refusal_and_why(&mut answers).await;
+    assert_eq!(status, 429, "a fourth is refused here, not borrowed: {why}");
+    assert!(!lending.relay.was_asked(), "and isn't carried");
+}
+
+#[tokio::test]
+async fn a_handed_lend_taken_back_partway_through_an_answer_ends_it_short() {
+    let mut lending = Lending::new();
+    let handed = Arc::new(Lender::handed_in(
+        lending.folder.path().join("handed"),
+        lending.folder.path().join("own"),
+        None,
+    ));
+    let relay = lending.folder.path().join("relay/agents.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    let asked = lending.relay.asked().await;
+    asked
+        .answer
+        .send(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\n".to_vec())
+        .expect("the relay answers");
+    assert!(matches!(next(&mut answers).await, Some(Lent::Head { .. })));
+    assert!(matches!(next(&mut answers).await, Some(Lent::Body(_))));
+    handed
+        .hand(Hands::taken_back())
+        .expect("a take-back is taken");
+    match next(&mut answers).await {
+        Some(Lent::Refused { status: 503, why }) => {
+            assert!(why.contains("taken back"), "{why}");
+        }
+        other => panic!("the take-back ends the answer, not {other:?}"),
+    }
+    tokio::time::timeout(PATIENCE, asked.left)
+        .await
+        .expect("the relay is hung up on in time")
+        .expect("the fake relay tells");
 }
 
 #[tokio::test]

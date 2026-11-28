@@ -7421,18 +7421,83 @@ mod tests {
             "let back, it is handed again"
         );
         let file = dir.path().join("lends.json");
-        let mut lend: Value =
-            serde_json::from_str(&std::fs::read_to_string(&file).expect("the lend reads"))
-                .expect("a lend");
+        let written = std::fs::read_to_string(&file).expect("the lend reads");
+        rewritten(&file, "{");
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "a lend that can't be read takes it back"
+        );
+        rewritten(&file, &written);
+        assert!(
+            !handed_next(&mut said).await.is_taken_back(),
+            "taken back once, and read again, it is handed again"
+        );
+        let mut lend: Value = serde_json::from_str(&written).expect("a lend");
         lend["vms"][0]
             .as_object_mut()
             .expect("a vm")
             .remove("hands");
-        std::fs::write(&file, lend.to_string()).expect("the lend written");
+        rewritten(&file, &lend.to_string());
         assert!(
             handed_next(&mut said).await.is_taken_back(),
-            "hands dropped from its lend takes it back"
+            "hands dropped from a lend that reads takes it back"
         );
+    }
+
+    /// Writes `text` to `file` whole, beside it and then in its place, so
+    /// a look never reads it half written.
+    fn rewritten(file: &std::path::Path, text: &str) {
+        let beside = file.with_extension("writing");
+        std::fs::write(&beside, text).expect("the lend written");
+        std::fs::rename(&beside, file).expect("the lend put in place");
+    }
+
+    #[tokio::test]
+    async fn a_key_not_had_leaves_what_was_handed_and_each_is_said_again_every_while() {
+        use crate::lend::lender::{Cut, cut};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let every = Duration::from_millis(300);
+        let paces = (Duration::from_millis(5), every);
+        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, paces);
+        let first = handed_next(&mut said).await;
+        let handed_at = tokio::time::Instant::now();
+        assert!(!first.is_taken_back(), "it is handed as it starts");
+        // The key's command fails once, putting back the one that works
+        // as it does, so the next look past `every` finds a key again.
+        let script = dir.path().join("key.sh");
+        let working = dir.path().join("key.works");
+        std::fs::copy(&script, &working).expect("the working key kept");
+        let failing = format!(
+            "mv '{}' '{}'\nexit 1\n",
+            working.display(),
+            script.display()
+        );
+        rewritten(&script, &failing);
+        let again = handed_next(&mut said).await;
+        assert!(
+            !again.is_taken_back(),
+            "a key not had takes nothing back and says nothing"
+        );
+        assert!(!working.exists(), "the failing key was asked first");
+        assert!(
+            handed_at.elapsed() >= every,
+            "it is handed again after every"
+        );
+        assert_eq!(again.key, first.key, "with the key had again");
+        cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "a cut takes it back"
+        );
+        let taken_at = tokio::time::Instant::now();
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "and it is taken back again"
+        );
+        assert!(taken_at.elapsed() >= every, "after every, not at each look");
     }
 
     /// The next lend a link's handing says.

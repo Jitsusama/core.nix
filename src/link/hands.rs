@@ -4,7 +4,9 @@
 //! from there rather than through this machine. The handing end sends it
 //! as the link comes up and again every [`EVERY`], so a changed file or a
 //! new key reaches it within that, and takes it back within
-//! [`LOOKED_EVERY`] of a cut or of `hands` leaving its lend file. The
+//! [`LOOKED_EVERY`] of a cut, of `hands` leaving its lend file or of
+//! spend-watch saying its budget is spent, saying so again every
+//! [`EVERY`] while it hands nothing. The
 //! handed end takes one only over a link its far key proved, and gives
 //! it to its node the way the node's asks come: from the node's own
 //! process, for a link it keeps, or over the connection carrying its
@@ -56,10 +58,12 @@ impl Handing {
 
     /// Hands as [`Self::start`] does, looking and handing again at the
     /// paces `(looked, every)`. Where the lender hands `machine` nothing
-    /// now, as a cut or its file says, it takes back what it handed, once;
-    /// a file that can't be read takes it back too, since what it would
-    /// hand can't be known, and why is said in the log each time it
-    /// changes, never once a turn.
+    /// now, as a cut, its file or its spend-watch says, it takes back what
+    /// it handed, and says so again every `every` while it still hands
+    /// nothing, as it would hand a budget again, so a take-back the other
+    /// end lost is said anew; a file that can't be read takes it back
+    /// too, since what it would hand can't be known, and why is said in
+    /// the log each time it changes, never once a turn.
     pub(super) fn start_paced(
         lender: Arc<Lender>,
         machine: String,
@@ -69,22 +73,22 @@ impl Handing {
         Self(tokio::spawn(async move {
             let mut looking = tokio::time::interval(looked);
             let mut said_why = None;
-            // When it last handed a budget that stands, and whether it
-            // has said anything yet, so a link that comes up with nothing
-            // to hand takes back what an older link handed.
-            let mut handed: Option<tokio::time::Instant> = None;
-            let mut said_any = false;
+            // When it last said something, and whether that handed a
+            // budget or took one back, so a link that comes up with
+            // nothing to hand takes back what an older link handed.
+            let mut said_last: Option<Said> = None;
             loop {
                 looking.tick().await;
+                let handing_now = |said: &Said| said.handed && said.at.elapsed() < every;
                 let said = match lender.hands_to(&machine) {
-                    Ok(true) if handed.is_some_and(|at| at.elapsed() < every) => None,
+                    Ok(true) if said_last.as_ref().is_some_and(handing_now) => None,
                     Ok(true) => match lender.handing(&machine).await {
                         Ok(Some(hands)) => {
                             said_why = None;
-                            handed = Some(tokio::time::Instant::now());
+                            said_last = Some(Said::now(true));
                             Some(hands)
                         }
-                        Ok(None) => taken_back(&mut handed, said_any),
+                        Ok(None) => taken_back(&mut said_last, every),
                         // A key not had leaves what was handed standing,
                         // and is asked again at the next look.
                         Err(why) => {
@@ -94,28 +98,50 @@ impl Handing {
                     },
                     Ok(false) => {
                         said_why = None;
-                        taken_back(&mut handed, said_any)
+                        taken_back(&mut said_last, every)
                     }
                     Err(why) => {
                         note(&machine, &mut said_why, why);
-                        taken_back(&mut handed, said_any)
+                        taken_back(&mut said_last, every)
                     }
                 };
-                if let Some(said) = said {
-                    said_any = true;
-                    if saying.send(RunSaid::Hands(said)).is_err() {
-                        return;
-                    }
+                if let Some(said) = said
+                    && saying.send(RunSaid::Hands(said)).is_err()
+                {
+                    return;
                 }
             }
         }))
     }
 }
 
-/// What takes back a budget `handed` at some time, once, or at the first
-/// look where nothing was `said_any` yet; none where nothing stands.
-fn taken_back(handed: &mut Option<tokio::time::Instant>, said_any: bool) -> Option<Hands> {
-    (handed.take().is_some() || !said_any).then(Hands::taken_back)
+/// What a link's handing said last, and when.
+struct Said {
+    at: tokio::time::Instant,
+    /// Whether it handed a budget, rather than took one back.
+    handed: bool,
+}
+
+impl Said {
+    fn now(handed: bool) -> Self {
+        Self {
+            at: tokio::time::Instant::now(),
+            handed,
+        }
+    }
+}
+
+/// What takes back what was handed: where nothing was said yet, a budget
+/// was handed, or it was last taken back `every` ago or more; none where
+/// a take-back was said since.
+fn taken_back(said_last: &mut Option<Said>, every: Duration) -> Option<Hands> {
+    let due = said_last
+        .as_ref()
+        .is_none_or(|said| said.handed || said.at.elapsed() >= every);
+    due.then(|| {
+        *said_last = Some(Said::now(false));
+        Hands::taken_back()
+    })
 }
 
 /// Says in the log why `machine` is handed nothing, where it differs from

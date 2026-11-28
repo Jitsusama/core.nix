@@ -496,7 +496,9 @@ impl Lender {
     /// # Errors
     ///
     /// When the file can't be read, names no one lend for `machine`, or
-    /// the budget it hands is missing or its key can't be had.
+    /// the budget it hands is missing or its key can't be had, or the
+    /// spend-watch budget it names isn't let be spent here, being silent
+    /// or past an allowance, so what was handed is taken back.
     pub async fn handing(&self, machine: &str) -> Result<Option<Hands>, String> {
         let Some((command, lend)) = self.to_hand(machine)? else {
             return Ok(None);
@@ -542,10 +544,18 @@ impl Lender {
         if self.cut_off_why(machine).is_some() {
             return Ok(None);
         }
-        let command = written
+        let handed = written
             .budgets
             .get(name)
-            .ok_or_else(|| format!("the budget {name} isn't in this machine's lend"))?
+            .ok_or_else(|| format!("the budget {name} isn't in this machine's lend"))?;
+        // The machine handed the budget has no spend-watch of its own, so
+        // it is handed only while this one's would let it be spent here.
+        if let Some(watched) = &handed.spend_watch {
+            spend_watch_allows(self.runtime.as_deref(), watched).map_err(|refusal| {
+                format!("spend-watch won't let {name} be spent: {}", refusal.why)
+            })?;
+        }
+        let command = handed
             .key
             .clone()
             .ok_or_else(|| format!("the budget {name} names no key to hand"))?;
@@ -553,7 +563,8 @@ impl Lender {
         if let Some(budget) = budget.as_object_mut() {
             budget.remove("key");
             // Spend-watch is this machine's own, and the machine handed the
-            // budget has none; the day's cap and count hold it there.
+            // budget has none; the day's cap and count hold it there, and
+            // this machine takes it back while its spend-watch refuses.
             budget.remove("spend_watch");
         }
         let lend = json!({
@@ -1079,8 +1090,10 @@ async fn carried(
 }
 
 /// How a lend being answered ends without its answer: its borrower
-/// stopped reading, or `machine` was cut off meanwhile, which a lend
-/// finds within [`CUTS_LOOKED_AT`]. Never, while neither is so.
+/// stopped reading, `machine` was cut off meanwhile, or the lend handed
+/// this machine was taken back or ran out, which a lend finds within
+/// [`CUTS_LOOKED_AT`]. Never, while none is so; a lend handed again
+/// while one is answered leaves it be.
 async fn watched(lender: &Lender, machine: &str, sending: &mpsc::Sender<Lent>) -> Ended {
     loop {
         tokio::select! {
@@ -1088,6 +1101,13 @@ async fn watched(lender: &Lender, machine: &str, sending: &mpsc::Sender<Lent>) -
             () = tokio::time::sleep(CUTS_LOOKED_AT) => {
                 if let Some(why) = lender.cut_off_why(machine) {
                     return Ended::Refused(refused(403, why));
+                }
+                if !lender.lends() {
+                    return Ended::Refused(refused(
+                        503,
+                        "the lend handed this machine was taken back or ran out, so its \
+                         answer ends",
+                    ));
                 }
             }
         }

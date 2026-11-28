@@ -3266,12 +3266,31 @@ and `key`, the key the command printed. The borrowing machine holds
 a model's lend to `usd_a_day` and the day's count alone, asking no
 spend-watch of its own. Each minute the lender's end reads its file
 and its cuts again, without the key: where the file no longer hands
-that machine a budget, or `mycelium lend cut` cut it off there, it
-sends a `"Hands"` whose `lend` names no vm and whose `key` is empty,
-once, which takes back what was handed. A link that comes up with
+that machine a budget, `mycelium lend cut` cut it off there, or the
+budget names a `spend_watch` that the lender's own spend-watch won't
+let be spent, it sends a `"Hands"` whose `lend` names no vm and whose
+`key` is empty, which takes back what was handed, and sends it again
+every ten minutes while it hands nothing. A link that comes up with
 nothing to hand sends one too, and so does a file that can't be read,
 which says why in the lender's log, once for each reason; a key that
 can't be had says so too, and leaves what was handed standing.
+
+Spend-watch is weighed as for the lender's own lends (see What a
+Model's Lend May Spend): one past an allowance takes the budget back,
+and so does a silent one, since the lender lends nothing of that
+budget itself while it can't tell what is spent, and `usd_a_day` was
+set beside spend-watch's hold, never in its place. The first look
+that finds it within again hands the budget again. A lend being
+answered on the borrowing machine when what was handed is taken back,
+or its 25 minutes pass, ends within a second, refused 503, as a cut
+ends one; one handed again meanwhile goes on.
+
+No `"Hands"` is answered. A link's frames come in the order they were
+sent, and each is said again: the borrowing end hands its node the
+last again each time the link comes up, and the lender says the last
+again every ten minutes, so one its node didn't take, or a take-back
+lost as the link fell, reaches it within that. Whatever is lost, what
+was handed ends 25 minutes past the last it was handed.
 The borrowing node takes one only over a link whose far key proved
 it, never one whose hello alone names the machine, and only from the
 machine `--lends-from` names, refusing any other, and only where its
