@@ -524,7 +524,10 @@ pub(super) struct RunningHere {
 /// Hands a run the other end asks of `here` to this machine's node at
 /// `node`, pinned to this machine, and sends what it says to `back` as
 /// `ask`'s, a piece of output only once `window` lets it, until it ends or
-/// `stop` is dropped, which hangs up on the node and so stops it.
+/// `stop` is dropped, which hangs up on the node and so stops it. A
+/// refusal names `here`, since the asker reads it as its own node's
+/// otherwise, and the person's run sent to a room as an agent's would
+/// read as refused by the machine that sent it.
 pub(super) async fn run(
     (node, here): (PathBuf, String),
     mut run: Run,
@@ -532,11 +535,11 @@ pub(super) async fn run(
     window: Arc<Semaphore>,
     mut stop: oneshot::Receiver<()>,
 ) {
-    run.work.needs.push(Need::Machine(here));
+    run.work.needs.push(Need::Machine(here.clone()));
     let running = async {
         let (reading, mut writing) = tokio::net::UnixStream::connect(&node)
             .await
-            .map_err(|error| format!("its node didn't answer: {error}"))?
+            .map_err(|error| format!("{here}'s node didn't answer: {error}"))?
             .into_split();
         let mut line =
             serde_json::to_string(&Request::Run(run)).map_err(|error| error.to_string())?;
@@ -544,12 +547,12 @@ pub(super) async fn run(
         writing
             .write_all(line.as_bytes())
             .await
-            .map_err(|error| format!("its node didn't answer: {error}"))?;
+            .map_err(|error| format!("{here}'s node didn't answer: {error}"))?;
         let mut lines = BufReader::new(reading).lines();
         match serde_json::from_str::<Reply>(&said(&mut lines).await?) {
             Ok(Ok(Response::Running { .. })) => {}
-            Ok(Err(why)) => return Err(why),
-            other => return Err(format!("its node answered {other:?}")),
+            Ok(Err(why)) => return Err(format!("{here} refused the run: {why}")),
+            other => return Err(format!("{here}'s node answered {other:?}")),
         }
         loop {
             let ran = serde_json::from_str::<Ran>(&said(&mut lines).await?)
@@ -773,6 +776,61 @@ mod tests {
         assert!(
             why.ends_with("; it went to the link, so it may still end there"),
             "the person is told it may still end, not that it failed: {why}"
+        );
+    }
+
+    // Followup 535: the asker reads a run's refusal as its own node's, so
+    // the room's must say it was the room's.
+    #[tokio::test]
+    async fn a_run_its_node_refuses_names_the_machine_that_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let listening = tokio::net::UnixListener::bind(&node).expect("the node listens");
+        let refusing = tokio::spawn(async move {
+            let (mut stream, _) = listening.accept().await.expect("the run is handed over");
+            let (reading, mut writing) = stream.split();
+            let asked = BufReader::new(reading).lines().next_line().await;
+            let refused: Reply = Err("nothing here runs an agent's command".to_owned());
+            let mut line = serde_json::to_string(&refused).expect("a reply is JSON");
+            line.push('\n');
+            writing
+                .write_all(line.as_bytes())
+                .await
+                .expect("the node answers");
+            asked
+        });
+        let asked_of_osprey = Run {
+            work: wanting_gcloud(),
+            folder: None,
+            command: vec!["true".to_owned()],
+            by: None,
+            from: Some("kestrel".to_owned()),
+            asked_by: None,
+        };
+        let (back, mut said) = mpsc::unbounded_channel();
+        let (_stop, stop) = oneshot::channel();
+        let window = Arc::new(Semaphore::new(RUN_WINDOW));
+        let running = run(
+            (node, "osprey".to_owned()),
+            asked_of_osprey,
+            (7, back),
+            window,
+            stop,
+        );
+        tokio::time::timeout(Duration::from_secs(30), running)
+            .await
+            .expect("a refused run ends");
+        let asked = refusing.await.expect("the node answers");
+        assert!(
+            asked.is_ok_and(|line| line.is_some_and(|line| line.contains("\"osprey\""))),
+            "the run is pinned to the machine it was asked of"
+        );
+        let Ok(RunSaid::Ran(7, Ran::Failed(why))) = said.try_recv() else {
+            panic!("the refusal is said as the run's end");
+        };
+        assert_eq!(
+            why, "osprey refused the run: nothing here runs an agent's command",
+            "the asker is told which machine refused, not left to take it as its own"
         );
     }
 }
