@@ -1,6 +1,6 @@
 // Which verb the foot keeps room for after Return, run in Qt's own
 // JavaScript engine, the one the shell runs it in. The
-// `the-foot-weighs-each-verb-once` check copies
+// `the-foot-weighs-each-action-once` check copies
 // modules/quickshell/launcher/WidestVerb.js and tests/lib/Expect.js beside
 // this file and runs `qml -platform offscreen widest-verb.qml`. Each
 // distinct verb, a state's included, is measured once; the widest is kept,

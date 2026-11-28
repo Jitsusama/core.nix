@@ -845,11 +845,11 @@ in
   # the earlier of two as wide, never less than "connect" and leaving out a
   # verb that isn't a string, as modules/quickshell/tests/widest-verb.qml
   # holds launcher/WidestVerb.js to it in Qt's own engine.
-  the-foot-weighs-each-verb-once =
+  the-foot-weighs-each-action-once =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
-    pkgs.runCommandLocal "the-foot-weighs-each-verb-once" { } ''
+    pkgs.runCommandLocal "the-foot-weighs-each-action-once" { } ''
       cp ${../tests/widest-verb.qml} widest-verb.qml
       cp ${../launcher/WidestVerb.js} WidestVerb.js
       cp ${../../../tests/lib/Expect.js} Expect.js
