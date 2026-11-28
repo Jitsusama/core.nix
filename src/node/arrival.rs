@@ -869,6 +869,36 @@ mod tests {
     }
 
     #[test]
+    fn only_a_session_that_arrived_as_another_cell_is_named_back() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let mut gull = harbour();
+        gull["session"] = json!("s-gull");
+        gull["cell"] = json!("GULL01");
+        left(scratch.path(), "tern", "s-gull", &gull);
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        arrivals.carried("s-gull", from("tern"));
+        let sessions = vec![
+            session("s-harbour", "stand1", "skiff"),
+            // Arrived as the cell its address names.
+            session("s-gull", "GULL01", "skiff"),
+            // Never carried.
+            session("s-kelp", "kelp01", "skiff"),
+        ];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert!(
+            arrivals.cells().contains_key("s-gull"),
+            "gull arrived as its cell"
+        );
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
+            "neither a session named as its cell nor one that never arrived"
+        );
+    }
+
+    #[test]
     fn an_arrived_session_stands_as_its_cell_and_its_address_names_it() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
         left(scratch.path(), "tern", "s-harbour", &harbour());

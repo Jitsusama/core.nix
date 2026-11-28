@@ -2,8 +2,8 @@
 
 use serde_json::{Value, json};
 
-use super::kept::{RECORD, answered, paths, pruned};
-use super::made::{asks, kept_for};
+use super::kept::{EARLY, RECORD, WOVEN, answered, paths, pruned};
+use super::made::{KEEPING, asks};
 use super::{Is, Mycelium, Shape, cell, cells, network, overview};
 use crate::daemon::fields::{MOST_FIELDS, projected};
 use crate::forage::one_line;
@@ -289,7 +289,7 @@ fn answers_are_read_by_their_ask_as_they_stream_in_and_a_hang_up_is_said() {
         "\n",
     );
     let mut records = Vec::new();
-    let answers = answered(sent.as_bytes(), 3, kept_for, |id, record| {
+    let answers = answered(sent.as_bytes(), 3, KEEPING, |id, record| {
         records.push((id, record));
     })
     .expect("each answered");
@@ -303,8 +303,7 @@ fn answers_are_read_by_their_ask_as_they_stream_in_and_a_hang_up_is_said() {
         ],
         "each record is handed on, pruned, as answering its ask, even before its id"
     );
-    let hung_up =
-        answered(sent.as_bytes(), 4, kept_for, |_, _| ()).expect_err("four never answers");
+    let hung_up = answered(sent.as_bytes(), 4, KEEPING, |_, _| ()).expect_err("four never answers");
     assert_eq!(hung_up.to_string(), "the node hung up before it answered");
 }
 
@@ -2717,7 +2716,49 @@ fn a_network_of_ties_holds_only_live_sessions_and_two_of_them() {
 }
 
 #[test]
+fn a_record_read_before_its_answers_id_keeps_all_any_ask_does() {
+    let early = paths(&EARLY);
+    for asked in [paths(&RECORD), paths(&WOVEN)] {
+        for path in asked {
+            assert!(early.contains(&path), "{path} kept early");
+        }
+    }
+}
+
+#[test]
 fn a_network_of_ties_as_the_node_streams_it_keeps_its_cells_and_bridges() {
+    let woven = concat!(
+        r#"{"key":"woven:kite01","name":"kite01","#,
+        r#""cells":["KITE01","GULL01"],"bridges":["GULL01"],"heard":5}"#,
+    );
+    // A node writes an answer's `id` first, as serde_json orders its
+    // fields; one written otherwise is read alike.
+    for (before, after) in [
+        (r#"{"id":7,"records":["#, "]}"),
+        (r#"{"records":["#, r#"],"id":7}"#),
+    ] {
+        let answer = format!("{before}{woven}{after}");
+        let mut lines: Vec<&str> = vec![r#"{"id":1}"#];
+        lines.extend([r#"{"id":2}"#, r#"{"id":3}"#, r#"{"id":4}"#]);
+        lines.extend([r#"{"id":5}"#, r#"{"id":6}"#, &answer, ""]);
+        let sent = lines.join("\n");
+        let mut read = Vec::new();
+        answered(sent.as_bytes(), 7, KEEPING, |id, record| {
+            if id == 7 {
+                read.push(record);
+            }
+        })
+        .expect("answered");
+        assert_eq!(
+            read,
+            [json!({"name": "kite01", "cells": ["KITE01", "GULL01"], "bridges": ["GULL01"]})],
+            "its cells and bridges outlast what the networks keep, sent {before}"
+        );
+    }
+}
+
+#[test]
+fn a_teams_bridges_are_neither_kept_nor_asked_for() {
     let sent = concat!(
         r#"{"id":1,"records":[{"address":"HARBOR","bridges":[{"repo":"r"}]}]}"#,
         "\n",
@@ -2736,16 +2777,12 @@ fn a_network_of_ties_as_the_node_streams_it_keeps_its_cells_and_bridges() {
         "\n",
     );
     let (mut teams, mut read) = (Vec::new(), Vec::new());
-    answered(sent.as_bytes(), 7, kept_for, |id, record| match id {
+    answered(sent.as_bytes(), 7, KEEPING, |id, record| match id {
         1 => teams.push(record),
         _ => read.push(record),
     })
     .expect("answered");
-    assert_eq!(
-        read,
-        [json!({"name": "kite01", "cells": ["KITE01", "GULL01"], "bridges": ["GULL01"]})],
-        "its cells and bridges outlast what the networks keep, even sent before its id"
-    );
+    assert_eq!(read.len(), 1, "the woven record read");
     assert_eq!(
         teams,
         [json!({"address": "HARBOR"})],
@@ -2831,6 +2868,43 @@ fn a_quest_is_found_by_its_title_beside_the_network_of_ties_it_titles() {
 }
 
 #[test]
+fn a_network_of_ties_named_as_a_quests_short_leaves_the_short_to_the_quest() {
+    // Named for a cell whose address is the quest's short, as one named
+    // for an orchestrator is its orchestration's.
+    let mycelium = tied_sessions().with_ties(&[woven("tides", &["KITE01", "WREN01"], &[])]);
+    assert_eq!(
+        mycelium
+            .named_network("tides")
+            .map(|each| each.name.as_str()),
+        Ok("quest.tides"),
+        "the short finds the quest alone"
+    );
+    assert_eq!(
+        mycelium
+            .named_network("ties.tides")
+            .map(|each| each.name.as_str()),
+        Ok("ties.tides"),
+        "while its name finds the network of ties"
+    );
+}
+
+#[test]
+fn a_network_of_ties_half_on_a_quest_is_titled_by_it_over_their_repository() {
+    let mycelium = tied_sessions().with_ties(&[woven(
+        "wren01",
+        &["WREN01", "KITE01", "GULL01", "TERN01"],
+        &[],
+    )]);
+    assert_eq!(
+        mycelium
+            .network("ties.wren01")
+            .and_then(|tied| tied.title.as_deref()),
+        Some("Tides"),
+        "a quest holding half comes before the repository holding all"
+    );
+}
+
+#[test]
 fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_nothing() {
     let mycelium = tied_sessions().with_ties(&[
         // Tern on no quest, Gull on oars: the repository all share.
@@ -2841,7 +2915,7 @@ fn a_network_of_ties_across_quests_is_titled_by_their_repository_or_by_nothing()
             .network("ties.tern01")
             .and_then(|tied| tied.title.clone()),
         Some("harbour".to_owned()),
-        "no quest holds half, so the repository holding most titles it"
+        "oars holds half, but a quest of one cell is no network, so the repository titles it"
     );
     let apart = [
         session("WREN01", 1, "Wren", "idle", &[]),

@@ -10,16 +10,21 @@
 //! into one cell and grouped again, until no group joins another. A
 //! weaving starts from the one before it, each cell in the group it was
 //! in, so a cell moves only when its ties have, and a network keeps its
-//! name while its cells come and go: the name its cells held most of
-//! their weight under, or, for one new, its strongest cell's. The
+//! name while its cells come and go: the name most of its cells were
+//! woven under, where no network keeps more of that name's cells, or,
+//! for one new, its strongest cell's. The
 //! weaving reads nothing but the ties it is given, taking the cells and
 //! groups in their names' order every time, so the same ties always
 //! weave the same networks; `read` takes one back from the node's
 //! record of it.
 
+mod named;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::Value;
+
+use named::named;
 
 /// The kind of a network of ties' records, as the node serves them.
 pub const KIND: &str = "woven";
@@ -50,7 +55,8 @@ pub struct Tie {
 /// A network of ties, as one weaving made it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Woven {
-    /// Its name, kept while most of its weight stays in it.
+    /// Its name, kept while it keeps more of its cells than any other
+    /// network does.
     pub name: String,
     /// Its cells, the most strongly tied within it first.
     pub cells: Vec<String>,
@@ -332,136 +338,6 @@ fn compact(groups: &[usize]) -> Vec<usize> {
         .collect()
 }
 
-/// The networks `groups` make of the cells `names` and `links` say,
-/// each named as [`weave`] says, the largest first.
-fn named(
-    names: &[String],
-    links: &[Vec<(usize, f64)>],
-    groups: &[usize],
-    kept: &Kept,
-) -> Vec<Woven> {
-    let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (cell, group) in groups.iter().enumerate() {
-        members.entry(*group).or_default().push(cell);
-    }
-    let mut made: Vec<Weighed> = members
-        .into_values()
-        .filter(|cells| cells.len() >= FEWEST)
-        .map(|cells| {
-            let mut weighed: Vec<(usize, f64)> = cells
-                .iter()
-                .map(|cell| {
-                    let within = links[*cell]
-                        .iter()
-                        .filter(|(other, _)| groups[*other] == groups[*cell])
-                        .map(|(_, weight)| weight)
-                        .sum::<f64>();
-                    (*cell, within)
-                })
-                .collect();
-            weighed.sort_by(|one, other| {
-                other
-                    .1
-                    .total_cmp(&one.1)
-                    .then_with(|| names[one.0].cmp(&names[other.0]))
-            });
-            let bridges = weighed
-                .iter()
-                .filter(|(cell, within)| {
-                    let all: f64 = links[*cell].iter().map(|(_, weight)| weight).sum();
-                    all - within >= BRIDGING * all
-                })
-                .map(|(cell, _)| *cell)
-                .collect();
-            (weighed, bridges)
-        })
-        .collect();
-    // The heaviest first, so a name two networks were left holding goes
-    // to the one keeping most of its weight.
-    made.sort_by(|one, other| {
-        let weight = |cells: &[(usize, f64)]| cells.iter().map(|(_, weight)| weight).sum::<f64>();
-        weight(&other.0)
-            .total_cmp(&weight(&one.0))
-            .then_with(|| names[one.0[0].0].cmp(&names[other.0[0].0]))
-    });
-    let mut taken: BTreeSet<String> = BTreeSet::new();
-    let held: BTreeSet<&str> = kept.0.values().map(String::as_str).collect();
-    let mut woven: Vec<Woven> = made
-        .into_iter()
-        .map(|(weighed, bridges)| {
-            let name = name_of(&weighed, names, (kept, &held), &mut taken);
-            Woven {
-                name,
-                cells: weighed
-                    .iter()
-                    .map(|(cell, _)| names[*cell].clone())
-                    .collect(),
-                bridges: bridges
-                    .into_iter()
-                    .map(|cell| names[cell].clone())
-                    .collect(),
-            }
-        })
-        .collect();
-    woven.sort_by(|one, other| {
-        other
-            .cells
-            .len()
-            .cmp(&one.cells.len())
-            .then_with(|| one.name.cmp(&other.name))
-    });
-    woven
-}
-
-/// A network's cells, each with its weight within, the strongest first,
-/// and those of them that bridge.
-type Weighed = (Vec<(usize, f64)>, Vec<usize>);
-
-/// The name of the network of `weighed` cells: the one its cells held
-/// most of their weight under, where a heavier network hasn't taken it,
-/// or else its strongest cell's, in lower case and of its letters, digits
-/// and dashes only, with a count after it where that is taken or was
-/// another network's (`held`). Only the name held most is tried, so a
-/// network never takes one most of whose cells went on to another. A
-/// cell's name is its peer's to choose, so a name of nothing else is
-/// named as a network.
-fn name_of(
-    weighed: &[(usize, f64)],
-    names: &[String],
-    (kept, held_by): (&Kept, &BTreeSet<&str>),
-    taken: &mut BTreeSet<String>,
-) -> String {
-    let mut held: BTreeMap<&str, f64> = BTreeMap::new();
-    for (cell, weight) in weighed {
-        if let Some(was) = kept.of(&names[*cell]) {
-            // A cell tied within by nothing still counts for something.
-            *held.entry(was).or_default() += weight + NOTHING;
-        }
-    }
-    let mut was: Vec<(&str, f64)> = held.into_iter().collect();
-    was.sort_by(|one, other| other.1.total_cmp(&one.1).then_with(|| one.0.cmp(other.0)));
-    if let Some(&(name, _)) = was.first().filter(|(name, _)| !taken.contains(*name)) {
-        taken.insert(name.to_owned());
-        return name.to_owned();
-    }
-    let mut strongest: String = names[weighed[0].0]
-        .chars()
-        .filter(|each| each.is_ascii_alphanumeric() || *each == '-')
-        .collect::<String>()
-        .to_ascii_lowercase();
-    if strongest.is_empty() {
-        "network".clone_into(&mut strongest);
-    }
-    let mut name = strongest.clone();
-    let mut count = 1;
-    while taken.contains(&name) || held_by.contains(name.as_str()) {
-        count += 1;
-        name = format!("{strongest}-{count}");
-    }
-    taken.insert(name.clone());
-    name
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -621,6 +497,47 @@ mod tests {
             .collect();
         assert_eq!(named.get("A"), Some(&"old"), "the heavier keeps the name");
         assert_eq!(named.get("C"), Some(&"c"), "the lighter is named afresh");
+    }
+
+    #[test]
+    fn a_heavy_network_taking_one_cell_of_another_leaves_it_its_name() {
+        // A, B and C were "b"; now A works closely with X, Y and Z, and
+        // B and C, faintly tied, stay together.
+        let kept = Kept(
+            ["A", "B", "C"]
+                .into_iter()
+                .map(|cell| (cell.to_owned(), "b".to_owned()))
+                .collect(),
+        );
+        let ties = [
+            tie("A", "X", 9.0),
+            tie("A", "Y", 9.0),
+            tie("A", "Z", 9.0),
+            tie("X", "Y", 9.0),
+            tie("X", "Z", 9.0),
+            tie("Y", "Z", 9.0),
+            tie("B", "C", 1.0),
+        ];
+        let (woven, _) = weave(&ties, &kept);
+        let named: BTreeMap<&str, &str> = woven
+            .iter()
+            .flat_map(|network| {
+                network
+                    .cells
+                    .iter()
+                    .map(|cell| (cell.as_str(), network.name.as_str()))
+            })
+            .collect();
+        assert_eq!(
+            named.get("B"),
+            Some(&"b"),
+            "the two that stayed keep the name, though lighter"
+        );
+        assert_eq!(
+            named.get("A"),
+            Some(&"a"),
+            "the heavy new network is named afresh"
+        );
     }
 
     #[test]

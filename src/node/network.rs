@@ -1,9 +1,9 @@
 //! The realm's networks as the daemon interface holds them: a record each,
 //! made by the very model `mycelium networks` draws (`crate::networks`),
 //! from the node's own team, session, machine, receptor and builder
-//! records and the networks its ties weave (`woven`), so the map, the command and every other reader read one model
-//! rather than each making its own. The node's cells (`cell`) are made by
-//! the same.
+//! records and the networks its ties weave (`woven`), so the map, the
+//! command and every other reader read one model rather than each making
+//! its own. The node's cells (`cell`) are made by the same.
 //!
 //! A session's record is mostly what the networks never read, so each is
 //! made for them lean, with only that of its presence, and let go once

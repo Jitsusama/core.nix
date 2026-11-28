@@ -3051,8 +3051,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
         let made = match kind {
             network::KIND => return Some(self.network_records()),
             formed::KIND => {
-                // The making is what forms a network, so it runs first.
-                self.network_records();
+                // The making is what forms a network, so it runs first;
+                // no tie forms one, so it weaves none.
+                self.made_records(network::records, &[]);
                 let now = jiff::Timestamp::now().as_millisecond();
                 return Some(self.formed.records(now));
             }
@@ -3137,12 +3138,11 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // moves as cells come, go or declare otherwise; how much each
             // was heard shows with the next, so a busy hour of talk never
             // shuffles them a message at a time.
-            // A network of ties is woven again as cells come, go or change,
-            // as a network is, so an hour of talk never reweaves it at each
-            // message.
-            words::KIND | kept::KIND | hub::KIND | woven::KIND => {
-                Some(self.said.sessions.subscribe())
-            }
+            words::KIND | kept::KIND | hub::KIND => Some(self.said.sessions.subscribe()),
+            // A network of ties is woven again as cells come, go, change or
+            // arrive, which renames them, so an hour of talk never reweaves
+            // it at each message.
+            woven::KIND => Some(self.said.cells.subscribe()),
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
             ended::KIND => Some(self.said.ended.subscribe()),
@@ -5129,13 +5129,13 @@ impl<S: Store> Shared<S> {
     /// networks view makes them of the node's teams, sessions, machines,
     /// receptors and builders.
     fn network_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.made_records(network::records)
+        self.made_records(network::records, &self.woven().networks)
     }
 
     /// The realm's cells as the daemon interface holds them, as the
     /// networks view makes them of the same records as its networks.
     fn cell_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.made_records(cell::records)
+        self.made_records(cell::records, &self.woven().networks)
     }
 
     /// The ties between the realm's cells, and each cell's talk, as the
@@ -5180,25 +5180,28 @@ impl<S: Store> Shared<S> {
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
-    /// they were woven a moment ago.
+    /// they were woven a moment ago where no cell came, went or arrived
+    /// since.
     fn woven(&self) -> Arc<woven::Weave> {
+        let told = *self.said.cells.borrow();
         self.weaving
-            .woven(jiff::Timestamp::now().as_millisecond(), || {
+            .woven(jiff::Timestamp::now().as_millisecond(), told, || {
                 self.tie_records()
             })
     }
 
     /// The records `making` makes of what the node holds, as the networks
-    /// view reads it, each session standing as it does here.
+    /// view reads it, with the networks of ties `woven`, each session
+    /// standing as it does here.
     fn made_records(
         &self,
         making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,
+        woven: &[crate::networks::woven::Woven],
     ) -> BTreeMap<String, daemon::Record> {
         let teams = self.team_records();
         let machines = self.machine_records();
         let receptors = self.receptor_records();
         let builders = self.builder_records();
-        let woven = self.woven();
         let parked = standing::parked(&self.parked);
         let mut sessions = self.lock().state.sessions();
         self.arrivals.named(&mut sessions);
@@ -5214,7 +5217,7 @@ impl<S: Store> Shared<S> {
             receptors: &receptors,
             builders: &builders,
             formed: &self.formed,
-            woven: &woven.networks,
+            woven,
         };
         making(&holding, &standing)
     }
@@ -5492,8 +5495,10 @@ impl<S: Store> Shared<S> {
         self.tell_carries();
         self.read_arrivals();
         // A making is what forms, leaves and fades a tree's or a folder's
-        // network, so one runs each minute though nobody asks.
-        self.network_records();
+        // network, so one runs each minute though nobody asks. No tie
+        // forms one, so it weaves none: a weaving is for those who ask
+        // to wait on, never the node's own loop.
+        self.made_records(network::records, &[]);
         self.said.minute_passed();
         self.settle_carries();
         for made in let_go_ended(&self.book, &self.store, jiff::Timestamp::now()) {

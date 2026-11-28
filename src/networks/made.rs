@@ -369,7 +369,7 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Mycelium
     // so each is made its cell as it is read rather than all held first.
     let (mut teams, mut sessions, mut machines) = (Vec::new(), Sessions::default(), Vec::new());
     let (mut receptors, mut builders, mut tied) = (Vec::new(), Vec::new(), Vec::new());
-    let answers = kept::answered(reading, WOVEN_ASKED, kept_for, |id, record| match id {
+    let answers = kept::answered(reading, WOVEN_ASKED, KEEPING, |id, record| match id {
         1 => teams.push(record),
         2 => sessions.add(&record),
         3 => machines.push(record),
@@ -525,7 +525,13 @@ pub(super) fn asks() -> [Value; 7] {
 }
 
 /// What the networks keep of each record answering ask `id`.
-pub(super) fn kept_for(id: u64) -> &'static kept::Kept {
+pub(super) const KEEPING: kept::Keeping = kept::Keeping {
+    by_ask: kept_for,
+    early: &kept::EARLY,
+};
+
+/// What the ask numbered `id` keeps of each record it lists.
+fn kept_for(id: u64) -> &'static kept::Kept {
     match id {
         WOVEN_ASKED => &kept::WOVEN,
         _ => &kept::RECORD,

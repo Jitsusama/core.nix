@@ -4182,8 +4182,10 @@ record two living sessions or more of it are in, named
 `ties.<name>` where no other network has that name, holding only
 those sessions, each once, in the order woven, and its bridges among
 them; a mesh group named `ties.<name>` is a group. A network of ties
-is found by its name or short name, never by its title, which is a
-project's or a repository's; its title is the project holding at least
+is found by its name alone, never by its short name, which is its
+strongest cell's as an orchestration's is its orchestrator's, nor by
+its title, which is a project's or a repository's; its title is the
+project holding at least
 half its cells, else the repository holding at least half, else the
 project holding most where that is two cells or more. It is drawn
 first, under `tied by work`, and a realm with no network of ties
@@ -4403,29 +4405,33 @@ the node's `tie` records between two cells, each weighed by its
 strength faded to now and a 24th of each of the day's messages on it,
 so two cells that talked all day stay woven through an hour's quiet,
 the day's messages adding at most the tie's strength again and a tie
-heard later than now fading none, and woven by weighted Louvain, each cell moved to the network it
-adds most to and each network then parted into the pieces its ties
-hold together, level on level until nothing moves. A record is keyed
+heard later than now fading none, and woven by weighted Louvain,
+each cell moved to the network it adds most to and each network then
+parted into the pieces its ties hold together, level on level until
+nothing moves. A record is keyed
 `woven:<name>` and says its `name`, its `cells`, the most strongly
 tied first, and its `bridges`, the cells with a third or more of their
 weight tied outside it; it holds two cells or more, and a cell tied to
 nobody is in none. A session that arrived from another machine is
 named in `cells` and `bridges` by its own address, as its `session`
-record says it, though its ties name the cell it brought. A network keeps the name it had last where its
-cells hold most of their weight under that name and no heavier
-network takes it, and is otherwise named for its most strongly tied
+record says it, though its ties name the cell it brought. A network
+keeps the name most of its cells were last woven under, unless
+another network keeps more of that name's cells (their weight within
+deciding a tie), and is otherwise named for its most strongly tied
 cell, in lower case and of its letters, digits and dashes alone
-(`network` where none is left), with `-2`, `-3` and on where that is
-taken or was another network's. Each
+(`network` where none is left), with
+`-2`, `-3` and on where that is taken or was another network's. Each
 weaving starts from where the last left each cell, so a network keeps
 its name while its cells come and go, but only while the node runs: a
 node started anew names its networks afresh. A record is heard when
 the latest of its cells' ties was. The kind is made with the
-`network` records, off the node's main thread, and told as the
-sessions change, not a message at a time; one weaving serves the
-`network`, `cell`, `formed` and `woven` records made within five
-seconds of it. Each node weaves the ties
-it holds, so two nodes may weave a realm differently for a while.
+`network` and `cell` records, off the node's main thread, and told as
+cells come, go, change or arrive from another machine, not a message
+at a time; one weaving serves the `network`, `cell` and `woven`
+records made within five seconds of it while no cell has. The
+`formed` records and the minute's making weave nothing, since no tie
+forms a tree's or a folder's network. Each node weaves the ties it
+holds, so two nodes may weave a realm differently for a while.
 
 The `ended` kind holds each session of this machine's whose work
 stopped while its quest goes on, keyed `ended:<session>`, so whoever
@@ -4648,8 +4654,8 @@ minute. A source it can't read, or one of a folder's files, is a source
 `refused` in `health`, with why, while the records it could read are
 still served. A kind the node holds itself, `session`, `machine`,
 `message`, `team`, `network`, `formed`, `cell`, `unanswered`, `said`,
-`event`, `receptor`, `builder`, `carry`, `forage` or `murmur`, can't
-be served.
+`event`, `receptor`, `builder`, `carry`, `forage`, `murmur` or
+`woven`, can't be served, and a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the
