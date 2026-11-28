@@ -600,25 +600,14 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             Gated::Passed => {}
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
             Gated::Red => {
-                right_of_way::run_ends(&root);
-                splitting.taken();
-                way(&root, &Ended::Otherwise);
-                let riding: Vec<Merging> = mergings
-                    .iter()
-                    .filter(|rider| done.merged.contains(&rider.head))
-                    .cloned()
-                    .collect();
-                let riders = apart::Riders {
-                    checkout: &checkout,
-                    base: &base,
-                    candidate: &candidate,
-                    log: &log,
-                    riding: &riding,
-                };
-                if !splitting.searching() && told_apart(&root, &riders, &git, &mut splitting) {
-                    continue;
-                }
-                red(&root, &candidate, &log, &done.merged, &mut splitting);
+                after_red(
+                    &root,
+                    &gated_red,
+                    &mergings,
+                    &done.merged,
+                    &git,
+                    &mut splitting,
+                );
                 continue;
             }
             Gated::Unsent => {
@@ -819,6 +808,39 @@ fn unsent(
 /// whether building them apart, through `git` in the train's checkout,
 /// told the riders that broke it, who fall, the rest boarding the next
 /// candidate whole as `splitting` starts afresh.
+/// What follows a candidate's red that's neither main's nor a flake's: the
+/// run ends, and on its first red each of the riders that rode it (`merged`, of
+/// `mergings`) is built apart, and only when that names none is the train
+/// halved or a lone rider dropped (`red`).
+fn after_red(
+    root: &Path,
+    gated: &flaky::Red<'_>,
+    mergings: &[Merging],
+    merged: &[String],
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    splitting: &mut Splitting,
+) {
+    right_of_way::run_ends(root);
+    splitting.taken();
+    way(root, &Ended::Otherwise);
+    let riding: Vec<Merging> = mergings
+        .iter()
+        .filter(|rider| merged.contains(&rider.head))
+        .cloned()
+        .collect();
+    let riders = apart::Riders {
+        checkout: gated.checkout,
+        base: gated.base,
+        candidate: gated.candidate,
+        log: gated.log,
+        riding: &riding,
+    };
+    if !splitting.searching() && told_apart(root, &riders, git, splitting) {
+        return;
+    }
+    red(root, gated.candidate, gated.log, merged, splitting);
+}
+
 fn told_apart(
     root: &Path,
     riders: &apart::Riders<'_>,
