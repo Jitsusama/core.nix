@@ -22,8 +22,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
+use super::aside::{Filesystem, Mover, aside};
 use super::clones::{Clone, Cloning};
-use super::ended::{Processes, Removal, Users, beside, take_away_keeping_aside};
+use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, lasting, shared_of,
 };
@@ -516,6 +517,9 @@ pub struct Exchange {
     unanswered: BTreeSet<(String, String)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
+    /// What moves this machine's own copy of a quest aside before the
+    /// other end's takes its place ([`Self::move_aside`]).
+    mover: Box<dyn Mover>,
     /// When each ended quest's scratch, found in use, is tried again.
     sweep_again: BTreeMap<String, Instant>,
     /// When the quests of the other end's refused here are taken up again
@@ -704,6 +708,7 @@ impl Exchange {
             to_want: BTreeMap::new(),
             unanswered: BTreeSet::new(),
             users: Box::new(Processes),
+            mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
             take_up_again: None,
             take_up_wait: TAKE_UP_AGAIN,
@@ -2032,13 +2037,7 @@ impl Exchange {
             .to_string();
         let root = self.places.state.join("before-share");
         let kept = root.join(&stamp).join(id).join(name);
-        let moved = aside(
-            folder,
-            &kept,
-            &root,
-            &stamp,
-            |from: &std::path::Path, to: &std::path::Path| fs::rename(from, to),
-        )?;
+        let moved = aside(folder, &kept, &root, &stamp, self.mover.as_ref())?;
         if moved == kept {
             eprintln!(
                 "moved this machine's copy of {id}'s {name} aside to {}",
@@ -2650,45 +2649,6 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
     )))
 }
 
-/// Moves `folder` to `kept`, under `root`, by `rename`, answering where it
-/// went. Where that fails, the folders made for `kept` are taken away
-/// again as far up as they are empty, short of `root`; and where it
-/// failed for crossing filesystems, `folder` moves beside itself instead,
-/// under a name starting with a dot and stamped `stamp` ([`beside`]),
-/// which [`may_name`] never shares. Any other failure is answered as it
-/// is, with `folder` where it was.
-fn aside(
-    folder: &std::path::Path,
-    kept: &std::path::Path,
-    root: &std::path::Path,
-    stamp: &str,
-    rename: impl Fn(&std::path::Path, &std::path::Path) -> io::Result<()>,
-) -> io::Result<PathBuf> {
-    let made = kept.parent().unwrap_or(kept);
-    fs::create_dir_all(made)?;
-    let error = match rename(folder, kept) {
-        Ok(()) => return Ok(kept.to_owned()),
-        Err(error) => error,
-    };
-    for empty in made
-        .ancestors()
-        .take_while(|at| *at != root && at.starts_with(root))
-    {
-        if fs::remove_dir(empty).is_err() {
-            break;
-        }
-    }
-    if error.kind() != io::ErrorKind::CrossesDevices {
-        return Err(error);
-    }
-    let name = folder
-        .file_name()
-        .ok_or_else(|| io::Error::other(format!("{} names no folder", folder.display())))?;
-    let moved = folder.with_file_name(beside(&name.to_string_lossy(), stamp));
-    rename(folder, &moved)?;
-    Ok(moved)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3229,120 +3189,6 @@ mod tests {
             far.take_up_again.is_none(),
             "and nothing is left to try again"
         );
-    }
-
-    #[test]
-    fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let folder = dir.path().join("scratch").join(QUEST).join("notes");
-        fs::create_dir_all(&folder).expect("made");
-        fs::write(folder.join("old.md"), "kestrel's own\n").expect("written");
-        let state = dir.path().join("state");
-        let root = state.join("before-share");
-        let stamp = "20261127T000000Z";
-        let kept = root.join(stamp).join(QUEST).join("scratch/notes");
-        // Another quest's copy moved aside in the same second stays.
-        let neighbour = root.join(stamp).join("QEST-20261026-IZH11J/record");
-        fs::create_dir_all(&neighbour).expect("made");
-        fs::write(neighbour.join("README.md"), "# Other\n").expect("written");
-        let across = |from: &std::path::Path, to: &std::path::Path| {
-            if to.starts_with(&state) {
-                // As the kernel says it, so the mapping to the kind the
-                // move reads is pinned too.
-                Err(io::Error::from_raw_os_error(
-                    rustix::io::Errno::XDEV.raw_os_error(),
-                ))
-            } else {
-                fs::rename(from, to)
-            }
-        };
-
-        let moved = aside(&folder, &kept, &root, stamp, across).expect("moved");
-
-        assert_eq!(
-            moved,
-            folder.with_file_name(format!(".notes.before-share-{stamp}")),
-            "beside itself"
-        );
-        assert!(
-            super::super::ended::is_beside(&moved.file_name().expect("named").to_string_lossy()),
-            "under a name the sweep keeps"
-        );
-        assert_eq!(
-            fs::read_to_string(moved.join("old.md")).expect("kept"),
-            "kestrel's own\n",
-            "where nothing it held is lost"
-        );
-        assert!(
-            !folder.exists(),
-            "its place is free for the other end's copy"
-        );
-        let name = moved.file_name().expect("named").to_string_lossy();
-        assert!(!may_name(&name), "and the copy aside is never shared");
-        assert!(
-            !root.join(stamp).join(QUEST).exists(),
-            "no empty folder is left in mycelium's own"
-        );
-        assert_eq!(
-            fs::read_to_string(neighbour.join("README.md")).expect("kept"),
-            "# Other\n",
-            "but one holding another's copy stays"
-        );
-
-        let again = dir.path().join("scratch").join(QUEST).join("bench");
-        fs::create_dir_all(&again).expect("made");
-        let kept = root.join(stamp).join(QUEST).join("scratch/bench");
-        let moved = aside(
-            &again,
-            &kept,
-            &root,
-            stamp,
-            |from: &std::path::Path, to: &std::path::Path| fs::rename(from, to),
-        )
-        .expect("moved");
-        assert_eq!(
-            moved, kept,
-            "one on the same filesystem goes into mycelium's own"
-        );
-    }
-
-    #[test]
-    fn a_copy_that_cant_move_aside_for_any_other_reason_stays_where_it_is() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let scratch = dir.path().join("scratch").join(QUEST);
-        let folder = scratch.join("notes");
-        fs::create_dir_all(&folder).expect("made");
-        fs::write(folder.join("old.md"), "kestrel's own\n").expect("written");
-        let root = dir.path().join("state/before-share");
-        let stamp = "20261127T000000Z";
-        let kept = root.join(stamp).join(QUEST).join("scratch/notes");
-        let refused = |from: &std::path::Path, to: &std::path::Path| {
-            if to.starts_with(&root) {
-                Err(io::Error::from(io::ErrorKind::PermissionDenied))
-            } else {
-                fs::rename(from, to)
-            }
-        };
-
-        let error = aside(&folder, &kept, &root, stamp, refused).expect_err("refused");
-
-        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied, "{error}");
-        assert_eq!(
-            fs::read_to_string(folder.join("old.md")).expect("kept"),
-            "kestrel's own\n",
-            "the copy stays where it was"
-        );
-        let beside: Vec<_> = fs::read_dir(&scratch)
-            .expect("read")
-            .flatten()
-            .map(|entry| entry.file_name())
-            .collect();
-        assert_eq!(beside, ["notes"], "with nothing moved beside it");
-        assert!(
-            !root.join(stamp).exists(),
-            "and no folder made for it is left"
-        );
-        assert!(root.exists(), "short of mycelium's own");
     }
 
     #[test]
