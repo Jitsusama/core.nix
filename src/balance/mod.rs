@@ -595,7 +595,8 @@ mod tests {
             one
         };
         // What each is past, a limit of its queue's and its ceiling, and
-        // whether it is over for it.
+        // whether it is over for it. One past both is over by its queue,
+        // its ceiling said beside it.
         let loads = [
             (machine("osprey", 12, 48, 41, 86.0, 40), (true, false), true),
             (

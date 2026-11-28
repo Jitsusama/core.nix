@@ -53,6 +53,7 @@ pub mod refused;
 mod started;
 pub mod starts;
 pub mod steers;
+mod takeover;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -364,7 +365,7 @@ pub async fn run(
     .await?;
     pinned(&store, named.as_deref(), &other.machine)?;
     know_how_it_runs(starting.as_ref(), &other.machine);
-    let (claim, claimed_at) = claimed(&store, &other.machine).await?;
+    let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
     let reach = reach_start(&store, &other.machine);
     // As it stood before admission, which marks a machine never linked
     // as of now.
@@ -428,6 +429,7 @@ pub async fn run(
         has: HashSet::new(),
         sent: BTreeMap::new(),
         carried: HashSet::new(),
+        unkept: BTreeMap::new(),
         _claim: claim,
     };
 
@@ -475,7 +477,7 @@ pub async fn run(
     // still lets its claim go to a newer one at once.
     let result = tokio::select! {
         result = carrying => result,
-        () = superseded(&store, &other_machine, claimed_at) => Err(io::Error::new(
+        () = takeover::superseded(&store, &other_machine, asked_before) => Err(io::Error::new(
             io::ErrorKind::ConnectionAborted,
             format!("a newer link with {other_machine} took over"),
         )),
@@ -1030,53 +1032,6 @@ fn pinned(store: &impl Store, named: Option<&OnceLock<String>>, said: &str) -> i
     Err(refusal(why))
 }
 
-/// How long a newer link waits for the link holding its machine's claim
-/// to let it go: that one looks each [`LOOK_EVERY`], and lets go what it
-/// carried in under a second.
-const TAKEN_OVER_WITHIN: Duration = Duration::from_secs(10);
-
-/// This link's hold on `machine`, and when it took it. Where another link
-/// holds it, that one is asked to let it go ([`Store::supersede`]), since a
-/// newer link from the same machine means the older one's other end is
-/// gone though it hasn't heard so: a node restarted on 25 November had its
-/// new links to a cloud machine refused there while the old one's end
-/// went on for minutes. Refused when it isn't let go in time.
-async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Claim, i64)> {
-    if let Some(claim) = store.claim(machine)? {
-        return Ok((claim, now()));
-    }
-    store.supersede(machine)?;
-    let taken = tokio::time::timeout(TAKEN_OVER_WITHIN, async {
-        loop {
-            tokio::time::sleep(LOOK_EVERY / 4).await;
-            if let Some(claim) = store.claim(machine)? {
-                return Ok::<_, io::Error>((claim, now()));
-            }
-        }
-    });
-    taken.await.unwrap_or_else(|_| {
-        Err(refusal(format!(
-            "a link to {machine} already carries it here, and didn't let it go \
-             within {TAKEN_OVER_WITHIN:?}"
-        )))
-    })
-}
-
-/// Waits until a newer link with `machine` asks for the claim this link
-/// took at `claimed_at`, looking each [`LOOK_EVERY`].
-async fn superseded(store: &impl Store, machine: &str, claimed_at: i64) {
-    let mut looking = tokio::time::interval(LOOK_EVERY);
-    loop {
-        looking.tick().await;
-        if store
-            .superseded(machine)
-            .is_some_and(|asked| asked > claimed_at)
-        {
-            return;
-        }
-    }
-}
-
 /// Keeps that this store is linked with `machine`, as of now where it
 /// never was, and forgets why a link with it was last refused. A mark
 /// already kept stays where it is, since the link's first keep, or its
@@ -1318,6 +1273,12 @@ struct End<S> {
     /// says which hold its sessions.
     held: Option<PathBuf>,
     carried: HashSet<String>,
+    /// The presences the other end sent that the store refused, each
+    /// with its leases, by session: one that still lives here, carried
+    /// there before it ended here. The other end says a presence only
+    /// as it changes, so each is put again as this machine's sessions
+    /// move, and stands once the one here has ended.
+    unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
     exchange: Option<Exchange>,
     /// This machine's own health, as its node keeps it, which a word
     /// moving has said again at once rather than with the next minute's
@@ -1396,6 +1357,27 @@ impl Runs {
         }
     }
 
+    /// The frame that sends what the lend the other end asked as `ask`
+    /// answered, and what to do once it is written. One that ends is let
+    /// go of here, but its entry, whose stop tells its hand to let the
+    /// answer go, is kept with what is told until the frame is written:
+    /// dropped now, it would let the answer go while still queued, and the
+    /// node's stop, which waits on that, would end the link before the
+    /// write.
+    fn lending_said(
+        &mut self,
+        ask: u64,
+        lent: Lent,
+        told: Option<oneshot::Sender<()>>,
+    ) -> (Frame, Wrote) {
+        let ended = if lent.ends() {
+            self.lending.remove(&ask)
+        } else {
+            None
+        };
+        (Frame::Lent { ask, lent }, Wrote { told, ended })
+    }
+
     /// Lets the run or lend asked as `ask` of this machine send one more
     /// piece, widening its window by one the other end took; a lend's never
     /// past [`BACKLOG`], so a worker saying it took what it was never sent
@@ -1408,6 +1390,28 @@ impl Runs {
         {
             lending.window.add_permits(1);
         }
+    }
+}
+
+/// What is held of a lend's answer until the link's loop has written
+/// its frame: what tells its hand so, and, for the piece that ends it,
+/// the entry whose stop would tell its hand to let the answer go sooner.
+/// Dropped unwritten, both go untold, as the loop does with what it
+/// still queued when it ends.
+struct Wrote {
+    told: Option<oneshot::Sender<()>>,
+    ended: Option<RunningHere>,
+}
+
+impl Wrote {
+    /// Tells the lend's hand its frame was written, and only then lets
+    /// go of its entry.
+    fn wrote(self) {
+        let Self { told, ended } = self;
+        if let Some(told) = told {
+            let _ = told.send(());
+        }
+        drop(ended);
     }
 }
 
@@ -1500,7 +1504,10 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         match change {
             Change::Message(id) => self.send_messages(vec![id], writing).await,
-            Change::Presence => self.send_presence(writing).await,
+            Change::Presence => {
+                self.put_unkept();
+                self.send_presence(writing).await
+            }
             Change::Rescan => self.catch_up(writing).await,
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
@@ -1656,6 +1663,7 @@ impl<S: Store> End<S> {
             } => self.hear_presence(&session, body, leases, held, started_by),
             Frame::Ended { session } => {
                 self.carried.remove(&session);
+                self.unkept.remove(&session);
                 self.store.remove_presence(&session, &self.other)?;
             }
             Frame::Share(say) => {
@@ -1846,13 +1854,22 @@ impl<S: Store> End<S> {
     /// let it send as that session, and only the label on its words would
     /// tell them apart; a parked one is woken by what is sent it, so its
     /// name is as taken.
+    ///
+    /// A session still living here under the same id is one carried onto
+    /// the worker, come up there before it ends here, so it isn't taken:
+    /// the store holds the worker's presence back until it ends here, and
+    /// an idle one says it only once, so dropping it would lose it.
     fn taken_name(&self, session: &str, body: &Value) -> Option<String> {
         let its = names(session, body);
         self.store
             .presences()
             .into_iter()
             .filter(|presence| {
-                stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
+                stands(presence)
+                    && presence.elsewhere.as_deref() != Some(self.other.as_str())
+                    && !(presence.session == session
+                        && presence.lives
+                        && presence.elsewhere.is_none())
             })
             .flat_map(|presence| names(&presence.session, &presence.body))
             .find(|name| its.iter().any(|said| said.eq_ignore_ascii_case(name)))
@@ -1977,7 +1994,7 @@ impl<S: Store> End<S> {
                 eprintln!("{} asked {} to lend, refused: {why}", self.other, self.here);
                 let refused = Lent::Refused { status: 403, why };
                 // The link outlives this call, so its loop is there to send it.
-                let _ = self.runs.saying.send(RunSaid::Lent(ask, refused));
+                let _ = self.runs.saying.send(RunSaid::Lent(ask, refused, None));
                 return;
             }
         };
@@ -2060,6 +2077,7 @@ impl<S: Store> End<S> {
         said: RunSaid,
         writing: &mut (impl AsyncWrite + Unpin),
     ) -> io::Result<()> {
+        let mut wrote = None;
         let frame = match said {
             RunSaid::Ran(ask, ran) => {
                 if ran.ends() {
@@ -2072,18 +2090,25 @@ impl<S: Store> End<S> {
                 self.runs.asked.remove(&ask);
                 Frame::Unrun { ask }
             }
-            RunSaid::Lent(ask, lent) => {
-                if lent.ends() {
-                    self.runs.lending.remove(&ask);
-                }
-                Frame::Lent { ask, lent }
+            RunSaid::Lent(ask, lent, told) => {
+                let (frame, held) = self.runs.lending_said(ask, lent, told);
+                wrote = Some(held);
+                frame
             }
             RunSaid::Unlend(ask) => {
                 self.runs.borrowed.remove(&ask);
                 Frame::Unlend { ask }
             }
         };
-        send(writing, &frame).await
+        let sent = send(writing, &frame).await;
+        // Told only once it went through: one that didn't, or that a stop
+        // dropped still queued, lets its sender go untold.
+        if sent.is_ok()
+            && let Some(wrote) = wrote
+        {
+            wrote.wrote();
+        }
+        sent
     }
 
     /// Keeps the presence the other end sent of `session`, with the leases
@@ -2113,17 +2138,66 @@ impl<S: Store> End<S> {
                 fields.insert(mesh::STARTED_BY_AS.to_owned(), Value::String(started_by));
             }
         }
+        let put = self.keep_presence(session, body, leases);
+        self.kept(session, put);
+    }
+
+    /// Keeps `body`, the presence the other end sent of `session`, with
+    /// `leases`, or holds it among the unkept to put again when the store
+    /// refuses it for a session that is another machine's.
+    fn keep_presence(
+        &mut self,
+        session: &str,
+        body: Value,
+        leases: Option<Vec<Value>>,
+    ) -> io::Result<()> {
         let put = self.store.put_presence(session, &self.other, &body);
-        if put.is_ok() {
-            self.carried.insert(session.to_owned());
-            if let Some(leases) = leases {
-                self.kept(
-                    session,
-                    self.store.put_leases(session, &self.other, &leases),
-                );
+        match &put {
+            Ok(()) => {
+                self.unkept.remove(session);
+                self.carried.insert(session.to_owned());
+                if let Some(leases) = leases {
+                    self.kept(
+                        session,
+                        self.store.put_leases(session, &self.other, &leases),
+                    );
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                self.unkept.insert(session.to_owned(), (body, leases));
+            }
+            Err(_) => {
+                self.unkept.remove(session);
             }
         }
-        self.kept(session, put);
+        put
+    }
+
+    /// Puts each unkept presence again, since this machine's sessions
+    /// moved and one of them may have ended here. One still refused was
+    /// said in the log when it first came, so it isn't said again.
+    ///
+    /// A worker's is judged again first, as one it said while its session
+    /// lived here may since have parked here rather than ended, whose name
+    /// stays taken.
+    fn put_unkept(&mut self) {
+        for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
+            if self.worker
+                && let Some(name) = self.taken_name(&session, &body)
+            {
+                eprintln!(
+                    "{} spoke for {session} as {name}, which a session parked here or \
+                     living elsewhere answers to, so a worker can't, and it isn't taken",
+                    self.other
+                );
+                continue;
+            }
+            if let Err(error) = self.keep_presence(&session, body, leases)
+                && error.kind() != io::ErrorKind::PermissionDenied
+            {
+                self.kept(&session, Err(error));
+            }
+        }
     }
 
     /// Tells an end that carries steers which talks this end follows, so
@@ -3087,7 +3161,11 @@ impl Piece for Lent {
 /// Sends the other end each piece this machine's lender `answers` for its
 /// lend `ask`, through the link's loop at `saying`, one more each time the
 /// other end takes one, as its `window` allows. The other end letting go,
-/// which drops `stopped`'s sender, lets the lender's answer go.
+/// which drops `stopped`'s sender, lets the lender's answer go. The
+/// answer is held until the loop has written its last piece, not only
+/// queued it, since the lender counts the lend in flight until it is let
+/// go, and a node's stop, which ends the loop with what is queued, waits
+/// on that count.
 async fn hand_lent(
     ask: u64,
     mut answers: mpsc::Receiver<Lent>,
@@ -3112,10 +3190,20 @@ async fn hand_lent(
             why: "the lender ended before its answer did".to_owned(),
         });
         permit.forget();
-        let ends = lent.ends();
-        if saying.send(RunSaid::Lent(ask, lent)).is_err() || ends {
-            return;
+        if !lent.ends() {
+            if saying.send(RunSaid::Lent(ask, lent, None)).is_err() {
+                return;
+            }
+            continue;
         }
+        let (written, wrote) = oneshot::channel();
+        if saying.send(RunSaid::Lent(ask, lent, Some(written))).is_ok() {
+            tokio::select! {
+                _ = wrote => {}
+                _ = &mut stopped => {}
+            }
+        }
+        return;
     }
 }
 
@@ -3970,6 +4058,32 @@ mod tests {
             matches!(mac.as_slice(), [one] if one.elsewhere.is_none() && one.lives),
             "the Mac keeps its own, its end on skiff never carried back: {mac:?}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_session_heard_running_there_while_it_lives_here_stands_there_once_it_ends_here() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        // Carried from skiff, it came up on the Mac before it ended here,
+        // and the Mac says it only once, as nothing of it changes after.
+        skiff.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("zz-after", json!({"session": "zz-after"}), true);
+
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        // The Mac's sessions go in order, so once the later one is here,
+        // skiff has heard the moved one and kept its own.
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+        skiff.start_here("moved", json!({"session": "moved"}), false);
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| {
+                p.session == "moved" && p.elsewhere.as_deref() == Some("kestrel") && p.lives
+            })
+        })
+        .await;
     }
 
     #[tokio::test]
@@ -5330,7 +5444,10 @@ mod tests {
         until(&skiff, |store| !store.presences().is_empty()).await;
 
         let _second = linked(&skiff, &kestrel, 1 << 16);
-        let ended = first.await.expect("the first link's end runs to its end");
+        let ended = tokio::time::timeout(PATIENCE, first)
+            .await
+            .expect("the first link's end lets its claim go in time")
+            .expect("the first link's end runs to its end");
         // Kestrel's older end is taken over too, and closes its stream,
         // so skiff's may hear it leave before it sees the newer claim.
         assert!(
@@ -6533,6 +6650,77 @@ mod tests {
         );
     }
 
+    // Our stack round on #559 (2026-11-28, F30): a session carried onto a
+    // worker comes up there before it ends here, and an idle one says its
+    // presence only once, so a worker's word of it dropped then was never
+    // heard again and the carry's answer step failed a session that ran.
+    #[tokio::test]
+    async fn a_session_carried_onto_a_worker_stands_there_once_it_ends_here_unless_it_parked() {
+        let skiff = Memory::default();
+        let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
+        skiff.start_here("moved", session("moved", "MOVED1"), true);
+        skiff.start_here("dozing", session("dozing", "DOZING"), true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str, address: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: session(id, address),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("moved", "MOVED1"),
+                said("dozing", "DOZING"),
+                said("zz-after", "ZZAFTR"),
+            ],
+        )
+        .await;
+        // Tern's sessions go in order, so once the later one is here, skiff
+        // has heard both and kept its own.
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+        let on_tern = |store: &Memory, id: &str| {
+            store
+                .presences()
+                .iter()
+                .any(|p| p.session == id && p.elsewhere.as_deref() == Some("tern") && p.lives)
+        };
+        assert!(
+            !on_tern(&skiff, "moved") && !on_tern(&skiff, "dozing"),
+            "neither is tern's while it lives here"
+        );
+
+        // One parks, which its holder starts again here, and then the other
+        // ends, its carry done.
+        skiff.start_here(
+            "dozing",
+            json!({"session": "dozing", "addresses": ["DOZING"], "state": "parked"}),
+            false,
+        );
+        skiff.start_here("moved", session("moved", "MOVED1"), false);
+        until(&skiff, |store| on_tern(store, "moved")).await;
+        assert!(
+            !on_tern(&skiff, "dozing"),
+            "a worker takes no name of a session parked here, whenever it said it"
+        );
+    }
+
     #[tokio::test]
     async fn a_worker_takes_no_name_a_session_living_elsewhere_answers_to() {
         let skiff = Memory::default();
@@ -7041,6 +7229,108 @@ mod tests {
             "and so does the lend of a machine skiff made for the person, which is no worker: \
              {lent:?}"
         );
+    }
+
+    /// A lend's answer handed on to the link's loop: what feeds the
+    /// answer, the loop's queue, and what the other end letting go drops.
+    fn handing_lent() -> (
+        mpsc::Sender<Lent>,
+        mpsc::UnboundedReceiver<RunSaid>,
+        oneshot::Sender<()>,
+    ) {
+        let (lender, answers) = mpsc::channel(BACKLOG);
+        let (saying, said) = mpsc::unbounded_channel();
+        let (stop, stopped) = oneshot::channel();
+        let window = Arc::new(tokio::sync::Semaphore::new(BACKLOG));
+        tokio::spawn(hand_lent(7, answers, saying, (window, stopped)));
+        (lender, said, stop)
+    }
+
+    #[tokio::test]
+    async fn a_lends_answer_is_held_until_the_loop_wrote_its_last_piece() {
+        let (lender, mut said, _stop) = handing_lent();
+        lender.send(Lent::Done).await.expect("the link takes it");
+        let Some(RunSaid::Lent(7, Lent::Done, Some(written))) = said.recv().await else {
+            panic!("the last piece is queued with what tells it was written");
+        };
+        tokio::task::yield_now().await;
+        assert!(
+            !lender.is_closed(),
+            "queued alone, the answer is still held, so the lend counts in flight"
+        );
+        written.send(()).expect("the link waits to hear it");
+        tokio::time::timeout(Duration::from_secs(5), lender.closed())
+            .await
+            .expect("written, the answer is let go");
+    }
+
+    #[tokio::test]
+    async fn a_lend_that_ends_keeps_its_entry_until_its_last_frame_is_written() {
+        let (mut runs, _said) = Runs::new();
+        let (lender, answers) = mpsc::channel(BACKLOG);
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let (stop, stopped) = oneshot::channel();
+        let window = Arc::new(tokio::sync::Semaphore::new(BACKLOG));
+        runs.lending.insert(
+            7,
+            RunningHere {
+                window: window.clone(),
+                _stop: stop,
+            },
+        );
+        tokio::spawn(hand_lent(7, answers, saying, (window, stopped)));
+        lender.send(Lent::Done).await.expect("the link takes it");
+        let Some(RunSaid::Lent(7, lent, told)) = said.recv().await else {
+            panic!("the last piece is queued");
+        };
+        let (frame, wrote) = runs.lending_said(7, lent, told);
+        assert!(
+            matches!(
+                frame,
+                Frame::Lent {
+                    ask: 7,
+                    lent: Lent::Done
+                }
+            ),
+            "the frame sends the last piece"
+        );
+        assert!(runs.lending.is_empty(), "the lend is let go of as it ends");
+        for _ in 0..8 {
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            !lender.is_closed(),
+            "until the frame is written, its entry's stop still holds the answer"
+        );
+        wrote.wrote();
+        tokio::time::timeout(Duration::from_secs(5), lender.closed())
+            .await
+            .expect("written, the answer is let go");
+    }
+
+    #[tokio::test]
+    async fn a_lends_answer_dropped_still_queued_is_let_go_untold() {
+        let (lender, mut said, _stop) = handing_lent();
+        lender.send(Lent::Done).await.expect("the link takes it");
+        let Some(RunSaid::Lent(7, Lent::Done, Some(written))) = said.recv().await else {
+            panic!("the last piece is queued with what tells it was written");
+        };
+        // As a loop that ends with it still queued drops it.
+        drop(written);
+        tokio::time::timeout(Duration::from_secs(5), lender.closed())
+            .await
+            .expect("the answer is let go with the link");
+    }
+
+    #[tokio::test]
+    async fn a_lends_pieces_before_its_last_are_queued_with_nothing_to_tell() {
+        let (lender, mut said, _stop) = handing_lent();
+        let piece = Lent::Body("aGk=".to_owned());
+        lender.send(piece.clone()).await.expect("the link takes it");
+        let Some(RunSaid::Lent(7, queued, None)) = said.recv().await else {
+            panic!("a piece before the last is queued alone");
+        };
+        assert_eq!(queued, piece);
     }
 
     #[tokio::test]
