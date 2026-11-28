@@ -3332,8 +3332,6 @@ fn places(socket: &Path, output: &Output) -> io::Result<()> {
     Ok(())
 }
 
-/// Becomes the words that join a session just started, so this terminal
-/// is that session's from here on; it returns only when it can't.
 /// Asks the node to fork the session `asked` names, and says the new
 /// session and how to join it.
 fn fork(socket: &Path, asked: Forking) -> io::Result<()> {
@@ -3370,6 +3368,8 @@ fn fork(socket: &Path, asked: Forking) -> io::Result<()> {
     }
 }
 
+/// Becomes the words that join a session just started, so this terminal
+/// is that session's from here on; it returns only when it can't.
 fn join_started(words: &[String]) -> io::Result<()> {
     use std::os::unix::process::CommandExt as _;
     let [program, arguments @ ..] = words else {
@@ -4570,8 +4570,9 @@ mod tests {
         let bare = forking("HARBOR");
         assert_eq!((bare.session.as_str(), bare.words.len()), ("HARBOR", 0));
         assert!(!bare.join, "it starts in no window unless asked");
-        let prompted = forking("HARBOR --join -- -1 is wrong");
-        assert_eq!(prompted.words, ["-1", "is", "wrong"]);
+        // A prompt the node takes, its flag-like words its own.
+        let prompted = forking("HARBOR --join -- carry on --quietly");
+        assert_eq!(prompted.words, ["carry", "on", "--quietly"]);
         assert!(prompted.join);
         let none = Command::try_parse_from(["mycelium", "--realm", "work", "fork"]);
         assert_eq!(

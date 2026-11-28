@@ -685,62 +685,43 @@ const FORK_PRESENT_WITHIN: Duration = Duration::from_secs(120);
 
 /// The fence a fork of `source` runs in, no looser than the source's:
 /// the stricter of what its presence says and the strictest it was
-/// `seen` in here, strict where that can't be told.
+/// `seen` in here, strict where that can't be told. A presence saying no
+/// fence, as one before fences were said does, leaves it to what was
+/// seen; one saying a fence this build doesn't know is taken as strict.
 fn source_fence(
     source: &Session,
     seen: Result<crate::declared::Kind, String>,
 ) -> crate::declared::Kind {
     use crate::declared::Kind;
-    let says = match source
-        .presence
-        .get("fence")
-        .and_then(serde_json::Value::as_str)
-    {
-        Some("strict") => Kind::Strict,
-        Some("fence") => Kind::Fence,
-        _ => Kind::None,
+    let says = match source.presence.get("fence") {
+        None | Some(serde_json::Value::Null) => Kind::None,
+        Some(said) => match said.as_str() {
+            Some("none") => Kind::None,
+            Some("fence") => Kind::Fence,
+            _ => Kind::Strict,
+        },
     };
     seen.unwrap_or(Kind::Strict).max(says)
 }
 
 /// The log of the session `from`, as pi keeps it in `sessions`, the
 /// folder it ran in `cwd` looked in first, copied for forking into the
-/// session `id`, off the node's serving thread.
+/// session `id`, whole where it is `idle` ([`crate::fork::cut`]), off the
+/// node's serving thread.
 async fn copied_for(
     sessions: PathBuf,
     cwd: Option<PathBuf>,
-    from: &str,
+    (from, idle): (&str, bool),
     id: &str,
 ) -> Result<crate::fork::Copied, String> {
     let (from, id) = (from.to_owned(), id.to_owned());
     tokio::task::spawn_blocking(move || {
-        let log = crate::fork::log_of(&sessions, cwd.as_deref(), &from)
-            .map_err(|error| format!("pi's sessions couldn't be read: {error}"))?
+        let log = crate::fork::log_of(&sessions, cwd.as_deref(), &from)?
             .ok_or_else(|| format!("no log of {} is kept here", from.escape_debug()))?;
-        crate::fork::Copied::of(&log, &id)
+        crate::fork::Copied::of(&log, &id, idle)
     })
     .await
     .unwrap_or_else(|error| Err(format!("its log couldn't be copied: {error}")))
-}
-
-/// The address the session `id` is present as, once `events` say it is
-/// within `patience`; none where they don't, or end first.
-async fn present_within(
-    events: &mut mpsc::Receiver<Event>,
-    id: &str,
-    patience: Duration,
-) -> Option<String> {
-    tokio::time::timeout(patience, async {
-        while let Some(event) = events.recv().await {
-            if let Some(address) = present_as(&event, id) {
-                return Some(address);
-            }
-        }
-        None
-    })
-    .await
-    .ok()
-    .flatten()
 }
 
 /// Who a fork asked `by` starts as, of a session fenced as `kind`: as
@@ -8598,7 +8579,10 @@ impl<S: Store> Shared<S> {
     /// finishes: the new session, or the step it went no further than and
     /// why. The copy is removed as this ends, whichever way it ends: pi
     /// has read it once its session is present, and one not present by
-    /// then is no fork to wait on longer.
+    /// then is no fork to wait on longer, so its start is ended, and the
+    /// fork that failed leaves nothing running. One present is named to
+    /// resume its own session at any later start of its holder, since its
+    /// copy is gone.
     async fn forked_as(
         &self,
         source: &Session,
@@ -8611,22 +8595,21 @@ impl<S: Store> Shared<S> {
         let home =
             std::env::home_dir().ok_or(("copied", "the node has no home folder".to_owned()))?;
         let cwd = folder.as_ref().map(|folder| home.join(folder));
-        let copied = copied_for(self.logs.clone(), cwd, &source.id, id)
+        let idle = source.state != SessionState::Busy;
+        let copied = copied_for(self.logs.clone(), cwd, (&source.id, idle), id)
             .await
             .map_err(|why| ("copied", why))?;
         timed.finished("copied");
 
         let kind = source_fence(source, self.fences.strictest(&source.id));
         let spawned = |why| ("spawned", why);
-        let start = self
+        let (start, resumes) = self
             .forking(source, id, &copied, words, (folder, kind))
             .map_err(spawned)?;
         let (by, _, charged) = self
             .judged_declaring(start.work.fence)
             .await
             .map_err(spawned)?;
-        // Watched from before it starts, so its presence is never missed.
-        let (watching, mut events) = self.watch(None, 0);
         let started = self
             .counted(
                 (forked_by(by, kind), charged),
@@ -8641,28 +8624,31 @@ impl<S: Store> Shared<S> {
             Ok(_) => Err("it answered with no session".to_owned()),
             Err(why) => Err(why),
         };
-        let started = match started {
-            Ok(started) => started,
-            Err(why) => {
-                self.unwatch(watching);
-                return Err(spawned(why));
-            }
-        };
+        let started = started.map_err(spawned)?;
         timed.finished("spawned");
 
-        let present = present_within(&mut events, id, patience).await;
-        self.unwatch(watching);
+        let present = self.present_within(id, patience).await;
         let _ = tokio::task::spawn_blocking(move || drop(copied)).await;
-        let address = present.ok_or_else(|| {
-            let held = &started.held;
+        let Some(address) = present else {
+            let ended = self.ended_fork(&started).await;
             let why = format!(
-                "it started as {held}, which wasn't present within {} seconds; `mycelium attach \
-                 {held}` shows why",
+                "it started as {}, which wasn't present within {} seconds, so {ended}",
+                started.held,
                 patience.as_secs()
             );
-            ("present", why)
-        })?;
+            return Err(("present", why));
+        };
         timed.finished("present");
+        let (folder, held) = (self.held.clone(), started.held.clone());
+        let named =
+            tokio::task::spawn_blocking(move || hold::name_next(&folder, &held, &resumes)).await;
+        if let Ok(Err(error)) = named {
+            eprintln!(
+                "fork {id} is present as {address}, held as {}, but its resume wasn't named: \
+                 {error}",
+                started.held
+            );
+        }
         Ok(Forked {
             session: id.to_owned(),
             address,
@@ -8694,10 +8680,60 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// The address the session `id` is present as here once it is, within
+    /// `patience`; none where it isn't by then. A watch's first event is
+    /// every session as it stands, so a presence that came before it is
+    /// seen; one that fell too far behind is dropped, so it is watched
+    /// again, from the sessions as they stand then.
+    async fn present_within(&self, id: &str, patience: Duration) -> Option<String> {
+        let until = tokio::time::Instant::now() + patience;
+        loop {
+            let (watching, mut events) = self.watch(None, 0);
+            let present = loop {
+                match tokio::time::timeout_at(until, events.recv()).await {
+                    Ok(Some(event)) => {
+                        if let Some(address) = present_as(&event, id) {
+                            break Some(Some(address));
+                        }
+                    }
+                    Ok(None) => break None,
+                    Err(_) => break Some(None),
+                }
+            };
+            self.unwatch(watching);
+            if let Some(present) = present {
+                return present;
+            }
+        }
+    }
+
+    /// Ends the fork `started`, which wasn't present in time, where it
+    /// is held here, as a placed start on this machine alone is: what
+    /// came of that, to follow "so".
+    async fn ended_fork(&self, started: &Started) -> String {
+        if started.machine != self.machine {
+            return format!(
+                "it is left on {}, where it started; `mycelium end {}` ends it",
+                started.machine, started.held
+            );
+        }
+        let (folder, held) = (self.held.clone(), started.held.clone());
+        let ended =
+            tokio::task::spawn_blocking(move || hold::end::end(&folder, &held, hold::end::GRACE))
+                .await;
+        match ended {
+            Ok(Ok(_)) => "it was ended".to_owned(),
+            Ok(Err(error)) => format!("ending it failed: {error}"),
+            Err(error) => format!("ending it stopped: {error}"),
+        }
+    }
+
     /// The start that forks `source` into the session `id` from `copied`:
     /// pi as the realm names it, forking the copy under that id, loading
     /// the source's quest where it names a plain one, with `words` its
-    /// first prompt, in `folder`, here alone, declaring `kind`.
+    /// first prompt, in `folder`, here alone, declaring `kind`; and the
+    /// command that resumes that session, as each start after its first
+    /// must, its copy gone by then.
     fn forking(
         &self,
         source: &Session,
@@ -8705,7 +8741,7 @@ impl<S: Store> Shared<S> {
         copied: &crate::fork::Copied,
         words: Option<String>,
         (folder, kind): (Option<PathBuf>, crate::declared::Kind),
-    ) -> Result<Start, String> {
+    ) -> Result<(Start, Vec<String>), String> {
         let copy = copied
             .path()
             .to_str()
@@ -8721,6 +8757,8 @@ impl<S: Store> Shared<S> {
                 format!("QUEST_WORKFLOW_AUTOLOAD_ID={quest}"),
             ]);
         }
+        let mut resumes = command.clone();
+        resumes.extend([agent.clone(), "--session".to_owned(), id.to_owned()]);
         command.extend([
             agent,
             "--fork".to_owned(),
@@ -8729,7 +8767,7 @@ impl<S: Store> Shared<S> {
             id.to_owned(),
         ]);
         command.extend(words);
-        Ok(Start {
+        let start = Start {
             work: Work {
                 needs: vec![Need::Machine(self.machine.clone())],
                 prefers: Vec::new(),
@@ -8744,7 +8782,8 @@ impl<S: Store> Shared<S> {
             may_cost: false,
             carries: false,
             once: None,
-        })
+        };
+        Ok((start, resumes))
     }
 
     /// Starts a program held where placement chooses, as [`Self::placed`]
@@ -29069,7 +29108,7 @@ esac
         fs::create_dir_all(&folder).expect("its folder");
         let log = folder.join("2026-11-28T20-00-00-000Z_s.jsonl");
         fs::write(&log, "{\"type\":\"session\",\"id\":\"s\"}\n").expect("its log");
-        let copy = crate::fork::Copied::of(&log, "n-1").expect("copied");
+        let copy = crate::fork::Copied::of(&log, "n-1", true).expect("copied");
         let made = copy.path().to_string_lossy().into_owned();
         let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
         let forked = |copy: &str, id: &str, rest: &[&str]| {
@@ -31124,9 +31163,42 @@ esac
             unfenced: None,
         }));
         skiff.logs = dir.join("sessions");
+        skiff.held = dir.join("held");
         skiff.timings = Arc::new(crate::timings::Log::at(dir.join("timings")));
         skiff.read_sessions();
         skiff
+    }
+
+    /// What the holder in `dir` was given once `forking` started it,
+    /// failing where `forking` answers first: its words, each a line.
+    async fn holder_given(
+        dir: &Path,
+        forking: &mut (impl Future<Output = Reply> + Unpin),
+    ) -> Vec<String> {
+        let given = dir.join("given");
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                tokio::select! {
+                    forked = &mut *forking => panic!("it answered before started: {forked:?}"),
+                    () = tokio::time::sleep(Duration::from_millis(10)) => {}
+                }
+                let said = fs::read_to_string(&given).unwrap_or_default();
+                if said.lines().any(|word| word == "--session-id") {
+                    break said.lines().map(str::to_owned).collect();
+                }
+            }
+        })
+        .await
+        .expect("pi was started")
+    }
+
+    /// The word after `word` in `given`.
+    fn given_after<'a>(given: &'a [String], word: &str) -> &'a str {
+        let at = given
+            .iter()
+            .position(|said| said == word)
+            .unwrap_or_else(|| panic!("{word} in {given:?}"));
+        &given[at + 1]
     }
 
     /// A log of the session `id` in pi's sessions within `dir`, idle.
@@ -31156,24 +31228,18 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         logged(dir.path(), "s-here");
         let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
-        let given = dir.path().join("given");
         let forking = skiff.forked(fork_of("s-here"), PATIENCE);
         tokio::pin!(forking);
-        let id = tokio::time::timeout(PATIENCE, async {
-            loop {
-                tokio::select! {
-                    forked = &mut forking => panic!("it answered before present: {forked:?}"),
-                    () = tokio::time::sleep(Duration::from_millis(10)) => {}
-                }
-                let said = fs::read_to_string(&given).unwrap_or_default();
-                let said: Vec<&str> = said.lines().collect();
-                if let Some(at) = said.iter().position(|word| *word == "--session-id") {
-                    break said[at + 1].to_owned();
-                }
-            }
-        })
-        .await
-        .expect("pi was started");
+        let given = holder_given(dir.path(), &mut forking).await;
+        let id = given_after(&given, "--session-id").to_owned();
+        assert!(
+            Path::new(given_after(&given, "--fork")).is_file(),
+            "its copy is there as pi starts"
+        );
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let_go.0.extend([holder, program]);
         let presence = json!({"session": id, "addresses": ["FORK01"], "groups": [],
                               "busy": false, "state": "listening",
                               "at": jiff::Timestamp::now().to_string()});
@@ -31209,6 +31275,120 @@ esac
         );
         let steps: Vec<&str> = record.steps.iter().map(|took| took.step.as_str()).collect();
         assert_eq!(steps, crate::fork::STEPS);
+        let next: Vec<String> = serde_json::from_slice(
+            &fs::read(hold::next(&dir.path().join("held"), &held)).expect("its next is named"),
+        )
+        .expect("a command");
+        assert_eq!(
+            next,
+            [
+                "env",
+                "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1",
+                "pi",
+                "--session",
+                &id
+            ],
+            "a start after its first resumes its session, its copy gone"
+        );
+    }
+
+    // A fork whose session isn't present in time is ended, so the fork
+    // that failed leaves nothing running beside its copy removed.
+    #[tokio::test]
+    async fn a_fork_never_present_is_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        let forking = skiff.forked(fork_of("s-here"), Duration::from_secs(3));
+        tokio::pin!(forking);
+        let given = holder_given(dir.path(), &mut forking).await;
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.path().join("held"), &held);
+        let_go.0.extend([holder, program]);
+        let forked = tokio::time::timeout(PATIENCE, forking)
+            .await
+            .expect("it answers once its patience is spent");
+        assert_eq!(
+            forked,
+            Err(format!(
+                "it started as {held}, which wasn't present within 3 seconds, so it was ended"
+            ))
+        );
+        assert!(!runs(holder) && !runs(program), "nothing left running");
+        assert!(
+            !Path::new(given_after(&given, "--fork")).exists(),
+            "its copy is removed"
+        );
+    }
+
+    // A fork whose start fails goes no further than spawned, its copy
+    // removed.
+    #[tokio::test]
+    async fn a_fork_whose_start_fails_removes_its_copy() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        fs::remove_file(dir.path().join("holder")).expect("no holder to start");
+        let forked = skiff.forked(fork_of("s-here"), PATIENCE).await;
+        assert!(forked.is_err(), "{forked:?}");
+        let timed = timed_in(dir.path());
+        let [record] = timed.as_slice() else {
+            panic!("one record: {timed:?}");
+        };
+        assert_eq!(record.failed.as_deref(), Some("spawned"));
+        let steps: Vec<&str> = record.steps.iter().map(|took| took.step.as_str()).collect();
+        assert_eq!(
+            steps,
+            ["copied", "spawned"],
+            "the step it failed at timed too"
+        );
+        let copies = fs::read_dir(dir.path().join("sessions").join("--harbour--"))
+            .expect("pi's sessions")
+            .flatten()
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(".fork-"))
+            .count();
+        assert_eq!(copies, 0, "its copy is removed");
+    }
+
+    // KP0L6A, 28 November: the person's fork of a fenced session runs in
+    // its fence, counted as an agent of that fence's start.
+    #[tokio::test]
+    async fn the_persons_fork_of_a_fenced_session_counts_as_its_fence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        let fenced = json!({"session": "s-here", "addresses": ["HERE01"], "groups": [],
+                            "busy": false, "state": "listening", "quest": "QEST-1",
+                            "fence": "fence", "at": jiff::Timestamp::now().to_string(),
+                            "cwd": dir.path().join("harbour")});
+        skiff.store.start_here("s-here", fenced, true);
+        skiff.read_sessions();
+        let forked = skiff.forked(fork_of("s-here"), Duration::ZERO).await;
+        assert!(forked.is_err(), "never present: {forked:?}");
+        let book = fs::read_to_string(dir.path().join("starts.jsonl")).expect("its book");
+        let [line] = book.lines().collect::<Vec<_>>()[..] else {
+            panic!("one start: {book}");
+        };
+        let line: Value = serde_json::from_str(line).expect("a start");
+        assert_eq!(line["by"], json!({"Agent": "fence"}), "{line}");
+    }
+
+    // A fork's asker is judged as a reopening of a session still live:
+    // an agent of its quest is let through.
+    #[test]
+    fn an_agent_of_a_live_sessions_quest_may_fork_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let source = on_quest("s-here", "HERE01", "skiff", "idle", "QEST-1");
+        let asker = on_quest("s-asks", "ASKS01", "skiff", "busy", "QEST-1");
+        let other = on_quest("s-other", "OTHER1", "skiff", "busy", "QEST-2");
+        let all = [source.clone(), asker.clone(), other.clone()];
+        let starts = starts::Starts::at(dir.path().join("starts.jsonl"));
+        assert_eq!(
+            reopens_within(Ok(&asker), Some(&source), &all, &starts),
+            Ok(())
+        );
+        assert!(reopens_within(Ok(&other), Some(&source), &all, &starts).is_err());
     }
 
     /// Every timings record kept in `dir`.
@@ -31340,7 +31520,7 @@ esac
             panic!("nothing says the fork is present: {forked:?}");
         };
         assert!(
-            why.contains("which wasn't present within 0 seconds; `mycelium attach "),
+            why.contains("which wasn't present within 0 seconds, so "),
             "{why}"
         );
         let given = fs::read_to_string(dir.path().join("given")).expect("the holder was given it");

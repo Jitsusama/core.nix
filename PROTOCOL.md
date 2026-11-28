@@ -3238,15 +3238,19 @@ go by. Who may fork is judged as a reopening is: the person, or an
 agent on the session's own quest, that started it or whose
 orchestrator did; anyone else is refused, `a fork is judged as a
 reopening`. The node copies the session's log from pi's sessions
-folder to `.fork-<id>.jsonl` beside it, readable by its owner alone,
-ending at the last assistant reply not waiting on a tool, so a turn
-still running is left out and an idle session is copied whole. It
+folder to `.fork-<id>.jsonl` beside it, readable by its owner alone.
+An idle session is copied whole; a busy one ends at the last assistant
+reply not waiting on a tool, so its turn still running is left out.
+Several logs of one session are refused, naming them, and a copy an
+hour old, left by a node stopped mid-fork, goes at the next fork. It
 starts `pi --fork <copy> --session-id <id>` held, in the folder the
 session ran in, counted against the hourly starts as new work, in a
 fence no looser than the session's own or the asker's, and loading
 the session's quest. It answers once the new session's presence is
 held, waiting up to 120 seconds, and removes the copy whether the fork
-works or fails. A fork on another machine, `--on`, is to come. A node
+works or fails. One not present by then is ended. One present is named
+to start again as `pi --session <id>`, so its holder resumes it after a
+restart. A fork on another machine, `--on`, is to come. A node
 from before `"Fork"` answers `not a request: unknown variant` naming
 it.
 
