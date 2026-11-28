@@ -684,9 +684,11 @@ impl Book {
     }
 
     /// What the journal says of `now`, the doubt just read, where it
-    /// says otherwise than of `before`, the one read last.
+    /// says otherwise than of `before`, the one read last: its why, or
+    /// its way out, which names places the why doesn't.
     fn doubt_said(&self, before: Option<&Doubt>, now: &Doubt) -> Option<String> {
-        if before.and_then(Doubt::why) == now.why() {
+        let says = |doubt: &Doubt| doubt.why().map(|why| (why.to_owned(), doubt.way_out()));
+        if before.and_then(says) == says(now) {
             return None;
         }
         Some(match now.why() {
