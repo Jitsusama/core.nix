@@ -369,6 +369,16 @@ pub fn bulk(json: &str) -> Option<Tin> {
     tins(json).into_iter().next()
 }
 
+/// What the Best Effort tins of the CAKEs in `read`, each from `tc -s -j
+/// qdisc show dev`, have dropped or marked since each was made: the second
+/// tin of a diffserv4 CAKE, where the model relay's calls go. None where
+/// one couldn't be read.
+pub fn best_dropped(read: &[String]) -> Option<u64> {
+    read.iter()
+        .map(|json| tins(json).get(1).map(|tin| tin.drops + tin.marks))
+        .sum()
+}
+
 /// The queues in `tc -s -j qdisc show dev` that hold what's shaped: each
 /// CAKE, and the VPN's lane's `fq_codel`, but not the local class's, or
 /// none without a CAKE. What they hold is src/held.rs's to read.
