@@ -675,23 +675,32 @@ impl Book {
                 doubt: Doubt::Any(format!("it can't be read: {error}")),
             },
         };
-        let before = last.as_ref().and_then(|(_, ends)| ends.doubt.why());
-        if before != ends.doubt.why() {
-            match ends.doubt.why() {
-                Some(why) => eprintln!(
-                    "{} can't say when every machine made ends, as {why}, so no paid machine \
-                     in doubt is carried to till its end is known; {}",
-                    self.path.display(),
-                    ends.doubt.way_out(),
-                ),
-                None => eprintln!(
-                    "{} says when every machine made ends again",
-                    self.path.display()
-                ),
-            }
+        let before = last.as_ref().map(|(_, ends)| &ends.doubt);
+        if let Some(line) = self.doubt_said(before, &ends.doubt) {
+            eprintln!("{line}");
         }
         *last = Some((stamp, ends.clone()));
         ends
+    }
+
+    /// What the journal says of `now`, the doubt just read, where it
+    /// says otherwise than of `before`, the one read last.
+    fn doubt_said(&self, before: Option<&Doubt>, now: &Doubt) -> Option<String> {
+        if before.and_then(Doubt::why) == now.why() {
+            return None;
+        }
+        Some(match now.why() {
+            Some(why) => format!(
+                "{} can't say when every machine made ends, as {why}, so no paid machine \
+                 in doubt is carried to till its end is known; {}",
+                self.path.display(),
+                now.way_out(),
+            ),
+            None => format!(
+                "{} says when every machine made ends again",
+                self.path.display()
+            ),
+        })
     }
 
     /// Keeps `line`, naming this book's realm where it has one.
@@ -1550,6 +1559,40 @@ mod tests {
              a place no line cut short still says), ends the doubt, as does mending \
              the line cut short",
             "and saying its place can't be told where its line was cut before it"
+        );
+    }
+
+    // PR 579's review, F15: the way out names places, which the why
+    // doesn't, so a release at one of two places changes what the
+    // journal says though the machines in doubt are the same.
+    #[test]
+    fn the_journal_says_the_doubt_again_once_its_places_change() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+        let of = |places: &[&str]| {
+            let mut doubt = Doubt::Of {
+                machines: BTreeMap::from([(
+                    "wren".to_owned(),
+                    places.iter().map(|place| Some((*place).to_owned())).collect(),
+                )]),
+                why: String::new(),
+            };
+            doubt.say_of();
+            doubt
+        };
+        let (both, one) = (of(&["p2", "p9"]), of(&["p2"]));
+        assert_eq!(both.why(), one.why(), "the same machines are in doubt");
+        let said = book
+            .doubt_said(Some(&both), &one)
+            .expect("the journal says it again");
+        assert!(
+            said.contains("(wren at p2)"),
+            "naming only the place still in doubt: {said}"
+        );
+        assert_eq!(
+            book.doubt_said(Some(&one), &one),
+            None,
+            "and says nothing while nothing it says changes"
         );
     }
 
