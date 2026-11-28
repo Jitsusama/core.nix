@@ -172,9 +172,35 @@ const BESIDE: usize = 4;
 /// 10:05" or "Joel said yesterday at 15:49", lower case: whom he said it
 /// to and which day, named beside the hour, still say when he said it.
 const SAYING: [&str; 29] = [
-    "said", "says", "wrote", "asked", "ruled", "told", "on", "at", "in", "of", "from", "his",
-    "words", "message", "verbatim", "it", "so", "me", "us", "yesterday", "today", "tonight",
-    "earlier", "this", "last", "morning", "afternoon", "evening", "night",
+    "said",
+    "says",
+    "wrote",
+    "asked",
+    "ruled",
+    "told",
+    "on",
+    "at",
+    "in",
+    "of",
+    "from",
+    "his",
+    "words",
+    "message",
+    "verbatim",
+    "it",
+    "so",
+    "me",
+    "us",
+    "yesterday",
+    "today",
+    "tonight",
+    "earlier",
+    "this",
+    "last",
+    "morning",
+    "afternoon",
+    "evening",
+    "night",
 ];
 
 /// The words of his saying, lower case: a date by he, his or him, or one
