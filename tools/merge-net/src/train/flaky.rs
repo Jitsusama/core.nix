@@ -62,9 +62,10 @@ use std::process::Command;
 use serde_json::json;
 
 pub(super) use self::lent::{Lenders, Lent};
-use checks_said::{added, built, held_at, quarantined};
+pub(super) use checks_said::{added, built};
+use checks_said::{held_at, quarantined};
 use owner::owner_in;
-use placed::checks_of;
+pub(super) use placed::checks_of;
 
 use super::gated::{CHANGED_FAILED, Gated, RUNS_AGAIN, gated};
 use crate::state::{State, now, short};
@@ -725,7 +726,7 @@ pub(super) fn at_base(code: Option<i32>, words: &str) -> Gated {
 
 /// Whether `check` is a name Nix reads as written inside a string, so
 /// none can splice an expression into the evaluation that names checks.
-fn plainly_named(check: &str) -> bool {
+pub(super) fn plainly_named(check: &str) -> bool {
     !check.is_empty()
         && check
             .chars()

@@ -39,7 +39,10 @@
 //! every failure and fail at its base as they fail at it, or that pass
 //! there and when built again at the candidate, lands as a pass would,
 //! each told to its owner (`flaky.rs`).
-//! A candidate that fails otherwise splits: the train takes the first half of its
+//! A candidate of three riders or more that fails otherwise has the checks
+//! it failed built for each rider alone on its base, and those whose build
+//! fails while another's passes fall, the rest riding on (`apart.rs`).
+//! One whose riders weren't told apart so splits: the train takes the first half of its
 //! riders to board, and halves again while they fail, so the riders that
 //! broke nothing land together and the one that breaks it is found alone,
 //! five riders in five runs at most (`Splitting`). A train red for more
@@ -70,6 +73,7 @@ use crate::state::short;
 use right_of_way::Ended;
 pub use right_of_way::gives_way;
 
+mod apart;
 mod excused;
 mod flaky;
 mod gated;
@@ -599,6 +603,21 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
                 right_of_way::run_ends(&root);
                 splitting.taken();
                 way(&root, &Ended::Otherwise);
+                let riding: Vec<Merging> = mergings
+                    .iter()
+                    .filter(|rider| done.merged.contains(&rider.head))
+                    .cloned()
+                    .collect();
+                let riders = apart::Riders {
+                    checkout: &checkout,
+                    base: &base,
+                    candidate: &candidate,
+                    log: &log,
+                    riding: &riding,
+                };
+                if !splitting.searching() && told_apart(&root, &riders, &git, &mut splitting) {
+                    continue;
+                }
                 red(&root, &candidate, &log, &done.merged, &mut splitting);
                 continue;
             }
@@ -794,6 +813,50 @@ fn unsent(
         let _ = fall(root, head, &why);
     }
     false
+}
+
+/// After the candidate of `riders` failed, under the net's state `root`:
+/// whether building them apart, through `git` in the train's checkout,
+/// told the riders that broke it, who fall, the rest boarding the next
+/// candidate whole as `splitting` starts afresh.
+fn told_apart(
+    root: &Path,
+    riders: &apart::Riders<'_>,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    splitting: &mut Splitting,
+) -> bool {
+    let breaking = match apart::find(root, riders, git, &mut flaky::Lenders) {
+        apart::Found::Breaking(breaking) => breaking,
+        apart::Found::Unfound(why) => {
+            println!(
+                "merge-net: the candidate {}'s riders weren't told apart, as {why}, so the \
+                 train halves them",
+                short(riders.candidate)
+            );
+            return false;
+        }
+    };
+    println!(
+        "merge-net: the candidate {} failed changed-checks, and {} of its {} riders failed \
+         it built alone on {}, so they fall and the rest ride the next candidate",
+        short(riders.candidate),
+        breaking.len(),
+        riders.riding.len(),
+        short(riders.base)
+    );
+    for (head, built) in &breaking {
+        let said = format!(
+            "the train's candidate {} failed changed-checks, and this rider, built alone on \
+             {}, failed it too; its words are in {}, and the candidate's in {}",
+            short(riders.candidate),
+            short(riders.base),
+            built.display(),
+            riders.log.display()
+        );
+        let _ = fall(root, head, &said);
+    }
+    *splitting = Splitting::default();
+    true
 }
 
 /// After the candidate `candidate` of `merged` riders failed, its words in

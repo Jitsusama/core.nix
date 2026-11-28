@@ -13,13 +13,13 @@ use crate::world::QUARANTINE;
 
 /// The checks the gate's `words` name as added or changed, which it built,
 /// a row each of changed-checks' table: its kind, then its name.
-pub(super) fn built(words: &str) -> Vec<String> {
+pub(in crate::train) fn built(words: &str) -> Vec<String> {
     of_kinds(words, &["added", "changed"]).collect()
 }
 
 /// The checks the gate's `words` name as added: the riders made each, so
 /// none of them is at the base to be built there.
-pub(super) fn added(words: &str) -> BTreeSet<String> {
+pub(in crate::train) fn added(words: &str) -> BTreeSet<String> {
     of_kinds(words, &["added"]).collect()
 }
 
