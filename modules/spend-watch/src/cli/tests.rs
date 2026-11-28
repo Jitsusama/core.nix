@@ -209,6 +209,137 @@ fn the_sessions_are_the_week_by_session() {
     );
 }
 
+/// A watch on `dir`'s socket that answers its one connection's ask with
+/// `told`, and what it was asked.
+fn telling(dir: &Path, told: Value) -> std::thread::JoinHandle<String> {
+    use std::io::{BufRead, Write};
+    let socket = config_in(dir).socket();
+    // A watch told before leaves its socket behind, as a stopped one does.
+    let _ = std::fs::remove_file(&socket);
+    let listener = std::os::unix::net::UnixListener::bind(socket).expect("a socket to listen on");
+    std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("a connection");
+        let mut asked = String::new();
+        std::io::BufReader::new(&stream)
+            .read_line(&mut asked)
+            .expect("an ask");
+        writeln!(stream, "{told}").expect("told");
+        asked
+    })
+}
+
+fn tally_at(at: f64) -> Value {
+    let today = crate::time::Zone::utc().day(at);
+    json!({"id": 1, "tally": {
+        "at": at, "from": today, "to": today, "total": 3.0, "estimated": false,
+        "source": "billed",
+        "names": [["aquifer", 1.0, false, 0], ["proxy", 2.0, false, 0]],
+    }})
+}
+
+// A period cut one way is laid out from what the watch's last pass
+// summed, while it answers and that pass is recent, and says so, rather
+// than reading the whole history again, which a busy disk held past 170
+// seconds on 28 November.
+#[test]
+fn a_cut_is_laid_out_from_what_the_watch_summed() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = config_in(dir.path());
+    let now = crate::time::now();
+    let asked = telling(dir.path(), tally_at(now));
+    let report = told_report(&config, Period::Today, Cut::Budget, now).expect("a report told");
+    let asked: Value = serde_json::from_str(&asked.join().expect("the watch")).expect("JSON");
+    assert_eq!(asked["ask"], "tally", "{asked}");
+    assert_eq!(asked["report"], "today/budget", "{asked}");
+    let rows: Vec<&str> = report.rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(
+        rows,
+        ["proxy", "aquifer"],
+        "the tally's names weren't its rows"
+    );
+    assert!(
+        report
+            .notes
+            .last()
+            .is_some_and(|note| note.starts_with("As the watch's pass at ")),
+        "the report didn't say whose sums it laid out: {:?}",
+        report.notes
+    );
+    // Through the command, a watch telling it answers at once.
+    let _asked = telling(dir.path(), tally_at(now));
+    let began = std::time::Instant::now();
+    let ran = ran(dir.path(), &["report", "today", "by", "budget", "--json"]);
+    assert_eq!(ran.exit, Exit::Done, "{}", ran.stderr);
+    assert!(
+        began.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        began.elapsed()
+    );
+}
+
+// A watch whose last pass is older than its word is trusted for is
+// passed over for a read of the history.
+#[test]
+fn a_cut_from_a_pass_long_gone_is_read_again() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let long_gone = crate::time::now() - WRITTEN_LASTS - 60.0;
+    let asked = telling(dir.path(), tally_at(long_gone));
+    let config = config_in(dir.path());
+    let told = told_report(&config, Period::Today, Cut::Budget, crate::time::now());
+    asked.join().expect("the watch");
+    assert!(told.is_none(), "a pass long gone was laid out");
+    // Nor is a watch that says nothing waited on long.
+    std::fs::remove_file(config.socket()).expect("the watch's socket was left");
+    let _listening =
+        std::os::unix::net::UnixListener::bind(config.socket()).expect("a socket to listen on");
+    let began = std::time::Instant::now();
+    assert!(told_report(&config, Period::Today, Cut::Budget, crate::time::now()).is_none());
+    assert!(
+        began.elapsed() < Duration::from_secs(2),
+        "{:?}",
+        began.elapsed()
+    );
+    let report = ran(dir.path(), &["report", "today", "by", "budget", "--json"]);
+    assert_eq!(report.exit, Exit::Done, "{}", report.stderr);
+}
+
+// Cut off before the history was read, a report gives what the watch
+// last wrote for it and says it's to try again; with nothing written it
+// gives nothing, and says that.
+#[test]
+fn a_cut_off_report_gives_what_the_watch_last_wrote() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = config_in(dir.path());
+    let help = help();
+    let cut_short = || {
+        terminal_kit::run(
+            &help,
+            "0",
+            &Environment::of([false; 3], &[]),
+            vec!["report".to_owned()],
+            |context| cut_off(context, &config, "today/budget", Period::Today, Cut::Budget),
+        )
+    };
+    let nothing = cut_short();
+    assert_eq!(nothing.exit, Exit::TryAgain, "{}", nothing.stderr);
+    assert_eq!(last_written(&config, "today/budget"), None);
+    assert!(nothing.stderr.contains("nothing"), "{}", nothing.stderr);
+    let written = json!({"reports": {"today/budget": {"markdown": "## Spend today by budget\n"}}});
+    std::fs::write(dir.path().join("collection.json"), written.to_string())
+        .expect("the collection is written");
+    let given = cut_short();
+    assert_eq!(given.exit, Exit::TryAgain, "{}", given.stderr);
+    assert_eq!(
+        last_written(&config, "today/budget").map(|(words, _)| words),
+        Some("## Spend today by budget\n".to_owned())
+    );
+    assert!(
+        given.stderr.contains("last wrote") && given.stderr.contains("--wait"),
+        "{}",
+        given.stderr
+    );
+}
+
 // Asking a daemon that isn't running is its being unavailable, so a
 // caller can tell it from a failure of the ask itself.
 #[test]
