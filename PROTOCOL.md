@@ -1030,6 +1030,10 @@ once never interleave.
   runs) and `drawn` (until the program first draws, failing there when
   it doesn't within two minutes); `ms` is their sum. Its subject is the
   session the program resumes, or the hold's id where it names none.
+- `fork`: kept by the node that forked, as `copied` (the source's log
+  copied), `spawned` (the new session's start answered) and `present`
+  (until the new session's presence is held); its subject is the new
+  session's id.
 - `handover` and `arrive`: kept by `pi-carry` as it packs a session's
   work and lays it down again, in the same form.
 
@@ -1770,6 +1774,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Takes": {"starts", "ordered"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
+| `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with"}}`, where it was put, who ordered a carry, whether the node carries it on, and whether with those it named |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
@@ -3222,6 +3227,28 @@ out, and only then `checkOut` says the command that checks it out
 prints it. A node from before
 `"Sprout"` answers `not a request: unknown variant` naming it, and
 `mycelium sprout` then asks for the `"Start"` it judged.
+
+`"Fork"` starts a new session from one of this machine's, as
+`mycelium fork <session> [-- words]` asks: `session` names it by its id
+or address, and `words`, where given, are the new session's first
+prompt, refused where empty or opening with `-`, `@`, `!` or `/`. A
+session that runs only on another machine is refused, naming the
+machine whose node keeps its log, as is a name several sessions here
+go by. Who may fork is judged as a reopening is: the person, or an
+agent on the session's own quest, that started it or whose
+orchestrator did; anyone else is refused, `a fork is judged as a
+reopening`. The node copies the session's log from pi's sessions
+folder to `.fork-<id>.jsonl` beside it, readable by its owner alone,
+ending at the last assistant reply not waiting on a tool, so a turn
+still running is left out and an idle session is copied whole. It
+starts `pi --fork <copy> --session-id <id>` held, in the folder the
+session ran in, counted against the hourly starts as new work, in a
+fence no looser than the session's own or the asker's, and loading
+the session's quest. It answers once the new session's presence is
+held, waiting up to 120 seconds, and removes the copy whether the fork
+works or fails. A fork on another machine, `--on`, is to come. A node
+from before `"Fork"` answers `not a request: unknown variant` naming
+it.
 
 Where the judgement stops. It reads the asker's mount view only, so a
 fence made of Landlock or file permissions is judged as though the

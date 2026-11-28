@@ -21,6 +21,12 @@ The harness mesh's messages and presence, carried between machines:
 - A quest carried with `mycelium carry --to` goes to another machine with
   its sessions: each carries its work into the quest's handover and ends
   here, and starts again there once its trees have arrived.
+- `mycelium fork <SESSION> [-- words]` starts a new session from one of
+  this machine's: it begins with the session's conversation up to its
+  last finished turn, in the same folder and quest, fenced no looser,
+  held in no window, with the words as its first prompt. Only the
+  person, or an agent that could reopen the session, forks it, and it
+  answers once the new session is present (`--join` to join it then).
 - A program started with `mycelium holds add` outlives the window it
   started in, `mycelium holds` lists what is held, and `mycelium holds
   <ID> attach` takes one up again from any terminal on the machine. The
