@@ -67,8 +67,9 @@ pub(super) fn closes_by(key: &str) -> String {
     let done = causes::shell_quoted(key);
     format!(
         "It closes once you name its fix and it's back in: run `cadence owe --done {done} \
-         'FIX'`, or answer naming the change, as `core #123`, which counts once it runs here; \
-         answer `None:` and why if it needs no fix."
+         'FIX'`, or answer opening with the change that fixed it, as `core #123`, or with \
+         `Fixed:` and the change, which counts once it runs here if it merged after this line \
+         was filed; answer `None:` and why if it needs no fix."
     )
 }
 
@@ -277,8 +278,10 @@ fn items(reply: &str) -> Vec<(usize, String)> {
 }
 
 /// The word an item of a reply says of its line's fix: none needed, as
-/// `None:` and why, or the change that fixed it, as `core #123`. Anything
-/// else names no fix. Each keeps at most `SAID_AT_MOST` of its words.
+/// `None:` and why, or the change that fixed it, the item opening with it,
+/// as `core #123`, or with `Fixed:` before it. A change named anywhere
+/// else, as "went red after core #6865", is the line's history, not its
+/// fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words.
 fn word_of(item: &str) -> Option<Said> {
     let item = flat(item.trim_start_matches(['*', '_', ' ']));
     let said = |text: &str| text.trim().chars().take(SAID_AT_MOST).collect::<String>();
@@ -288,25 +291,67 @@ fn word_of(item: &str) -> Option<Said> {
     {
         return Some(Said::Unneeded(said(&item[5..])));
     }
-    let names_a_change = item
-        .match_indices('#')
-        .any(|(at, _)| item[at + 1..].starts_with(|c: char| c.is_ascii_digit()));
-    names_a_change.then(|| Said::Change {
+    let fixed = item
+        .get(..6)
+        .is_some_and(|opens| opens.eq_ignore_ascii_case("fixed:"));
+    let names_its_fix = if fixed {
+        names_a_change(&item[6..])
+    } else {
+        opens_with_a_change(&item)
+    };
+    names_its_fix.then(|| Said::Change {
         text: said(&item),
         live: Live::No,
     })
 }
 
+/// Whether `text` names a change anywhere, as `#` and a digit.
+fn names_a_change(text: &str) -> bool {
+    text.match_indices('#')
+        .any(|(at, _)| text[at + 1..].starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// Whether `text` opens with a change: its repository and number, as
+/// `core #123`, or the two as one word, as `core#123`.
+fn opens_with_a_change(text: &str) -> bool {
+    let numbered = |word: &str| {
+        word.strip_prefix('#')
+            .is_some_and(|number| number.starts_with(|c: char| c.is_ascii_digit()))
+    };
+    let mut words = text.split_whitespace();
+    let first = words.next().unwrap_or_default();
+    match first.split_once('#') {
+        Some((repo, number)) => {
+            !repo.is_empty() && number.starts_with(|c: char| c.is_ascii_digit())
+        }
+        None => words.next().is_some_and(numbered),
+    }
+}
+
+/// When the line `entry` was first filed, in seconds: the start of its
+/// first date where the machine is, since the ledger keeps only the date.
+/// A date that doesn't read is taken as never, so no change counts.
+fn filed_at(entry: &Entry) -> i64 {
+    entry
+        .first
+        .parse::<jiff::civil::Date>()
+        .ok()
+        .and_then(|date| date.to_zoned(jiff::tz::TimeZone::system()).ok())
+        .map_or(i64::MAX, |at| at.timestamp().as_second())
+}
+
 /// Each reply naming a change that an open line keeps as its word, with
-/// when it was said, once, for the hour to judge whether it runs here.
+/// when the line was first filed, once, for the hour to judge whether it
+/// runs here: a change counts only if it merged after the line was filed,
+/// since one before it can't have fixed it.
 #[must_use]
 pub fn changes(ledger: &[Entry]) -> Vec<(String, i64)> {
     let mut said: Vec<(String, i64)> = held(ledger)
         .filter_map(|e| match e.shown.word.as_ref()? {
             Word {
                 said: Said::Change { text, .. },
-                at,
-            } => Some((text.clone(), *at)),
+                ..
+            } => Some((text.clone(), filed_at(e))),
             _ => None,
         })
         .collect();
@@ -315,15 +360,16 @@ pub fn changes(ledger: &[Entry]) -> Vec<(String, i64)> {
     said
 }
 
-/// Marks each open line's change as `live` judges it; one it doesn't hold
-/// stays as it was.
-pub fn judge(ledger: &mut [Entry], live: &BTreeMap<String, Live>) {
+/// Marks each open line's change as `live` judges it, by its words and
+/// when the line was filed; one it doesn't hold stays as it was.
+pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
     for entry in ledger.iter_mut().filter(|e| e.open) {
+        let filed = filed_at(entry);
         if let Some(Word {
             said: Said::Change { text, live: was },
             ..
         }) = entry.shown.word.as_mut()
-            && let Some(now) = live.get(text.as_str())
+            && let Some(now) = live.get(&(text.clone(), filed))
         {
             *was = *now;
         }

@@ -51,6 +51,50 @@ fn file_and_ask(
         .collect()
 }
 
+/// The start of `date` where the machine is, in seconds, as a line filed
+/// that day is taken to have been.
+fn start_of(date: &str) -> i64 {
+    date.parse::<jiff::civil::Date>()
+        .expect("a date")
+        .to_zoned(jiff::tz::TimeZone::system())
+        .expect("the day starts")
+        .timestamp()
+        .as_second()
+}
+
+/// A change counts as a line's fix only where the answer opens with it, or
+/// with `Fixed:` and it, since one named anywhere else is more often the
+/// line's history than its fix.
+#[test]
+fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
+    let change = |text: &str| {
+        Some(Said::Change {
+            text: text.to_owned(),
+            live: Live::No,
+        })
+    };
+    for fix in [
+        "core #7196 stops it.",
+        "core#7196",
+        "**core #7196** stops it.",
+        "Fixed: core #7196.",
+        "fixed: went red after core #6865, and core #7196 stops it.",
+    ] {
+        let said = fix.trim_start_matches('*');
+        assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
+    }
+    for history in [
+        "went red after core #6865 landed.",
+        "landed core #7196, which stops it.",
+        "#7196 stops it.",
+        "core # 7196",
+        "Fixed: not yet.",
+        "Fixed",
+    ] {
+        assert_eq!(word_of(history), None, "{history:?} was read as a fix");
+    }
+}
+
 /// Whether the hour, at `now`, would put `entry` to anyone as late.
 fn goes_late(ledger: &mut [Entry], now: i64) -> bool {
     put_late(ledger, &[], |_| true, now);
@@ -119,16 +163,18 @@ fn a_reply_naming_a_change_closes_its_line_once_the_change_runs_here() {
         "OWNER",
         "CADENCE",
         Some(&questions[0].id),
-        "OWNER: landed core #7196, which stops it.",
+        "OWNER: Fixed: core #7196, which stops it.",
     );
     hear(&mut ledger, &questions, &[reply]);
+    let said = "Fixed: core #7196, which stops it.".to_owned();
+    let filed = start_of("2026-11-14");
     assert_eq!(
         changes(&ledger),
-        [("landed core #7196, which stops it.".to_owned(), NOW + 600)],
-        "the owner's reply wasn't kept as the line's word, past its address"
+        [(said.clone(), filed)],
+        "the owner's reply wasn't kept as the line's word, past its address, \
+         with when its line was filed"
     );
-    let live =
-        |live: Live| BTreeMap::from([("landed core #7196, which stops it.".to_owned(), live)]);
+    let live = |live: Live| BTreeMap::from([((said.clone(), filed), live)]);
     judge(&mut ledger, &live(Live::Merged));
     assert!(
         !goes_late(&mut ledger, NOW + DAY + 1),
@@ -201,7 +247,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
             .expect("each line is numbered with its key")
     };
     let text = format!(
-        "{}. None: the slip was a holiday.\n{}: Landed core #7196\nwhich stops it.",
+        "{}. None: the slip was a holiday.\n{}: core #7196\nstops it.",
         numbered("slips"),
         numbered("parked-days")
     );
@@ -219,7 +265,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
         (
             Some(Said::Unneeded("the slip was a holiday.".to_owned())),
             Some(Said::Change {
-                text: "Landed core #7196 which stops it.".to_owned(),
+                text: "core #7196 stops it.".to_owned(),
                 live: Live::No
             })
         ),

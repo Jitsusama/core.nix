@@ -232,11 +232,13 @@ pub fn checked_beside(
 }
 
 /// How each of `said`, an owner's reply naming the change that fixed a
-/// line, with when it was said in seconds, stands here: it runs once a
-/// change it names in a repository cadence reads runs here, and is merged
-/// once one has merged but none runs yet. Each is judged as a miss's check
-/// is, from the merges and runs the misses keep in `folder`, so a change
-/// seen running for either is known to both.
+/// line, with when its line was filed in seconds, stands here: it runs
+/// once a change it names in a repository cadence reads, merged since the
+/// line was filed, runs here, and is merged once one has merged but none
+/// runs yet. A change merged before its line was filed can't have fixed
+/// it, so it counts for nothing. Each is judged as a miss's check is, from
+/// the merges and runs the misses keep in `folder`, so a change seen
+/// running for either is known to both, keyed by its words and when.
 ///
 /// # Errors
 ///
@@ -246,7 +248,7 @@ pub fn live(
     folder: &Path,
     checkouts: &[String],
     switches: &str,
-) -> io::Result<BTreeMap<String, Live>> {
+) -> io::Result<BTreeMap<(String, i64), Live>> {
     let text = said
         .iter()
         .filter_map(|(text, at)| {
@@ -256,9 +258,13 @@ pub fn live(
         .collect::<Vec<_>>()
         .join("\n");
     judged(&text, folder, checkouts, switches, |repos, judged| {
+        let merged_at = merged_at(said, repos, judged.merged);
         said.iter()
-            .map(|(text, _)| {
-                let changes = named(text, repos);
+            .map(|(text, since)| {
+                let changes: Vec<Named> = named(text, repos)
+                    .into_iter()
+                    .filter(|c| merged_at.get(c).is_some_and(|at| at >= since))
+                    .collect();
                 let merged = |c: &&Named| judged.merged.contains(*c);
                 let runs =
                     |c: &&Named| !judged.unrun.contains_key(*c) && !judged.unread.contains(&c.repo);
@@ -269,10 +275,68 @@ pub fn live(
                 } else {
                     Live::No
                 };
-                (text.clone(), live)
+                ((text.clone(), *since), live)
             })
             .collect()
     })
+}
+
+/// When each change `said` names that is among `merged` merged on its
+/// repository's main, in seconds, read from the main back to the oldest
+/// line naming one there. The changes found merged are kept without when,
+/// so this is read again, but only for a repository where one was found;
+/// a main that doesn't read gives none, so its changes count for nothing.
+fn merged_at(
+    said: &[(String, i64)],
+    repos: &Checkouts,
+    merged: &BTreeSet<Named>,
+) -> BTreeMap<Named, i64> {
+    let mut since: BTreeMap<String, i64> = BTreeMap::new();
+    for (text, at) in said {
+        for change in named(text, repos)
+            .into_iter()
+            .filter(|c| merged.contains(c))
+        {
+            let from = since.entry(change.repo).or_insert(*at);
+            *from = (*from).min(*at);
+        }
+    }
+    let mut found = BTreeMap::new();
+    for (repo, since) in since {
+        let Some(path) = repos.get(&repo) else {
+            continue;
+        };
+        let path = path.to_string_lossy();
+        let log = command(
+            "git",
+            &[
+                "-C",
+                &path,
+                "log",
+                "--first-parent",
+                &format!("--since=@{since}"),
+                "--format=%ct %s",
+                main_of(&path),
+            ],
+        )
+        .unwrap_or_default();
+        for (at, subject) in log.lines().filter_map(|line| line.split_once(' ')) {
+            let Ok(at) = at.parse::<i64>() else {
+                continue;
+            };
+            // The log runs newest first, so a change merged twice keeps
+            // its latest merge.
+            for number in merged_numbers(subject) {
+                found
+                    .entry(Named {
+                        repo: repo.clone(),
+                        number,
+                    })
+                    .or_insert(at);
+            }
+        }
+    }
+    found
 }
 
 /// What `then` makes of the checks of `text`'s lines, each shaped as a
@@ -1204,5 +1268,69 @@ mod tests {
             walks(&wanted[..1], &known).is_empty(),
             "a main whose every change is known merged was read again"
         );
+    }
+
+    /// Commits `subject` to `repo`'s main as made at `at`, in seconds,
+    /// apart from the account's config, so it neither signs nor asks who.
+    fn commit_at(repo: &Path, subject: &str, at: i64) {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["commit", "-q", "--allow-empty", "-m", subject])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "here")
+            .env("GIT_AUTHOR_EMAIL", "here@example.org")
+            .env("GIT_COMMITTER_NAME", "here")
+            .env("GIT_COMMITTER_EMAIL", "here@example.org")
+            .env("GIT_AUTHOR_DATE", format!("@{at} +0000"))
+            .env("GIT_COMMITTER_DATE", format!("@{at} +0000"))
+            .output()
+            .expect("git runs");
+        assert!(
+            out.status.success(),
+            "git commit {subject:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
+    /// A change merged before its line was filed can't have fixed it, even
+    /// one merged within the days a miss's main is read back over, so only
+    /// one merged since counts as the line's fix.
+    #[test]
+    fn a_reply_s_change_counts_only_if_it_merged_after_its_line_was_filed() {
+        let filed = 1_800_000_000;
+        let root = std::env::temp_dir().join(format!("cadence-filed-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let repo = root.join("elsewhere");
+        std::fs::create_dir_all(&repo).expect("a scratch history");
+        let init = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["init", "-q", "-b", "main"])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .expect("git runs");
+        assert!(init.success(), "the scratch history wasn't made");
+        commit_at(&repo, "the root", filed - 2 * BEFORE);
+        commit_at(&repo, "fix(x): before (#100)", filed - DAY);
+        commit_at(&repo, "fix(x): after (#200)", filed + DAY);
+        let said = [
+            ("elsewhere #100".to_owned(), filed),
+            ("elsewhere #200".to_owned(), filed),
+        ];
+        let checkouts = [format!("elsewhere={}", repo.display())];
+        let live = live(&said, &root, &checkouts, "").expect("the changes judged");
+        assert_eq!(
+            live,
+            BTreeMap::from([
+                (("elsewhere #100".to_owned(), filed), Live::No),
+                (("elsewhere #200".to_owned(), filed), Live::Runs),
+            ]),
+            "a change merged before its line was filed counted as its fix, \
+             or one merged since didn't"
+        );
+        std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }
 }
