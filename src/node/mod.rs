@@ -32588,6 +32588,12 @@ esac
             let process = procs.join(pid.to_string());
             fs::create_dir_all(&process).expect("its folder is made");
             fs::write(process.join("status"), status).expect("its status is written");
+            // Below SSH's login session, as no service manager runs it.
+            fs::write(
+                process.join("cgroup"),
+                "0::/user.slice/user-1000.slice/session-4.scope\n",
+            )
+            .expect("its group is written");
             // Its start, the twentieth field after its name, so the node
             // can tell its id wasn't taken again since it connected.
             let stat = format!("{pid} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid}0 0\n");

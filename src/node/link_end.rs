@@ -2,6 +2,9 @@
 //! a link's end, so a session here can't claim a link proved what it
 //! didn't.
 
+use std::fs;
+use std::path::Path;
+
 use super::asker::{self, Processes};
 
 /// Why [`asker::unclaimed_because`] tells an asker an agent's only for
@@ -16,7 +19,9 @@ const UNMARKED: &str = "nothing marks it an agent's";
 /// or mounts of its own. Neither mark is shed once set, so a session pi fenced as
 /// this node's own account, which can open its socket, can't say a
 /// link's key proved its relay, even forked away from the pi that
-/// started it. On a machine no person works on, which tells every asker
+/// started it. Nor may one its account's service manager started
+/// outside this node's own unit ([`shed_by_its_manager`]), which a
+/// session can ask for to come out with neither mark. On a machine no person works on, which tells every asker
 /// an agent's, the kernel beneath is read alike.
 ///
 /// It errs towards no: it asks the kernel's own folder alone, so a
@@ -40,7 +45,38 @@ pub(super) fn speaks_for_a_link(
     claims.is_empty()
         && asker::unclaimed_because(asker, processes.kernel()) == UNMARKED
         && !asker::barred(procs, &pid.to_string())
+        && !shed_by_its_manager(procs, pid)
         && asker::started(procs, pid) == Some(ticks)
+}
+
+/// Whether process `pid` in `procs` runs below the account's service
+/// manager, a `user@UID.service` in its control group, but outside this
+/// node's own, as `procs/self` reads it: equal to it or below it. What
+/// `systemd-run --user` starts runs as a child of that manager, so it
+/// comes out with no mark a fence set, while the links a node run as a
+/// user service dials stay within its own unit. It errs towards yes: an
+/// asker whose group can't be read is taken as shed, and so is any
+/// below the manager where the node's own can't be.
+fn shed_by_its_manager(procs: &Path, pid: i32) -> bool {
+    let group = |of: &str| {
+        fs::read_to_string(procs.join(of).join("cgroup"))
+            .ok()
+            .and_then(|said| {
+                said.lines()
+                    .find_map(|line| line.strip_prefix("0::").map(str::to_owned))
+            })
+    };
+    let Some(its) = group(&pid.to_string()) else {
+        return true;
+    };
+    let below_a_manager = its
+        .split('/')
+        .any(|part| part.starts_with("user@") && part.ends_with(".service"));
+    below_a_manager
+        && group("self").is_none_or(|node| {
+            its.strip_prefix(node.as_str())
+                .is_none_or(|rest| !(rest.is_empty() || rest.starts_with('/')))
+        })
 }
 
 #[cfg(test)]
@@ -175,5 +211,54 @@ mod tests {
                 "one a session's claim marks as that session's, though nothing else does"
             );
         }
+    }
+
+    // `systemd-run --user` starts what a session asks as a child of the
+    // account's service manager, so it comes out with neither mark a
+    // fence set. A node run as a user service dials its links from its
+    // own unit, so an end within that unit speaks, as one under SSH's
+    // session does; any other below the manager speaks for no link.
+    #[test]
+    fn an_end_below_the_service_manager_speaks_only_from_the_nodes_own_unit() {
+        let manager = "user.slice/user-1000.slice/user@1000.service";
+        let node = format!("{manager}/agents.slice/mycelium.service");
+        let run = format!("{manager}/app.slice/run-u7.scope");
+        let held = format!("{manager}/agents.slice/mycelium-pi-f3d9.scope");
+        let beside = format!("{manager}/agents.slice/mycelium.service-tern.scope");
+        let procs = procs(&[
+            (30, "sshd", 1, "system.slice/sshd.service"),
+            (
+                31,
+                "mycelium",
+                30,
+                "user.slice/user-1000.slice/session-4.scope",
+            ),
+            (40, "mycelium", 1, node.as_str()),
+            (41, "mycelium", 40, node.as_str()),
+            (50, "mycelium", 1, run.as_str()),
+            (60, "mycelium", 1, held.as_str()),
+            (70, "mycelium", 1, beside.as_str()),
+        ]);
+        let kernel = Processes::Folder(procs.path().to_owned());
+        let speaks = |pid: i32| speaks_for_a_link(Some(pid), Some(began(pid)), &[], &kernel);
+        assert!(
+            !speaks(41),
+            "an end below the manager, where the node's own unit can't be read"
+        );
+        assert!(speaks(31), "though one under SSH's session still speaks");
+        fs::create_dir(procs.path().join("self")).expect("the node's folder is made");
+        fs::write(
+            procs.path().join("self").join("cgroup"),
+            format!("0::/{node}\n"),
+        )
+        .expect("the node's unit is written");
+        assert!(speaks(31), "the link's end, under SSH's session");
+        assert!(speaks(41), "a link the node dialled, within its own unit");
+        assert!(!speaks(50), "one `systemd-run --user` started");
+        assert!(!speaks(60), "a session the node started, in its own scope");
+        assert!(
+            !speaks(70),
+            "one in a unit whose name only begins as the node's"
+        );
     }
 }
