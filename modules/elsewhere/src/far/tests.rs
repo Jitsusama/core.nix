@@ -8,6 +8,8 @@ mod handing;
 mod heard;
 mod holding;
 mod leaving;
+mod naming;
+mod sizing;
 mod sweeping;
 mod unpacking;
 mod words;
@@ -248,7 +250,9 @@ pub(super) fn far_line(
 /// ahead of the rest on its path, in the tree's `folder`. What it said
 /// for the near side to hear, on stdout, is left in the home's `said`,
 /// the signal it died by, if one ended it, in its `signal`, and its own
-/// process's number in its `pid`.
+/// process's number in its `pid`. While `leaving::HOME_GONE` is set, as
+/// `home_gone` there sets it, the line's `HOME` names no folder and its
+/// cache is named by `XDG_CACHE_HOME`.
 pub(super) fn far_line_in(
     folder: &Path,
     list: Left,
@@ -466,7 +470,7 @@ fn what_comes_back_comes_back_under_its_own_name_past_one_that_failed() {
         // under root as well.
         &[(
             "cp",
-            "case $1 in early/b) exit 1 ;; esac\nPATH=${PATH#*:} exec cp \"$@\"",
+            "case $2 in early/b) exit 1 ;; esac\nPATH=${PATH#*:} exec cp \"$@\"",
         )],
     );
     assert!(

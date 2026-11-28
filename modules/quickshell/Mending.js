@@ -15,26 +15,43 @@ function plain(value) {
 // level in, as the node says it: only what moved inside it. What didn't
 // move is the very object it was, so comparing it costs nothing.
 function mended(was, change, deep) {
-    const now = Object.assign({}, was);
+    const now = {};
+    for (const field of Object.keys(was)) {
+        put(now, field, was[field]);
+    }
     for (const field of Object.keys(change)) {
         const said = change[field];
         if (said === null) {
             delete now[field];
         } else if (deep.includes(field) && plain(now[field]) && plain(said)) {
-            now[field] = mended(now[field], said, []);
+            put(now, field, mended(now[field], said, []));
         } else {
-            now[field] = said;
+            put(now, field, said);
         }
     }
     return now;
 }
 
+// A field set as a field of its own: one named "__proto__", which JSON
+// parses as any other, is defined rather than assigned, since assigning
+// it sets what the record inherits and loses the field.
+function put(into, field, value) {
+    if (field === "__proto__") {
+        Object.defineProperty(into, field,
+            { value, writable: true, enumerable: true, configurable: true });
+    } else {
+        into[field] = value;
+    }
+}
+
 // The fields each kind's changes say deep: those a watch asked deep that
 // the daemon's hello offers for the kind, as `{"session": {"deep":
 // ["presence"]}}`. A daemon offering none, or a watch asking none, says
-// every change whole, so nothing is mended deep.
+// every change whole, so nothing is mended deep. Kept with no prototype,
+// so a kind the hello names "__proto__" or "constructor" is a kind of
+// its own, not what every object inherits.
 function deepByKind(kinds, asked) {
-    const by = {};
+    const by = Object.create(null);
     if (!(plain(kinds) && Array.isArray(asked))) {
         return by;
     }
@@ -58,9 +75,10 @@ function kindOf(record) {
 }
 
 // The fields `record`'s change says deep, by its kind. Only a list is
-// taken, since `by` is a plain object: a record keyed "constructor" or
-// "toString" names a kind it inherits a function for, and mended() would
-// throw on that, losing every record of the change it came in.
+// taken, since `by` may be a plain object a caller made: a record keyed
+// "constructor" or "toString", or saying such a kind, names a kind it
+// inherits a function for, and mended() would throw on that, holding
+// the change's records before it unheard and losing those after.
 function deepOf(by, record) {
     const deep = by[kindOf(record)];
     return Array.isArray(deep) ? deep : [];

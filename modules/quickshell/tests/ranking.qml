@@ -5,6 +5,7 @@
 // same letters land on the same row, a thing is one row, and one slip
 // teaches nothing.
 import QtQuick
+import "Expect.js" as Expect
 import "Fading.js" as Fading
 import "Member.js" as Member
 import "Parts.js" as Parts
@@ -49,13 +50,52 @@ QtObject {
         return out;
     }
 
+    // Every case is asked and each failure kept, so one run says all that
+    // went wrong. A throw before the last case ends as a failure at once,
+    // rather than leaving qml running until the check's timeout ends it
+    // with nothing said, and says first the failures kept before it, then
+    // what threw and where from, as Expect.js says a thrown case: in words
+    // even when the throw's own can't be said, its exit after the warning.
     Component.onCompleted: {
-        const failures = [];
-        let asked = 0;
+        const tally = { failures: [], asked: 0 };
+        try {
+            run(tally);
+        } catch (error) {
+            warned(tally.failures);
+            Expect.fail(`the test threw after ${tally.asked} cases, ${tally.failures.length} `
+                + `gone wrong: ${Expect.thrown(error)}\n${stackOf(error)}`);
+            return;
+        }
+        warned(tally.failures);
+        console.warn(tally.failures.length > 0
+            ? `${tally.failures.length} went wrong of ${tally.asked}` : `all ${tally.asked} held`);
+        Qt.exit(tally.failures.length > 0 ? 1 : 0);
+    }
+
+    // Said as warnings, since Qt keeps ordinary logging quiet.
+    function warned(failures) {
+        for (const failure of failures)
+            console.warn(failure);
+    }
+
+    // Where a throw came from, as the engine says it, or that it can't be
+    // said, as a thrown value's stack may itself throw.
+    function stackOf(error) {
+        try {
+            return String(error?.stack || "with no stack said");
+        } catch (unsaid) {
+            return "with a stack that can't be said";
+        }
+    }
+
+    // The cases, each counted in `tally.asked` and each failure kept in
+    // `tally.failures`, which outlive a throw.
+    function run(tally) {
         const expect = (what, got, wanted) => {
-            asked++;
+            tally.asked += 1;
             if (JSON.stringify(got) !== JSON.stringify(wanted))
-                failures.push(`${what} gave ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
+                tally.failures.push(
+                    `${what} gave ${JSON.stringify(got)}, not ${JSON.stringify(wanted)}`);
         };
 
         // A thing found three ways is one row, where the first was, saying
@@ -513,14 +553,18 @@ QtObject {
         // Latching a pick costs walks over the rows picked, never a walk
         // for each latch: a Set in Qt's engine looks a key up by walking
         // every key it holds (H6EDLC, 2026-11-11). It's held to twenty
-        // walks making and reading an object of the keys, which a latch up
-        // to a few times slower than today's still passes: healthy latching
-        // took 5 to 14 walks on lenders, and a Set 46 to 63 (#6941's lent
-        // runs, 2026-11-27). Each batch times a walk and the latching back
-        // to back, the collector run twice before each, as member-light's
-        // weighing does, so neither pays for the other's garbage. A walk is
+        // walks making and reading an object of the keys: in batches timing
+        // a walk and the latching back to back, healthy latching took 5 to
+        // 14 walks on busy lenders, and a Set 46 to 63 (#6941's lent runs,
+        // 2026-11-27), so twenty leaves room for a healthy run's spread and
+        // fails a Set in every batch, though at the slow end of that spread
+        // a latching half again as slow would fail. Those batches timed a
+        // walk over about 4 ms with one collection before; a walk is now
         // timed over fifty rounds, about 20 ms, so the clock's millisecond
-        // and one stall weigh as little on it as on a latching's ten.
+        // and one stall weigh as little on it as on a latching's ten. Those
+        // fifty rounds leave fifty objects of every key behind, so the
+        // collector runs twice before each timing, as member-light's
+        // weighing does, and neither pays to collect the other's garbage.
         // Timed apart, as the fastest of the walks against the fastest of
         // the latchings, a quiet walk could be held against latchings
         // that were all busy: 5.2 ms against 0.4 on a lender running 315
@@ -562,12 +606,5 @@ QtObject {
         const held = batches.filter(one => one.took <= 20 * one.walk + 1).length;
         expect(`latching a pick takes at most twenty walks and a ms in three batches, `
             + `${held} held, in ms: ${said}`, held >= 3, true);
-
-        // Said as warnings, since Qt keeps ordinary logging quiet.
-        for (const failure of failures)
-            console.warn(failure);
-        console.warn(failures.length > 0 ? `${failures.length} went wrong of ${asked}`
-            : `all ${asked} held`);
-        Qt.exit(failures.length > 0 ? 1 : 0);
     }
 }

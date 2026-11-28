@@ -63,7 +63,7 @@ pub enum Ask {
         done: oneshot::Sender<Result<(), Refused>>,
     },
     /// Moving the card on an access point's network to it, by the access
-    /// point's address, as 6c:ae:f6:c1:84:26.
+    /// point's address, as 02:00:00:00:a4:00.
     Roam {
         bssid: String,
         done: oneshot::Sender<Result<(), Refused>>,
@@ -672,7 +672,8 @@ mod tests {
     #[tokio::test]
     async fn a_network_in_detail_is_answered_once_as_it_is() {
         let (wifi, state, _) = wifi();
-        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard())));
+        let now = crate::boot::Instant::now();
+        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard()), now));
 
         let mut replies = wifi.detail(false, "Roadside Inn".into()).await;
         let reply = replies.next().await.unwrap();
@@ -691,7 +692,8 @@ mod tests {
 
         let mut replies = wifi.detail(true, "Roadside Inn".into()).await;
         let first = replies.next().await.unwrap();
-        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard())));
+        let now = crate::boot::Instant::now();
+        state.send_modify(|state| state.heard("/BSSs/0", Some(inn_heard()), now));
         let second = replies.next().await.unwrap();
         state.send_modify(|state| state.follow(&inn()));
         let unchanged = replies.next().now_or_never();

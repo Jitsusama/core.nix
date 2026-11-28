@@ -6,7 +6,11 @@ daemon or its machine. It answers hello, list, watch and health on a unix
 socket from records it is handed by kind, and the test moves it as a real
 daemon moves: `tell` sends a change to every watch of a kind, `leave` closes
 every connection and the socket, as a daemon stopping does, and `start` opens
-it again. docs/daemons.md says what each answer holds.
+it again. `withhold` keeps a kind's first answer back until `answer`, as a
+node slow to read one kind is, and `cut` closes one kind's watches alone, as a
+node dropping them does. `asked` holds what each kind's latest watch asked, so
+a test reads what a feed asks its daemon for. docs/daemons.md says what each
+answer holds.
 """
 
 import json
@@ -38,6 +42,10 @@ class StandIn:
         self.records = {kind: {str(r["key"]): r for r in rs} for kind, rs in records.items()}
         self.lock = threading.Lock()
         self.watches: list[tuple[socket.socket, object, str]] = []
+        # The watches of each kind held back, waiting for their first answer.
+        self.withheld: dict[str, list[tuple[socket.socket, object]]] = {}
+        # What the latest watch of each kind asked, whole, whether it was answered or not.
+        self.asked: dict[str, dict[str, object]] = {}
         self.connections: list[socket.socket] = []
         self.server: socket.socket | None = None
 
@@ -84,6 +92,35 @@ class StandIn:
                 if watched == kind:
                     self._send(conn, {"id": ask, "changed": changed, "gone": gone})
 
+    def withhold(self, kind: str) -> None:
+        """Keep each watch of `kind` from its first answer until `answer` sends it."""
+        with self.lock:
+            self.withheld.setdefault(kind, [])
+
+    def answer(self, kind: str) -> None:
+        """Send each watch of `kind` held back its first answer, and answer the rest at once."""
+        with self.lock:
+            waiting = self.withheld.pop(kind, [])
+            records = list(self.records.get(kind, {}).values())
+            for conn, ask in waiting:
+                self.watches.append((conn, ask, kind))
+                self._send(conn, {"id": ask, "records": records})
+
+    def cut(self, kind: str) -> None:
+        """Close each connection watching `kind`, answered or held back, as a node dropping it."""
+        with self.lock:
+            held = [conn for conn, _ in self.withheld.get(kind, [])]
+            watching = [conn for conn, _, watched in self.watches if watched == kind]
+            cut = held + watching
+            if kind in self.withheld:
+                # Still withheld, so the watch asked again is held back as the first was.
+                self.withheld[kind] = []
+            self.watches = [watch for watch in self.watches if watch[0] not in cut]
+            self.connections = [conn for conn in self.connections if conn not in cut]
+            for conn in cut:
+                conn.shutdown(socket.SHUT_RDWR)
+                conn.close()
+
     def _accept(self, server: socket.socket) -> None:
         while True:
             try:
@@ -106,6 +143,9 @@ class StandIn:
 
     def _answer(self, conn: socket.socket, ask: dict[str, object]) -> None:
         ask_id, verb, kind = ask.get("id"), ask.get("ask"), str(ask.get("kind"))
+        if verb == "watch":
+            with self.lock:
+                self.asked[kind] = ask
         if verb == "hello":
             kinds: dict[str, dict[str, list[str]]] = {
                 k: {"live": [], "deep": []} for k in self.records
@@ -117,6 +157,9 @@ class StandIn:
         elif verb in {"list", "watch"} and kind in self.records:
             with self.lock:
                 records = list(self.records[kind].values())
+                if verb == "watch" and kind in self.withheld:
+                    self.withheld[kind].append((conn, ask_id))
+                    return
                 if verb == "watch":
                     self.watches.append((conn, ask_id, kind))
             self._send(conn, {"id": ask_id, "records": records})
