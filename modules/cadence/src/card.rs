@@ -127,10 +127,42 @@ fn machine(out: &mut String, s: &Snapshot) {
     };
 }
 
+/// The longest stretch of a hold's words the card gives.
+const HELD_WHY_CHARS: usize = 120;
+
 /// How far the net trails main, and whether the watching session is there.
+/// A hold on the net is said first, as what stops it, rather than its
+/// lag, which read as gating gone stale while a hold stood: the hold stops
+/// only the watch after each merge, never a change's gate before it.
 fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
-    match &s.round {
-        Some(round) => {
+    let held = crate::watch::held::standing(s);
+    match (&s.round, held) {
+        (round, Some(hold)) => {
+            let by = hold
+                .from
+                .as_deref()
+                .map_or_else(String::new, |from| format!(" by {from}"));
+            let why: String = hold.why.trim().chars().take(HELD_WHY_CHARS).collect();
+            let why = if why.is_empty() {
+                String::new()
+            } else {
+                format!(" ({why})")
+            };
+            let last = round.as_ref().map_or_else(String::new, |round| {
+                format!(
+                    "; it last tested {}, {} merges behind main",
+                    round.head.chars().take(9).collect::<String>(),
+                    round.behind
+                )
+            });
+            let _ = writeln!(
+                out,
+                "The net's watch after each merge is held since {}{by}{why}, which holds no \
+                 gate before a merge{last}.",
+                clock(hold.since)
+            );
+        }
+        (Some(round), None) => {
             let what = if round.testing {
                 "tests"
             } else {
@@ -144,7 +176,7 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
                 (s.now - round.merged) / 60
             );
         }
-        None => {
+        (None, None) => {
             let _ = writeln!(out, "The net is caught up with main.");
         }
     }
@@ -261,5 +293,46 @@ mod tests {
         let text = card(&s, |t| format!("t{t}"));
         let want = "The net tests nothing now; it last saw 7ee4bf22c (40 merges behind main)";
         assert!(text.contains(want), "missing {want:?} in\n{text}");
+    }
+
+    #[test]
+    fn a_held_net_is_said_held_by_whom_and_since_when_not_behind() {
+        // On 28 November the card said "The net tests 325900812 (106
+        // merges behind main)" while A210E4CA had held the watch since
+        // 21:21 the day before, which read as gating gone stale.
+        let s = Snapshot {
+            now: 100_000,
+            round: Some(crate::net::Round {
+                head: "325900812abc".into(),
+                merged: 100_000 - 17 * 3600,
+                behind: 106,
+                testing: true,
+            }),
+            net_held: Some(100_000 - 60),
+            net_held_since: Some(crate::watch::held::NetHeld {
+                since: 100_000 - 17 * 3600,
+                why: "hold merge-net's watch until #7367 lands".into(),
+                from: Some("A210E4CA".into()),
+            }),
+            ..Snapshot::default()
+        };
+        let text = card(&s, |t| format!("t{t}"));
+        let want = "The net's watch after each merge is held since t38800 by A210E4CA \
+                    (hold merge-net's watch until #7367 lands), which holds no gate before \
+                    a merge; it last tested 325900812, 106 merges behind main.";
+        assert!(text.contains(want), "missing {want:?} in\n{text}");
+        assert!(
+            !text.contains("The net tests 325900812"),
+            "a held net was said testing:\n{text}"
+        );
+        let stale = Snapshot {
+            net_held: Some(100_000 - crate::watch::HELD_FRESH_S - 60),
+            ..s
+        };
+        let text = card(&stale, |t| format!("t{t}"));
+        assert!(
+            text.contains("The net tests 325900812 (106 merges behind main)"),
+            "a hold the net no longer finds was said standing:\n{text}"
+        );
     }
 }
