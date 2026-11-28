@@ -72,7 +72,11 @@ impl fmt::Debug for Instant {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0.checked_sub(REACH) {
             Some(after) => write!(formatter, "Instant({after:?} after boot)"),
-            None => write!(formatter, "Instant({:?} before boot)", REACH - self.0),
+            None => write!(
+                formatter,
+                "Instant({:?} before boot)",
+                REACH.saturating_sub(self.0)
+            ),
         }
     }
 }
