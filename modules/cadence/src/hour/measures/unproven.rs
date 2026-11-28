@@ -462,8 +462,10 @@ fn latest(text: &str) -> BTreeMap<String, Value> {
 }
 
 /// The runs in `probes` by the id of the ask each names, as several asks
-/// can share the moment they were asked. A line that won't parse, or isn't
-/// a run naming its ask, when it ran and whether it passed, leaves them
+/// can share the moment they were asked, each timed as the record's own
+/// reader times it, so a run timed in milliseconds, as the first were, is
+/// read rather than taken for a tear. A line that won't parse, or isn't a
+/// run naming its ask, when it ran and whether it passed, leaves them
 /// unread: a torn failing run after a pass would otherwise read as proven,
 /// and a record in another shape as no probe having run.
 fn runs(probes: &str) -> Result<BTreeMap<String, Vec<Run>>, String> {
@@ -479,7 +481,7 @@ fn runs(probes: &str) -> Result<BTreeMap<String, Vec<Run>>, String> {
         let switch = &line["switch"];
         let (Some(ask), Some(at), Some(passed), true) = (
             line["ask"].as_str(),
-            seconds(&line["at"]),
+            crate::axes::probes::seconds(&line["at"]),
             line["passed"].as_bool(),
             switch.is_null() || switch.is_i64(),
         ) else {

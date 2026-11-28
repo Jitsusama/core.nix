@@ -540,8 +540,8 @@ fn a_line_that_parses_but_isnt_a_run_leaves_the_runs_unread_rather_than_skipped(
     let asks = [landed("odd", 5 * 3600, "A", &json!({}))];
     for (odd, why) in [
         (
-            json!({"ask": "odd", "at": NOW - 3600, "passed": false}),
-            "an epoch time",
+            json!({"ask": "odd", "at": "an hour ago", "passed": false}),
+            "a time that isn't one",
         ),
         (
             json!({"ask": "odd", "at": at(NOW - 3600), "passed": "false"}),
@@ -569,6 +569,34 @@ fn a_line_that_parses_but_isnt_a_run_leaves_the_runs_unread_rather_than_skipped(
             m.says,
             m.target
         );
+    }
+}
+
+#[test]
+fn a_run_timed_by_a_number_is_read_as_the_records_own_reader_reads_it() {
+    let asks = [landed("timed", 5 * 3600, "A", &json!({}))];
+    for (when, unit) in [
+        ((NOW - 3600) * 1000, "milliseconds"),
+        (NOW - 3600, "seconds"),
+    ] {
+        for (passed, counted) in [(false, 1.0), (true, 0.0)] {
+            let probes = [
+                run("timed", 7200, !passed, 1199),
+                json!({"ask": "timed", "at": when, "passed": passed}).to_string(),
+            ];
+            let m = read(&asks, &probes);
+            assert_eq!(
+                m.target,
+                Some(0.0),
+                "a run timed in {unit} left the runs unread: {}",
+                m.says
+            );
+            assert!(
+                (m.now - counted).abs() < 0.5,
+                "a run timed in {unit}, passed {passed}, wasn't read as the latest: {}",
+                m.now
+            );
+        }
     }
 }
 
