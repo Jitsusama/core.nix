@@ -1462,6 +1462,16 @@ where
     // A word of this machine's own health moving is said at once rather
     // than with the next minute's measure.
     let mut health = shared.health.subscribe();
+    // What its runner drains as it stops is the lend file's lender; what
+    // this node was handed to lend, as a room lends to itself, only the
+    // node holds, so the node drains it too once asked to stop, taking
+    // no new lend and letting those in flight end before the links go.
+    let handed = Arc::clone(&shared.handed);
+    let stop = async move {
+        stop.await;
+        let within = crate::lend::lender::LENDS_DRAIN_WITHIN;
+        handed.drain(within, crate::stop::stopped()).await;
+    };
     tokio::pin!(stop);
     let mut resting = None;
     // However the node ends, dropped mid-step as by its runtime ending
