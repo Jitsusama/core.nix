@@ -173,8 +173,8 @@ same code, each line a JSON value:
 
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
-   "ends", "ends_starts", "lends", "reopens", "parks",
-   "plain_runs", "hands"}}`, first,
+   "ends", "ends_starts", "ends_orphans", "lends", "reopens",
+   "parks", "plain_runs", "hands"}}`, first,
    from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -190,7 +190,10 @@ same code, each line a JSON value:
    session held there; an end older than it is asked none.
    `ends_starts` says it takes an end asked for a start's starter, as
    below; an end older than it is asked none, since it would read
-   that asker as no frame it knows and close the link. `lends`
+   that asker as no frame it knows and close the link.
+   `ends_orphans` says it takes an end passed, once a start's starter
+   has ended, to that starter's orchestrator, as below; an end older
+   than it is asked none, for the same reason. `lends`
    says it carries lends, as below; an end older than it is asked none.
    `reopens` says its node judges a reopening relayed to it
    (`"Start"`); an end older than it is asked none. `parks` says it
@@ -420,7 +423,11 @@ same code, each line a JSON value:
     `Ended`. `by` is who this end's node judged asks: `"Person"` for the
     person's own login, `{"Session": address}` for the session asking,
     or `{"Starter": address}` for the cell this end's book of starts
-    names as having asked that start, proved to be asking. The other end
+    names as having asked that start, proved to be asking, or
+    `{"Orphaned": {"starter", "ender", "hypha", "tree"}}` for that
+    starter's orchestrator `ender`, once the starter has ended, with the
+    quest its work returns to and what the ender says of its tree
+    (`handed_back`, `pushed`, `clean` or `drop`). The other end
     takes it only if its membership proved which machine asked, as for
     an update, and `by` is the person or the starter, since a session's
     orchestration is proved only where both run; otherwise it refuses,
@@ -428,6 +435,10 @@ same code, each line a JSON value:
     `ends_starts`, and the other end's node ends the hold only where its
     own book took that start as an agent's relayed from this end's
     machine, refusing one the person started there, as its log says.
+    An orphan's end is sent only where both hellos say `ends_orphans`,
+    and is ended as a starter's, but refused while the session held is
+    at work or steers wait unread for it, as `holds <id> end` below
+    says.
     It ends the hold itself, as `"End"` on the socket does.
     No time limits the answer, since the session has ten seconds to
     save what it holds and what is killed past them two more to go.
@@ -1791,8 +1802,8 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
-| `{"End": {"held"}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed` (A Held Session) |
-| `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
+| `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
+| `{"EndStart": {"held", "from", "cell", "orphaned"?}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or, with `orphaned`, for that ended cell's orchestrator (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
@@ -5080,6 +5091,25 @@ where the person works takes such an end only from its node's own
 process, so it refuses those a link's end asks there. The end goes
 only over a link whose far key proved it, as one this machine dials
 to that machine by ssh is, never over one that machine dialled.
+
+Once the cell the book names as a hold's starter has ended, no
+session on any machine standing at its address, that hold's end
+passes to the starter's own orchestrator, and past it only to the
+person, who ends any already. The orchestrator is the one this node's
+record of orchestrations names first above the quest whose id ends in
+the starter's address while that quest is open, never one higher; or,
+once it ended, the one the record of ended quests names, whom the
+asker must be by this node's record. The asker's word is never taken
+for who it orchestrates. It must say how the hold's tree stands,
+`mycelium holds <id> end --tree handed-back`, `pushed`, `clean` or
+`drop`, and its word is kept only in the end's log line, beside the
+quest the work returns to: the end takes away neither the tree nor
+the session's log. The machine holding it refuses while the session
+in the hold is at work or steers wait unread in its inbox, since only
+there are its presence and inbox at hand. Each refusal opens with its
+word, as a link's answer is plain text: `no_word:` where the tree's
+standing goes unsaid, `busy:` and `unread_steers:`. Over a link, the
+end crosses as `{"Orphaned": ...}` (`End` above).
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in
