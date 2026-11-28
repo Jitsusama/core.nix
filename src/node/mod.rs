@@ -10537,23 +10537,38 @@ impl<S: Store> Shared<S> {
     }
 
     /// How `machine`, made by this node, is used now: whether it is a room
-    /// made for agents, and if so whether a session runs there or a start
-    /// placed there is on its way.
+    /// made for agents, and if so whether work runs there or is on its
+    /// way, as [`demand::Seen::room_use`] judges what this node sees.
     fn used(&self, machine: &str) -> demand::Use {
         if !self.book.agent_rooms().contains(machine) {
             return demand::Use::NoRoom;
         }
+        let holds = self
+            .store
+            .machines()
+            .into_iter()
+            .find(|one| one.name == machine)
+            .and_then(|one| one.holds);
+        let mut seen = demand::Seen {
+            holds,
+            runs: self.demand.runs_on(machine),
+            ..demand::Seen::default()
+        };
         let inner = self.lock();
-        let running = inner
+        for one in inner
             .state
             .sessions()
             .iter()
-            .any(|one| one.machine == machine);
-        if running || inner.starts.placed_on(machine, jiff::Timestamp::now()) {
-            demand::Use::Used
-        } else {
-            demand::Use::Empty
+            .filter(|one| one.machine == machine)
+        {
+            match one.state {
+                SessionState::Busy => seen.busy += 1,
+                SessionState::Idle if one.held.is_some() => seen.idle_held += 1,
+                SessionState::Idle | SessionState::Ended | SessionState::Unreachable => {}
+            }
         }
+        seen.starting = inner.starts.placed_on(machine, jiff::Timestamp::now());
+        seen.room_use()
     }
 
     /// Whether `made`'s link keeps it as its work hands over, as
@@ -11451,6 +11466,8 @@ async fn hand_on_run<S: Store>(
             return;
         }
     };
+    // Counted till it ends here, so a room it runs on isn't let go.
+    let _running = shared.demand.running_on(&machine);
     if write(&mut writing, &Reply::Ok(Response::Running { machine }))
         .await
         .is_err()

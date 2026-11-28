@@ -17,7 +17,29 @@ fn room_made(dir: &Path, machine: &str) -> (Shared<Memory>, Made) {
     made.asker = Some("QK4T7Z".to_owned());
     shared.book.made(&made).expect("the make is booked");
     fs::write(dir.join(made::AGENT_ROOMS), format!("{machine}\n")).expect("named a room");
+    holding(&shared, machine, 0);
     (shared, made)
+}
+
+/// Keeps `machine`'s word that its node holds `holds` programs running.
+fn holding(shared: &Shared<Memory>, machine: &str, holds: u32) {
+    let mut facts = claiming(machine, &[]);
+    facts.holds = Some(holds);
+    shared.store.put_machine(&facts).expect("its word is kept");
+}
+
+/// A session at `address` on `machine`, standing as `state` says, kept
+/// by a holder there where `held` names its id.
+fn session_on(address: &str, machine: &str, state: &str, held: Option<&str>) -> Session {
+    let mut session = on_quest(
+        &address.to_lowercase(),
+        address,
+        machine,
+        state,
+        "QEST-20261128-TERNAA",
+    );
+    session.held = held.map(str::to_owned);
+    session
 }
 
 /// The taint that keeps every cell not naming world off a world machine.
@@ -69,7 +91,7 @@ async fn a_room_is_kept_past_its_handover_while_used_and_let_go_once_empty_a_whi
         "s-tern",
         "TERNA1",
         "tern",
-        "idle",
+        "busy",
         "QEST-20261128-TERNAA",
     )]);
     let dial = shared.book_for(&made);
@@ -125,6 +147,110 @@ async fn a_room_a_start_is_on_its_way_to_is_used() {
         Use::Used,
         "a start placed there that hasn't shown in its room yet uses it"
     );
+}
+
+// The r1 council (28 November), C1: a room holding a build, and no
+// session, read empty, and was let go under it.
+#[tokio::test(start_paused = true)]
+async fn a_room_holding_a_build_is_never_let_go_and_is_once_it_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, made) = room_made(dir.path(), "tern");
+    holding(&shared, "tern", 1);
+    let dial = shared.book_for(&made);
+    let keeping = shared.keeping(&made);
+    let kept = tokio::spawn(keep_made(
+        dial,
+        made,
+        keeping,
+        Arc::new(Notify::new()),
+        std::future::pending(),
+    ));
+
+    tokio::time::sleep(EMPTY_FOR * 3).await;
+    assert!(
+        !kept.is_finished(),
+        "a room whose node holds a build no session is, is kept, however long"
+    );
+    holding(&shared, "tern", 0);
+    tokio::time::timeout(EMPTY_FOR + Duration::from_secs(120), kept)
+        .await
+        .expect("a room is let go a while after its build ends")
+        .expect("what keeps it ends whole");
+}
+
+// The r1 council (28 November), C1: a run handed on to a room is no
+// held program there, so only its asker's node sees it.
+#[tokio::test(start_paused = true)]
+async fn a_room_a_run_was_handed_on_to_is_used_till_it_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _) = room_made(dir.path(), "tern");
+    let running = shared.demand.running_on("tern");
+    let beside = shared.demand.running_on("tern");
+    assert_eq!(shared.used("tern"), Use::Used, "a run there uses it");
+    drop(running);
+    assert_eq!(shared.used("tern"), Use::Used, "so does the other");
+    drop(beside);
+    assert_eq!(
+        shared.used("tern"),
+        Use::Empty,
+        "with both ended, it is empty"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_room_whose_node_hasnt_said_what_it_holds_is_used() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _) = room_made(dir.path(), "tern");
+    shared
+        .store
+        .put_machine(&claiming("tern", &[]))
+        .expect("its word is kept");
+    assert_eq!(
+        shared.used("tern"),
+        Use::Used,
+        "a room that may hold work is never read empty"
+    );
+}
+
+// The r1 council (28 November), C2: any session on a room used it, so
+// one that ended long ago kept it for good.
+#[tokio::test(start_paused = true)]
+async fn a_room_used_only_by_sessions_ended_parked_idle_or_out_of_reach_is_empty() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, _) = room_made(dir.path(), "tern");
+    let gone = vec![
+        session_on("TERNA1", "tern", "ended", Some("h1")),
+        session_on("TERNA2", "tern", "unreachable", None),
+        session_on("TERNA3", "tern", "idle", None),
+        // Parked, so its holder there doesn't count it as running.
+        session_on("TERNA4", "tern", "idle", Some("h4")),
+        session_on("WRENA1", "wren", "busy", None),
+    ];
+    shared.lock().state.set_sessions(gone.clone());
+    assert_eq!(
+        shared.used("tern"),
+        Use::Empty,
+        "none of those is work there"
+    );
+
+    holding(&shared, "tern", 1);
+    assert_eq!(
+        shared.used("tern"),
+        Use::Empty,
+        "an idle session its holder keeps running is still no work"
+    );
+    holding(&shared, "tern", 2);
+    assert_eq!(
+        shared.used("tern"),
+        Use::Used,
+        "a program held beside it that no session is, is work"
+    );
+
+    holding(&shared, "tern", 0);
+    let mut busy = gone;
+    busy.push(session_on("TERNA5", "tern", "busy", None));
+    shared.lock().state.set_sessions(busy);
+    assert_eq!(shared.used("tern"), Use::Used, "a session's turn is work");
 }
 
 #[tokio::test(start_paused = true)]

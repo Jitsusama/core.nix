@@ -73,6 +73,28 @@ pub struct Demand {
 struct Kept {
     marks: BTreeMap<String, (String, Marks)>,
     world_tainted: BTreeSet<String>,
+    /// How many runs this node handed on to each machine still run, so a
+    /// room running one isn't let go: the room's node holds no run.
+    runs: BTreeMap<String, usize>,
+}
+
+/// A run this node handed on to a machine, counted as running there till
+/// this is dropped.
+pub struct Running {
+    demand: Arc<Demand>,
+    machine: String,
+}
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        let mut kept = self.demand.lock();
+        if let Some(runs) = kept.runs.get_mut(&self.machine) {
+            *runs = runs.saturating_sub(1);
+            if *runs == 0 {
+                kept.runs.remove(&self.machine);
+            }
+        }
+    }
 }
 
 /// Each `--via` machine's name, as its dial learns it once linked, with
@@ -169,6 +191,21 @@ impl Demand {
         };
         let Kept { world_tainted, .. } = &mut *kept;
         marked(machine, marks.as_ref(), doubted, world_tainted);
+    }
+
+    /// Counts a run this node handed on to `machine` as running there
+    /// till what this answers is dropped.
+    pub fn running_on(self: &Arc<Self>, machine: &str) -> Running {
+        *self.lock().runs.entry(machine.to_owned()).or_default() += 1;
+        Running {
+            demand: Arc::clone(self),
+            machine: machine.to_owned(),
+        }
+    }
+
+    /// How many runs this node handed on to `machine` still run.
+    pub fn runs_on(&self, machine: &str) -> usize {
+        self.lock().runs.get(machine).copied().unwrap_or(0)
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Kept> {
@@ -271,10 +308,49 @@ pub enum Use {
     /// It is no room made for agents, so it is let go as its work hands
     /// over, never for standing empty.
     NoRoom,
-    /// A session runs there, or a start is on its way there.
+    /// Work runs there, or a start or run is on its way there.
     Used,
     /// It is a room, and nothing runs there or is on its way.
     Empty,
+}
+
+/// What this node sees of the work in a room it made, from which
+/// [`Seen::room_use`] judges it as the room's own handover would
+/// ([`handover::running`]), since this node can't run that check itself.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Seen {
+    /// Its sessions running a turn.
+    pub busy: usize,
+    /// Its sessions waiting for something to do that a holder there keeps,
+    /// each among what it holds.
+    pub idle_held: usize,
+    /// How many programs its node says it holds running, parked ones
+    /// aside ([`facts::Machine::holds`]), or unknown where it hasn't said.
+    pub holds: Option<u32>,
+    /// The runs this node handed on to it that still run.
+    pub runs: usize,
+    /// Whether a start placed there is on its way.
+    pub starting: bool,
+}
+
+impl Seen {
+    /// How a room is used: used while a session there runs a turn, a run
+    /// or start this node sent there is under way, or its node holds a
+    /// program, such as a build, that is no idle session; and used where
+    /// its node hasn't said what it holds, since a room is never let go
+    /// while it may hold work. A session ended, parked, idle and unheld,
+    /// or out of reach is no work, so a room holding only those is empty.
+    #[must_use]
+    pub fn room_use(&self) -> Use {
+        let holds_work = self
+            .holds
+            .is_none_or(|holds| usize::try_from(holds).unwrap_or(usize::MAX) > self.idle_held);
+        if self.busy > 0 || self.runs > 0 || self.starting || holds_work {
+            Use::Used
+        } else {
+            Use::Empty
+        }
+    }
 }
 
 /// Ends once `look` has said a room stood empty for [`EMPTY_FOR`], looked
