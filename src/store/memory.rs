@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 
 use super::{Change, Changes, Claim, Presence, Store};
 use crate::facts::Machine;
+use crate::link::tally::Tally;
 
 /// A store in memory, shared by its clones as the folders are.
 #[derive(Clone, Default)]
@@ -37,6 +38,8 @@ struct Held {
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
     links_refused: BTreeMap<String, String>,
+    /// What each machine's last link sent, as it last kept it.
+    tallies: BTreeMap<String, Tally>,
     machines: BTreeMap<String, Machine>,
     /// The machines a link last said it reached as a worker, by its
     /// admission or its puts, which alone make one, as over folders.
@@ -326,6 +329,17 @@ impl Store for Memory {
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
         self.held().links_refused.remove(machine);
         Ok(())
+    }
+
+    fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
+        self.held()
+            .tallies
+            .insert(machine.to_owned(), tally.clone());
+        Ok(())
+    }
+
+    fn tally(&self, machine: &str) -> Option<Tally> {
+        self.held().tallies.get(machine).cloned()
     }
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
