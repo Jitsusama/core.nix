@@ -483,17 +483,7 @@ fn listener(name: &[u8]) -> Option<u32> {
     }
     // SAFETY: `made` is the socket just made, which nothing else owns.
     let socket = unsafe { OwnedFd::from_raw_fd(made) };
-    let mut at = libc::sockaddr_un {
-        sun_family: libc::sa_family_t::try_from(libc::AF_UNIX).ok()?,
-        sun_path: [0; 108],
-    };
-    // An abstract name follows a nul in the path, and nothing ends it.
-    let path = at.sun_path.get_mut(1..=name.len())?;
-    for (slot, byte) in path.iter_mut().zip(name) {
-        *slot = libc::c_char::from_ne_bytes([*byte]);
-    }
-    let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + 1 + name.len();
-    let length = libc::socklen_t::try_from(length).ok()?;
+    let (at, length) = abstract_address(name)?;
     // SAFETY: connect reads `length` bytes of `at`, all within it.
     let connected = unsafe { libc::connect(socket.as_raw_fd(), (&raw const at).cast(), length) };
     if connected != 0 {
@@ -522,6 +512,21 @@ fn listener(name: &[u8]) -> Option<u32> {
     }
     // A listener outside the daemon's pid namespace is said as pid 0.
     u32::try_from(peer.pid).ok().filter(|pid| *pid != 0)
+}
+
+/// The socket address of the abstract `name`, and its length: a nul, then
+/// the name, which nothing ends. None for a name too long for it.
+fn abstract_address(name: &[u8]) -> Option<(libc::sockaddr_un, libc::socklen_t)> {
+    let mut at = libc::sockaddr_un {
+        sun_family: libc::sa_family_t::try_from(libc::AF_UNIX).ok()?,
+        sun_path: [0; 108],
+    };
+    let path = at.sun_path.get_mut(1..=name.len())?;
+    for (slot, byte) in path.iter_mut().zip(name) {
+        *slot = libc::c_char::from_ne_bytes([*byte]);
+    }
+    let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + 1 + name.len();
+    Some((at, libc::socklen_t::try_from(length).ok()?))
 }
 
 /// Whether kitty at `pid` itself listens at its abstract `address`, as

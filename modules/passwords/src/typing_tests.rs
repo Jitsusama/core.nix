@@ -129,6 +129,54 @@ fn only_the_process_listening_at_kittys_address_holds_it() {
 }
 
 #[test]
+fn a_listener_whose_caller_has_ended_holds_no_address() {
+    // A squatter can listen at kitty's foretold name from a child that
+    // ends while another keeps the socket, and wait for pids to come round
+    // until kitty is given the child's: the kernel still names the ended
+    // child as the listener (findings 38, 40, 44 and 45 on #6643). Here
+    // the test binds the name and keeps it, and a child listens and ends.
+    let name = format!("ended-{}", std::process::id());
+    let (at, length) = abstract_address(name.as_bytes()).expect("the name fits an address");
+    // SAFETY: socket only makes a descriptor, owned by `kept` below.
+    let made = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
+    assert!(made >= 0, "the test couldn't make a socket");
+    // SAFETY: `made` is the socket just made, which nothing else owns.
+    let kept = unsafe { OwnedFd::from_raw_fd(made) };
+    // SAFETY: bind reads `length` bytes of `at`, all within it.
+    let bound = unsafe { libc::bind(kept.as_raw_fd(), (&raw const at).cast(), length) };
+    assert_eq!(bound, 0, "the test couldn't bind {name}");
+    // SAFETY: the child calls only listen and _exit, which are safe after
+    // a fork from a process with other threads.
+    let child = unsafe { libc::fork() };
+    if child == 0 {
+        // SAFETY: as for the fork.
+        let listened = unsafe { libc::listen(kept.as_raw_fd(), 1) };
+        // SAFETY: as for the fork.
+        unsafe { libc::_exit(i32::from(listened != 0)) };
+    }
+    assert!(child > 0, "the test couldn't fork the child that listens");
+    let mut status = 0;
+    // SAFETY: waitpid writes only the child's status, into `status`.
+    let waited = unsafe { libc::waitpid(child, &raw mut status, 0) };
+    assert_eq!(waited, child, "the child that listens wasn't waited for");
+    assert!(
+        libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 0,
+        "the child couldn't listen at {name}"
+    );
+    let ended = u32::try_from(child).expect("a forked child's pid is positive");
+    assert_eq!(
+        listener(name.as_bytes()),
+        None,
+        "a listener whose caller had ended was said to be held by pid {ended}"
+    );
+    assert!(
+        !kitty_holds(ended, &format!("unix:@{name}")),
+        "a kitty given an ended listener's pid was taken to hold its address"
+    );
+    drop(kept);
+}
+
+#[test]
 fn only_the_focused_windows_foreground_is_read() {
     let listed = json!([
         {"is_focused": false, "tabs": [{"is_focused": true, "windows": [
