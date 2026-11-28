@@ -1714,10 +1714,10 @@ pub fn slowed_by_its_own(measured: &Measured) -> bool {
 
 /// When a move never made is taken to have been made, so it holds the
 /// card from choosing again only a `SPAN` (`spanned`, a settle less a span
-/// before now), or till the settle of the move before it, if later. On
-/// Linux an instant before boot is still one, so a boot's first minutes
-/// hold a span too; a clock that can't reach back that far, giving none,
-/// has the move hold a whole settle from now rather than none.
+/// before now), or till the settle of the move before it, if later. A
+/// boot instant reaches a day before boot (`boot::Instant`), so a boot's
+/// first minutes hold a span too; were none given, the move would hold a
+/// whole settle from now rather than none.
 fn unmade(now: Instant, before: Option<Instant>, spanned: Option<Instant>) -> Option<Instant> {
     before.max(Some(spanned.unwrap_or(now)))
 }
@@ -4021,6 +4021,22 @@ pub(crate) mod tests {
             unreachable,
             Some(now),
             "no instant a span back, so a settle from now"
+        );
+    }
+
+    #[test]
+    fn a_move_never_made_in_a_boot_s_first_minutes_holds_a_span_too() {
+        let read = Instant::now();
+        let boot = read - read.since_boot();
+        let now = boot + Duration::from_mins(2);
+        let spanned = now.checked_sub(SETTLE.saturating_sub(SPAN));
+
+        let held = unmade(now, None, spanned);
+
+        assert_eq!(
+            held.map(|moved| moved + SETTLE),
+            Some(now + SPAN),
+            "a move never made two minutes after boot held other than a span"
         );
     }
 

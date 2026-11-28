@@ -1,7 +1,9 @@
 //! An instant on the kernel's boot clock, which counts the machine's
-//! sleep, for every judgement of how long ago something in the air
-//! happened: a point kept off an hour, a give-way held a settle, an
-//! access point last heard so long ago. tokio's `Instant` is of the
+//! sleep, for the chooser's and the air's judgements of how long ago
+//! something happened: a point kept off an hour, a give-way held a
+//! settle, an access point last heard so long ago. A point's warnings
+//! and the echoes a minute is measured from are still timed on tokio's
+//! clock. tokio's `Instant` is of the
 //! monotonic clock, which stops while the machine sleeps, so a night
 //! asleep would read as no time at all, and a point kept off an hour
 //! before a suspend would still be kept off for most of that hour after
@@ -13,27 +15,36 @@
 //! A type of its own rather than a `Duration`, so the compiler refuses a
 //! boot instant where tokio's is meant, and the other way round.
 
+use std::fmt;
 use std::ops::{Add, AddAssign, Sub};
 
 use tokio::time::Duration;
 
 use crate::learn;
 
-/// A time on the boot clock, as how long the machine had been up when it
-/// was read, its sleep counted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// How far before boot an instant reaches, so one taken back from a
+/// boot's first minutes is still one, as it is on tokio's clock on Linux:
+/// a move never made is held a settle less a span back from now
+/// (`choose::unmade`), and an instant that couldn't be made would have it
+/// held a whole settle. A day, more than anything wifid takes back.
+const REACH: Duration = Duration::from_hours(24);
+
+/// A time on the boot clock, as how long after `REACH` before boot it
+/// was, the machine's sleep counted.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Instant(Duration);
 
 impl Instant {
     /// The boot clock now (`learn::booted`).
     pub fn now() -> Instant {
-        Instant(learn::booted())
+        Instant(learn::booted() + REACH)
     }
 
     /// How long the machine had been up at this instant, its sleep
-    /// counted, as what's learned is timed by (learn.rs).
+    /// counted, as what's learned is timed by (learn.rs), or none for an
+    /// instant before boot.
     pub fn since_boot(self) -> Duration {
-        self.0
+        self.0.saturating_sub(REACH)
     }
 
     /// How long after `earlier` this is, or none where it's before, as
@@ -48,9 +59,21 @@ impl Instant {
         self.duration_since(earlier)
     }
 
-    /// The instant `back` before this one, unless that's before boot.
+    /// The instant `back` before this one, unless that's further before
+    /// boot than `REACH`.
     pub fn checked_sub(self, back: Duration) -> Option<Instant> {
         self.0.checked_sub(back).map(Instant)
+    }
+}
+
+/// Said by how long after or before boot it is, as its own count is
+/// from `REACH` before boot, which would mislead a reader of a panic.
+impl fmt::Debug for Instant {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0.checked_sub(REACH) {
+            Some(after) => write!(formatter, "Instant({after:?} after boot)"),
+            None => write!(formatter, "Instant({:?} before boot)", REACH - self.0),
+        }
     }
 }
 
@@ -68,14 +91,15 @@ impl AddAssign<Duration> for Instant {
     }
 }
 
-/// Panics where the result would be before boot, as tokio's `Instant`
-/// panics before its clock's start: no instant wifid reads is that old.
+/// Panics where the result would be further before boot than `REACH`, as
+/// tokio's `Instant` panics before its clock's start: nothing wifid takes
+/// back is that long.
 impl Sub<Duration> for Instant {
     type Output = Instant;
 
     fn sub(self, back: Duration) -> Instant {
         self.checked_sub(back)
-            .unwrap_or_else(|| panic!("{back:?} before {self:?} is before boot"))
+            .unwrap_or_else(|| panic!("{back:?} before {self:?} is a day or more before boot"))
     }
 }
 
@@ -105,7 +129,7 @@ mod tests {
     }
 
     #[test]
-    fn its_arithmetic_saturates_as_tokio_s_does_and_refuses_before_boot() {
+    fn its_arithmetic_saturates_as_tokio_s_does_and_reaches_a_day_before_boot() {
         let now = Instant::now();
         let later = now + Duration::from_mins(5);
         assert_eq!(
@@ -131,10 +155,36 @@ mod tests {
         let mut stepped = now;
         stepped += Duration::from_mins(5);
         assert_eq!(stepped, later, "five minutes stepped on read otherwise");
+        let before_boot = now.checked_sub(now.since_boot() + Duration::from_mins(8));
         assert_eq!(
-            now.checked_sub(now.since_boot() + Duration::from_secs(1)),
+            before_boot.map(Instant::since_boot),
+            Some(Duration::ZERO),
+            "eight minutes before boot wasn't an instant, or said time since boot"
+        );
+        assert_eq!(
+            before_boot.map(|before| before + Duration::from_mins(8)),
+            now.checked_sub(now.since_boot()),
+            "eight minutes before boot and back didn't reach boot"
+        );
+        assert_eq!(
+            now.checked_sub(now.since_boot() + REACH + Duration::from_secs(1)),
             None,
-            "an instant before boot was made"
+            "an instant further before boot than it reaches was made"
+        );
+    }
+
+    #[test]
+    fn an_instant_says_how_long_after_or_before_boot_it_is() {
+        let boot = Instant(REACH);
+        assert_eq!(
+            format!("{:?}", boot + Duration::from_secs(90)),
+            "Instant(90s after boot)",
+            "an instant after boot was said otherwise"
+        );
+        assert_eq!(
+            format!("{:?}", boot - Duration::from_secs(90)),
+            "Instant(90s before boot)",
+            "an instant before boot was said otherwise"
         );
     }
 }
