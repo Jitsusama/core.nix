@@ -32,6 +32,9 @@ draws them.
 - `called.test.ts` tries that a machine shown by its name made plain is
   led to the map by the node's own: its look past those drawn, its name
   and its cells where it is drawn whole, and its row out of reach.
+- `apart.test.ts` tries that machines shown alike, by one plain name or
+  unnamed, are each a section, a row, a look and a landing of their own, as
+  the daemon keys each record by the node's own name or its place.
 - `bridge.test.ts` tries the bridge drawing: a pier for each machine, wide
   and narrow, its name and health over it, a dot for each cell and one
   for several past what a pier holds, on one scale, what lies past its

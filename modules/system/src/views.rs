@@ -394,6 +394,42 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_is_drawn_when_asked_for_by_the_node_s_own_name_and_shown_plainly() {
+        let realm = json!({"Ok": {"Machines": [
+            {"name": "kite", "state": "ready"},
+            {"name": "kite\u{200b}", "state": "unreachable"},
+        ]}});
+        let health = Err(String::new());
+        let system = System {
+            machine: "laptop".to_owned(),
+            read_at: "2026-11-15T19:00:00Z".to_owned(),
+            parts: vec![system::parts::machines(
+                &Ok(realm),
+                &health,
+                None,
+                None,
+                None,
+            )],
+        };
+        let drawn = |name: &str| machine(&system, name, &Pen::plain(), Room::Unbounded, NOW);
+        let hidden = drawn("kite\u{200b}").expect("the machine the node named so is drawn");
+        assert_eq!(
+            hidden.lines().next(),
+            Some("machine kite · read on laptop"),
+            "the machine is shown by its plain name, whatever name it was asked for by"
+        );
+        assert!(
+            hidden.contains("out of reach"),
+            "the machine drawn is the one the node named so: {hidden}"
+        );
+        let plain = drawn("kite").expect("the machine the node named kite is drawn");
+        assert!(
+            !plain.contains("out of reach"),
+            "a machine shown alike isn't drawn in place of the one asked for: {plain}"
+        );
+    }
+
+    #[test]
     fn a_machine_with_no_acts_offers_none() {
         let mut bare = whole();
         bare.parts[0].things[0].ties["acts"] = serde_json::Value::Null;
