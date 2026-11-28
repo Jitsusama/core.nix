@@ -266,6 +266,36 @@ fn each_ask_of_joel_counts_unless_a_citation_s_words_are_all_in_it() {
 }
 
 #[test]
+fn labelled_descriptions_nested_points_and_a_need_denied_are_no_asks() {
+    // On 28 November a backlog answer's labelled points ("**Scale:** the
+    // views handle thousands of machines") counted as five asks citing no
+    // owner, which hid the real misses among them (WCJQSG, e6766596).
+    let text = "Nothing here needs you; the backlog by value:\n\
+                - **Scale:** the views handle thousands of machines.\n\
+                - **Why:** it's your biggest daily frustration.\n\n\
+                These need you:\n\
+                - Approve the Chrome flag.\n  - **Value:** less hunting.\n  - with a note under it\n\
+                - **Small fixes:** no stuck text in the footer.\n\
+                - **The flag:** could you turn it on?\n\
+                - Say which slot suits.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = [
+        "Approve the Chrome flag",
+        "The flag:** could you turn it on",
+        "Say which slot suits",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a labelled description, a nested point or a list under a need denied was read \
+         as an ask, or an ask under a need was missed"
+    );
+}
+
+#[test]
 fn a_line_both_timing_and_asking_counts_once() {
     let line = said("Can you check it goes live at 12:00?");
     let m = judged(&line, "", "", &BTreeMap::new());

@@ -483,7 +483,10 @@ fn timed_uncited<'a>(
 /// or more words all found in it, leaving out what `counted` already
 /// holds: the points listed under a line saying he's needed or that the
 /// work is blocked, and each sentence opening with a request or a
-/// question for him to decide.
+/// question for him to decide. Of the points under such a line, only
+/// those as shallow as its first are asks, the deeper carrying the one
+/// above; and one opening with a bold label, as "**Scale:** ...", is a
+/// description unless its words after the label ask.
 fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     let asking = |sentence: &&str| {
         let opening = plain(sentence).to_lowercase();
@@ -491,12 +494,19 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     };
     let mut asks: Vec<&str> = Vec::new();
     let mut under = false;
+    let mut first: Option<usize> = None;
     for line in text.lines() {
         if heads(line) {
             under = true;
+            first = None;
         } else if let Some(listed) = point(line) {
             if under {
-                asks.push(listed);
+                let depth = line.len() - line.trim_start().len();
+                let shallow = *first.get_or_insert(depth) >= depth;
+                let says = labelled(listed).is_none_or(|rest| asking(&rest));
+                if shallow && says {
+                    asks.push(listed);
+                }
             } else {
                 asks.extend(sentences(listed).into_iter().filter(asking));
             }
@@ -519,13 +529,34 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 }
 
 /// Whether `line` says the points listed under it need Joel, or that the
-/// work is blocked.
+/// work is blocked. A need denied earlier in its clause, as "Nothing
+/// here needs you" or "I don't need you", heads nothing.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
-    let needed = NEEDED.iter().any(|need| said.contains(need))
-        && !said.contains("n't need")
-        && !said.contains("not need");
+    let needed = NEEDED.iter().any(|need| {
+        said.match_indices(need).any(|(at, _)| {
+            let clause = said[..at].rsplit(['.', ';', ':', '!', '?']).next();
+            !clause.is_some_and(|clause| {
+                clause.contains("n't")
+                    || clause
+                        .split(|c: char| !c.is_alphanumeric())
+                        .any(|word| DENIED.contains(&word))
+            })
+        })
+    });
     needed || said.starts_with("blocked:")
+}
+
+/// The words that deny a need said after them in its clause.
+const DENIED: [&str; 5] = ["no", "not", "nothing", "none", "never"];
+
+/// A point's words after its bold label, as "**Scale:** the views ..."
+/// gives "the views ..."; none when it opens with no label.
+fn labelled(listed: &str) -> Option<&str> {
+    let rest = listed.trim_start().strip_prefix("**")?;
+    let (label, after) = rest.split_once("**")?;
+    (label.ends_with(':') || after.starts_with(':'))
+        .then(|| after.trim_start_matches(':').trim_start())
 }
 
 /// Each item the morning note `note` puts to Joel with no message from a
