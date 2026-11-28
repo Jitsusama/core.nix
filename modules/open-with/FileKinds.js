@@ -3,8 +3,9 @@
 // one, and whether a program's filter passes a file by a glob or by its
 // kind. Plain JavaScript apart from the chooser, which holds the table and
 // the filter in use and gives them to each function here, as FileFacts.js
-// is given what it says; the chooser's own check
-// (the-launcher-chooses-files-as-asked) holds it, a filter passing a file
+// is given what it says. Its own check (a-filter-passes-a-file-by-its-kind,
+// modules/quickshell/tests/file-kinds.qml) holds its edges, and the
+// chooser's (the-launcher-chooses-files-as-asked) a filter passing a file
 // by a kind it's one of.
 //
 // The table is { names, endings, broader }: a kind by a whole name, a kind
@@ -22,6 +23,14 @@ const ONE = /\?/gu;
 const ENDING = /^\*\.[^*?[]+$/u;
 const WILD = /[*?[]/u;
 const SPACES = /\s+/u;
+// A program names its own globs, and the engine tries each way a star
+// could end over a name that fails, so a glob's stars multiply its tries:
+// a run of them is one, and a glob past the most a filter wants, or longer
+// than any file's name (NAME_MAX), passes nothing, so a name fails at once.
+const STARS = /\*+/gu;
+const MOST_STARS = 3;
+const LONGEST_GLOB = 255;
+const NOTHING = /(?!)/u;
 
 // Whether the filter in use passes a file by its name: by a glob, or by
 // its kind, as the desktop's kinds name files. A file whose kind is said
@@ -37,7 +46,11 @@ function wants(kinds, filter, name, mime) {
 }
 
 function globbed(glob) {
-    const said = glob.replace(LITERAL, "\\$&").replace(ANY, ".*").replace(ONE, ".");
+    const once = glob.replace(STARS, "*");
+    if (once.length > LONGEST_GLOB || (once.match(ANY) ?? []).length > MOST_STARS) {
+        return NOTHING;
+    }
+    const said = once.replace(LITERAL, "\\$&").replace(ANY, ".*").replace(ONE, ".");
     // A program's glob is read as a pattern always read it: with Unicode's
     // flag, Qt's engine folds letters further, a Kelvin sign passing as a
     // k (modules/quickshell/tests/file-kinds.qml).
