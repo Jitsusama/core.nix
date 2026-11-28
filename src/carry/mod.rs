@@ -699,11 +699,9 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
     loop {
         let there = hands.sessions()?;
         let record = |one: &Arrived| {
-            there
-                .iter()
-                .find(|session| {
-                    session.machine == to && session_id(session) == Some(one.session.as_str())
-                })
+            there.iter().find(|session| {
+                session.machine == to && session_id(session) == Some(one.session.as_str())
+            })
         };
         ran.extend(
             arrived
