@@ -15488,11 +15488,15 @@ Scope {
                             // where it set off from one not yet heard.
                             property int movementsEnded: 0
                             // Where the wheel or a flick leaves a list that
-                            // rests whole, it rests on a row's top, as a
-                            // step does (Headings.rested).
+                            // rests whole, it rests on a row's top, the way
+                            // it went from where it began, so a turn up of
+                            // less than a row isn't undone (Headings.rested).
+                            property real movedFrom: 0
+                            onMovementStarted: list.movedFrom = list.contentY
                             onMovementEnded: {
                                 if (root.restsWhole)
-                                    list.contentY = Headings.rested(list.contentY, list.headed());
+                                    list.contentY = Headings.rested(list.contentY, list.headed(),
+                                        list.movedFrom);
                                 list.movementsEnded += 1;
                             }
                             // A row built past the view each way, so the
