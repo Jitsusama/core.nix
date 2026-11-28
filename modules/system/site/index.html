@@ -32,8 +32,8 @@
   {
     let moving = false;
     const focuses = [HTMLElement, SVGElement].map((kind) => [kind, kind.prototype.focus]);
-    for (const [kind, focus] of focuses) {
-      kind.prototype.focus = function (options) {
+    const marked = (focus) =>
+      function (options) {
         moving = true;
         try {
           focus.call(this, options);
@@ -41,6 +41,8 @@
           moving = false;
         }
       };
+    for (const [kind, focus] of focuses) {
+      kind.prototype.focus = marked(focus);
     }
     // What the press that shows the page landed on was never seen, so that press only shows it:
     // its click is let go, and the next press acts.
