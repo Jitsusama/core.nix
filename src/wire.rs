@@ -75,6 +75,13 @@ pub enum Request {
     /// sprout` says: the node finds its folder as the asker would see it,
     /// and starts it there as a [`Start`] would.
     Sprout(Sprout),
+    /// Start a session anew from another's past, as `mycelium fork` says:
+    /// the node on the machine the session runs on copies its log cut at
+    /// its last finished turn ([`crate::fork`]), and starts pi forking
+    /// that copy in its folder and fence, held, counted as new work.
+    /// Answered once the new session is present, with
+    /// [`Response::Forked`].
+    Fork(Fork),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -439,6 +446,29 @@ impl Ran {
     }
 }
 
+/// A session to fork, for [`Request::Fork`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fork {
+    /// The session forked, by its address or its id.
+    pub session: String,
+    /// What the new session is told first, as a prompt, where anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
+}
+
+/// A session forked, as [`Response::Forked`] says it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Forked {
+    /// The new session's id.
+    pub session: String,
+    /// The new session's address: its id's last eight characters.
+    pub address: String,
+    /// The session it was forked from, by its id.
+    pub from: String,
+    /// Its start, held.
+    pub started: Started,
+}
+
 /// A program started held.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Started {
@@ -527,6 +557,8 @@ pub enum Response {
     Placement(Placement),
     /// The program asked for, started.
     Started(Started),
+    /// The session asked for, forked, and present.
+    Forked(Box<Forked>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.
     Running {
         /// The machine it runs on.

@@ -27,6 +27,8 @@
 //! they are done and the machines it links with hold all it shares, a
 //! machine that can release it does, in [`handover`]. A quest the person
 //! takes to another machine goes there with its sessions, in [`carry`].
+//! A session begun anew from another's past, cut at its last finished
+//! turn, is forked in [`fork`].
 //!
 //! Around them:
 //!
@@ -90,6 +92,7 @@ pub mod facts;
 pub mod feed;
 pub mod flow;
 pub mod forage;
+pub mod fork;
 pub mod gate;
 pub mod group;
 pub mod handover;

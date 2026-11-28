@@ -56,8 +56,8 @@ use crate::state::State;
 use crate::steer::{self, Steer};
 use crate::store::{self, Change, Store};
 use crate::wire::{
-    Answer, By, Draft, Event, Offers, Ran, Reply, Request, Response, Run, Sprout, Start, Started,
-    Taking,
+    Answer, By, Draft, Event, Fork, Forked, Offers, Ran, Reply, Request, Response, Run, Sprout,
+    Start, Started, Taking,
 };
 use crate::within;
 use crate::{unanswered, words};
@@ -677,6 +677,130 @@ fn ran_in(session: &Session) -> Option<PathBuf> {
         cwd.components()
             .all(|part| part != std::path::Component::ParentDir)
     })
+}
+
+/// How long a fork waits for its new session to be present once it has
+/// started: as long as a resume waits for its program to draw.
+const FORK_PRESENT_WITHIN: Duration = Duration::from_secs(120);
+
+/// The fence a fork of `source` runs in, no looser than the source's:
+/// the stricter of what its presence says and the strictest it was
+/// `seen` in here, strict where that can't be told.
+fn source_fence(
+    source: &Session,
+    seen: Result<crate::declared::Kind, String>,
+) -> crate::declared::Kind {
+    use crate::declared::Kind;
+    let says = match source
+        .presence
+        .get("fence")
+        .and_then(serde_json::Value::as_str)
+    {
+        Some("strict") => Kind::Strict,
+        Some("fence") => Kind::Fence,
+        _ => Kind::None,
+    };
+    seen.unwrap_or(Kind::Strict).max(says)
+}
+
+/// The log of the session `from`, as pi keeps it in `sessions`, the
+/// folder it ran in `cwd` looked in first, copied for forking into the
+/// session `id`, off the node's serving thread.
+async fn copied_for(
+    sessions: PathBuf,
+    cwd: Option<PathBuf>,
+    from: &str,
+    id: &str,
+) -> Result<crate::fork::Copied, String> {
+    let (from, id) = (from.to_owned(), id.to_owned());
+    tokio::task::spawn_blocking(move || {
+        let log = crate::fork::log_of(&sessions, cwd.as_deref(), &from)
+            .map_err(|error| format!("pi's sessions couldn't be read: {error}"))?
+            .ok_or_else(|| format!("no log of {} is kept here", from.escape_debug()))?;
+        crate::fork::Copied::of(&log, &id)
+    })
+    .await
+    .unwrap_or_else(|error| Err(format!("its log couldn't be copied: {error}")))
+}
+
+/// The address the session `id` is present as, once `events` say it is
+/// within `patience`; none where they don't, or end first.
+async fn present_within(
+    events: &mut mpsc::Receiver<Event>,
+    id: &str,
+    patience: Duration,
+) -> Option<String> {
+    tokio::time::timeout(patience, async {
+        while let Some(event) = events.recv().await {
+            if let Some(address) = present_as(&event, id) {
+                return Some(address);
+            }
+        }
+        None
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
+/// The address of the session `id`, where `event` says it is present.
+fn present_as(event: &Event, id: &str) -> Option<String> {
+    match event {
+        Event::SessionsChanged { sessions } => sessions
+            .iter()
+            .find(|one| one.id == id)
+            .map(|one| one.address.clone()),
+        Event::SessionChanged { session } if session.id == id => Some(session.address.clone()),
+        _ => None,
+    }
+}
+
+/// A fork's steps as they finish, for its timings line.
+struct Forking {
+    /// When the fork was asked.
+    began: std::time::Instant,
+    /// When its last step finished, or it was asked.
+    last: std::time::Instant,
+    /// Each finished step and how long it took.
+    steps: Vec<crate::timings::Took>,
+}
+
+impl Forking {
+    fn began(at: std::time::Instant) -> Self {
+        Self {
+            began: at,
+            last: at,
+            steps: Vec::new(),
+        }
+    }
+
+    /// Says `step` finished now, timed from the step before it.
+    fn finished(&mut self, step: &str) {
+        let now = std::time::Instant::now();
+        self.steps.push(crate::timings::Took {
+            step: step.to_owned(),
+            ms: crate::timings::millis(now.saturating_duration_since(self.last)),
+        });
+        self.last = now;
+    }
+
+    /// The record of the fork from `machine` into the session `id`,
+    /// failed at `failed` where it did, that step timed as it ended.
+    fn record(mut self, machine: &str, id: &str, failed: Option<&str>) -> crate::timings::Record {
+        if let Some(step) = failed {
+            self.finished(step);
+        }
+        crate::timings::Record {
+            at: jiff::Timestamp::now().to_string(),
+            act: crate::timings::Act::Fork,
+            subject: id.to_owned(),
+            from: machine.to_owned(),
+            to: None,
+            failed: failed.map(str::to_owned),
+            ms: crate::timings::millis(self.last.saturating_duration_since(self.began)),
+            steps: self.steps,
+        }
+    }
 }
 
 /// Whether `session` has ended parked, which reads its inbox as it wakes.
@@ -3876,7 +4000,8 @@ fn plain(word: &str) -> bool {
 /// Whether `words` run the realm's `agent` program, or `pi`, named bare,
 /// with only arguments that resume or continue a session (`-c`,
 /// `--continue`, `--session` and a plain id) and a prompt last that reads
-/// as one ([`prompts`]). An extension (`-e`), approving its own asks
+/// as one ([`prompts`]), or that fork a copy the node made, as
+/// [`forks_pi`] says. An extension (`-e`), approving its own asks
 /// (`-a`) or a flag this doesn't know goes through the launcher, since
 /// each loads code or loosens pi before its fence holds.
 fn runs_pi(words: &[String], agent: &str) -> bool {
@@ -3885,6 +4010,9 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
     };
     if program != agent && program != "pi" {
         return false;
+    }
+    if let Some(forks) = forks_pi(arguments, &crate::place::logs()) {
+        return forks;
     }
     let mut arguments = arguments.iter().peekable();
     while let Some(argument) = arguments.next() {
@@ -3899,6 +4027,33 @@ fn runs_pi(words: &[String], agent: &str) -> bool {
         }
     }
     true
+}
+
+/// Whether `arguments`, opening with `--fork`, fork a session as the
+/// node's own fork starts pi (KP0L6A, 28 November): `--fork` naming the
+/// copy the node made for the new session, as [`crate::fork::copied_here`]
+/// proves it of pi's `sessions` folder, `--session-id` its bare id, and
+/// at most a prompt last that reads as one. Pi forking any other file
+/// reads what an agent chose, and goes through the launcher. None where
+/// they don't open with `--fork`.
+fn forks_pi(arguments: &[String], sessions: &Path) -> Option<bool> {
+    if arguments.first().is_none_or(|first| first != "--fork") {
+        return None;
+    }
+    let [_, copy, named, id, rest @ ..] = arguments else {
+        return Some(false);
+    };
+    let prompted = match rest {
+        [] => true,
+        [prompt] => prompts(prompt),
+        _ => false,
+    };
+    Some(
+        named == "--session-id"
+            && plain(id)
+            && prompted
+            && crate::fork::copied_here(Path::new(copy), id, sessions),
+    )
 }
 
 /// The words a pi started in the fence `kind` begins within, where it
@@ -5915,6 +6070,7 @@ impl<S: Store> Shared<S> {
             }
             Request::Relayed { .. } => Err("a relayed start is answered by `relayed`".to_owned()),
             Request::Sprout(_) => Err("a sprout is answered by `sprout`".to_owned()),
+            Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
@@ -8368,6 +8524,208 @@ impl<S: Store> Shared<S> {
         let _ = left_out.tell(&reply, &mut *log);
         drop(log);
         reply.into()
+    }
+
+    /// Forks the session `asked` names, here, as `mycelium fork` asks: a
+    /// copy of its log cut at its last finished turn ([`crate::fork`]),
+    /// and pi started forking that copy into a new session, in the folder
+    /// the source ran in, loading its quest. Only one who may reopen it
+    /// forks it ([`reopens_within`]), and the fork runs in a fence no
+    /// looser than the source's, the person's too, counted as new work
+    /// (KP0L6A, 28 November). It answers once the new session is present,
+    /// or fails at the step it went no further than, the copy removed
+    /// either way, and keeps how long each step took.
+    async fn fork(&self, asked: Fork) -> Reply {
+        let began = std::time::Instant::now();
+        let (judged, _) = self.judged().await?;
+        let source = self.forked_from(&asked.session)?;
+        if judged != By::Person {
+            let reopening = (self.machine.clone(), source.id.clone());
+            if let Some(Err(why)) = self.reopened_within(Some(&reopening)).await {
+                return Err(format!("a fork is judged as a reopening: {why}"));
+            }
+        }
+        if let Some(words) = &asked.words
+            && !prompts(words)
+        {
+            return Err(
+                "its first words read as no prompt: empty, or opening with -, @, ! or /".to_owned(),
+            );
+        }
+        let sessions = self.logs.clone();
+        let home = std::env::home_dir().ok_or("the node has no home folder")?;
+        let folder = ran_in(&source);
+        let random = crate::fork::random()
+            .map_err(|error| format!("no new session id could be made: {error}"))?;
+        let at = u64::try_from(jiff::Timestamp::now().as_millisecond()).unwrap_or_default();
+        let id = crate::fork::new_id(at, random);
+        let mut timed = Forking::began(began);
+
+        let cwd = folder.as_ref().map(|folder| home.join(folder));
+        let copied = match copied_for(sessions, cwd, &source.id, &id).await {
+            Ok(copied) => copied,
+            Err(why) => return Err(self.forked_no_further(timed, "copied", &id, why)),
+        };
+        timed.finished("copied");
+
+        let kind = source_fence(&source, self.fences.strictest(&source.id));
+        let start = match self.forking(&source, &id, &copied, asked.words, (folder, kind)) {
+            Ok(start) => start,
+            Err(why) => {
+                let _ = tokio::task::spawn_blocking(move || drop(copied)).await;
+                return Err(self.forked_no_further(timed, "spawned", &id, why));
+            }
+        };
+        let (by, _, charged) = self.judged_declaring(start.work.fence).await?;
+        // The person forking a fenced session forks it fenced as it was.
+        let by = match (by, kind) {
+            (By::Person, crate::declared::Kind::None) => By::Person,
+            (By::Person, kind) => By::Agent(kind),
+            (agent, _) => agent,
+        };
+        // Watched from before it starts, so its presence is never missed.
+        let (watching, mut events) = self.watch(None, 0);
+        let started = self
+            .counted(
+                (by, charged),
+                start,
+                START_WAITS_MOST,
+                Whither::Placed,
+                None,
+            )
+            .await;
+        let started = match started {
+            Ok(Response::Started(started)) => started,
+            Ok(_) => {
+                self.unwatch(watching);
+                let _ = tokio::task::spawn_blocking(move || drop(copied)).await;
+                let why = "it answered with no session".to_owned();
+                return Err(self.forked_no_further(timed, "spawned", &id, why));
+            }
+            Err(why) => {
+                self.unwatch(watching);
+                let _ = tokio::task::spawn_blocking(move || drop(copied)).await;
+                return Err(self.forked_no_further(timed, "spawned", &id, why));
+            }
+        };
+        timed.finished("spawned");
+
+        let present = present_within(&mut events, &id, FORK_PRESENT_WITHIN).await;
+        self.unwatch(watching);
+        // Pi has read its copy once it is present; and one that isn't
+        // present by now is no fork to wait on longer.
+        let _ = tokio::task::spawn_blocking(move || drop(copied)).await;
+        let Some(address) = present else {
+            let why = format!(
+                "it started as {}, which wasn't present within {} seconds; `mycelium attach {}` \
+                 shows why",
+                started.held,
+                FORK_PRESENT_WITHIN.as_secs(),
+                started.held
+            );
+            return Err(self.forked_no_further(timed, "present", &id, why));
+        };
+        timed.finished("present");
+        self.keep_fork(timed, &id).await;
+        Ok(Response::Forked(Box::new(Forked {
+            session: id,
+            address,
+            from: source.id,
+            started,
+        })))
+    }
+
+    /// The one session `named` names, by its id or address, to fork
+    /// here: refused where it runs only on another machine, whose node
+    /// holds its log, where none goes by it, and where several here do.
+    fn forked_from(&self, named: &str) -> Result<Session, String> {
+        let all = self.lock().state.sessions();
+        let (here, elsewhere): (Vec<&Session>, Vec<&Session>) = all
+            .iter()
+            .filter(|one| one.id == named || one.address.eq_ignore_ascii_case(named))
+            .partition(|one| one.machine == self.machine);
+        let shown = named.escape_debug();
+        match (here.as_slice(), elsewhere.first()) {
+            ([one], _) => Ok((*one).clone()),
+            ([], Some(there)) => Err(format!(
+                "{shown} runs on {}, whose node keeps its log: fork it from there",
+                there.machine
+            )),
+            ([], None) => Err(format!("no session goes by {shown}")),
+            (_, _) => Err(format!(
+                "several sessions here go by {shown}: name one by its id"
+            )),
+        }
+    }
+
+    /// The start that forks `source` into the session `id` from `copied`:
+    /// pi as the realm names it, forking the copy under that id, loading
+    /// the source's quest where it names a plain one, with `words` its
+    /// first prompt, in `folder`, here alone, declaring `kind`.
+    fn forking(
+        &self,
+        source: &Session,
+        id: &str,
+        copied: &crate::fork::Copied,
+        words: Option<String>,
+        (folder, kind): (Option<PathBuf>, crate::declared::Kind),
+    ) -> Result<Start, String> {
+        let copy = copied
+            .path()
+            .to_str()
+            .ok_or("its copy's path isn't text")?
+            .to_owned();
+        let agent = crate::declared::read(&self.declared)
+            .and_then(|declared| declared.agents.get(&self.realm).cloned())
+            .unwrap_or_else(|| "pi".to_owned());
+        let mut command = Vec::new();
+        if let Some(quest) = source.quest.as_deref().filter(|quest| plain(quest)) {
+            command.extend([
+                "env".to_owned(),
+                format!("QUEST_WORKFLOW_AUTOLOAD_ID={quest}"),
+            ]);
+        }
+        command.extend([
+            agent,
+            "--fork".to_owned(),
+            copy,
+            "--session-id".to_owned(),
+            id.to_owned(),
+        ]);
+        command.extend(words);
+        Ok(Start {
+            work: Work {
+                needs: vec![Need::Machine(self.machine.clone())],
+                prefers: Vec::new(),
+                tolerates: Vec::new(),
+                may_wait: false,
+                lasts: None,
+                fence: declaring_at_least(None, Some(kind)),
+            },
+            folder,
+            strict: true,
+            command,
+            may_cost: false,
+            carries: false,
+            once: None,
+        })
+    }
+
+    /// Says why the fork into `id` went no further than `step`, keeping
+    /// how long it took: `why`, given back for the asker.
+    fn forked_no_further(&self, timed: Forking, step: &str, id: &str, why: String) -> String {
+        let (timings, record) = (
+            self.timings.clone(),
+            timed.record(&self.machine, id, Some(step)),
+        );
+        tokio::task::spawn_blocking(move || timings.keep_today(&record));
+        why
+    }
+
+    /// Keeps how long the fork into `id` took, as `timed` says.
+    async fn keep_fork(&self, timed: Forking, id: &str) {
+        let (timings, record) = (self.timings.clone(), timed.record(&self.machine, id, None));
+        let _ = tokio::task::spawn_blocking(move || timings.keep_today(&record)).await;
     }
 
     /// Starts a program held where placement chooses, as [`Self::placed`]
@@ -11225,6 +11583,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Takes(asked)) => shared.would_take(&asked).await.into(),
         Ok(Request::Relayed { from, start }) => shared.relayed(&from, start).await.into(),
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
+        Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
         Ok(Request::Steer { address, steer }) => shared.steer(&address, &steer).await.into(),
         Ok(Request::End { held }) => shared.end(&held).await.into(),
@@ -28678,6 +29037,66 @@ esac
                 Ok(words(&["fence", "strictly fenced", "--"])),
                 "pi loading code, loosened, or run by a script of more, goes through its launcher: \
                  {other:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn pi_forking_fences_itself_only_for_a_copy_the_node_made() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a folder");
+        let sessions = fs::canonicalize(dir.path()).expect("canonical");
+        let folder = sessions.join("--w--");
+        fs::create_dir_all(&folder).expect("its folder");
+        let log = folder.join("2026-11-28T20-00-00-000Z_s.jsonl");
+        fs::write(&log, "{\"type\":\"session\",\"id\":\"s\"}\n").expect("its log");
+        let copy = crate::fork::Copied::of(&log, "n-1").expect("copied");
+        let made = copy.path().to_string_lossy().into_owned();
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let forked = |copy: &str, id: &str, rest: &[&str]| {
+            words(&[["--fork", copy, "--session-id", id].as_slice(), rest].concat())
+        };
+        for forking in [forked(&made, "n-1", &[]), forked(&made, "n-1", &["go on"])] {
+            assert_eq!(forks_pi(&forking, &sessions), Some(true), "{forking:?}");
+        }
+        let elsewhere = log.to_string_lossy().into_owned();
+        for other in [
+            forked(&elsewhere, "n-1", &[]),
+            forked(&made, "n-2", &[]),
+            forked(&made, "$(sh)", &[]),
+            forked(&made, "n-1", &["-e", "x.ts"]),
+            forked(&made, "n-1", &["@.ssh/id_ed25519"]),
+            forked("/tmp/.fork-n-1.jsonl", "n-1", &[]),
+            words(&["--fork", &made, "--session", "n-1"]),
+            words(&["--fork", &made]),
+        ] {
+            assert_eq!(forks_pi(&other, &sessions), Some(false), "{other:?}");
+        }
+        let unlike = fs::canonicalize(tempfile::tempdir().expect("a folder").path());
+        let unlike = unlike.expect("canonical");
+        assert_eq!(
+            forks_pi(&forked(&made, "n-1", &[]), &unlike),
+            Some(false),
+            "a copy outside the node's sessions folder is no copy of its own"
+        );
+        assert_eq!(forks_pi(&words(&["-c"]), &sessions), None);
+        // Through the fence: a fork of any file but the node's own copy in
+        // pi's own sessions folder, which this test's isn't, is launched.
+        let launch = |kind: Kind| Ok(vec!["fence".to_owned(), format!("{kind}"), "--".to_owned()]);
+        for other in [
+            [words(&["pi"]), forked(&made, "n-1", &[])].concat(),
+            [words(&["pi"]), forked("/etc/passwd", "n-1", &[])].concat(),
+            [
+                words(&["env", "QUEST_WORKFLOW_AUTOLOAD_ID=QEST-1", "pi"]),
+                forked(&elsewhere, "n-1", &[]),
+            ]
+            .concat(),
+            words(&["pi", "--session", "s", "--fork", &made]),
+        ] {
+            assert_eq!(
+                held_within(false, Some(Kind::Strict), (&other, "pi"), launch),
+                Ok(words(&["fence", "strictly fenced", "--"])),
+                "pi forking a file the node didn't make in pi's folder is launched: {other:?}"
             );
         }
     }
