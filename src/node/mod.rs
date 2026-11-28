@@ -2511,6 +2511,8 @@ struct Shared<S> {
     declared: PathBuf,
     /// Where it keeps each placement it makes, if it does.
     placements: Option<Arc<placements::Log>>,
+    /// Where it keeps how long each carry it carried on took.
+    timings: Arc<crate::timings::Log>,
     /// The strictest fence each session here was seen to run in.
     fences: Arc<fences::Seen>,
     /// The tree and files networks formed, kept across restarts.
@@ -2724,6 +2726,7 @@ impl<S: Clone> Clone for Shared<S> {
             talks: self.talks.clone(),
             declared: self.declared.clone(),
             placements: self.placements.clone(),
+            timings: self.timings.clone(),
             fences: self.fences.clone(),
             formed: self.formed.clone(),
             arrivals: self.arrivals.clone(),
@@ -4166,6 +4169,10 @@ impl<S: Store> Shared<S> {
             fences: Arc::new(fences::Seen::at(carries.with_file_name("fences.json"))),
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
+            // Beside the carries too, as `mycelium timings` reads them.
+            timings: Arc::new(crate::timings::Log::at(
+                carries.with_file_name(crate::timings::FOLDER),
+            )),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -7727,6 +7734,7 @@ impl<S: Store> Shared<S> {
             self.stopped.clone(),
         );
         let by = ordered.by.clone();
+        let timings = self.timings.clone();
         let runtime = tokio::runtime::Handle::current();
         let asking: through::Asking = Box::new(move |request| {
             if node.stopped.load(std::sync::atomic::Ordering::Relaxed) {
@@ -7749,16 +7757,30 @@ impl<S: Store> Shared<S> {
                 .map(|one| one.address.as_str())
                 .collect::<Vec<_>>()
                 .join(", ");
+            let mut heard = crate::timings::Heard::default();
             let carried = crate::carry::carry_told(
                 &mut hands,
                 (&quest, &here, &to),
                 (&sessions, whole),
                 &ordered,
-                &mut |line| eprintln!("{names} carried by {by}: {line}"),
+                &mut |line| {
+                    heard.hear(line);
+                    eprintln!("{names} carried by {by}: {line}");
+                },
             );
             if carried.is_err() {
                 eprintln!("{names} carried by {by} to {to} failed");
             }
+            // Timed from when it was told, as the command that told it
+            // keeps none of a carry it handed here; on this blocking
+            // task, never the node's own thread.
+            let now = jiff::Timestamp::now();
+            let took = now.duration_since(began).unsigned_abs();
+            timings.keep_today(&heard.record(
+                (crate::timings::Act::Carry, &quest),
+                (&here, Some(&to)),
+                (now, took),
+            ));
         });
     }
 

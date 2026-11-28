@@ -62,6 +62,8 @@
 //! - [`watching`]: watches of folders that hear only what changes them
 //! - [`client`]: a client of the socket
 //! - [`health`]: how a realm's network stands, for a daily read
+//! - [`timings`]: how long each carry, resume and fork took, step by
+//!   step
 //! - [`place`]: where a node keeps things on its machine
 //! - [`places`]: where work can begin, each by the name it is said by
 //! - [`awake`]: keeping its machine awake while it holds sessions
@@ -130,6 +132,7 @@ pub mod stimuli;
 pub mod stop;
 pub mod store;
 pub mod swarm;
+pub mod timings;
 pub mod unanswered;
 pub mod update;
 pub(crate) mod wake;

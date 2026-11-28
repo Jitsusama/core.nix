@@ -35,6 +35,7 @@ use super::{
 };
 use crate::node;
 use crate::record::Window;
+use crate::timings::{self, Act, Log, Took, millis};
 
 /// How many pieces of output a joined terminal may fall behind by before
 /// it misses some; one that does is drawn whole again (`serve`).
@@ -43,6 +44,11 @@ const OUTPUT_BACKLOG: usize = 1024;
 /// How long the program's last output may take to reach whoever is joined
 /// once it has ended: a child it left running can keep its terminal open.
 const LAST_WORDS: Duration = Duration::from_millis(500);
+
+/// The longest a resumed program may take to first draw before its
+/// resume is kept as having failed there: a pi coming back can take a
+/// minute ([`REOPENING_LINE`]), and twice that is no resume at all.
+const DRAWN_PATIENCE: Duration = Duration::from_secs(120);
 
 /// The size a program starts at, before any terminal has joined.
 const FIRST_SIZE: Size = Size { rows: 24, cols: 80 };
@@ -292,6 +298,20 @@ pub struct Holding<'a> {
     /// The node's socket, asked for a turn before a program that resumes
     /// a session first starts ([`turn`]); none starts it at once.
     pub node: Option<&'a Path>,
+    /// Where how long each resume of the program took is kept; none keeps
+    /// nothing.
+    pub timed: Option<Timed<'a>>,
+}
+
+/// Where a holder keeps how long each resume of its program took: a
+/// parked one woken, or one waiting its turn given it, each timed from
+/// then to its first drawing.
+#[derive(Debug, Clone, Copy)]
+pub struct Timed<'a> {
+    /// The machine's timings.
+    pub log: &'a Log,
+    /// The machine, as its node names it.
+    pub machine: &'a str,
 }
 
 /// What tells a holder to end its program, and so itself.
@@ -614,10 +634,22 @@ pub async fn hold(
     let first = match (first, waits) {
         (Some(child), _) => Some(child),
         (None, Some((node, session))) => {
+            let mut resuming = Resuming::at(Instant::now());
             let waited = told.before(its_turn(node, &session, &terminal, &shown, &files));
             match joining_until(waited, &socket, &mut joined, &serving).await {
                 Some(()) => {
-                    let child = start(&command, terminal.size())?;
+                    resuming.finished("turn");
+                    let drawn = shown.output.subscribe();
+                    let child = match start(&command, terminal.size()) {
+                        Ok(child) => child,
+                        Err(error) => {
+                            resuming.finished("start");
+                            times_resume(holding, &command, resuming, None);
+                            return Err(error);
+                        }
+                    };
+                    resuming.finished("start");
+                    times_resume(holding, &command, resuming, Some(drawn));
                     terminal.runs(running(&child));
                     record.runs(child.id().unwrap_or_default(), &command);
                     Some(child)
@@ -716,6 +748,9 @@ pub async fn hold(
             // Each start comes with the time it began, so a run's length is
             // always its own, never one from before it.
             (child, began) = loop {
+                // Only a parked program woken resumes; one restarting
+                // never stopped.
+                let mut resuming = None;
                 if !std::mem::take(&mut restarting) {
                     let parked = parked.take().unwrap_or_else(|| terminal.parks());
                     let woke = told.before(woken_within(parked, &terminal, &files, again));
@@ -729,6 +764,7 @@ pub async fn hold(
                     }
                     // What stood until now no longer does, so it isn't drawn
                     // over what the program shows as it starts.
+                    resuming = Some(Resuming::at(Instant::now()));
                     shown.started();
                     shown.show(FOCUS_OFF);
                 }
@@ -739,7 +775,15 @@ pub async fn hold(
                 // later start; the one named for it wins.
                 let its_own = named(&files.naming);
                 command = named(&files.chosen).or(its_own).unwrap_or(command);
-                match start(&command, terminal.size()) {
+                // Heard from before it starts, so its first drawing is.
+                let drawn = shown.output.subscribe();
+                let started = start(&command, terminal.size());
+                if let Some(mut resuming) = resuming {
+                    resuming.finished("start");
+                    let drawn = started.is_ok().then_some(drawn);
+                    times_resume(holding, &command, resuming, drawn);
+                }
+                match started {
                     Ok(child) => {
                         terminal.runs(running(&child));
                         break (child, Instant::now());
@@ -793,6 +837,88 @@ async fn its_turn(node: &Path, session: &str, terminal: &Terminal, shown: &Shown
     // Its turn may have come while it watched for a key.
     terminal.parked.send_replace(false);
     shown.says(REOPENING_LINE);
+}
+
+/// A resume under way, begun as its wake was seen or its wait for a turn
+/// began: each step finished so far, and when the one under way began.
+struct Resuming {
+    steps: Vec<Took>,
+    step_began: Instant,
+}
+
+impl Resuming {
+    /// A resume begun at `began`.
+    fn at(began: Instant) -> Self {
+        Self {
+            steps: Vec::new(),
+            step_began: began,
+        }
+    }
+
+    /// Finishes the step under way, named `step`, now.
+    fn finished(&mut self, step: &str) {
+        let now = Instant::now();
+        self.steps.push(Took {
+            step: step.to_owned(),
+            ms: millis(now.saturating_duration_since(self.step_began)),
+        });
+        self.step_began = now;
+    }
+
+    /// Its record, as `session` resumed on `machine`, failed at its last
+    /// step where it `failed`.
+    fn record(self, session: String, machine: String, failed: bool) -> timings::Record {
+        timings::Record {
+            at: jiff::Timestamp::now().to_string(),
+            act: Act::Resume,
+            subject: session,
+            from: machine,
+            to: None,
+            failed: failed
+                .then(|| self.steps.last().map(|last| last.step.clone()))
+                .flatten(),
+            // Its steps' sum, so the whole never reads a millisecond
+            // apart from its parts.
+            ms: self.steps.iter().map(|took| took.ms).sum(),
+            steps: self.steps,
+        }
+    }
+}
+
+/// Keeps how long the resume of the session `command` names, or of the
+/// hold where it names none, took, once its program first draws, as
+/// `drawn` hears, with a last step `drawn`; where it never draws within
+/// [`DRAWN_PATIENCE`], it is kept as failed there, and where it never
+/// started, `drawn` being none, as failed at its start. Kept from a
+/// blocking task, so the holder goes on as its program draws.
+fn times_resume(
+    holding: &Holding<'_>,
+    command: &[String],
+    mut resuming: Resuming,
+    drawn: Option<broadcast::Receiver<Arc<[u8]>>>,
+) {
+    let Some(timed) = holding.timed else {
+        return;
+    };
+    let session = turn::resumed(command).unwrap_or_else(|| holding.id.to_owned());
+    let log = timed.log.clone();
+    let machine = timed.machine.to_owned();
+    tokio::spawn(async move {
+        let failed = match drawn {
+            None => true,
+            Some(mut drawn) => {
+                let drew = tokio::time::timeout(DRAWN_PATIENCE, drawn.recv()).await;
+                resuming.finished("drawn");
+                // Fallen behind, it drew all the same.
+                !matches!(
+                    drew,
+                    Ok(Ok(_) | Err(broadcast::error::RecvError::Lagged(_)))
+                )
+            }
+        };
+        let record = resuming.record(session, machine, failed);
+        let _ = tokio::task::spawn_blocking(move || log.keep_today(&record)).await;
+    });
 }
 
 /// How long a program waits to start again by itself once `runs` runs in
@@ -2206,6 +2332,34 @@ mod tests {
         assert!(found.is_ok(), "{} never appeared", path.display());
     }
 
+    /// The resumes kept in `root`'s timings today, once there are `count`.
+    async fn resumes_kept(root: &Path, count: usize) -> Vec<timings::Record> {
+        let day = root
+            .join(timings::FOLDER)
+            .join(format!("{}.jsonl", jiff::Zoned::now().date()));
+        let mut look = tokio::time::interval(Duration::from_millis(20));
+        tokio::time::timeout(PATIENCE, async {
+            loop {
+                let kept: Vec<timings::Record> = fs::read_to_string(&day)
+                    .unwrap_or_default()
+                    .lines()
+                    .filter_map(|line| serde_json::from_str(line).ok())
+                    .collect();
+                if kept.len() >= count {
+                    return kept;
+                }
+                look.tick().await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("{count} resumes were never kept in {}", day.display()))
+    }
+
+    /// The steps `record` names, in order.
+    fn steps_of(record: &timings::Record) -> Vec<&str> {
+        record.steps.iter().map(|took| took.step.as_str()).collect()
+    }
+
     /// What the program `holder` held exited with, once the holder ends
     /// with it.
     async fn exited(holder: JoinHandle<io::Result<Option<i32>>>) -> Option<i32> {
@@ -2266,6 +2420,8 @@ mod tests {
         let folder = root.to_owned();
         // Nothing listens here, so each end is said on standard error.
         let root_journal = root.join("journal");
+        // Each resume is kept in the root's timings, as its machine's.
+        let log = Log::at(root.join(timings::FOLDER));
         let (told, ready) = oneshot::channel();
         let holder = {
             let dir = dir.clone();
@@ -2281,6 +2437,10 @@ mod tests {
                     journal: &SystemJournal::at(&root_journal),
                     ending: Ending::Unsignalled,
                     node: node.as_deref(),
+                    timed: Some(Timed {
+                        log: &log,
+                        machine: "kestrel",
+                    }),
                 };
                 hold(&holding, |held| {
                     let _ = told.send(held.clone());
@@ -3299,6 +3459,16 @@ mod tests {
             }),
             "for the session it resumes"
         );
+        // Its wait for its turn is a step of its resume, named by the
+        // session its program resumes.
+        let kept = resumes_kept(root.path(), 1).await;
+        let resume = &kept[0];
+        assert_eq!(
+            (resume.act, resume.subject.as_str()),
+            (Act::Resume, "01a1-ab"),
+            "{resume:?}"
+        );
+        assert_eq!(steps_of(resume), ["turn", "start", "drawn"], "{resume:?}");
     }
 
     #[tokio::test]
@@ -4035,6 +4205,22 @@ mod tests {
         window.sees("woken 42").await;
         let ended = exited(holder).await;
         assert_eq!(ended, Some(4), "any other exit ends it");
+        // Its wake is a resume, timed from the wake to its first drawing,
+        // named by its hold, since its program names no session.
+        let kept = resumes_kept(root.path(), 1).await;
+        let resume = &kept[0];
+        assert_eq!(
+            (resume.act, resume.subject.as_str(), resume.from.as_str()),
+            (Act::Resume, "trial1", "kestrel"),
+            "{resume:?}"
+        );
+        assert_eq!(steps_of(resume), ["start", "drawn"], "{resume:?}");
+        assert_eq!(resume.failed, None, "it drew: {resume:?}");
+        assert_eq!(
+            resume.ms,
+            resume.steps.iter().map(|took| took.ms).sum::<u64>(),
+            "its whole is its steps: {resume:?}"
+        );
     }
 
     /// Lands `body` in `inbox` as the mesh writes a steer: under another
@@ -4619,6 +4805,7 @@ mod tests {
                     journal: &SystemJournal::at(&journal),
                     ending: Ending::Signalled,
                     node: None,
+                    timed: None,
                 };
                 hold(&holding, |held| {
                     let _ = told.send(held.clone());
@@ -4661,6 +4848,7 @@ mod tests {
             journal: &SystemJournal::at(&root.path().join("journal")),
             ending: Ending::Unsignalled,
             node: None,
+            timed: None,
         };
         let refused = hold(&holding, |_| Ok(())).await;
         assert!(refused.is_err(), "holding nothing is refused");
@@ -4684,6 +4872,7 @@ mod tests {
             journal: &SystemJournal::at(&socket),
             ending: Ending::Unsignalled,
             node: None,
+            timed: None,
         };
         let said = tokio::time::timeout(PATIENCE, hold(&holding, |_| Ok(())))
             .await

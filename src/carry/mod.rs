@@ -48,6 +48,7 @@ pub use self::ground::Lent;
 use crate::link::dial::quoted;
 use crate::placement::{Need, Work};
 use crate::record::{Session, State};
+use crate::timings::{Clock, Took, millis};
 use crate::wire::{Start, Started, Taking};
 
 /// The program the harness carries with and arrives with.
@@ -69,6 +70,21 @@ pub enum Step {
     Close,
     /// Each session started on the other machine seen running there.
     Answer,
+}
+
+impl Step {
+    /// The step as a line names it.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Find => "find",
+            Self::Push => "push",
+            Self::Share => "share",
+            Self::Start => "start",
+            Self::Close => "close",
+            Self::Answer => "answer",
+        }
+    }
 }
 
 /// How a step stands as a line says it.
@@ -94,6 +110,10 @@ pub struct Line {
     pub state: Stood,
     /// What happened, in one plain line.
     pub said: String,
+    /// How long the step took, in milliseconds, once it is done, skipped
+    /// or failed: from the first line that said it was begun.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ms: Option<u64>,
 }
 
 /// A session started again on the other machine.
@@ -127,6 +147,10 @@ pub struct Carried {
     /// record holds them, so who orchestrates them can't be told.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub skipped: Vec<String>,
+    /// How long this carry took here, all told, in milliseconds.
+    pub ms: u64,
+    /// How long each step took, in the order they finished.
+    pub steps: Vec<Took>,
 }
 
 /// Who asks for a carry, which each session told hears it is from.
@@ -367,6 +391,8 @@ pub trait Hands {
     /// Gives what is waited for next a patience of its own, whatever the
     /// waits before it spent.
     fn wait_afresh(&mut self);
+    /// Where the carry reads the time, to say how long each step took.
+    fn clock(&self) -> Clock;
 }
 
 /// Carries `quest` from `here` to the machine `to`, saying each step to
@@ -390,7 +416,7 @@ pub fn carry(
     asked: Asked,
     say: &mut impl FnMut(&Value),
 ) -> Result<Carried, Failed> {
-    let mut said = Saying { say };
+    let mut said = Saying::new(say, hands.clock());
     said.line(
         Step::Find,
         Stood::Doing,
@@ -441,13 +467,7 @@ pub fn carry(
         // Its own session can't end while this runs below it, so the
         // node carries on from here, once it has ended.
         said.line(Step::Push, Stood::Done, handed_said(&names, to));
-        return Ok(Carried {
-            step: "handed",
-            state: Stood::Done,
-            machine: to.to_owned(),
-            sessions: Vec::new(),
-            skipped,
-        });
+        return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
     let whole = skipped.is_empty();
     let arrived = rest(
@@ -457,13 +477,7 @@ pub fn carry(
         ordered.as_ref(),
         &mut said,
     )?;
-    Ok(Carried {
-        step: "carried",
-        state: Stood::Done,
-        machine: to.to_owned(),
-        sessions: arrived,
-        skipped,
-    })
+    Ok(said.carried("carried", to, arrived, skipped))
 }
 
 /// The rest of an ordered carry once the node said it carries on those
@@ -489,13 +503,7 @@ fn handed_on<F: FnMut(&Value)>(
     let told: Vec<&str> = theirs.iter().map(|one| one.address.as_str()).collect();
     if ours.is_empty() {
         said.line(Step::Push, Stood::Done, handed_said(&told, to));
-        return Ok(Carried {
-            step: "handed",
-            state: Stood::Done,
-            machine: to.to_owned(),
-            sessions: Vec::new(),
-            skipped,
-        });
+        return Ok(said.carried("handed", to, Vec::new(), skipped));
     }
     said.line(
         Step::Push,
@@ -512,13 +520,7 @@ fn handed_on<F: FnMut(&Value)>(
         ordered,
         said,
     )?;
-    Ok(Carried {
-        step: "carried",
-        state: Stood::Done,
-        machine: to.to_owned(),
-        sessions: arrived,
-        skipped,
-    })
+    Ok(said.carried("carried", to, arrived, skipped))
 }
 
 /// What a carry says where it hands the rest of a carry to this machine's
@@ -554,7 +556,7 @@ pub fn carry_told(
     ordered: &Ordered,
     say: &mut impl FnMut(&Value),
 ) -> Result<Carried, Failed> {
-    let mut said = Saying { say };
+    let mut said = Saying::new(say, hands.clock());
     let arrived = rest(
         hands,
         (quest, here, to),
@@ -562,13 +564,7 @@ pub fn carry_told(
         Some(ordered),
         &mut said,
     )?;
-    Ok(Carried {
-        step: "carried",
-        state: Stood::Done,
-        machine: to.to_owned(),
-        sessions: arrived,
-        skipped: Vec::new(),
-    })
+    Ok(said.carried("carried", to, arrived, Vec::new()))
 }
 
 /// A carry's steps once its `sessions` were told: waits until each has
@@ -783,15 +779,80 @@ fn passed_over(quest: &str, skipped: &[String]) -> String {
     )
 }
 
-/// Where a carry says its lines.
+/// Where a carry says its lines, timing each step from the first line
+/// that says it was begun to the one that says it finished.
 struct Saying<'a, F> {
     say: &'a mut F,
+    clock: Clock,
+    /// When the carry began here.
+    began: std::time::Instant,
+    /// Each step begun and not yet finished, with when it began.
+    open: Vec<(Step, std::time::Instant)>,
+    /// How long each finished step took, in the order they finished.
+    took: Vec<Took>,
 }
 
-impl<F: FnMut(&Value)> Saying<'_, F> {
-    /// Says how `step` stands.
+impl<'a, F: FnMut(&Value)> Saying<'a, F> {
+    /// Saying to `say`, reading the time from `clock`.
+    fn new(say: &'a mut F, mut clock: Clock) -> Self {
+        let began = clock();
+        Self {
+            say,
+            clock,
+            began,
+            open: Vec::new(),
+            took: Vec::new(),
+        }
+    }
+
+    /// Says how `step` stands, with how long it took once it finished.
     fn line(&mut self, step: Step, state: Stood, said: String) {
-        (self.say)(&json!(Line { step, state, said }));
+        let now = (self.clock)();
+        let opened = self.open.iter().position(|(open, _)| *open == step);
+        let ms = match (state, opened) {
+            (Stood::Doing, None) => {
+                self.open.push((step, now));
+                None
+            }
+            (Stood::Doing, Some(_)) | (_, None) => None,
+            (Stood::Done | Stood::Skipped | Stood::Failed, Some(at)) => {
+                let (_, since) = self.open.remove(at);
+                let ms = millis(now.saturating_duration_since(since));
+                self.took.push(Took {
+                    step: step.name().to_owned(),
+                    ms,
+                });
+                Some(ms)
+            }
+        };
+        (self.say)(&json!(Line {
+            step,
+            state,
+            said,
+            ms
+        }));
+    }
+
+    /// The last line of a carry that went through as `step` says, to
+    /// `to`, with each session started there and those `skipped`, and how
+    /// long it and each of its steps took.
+    fn carried(
+        &mut self,
+        step: &'static str,
+        to: &str,
+        sessions: Vec<Arrived>,
+        skipped: Vec<String>,
+    ) -> Carried {
+        let now = (self.clock)();
+        Carried {
+            step,
+            state: Stood::Done,
+            machine: to.to_owned(),
+            sessions,
+            skipped,
+            ms: millis(now.saturating_duration_since(self.began)),
+            steps: self.took.clone(),
+        }
     }
 
     /// What `done` answered, or, once it has failed, its step said failed
@@ -1536,8 +1597,11 @@ fn plural(count: usize, thing: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::cell::Cell;
     use std::collections::{BTreeMap, BTreeSet};
+    use std::rc::Rc;
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     use serde_json::{Value, json};
 
@@ -1548,6 +1612,7 @@ mod tests {
     };
     use crate::placement::Need;
     use crate::record::{Session, State};
+    use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
     const QUEST: &str = "QEST-20261107-HARBOR";
@@ -1681,7 +1746,20 @@ mod tests {
         /// The sessions whose old cells were taken away, with how many
         /// sessions were told before.
         forgotten: Vec<(String, usize)>,
+        /// How long has passed, as the carry's clock reads it: each look
+        /// it waits, each share, each start and what `pi-carry` carries
+        /// take a time of their own, so each step's is known.
+        passed: Rc<Cell<Duration>>,
     }
+
+    /// How long one look waits in the fake.
+    const LOOK: Duration = Duration::from_secs(2);
+    /// How long a share takes in the fake.
+    const SHARING: Duration = Duration::from_millis(700);
+    /// How long one start takes in the fake.
+    const STARTING: Duration = Duration::from_millis(1_500);
+    /// How long `pi-carry` takes with the rest in the fake.
+    const RESTING: Duration = Duration::from_millis(300);
 
     impl Realm {
         /// Each session started, as the node it started on lists it once
@@ -1920,6 +1998,7 @@ mod tests {
                 self.write(QUEST);
             }
             self.rest = Some(format!("{quest} {to}"));
+            self.pass(RESTING);
             Ok(())
         }
         fn shareable(&mut self, _quest: &str) -> Result<(), String> {
@@ -1929,6 +2008,7 @@ mod tests {
             Ok(self.lent.get(to).copied().unwrap_or(Lent::Not))
         }
         fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
+            self.pass(SHARING);
             self.shared.push(quest.to_owned());
             if self.lent(to)? == Lent::TakesCarries {
                 self.given.push(to.to_owned());
@@ -1936,6 +2016,7 @@ mod tests {
             Ok(())
         }
         fn start(&mut self, start: Start) -> Result<Started, String> {
+            self.pass(STARTING);
             let session = start.command.get(6).cloned();
             if self.refuses.is_some() && self.refuses == session {
                 return Err("the machine there refused it".to_owned());
@@ -1972,10 +2053,24 @@ mod tests {
         fn wait(&mut self) -> bool {
             let more = self.patience > 0;
             self.patience = self.patience.saturating_sub(1);
+            if more {
+                self.pass(LOOK);
+            }
             more
         }
         fn wait_afresh(&mut self) {
             self.patience = self.afresh;
+        }
+        fn clock(&self) -> Clock {
+            let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
+            Box::new(move || began + passed.get())
+        }
+    }
+
+    impl Realm {
+        /// Lets `took` pass on the carry's clock.
+        fn pass(&self, took: Duration) {
+            self.passed.set(self.passed.get() + took);
         }
     }
 
@@ -2518,6 +2613,88 @@ mod tests {
             done.sessions[0].attach,
             ["mycelium", "attach", "h0"],
             "with words to join it"
+        );
+    }
+
+    /// How long each line said its step took, as "push 2300", for each
+    /// that said.
+    fn timed(lines: &[Value]) -> Vec<String> {
+        lines
+            .iter()
+            .filter_map(|line| {
+                Some(format!(
+                    "{} {}",
+                    line["step"].as_str()?,
+                    line["ms"].as_u64()?
+                ))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn each_step_of_a_carry_says_how_long_it_took_and_its_last_line_sums_them() {
+        let mut realm = realm();
+        let (done, lines) = carried(&mut realm, "tern");
+        let done = done.expect("carried");
+        // The two sessions told carry at once, so the push waits no look
+        // for them; pi-carry takes the rest, and four start there.
+        let starts = u64::try_from(realm.started.len()).expect("a few") * 1_500;
+        assert_eq!(
+            timed(&lines),
+            [
+                "find 0".to_owned(),
+                "push 300".to_owned(),
+                "share 700".to_owned(),
+                format!("start {starts}"),
+                "close 0".to_owned(),
+                "answer 0".to_owned(),
+            ],
+            "each step's time on the line that says it finished, and only there: {lines:?}"
+        );
+        assert!(
+            lines
+                .iter()
+                .filter(|line| line["state"] == "doing")
+                .all(|line| line.get("ms").is_none()),
+            "a step begun says no time"
+        );
+        assert_eq!(
+            done.steps,
+            [
+                ("find", 0),
+                ("push", 300),
+                ("share", 700),
+                ("start", starts),
+                ("close", 0),
+                ("answer", 0)
+            ]
+            .map(|(step, ms)| Took {
+                step: step.to_owned(),
+                ms
+            }),
+            "the last line holds each step's"
+        );
+        assert_eq!(done.ms, 1_000 + starts, "and the whole carry's");
+        assert_eq!(
+            serde_json::to_value(&done).expect("a line")["steps"][1],
+            json!({"step": "push", "ms": 300}),
+            "as the line says it"
+        );
+    }
+
+    #[test]
+    fn a_step_waited_on_is_timed_from_its_first_line_to_its_last() {
+        let mut realm = realm();
+        // Neither told carries at once: the push looks twice before
+        // patience runs out, and fails.
+        realm.carries.clear();
+        realm.patience = 2;
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Push }));
+        assert_eq!(
+            timed(&lines),
+            ["find 0", "push 4000"],
+            "the failed push took both looks, though it said it was waiting between: {lines:?}"
         );
     }
 
