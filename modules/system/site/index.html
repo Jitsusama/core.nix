@@ -51,6 +51,8 @@
       event.stopImmediatePropagation();
     };
     const acts = ["keydown", "pointerdown", "focusin"];
+    // What ends a showing press's hold on its click: the reader's next key or press.
+    const ends = ["keydown", "pointerdown"];
     const seen = (event) => {
       if (event.type === "focusin" && moving) {
         return;
@@ -68,9 +70,17 @@
       document.documentElement.classList.remove("waits");
       if (event.type === "pointerdown") {
         addEventListener("click", unseen, { capture: true, once: true });
-        // A press that ends in no click, as a drag, leaves the next press's click its own.
-        const next = () => removeEventListener("click", unseen, { capture: true });
-        addEventListener("pointerdown", next, { capture: true, once: true });
+        // A press that ends in no click, as a drag or a right button's, leaves the click of the
+        // next key or press its own, so the only click let go is the one this press makes.
+        const next = () => {
+          removeEventListener("click", unseen, { capture: true });
+          for (const end of ends) {
+            removeEventListener(end, next, { capture: true });
+          }
+        };
+        for (const end of ends) {
+          addEventListener(end, next, { capture: true });
+        }
       }
     };
     for (const act of acts) {
