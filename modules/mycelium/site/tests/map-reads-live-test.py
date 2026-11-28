@@ -1145,12 +1145,14 @@ DRAWN = f"(keys) => ({BOXES})(keys).every((box) => box !== null && box[2] > box[
 # A health said for one thing: its verdict, then why.
 HEALTH_SAID = re.compile(r"^(Well|Watch|Tend): \S")
 # The middle of a mark and what a pointer let go there opens, read in one
-# task as the map's own release reads it (the nearest data-key, else
-# data-mark, under elementFromPoint). A mark taken out, drawn with no width
-# or covered by another mark is aimed at nowhere. This narrows the gap
-# between reading and clicking but doesn't close it: the click is a task of
-# its own, so a redraw between the two can still put another mark under the
-# point, and clicked_open checks what the click opened.
+# task as the map's own release reads it: under elementFromPoint, the
+# nearest data-key, else data-mark, copied from view.js's keyUnder. The two
+# must agree, or the aim waits on a key the map's release never opens, or
+# passes one it doesn't. A mark taken out, drawn with no width or covered
+# by another mark is aimed at nowhere. This narrows the gap between reading
+# and clicking but doesn't close it: the click is a task of its own, so a
+# redraw between the two can still put another mark under the point, and
+# clicked_open checks what the click opened.
 AIM = """([selector, key]) => { const e = document.querySelector(selector);
   const r = e && e.isConnected ? e.getBoundingClientRect() : null;
   if (!r || !(r.right > r.left && r.bottom > r.top)) return { at: null, under: null };
