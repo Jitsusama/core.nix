@@ -531,50 +531,119 @@ fn a_take_that_isnt_heard_says_why() {
     );
 }
 
-/// Hears `takes` takes as the daemon does, through a model `load`
-/// gives afresh whenever none is kept and let go by the daemon's own
-/// step: which takes were heard, and how many times a model was loaded.
-fn heard_through(takes: usize, load: impl Fn() -> Scripted) -> (Vec<bool>, usize) {
-    let (mut speech, mut speech_heard, mut loads) = (None, false, 0);
+/// Hears `takes` takes as the daemon does, through its own steps: a model
+/// loaded when none is kept and no failed load is being waited out, the
+/// next of `models` each time, none being a load that fails, and let go
+/// by how its take went. Which takes were heard, and those a load was
+/// tried for.
+fn heard_through(takes: usize, models: Vec<Option<Scripted>>) -> (Vec<bool>, Vec<usize>) {
+    let (mut speech, mut loads, mut tried) = (None, Loads::default(), Vec::new());
+    let mut models = models.into_iter();
     let heard = (0..takes)
-        .map(|_| {
-            let hears = speech.get_or_insert_with(|| {
-                loads += 1;
-                speech_heard = false;
-                load()
-            });
+        .map(|take| {
+            let load = || {
+                tried.push(take);
+                let why = "The speech model didn't load: the device was lost";
+                models.next().flatten().ok_or_else(|| why.to_owned())
+            };
+            let Ok(hears) = loads.model(&mut speech, load) else {
+                return false;
+            };
             let (_, failed) = heard_or_left_out(transcribe_take(hears, 0, &[]));
-            speech_heard = heard_since_load(&mut speech, speech_heard, failed.is_some());
+            loads.after(&mut speech, failed.as_deref());
             failed.is_none()
         })
         .collect();
-    (heard, loads)
+    (heard, tried)
 }
+
+/// A model that loads, hears its first take and fails every one after,
+/// as on a device lost once it's heard.
+fn lost() -> Scripted {
+    Scripted {
+        words: Some(vec![word("Yes.", 0)]),
+    }
+}
+
+/// A model that loads broken, failing every take.
+fn broken() -> Scripted {
+    Scripted { words: None }
+}
+
+/// A model that doesn't load.
+const REFUSED: Option<Scripted> = None;
 
 #[test]
 fn a_model_that_heard_and_then_fails_is_loaded_afresh() {
     // A lost device fails every take its model is given until it's let
     // go, so a model that heard a take and then failed is loaded again
     // for the next, which hears; it's loaded once more, not on every take.
-    let lost = || Scripted {
-        words: Some(vec![word("Yes.", 0)]),
-    };
     assert_eq!(
-        heard_through(3, lost),
-        (vec![true, false, true], 2),
+        heard_through(3, vec![Some(lost()), Some(lost())]),
+        (vec![true, false, true], vec![0, 2]),
         "a model that failed after hearing wasn't loaded afresh once"
     );
 }
 
 #[test]
-fn a_model_that_never_heard_isnt_loaded_again() {
-    // One broken from its load would be loaded again for every take, to
-    // fail each, so it's kept.
-    let broken = || Scripted { words: None };
+fn a_model_loaded_afresh_that_fails_is_waited_out_then_loaded_again() {
+    // Kept, a model loaded afresh that fails its first take would be
+    // given every take after it, to fail each: it's let go, and loaded
+    // again a take later, which hears.
     assert_eq!(
-        heard_through(2, broken),
-        (vec![false, false], 1),
-        "a model that never heard a take was loaded again"
+        heard_through(5, vec![Some(lost()), Some(broken()), Some(lost())]),
+        (vec![true, false, false, false, true], vec![0, 2, 4]),
+        "a model loaded afresh that failed its first take was kept, or loaded again at once"
+    );
+}
+
+#[test]
+fn a_load_that_fails_is_tried_again_only_after_a_wait() {
+    // With no model kept, every take of either side would load it again
+    // on the hear thread, the takes backing up behind each load: once a
+    // load fails, the next take is waited out, and the one after loads.
+    assert_eq!(
+        heard_through(5, vec![Some(lost()), REFUSED, Some(lost())]),
+        (vec![true, false, false, false, true], vec![0, 2, 4]),
+        "a load that failed was tried again at once, or never"
+    );
+}
+
+#[test]
+fn a_load_that_keeps_failing_is_waited_out_longer_to_a_bound() {
+    // Each load in a row that fails is waited out twice as long as the
+    // one before, to at most 16 takes, so a device that comes back is
+    // heard again within the call; a model broken from its load is
+    // waited out as one that doesn't load is.
+    let broken_from_load = (0..60).map(|_| Some(broken())).collect();
+    let refused = (0..60).map(|_| REFUSED).collect();
+    for (models, kind) in [(broken_from_load, "broken"), (refused, "refused")] {
+        let (heard, tried) = heard_through(60, models);
+        assert_eq!(
+            tried,
+            [0, 2, 5, 10, 19, 36, 53],
+            "a load that kept failing, {kind}, wasn't waited out by 1, 2, 4, 8, then 16 takes"
+        );
+        assert!(heard.iter().all(|&heard| !heard), "a {kind} model heard");
+    }
+}
+
+#[test]
+fn a_model_that_hears_again_is_waited_out_as_little_as_ever() {
+    // A take heard ends the run of loads that failed, so the next that
+    // fails is waited out for one take, not longer than the last.
+    let models = vec![REFUSED, REFUSED, Some(lost()), REFUSED, Some(lost())];
+    let (heard, tried) = heard_through(10, models);
+    assert_eq!(
+        tried,
+        [0, 2, 5, 7, 9],
+        "a load that failed after a take was heard was waited out as long as before it"
+    );
+    let heard: Vec<usize> = (0..heard.len()).filter(|&take| heard[take]).collect();
+    assert_eq!(
+        heard,
+        [5, 9],
+        "a take other than those of a model loaded once a load's wait was out was heard"
     );
 }
 
