@@ -2598,3 +2598,126 @@ fn a_cell_declares_plain_subjects_alone_each_bad_one_passed_over() {
         "a repeat is matched by its characters, not by how it draws"
     );
 }
+
+/// A network of ties as a weaving makes it, of `cells` in order, with
+/// `bridges` among them.
+fn woven(name: &str, cells: &[&str], bridges: &[&str]) -> super::woven::Woven {
+    let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+    super::woven::Woven {
+        name: name.to_owned(),
+        cells: owned(cells),
+        bridges: owned(bridges),
+    }
+}
+
+/// Four sessions across two quests and one repository: Wren and Kite on
+/// the quest of tides, Gull on the quest of oars, and Tern on none.
+fn tied_sessions() -> Mycelium {
+    let on = |address: &str, n: u8, title: &str, quest: Option<(&str, &str)>| {
+        let groups: Vec<String> = quest
+            .map(|(short, _)| format!("quest.{short}"))
+            .into_iter()
+            .chain(["repo.harbour".to_owned()])
+            .collect();
+        let groups: Vec<&str> = groups.iter().map(String::as_str).collect();
+        let made = session(address, n, title, "idle", &groups);
+        match quest {
+            Some((short, title)) => on_quest(made, short, title),
+            None => made,
+        }
+    };
+    let sessions = [
+        on("WREN01", 1, "Wren", Some(("tides", "Tides"))),
+        on("KITE01", 2, "Kite", Some(("tides", "Tides"))),
+        on("GULL01", 3, "Gull", Some(("oars", "Oars"))),
+        on("TERN01", 4, "Tern", None),
+    ];
+    let machines = [json!({"name": "skiff", "state": "ready"})];
+    Mycelium::of("work", &[], &sessions, &machines)
+}
+
+#[test]
+fn a_network_of_ties_holds_its_sessions_strongest_first_titled_by_the_quest_most_share() {
+    let mycelium = tied_sessions().with_ties(&[woven(
+        "kite01",
+        &["KITE01", "GULL01", "WREN01"],
+        &["GULL01"],
+    )]);
+    let tied = mycelium
+        .network("ties.kite01")
+        .expect("the network of ties");
+    assert_eq!(tied.shape, Shape::Ties);
+    assert_eq!(
+        tied.cells,
+        ["KITE01", "GULL01", "WREN01"],
+        "its cells as the weaving put them, the most strongly tied first"
+    );
+    assert_eq!(tied.bridges, ["GULL01"], "and its bridges");
+    assert_eq!(
+        tied.title.as_deref(),
+        Some("Tides"),
+        "titled by the quest two of its three share, across the quest of oars"
+    );
+    assert!(
+        mycelium
+            .cell("GULL01")
+            .expect("Gull")
+            .networks
+            .contains(&"ties.kite01".to_owned()),
+        "each of its cells is in it, beside the networks it was in"
+    );
+    assert_eq!(
+        mycelium.networks.first().map(|network| network.shape),
+        Some(Shape::Ties),
+        "networks of ties come first, as who works with whom now"
+    );
+}
+
+#[test]
+fn a_network_of_ties_holds_only_live_sessions_and_two_of_them() {
+    let mycelium = tied_sessions().with_ties(&[
+        // A machine and a cell gone leave Tern alone, so no network.
+        woven("tern01", &["TERN01", "skiff", "GONE09"], &[]),
+        // Named in lower case, as a tie never names one, still found.
+        woven("wren01", &["wren01", "KITE01"], &["GONE09"]),
+    ]);
+    let tied: Vec<(&str, &[String], &[String])> = mycelium
+        .networks
+        .iter()
+        .filter(|network| network.shape == Shape::Ties)
+        .map(|network| {
+            (
+                network.name.as_str(),
+                network.cells.as_slice(),
+                network.bridges.as_slice(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        tied,
+        [(
+            "ties.wren01",
+            ["WREN01".to_owned(), "KITE01".to_owned()].as_slice(),
+            [].as_slice()
+        )],
+        "a network of ties is two live sessions or more, each by its own name"
+    );
+    assert!(
+        !mycelium
+            .cell("TERN01")
+            .expect("Tern")
+            .networks
+            .iter()
+            .any(|name| name.starts_with("ties.")),
+        "and a cell left alone is in none"
+    );
+}
+
+#[test]
+fn a_realm_with_no_ties_draws_no_heading_for_them() {
+    let drawn = overview(&tied_sessions().with_ties(&[]), &look(), false, false);
+    assert!(!drawn.contains("tied by work"), "{drawn}");
+    let tied = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
+    let drawn = overview(&tied, &look(), false, false);
+    assert!(drawn.contains("tied by work"), "{drawn}");
+}

@@ -75,5 +75,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
   JSON lines with `-o json` or `--json`
 - `unread.rs`: a command's failure said to a pipe nobody reads any more
   ending as a failure, not a panic
+- `woven.rs`: ten thousand cells' ties, about eight a cell, woven into
+  networks within 5 s at their fastest and within forty times a
+  thousand cells' time, each network two cells or more and holding at
+  most eight of the realm's streams of work
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

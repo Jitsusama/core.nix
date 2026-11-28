@@ -170,6 +170,7 @@ impl Realm {
             receptors: &self.receptors,
             builders: &self.builders,
             formed: &self.formed,
+            woven: &[],
         }
     }
 

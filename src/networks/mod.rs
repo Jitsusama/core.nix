@@ -28,6 +28,7 @@ pub(crate) mod kept;
 mod made;
 mod shown;
 mod subjects;
+pub mod woven;
 
 pub use made::{FORMED, MOST_SUBJECTS, SUBJECT_MOST, read, subject_key, subjects};
 pub use shown::{cell, cells, network, overview};
@@ -176,6 +177,9 @@ fn placed<'a, T>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Shape {
+    /// Cells tied by their work now, across whatever quests they descend
+    /// from, as the realm's ties weave them (`woven`).
+    Ties,
     /// An orchestrator and every session on a quest below it.
     Orchestration,
     /// A quest two cells or more work on.
@@ -197,7 +201,8 @@ pub enum Shape {
 
 impl Shape {
     /// Each, in the order the tree draws them.
-    pub const EACH: [Self; 8] = [
+    pub const EACH: [Self; 9] = [
+        Self::Ties,
         Self::Orchestration,
         Self::Project,
         Self::Repository,
@@ -213,6 +218,7 @@ impl Shape {
     fn of_group(group: &str) -> Option<Self> {
         match group.split_once('.').map_or(group, |(first, _)| first) {
             "peer" => None,
+            "ties" => Some(Self::Ties),
             "orchestration" => Some(Self::Orchestration),
             "quest" => Some(Self::Project),
             "repo" => Some(Self::Repository),
@@ -251,6 +257,10 @@ pub struct Network {
     /// by name, which are none of its `cells`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub builders: Vec<String>,
+    /// Those of a network of ties' cells tied outside it by a third of
+    /// their weight or more, by name, in the order of its `cells`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bridges: Vec<String>,
     /// How many of its sessions stand as each, by the word each is counted
     /// by: a machine's network counts the sessions its machines run.
     pub counts: BTreeMap<&'static str, u64>,

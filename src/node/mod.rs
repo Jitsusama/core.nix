@@ -92,6 +92,7 @@ pub(crate) mod standing;
 mod starts;
 mod team;
 mod tie;
+mod woven;
 pub use tie::{
     HALF_LIFE as TIE_HALF_LIFE, KIND as TIE_KIND, Talk, aliases as tie_aliases,
     records as tie_records, talk,
@@ -1401,7 +1402,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 19] = [
+pub const HOLDS: [&str; 20] = [
     "session",
     "machine",
     "message",
@@ -1421,6 +1422,7 @@ pub const HOLDS: [&str; 19] = [
     ended::KIND,
     feed::KIND,
     hub::KIND,
+    woven::KIND,
 ];
 
 /// The kind of record that is one thing a session did, as its presence's
@@ -2663,6 +2665,9 @@ struct Shared<S> {
     fences: Arc<fences::Seen>,
     /// The tree and files networks formed, kept across restarts.
     formed: Arc<Formed>,
+    /// Where each cell was woven into a network of ties last, which the
+    /// next weaving starts from.
+    weaving: Arc<woven::Weaving>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
     /// This node's own socket, which a carry the person asks of it runs
@@ -2879,6 +2884,7 @@ impl<S: Clone> Clone for Shared<S> {
             timings: self.timings.clone(),
             fences: self.fences.clone(),
             formed: self.formed.clone(),
+            weaving: self.weaving.clone(),
             arrivals: self.arrivals.clone(),
             node: self.node.clone(),
             shares: self.shares.clone(),
@@ -2948,6 +2954,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             ended,
             fed,
             hubs,
+            woven,
         ] = HOLDS.map(str::to_owned);
         BTreeMap::from([
             (
@@ -2985,7 +2992,9 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             (teams, vec!["title", "worst", "counts", "members", "landed"]),
             (
                 networks,
-                vec!["title", "glyph", "within", "cells", "machines", "counts"],
+                vec![
+                    "title", "glyph", "within", "cells", "machines", "bridges", "counts",
+                ],
             ),
             (cells, cell::LIVE.to_vec()),
             // A hold says nothing more until it ends, when it is gone.
@@ -3014,6 +3023,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A cell fed again is fed later, and of another kind maybe.
             (fed, vec!["at", "kind"]),
             (hubs, hub::LIVE.to_vec()),
+            (woven, woven::LIVE.to_vec()),
         ])
         .into_iter()
         .chain(served)
@@ -3084,6 +3094,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             ended::KIND => Some(self.ended_records()),
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
+            woven::KIND => return Some(self.woven_records()),
             // Shown but any whose act is done; the node's own judgements
             // read every record.
             _ => self.served.shown(kind),
@@ -3126,7 +3137,12 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // moves as cells come, go or declare otherwise; how much each
             // was heard shows with the next, so a busy hour of talk never
             // shuffles them a message at a time.
-            words::KIND | kept::KIND | hub::KIND => Some(self.said.sessions.subscribe()),
+            // A network of ties is woven again as cells come, go or change,
+            // as a network is, so an hour of talk never reweaves it at each
+            // message.
+            words::KIND | kept::KIND | hub::KIND | woven::KIND => {
+                Some(self.said.sessions.subscribe())
+            }
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
             ended::KIND => Some(self.said.ended.subscribe()),
@@ -4361,6 +4377,7 @@ impl<S: Store> Shared<S> {
             timings: Arc::new(crate::timings::Log::at(
                 carries.with_file_name(crate::timings::FOLDER),
             )),
+            weaving: Arc::default(),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -5154,6 +5171,14 @@ impl<S: Store> Shared<S> {
         hub::records(&hub::holders(sessions, &heard))
     }
 
+    /// The realm's networks of ties, woven from its ties now, each as its
+    /// record.
+    fn woven_records(&self) -> BTreeMap<String, daemon::Record> {
+        let ties = self.tie_records();
+        let now = jiff::Timestamp::now().as_millisecond();
+        woven::records(&self.weaving.woven(&ties, now), &ties)
+    }
+
     /// The records `making` makes of what the node holds, as the networks
     /// view reads it, each session standing as it does here.
     fn made_records(
@@ -5164,6 +5189,9 @@ impl<S: Store> Shared<S> {
         let machines = self.machine_records();
         let receptors = self.receptor_records();
         let builders = self.builder_records();
+        let woven = self
+            .weaving
+            .woven(&self.tie_records(), jiff::Timestamp::now().as_millisecond());
         let parked = standing::parked(&self.parked);
         let mut sessions = self.lock().state.sessions();
         self.arrivals.named(&mut sessions);
@@ -5179,6 +5207,7 @@ impl<S: Store> Shared<S> {
             receptors: &receptors,
             builders: &builders,
             formed: &self.formed,
+            woven: &woven,
         };
         making(&holding, &standing)
     }

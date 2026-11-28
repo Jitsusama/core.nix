@@ -4126,7 +4126,7 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `unanswered:<id>`, `said:<id>`, `event:<session>:<at>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
-`ended:<session>` or `hub:<subject>`), `kind`,
+`ended:<session>`, `hub:<subject>` or `woven:<name>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -4171,12 +4171,20 @@ The `network` kind holds each network of the realm, keyed by its name
 as the mesh names its group, such as `repo.skiff` or `machines`, made
 by the very model `mycelium networks` draws, of the node's teams,
 sessions, machines, receptors and builders, with its fields: its
-`shape` (`orchestration`, `project`, `repository`, `tree`, `files`,
-`group`, `machines` or `outside`), the `short` name a person types,
-its `title` and `glyph` where something says them, the network it is
-`within`, its `cells` and the `machines` they run on, the machines' own
-network's `builders` beside its machines, and `counts` of its sessions as
-`needs-you`, `stuck`, `moving`, `quiet` and `dormant`. A tree is a
+`shape` (`ties`, `orchestration`, `project`, `repository`, `tree`,
+`files`, `group`, `machines` or `outside`), the `short` name a person
+types, its `title` and `glyph` where something says them, the network
+it is `within`, its `cells` and the `machines` they run on, the
+machines' own network's `builders` beside its machines, a network of
+ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
+`moving`, `quiet` and `dormant`. A network of ties is each `woven`
+record two living sessions or more of it are in, named
+`ties.<name>`, holding only those sessions, in the order woven, and
+its bridges among them; its title is the project holding at least
+half its cells, else the repository holding at least half, else the
+project holding most where that is two cells or more. It is drawn
+first, under `tied by work`, and a realm with no network of ties
+draws no such heading. A tree is a
 network once two cells or more hold it at once, as each session's
 presence lists its `trees` (each `key`, `repo` and a worktree's
 `branch` or a snapshot's `commit`), and stays one while any cell
@@ -4386,6 +4394,28 @@ the fold of the ties that tells how much each cell was heard comes
 before, outside them. A rebuild holds the previous build's records
 while the next is made, beside these. The cost grows with the number
 of sessions a node holds, which nothing caps.
+
+The `woven` kind holds who works with whom now, as networks of ties:
+the node's `tie` records between two cells, each weighed by its
+strength faded to now and a 24th of each of the day's messages on it,
+so two cells that talked all day stay woven through an hour's quiet,
+and woven by weighted Louvain, each cell moved to the network it
+adds most to and each network then parted into the pieces its ties
+hold together, level on level until nothing moves. A record is keyed
+`woven:<name>` and says its `name`, its `cells`, the most strongly
+tied first, and its `bridges`, the cells with a third or more of their
+weight tied outside it; it holds two cells or more, and a cell tied to
+nobody is in none. A network keeps the name it had last where its
+cells hold most of their weight under that name and no heavier
+network takes it, and is otherwise named for its most strongly tied
+cell, in lower case, with `-2`, `-3` and on where that is taken. Each
+weaving starts from where the last left each cell, so a network keeps
+its name while its cells come and go, but only while the node runs: a
+node started anew names its networks afresh. A record is heard when
+the latest of its cells' ties was. The kind is made with the
+`network` records, off the node's main thread, and told as the
+sessions change, not a message at a time. Each node weaves the ties
+it holds, so two nodes may weave a realm differently for a while.
 
 The `ended` kind holds each session of this machine's whose work
 stopped while its quest goes on, keyed `ended:<session>`, so whoever
