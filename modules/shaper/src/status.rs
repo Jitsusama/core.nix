@@ -2,7 +2,8 @@
 //! of its queues carried each way, and what the shaper spent of the
 //! processor. Each way's tins are a table the terminal kit sets, so every
 //! label sits over its own column and each unit is said once, in its
-//! label; set by hand, the labels drifted off their figures.
+//! label; set by hand, the labels drifted off their figures. Long because
+//! its tests build whole links' statuses to read the lines said of them.
 
 use std::fs;
 use std::io::Write as _;
