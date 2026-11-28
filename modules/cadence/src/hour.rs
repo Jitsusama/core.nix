@@ -742,18 +742,32 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
 /// `put::reaches` reads it from `presences`, one of this machine's by
 /// `reachable` in this boot.
 fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
+    // A boot that couldn't be read is said as none, which `reached_here`
+    // takes as every session here reached, not as every one gone.
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
-        .map(|b| b.trim().to_owned())
-        .unwrap_or_default();
+        .ok()
+        .map(|b| b.trim().to_owned());
     let rosters = mesh.rostered(now);
     let here = terminal_kit::environment::machine();
     move |address: &str| {
         put::reaches(address, presences, &here, now, |p| {
-            reachable(p, &boot, &rosters, |pid| {
+            reached_here(p, boot.as_deref(), &rosters, |pid| {
                 Path::new(&format!("/proc/{pid}")).exists()
             })
         })
     }
+}
+
+/// Whether a session of this machine's is reached, as `reachable` says in
+/// `boot`; with no boot read, nothing says which run in this one, so each
+/// is taken as reached rather than every owner's lines passed on.
+fn reached_here(
+    presence: &Presence,
+    boot: Option<&str>,
+    rosters: &Rosters,
+    process_exists: impl Fn(u32) -> bool,
+) -> bool {
+    boot.is_none_or(|boot| reachable(presence, boot, rosters, process_exists))
 }
 
 /// The cell orchestrating the session going by `address`, by its newest
@@ -882,6 +896,15 @@ mod tests {
             let presence = presence(state, boot, hosted);
             assert_eq!(reachable(&presence, "now", rosters, up), there, "{why}");
         }
+        let gone = presence("busy", "then", false);
+        assert!(
+            !reached_here(&gone, Some("now"), &held, up),
+            "a session from another boot was reached with the boot read"
+        );
+        assert!(
+            reached_here(&gone, None, &held, up),
+            "with no boot read, a session here was judged gone"
+        );
     }
 
     #[test]
