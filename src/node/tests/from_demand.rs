@@ -3,6 +3,7 @@
 //! packed onto a room, and marks taken from a machine's maker.
 
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;
 use crate::declared::{Effect, Taint};
@@ -764,4 +765,109 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
         on_it.tolerates = vec![WORLD.to_owned()];
         assert!(placed(&on_it), "{name} still takes work naming world");
     }
+}
+
+/// A way in to wren, whose far end says its hello, that it holds nothing,
+/// and that it has handed over, each time it is dialled, and which tells
+/// `released` each time it lets wren go.
+struct HandsOver {
+    dialled: mpsc::UnboundedSender<()>,
+    released: mpsc::UnboundedSender<()>,
+}
+
+impl Dial for HandsOver {
+    fn describe(&self) -> String {
+        "a way in to wren, which hands over".to_owned()
+    }
+
+    fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
+        let _ = self.dialled.send(());
+        let (near, far) = tokio::io::duplex(4096);
+        tokio::spawn(async move {
+            let (far_reading, mut far_writing) = tokio::io::split(far);
+            let mut lines = BufReader::new(far_reading).lines();
+            // Our hello comes first; what follows it is left unread.
+            if !matches!(lines.next_line().await, Ok(Some(_))) {
+                return;
+            }
+            let wren = Realm {
+                name: "work".to_owned(),
+                machine: "wren".to_owned(),
+            };
+            let said = [
+                link::Frame::Hello(wren.hello()),
+                link::Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                link::Frame::HandedOver,
+            ];
+            for frame in said {
+                let mut line = serde_json::to_vec(&frame).expect("a frame is written");
+                line.push(b'\n');
+                if far_writing.write_all(&line).await.is_err() {
+                    return;
+                }
+            }
+            // Held open till this end leaves, so the link ends as handed
+            // over rather than as wren leaving.
+            while let Ok(Some(_)) = lines.next_line().await {}
+        });
+        std::future::ready(Ok(Connection {
+            releases: true,
+            ..piped(near)
+        }))
+    }
+
+    fn there(&self, words: &[String]) -> Vec<String> {
+        let mut there = vec!["into-wren".to_owned()];
+        there.extend_from_slice(words);
+        there
+    }
+
+    fn release(&self) -> impl Future<Output = Option<io::Result<()>>> + Send {
+        let _ = self.released.send(());
+        std::future::ready(Some(Ok(())))
+    }
+}
+
+// The r1 council (28 November), M5: nothing drove a room's link past its
+// handover, dialled again while kept rather than released.
+#[tokio::test]
+async fn a_room_kept_past_its_handover_is_dialled_again_and_released_once_not_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (dialled, mut dials) = mpsc::unbounded_channel();
+    let (released, mut lettings_go) = mpsc::unbounded_channel();
+    let kept = Arc::new(AtomicBool::new(true));
+    let keeps = Arc::clone(&kept);
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let keeping = tokio::spawn(keep_linked(
+        Arc::new(HandsOver { dialled, released }),
+        Memory::default(),
+        membership,
+        (None, starting_in(dir.path()), Refusals::default()),
+        true,
+        move || keeps.load(Ordering::SeqCst),
+    ));
+
+    dials.recv().await.expect("the room is dialled");
+    tokio::time::timeout(PATIENCE, dials.recv())
+        .await
+        .expect("a room kept past its handover is dialled again")
+        .expect("the link is kept");
+    assert!(
+        lettings_go.try_recv().is_err(),
+        "and isn't released while it is kept"
+    );
+
+    kept.store(false, Ordering::SeqCst);
+    let linked = tokio::time::timeout(PATIENCE, keeping)
+        .await
+        .expect("once not kept, its next handover lets it go")
+        .expect("the link's keeping runs");
+    assert_eq!(linked, Linked::HandedOver);
+    lettings_go.try_recv().expect("it was released");
 }
