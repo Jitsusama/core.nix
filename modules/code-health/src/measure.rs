@@ -200,8 +200,7 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
         .filter(|file| file.path.starts_with(DAEMONS_WAITING))
         .collect();
     if !waiting.is_empty() {
-        // Only the folder's own .nix files are entries, as
-        // tests/rules/waiting.nix reads it, refusing anything deeper.
+        // Only the folder's own .nix files are entries, as waiting.nix reads it.
         let points: Vec<String> = waiting
             .iter()
             .filter(|file| {
@@ -646,9 +645,8 @@ mod tests {
 
     #[test]
     fn each_point_a_daemon_waits_on_is_counted_by_its_daemon() {
-        // Each daemon in a file of its own, beside the folder's note,
-        // which holds no points however it reads, and a file in a folder
-        // under it, which isn't an entry.
+        // Each daemon in a file of its own, beside the folder's note, which
+        // holds no points however it reads, and a deeper file, no entry.
         let note = "Each \"one\" = [ \"a\" ]\n";
         let agents = "{ agents = [ \"shown\" ]; }\n";
         let calls = "{\n  calls = [\n    \"held\"\n    \"named\"\n  ];\n}\n";
@@ -672,8 +670,7 @@ mod tests {
 
     #[test]
     fn a_waiting_folder_holding_only_its_note_counts_no_points() {
-        // Every daemon agrees once each entry's file is gone, which is a
-        // figure of 0, not a repository holding none to the convention.
+        // Every daemon agrees, a figure of 0, not a repository holding none.
         let files = [file(&format!("{DAEMONS_WAITING}README.md"), "Daemons.\n")];
         let health = measure(&paths(&files), &files);
         assert_eq!(
