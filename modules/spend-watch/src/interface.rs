@@ -960,7 +960,7 @@ mod tests {
             source: "billed".into(),
             names: vec![
                 ("proxy".into(), 2.0, false, 497_774),
-                ("aquifer".into(), 1.0, false, 497_775),
+                ("orchard".into(), 1.0, false, 497_775),
             ],
         };
         made.tallies.insert("today/budget".into(), tally.clone());

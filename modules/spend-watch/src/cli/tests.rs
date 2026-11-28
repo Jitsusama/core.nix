@@ -239,7 +239,7 @@ fn tally_of(at: f64, today: i64) -> Value {
     json!({"id": 1, "tally": {
         "at": at, "from": today, "to": today, "total": 3.0, "estimated": false,
         "source": "billed",
-        "names": [["aquifer", 1.0, false, 0], ["proxy", 2.0, false, 0]],
+        "names": [["orchard", 1.0, false, 0], ["proxy", 2.0, false, 0]],
     }})
 }
 
@@ -260,7 +260,7 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     let rows: Vec<&str> = report.rows.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(
         rows,
-        ["proxy", "aquifer"],
+        ["proxy", "orchard"],
         "the tally's names weren't its rows"
     );
     assert!(
