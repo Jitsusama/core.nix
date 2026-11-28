@@ -365,6 +365,7 @@ fn said(hour: &Hour) -> String {
 /// reworded is kept as reworded, and a none taken back, by naming a test
 /// in its place, opens the pain again unless a landing closed it.
 fn close_said_none(misses: &Path, at: i64, kept: &mut [Heard]) {
+    // Unread, nobody's word that a pain was none is read, so none closes.
     let Ok(text) = fs::read_to_string(misses) else {
         return;
     };
@@ -386,6 +387,16 @@ fn close_said_none(misses: &Path, at: i64, kept: &mut [Heard]) {
             None => {}
         }
     }
+}
+
+/// The pains kept at `heard_at` still in reach, each marked carried by
+/// the ledgers that carry it and closed or opened by its owner's word on
+/// the misses ledger, beside those ledgers' lines.
+fn kept_as_said(ears: &Ears, heard_at: &Path) -> (Vec<Heard>, Vec<heard::Line>) {
+    let mut kept = still_kept(heard_at, ears.at);
+    let ledgers = ledgers_carrying(ears, &mut kept);
+    close_said_none(&ears.misses, ears.at, &mut kept);
+    (kept, ledgers)
 }
 
 /// Writes what it heard whole, so what was sent stays marked sent however
@@ -456,9 +467,7 @@ pub fn hear_putting(
         .and_then(|text| serde_json::from_slice(&text).ok())
         .unwrap_or_default();
     let heard_at = ears.state.join("heard.jsonl");
-    let mut kept = still_kept(&heard_at, ears.at);
-    let ledgers = ledgers_carrying(ears, &mut kept);
-    close_said_none(&ears.misses, ears.at, &mut kept);
+    let (mut kept, ledgers) = kept_as_said(ears, &heard_at);
     let cells = route::cells(cells_printed);
     hear_logs(
         ears,

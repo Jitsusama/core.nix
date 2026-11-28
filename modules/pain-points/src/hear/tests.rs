@@ -762,11 +762,19 @@ fn a_pain_its_owner_says_was_none_closes_with_why() {
     fields.remove("none_at_ms");
     tested["test"] = json!("core modules/p tests/p.rs a_case");
     fs::write(&misses, tested.to_string() + "\n").expect("a test named");
+    // Three days on, a pain nobody took up and whose thread was never seen
+    // counts as lost rather than open, so it stands again as lost.
     let hour = hear(&later, CELLS, &mut |_, _| true).expect("a fourth run");
     let kept = place.heard();
     assert_eq!(
-        (hour.open, kept[0].none.as_deref(), kept[0].closed_at),
-        (1, None, None),
+        (
+            hour.open,
+            hour.lost,
+            hour.closed,
+            kept[0].none.as_deref(),
+            kept[0].closed_at
+        ),
+        (0, 1, 0, None, None),
         "a none its owner took back left the pain closed: {hour:?}"
     );
 }
