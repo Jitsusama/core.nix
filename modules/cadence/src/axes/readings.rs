@@ -110,7 +110,7 @@ pub fn read(s: &Sources) -> Vec<Axis> {
                     "{} surfaces that failed the design's checks this week",
                     None,
                     "",
-                    "1JQPPC",
+                    crate::KEEPER,
                 )
                 .bar(Bar::AtMost(0.0))
                 .detail(Some(

@@ -38,7 +38,7 @@ const WRITER: &str = "WCJQSG";
 const SWITCHES: &str = "16V6F4";
 
 /// Who answers for the measure when cadence can't read it.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// How long the hour looks back over what the writer said. A line said
 /// can't be taken back, so it counts for a day rather than leaving the
