@@ -207,6 +207,24 @@ struct Sentence<'a> {
     listed: Vec<bool>,
     exclaimed: Vec<bool>,
     asked: Vec<bool>,
+    /// For each word, whether its clause warns of what might come.
+    warned: Vec<bool>,
+}
+
+/// The word that opens a warning of what might come: "make sure it is
+/// accurate, if you fuck up my wife i will fuck you up" was said before
+/// the work, of nothing that had happened, and its owner found no hurt in
+/// it on 26 November.
+const WARNS: &str = "if";
+
+/// The words that say a warned thing has happened already, so "if you
+/// fuck this up again" still hurts.
+const ALREADY: [&str; 4] = ["again", "still", "another", "keep*"];
+
+/// Whether a clause's words warn of what might come rather than swear at
+/// what came.
+fn warns(words: &[&str]) -> bool {
+    words.first() == Some(&WARNS) && !ALREADY.iter().any(|already| said(words, already))
 }
 
 /// Whether the swear at `at` in a sentence closes a list rather than
@@ -343,6 +361,7 @@ fn sentence(piece: &str) -> Sentence<'_> {
         listed: Vec::new(),
         exclaimed: Vec::new(),
         asked: Vec::new(),
+        warned: Vec::new(),
     };
     let mut clause_of = Vec::new();
     let mut opening = false;
@@ -352,6 +371,7 @@ fn sentence(piece: &str) -> Sentence<'_> {
         said.closes.extend((0..count).map(|k| k + 1 == count));
         said.opens.extend((0..count).map(|k| k == 0 && opening));
         clause_of.extend(std::iter::repeat_n(n, count));
+        said.warned.extend(std::iter::repeat_n(warns(&each), count));
         said.words.extend(each);
         if clause.ends_with('\n') {
             opening = opens_next;
@@ -400,7 +420,8 @@ fn asking(said: &[Sentence]) -> bool {
 }
 
 /// Each swear a message says at what it's about, as whether it's said in
-/// a sentence that asks: a swear not before a word of praise, the next
+/// a sentence that asks: a swear not in a clause warning of what might
+/// come, not before a word of praise, the next
 /// sentence's first word for one ending its own, nor one closing a list
 /// in a message that asks for something unless it's exclaimed in its own
 /// clause, since "it broke and shit!" is said in anger and "add the costs
@@ -415,6 +436,7 @@ fn swearing(said: &[Sentence]) -> Vec<bool> {
                 .get(at + 1)
                 .or_else(|| said[n + 1..].iter().find_map(|later| later.words.first()));
             if (SWEARS.iter().any(|s| w.starts_with(s)) || *w == "ass")
+                && !sentence.warned[at]
                 && !next.is_some_and(|next| PRAISE.contains(next))
                 && (sentence.exclaimed[at] || !asks || !filler(sentence, at))
             {
@@ -425,7 +447,8 @@ fn swearing(said: &[Sentence]) -> Vec<bool> {
     asked
 }
 
-/// Whether a message swears at what it's about: a swear, in a message
+/// Whether a message swears at what it's about: a swear outside a clause
+/// warning of what might come, in a message
 /// that doesn't put the agent at ease by a sentence not asked, nor asks
 /// with a swear, nor gives up on the agent. Each is read from the one
 /// split of its sentences, so an asked swear is judged with the praise
@@ -945,6 +968,33 @@ mod tests {
                 "a message of {} bytes took {:?} to read",
                 long.len(),
                 started.elapsed()
+            );
+        }
+    }
+
+    #[test]
+    fn a_swear_warning_of_what_might_come_hurts_nothing() {
+        let none: Vec<&str> = Vec::new();
+        for warned in [
+            "make sure it is insanely accurate, if you fuck up my wife i will fuck you up.",
+            "if this shit breaks, tell me first",
+        ] {
+            assert_eq!(
+                kinds(warned, AT, &[]),
+                none,
+                "a warning before the work was heard as hurt: {warned}"
+            );
+        }
+        for hurt in [
+            "if you fuck this up again i will scream",
+            "if it keeps fucking up, stop",
+            "if it breaks, fuck it",
+            "fuck, if it breaks tell me",
+            "if it breaks tell me. it wiped my branch and shit?!",
+        ] {
+            assert!(
+                kinds(hurt, AT, &[]).contains(&"swore"),
+                "a swear at what came, or outside the warning, was spared: {hurt}"
             );
         }
     }

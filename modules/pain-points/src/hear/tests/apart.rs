@@ -4,6 +4,9 @@
 
 use super::*;
 
+mod blink;
+mod unread;
+
 /// A place whose routes keep ABC123 apart, with `said` in its session.
 fn apart_place(name: &str, said: &[String]) -> Place {
     let place = Place::new(name);
@@ -114,34 +117,38 @@ fn a_pain_in_a_cell_kept_apart_is_tried_three_times_hours_apart_then_given_up_ne
         "no, that's broken again",
     )];
     let place = apart_place("tries-apart", &said);
-    // A node stalled through a switch fails every run for half an hour,
-    // which spends one try, not all three (#6842's round, F110); then a
-    // try each `APART_TRY_GAP_MS`, the last inside its `APART_MS`.
+    // A node failing every run, as one stalled through a switch, spends
+    // one try, not all three (#6842's round, F110). What's left of the
+    // pain's `APART_MS` from each try is cut into one share more than the
+    // tries left, so on a five-minute timer they land at the run, 1h50m
+    // on and 3h40m on, and it's given up once the third is spent (F133,
+    // F136, F143, F150).
     let five_minutes = 5 * 60_000;
-    let runs = (0..6).map(|n| (AT + n * five_minutes, 1, false)).chain([
-        (AT + APART_TRY_GAP_MS, 2, false),
-        (AT + APART_TRY_GAP_MS + five_minutes, 2, false),
-        (AT + 2 * APART_TRY_GAP_MS, 3, true),
-        (AT + 2 * APART_TRY_GAP_MS + five_minutes, 3, true),
-    ]);
-    let mut asked = 0;
-    for (at, asked_by_now, gave_up) in runs {
+    let mut tried_at = Vec::new();
+    let mut first_given_up = None;
+    let mut at = AT;
+    while at <= AT + APART_MS {
         let (hour, sent) = run_at(&place, CELLS, false, at);
         assert!(
             !sent.iter().any(|(to, _)| to == "ORCH01"),
             "the keeper was sent a pain kept apart at {at}: {sent:?}"
         );
-        asked += sent.len();
-        assert_eq!(
-            asked, asked_by_now,
-            "its owner was asked {asked} times by {at}, not {asked_by_now}"
-        );
-        assert_eq!(
-            given_up(&hour),
-            gave_up,
-            "the run at {at} said it gave up, or didn't, wrongly: {hour:?}"
-        );
+        tried_at.extend(sent.iter().map(|_| (at - AT) / 60_000));
+        if given_up(&hour) {
+            first_given_up.get_or_insert((at - AT) / 60_000);
+        }
+        at += five_minutes;
     }
+    assert_eq!(
+        tried_at,
+        [0, 110, 220],
+        "its owner wasn't asked at the run, 110 and 220 minutes on"
+    );
+    assert_eq!(
+        first_given_up,
+        Some(220),
+        "it wasn't first said given up as its third try was spent"
+    );
 }
 
 /// How many times a run every five minutes from `from` to `until` asked
@@ -196,10 +203,16 @@ fn a_stall_in_a_cell_kept_apart_gets_its_three_tries_while_fresh() {
         "a stall kept apart was asked {asked} times while fresh, not 3"
     );
     assert!(gave_up, "its tries spent, it was never said given up");
+    let (hour, _) = run_at(&place, CELLS, false, AT + FRESH_MS);
+    assert!(
+        hour.troubles.iter().any(|t| t.contains("node never took"))
+            && !hour.troubles.iter().any(|t| t.contains("no live cell")),
+        "a stall whose tries were spent wasn't said as the node refusing alone: {hour:?}"
+    );
 }
 
 #[test]
-fn a_pain_sent_to_a_cell_kept_apart_is_kept_no_longer_than_any_other() {
+fn a_pain_sent_to_a_cell_kept_apart_with_no_line_leaves_at_a_fortnight_though_open() {
     let said = [user(
         "e1",
         "2026-11-16T19:30:00.000Z",
@@ -240,6 +253,13 @@ fn a_pain_in_a_cell_kept_apart_that_ended_goes_to_no_one_and_is_given_up_once_ol
         "a pain said in a cell kept apart went elsewhere once its session ended: {sent:?}"
     );
     assert!(!given_up(&hour), "a fresh pain was given up: {hour:?}");
+    // Past a stall's time, inside its own: not given up yet, as its cell
+    // may come back within `APART_MS` (#6842's round, F71).
+    let (hour, _) = run_at(&place, ended, true, AT + 3 * HOUR_MS);
+    assert!(
+        !given_up(&hour),
+        "an ended cell's pain was given up three hours on, inside its time: {hour:?}"
+    );
     let later = Ears {
         at: AT + APART_MS,
         ..place.ears()
@@ -253,6 +273,13 @@ fn a_pain_in_a_cell_kept_apart_that_ended_goes_to_no_one_and_is_given_up_once_ol
     assert!(
         sent.is_empty() && given_up(&hour),
         "an ended cell's pain past its time went somewhere, or wasn't given up: {sent:?} {hour:?}"
+    );
+    // Said as no cell to take it, which wants nothing done, never as the
+    // node refusing sends, which does (#6842's round, F156).
+    assert!(
+        hour.troubles.iter().any(|t| t.contains("no live cell"))
+            && !hour.troubles.iter().any(|t| t.contains("node never took")),
+        "an ended cell's pain given up wasn't said as no cell to take it alone: {hour:?}"
     );
     // Said for an hour, not failing the unit all day over a pain nobody
     // can take (#6842's round, F75).
@@ -283,7 +310,24 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
             "the pain wasn't marked kept apart, so this case proves nothing"
         );
         routed(&place, now);
-        run(&place, CELLS, true);
+        let (hour, _) = run(&place, CELLS, true);
+        // The run that lets them out says so, as what it ledgers can't be
+        // taken back (#6842's round, F155).
+        assert!(
+            hour.troubles
+                .iter()
+                .any(|t| t.contains("1 pains of ABC123 are kept apart no more")),
+            "the run that let a cell's pains out of apart didn't say so, once the routes {why}: \
+             {hour:?}"
+        );
+        let (hour, _) = run(&place, CELLS, true);
+        assert!(
+            !hour
+                .troubles
+                .iter()
+                .any(|t| t.contains("kept apart no more")),
+            "a run after said again what the one before let out: {hour:?}"
+        );
         assert!(
             fs::read_to_string(place.root.join("misses.jsonl"))
                 .unwrap_or_default()
@@ -301,79 +345,6 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
     }
 }
 
-/// Routes that can't be read, or aren't there, keep nothing apart only
-/// for the run's sends, which they stop; they never take a mark away, as
-/// a pain carried on into another cell couldn't be marked again
-/// (#6842's round, F130, F135, F139).
-#[test]
-fn routes_that_cant_be_read_take_no_apart_mark_away() {
-    for (broken, why) in [
-        (Some("{\"apart\":["), "couldn't be read"),
-        (None, "were gone"),
-    ] {
-        let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
-        let place = apart_place("routes-unread", &said);
-        run(&place, CELLS, false);
-        assert!(
-            place.heard().iter().all(|h| h.apart_at.is_some()),
-            "the pain wasn't marked kept apart, so this case proves nothing"
-        );
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
-        run_at(&place, CELLS, true, AT + 600_000);
-        assert!(
-            place
-                .heard()
-                .iter()
-                .all(|h| h.apart_at.is_some() && h.apart_in.is_some()),
-            "an apart mark was taken away by a run whose routes {why}: {:?}",
-            place.heard()
-        );
-    }
-}
-
-/// Nor do they let a ledger quoting a pain sent to its cell kept apart
-/// carry it, which would take its open miss off the card for good
-/// (#6842's round, F149).
-#[test]
-fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
-    for (broken, why) in [
-        (Some("{\"apart\":["), "couldn't be read"),
-        (None, "were gone"),
-    ] {
-        let said = [user(
-            "e1",
-            "2026-11-16T19:50:00.000Z",
-            "the budget sheet is broken",
-        )];
-        let place = apart_place("routes-unread-carried", &said);
-        run(&place, CELLS, true);
-        assert!(
-            place.heard().iter().all(|h| h.routed_at.is_some()),
-            "the pain wasn't sent to its cell, so this case proves nothing"
-        );
-        fs::write(
-            place.root.join("asks.jsonl"),
-            r#"{"at":"x","words":"the budget sheet is broken","owner":"Y"}"#,
-        )
-        .expect("a ledger");
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
-        run_at(&place, CELLS, true, AT + 600_000);
-        assert!(
-            place.heard().iter().all(|h| !h.carried && h.is_miss()),
-            "a ledger carried a pain sent apart in a run whose routes {why}: {:?}",
-            place.heard()
-        );
-    }
-}
-
 /// A misses ledger whose folder isn't there gives no answer, as one that
 /// can't be read gives none, so no open miss kept apart is let go at a
 /// fortnight for a line it may hold (#6842's round, F153).
@@ -382,13 +353,25 @@ fn a_misses_ledger_whose_folder_is_gone_lets_no_miss_kept_apart_go() {
     let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
     let place = apart_place("ledger-folder-gone", &said);
     run(&place, CELLS, true);
+    let first = place.heard();
+    assert!(
+        first.len() == 1 && first[0].routed_at.is_some() && first[0].apart_in.is_some(),
+        "the pain wasn't sent and marked kept apart, so this case proves nothing: {first:?}"
+    );
     let ears = Ears {
         at: AT + heard::KEPT_MS + DAY_MS,
         misses: place.root.join("gone/misses.jsonl"),
         ..place.ears()
     };
-    // What the run says of a ledger it can't write isn't what's asked.
-    let _ = hear(&ears, CELLS, &mut |_, _| true);
+    // The run goes to its end, keeping what it heard, and says the ledger
+    // it couldn't write as a trouble.
+    let hour = hear(&ears, CELLS, &mut |_, _| true).expect("a run");
+    assert!(
+        hour.troubles
+            .iter()
+            .any(|t| t.contains("gone/misses.jsonl")),
+        "the run never said its misses ledger's folder was gone: {hour:?}"
+    );
     assert!(
         place.heard().iter().any(|h| h.is_miss() && !h.closed()),
         "an open miss kept apart was let go with its ledger's folder gone: {:?}",
@@ -441,12 +424,40 @@ fn an_open_miss_with_a_line_or_let_out_of_apart_is_kept_past_a_fortnight() {
 /// keeper it is kept from (#6842's round, F100).
 #[test]
 fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
+    let place = carried_while_none_apart("apart-again");
+    routed(&place, r#""apart":["abc123"]"#);
+    let (_, sent) = run_at(&place, CELLS, true, AT + APART_TRY_GAP_MS);
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
+        "a pain kept apart anew stayed carried and went to no one: {sent:?}"
+    );
+}
+
+/// But one past the time its cell could be sent it stays carried, never
+/// back on the card as open with nobody to send it to or close it
+/// (#6842's round, F119).
+#[test]
+fn a_pain_carried_between_two_spells_apart_past_its_time_stays_carried() {
+    let place = carried_while_none_apart("apart-again-late");
+    routed(&place, r#""apart":["abc123"]"#);
+    let (hour, sent) = run_at(&place, CELLS, true, AT + APART_MS);
+    assert!(
+        sent.is_empty() && hour.open == 0 && place.heard().iter().all(|h| h.carried),
+        "a pain past its time was put back on the card when its cell was kept apart anew: \
+         {sent:?} {hour:?}"
+    );
+}
+
+/// A place whose pain in ABC123's session, unsent, a ledger came to carry
+/// while the routes kept no cell apart.
+fn carried_while_none_apart(name: &str) -> Place {
     let said = [user(
         "e1",
         "2026-11-16T19:30:00.000Z",
         "the budget sheet is broken again",
     )];
-    let place = apart_place("apart-again", &said);
+    let place = apart_place(name, &said);
     run(&place, CELLS, false);
     routed(&place, r#""apart":[]"#);
     fs::write(
@@ -460,16 +471,11 @@ fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
             .heard()
             .iter()
             .all(|h| h.carried && h.apart_at.is_none()),
-        "the pain wasn't carried, its mark gone, while no cell was kept apart, so this case proves nothing: {:?}",
+        "the pain wasn't carried, its mark gone, while no cell was kept apart, so this case \
+         proves nothing: {:?}",
         place.heard()
     );
-    routed(&place, r#""apart":["abc123"]"#);
-    let (_, sent) = run_at(&place, CELLS, true, AT + APART_TRY_GAP_MS);
-    assert!(
-        sent.iter()
-            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
-        "a pain kept apart anew stayed carried and went to no one: {sent:?}"
-    );
+    place
 }
 
 #[test]
@@ -540,119 +546,6 @@ fn a_pain_in_a_cell_kept_apart_past_its_time_is_given_up_unsent() {
         given_up(&hour),
         "a pain no one will be sent wasn't said as given up: {hour:?}"
     );
-}
-
-/// Listings that don't name the session a pain was said in: a node that
-/// blinked and named no cells, and one that named others but not it yet.
-const UNPLACED: [(&str, &str); 2] = [
-    ("", "named no cells"),
-    (
-        r#"{"Ok":{"Sessions":[{"id":"s-void","address":"VOID01","state":"idle"}]}}"#,
-        "named other cells but not its session",
-    ),
-];
-
-#[test]
-fn a_session_never_named_past_a_blink_is_carried_as_before_cells_were_kept_apart() {
-    let (none, _) = UNPLACED[0];
-    let (others, _) = UNPLACED[1];
-    // Half an hour before the run, past the wait for a blink.
-    let said = [user(
-        "e1",
-        "2026-11-16T19:30:00.000Z",
-        "the budget sheet is broken again",
-    )];
-    let place = apart_place("never-named", &said);
-    fs::write(
-        place.root.join("asks.jsonl"),
-        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-    )
-    .expect("a ledger");
-    // A blink that began after the pain was said tells nothing of its
-    // session, however old the pain (#6842's round, F50).
-    run(&place, none, true);
-    assert!(
-        place.heard().iter().all(|h| !h.carried),
-        "a run whose node named no cells judged a pain half an hour old carried: {:?}",
-        place.heard()
-    );
-    run(&place, others, true);
-    assert!(
-        place.heard().iter().any(|h| h.carried),
-        "a pain half an hour old, said where the node named other cells but not its \
-         session, wasn't carried by the ledger line quoting it: {:?}",
-        place.heard()
-    );
-    // Named at last as a cell kept apart, its pain is its own cell's
-    // again, not lost as carried (#6842's round, F74, F79).
-    let (_, sent) = run(&place, CELLS, true);
-    assert!(
-        sent.iter()
-            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
-        "a pain carried before its cell was found kept apart wasn't sent to it: {sent:?}"
-    );
-}
-
-#[test]
-fn a_run_not_naming_its_session_writes_no_pain_sent_to_a_cell_kept_apart() {
-    for (n, (cells, how)) in UNPLACED.iter().enumerate() {
-        // Ten minutes before the run, inside the wait for a blink.
-        let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
-        let place = apart_place(&format!("blink-after-apart-{n}"), &said);
-        let (_, sent) = run(&place, CELLS, true);
-        assert!(
-            sent.iter().any(|(to, _)| to == "ABC123"),
-            "the pain wasn't sent to its cell, so this case proves nothing: {sent:?}"
-        );
-        run(&place, cells, true);
-        assert_eq!(
-            fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
-            "",
-            "a run whose node {how} wrote a pain sent to a cell kept apart into the misses \
-             ledger"
-        );
-    }
-}
-
-#[test]
-fn a_run_not_naming_its_session_leaves_a_pain_kept_apart_its_own_cells() {
-    for (n, (cells, how)) in UNPLACED.iter().enumerate() {
-        // Ten minutes before the run, inside the wait for a blink.
-        let said = [user(
-            "e1",
-            "2026-11-16T19:50:00.000Z",
-            "the budget sheet is broken again",
-        )];
-        let place = apart_place(&format!("blink-before-apart-{n}"), &said);
-        fs::write(
-            place.root.join("asks.jsonl"),
-            r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-        )
-        .expect("a ledger");
-        // Twice, so the second judges a pain already kept, not one new.
-        run(&place, cells, true);
-        run(&place, cells, true);
-        assert!(
-            place.heard().iter().all(|h| !h.carried),
-            "a run whose node {how} marked a pain kept apart carried by another's ledger line"
-        );
-        let (_, sent) = run(&place, CELLS, true);
-        assert!(
-            place.heard().iter().all(|h| !h.carried),
-            "a pain kept apart heard while its node {how} was carried once it named it"
-        );
-        assert!(
-            sent.iter()
-                .any(|(to, text)| to == "ABC123" && text.contains("budget")),
-            "a pain kept apart heard while its node {how} wasn't sent to its own cell \
-             after: {sent:?}"
-        );
-        assert_eq!(
-            fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
-            "",
-            "a pain kept apart heard while its node {how} was written into the misses ledger"
-        );
-    }
 }
 
 /// A provider's stall goes by its subject, but one in a cell kept apart
