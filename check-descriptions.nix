@@ -993,10 +993,10 @@
     skill's page checks and its homes check passing at a phone's width and a desk's in both looks, a
     repository's weight and due upkeep said in its row and drawer, its ages told again each minute
     in place with the focused tree kept, today's growth yesterday's once the day turns, no row
-    moving as the cursor steps, a reload not shifting as the feeds arrive, the headline and lede
-    it opens with holding two lines, those of its live ones and of those it writes for counts up
-    to 999 repositories and for one thing worth a look of each kind but a gone folder, at 390,
-    1440 and 1920 wide, a second's burst of records drawing the list a few times, a first visit
+    moving as the cursor steps, a reload not shifting as the feeds arrive, the lede it opens with,
+    its counts first, holding three lines at 390 wide and two at 1440 and 1920, as do its live one
+    and those it writes for counts up to 999 repositories and for one thing worth a look of each
+    kind but a gone folder, a second's burst of records drawing the list a few times, a first visit
     within its budget of files, bytes and elements, both visits reaching only the sites' server
     and the second answered unchanged, the map at the page's foot drawing a thread for each cell
     joining two repositories, walked by its keys, opening one as the list does, and handing the
@@ -1702,6 +1702,12 @@
   formatting = ''
     everything is formatted and passes the linters
   '';
+  gate-probe-finds-the-sites-mark = ''
+    the web-design skill's first probe passes a page whose mark is drawn in its head or in the one
+    element just before it, and asks for the mark on a page whose mark sits only further up, only in
+    a skip link or an in-page link just before its head, whose head draws only the theme switch's
+    icons, or which has no head
+  '';
   gcloud-broker-asks-as-the-named-account = ''
     gcloud-broker is installed only where a machine names a service account, and asks only as it
   '';
@@ -2263,6 +2269,11 @@
   linux-builder-lets-in-only-the-keys-it-is-given = ''
     a Mac's Linux VM given other machines' keys lets exactly those in as its builder beside the
     Mac's own, and a VM given none is the very guest nixpkgs caches
+  '';
+  live-page-says-its-budget = ''
+    a live page's budget passes a first visit within it, names each measure a visit is past it
+    by, refuses one asking for a file twice naming the file, and says in the run's summary what
+    each visit cost, in bytes beside its kilobytes, under the test it came from
   '';
   load-proof-reads-its-signals = ''
     load-proof counts a refresh with the probe's frame ready and none shown as a frame niri missed,
@@ -4785,8 +4796,8 @@
     kept and live once it's back, stale once the server goes with them kept, a murmur's words
     drawn as words and never as markup, j, k, g, G and ? answering, a tap on a key its head shows
     doing what typing it does, the web-design skill's page checks passing at a phone's width and a
-    desk's in both looks, every headline it writes taking the lines the one it opens on takes and
-    every lede fitting whole in the four lines its box opens on, at 390 and 1440 wide, a first
+    desk's in both looks, every lede it writes, its counts first, fitting whole in the lines its
+    box opens on, six at 340 wide, five at 390 and four at 520, 660 and 1440, a first
     visit within its budget of files, bytes and elements, both visits reaching only the sites'
     server and the second answered unchanged, a tab whose renderer dies before its first reading
     opened once more and said, and nothing logged
