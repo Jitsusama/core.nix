@@ -2351,8 +2351,10 @@ in
             at != null && at > 0 && lib.trim (builtins.elemAt mainLines (at - 1)) == said;
           # Each Linux node is kept by a switch, which restarts its follower
           # instead. The follower asks for the node's restart without
-          # waiting on it, only where how the node last started, which each
-          # of its starts writes down, isn't what the switch installed.
+          # waiting on it, only where the node is running and how it last
+          # started, which each of its starts writes down and a failed write
+          # doesn't stop, isn't what restarts the follower. It isn't ordered
+          # after the node, so a switch never waits on a drain through it.
           followed =
             services: name:
             let
@@ -2365,8 +2367,12 @@ in
             services.${name}.Unit.X-SwitchMethod or null == "keep-old"
             && services.${name}.Unit.X-Restart-Triggers or [ ] == [ ]
             && follower.Unit.X-Restart-Triggers or [ ] != [ ]
+            && !(lib.elem "${name}.service" (follower.Unit.After or [ ]))
             && lib.hasInfix "--no-block try-restart ${name}.service" asks
+            && lib.hasInfix "is-active --quiet ${name}.service" asks
             && lib.hasInfix "${name}.started-as" asks
+            && lib.hasInfix (lib.concatStringsSep "-" follower.Unit.X-Restart-Triggers) asks
+            && lib.hasPrefix "-" writes
             && lib.hasInfix "${name}-writes-how-it-starts" writes;
           # What restarts the home realm's follower, on this machine and on
           # one lending LEND.

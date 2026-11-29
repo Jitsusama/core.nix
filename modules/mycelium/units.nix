@@ -75,8 +75,11 @@
       writesDown = pkgs.writeShellScript "${name}-writes-how-it-starts" ''
         printf '%s' ${startedAs} > "${said}"
       '';
+      # Only a node running now is asked: one starting or draining starts
+      # with what the last switch installed, so it needs no second restart.
       follows = pkgs.writeShellScript "follows-${name}" ''
-        if [ "$(cat "${said}" 2> /dev/null)" != ${startedAs} ]; then
+        if ${config.systemd.user.systemctlPath} --user is-active --quiet ${name}.service \
+          && [ "$(cat "${said}" 2> /dev/null)" != ${startedAs} ]; then
           echo "${name} started other than this switch installed it, so it restarts"
           exec ${config.systemd.user.systemctlPath} --user --no-block try-restart ${name}.service
         fi
@@ -95,8 +98,9 @@
         };
         Service = service // {
           # A start that can't write down how it began still starts: the
-          # follower then restarts it at the next switch, which costs a
-          # drain, where a node that didn't start would carry nothing.
+          # follower then restarts it at the next switch that changes how
+          # it runs, or the next login, which costs a drain, where a node
+          # that didn't start would carry nothing.
           ExecStartPre = "-${writesDown}";
         };
         Install.WantedBy = [ "default.target" ];
@@ -106,13 +110,14 @@
       # once, so the node drains while the switch goes on and starts again
       # with what the switch installed: a lowered cap, a revoked key or a
       # narrowed serve takes hold within the drain, and the store files the
-      # old one named are held only that long. At login both start, and
-      # this, ordered after the node, finds it started as installed and
-      # asks nothing.
+      # old one named are held only that long. It isn't ordered after the
+      # node: a start ordered after a node mid-restart waits for the drain,
+      # and a second switch during one would wait on it past sd-switch's
+      # 120 s. At login both start, and this finds the node not yet running
+      # or started as installed, and asks nothing.
       "follows-${name}" = {
         Unit = {
           Description = "Restarts ${name} when a switch changes how it runs";
-          After = [ "${name}.service" ];
           X-Restart-Triggers = [
             serves
             runsAs
