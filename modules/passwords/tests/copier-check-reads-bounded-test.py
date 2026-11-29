@@ -24,6 +24,7 @@ import sys
 import threading
 import time
 from typing import TYPE_CHECKING
+from unittest import mock
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -251,6 +252,23 @@ def a_copier_leaving_its_own_group_is_killed_by_its_pid_within_patience() -> Non
     assert code is None, f"a copier that never ends was said to end with {code}"
     assert took < PATIENCE + SLACK, f"a copier outside its own group held it {took:.1f} s"
     assert not ran_on, "a copier outside its own group was left running"
+
+
+def a_waited_copiers_group_is_never_killed() -> None:
+    """Check killed kills no group of a copier Popen waited for, as its pid may be reused.
+
+    No pid can be made to be reused on cue, so every group signal is watched for instead.
+    """
+    signalled: list[int] = []
+
+    def watched(group: int, _: int) -> None:
+        signalled.append(group)
+
+    with copier("exit 3") as ending:
+        ending.wait()
+        with mock.patch.object(os, "killpg", watched):
+            CHECK.killed(ending)
+    assert signalled == [], f"a copier waited for had its group {signalled} signalled"
 
 
 def each_refusal_names_what_was_wrong() -> None:
@@ -569,6 +587,7 @@ CASES = [
     a_copier_never_ending_is_ended_with_its_children_after_patience,
     a_child_left_outside_the_copiers_group_is_waited_on_no_longer_than_patience,
     a_copier_leaving_its_own_group_is_killed_by_its_pid_within_patience,
+    a_waited_copiers_group_is_never_killed,
     each_refusal_names_what_was_wrong,
     a_reader_never_reading_is_fed_no_longer_than_patience,
     a_reader_that_closed_is_fed_without_fault,

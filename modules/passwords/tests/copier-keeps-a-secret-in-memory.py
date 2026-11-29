@@ -462,7 +462,9 @@ def refused_instead(copier: subprocess.Popen[bytes]) -> str | None:
     """Say how a copier that should hold its copy ended instead, and why, if it ended.
 
     What it said is read as ended_within reads it, for as long as PATIENCE, since a child it
-    left behind could hold its standard error open past its end.
+    left behind could hold its standard error open past its end. Such a child is left to run:
+    poll has waited for the copier, so its pid, and with it its group's, may be another
+    process's by then.
     """
     code = copier.poll()
     if code is None:
@@ -471,7 +473,6 @@ def refused_instead(copier: subprocess.Popen[bytes]) -> str | None:
     try:
         _, said = copier.communicate(timeout=PATIENCE)
     except subprocess.TimeoutExpired as held_open:
-        killed(copier)
         heard = (held_open.stderr or b"").decode(errors="replace").strip()
         return (
             f"it ended with {code}, its standard error still open after {PATIENCE:g} s, "
@@ -543,9 +544,14 @@ def killed(copier: subprocess.Popen[bytes]) -> None:
     unwaited, so both are taken as gone. A copier that moved itself out of its own group
     escapes the group's kill, so it's killed by its pid too, through Popen, which signals
     nothing once it has waited for the copier, whose pid may by then be another process's.
+
+    Its group is killed only while Popen hasn't waited for it, for the same reason: until
+    then its pid, ended or not, is still its own, and so is the group that pid names. Once
+    waited for, what's left in its group is left to run rather than risk another's.
     """
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(copier.pid, signal.SIGKILL)
+    if copier.returncode is None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(copier.pid, signal.SIGKILL)
     copier.kill()
 
 
