@@ -116,10 +116,10 @@ fn flags(given: &str) -> bool {
 /// marks are, [`MOST_MARKS`] at most in a row; a joiner only where it
 /// changes how its neighbours are drawn, as [`joining::kept`] says; and
 /// its scripts no more mixed than Highly Restrictive allows, one script,
-/// or ASCII beside Han, kana or Hangul, so a Latin name with a Cyrillic
-/// or Greek letter drawn like its own, or a name mixing two such scripts,
-/// isn't kept; nor is one wholly of letters drawn as ASCII, as
-/// [`drawn_as_ascii`] says.
+/// or Latin beside Han, kana or Hangul, accented Latin as much as ASCII,
+/// so a Latin name with a Cyrillic or Greek letter drawn like its own, or
+/// a name mixing two such scripts, isn't kept; nor is one wholly of
+/// letters drawn as ASCII, as [`drawn_as_ascii`] says.
 ///
 /// A hyphen bullet, as U+2043 is, a heavy minus or a box line, drawn as a
 /// hyphen by many fonts, would join `reef` to `pause` unseen, and two
