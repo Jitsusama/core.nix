@@ -107,9 +107,10 @@ QtObject {
 
     // A frame dropped while an opening waits asks for one more only when
     // it was the opening's own or after it, none was begun after it, and
-    // again only for a frame begun since its last ask (Presented.asksAgain).
+    // again only for a frame begun since its last ask, within a second of
+    // the opening being asked up (Presented.asksAgain).
     function openingDroppedAsks(failures) {
-        const waits = { from: 39, frame: 41, asked: -1, shown: false };
+        const waits = { from: 39, frame: 41, asked: -1, shown: false, waited: 20 };
         check(failures, "dropped as a later frame replaced it, nothing is asked",
             Presented.asksAgain(41, 42, waits), false);
         check(failures, "its own dropped with none begun after it, one more is asked",
@@ -129,6 +130,10 @@ QtObject {
             Presented.asksAgain(39, 39, Object.assign({}, waits, { frame: 39 })), false);
         check(failures, "with its own frame not yet known, the drop waits to be weighed",
             Presented.asksAgain(40, 40, Object.assign({}, waits, { frame: -1 })), false);
+        check(failures, "its own dropped just inside a second of the ask, one more is asked",
+            Presented.asksAgain(41, 41, Object.assign({}, waits, { waited: 999 })), true);
+        check(failures, "a second after the ask, a screen showing nothing asks no more",
+            Presented.asksAgain(44, 44, Object.assign({}, askedAt43, { waited: 1000 })), false);
     }
 
     // An opening's figure goes onto its own record, and one shut before it

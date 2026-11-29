@@ -13722,6 +13722,9 @@ Scope {
     property int presentedBegun: -1
     property int presentedDropped: -1
     property int presentedAskedAgain: -1
+    // When the opening was asked up, kept apart from presentedFrom, which
+    // its chord can move earlier, so asking stops a set time after the ask.
+    property real presentedAskedAt: -1
     // Niri's answers before the opening's frame is known, each
     // `{frame, at}`, which may hold that frame's (Presented.answersWith).
     property var presentedAnswers: []
@@ -13751,6 +13754,7 @@ Scope {
         presentedBegun = surface.FramePresentation.framesBegun;
         presentedDropped = -1;
         presentedAskedAgain = -1;
+        presentedAskedAt = from;
         presentedAnswers = [];
         surface.FramePresentation.ask();
     }
@@ -13827,7 +13831,8 @@ Scope {
     function presentedAsksAgain() {
         const begun = surface.FramePresentation.framesBegun;
         const opening = { from: presentedBegun, frame: presentedFrame,
-            asked: presentedAskedAgain, shown: presentedAt >= 0 };
+            asked: presentedAskedAgain, shown: presentedAt >= 0,
+            waited: KeyTimes.now() - presentedAskedAt };
         if (!Presented.asksAgain(presentedDropped, begun, opening))
             return;
         presentedAskedAgain = begun;
