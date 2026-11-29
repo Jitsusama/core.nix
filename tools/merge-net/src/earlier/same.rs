@@ -364,7 +364,10 @@ fn is_test(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     name == "tests.rs"
         || name.ends_with(".test.ts")
-        || (name.starts_with("test_") && name.ends_with(".py"))
+        || (name.starts_with("test_")
+            && Path::new(name)
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("py")))
 }
 
 /// The test paths among the lines of `said`, sorted.
