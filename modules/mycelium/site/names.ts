@@ -66,6 +66,14 @@ const cut = (text: string, room: number): string => {
  */
 const PI_WINDOW = "\u03c0 - ";
 
+/**
+ * A lane's window as start-world titles it, "π - <quest> <owner> <title>":
+ * pi's letter, the quest's id and its owner's mesh address, then the title
+ * whole, which may itself hold " - ", so it is never split as a window of
+ * the program, the name and the folder is.
+ */
+const START_WORLD = /^\u03c0 - QEST-\d{8}-[0-9A-Z]+ [0-9A-Z]+ (?<title>.*\S.*)$/u;
+
 /** What splits a repository's key into its parts, and a branch into its. */
 const REPO_PARTS = /[:/]/u;
 const BRANCH_PARTS = "/";
@@ -174,6 +182,10 @@ const placeWords = (cell: Nameable): string => {
   return `${folder || "a cell"} on ${cell.machine || "no machine"}`;
 };
 
+/** The title a window in start-world's form holds, or nothing for another window. */
+const startedTitle = (window: string | null | undefined): string | null =>
+  START_WORLD.exec(window ?? "")?.groups?.["title"]?.trim() ?? null;
+
 /** The words in a window's title between the program and the folder ("name" of "π - name - dir"). */
 const windowMiddle = (window: string | null | undefined): string => {
   const parts = (window ?? "").split(WINDOW_SPLIT);
@@ -201,14 +213,19 @@ const RUNGS: readonly (readonly [NamedFrom, (cell: Nameable) => string | null])[
 const CUT_RUNGS: ReadonlySet<NamedFrom> = new Set(["plan", "subject"]);
 
 /**
- * A session's short name: the one its window goes by ("Git upkeep" of
- * "π - Git upkeep - kestrel"), else its project's title cut short, else
- * the window's own where it was cut mid-word. A cell with none of those,
- * as a World lane whose only title is pi's window, goes by the best it
- * says of itself (RUNGS), and one saying nothing by where it runs, never
- * by its code nor as unnamed.
+ * A session's short name: the title a window in start-world's form holds,
+ * cut short as a project's title is; else the one its window goes by
+ * ("Git upkeep" of "π - Git upkeep - kestrel"), else its project's title
+ * cut short, else the window's own where it was cut mid-word. A cell with
+ * none of those, as a World lane whose only title is pi's window, goes by
+ * the best it says of itself (RUNGS), and one saying nothing by where it
+ * runs, never by its code nor as unnamed.
  */
 const nameOf = (cell: Nameable): Name => {
+  const started = startedTitle(cell.window);
+  if (started) {
+    return { short: cut(started, NAME_ROOM), from: "purpose" };
+  }
   const middle = windowMiddle(cell.window);
   if (middle && !CUT_SHORT.test(middle)) {
     return { short: middle, from: "window" };
