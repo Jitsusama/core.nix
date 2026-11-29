@@ -927,7 +927,6 @@ pub fn file(
     for key in closing {
         owe::settle(ledger, &key);
     }
-    forget_spent_claims(ledger, now);
     let lead = drag(measures).map(|m| m.key.clone());
     // A line filed as red that now leads keeps its own late line, as the
     // lead does, though its owner was asked of it already; one already
@@ -1047,12 +1046,17 @@ pub fn file(
 /// twice, since its claim leaves the count within the day all the same.
 /// Switched off, as [`ruled::asking`] reads it, it files and asks nothing,
 /// and the asks already open close by their age in [`file`] within the day.
+/// Spent asks are forgotten here first, asking or not, rather than in
+/// [`file`]: the hour keeps its asked owners' lines by their places in the
+/// ledger as it was read, so [`file`] may only change lines in place or
+/// add them after, never drop one.
 pub fn ask_claims(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
     date: &str,
     now: i64,
 ) -> Vec<(String, String)> {
+    forget_spent_claims(ledger, now);
     let Some(m) = measures
         .iter()
         .find(|m| m.key == ruled::KEY && m.past().is_some())
@@ -1107,7 +1111,7 @@ fn forget_spent_claims(ledger: &mut Vec<Entry>, now: i64) {
     let keyed = format!("hour:{}:", ruled::KEY);
     ledger.retain(|e| {
         e.open
-            || e.kind.as_deref() != Some("drag")
+            || e.kind.as_deref() != Some(DRAG)
             || !e.key.starts_with(&keyed)
             || e.last_to > now - DAY
     });
@@ -2883,6 +2887,42 @@ mod tests {
             kept(&ledger),
             [miss],
             "a closed ask a day old was kept for good, or another kind of entry was dropped"
+        );
+    }
+
+    /// The hour keeps its asked owners' lines by their places in the ledger
+    /// as it was read, so filing never drops a line, a spent ask's
+    /// included: only the claims' asking, after that keep, forgets one.
+    #[test]
+    fn filing_keeps_every_line_in_its_place_and_only_the_claims_asking_forgets() {
+        let mut claims = measure(ruled::KEY, Class::Cells, 1.0, Some(0.0));
+        claims.behind = vec!["[0000000a] Joel wants it. · T6E7X6".to_owned()];
+        let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
+        misses.behind = vec!["the map had no network · KNURBN".to_owned()];
+        let mut ledger = Vec::new();
+        file_all(&mut ledger, &[claims.clone(), misses.clone()], "2026-11-26", 1000);
+        claims.behind.clear();
+        claims.now = 0.0;
+        misses.behind.clear();
+        misses.now = 0.0;
+        let answered = [claims, misses];
+        file_all(&mut ledger, &answered, "2026-11-26", 2000);
+        let keys = |ledger: &[Entry]| -> Vec<String> {
+            ledger.iter().map(|e| e.key.clone()).collect()
+        };
+        let before = keys(&ledger);
+        let later = 1000 + DAY + 1;
+        file(&mut ledger, &answered, "2026-11-27", later);
+        assert_eq!(
+            keys(&ledger).get(..before.len()),
+            Some(before.as_slice()),
+            "filing dropped or moved a line, so the lines kept by place would be the wrong ones"
+        );
+        ask_claims(&mut ledger, &answered, "2026-11-27", later);
+        assert_eq!(
+            keys(&ledger),
+            ["hour:miss:the map had no network"],
+            "the claims' asking kept a spent ask, or dropped another kind of line"
         );
     }
 

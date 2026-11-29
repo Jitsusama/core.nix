@@ -236,10 +236,12 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never. The
-    // asks about claims of his rule are the one exception, sent after.
+    // asks about claims of his rule are the one exception, sent after, and
+    // before the hour is kept, so a keep that fails can't leave them filed
+    // as asked but never sent.
     let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now)?;
-    write_whole(&kept_at, &serde_json::to_string(&next)?)?;
-    send_claims(&mesh, claims)
+    send_claims(&mesh, claims)?;
+    write_whole(&kept_at, &serde_json::to_string(&next)?)
 }
 
 /// Files the asks about claims of his rule in `ledger` and keeps it whole
