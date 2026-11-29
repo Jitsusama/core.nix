@@ -2776,7 +2776,7 @@
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
     the launcher reads it, a wait with no id by its title; and each node on a Mac restarts when
     what it serves changes, since it reads that only as it starts, where a Linux node, which no
-    switch restarts, takes it at its gated restart
+    switch restarts, takes it at its next start, a restart someone asks for
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2835,11 +2835,12 @@
   '';
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
-    the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder; every Linux node, of either realm, is kept running by a switch, which would
+    the worker machines it made as a link in the account's state folder to that file in the Nix
+    store, rather than one in its config folder, so a switch changes the lend without a restart;
+    every Linux node, of either realm, is kept running by a switch, which would
     otherwise wait on a drain past sd-switch's 120 s and cut the calls in flight: its unit says
     keep-old as X-SwitchMethod and false as X-RestartIfChanged, has no restart triggers, isn't
-    part of or bound to another unit, and has no follower to restart it in a switch's place;
+    part of or bound to another unit, and requires no unit;
     no unit of either account, the balance reader's included,
     has After= on a node, which leaves the state folder's mover, ordered before them; the
     lending node

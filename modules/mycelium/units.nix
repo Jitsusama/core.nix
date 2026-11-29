@@ -11,7 +11,7 @@
   # The node NAME, as a unit. HELD is what else its service is given, such
   # as its memory floor.
   linuxNode =
-    name: description: words: key: realm: held:
+    name: description: words: key: held:
     let
       unit = {
         Description = description;
@@ -66,10 +66,11 @@
       # shorter than a drain that lets a model call end: the switch at
       # 05:53 on 2026-11-29 restarted it with 134 lends in flight, failed,
       # and cut 125 of them, and the one at 11:45 cut 142 and let 257 go.
-      # A new build, lend, key or serve takes hold at the node's next
-      # start: the gated restart, which waits for few calls in flight and
-      # a quiet disk, or a start after it ended. X-RestartIfChanged says
-      # the same to anything reading the older word.
+      # A new build, key or serve takes hold at the node's next start: a
+      # restart someone asks for (systemctl --user restart, which drains
+      # first), a reboot, or a start after it ended. A lend reaches it
+      # sooner, through the link home.nix keeps it in. X-RestartIfChanged
+      # says the same to anything reading the older word.
       ${name} = {
         Unit = unit // {
           X-SwitchMethod = "keep-old";
@@ -95,8 +96,8 @@
         SIGN_AS = "agent";
         # The node reads what it serves only as it starts, and launchd
         # reloads an agent only when its own file changes, so what it
-        # serves is written into it, as a Linux node's follower is
-        # restarted by it.
+        # serves is written into it, and a switch that changes it
+        # restarts the node, unlike a Linux node, which keeps running.
         MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
       };
       RunAtLoad = true;

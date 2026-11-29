@@ -146,24 +146,38 @@ let
   # onto which the lender joins the upstream, is the account's cache folder,
   # DARWIN_USER_CACHE_DIR: nothing yet shows that a fenced agent there can't
   # bind a socket at the upstream and be handed the key.
+  #
+  # The node is told a link in the account's state folder, which each
+  # activation points at that file, rather than the file itself: the node
+  # reads the lend again at every lend, so a switch that changes it takes
+  # hold at the next lend, with no restart, which would cut every call in
+  # flight, and a node kept through switches never reads a store file the
+  # collector has taken. With no lend the link goes, and the node refuses
+  # every lend at once, as a lend it can't read. Mycelium seals what it
+  # reads through the link as it did the file: each folder and link on
+  # the way is the account's and no one else's to write. A command run as
+  # the account could point the link elsewhere, as it could give the node
+  # words of its own, so that is no new reach.
+  lendFile = "${config.xdg.stateHome}/mycelium/lend.json";
+  lendWritten = pkgs.writeText "mycelium-lend.json" (
+    builtins.toJSON {
+      vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
+      # A price's unset cache fields are left out too, as serde reads
+      # each Option the file leaves out as none.
+      budgets = lib.mapAttrs (
+        _: budget:
+        lib.filterAttrs (_: value: value != null) (
+          budget
+          // lib.optionalAttrs (budget.prices != null) {
+            prices = lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) budget.prices;
+          }
+        )
+      ) cfg.lend.budgets;
+    }
+  );
   lendArgs = lib.optionals (isLinux && cfg.lend != null) [
     "--lend"
-    "${pkgs.writeText "mycelium-lend.json" (
-      builtins.toJSON {
-        vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
-        # A price's unset cache fields are left out too, as serde reads
-        # each Option the file leaves out as none.
-        budgets = lib.mapAttrs (
-          _: budget:
-          lib.filterAttrs (_: value: value != null) (
-            budget
-            // lib.optionalAttrs (budget.prices != null) {
-              prices = lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) budget.prices;
-            }
-          )
-        ) cfg.lend.budgets;
-      }
-    )}"
+    lendFile
     # A stop waits this long for the calls in flight, and ends sooner once
     # none is. The default minute cut 174 of 201 at a restart on
     # 2026-11-29, each charged and asked again, since an opus call runs
@@ -494,9 +508,10 @@ in
         lends. Its names are those of the file mycelium reads, a store file
         it reads at every request; mycelium's PROTOCOL.md says what each
         means. Lending a machine model calls through a budget hands it no
-        key: the node adds the key to each request it carries upstream. To
-        stop lending at once, set it to null and switch, which restarts the
-        node.
+        key: the node adds the key to each request it carries upstream. A
+        switch that changes it takes hold at the node's next lend, with no
+        restart. To stop lending at once, set it to null and switch: the
+        link the node reads goes, and it refuses every lend from then on.
       '';
     };
     healthSocket = lib.mkOption {
@@ -676,6 +691,11 @@ in
         PI_HOME_REALM = cfg.realm;
       };
     })
+    (lib.mkIf (lendArgs != [ ]) {
+      # The link the node reads its lend through, made by each activation
+      # (lendArgs says why it is a link).
+      xdg.stateFile."mycelium/lend.json".source = lendWritten;
+    })
     (lib.mkIf (cfg.declares != null) {
       # Only a Mac's pi lays a sandbox profile round each command it runs,
       # and only a Mac's node acts on the word, so it is refused where it
@@ -705,10 +725,10 @@ in
         mycelium-balance = {
           Unit = {
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
-            # Not ordered after the node: a switch restarting both would
-            # wait on the node's drain, which outlasts sd-switch's 120 s.
-            # Where no node answers yet, it ends and is started again
-            # below, every 30 s, until one does.
+            # Not ordered after the node, so starting it never waits on
+            # the node's start, nor a stop of the node on it. Where no
+            # node answers yet, it ends and is started again below, every
+            # 30 s, until one does.
           };
           Service = {
             ExecStart = lib.escapeShellArgs balance;
@@ -731,7 +751,7 @@ in
       # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
       # giving way 696 times while the hard one held. A further realm's
       # node keeps none, since that day's held 6 MB.
-      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith cfg.realm {
+      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith {
         MemoryMin = "2560M";
         MemoryLow = "3G";
       }
@@ -740,7 +760,7 @@ in
         let
           inherit (cfg.alsoJoins.${realm}) signsInWith;
         in
-        linuxNode "mycelium-${realm}" (describe realm) words signsInWith realm { }
+        linuxNode "mycelium-${realm}" (describe realm) words signsInWith { }
       ) furtherNodes;
     })
     (lib.mkIf (isDarwin && serving) {
