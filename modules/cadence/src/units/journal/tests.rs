@@ -157,16 +157,20 @@ fn a_read_that_fails_moves_nothing_so_the_next_reads_from_the_same_place() {
     );
 }
 
+/// A reader looking back less than three ticks is filled once idle past
+/// its own look back, short of the three (#7554's second round, F33).
 #[test]
 fn a_reader_not_read_for_longer_than_it_looks_back_is_filled_again() {
+    let [want] = wants();
+    let short = [Want { keep: 600, ..want }];
     let folder = tempfile::tempdir().expect("a folder for the kept lines");
-    let _ = forward(folder.path(), &wants(), NOW, Stand::new("").run());
+    let _ = forward(folder.path(), &short, NOW, Stand::new("").run());
     let later = Stand::new("");
-    let _ = forward(folder.path(), &wants(), NOW + 4000, later.run());
+    let _ = forward(folder.path(), &short, NOW + 700, later.run());
     let asked = later.asked.borrow();
     assert!(
         asked.len() == 1 && matched(&asked[0]),
-        "a reader idle past its hour read everything since, not its own fill: {asked:?}"
+        "a reader idle past its look back, short of three ticks, read everything since, not its own fill: {asked:?}"
     );
 }
 

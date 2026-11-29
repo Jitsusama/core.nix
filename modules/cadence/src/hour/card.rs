@@ -85,11 +85,16 @@ impl Kept {
     /// there. One there that won't read is said, as starting from nothing
     /// kept forgets what the hour saw of the asks list and so reads one
     /// written over as whole, and leaves this hour's asks unread; one the
-    /// disk wouldn't give is [`left`](Self::left) as it stands.
+    /// disk wouldn't give is [`left`](Self::left) as it stands. One that
+    /// isn't text won't parse, so this hour writes over it and it mends
+    /// (#7554's second round, F42).
     pub fn last(path: &Path) -> Self {
         let (read, left) = match fs::read_to_string(path) {
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Self::default(),
-            Err(err) => (Err(err.to_string()), true),
+            Err(err) => (
+                Err(err.to_string()),
+                err.kind() != io::ErrorKind::InvalidData,
+            ),
             Ok(text) => (
                 serde_json::from_str(&text).map_err(|err| err.to_string()),
                 false,
@@ -996,11 +1001,16 @@ mod tests {
             kept,
             "an hour the disk wouldn't give was written over from nothing"
         );
-        fs::write(&path, "{\"asks\":").expect("a torn hour");
-        let torn = Kept::last(&path);
-        assert!(
-            !torn.left,
-            "an hour that won't parse was left, so it never mends"
-        );
+        for (torn, how) in [
+            (&b"{\"asks\":"[..], "torn"),
+            (b"{\"open\": [\"\xff\"]}", "not text"),
+        ] {
+            fs::write(&path, torn).expect("an hour that won't parse");
+            let last = Kept::last(&path);
+            assert!(
+                !last.left && last.unread.is_some(),
+                "an hour {how} was left, so it never mends, or wasn't said unread: {last:?}"
+            );
+        }
     }
 }

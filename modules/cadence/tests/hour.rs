@@ -269,24 +269,33 @@ fn a_last_hour_that_wont_read_is_said() {
     }
 }
 
-/// A last hour left as it stands, as it won't read as text, isn't written
-/// over by an hour whose ledger can't be read either (#7554's round, F5).
+/// A last hour left as it stands, as the disk won't give it, isn't
+/// written over by an hour whose ledger can't be read either (#7554's
+/// round, F5).
 #[test]
 fn an_hour_whose_ledger_wont_read_leaves_a_last_hour_left_as_it_stands() {
+    use std::os::unix::fs::PermissionsExt;
     let account = account();
     let kept = account.path().join("state/cadence");
     fs::create_dir_all(kept.join("findings.jsonl")).expect("a ledger that can't be read");
-    let last = b"{\"open\": [\"\xff\"]}";
-    fs::write(kept.join("hour.json"), last).expect("last hour");
+    let path = kept.join("hour.json");
+    let last = r#"{"asks":{"most":853}}"#;
+    fs::write(&path, last).expect("last hour");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o200)).expect("made unreadable");
+    // Root reads it all the same, so there's nothing to leave.
+    if fs::read_to_string(&path).is_ok() {
+        return;
+    }
 
     let ran = hour(account.path(), &["--to", "WCJQSG"]);
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
-        !ran.status.success(),
-        "an hour whose ledger couldn't be read passed: {said}"
+        !ran.status.success() && said.contains("left as it stands"),
+        "an hour whose ledger couldn't be read passed, or didn't say it left the hour: {said}"
     );
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).expect("readable again");
     assert_eq!(
-        fs::read(kept.join("hour.json")).expect("the hour kept"),
+        fs::read_to_string(&path).expect("the hour kept"),
         last,
         "an hour left as it stands was written over: {said}"
     );
