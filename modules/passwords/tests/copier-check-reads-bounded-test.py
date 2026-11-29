@@ -18,6 +18,7 @@ usage: copier-check-reads-bounded-test.py <bash> <copier-keeps-a-secret-in-memor
 import contextlib
 import importlib.util
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -71,11 +72,14 @@ CHECK = loaded(sys.argv[2])
 
 
 @contextlib.contextmanager
-def copier(script: str, stdin: int | None = None) -> Iterator[subprocess.Popen[bytes]]:
+def copier(
+    script: str, stdin: int | None = None, kept: tuple[int, ...] = ()
+) -> Iterator[subprocess.Popen[bytes]]:
     """Start a fake copier running `script`, and kill it and whatever it left once done.
 
     It starts in a session of its own, so a child it left behind is killed with its group.
-    Its standard input is `stdin` where given, so the test says what it reads and when.
+    Its standard input is `stdin` where given, so the test says what it reads and when, and
+    the descriptors in `kept` stay open in it, under the same numbers.
     """
     started = subprocess.Popen(
         [BASH, "-c", script],
@@ -83,6 +87,7 @@ def copier(script: str, stdin: int | None = None) -> Iterator[subprocess.Popen[b
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
+        pass_fds=kept,
     )
     try:
         yield started
@@ -118,6 +123,17 @@ def wandering() -> Iterator[subprocess.Popen[bytes]]:
         for pipe in (started.stdout, started.stderr):
             if pipe is not None:
                 pipe.close()
+
+
+def all_ended(reading: int) -> bool:
+    """Answer whether all that held a pipe's writing end has ended, given SLACK to.
+
+    The pipe ends once every holder has, a zombie not waited for included, as it holds no
+    descriptors, so this is never fooled by one, as a signal sent to a pid is.
+    """
+    if not select.select([reading], [], [], SLACK)[0]:
+        return False
+    return os.read(reading, 1) == b""
 
 
 def timed[T](read: Callable[[], T]) -> tuple[T, float]:
@@ -205,14 +221,23 @@ def a_copier_never_ending_is_ended_with_its_children_after_patience() -> None:
     """ended_within kills a copier that never ends with its group, and answers within PATIENCE.
 
     Its child holds its pipes open, so a read waiting for them to close once the copier
-    alone was killed would wait for the child.
+    alone was killed would wait for the child. The child alone holds a pipe of the test's
+    too, whose end says it died, as a read that gave up on the pipes in time wouldn't.
     """
-    with copier("sleep 30 & exec sleep 30") as holding:
-        answer = answered_in_time(lambda: CHECK.ended_within(holding))
+    reading, writing = os.pipe()
+    script = f"sleep 30 & exec {writing}>&-; exec sleep 30"
+    try:
+        with copier(script, kept=(writing,)) as holding:
+            os.close(writing)
+            answer = answered_in_time(lambda: CHECK.ended_within(holding))
+            died = all_ended(reading)
+    finally:
+        os.close(reading)
     waited = PATIENCE + SLACK + HUNG
     assert answer is not None, f"a copier whose child holds its pipes held it past {waited:g} s"
     (code, _, _), took = answer
     assert code is None, f"a copier that never ends was said to end with {code}"
+    assert died, "a copier's child in its group was left running once it was ended"
     assert took < PATIENCE + SLACK, f"a copier whose child holds its pipes held it {took:.1f} s"
 
 
@@ -220,16 +245,23 @@ def a_child_left_outside_the_copiers_group_is_waited_on_no_longer_than_patience(
     """ended_within gives up on pipes held past the copier's group after PATIENCE once more.
 
     The child is a job of its own, outside the group killed, so it holds the pipes open past
-    it; ended_within still says what the copier said by then.
+    it; ended_within still says what the copier said by then. The copier says the child's
+    pid first, so the test sees it left the group, and kills it however the read went, so a
+    read that hung leaves no child behind.
     """
     script = "set -m; sleep 20 & set +m; echo $!; echo gone >&2; exec sleep 30"
     with copier(script) as holding:
-        answer = answered_in_time(lambda: CHECK.ended_within(holding))
+        child = int(CHECK.said_next(holding))
+        try:
+            left = os.getpgid(child) != holding.pid
+            answer = answered_in_time(lambda: CHECK.ended_within(holding))
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(child, signal.SIGKILL)
+    assert left, "a child meant to be outside the copier's group was in it"
     waited = PATIENCE + SLACK + HUNG
     assert answer is not None, f"a child outside the copier's group held it past {waited:g} s"
-    (code, said, told), took = answer
-    with contextlib.suppress(ValueError, ProcessLookupError):
-        os.kill(int(told), signal.SIGKILL)
+    (code, said, _), took = answer
     assert code is None, f"a copier that never ends was said to end with {code}"
     assert took < 2 * PATIENCE + SLACK, f"a child outside its group held it {took:.1f} s"
     assert said == "gone\n", f"a copier saying 'gone' was said to say {said!r}"
