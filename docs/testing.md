@@ -666,6 +666,24 @@ its frame, "act moved in agents: its own rows", and waited 5 to 9 ms for
 it where typed it waited 1; his waited 16 to 25 (2026-11-20). Since a
 step no longer makes again the rows it just read, each says "agents said
 only what its step read" and waits 1 to 5 ms (2026-11-20).
+`LAB_ROWS`, kinds and the rows each made in one of Joel's openings, such as
+`applications=14,code=11`, lays as many of each where its daemon reads
+it before the shell starts: programs for `applications`, counting the
+lab's own 3, and checkouts under the home's `src` for `code`. Each round
+with `LAB_CHORD = "home"` then prints as `lab-rows` how many each kind
+made from the ask until its line was read, so a kind whose daemon answers
+after the frame counts there but not in the line. Joel's openings of
+2026-11-27 made 69 rows and settled 100 ms after their work, where the
+lab's 19 settled 7 to 31. Of his kinds, `networks` and `machines` can't be
+laid, since the links are the build's own and no other node joins a
+realm, and `capture`, `swayimg` and `gimp` make their rows as the shell
+starts, so a whole first opening makes none of them: with 7 screenshots
+laid, Capture made 9 before the ask and none in it (2026-11-28). Each is
+refused with its reason, and so is a malformed entry, a kind named twice,
+a count below the lab's own, or `applications` beside `LAB_PROGRAMS`.
+Whole and first, `applications=14,code=11` made its 14 programs by the
+frame and its 11 checkouts after it, the daemon's first read of them
+answering late (2026-11-28).
 `LAB_COSTLIEST` says how many of the
 costliest bindings, handlers and functions each part lists.
 Given `LAB_WITHIN`, names of Launcher.qml's own functions split by spaces

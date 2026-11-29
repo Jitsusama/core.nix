@@ -147,6 +147,7 @@ in
             helpers = [
               ../tests/agents_served.py
               ../tests/lab_traces.py
+              ../tests/rows_laid.py
             ];
             # The profiler of the Qt the shell runs on, beside what the lab
             # is given, without which Emoji and Copies have no rows.

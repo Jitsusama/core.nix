@@ -18,7 +18,9 @@ Given LAB_BACK too, it steps back out of that place with - each round and prints
 line, and given LAB_WINDOWS, it opens that many windows first, so Windows holds some. Given
 LAB_AGENTS, it lays that many live sessions and serves them through the realm's node and the
 agents daemon (agents_served.py), so a step into Agents lays as many agent rows as Joel's, one
-of them moving before each step as his do between his looks. Given
+of them moving before each step as his do between his looks. Given LAB_ROWS, kinds and counts
+as `applications=14,code=11`, it lays as many rows of each as one of Joel's openings made, where
+their daemons read them (rows_laid.py), and says how many each made in each home opening. Given
 LAB_CHORD, a place's name as its chord asks for it, it opens that place from shut each round
 and steps out of it to home with nothing typed, as Joel's Super+Tab then - does; given home, it
 opens home by the shell's toggle and closes it again, as his Super does. Every such opening here
@@ -36,8 +38,8 @@ many new titles, and prints what the shell says of those changes, as Joel's daem
 under his typed words at 17 to 35 ms in the shell (2026-11-15). It fails when a key is never
 shown, and at once when LAB_WITHIN names no function of the launcher's or comes without
 LAB_PROFILE, LAB_PROFILE without QS_GIVEN's `--debug 3768` or with a function lab_traces.py reads
-gone from the launcher, LAB_WHOLE without LAB_CHORD=home, LAB_TRACES without LAB_PROFILE, or
-LAB_BACK without LAB_STEP.
+gone from the launcher, LAB_WHOLE without LAB_CHORD=home, LAB_TRACES without LAB_PROFILE,
+LAB_BACK without LAB_STEP, or LAB_ROWS asks what it can't lay.
 """
 
 from __future__ import annotations
@@ -56,6 +58,7 @@ from typing import IO, TYPE_CHECKING, cast
 
 import lab_traces
 import launcher_on_niri
+import rows_laid
 from agents_served import agents_served
 
 if TYPE_CHECKING:
@@ -261,7 +264,9 @@ def chorded_out(shell: Shell, place: str) -> tuple[str | None, str | None]:
     return opening, out
 
 
-def opened_home(shell: Shell, whole: str, profiling: Profiling | None) -> str | None:
+def opened_home(
+    shell: Shell, whole: str, profiling: Profiling | None
+) -> tuple[str | None, str | None]:
     """Open home from shut by its toggle, as Super+Space does, and give the opening's line.
 
     Home is no place a chord steps into, so nothing is stepped out of. Kept, it opens from what
@@ -269,16 +274,22 @@ def opened_home(shell: Shell, whole: str, profiling: Profiling | None) -> str | 
     again first and home opens at once, before warming keeps it, so each is whole and the first
     since the shell started, as two of Joel's three whole openings were (2026-11-27). One that
     warming kept first fails, rather than being timed as kept among the whole; and the first word
-    is typed untimed again after it, as the restart threw away the shell that was warmed.
+    is typed untimed again after it, as the restart threw away the shell that was warmed. Given
+    LAB_ROWS, it gives too how many rows each kind asked for made, from the ask until the line
+    was said, the shell's tally read after the restart and once the line is out, so neither read
+    lands inside the opening; none asked, None.
     """
     if whole == "first":
         restarted(shell, profiling)
     else:
         shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+    rows = rows_asked()
+    before = shell.made()["rows"] if rows else {}
     since = shell.mark()
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
     opening = into_said(shell, since)
+    laid = rows_laid.said(before, shell.made()["rows"], rows) if rows else None
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"])
     if whole == "first":
@@ -286,7 +297,13 @@ def opened_home(shell: Shell, whole: str, profiling: Profiling | None) -> str | 
             refused = f"LAB_WHOLE's opening of home wasn't whole and first: {opening!r}"
             raise AssertionError(refused)
         typed_from_home(shell, words_typed()[0])
-    return opening
+    return opening, laid
+
+
+def rows_asked() -> dict[str, int]:
+    """Give each kind LAB_ROWS asks to lay and its count, refused at once if it's bad."""
+    programs = int(os.environ.get("LAB_PROGRAMS", "0"))
+    return rows_laid.asked(os.environ.get("LAB_ROWS", ""), programs)
 
 
 def restarted(shell: Shell, profiling: Profiling | None) -> None:
@@ -654,11 +671,12 @@ def profiler_started(trace: Path, profiling: Path) -> subprocess.Popen[bytes]:
 def chorded(shell: Shell, chord: str, profiling: Profiling | None) -> tuple[str | None, str | None]:
     """Open LAB_CHORD's place and step out of it, or home by its toggle, given both lines.
 
-    Home steps out of nothing, so its second is None; LAB_WHOLE says how it opens (opened_home).
+    Home steps out of nothing, so its second says what LAB_ROWS's kinds made in its opening
+    instead, or None; LAB_WHOLE says how it opens (opened_home).
     """
     if chord != "home":
         return chorded_out(shell, chord)
-    return opened_home(shell, os.environ.get("LAB_WHOLE", ""), profiling), None
+    return opened_home(shell, os.environ.get("LAB_WHOLE", ""), profiling)
 
 
 def warmed(shell: Shell, step: str, step_key: str, profiling: Profiling | None) -> None:
@@ -689,6 +707,8 @@ def stepped_round(
             print(f"lab-into {round_}: {opening or 'never said'}", flush=True)
             if chord != "home":
                 print(f"lab-chord {round_}: {out or 'under the felt'}", flush=True)
+            elif out:
+                print(f"lab-rows {round_}: {out}", flush=True)
 
 
 def test_each_home_key_is_timed(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
@@ -705,7 +725,9 @@ def test_each_home_key_is_timed(capsys: pytest.CaptureFixture[str], tmp_path: Pa
         refused = "LAB_BACK steps out of LAB_STEP's place, and none was given"
         raise AssertionError(refused)
     step_key = os.environ.get("LAB_STEP_KEY", "ret")
+    rows = rows_asked()
     launcher_on_niri.installed(int(os.environ.get("LAB_PROGRAMS", "0")))
+    rows_laid.laid(rows)
     named(os.environ.get("LAB_NAMED", ""), step, step_key)
     lab_asks_known(Path(os.environ["SHELL_FOLDER"]) / "Launcher.qml")
     agents = agents_served(int(os.environ.get("LAB_AGENTS", "0")))
