@@ -497,7 +497,9 @@ in
       # said on. Of each builder the machine sends its builds to, the map
       # reads how it stands and what it builds, never its host: its `said`
       # is the node's reason, which names the way it's reached (a jump
-      # host, a proxy) but never an address.
+      # host, a proxy) but never an address. Of each network of ties the
+      # node weaves from those ties, its name, its cells and which of them
+      # bridge it to others, all the map draws of it.
       node = {
         socket = "mycelium/${realm}.sock";
         kinds = {
@@ -579,6 +581,11 @@ in
             "cell"
             "at"
             "source"
+          ];
+          woven.fields = [
+            "name"
+            "cells"
+            "bridges"
           ];
         };
       };
