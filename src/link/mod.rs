@@ -3909,6 +3909,7 @@ mod tests {
     /// A machine of the work realm, as [`Realm`] but taking no patches, so
     /// a test reading a link's own lines reads each presence whole; a test
     /// of patches says it takes them ([`patching`]).
+    #[derive(Debug, Clone)]
     struct Whole(Realm);
 
     impl Membership for Whole {
