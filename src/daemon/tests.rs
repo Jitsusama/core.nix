@@ -16,12 +16,15 @@ use super::*;
 const PATIENCE: Duration = Duration::from_secs(30);
 
 /// A daemon holding one session, whose records, where it is `slow`, are
-/// made only once the test lets them be.
+/// made only once the test lets them be, and whose woven, where it is
+/// `weaving`, is made ready only once the test lets each be.
 #[derive(Default)]
 struct Held {
     slow: Option<Mutex<std::sync::mpsc::Receiver<()>>>,
     making: watch::Sender<bool>,
     waited_out: AtomicBool,
+    weaving: Option<Mutex<std::sync::mpsc::Receiver<()>>>,
+    readying: watch::Sender<usize>,
 }
 
 impl Holds for Held {
@@ -51,6 +54,14 @@ impl Holds for Held {
 
     fn health(&self) -> Map<String, Value> {
         Map::from_iter([("state".to_owned(), json!("ready"))])
+    }
+
+    fn ready(&self, kind: &str) {
+        if let ("woven", Some(weaving)) = (kind, &self.weaving) {
+            self.readying.send_modify(|readying| *readying += 1);
+            let let_go = weaving.lock().expect("its gate").recv_timeout(PATIENCE);
+            assert!(let_go.is_ok(), "let go in time");
+        }
     }
 }
 
@@ -150,6 +161,56 @@ async fn a_read_whose_making_fails_hangs_up_rather_than_leave_it_unanswered() {
         matches!(after, Ok(None)),
         "hung up, as an inline making's failure did: {after:?}"
     );
+}
+
+#[tokio::test]
+async fn reads_waiting_to_be_made_ready_hold_no_turn_from_another_read() {
+    let (let_go, gate) = std::sync::mpsc::channel();
+    let holds = Arc::new(Held {
+        weaving: Some(Mutex::new(gate)),
+        ..Held::default()
+    });
+    let mut made_ready = holds.readying.subscribe();
+    let mut held_back = Vec::new();
+    for id in 1..=MAKING_AT_ONCE + 1 {
+        let (reading, mut writing) = tokio::io::split(connected(&holds));
+        let mut lines = BufReader::new(reading).lines();
+        next(&mut lines).await;
+        writing
+            .write_all(format!("{{\"id\":{id},\"ask\":\"list\",\"kind\":\"woven\"}}\n").as_bytes())
+            .await
+            .expect("asked");
+        held_back.push((lines, writing));
+    }
+    tokio::time::timeout(
+        PATIENCE,
+        made_ready.wait_for(|asked| *asked == MAKING_AT_ONCE + 1),
+    )
+    .await
+    .expect("every one waits to be made ready, holding no turn")
+    .expect("still held");
+    let (reading, mut writing) = tokio::io::split(connected(&holds));
+    let mut lines = BufReader::new(reading).lines();
+    next(&mut lines).await;
+    writing
+        .write_all(b"{\"id\":9,\"ask\":\"list\",\"kind\":\"session\"}\n")
+        .await
+        .expect("asked");
+    let listed = next(&mut lines).await;
+    assert_eq!(
+        listed["records"][0]["key"],
+        json!("session:a"),
+        "another kind is listed while more wait to be made ready than there are turns"
+    );
+    for _ in 0..=MAKING_AT_ONCE {
+        let_go.send(()).expect("let go");
+    }
+    for (lines, _) in &mut held_back {
+        assert!(
+            next(lines).await["error"].is_object(),
+            "each, once ready, answered as its kind says"
+        );
+    }
 }
 
 #[tokio::test]

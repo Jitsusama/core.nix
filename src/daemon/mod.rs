@@ -80,6 +80,12 @@ pub trait Holds: Send + Sync + 'static {
     fn newest_first(&self, _kind: &str) -> bool {
         false
     }
+    /// Makes ready what `kind`'s records share and may wait their turn
+    /// on, such as the realm's ties woven, before a get or a list of it
+    /// takes one of the [`MAKING_AT_ONCE`] turns: those waiting on it
+    /// then hold no turn, which a get or a list of any other kind takes
+    /// meanwhile. Nothing, unless it says.
+    fn ready(&self, _kind: &str) {}
 }
 
 /// `records` in the order `kind`'s are listed: by key, or newest first
@@ -165,7 +171,14 @@ where
                 // so the connection asks one at a time as it always did,
                 // each answered in turn before a hang-up is read, and a
                 // making that panics hangs up as an inline one did.
-                Some(Answer::Made(making)) => {
+                // What its kinds share is made ready before its turn, so
+                // those waiting on one weaving hold no turn meanwhile.
+                Some(Answer::Made { kinds, making }) => {
+                    let readying = Arc::clone(&holds);
+                    let ready = move || kinds.iter().for_each(|kind| readying.ready(kind));
+                    if tokio::task::spawn_blocking(ready).await.is_err() {
+                        break;
+                    }
                     let Ok(_turn) = MAKING.acquire().await else {
                         break;
                     };
@@ -276,8 +289,12 @@ enum Answer {
     Said(String),
     /// What makes the answer, serialized, from records that may take
     /// every session, team and machine, or the realm's ties woven, to
-    /// make, so it is made off the node's one async thread.
-    Made(Box<dyn FnOnce() -> String + Send>),
+    /// make, so it is made off the node's one async thread once each of
+    /// the `kinds` it reads is ready.
+    Made {
+        kinds: Vec<String>,
+        making: Box<dyn FnOnce() -> String + Send>,
+    },
 }
 
 /// The answer to `ask`, said now or made in its turn, or none for a
@@ -300,10 +317,12 @@ fn answer<H: Holds + Steers>(
             Ok(Value::Object(health))
         }
         what @ (What::Get(_) | What::List { .. }) => {
+            let kinds = read_kinds(&what);
             let holds = Arc::clone(holds);
-            return Some(Answer::Made(Box::new(move || {
-                read_answer(holds.as_ref(), &id, what, begun)
-            })));
+            return Some(Answer::Made {
+                kinds,
+                making: Box::new(move || read_answer(holds.as_ref(), &id, what, begun)),
+            });
         }
         What::Watch {
             kind,
@@ -391,6 +410,23 @@ fn answer<H: Holds + Steers>(
         fields.insert("took".to_owned(), took(begun));
     }
     Some(Answer::Said(answer.to_string()))
+}
+
+/// The kinds a get or a list, `what`, reads: a list's own, or each a
+/// get's keys begin with, once each.
+fn read_kinds(what: &What) -> Vec<String> {
+    let mut kinds: Vec<String> = match what {
+        What::Get(keys) => keys
+            .iter()
+            .filter_map(|key| key.split_once(':'))
+            .map(|(kind, _)| kind.to_owned())
+            .collect(),
+        What::List { kind, .. } => vec![kind.clone()],
+        _ => Vec::new(),
+    };
+    kinds.sort_unstable();
+    kinds.dedup();
+    kinds
 }
 
 /// The answer to a get or a list, `what`, under `id`, serialized.
