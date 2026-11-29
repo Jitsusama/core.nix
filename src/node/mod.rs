@@ -31227,14 +31227,16 @@ esac
         // Its holder says it holds only once the test holds it for real
         // ([`holds_for_real`]), as a holder says so once it can be joined,
         // and gives up after about ten seconds, so a test that fails
-        // before then leaves none looking.
+        // before then leaves none looking. What it was given is written
+        // beside its place and renamed there, so [`holder_given`] reads
+        // all of it or none, never a start cut short.
         crate::stand_in::program(
             &dir.join("holder"),
             &format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{}\"\n\
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"{0}.part\" && mv \"{0}.part\" \"{0}\"\n\
                  while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
                  looked=0\n\
-                 until [ -e \"{}/$2.sock\" ]; do\n\
+                 until [ -e \"{1}/$2.sock\" ]; do\n\
                  looked=$((looked + 1)); [ \"$looked\" -gt 1000 ] && exit 1; sleep 0.01\n\
                  done\necho held\n",
                 dir.join("given").display(),
