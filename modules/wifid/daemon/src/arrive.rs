@@ -377,7 +377,7 @@ impl Arrivals {
 
     /// Keeps the point that warned a card off until `until` instead, if
     /// it's still the one the card keeps off, as the machine wakes and
-    /// the warning's end is timed again (`Wifid::retime_warnings`).
+    /// the warning's end is timed again (`retime_warnings`).
     pub fn retimed(&mut self, card: &str, from: &str, until: Instant) {
         if let Some((point, ends)) = self.dropping.get_mut(card)
             && point.eq_ignore_ascii_case(from)
@@ -1186,11 +1186,17 @@ mod tests {
             !arrivals.drops("wlan0", DESK, now + Duration::from_secs(600)),
             "another point's warning timed this one's again"
         );
-        arrivals.retimed("wlan0", &DESK.to_uppercase(), now);
+        let minute = now + Duration::from_mins(1);
+        arrivals.retimed("wlan0", &DESK.to_uppercase(), minute);
 
-        assert!(
-            !arrivals.drops("wlan0", DESK, now),
-            "a warning that ran out as the machine slept still kept the way back off"
+        assert_eq!(
+            (
+                arrivals.drops("wlan0", DESK, now + Duration::from_millis(59_999)),
+                arrivals.drops("wlan0", DESK, minute)
+            ),
+            (true, false),
+            "a warning timed again to end sooner, at the minute, didn't last to then, or still \
+             kept the way back off then"
         );
     }
 
@@ -1210,17 +1216,6 @@ mod tests {
             ),
             (true, false),
             "a warning timed again to end later didn't last to its new end, or outlasted it"
-        );
-        let minute = now + Duration::from_mins(1);
-        arrivals.retimed("wlan0", DESK, minute);
-
-        assert_eq!(
-            (
-                arrivals.drops("wlan0", DESK, last(minute)),
-                arrivals.drops("wlan0", DESK, minute)
-            ),
-            (true, false),
-            "a warning timed again to end sooner didn't last to its new end, or outlasted it"
         );
     }
 
