@@ -8,6 +8,11 @@
 //! in an open ask's `hold` with an `expected` time still to come, each
 //! ask's latest line deciding, since the keeper moves `hold` to a hold's
 //! replacement. A date passed with the hold still on dates it no longer.
+//!
+//! A stop's hold, which the harness sends for the person's safe word, is
+//! parked on his ruling rather than undated: only he resumes a stop, so no
+//! cell's fix can be dated to end it, and the harness renews its hold
+//! every hundred minutes for as long as the stop stands.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -29,6 +34,11 @@ const OWNER: &str = "1OGSE7";
 
 /// Who answers for a mesh cadence can't read: the measure's keeper.
 const KEEPER: &str = "1JQPPC";
+
+/// The address the harness sends every stop's hold from, whichever
+/// session sends it (its pineapple `HOLD_SENDER`): a hold only the
+/// person ends.
+const STOPPED: &str = "PINEAPPLE";
 
 /// The measure, from the mesh's messages of the last two hours under
 /// `state_home`'s harness folder and the asks list `asks`. With no
@@ -54,7 +64,8 @@ pub fn read(state_home: &Path, asks: &str, now: i64) -> Measure {
 /// oldest first, each named by its short id, its opening words and its
 /// holder, who answers for the measure while it holds the oldest. Its
 /// holder ends a hold by answering or replacing it, and anyone by an
-/// answer saying it ends it, as the harness reads each.
+/// answer saying it ends it, as the harness reads each. A stop's hold,
+/// sent as `STOPPED`, waits on the person alone, so it's never undated.
 #[must_use]
 pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
     let mut ended: BTreeSet<(&str, Option<&str>)> = BTreeSet::new();
@@ -70,7 +81,7 @@ pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
     let dated = dated(asks, now);
     let mut undated: Vec<(i64, &Message)> = sent
         .iter()
-        .filter(|m| m.intent == "hold")
+        .filter(|m| m.intent == "hold" && m.from != STOPPED)
         .filter(|m| {
             let id = short_id(&m.id);
             !ended.contains(&(id, None)) && !ended.contains(&(id, Some(m.from.as_str())))

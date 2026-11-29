@@ -194,6 +194,34 @@ fn the_hour_reads_holds_from_the_mesh_and_says_when_there_is_none() {
     assert!(m.now < 0.5, "a dated hold on disk counted: {:?}", m.behind);
 }
 
+/// On 29 November the hour counted the two holds Joel's safe word had
+/// put on a quest, which only he resumes, as undated, and asked a cell
+/// for a fix no cell can date.
+#[test]
+fn a_stops_hold_is_parked_on_the_persons_ruling_not_undated() {
+    let mut renewed = sent("0000000b", 600, STOPPED, "hold");
+    renewed.supersedes = Some(id("0000000a", 6600, STOPPED));
+    let all = [
+        sent("0000000a", 6600, STOPPED, "hold"),
+        renewed,
+        sent("0000000c", 900, STOPPED, "hold"),
+        sent("0000000d", 300, "16V6F4", "hold"),
+    ];
+    let m = holds(&all, "", NOW);
+    assert_eq!(
+        named(&m),
+        ["0000000d"],
+        "a stop's hold, which only the person ends, was named undated"
+    );
+    assert_eq!(m.owner, "16V6F4", "a stop's sender answered for the holds");
+    let parked = holds(&all[..3], "", NOW);
+    assert!(
+        parked.now < 0.5 && parked.owner == OWNER,
+        "stops alone left the measure past its target: {:?}",
+        parked.behind
+    );
+}
+
 #[test]
 fn a_twin_folded_into_an_ask_doesnt_undate_its_hold() {
     let mut dating = ask("0000000a", Some(NOW + 600));
