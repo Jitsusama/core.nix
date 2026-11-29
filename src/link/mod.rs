@@ -4903,6 +4903,13 @@ mod tests {
         let unknown = recent(0, "16V6F4", 1);
         said(&skiff, &unknown, "@CIJMZQ");
         let early = heard_until(&mut lines, |frame| message_of(frame, &unknown)).await;
+        // Only the Have's catch-up sends a message no watch told of, so
+        // hearing it shows the catch-up passed over the one held back.
+        let missed = recent(0, "16V6F4", 2);
+        skiff.miss(
+            &missed,
+            json!({"id": missed, "to": ["@CIJMZQ"], "text": "missed"}),
+        );
         says(
             &mut far_writing,
             &[Frame::Have {
@@ -4911,9 +4918,7 @@ mod tests {
             }],
         )
         .await;
-        let later = recent(0, "16V6F4", 2);
-        said(&skiff, &later, "@CIJMZQ");
-        let asked = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        let asked = heard_until(&mut lines, |frame| message_of(frame, &missed)).await;
         says(
             &mut far_writing,
             &[Frame::Presence {
