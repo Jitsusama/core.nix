@@ -56,6 +56,9 @@ draws them.
   an address for one lands.
 - `page.test.ts` tries that the page preloads every module of its own
   that it reaches only through another, so its first draw comes whole.
+- `told.ts` is no test: it gives the machines' tests the summary and the
+  machines' part around their own machines, as the daemon tells them or as
+  the page has made them, so each names only what it is about.
 - Node's own test runner runs every `*.test.ts` here as the local sites
   build the page, so `system-site-holds` fails when one does.
 - `reads-live-test.py` reads the page Nix builds in a headless browser, beside
