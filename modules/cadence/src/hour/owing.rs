@@ -2452,6 +2452,14 @@ mod tests {
             "an owner heard of another's dates: {}",
             told[0].1
         );
+        // A holder hears of its holds, not dates (#7532's whole round, F83).
+        assert!(
+            told[2]
+                .1
+                .contains("these of its holds are yours: \"[0000000a] hold the switch\""),
+            "a holder wasn't told its holds as holds: {}",
+            told[2].1
+        );
         // OLDEST lands its ask; LATER1's two still slip, so only its own
         // ask stays open.
         slips.now = 2.0;

@@ -922,6 +922,22 @@ mod tests {
         );
     }
 
+    /// Slipped dates and holds aren't files, so their drag names each
+    /// one's owner (#7532's whole round, F74, F83).
+    #[test]
+    fn a_slip_drag_with_owners_named_names_each_ones_owner() {
+        let mut slips = measure("slips-derived", Class::Slip, 2.0, Some(0.0));
+        slips.behind = vec![
+            "merge the fix · PN2VZC".to_owned(),
+            "land the guard · Y2YBTS".to_owned(),
+        ];
+        let (card, _) = compose("03:10", &[slips], &Kept::default(), &none(), "");
+        assert!(
+            card.contains("to each one's owner by"),
+            "a slip drag whose dates have owners named them as files' or one owner: {card}"
+        );
+    }
+
     /// What the hour saw of the asks list goes on to the next through
     /// `hour.json`, so a list written over is read as unread, not as none.
     #[test]
