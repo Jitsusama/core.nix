@@ -272,10 +272,14 @@ let
       "--ssh"
       machine
     ]) links
-    ++ lib.concatMap (machine: [
-      "--via"
-      machine
-    ]) vias
+    # The vias go in a file the node reads again every 30 seconds, so a
+    # switch that adds one changes only the file and the node dials it
+    # without starting again; a machine's own `--via` words still go
+    # beside it.
+    ++ lib.optionals (vias != [ ]) [
+      "--vias-file"
+      (viasFile realm)
+    ]
     ++ lib.concatMap (program: [
       "--provider"
       program
@@ -296,6 +300,15 @@ let
   # machine's own and the balance's latest reading (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
+  # Where a realm's node reads the machines it reaches through a provider's
+  # program, one `PROGRAM:PLACE` a line. home-manager links it into the
+  # store, so root owns what the node reads, which mycelium takes as its
+  # own user's, since root could change anything that check guards.
+  viasFile = realm: "${config.xdg.configHome}/mycelium/vias-${realm}";
+  viasOf = {
+    ${cfg.realm} = cfg.vias;
+  }
+  // lib.mapAttrs (_: joined: joined.vias) cfg.alsoJoins;
   realms = lib.optional serving cfg.realm ++ lib.attrNames cfg.alsoJoins;
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
@@ -729,6 +742,9 @@ in
           realm:
           lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
         ) realms
+        ++ map (
+          realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
+        ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
       );
     })
     (lib.mkIf (isLinux && serving) {

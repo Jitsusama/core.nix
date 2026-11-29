@@ -30,6 +30,8 @@ let
       "two"
     ];
   };
+  # Where a node reads its realm's vias, less the realm's name.
+  viasAt = "/home/someone/.config/mycelium/vias";
   ssh = [
     "--ssh"
     "one"
@@ -239,16 +241,19 @@ let
           (linux (links // { easesOnto = onto; })).systemd.user.services.mycelium.Service.ExecStart;
     in
     builtins.deepSeq words words;
-  # The home realm's node for a machine naming one via, forced whole so a
-  # value the option's type refuses fails here.
+  # The home realm's node for a machine naming one via, and the file of vias
+  # it reads, forced whole so a value the option's type refuses fails here.
   viaNode =
     via:
     let
-      words =
-        toString
-          (linux (links // { vias = [ via ]; })).systemd.user.services.mycelium.Service.ExecStart;
+      account = linux (links // { vias = [ via ]; });
+      words = toString account.systemd.user.services.mycelium.Service.ExecStart;
+      file = account.xdg.configFile."mycelium/vias-personal".text;
     in
-    builtins.deepSeq words words;
+    builtins.deepSeq [
+      words
+      file
+    ] "${words}\n${file}";
   # The same for a machine naming one provider's program.
   providerNode =
     program:
@@ -562,7 +567,10 @@ in
           toString macEasing
         )
         && lib.hasInfix "--eases --eases-sleep /home/someone/.local/state/pi/agentic-harness.pi/park-workflow/ease" sleepingNode
-        && lib.hasInfix "--ssh one --ssh two --via /bin/cell:cell-1 --waiting" (viaNode "/bin/cell:cell-1")
+        && lib.hasInfix "--ssh one --ssh two --vias-file ${viasAt}-personal --waiting" (
+          viaNode "/bin/cell:cell-1"
+        )
+        && lib.hasSuffix "\n/bin/cell:cell-1\n" (viaNode "/bin/cell:cell-1")
         && lib.all (wrong: !(builtins.tryEval (viaNode wrong)).success) [
           "cell:cell-1"
           "/bin/cell:"
@@ -579,7 +587,7 @@ in
           "/bin/cell:make"
           "/bin/cell-%h"
         ]
-        && lib.hasInfix "--ssh two --via /bin/cell:cell-2 --provider /bin/cell --waiting" (
+        && lib.hasInfix "--ssh two --vias-file ${viasAt}-other --provider /bin/cell --waiting" (
           toString
             (linux (
               both
@@ -866,7 +874,7 @@ in
           carryingAloneNode
           (ontoNode [ "tern" ])
           apartAgentsNode
-          (viaNode "/bin/cell:cell-1")
+          (lib.head (lib.splitString "\n" (viaNode "/bin/cell:cell-1")))
           (providerNode "/bin/cell")
           (toString bothFlowing.mycelium.Service.ExecStart)
           (toString bothFlowing.mycelium-other.Service.ExecStart)
