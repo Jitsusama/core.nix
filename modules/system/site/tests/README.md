@@ -35,6 +35,10 @@ draws them.
 - `apart.test.ts` tries that machines shown alike, by one plain name or
   unnamed, are each a section, a row, a look and a landing of their own, as
   the daemon keys each record by the node's own name or its place.
+- `nameless.test.ts` tries that a machine or builder the node gave no name,
+  shown unnamed, never leads to the map, where `#machine=unnamed` opens the
+  one the node named so: its name drawn unlinked, whole or out of reach, no
+  look led there, and the builders' card landing on a builder with a name.
 - `bridge.test.ts` tries the bridge drawing: a pier for each machine, wide
   and narrow, its name and health over it, a dot for each cell and one
   for several past what a pier holds, on one scale, what lies past its
