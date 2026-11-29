@@ -23,7 +23,8 @@
 //! or at once at a second stop, handed over to a new build it ends its
 //! answers whole while the new build takes the next, a build that can't
 //! serve is refused and it carries on, as is an ask from any process but
-//! the one its systemctl says runs its reload, its socket
+//! the one its systemctl says runs its reload, and one its systemctl can't
+//! vouch for keeps its build, saying to restart it, its socket
 //! is the account's alone and never taken from a relay that answers it,
 //! and nothing of a header or a body reaches the relay's log, a failure
 //! included.
@@ -636,8 +637,9 @@ impl Relay {
 
     /// Starts the relay as `start` does, over one connection, answering
     /// hand-overs at the control socket it hands back too. Its systemctl
-    /// is a stand-in naming as the reload the pid in `reload_of(control)`,
-    /// which holds no asker's until one writes its own there.
+    /// is a stand-in naming as its unit's reload the pid in
+    /// `reload_of(control)`, which holds no asker's until one writes its
+    /// own there, and only when asked for that unit's `ControlPID` alone.
     fn start_handing(origin: &str, roots: &Path) -> (Relay, PathBuf) {
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().expect("a folder for the sockets");
@@ -648,7 +650,12 @@ impl Relay {
         let systemctl = folder.path().join("systemctl");
         std::fs::write(
             &systemctl,
-            format!("#!{}\ncat '{}'\n", stand_in_shell(), reload.display()),
+            format!(
+                "#!{}\n[ \"$*\" = '--user show --property=ControlPID --value {UNIT}' ] || exit 1\n\
+                 cat '{}'\n",
+                stand_in_shell(),
+                reload.display()
+            ),
         )
         .expect("the stand-in systemctl is written");
         std::fs::set_permissions(&systemctl, std::fs::Permissions::from_mode(0o755))
@@ -666,6 +673,8 @@ impl Relay {
                 control_flag.as_str(),
                 "--systemctl",
                 systemctl_flag.as_str(),
+                "--unit",
+                UNIT,
             ],
         );
         // The control socket is bound after pi's, so it's waited on too.
@@ -1496,13 +1505,16 @@ impl Drop for Successor {
     }
 }
 
+/// The unit the relay `start_handing` started is told it runs as.
+const UNIT: &str = "model-relay-tests.service";
+
 /// The file whose pid the relay `start_handing` started takes for its
 /// unit's reload, beside its control socket.
 fn reload_of(control: &Path) -> PathBuf {
     control.with_file_name("reload.pid")
 }
 
-/// The shell the tests' stand-in programs run in, which a check names
+/// The shell the tests' stand-in programs run in, which the package names
 /// where there's no `/bin/sh`.
 fn stand_in_shell() -> String {
     std::env::var("STAND_IN_SHELL").unwrap_or_else(|_| "/bin/sh".to_owned())
@@ -1689,6 +1701,48 @@ async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_c
     assert!(
         relay.left().is_none(),
         "the relay left as the hand-over was refused"
+    );
+}
+
+/// Where systemctl can't say which process runs the reload, nothing is
+/// started and the reload passes, saying to restart the relay, as a failed
+/// reload would fail the whole switch.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_systemctl_cant_vouch_for_keeps_the_build_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+    std::fs::remove_file(reload_of(&control)).expect("the reload's pid is removed");
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &[],
+        false,
+    )
+    .await;
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        handed.status.success() && successor.is_none(),
+        "a hand-over systemctl couldn't vouch for failed the reload or was taken: {}",
+        said_of(&handed)
+    );
+    assert!(
+        said_of(&handed).contains("couldn't say which process runs")
+            && said_of(&handed).contains("restart it"),
+        "the kept build didn't say why or to restart: {}",
+        said_of(&handed)
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once its build was kept"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as its build was kept"
     );
 }
 

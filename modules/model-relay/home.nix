@@ -76,10 +76,13 @@ let
   # What it serves with, started or handed over to: a reload runs the new
   # build with these, so whatever flags a switch changes come with it.
   # systemctl is how it asks which process runs its unit's reload, the one
-  # asker it takes a hand-over from.
+  # asker it takes a hand-over from; its unit is named here, as the account
+  # could move it into another unit's cgroup.
   flags = [
     "--systemctl"
     config.systemd.user.systemctlPath
+    "--unit"
+    "model-relay-agents.service"
     "--connections"
     (toString connections)
     "--drain-within"

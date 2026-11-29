@@ -133,9 +133,10 @@ onLinux {
           (lib.findFirst (lib.hasPrefix "const ${name}:") "")
           (lib.match ".*= ([0-9]+);")
         ];
-      askedBy = lib.match ".*--systemctl [^ ]*/bin/systemctl .*" (
-        lib.concatStringsSep " " (lib.toList service.ExecStart)
-      );
+      askedBy = lib.match (lib.concatStrings [
+        ".*--systemctl [^ ]*/bin/systemctl[^ ]* "
+        "[^ ]*--unit[^ ]* [^ ]*model-relay-agents\\.service.*"
+      ]) (lib.concatStringsSep " " (lib.toList service.ExecStart));
       default = sourced "CONNECTIONS";
       most = sourced "MOST_CONNECTIONS";
       # Left past those for the relay to end its connections and say its
@@ -206,7 +207,7 @@ onLinux {
             "-${controls.ListenStream}"
           ]
         # It takes a hand-over only from the process the user manager says
-        # runs its reload, so it's told the systemctl to ask.
+        # runs its reload, so it's told the systemctl to ask and its unit.
         && askedBy != null
         && service.PrivateTmp or null == true
         && service.CapabilityBoundingSet or null == ""
