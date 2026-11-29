@@ -154,6 +154,12 @@ struct Counted {
     parsed: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
+    /// Whether the next listing of the presence folder is refused, as for
+    /// a while.
+    refusing_listing: std::sync::atomic::AtomicBool,
+    /// Whether the next open of the presence folder is refused, as for a
+    /// while.
+    refusing_folder: std::sync::atomic::AtomicBool,
 }
 
 /// Each presence in the folder, with what it says of its session where
@@ -287,7 +293,17 @@ impl Folders {
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence, though one that can't for a while may.
-        let Ok(folder) = self.folder("presence") else {
+        // As a test asks, the next open refused for a while.
+        #[cfg(test)]
+        let folder_refused = self.counted.refusing_folder.swap(false, Ordering::AcqRel);
+        #[cfg(not(test))]
+        let folder_refused = false;
+        let folder = if folder_refused {
+            Err(io::Error::from(io::ErrorKind::Interrupted))
+        } else {
+            self.folder("presence")
+        };
+        let Ok(folder) = folder else {
             kept.clear();
             return Records {
                 read: Vec::new(),
@@ -300,7 +316,17 @@ impl Folders {
         // A listing that fails says nothing of what the folder holds, so it
         // is never read as empty: the presences last read stand, and the
         // reading only until the next call, as one that missed a file does.
-        let Ok(names) = folder.names() else {
+        // As a test asks, the next listing refused for a while.
+        #[cfg(test)]
+        let listing_refused = self.counted.refusing_listing.swap(false, Ordering::AcqRel);
+        #[cfg(not(test))]
+        let listing_refused = false;
+        let names = if listing_refused {
+            Err(io::Error::from(io::ErrorKind::Interrupted))
+        } else {
+            folder.names()
+        };
+        let Ok(names) = names else {
             return Records {
                 read: read_of(&kept),
                 whole: false,
@@ -2304,6 +2330,54 @@ mod tests {
         store.counted.refusing.store(true, Ordering::Release);
         assert!(!has(&store), "missing while its read is refused");
         assert!(has(&store), "read again by the next to ask");
+    }
+
+    #[tokio::test]
+    async fn a_presence_listing_refused_for_a_while_keeps_what_was_last_read_for_one_call() {
+        // Proves a listing of the presence folder that fails, for a cause
+        // that may pass, is never read as an empty folder, and that the
+        // reading made of it isn't kept: the presences last read stand for
+        // that call, and the next reads the folder again.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        store
+            .put_presence("s-far", "tern", &json!({"session": "s-far"}))
+            .expect("kept");
+        let has = |store: &Folders, session: &str| {
+            store.presences().iter().any(|one| one.session == session)
+        };
+        assert!(has(&store, "s-far"), "read while it stands");
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        store
+            .counted
+            .refusing_listing
+            .store(true, Ordering::Release);
+        assert!(
+            has(&store, "s-far"),
+            "what was last read stands while the listing is refused"
+        );
+        assert!(
+            has(&store, "s-near"),
+            "the next to ask reads the folder again"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_presence_folder_refused_for_a_while_keeps_no_reading() {
+        // Proves a reading made while the presence folder can't be opened,
+        // for a cause that may pass, isn't kept: that one call is left as
+        // it was on main, but the next opens the folder again.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        store
+            .put_presence("s-far", "tern", &json!({"session": "s-far"}))
+            .expect("kept");
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-far");
+        store.counted.refusing_folder.store(true, Ordering::Release);
+        store.presences();
+        assert!(has(&store), "the next to ask opens the folder again");
     }
 
     #[tokio::test]
