@@ -86,7 +86,7 @@
       ''} Niri.qml
       cp ${../tests/safe-word-rows.qml} shell.qml
       # A stranger's stop said in Slack, with its link, and one said where
-      # there's no link, its where in words.
+      # there's no link, its where in words, as a quest's.
       cat > state/pineapple/stops/linked.json <<'EOF'
       {"id": "slack:C1:1.0", "shadow": false, "said_by": "U0OTHER001",
        "where": "https://example.slack.com/archives/C1/p1", "words": "pineapple override",
@@ -97,6 +97,14 @@
       {"id": "quest-stop", "shadow": false, "said_by": "U0OTHER001",
        "where": "pineapple stop all on vm", "words": "pineapple override",
        "said_at": 20, "heard_at": 20, "by_joel": false, "reaches": ["quest:SAFEQB"],
+       "fell_back": false, "resumed": null}
+      EOF
+      # Joel's own Pause All, as pause::record in modules/pineapple/src/pause/mod.rs
+      # writes it: by him, on everything, its where in words.
+      cat > state/pineapple/stops/stop-all-1700000000000.json <<'EOF'
+      {"id": "stop-all-1700000000000", "shadow": false, "said_by": "joel",
+       "where": "pineapple stop all on vm", "words": "pineapple stop all",
+       "heard_at": 1700000000000, "by_joel": true, "reaches": ["everything"],
        "fell_back": false, "resumed": null}
       EOF
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen

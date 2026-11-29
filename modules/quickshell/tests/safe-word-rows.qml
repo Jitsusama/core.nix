@@ -3,9 +3,10 @@ pragma ComponentBehavior: Bound
 // to what Return does on each, through Quickshell itself, over the real
 // `pineapple serve` serving the stops and sayings its check writes, with
 // the launcher and niri stood in. Only a stop with a web link names Return
-// in the foot: one whose where is words opens nothing on Return, so its
-// foot names no Return and keeps its other keys, while another kind's
-// foot is as the launcher made it (launcher/FootReturn.js). Each stop is
+// in the foot: one whose where is words, a stranger's quest stop or Joel's
+// own Pause All, opens nothing on Return, so its foot names no Return and
+// keeps its other keys, while another kind's foot is as the launcher made
+// it (launcher/FootReturn.js). Each stop is
 // a thing with a drawer, and only the linked one's offers Open by Return,
 // as its body says, Return opening its link through xdg-open.
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
@@ -24,8 +25,10 @@ ShellRoot {
     // The stops the check writes, by their rows' keys.
     readonly property string linked: "on:waiting:pineapple:slack:C1:1.0"
     readonly property string unlinked: "on:waiting:pineapple:quest-stop"
+    // Joel's own Pause All, as pineapple's pause::record writes it.
+    readonly property string pauseAll: "on:waiting:pineapple:stop-all-1700000000000"
     // How many rows the check's stops and sayings make.
-    readonly property int rowsServed: 2
+    readonly property int rowsServed: 3
 
     // Normal's foot for a row Return opens, as Launcher.qml's normalKeys
     // says it: Return's verb, then : and Space ?.
@@ -163,6 +166,29 @@ ShellRoot {
             const before = Niri.spawned.length;
             row.run();
             Expect.same("Return on an unlinked stop opens nothing",
+                Niri.spawned.slice(before), []);
+        }],
+        ["Joel's own Pause All names no Return and offers only Resume", () => {
+            const row = root.served(root.pauseAll);
+            Expect.expect("Joel's own stop says he stopped them",
+                String(row.name).startsWith("You stopped"), row.name);
+            Expect.expect("Joel's own stop says its Return does nothing",
+                row.returnsNothing === true, String(row.returnsNothing));
+            Expect.same("Joel's own stop's foot drops only Return",
+                FootReturn.keysOf(row, root.foot), root.foot.slice(1));
+            const plate = root.drawn(row);
+            Expect.same("Joel's own stop's drawer says what he said",
+                root.factOf(plate, "pineapple:fact:said"), "pineapple stop all");
+            Expect.same("Joel's own stop's drawer says where in words",
+                root.factOf(plate, "pineapple:fact:where"), "pineapple stop all on vm");
+            Expect.same("Joel's own stop's drawer says nothing of Return opening",
+                plate.body, Words.of("for-you:source:pineapple").tells["stop:unlinked"]);
+            // A stop on everything has nothing wider to stop.
+            Expect.same("Joel's own stop's drawer offers only Resume",
+                root.actsSaid(plate), [[Words.name("verb:pineapple:resume"), ""]]);
+            const before = Niri.spawned.length;
+            row.run();
+            Expect.same("Return on Joel's own stop opens nothing",
                 Niri.spawned.slice(before), []);
         }],
         ["another kind's foot is unchanged", () => {
