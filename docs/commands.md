@@ -458,7 +458,10 @@ omni help internal            the commands only machines run
   come from one set and read as `omni cell new`, and because many of its
   nouns, such as spend, the lan and vita, have no plural.
 - **A noun is unique across every part**, so `omni solum disk` and
-  `omni disk` are the same, and a part is never typed to reach one.
+  `omni disk` are the same, and a part is never typed to reach one. A
+  noun may share only its own part's name, as vita and flumen do: then
+  `omni vita` is that noun, and `omni vita --help` still lists the
+  part's other nouns.
 - **The action may come before the name or after it.** Unlike a
   collection's command above, a word after a noun is its action when
   it's one of the noun's, and its name when it isn't, so
