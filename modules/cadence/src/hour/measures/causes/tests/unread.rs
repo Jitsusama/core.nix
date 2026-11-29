@@ -1,6 +1,5 @@
-//! A mesh file the hour couldn't read: one the harness moved is let go
-//! quietly, and one unreadable holds the mark back, so the next hour
-//! reads it again.
+//! A mesh file the hour couldn't read: one the harness moved, or one
+//! unreadable, holds the mark back, so the next hour reads it again.
 
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
@@ -9,7 +8,11 @@ use super::super::heard::{Read, message_in, opened};
 use super::*;
 
 /// What `opened` hands on from `listed`, gathered, and the mark it gives.
-fn heard_of(listed: Vec<symbiosis::Listed>, now_ms: i64, since_ms: i64) -> (Vec<(Message, i64)>, i64) {
+fn heard_of(
+    listed: Vec<symbiosis::Listed>,
+    now_ms: i64,
+    since_ms: i64,
+) -> (Vec<(Message, i64)>, i64) {
     let mut heard = Vec::new();
     let through_ms = opened(listed, now_ms, since_ms, |message, written| {
         heard.push((message, written));
@@ -25,46 +28,64 @@ fn mark_in(folder: &Path) -> i64 {
         .through_ms
 }
 
+/// A file moved into its day's folder holds the mark to just before it,
+/// so the next hour lists it there, but one moved from the week's first
+/// day is the harness expiring it, which holds nothing back.
 #[test]
-fn a_file_moved_away_is_let_go_and_holds_nothing_back() {
+fn a_file_moved_away_holds_the_mark_unless_it_expired() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    let written = (NOW - 7200) * 1000;
-    let name = format!("{written}-SENDER-1-0000000a.json");
-    let gone = root.path().join(&name);
+    let gone = |ago: i64| {
+        let written = (NOW - ago) * 1000;
+        let name = format!("{written}-SENDER-1-{ago:08x}.json");
+        (root.path().join(&name), name, written)
+    };
+    let (path, name, _) = gone(7200);
     assert!(
-        matches!(message_in(&gone, &name), Read::LeftOut),
-        "a file the harness moved wasn't let go"
+        matches!(message_in(&path, &name), Read::Moved),
+        "a file the harness moved wasn't taken as moved"
     );
-    let (heard, through_ms) = heard_of(
-        vec![(gone, name, written)],
+    let since_ms = (NOW - WITHIN) * 1000;
+    let (heard, through_ms) = heard_of(vec![gone(7200)], NOW * 1000, since_ms);
+    assert!(
+        heard.is_empty() && through_ms == (NOW - 7200) * 1000 - 1,
+        "a file the harness moved was heard, or didn't hold the mark to just before it: \
+         {through_ms}"
+    );
+    let (_, through_ms) = heard_of(vec![gone(WITHIN - 60)], NOW * 1000, since_ms);
+    assert_eq!(
+        through_ms,
         NOW * 1000,
-        (NOW - WITHIN) * 1000,
-    );
-    assert!(
-        heard.is_empty() && through_ms == NOW * 1000,
-        "a file the harness moved was heard, or held the mark back to {through_ms}"
+        "a file expired from the week's first day held the mark back"
     );
 }
 
 /// Each unreadable file holds the mark to just before the earliest of
-/// them, but never past the week's start, before which none counts.
+/// them, but never past the week's start, before which none counts, and
+/// a readable file listed after them, older still, is heard that hour,
+/// since the next lists only from the mark.
 #[test]
 fn a_file_unreadable_holds_the_mark_to_just_before_it_within_the_week() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    let shut = |ago: i64| {
+    let file = |ago: i64| {
         let mut m = sent("cause: x | change: core.nix#1", ago, "@1JQPPC");
         m.id = format!("{}-SENDER-1-{ago:08x}", (NOW - ago) * 1000);
         write(root.path(), &m, ago);
         let name = format!("{}.json", m.id);
-        let path = root.path().join(&name);
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).expect("shut");
-        (path, name, (NOW - ago) * 1000)
+        (root.path().join(&name), name, (NOW - ago) * 1000)
+    };
+    let shut = |ago: i64| {
+        let listed = file(ago);
+        fs::set_permissions(&listed.0, fs::Permissions::from_mode(0o000)).expect("shut");
+        listed
     };
     let since_ms = (NOW - WITHIN) * 1000;
-    let (heard, through_ms) = heard_of(vec![shut(3600), shut(7200)], NOW * 1000, since_ms);
+    let listed = vec![shut(3600), shut(7200), file(3 * 3600)];
+    let (heard, through_ms) = heard_of(listed, NOW * 1000, since_ms);
     assert!(
-        heard.is_empty() && through_ms == (NOW - 7200) * 1000 - 1,
-        "two files unreadable didn't hold the mark to just before the earlier: {through_ms}"
+        heard.len() == 1 && through_ms == (NOW - 7200) * 1000 - 1,
+        "the readable file listed after two unreadable wasn't heard, or the mark wasn't held \
+         to just before the earlier unreadable: {} heard, {through_ms}",
+        heard.len()
     );
     let (_, through_ms) = heard_of(vec![shut(WITHIN + 60)], NOW * 1000, since_ms);
     assert_eq!(
