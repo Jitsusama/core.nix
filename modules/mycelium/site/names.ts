@@ -1,0 +1,288 @@
+// What each cell is called on the map, and the group a cell in no network
+// gathers in, decided from the cell's record apart from the drawing
+// (view.js), so each can be tried on its own.
+
+/** Words that never end a cut, since each leads into what was cut off. */
+const SMALL: ReadonlySet<string> = new Set([
+  "a",
+  "an",
+  "and",
+  "as",
+  "at",
+  "by",
+  "for",
+  "from",
+  "in",
+  "into",
+  "of",
+  "on",
+  "or",
+  "the",
+  "to",
+  "with",
+]);
+
+/** How many characters of a title a cell's short name keeps. */
+const NAME_ROOM = 26;
+
+/** A window's title cut short, with an ellipsis written as three stops. */
+const CUT_SHORT = /\u2026|\.\.\./u;
+const CUT_SHORT_EVERY = /\u2026|\.\.\./gu;
+
+/** What splits a title into words, and the stop a cut never ends on. */
+const SPACES = /\s+/u;
+const TRAILING_STOP = /[:,;]$/u;
+
+/**
+ * What a window's title is split by, and the fewest parts one has when it
+ * names the session between the program and the folder ("π - name - dir").
+ */
+const WINDOW_SPLIT = " - ";
+const WINDOW_NAMED = 3;
+
+/**
+ * Words of `text` up to `room` characters, cut at a whole word and never
+ * ending on a small one.
+ */
+const cut = (text: string, room: number): string => {
+  const kept: string[] = [];
+  let length = 0;
+  for (const word of text.split(SPACES)) {
+    if (length + word.length > room && kept.length > 0) {
+      break;
+    }
+    kept.push(word);
+    length += word.length + 1;
+  }
+  while (kept.length > 1 && SMALL.has((kept.at(-1) ?? "").toLowerCase())) {
+    kept.pop();
+  }
+  return kept.join(" ").replace(TRAILING_STOP, "");
+};
+
+/**
+ * Pi's own window title opens with its letter, and names the program and
+ * the folder, never the work, so it is never a cell's name.
+ */
+const PI_WINDOW = "\u03c0 - ";
+
+/** What splits a repository's key into its parts, and a branch into its. */
+const REPO_PARTS = /[:/]/u;
+const BRANCH_PARTS = "/";
+
+/** What a cell's short name was read from, best first. */
+type NamedFrom =
+  | "window"
+  | "purpose"
+  | "plan"
+  | "subject"
+  | "quest"
+  | "repository"
+  | "starter"
+  | "place";
+
+/** A cell's short name, and what it was read from. */
+interface Name {
+  readonly short: string;
+  readonly from: NamedFrom;
+}
+
+/**
+ * A cell as the drawing holds it, of what its name is read from: its
+ * window and purpose as the drawing reads them, the fields its record
+ * says as the node said them, and who started it, by address.
+ */
+interface Nameable {
+  readonly window?: string | null | undefined;
+  readonly purpose?: string | null | undefined;
+  readonly machine?: string | null | undefined;
+  readonly plan?: unknown;
+  readonly subjects?: unknown;
+  readonly quest?: unknown;
+  readonly repo?: unknown;
+  readonly trees?: unknown;
+  readonly cwd?: unknown;
+  readonly starter?: string | null | undefined;
+}
+
+/** A work tree a cell holds, of what its name reads: its repository's key and its branch. */
+interface Tree {
+  readonly repo: string;
+  readonly branch: string | null;
+}
+
+/** Whether `value` is a record of fields, as the node sends an object. */
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `value` as words that say something: none for a blank, pi's window title or another kind. */
+const saying = (value: unknown): string | null => {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const said = value.trim();
+  return said && !said.startsWith(PI_WINDOW) ? said : null;
+};
+
+/** A repository's name, its key's last part (`oars` of `github:harbour/oars`), as the node names it. */
+const repoName = (key: string): string => key.split(REPO_PARTS).filter(Boolean).at(-1) ?? key;
+
+/** The trees a cell holds, each with a repository, in the order it said them. */
+const treesOf = (trees: unknown): readonly Tree[] =>
+  Array.isArray(trees)
+    ? trees.flatMap((tree: unknown) => {
+        const repo = isRecord(tree) ? saying(tree["repo"]) : null;
+        return isRecord(tree) && repo ? [{ repo, branch: saying(tree["branch"]) }] : [];
+      })
+    : [];
+
+/** The repository a cell works in, by name: its own word, else its first tree's. */
+const repositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
+  const own = saying(cell.repo);
+  if (own) {
+    return repoName(own);
+  }
+  const [tree] = treesOf(cell.trees);
+  return tree ? repoName(tree.repo) : null;
+};
+
+/** The repository a cell works in, with its tree's branch's last part where it holds one. */
+const repositoryWords = (cell: Nameable): string | null => {
+  const repo = repositoryOf(cell);
+  const branch = treesOf(cell.trees)
+    .find((tree) => tree.branch && repoName(tree.repo) === repo)
+    ?.branch?.split(BRANCH_PARTS)
+    .filter(Boolean)
+    .at(-1);
+  return repo && branch ? `${branch} in ${repo}` : repo;
+};
+
+/** Where a cell runs in plain words: its folder's last part on its machine. */
+const placeWords = (cell: Nameable): string => {
+  const folder = (saying(cell.cwd) ?? "").split("/").filter(Boolean).at(-1);
+  return `${folder || "a cell"} on ${cell.machine || "no machine"}`;
+};
+
+/** The words in a window's title between the program and the folder ("name" of "π - name - dir"). */
+const windowMiddle = (window: string | null | undefined): string => {
+  const parts = (window ?? "").split(WINDOW_SPLIT);
+  return parts.length >= WINDOW_NAMED ? parts.slice(1, -1).join(WINDOW_SPLIT) : "";
+};
+
+/**
+ * What a cell with no window or title of its own says of itself, best
+ * first: what its plan does next, its first subject, its quest, its
+ * repository and tree, and who started it.
+ */
+const RUNGS: readonly (readonly [NamedFrom, (cell: Nameable) => string | null])[] = [
+  ["plan", (cell) => (isRecord(cell.plan) ? saying(cell.plan["next"]) : null)],
+  [
+    "subject",
+    (cell) =>
+      (Array.isArray(cell.subjects) ? cell.subjects.map(saying).find(Boolean) : null) ?? null,
+  ],
+  ["quest", (cell) => saying(cell.quest)],
+  ["repository", repositoryWords],
+  ["starter", (cell) => (saying(cell.starter) ? `started by ${saying(cell.starter)}` : null)],
+];
+
+/** The rungs whose words are cut to a name's room, as a title is. */
+const CUT_RUNGS: ReadonlySet<NamedFrom> = new Set(["plan", "subject"]);
+
+/**
+ * A session's short name: the one its window goes by ("Git upkeep" of
+ * "π - Git upkeep - kestrel"), else its project's title cut short, else
+ * the window's own where it was cut mid-word. A cell with none of those,
+ * as a World lane whose only title is pi's window, goes by the best it
+ * says of itself (RUNGS), and one saying nothing by where it runs, never
+ * by its code nor as unnamed.
+ */
+const nameOf = (cell: Nameable): Name => {
+  const middle = windowMiddle(cell.window);
+  if (middle && !CUT_SHORT.test(middle)) {
+    return { short: middle, from: "window" };
+  }
+  const purpose = saying(cell.purpose);
+  if (purpose) {
+    return { short: cut(purpose, NAME_ROOM), from: "purpose" };
+  }
+  const kept = middle.replace(CUT_SHORT_EVERY, "").trim();
+  if (kept) {
+    return { short: kept, from: "window" };
+  }
+  for (const [from, said] of RUNGS) {
+    const words = said(cell);
+    if (words) {
+      return { short: CUT_RUNGS.has(from) ? cut(words, NAME_ROOM) : words, from };
+    }
+  }
+  return { short: placeWords(cell), from: "place" };
+};
+
+/** The form a machine is drawn in, as health.ts's machineForm says it; none where unlisted. */
+type Form = "basin" | "lent" | "shut" | null | undefined;
+
+/** A group of cells in no network, as the drawing gathers them. */
+interface Gathering {
+  readonly key: string;
+  readonly name: string;
+  readonly carries: string;
+}
+
+/** A cell as the drawing holds it, of what its group is read from. */
+interface Gatherable {
+  readonly repo?: unknown;
+  readonly trees?: unknown;
+  readonly machine?: string | null | undefined;
+}
+
+/**
+ * The group a cell in no network gathers in: its repository's, named by
+ * the repository, else its machine's, named as what the machine is: lanes
+ * on one lent or borrowed from a basin, sessions on bare metal or one the
+ * node doesn't list. Each kind's keys begin apart (#repository., #machine),
+ * and no network's key begins with #, so no two groups share one, and a
+ * cell keeps its group's key from one reading to the next.
+ */
+const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
+  const repo = repositoryOf(cell);
+  if (repo) {
+    return {
+      key: `#repository.${repo}`,
+      name: repo,
+      carries: `cells working in the ${repo} repository, in no network`,
+    };
+  }
+  const on = cell.machine || "";
+  const kind = form === "lent" || form === "basin" ? "Lanes" : "Sessions";
+  return {
+    key: on ? `#machine.${on}` : "#machine",
+    name: `${kind} on ${on || "no machine"}`,
+    carries: on ? `cells on ${on} in no network` : "cells on no known machine, in no network",
+  };
+};
+
+/**
+ * The network a cell in no network is drawn in: that of the cell that
+ * started it, else of whoever started that one, and on up, as `networkOf`
+ * says each is drawn in; none where nobody up the line is in one, or the
+ * line loops back.
+ */
+const homeOf = <Home>(
+  address: string,
+  startedBy: ReadonlyMap<string, string>,
+  networkOf: (address: string) => Home | null,
+): Home | null => {
+  const seen = new Set([address]);
+  for (let at = startedBy.get(address); at !== undefined && !seen.has(at); at = startedBy.get(at)) {
+    const home = networkOf(at);
+    if (home !== null) {
+      return home;
+    }
+    seen.add(at);
+  }
+  return null;
+};
+
+export type { Form, Gathering, Name, NamedFrom };
+export { cut, gatheringOf, homeOf, nameOf, SMALL };

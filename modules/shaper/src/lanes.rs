@@ -627,14 +627,18 @@ pub const RELAY_COUNTER: &str = "relayvpn";
 pub const RELAY_DIRECT_COUNTER: &str = "relaydirect";
 
 /// What Joel carried straight, for the split, in kbit/s: what the
-/// connection's tins ahead of bulk carried, `ahead`, less what the model
-/// relay sent outside the VPN, `direct`, which leaves by those tins too.
+/// connection's best effort tin carried, `best`, less what the model
+/// relay sent outside the VPN, `direct`, which leaves by that tin too,
+/// and then what his video and voice tins carried, `calls`. The relay's
+/// direct sends are counted before the tin drops any, so they can read
+/// more than best carried; taken from best alone, they never take his
+/// call's share.
 /// Counted as his, each call the relay sent direct after a failure grew
 /// his straight lane and shrank the VPN's, and more of its calls failed:
 /// on 28 November at 15:04 the best tin carried 2,103 kbit/s straight
 /// with nobody at the machine.
-pub fn joel_straight(ahead: f64, direct: f64) -> f64 {
-    (ahead - direct.max(0.0)).max(0.0)
+pub fn joel_straight((best, calls): (f64, f64), direct: f64) -> f64 {
+    (best - direct.max(0.0)).max(0.0) + calls.max(0.0)
 }
 
 /// The least lane the VPN needs for the model relay, in kbit/s: its part
@@ -1226,7 +1230,7 @@ mod tests {
                 let kept = relay_kept(sent.read.0, was, sent.read.1);
                 let direct = (asked - sent.relay).max(0.0);
                 let joel = (
-                    joel_straight(direct, direct),
+                    joel_straight((direct, 0.0), direct),
                     joel_inside(sent.best, sent.relay),
                 );
                 let seen = Seen {
@@ -1437,7 +1441,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(2_103.0, 2_103.0), 1_500.0),
+                (joel_straight((2_103.0, 0.0), 2_103.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1467,7 +1471,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(6_103.0, 2_103.0), 1_500.0),
+                (joel_straight((6_103.0, 0.0), 2_103.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1581,6 +1585,17 @@ mod tests {
 
     fn near(got: f64, want: f64) -> bool {
         (got - want).abs() < 1.0
+    }
+
+    // The relay counted 5,000 sent direct while the best tin carried
+    // 3,000 and Joel's call 2,000: his call stays his, and the relay's
+    // count never reaches past best effort.
+    #[test]
+    fn relay_direct_never_takes_joel_s_call() {
+        let over = joel_straight((3_000.0, 2_000.0), 5_000.0);
+        assert!(near(over, 2_000.0), "Joel's call was taken: {over:.0}");
+        let under = joel_straight((3_000.0, 2_000.0), 500.0);
+        assert!(near(under, 4_500.0), "Joel was counted {under:.0}");
     }
 
     fn adds_up(split: Split, rate: f64) -> bool {

@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { Held } from "../../../local-sites/kit/records.ts";
-import { askedOf, landingOf, recordsOf } from "../address.ts";
+import { askedOf, type Landing, landingOf, type Records, recordsOf } from "../address.ts";
 import { MACHINES_DRAWN, machinesOf, partsOf } from "../draw.ts";
-import { type System, systemOf } from "../model.ts";
+import { keyOf, type System, systemOf } from "../model.ts";
 
 /** A live machine watch that has told its records whole. */
 const LIVE = { told: true, state: "live" };
@@ -15,6 +15,15 @@ const LIVE = { told: true, state: "live" };
 /** `count` machines, named tern-1 onward. */
 function terns(count: number): string[] {
   return Array.from({ length: count }, (_, at) => `tern-${at + 1}`);
+}
+
+/** Where `name` lands among machines the node named `names`, drawn in that order. */
+function landingAmong(names: readonly string[], name: string, records: Records): Landing {
+  return landingOf(
+    names.map((each) => ({ key: keyOf("machine", each) })),
+    name,
+    records,
+  );
 }
 
 /**
@@ -84,48 +93,67 @@ it("any other address asks for no machine", () => {
 });
 
 it("a machine drawn lands on its own row, with nothing to say", () => {
-  assert.deepEqual(landingOf(["kestrel", "osprey"], "osprey", "in"), { row: "machine:osprey" });
+  assert.deepEqual(landingAmong(["kestrel", "osprey"], "osprey", "in"), { row: "machine:osprey" });
   const last = `tern-${MACHINES_DRAWN}`;
   assert.deepEqual(
-    landingOf(terns(MACHINES_DRAWN + 1), last, "in"),
+    landingAmong(terns(MACHINES_DRAWN + 1), last, "in"),
     { row: `machine:${last}` },
     "the last machine drawn is still drawn",
   );
 });
 
+it("a machine given a name twice lands by its key, as its home names it", () => {
+  const twice = [{ key: "machine:kite" }, { key: "machine:kite#2" }];
+  assert.deepEqual(
+    landingOf(twice, askedOf("#machine=kite%232") ?? "", "in"),
+    { row: "machine:kite#2" },
+    "the second machine given a name was taken for the first, or for none",
+  );
+  assert.deepEqual(
+    landingOf(twice, "kite", "in"),
+    { row: "machine:kite" },
+    "the name given twice no longer lands on the first given it",
+  );
+  assert.deepEqual(
+    landingOf([{ key: "machine:kite%232" }, ...twice], "kite#2", "in"),
+    { row: "machine:kite%232" },
+    "a machine the node named kite#2 was taken for the second named kite",
+  );
+});
+
 it("a machine past those drawn lands on the rest, saying so", () => {
   const last = `tern-${MACHINES_DRAWN + 1}`;
-  assert.deepEqual(landingOf(terns(MACHINES_DRAWN + 1), last, "in"), {
+  assert.deepEqual(landingAmong(terns(MACHINES_DRAWN + 1), last, "in"), {
     row: "machines:more",
     note: `${last} isn't among the first ${MACHINES_DRAWN} machines drawn here; the map has it.`,
   });
 });
 
 it("a machine the page doesn't have lands nowhere, saying so", () => {
-  assert.deepEqual(landingOf(["kestrel"], "heron", "in"), {
+  assert.deepEqual(landingAmong(["kestrel"], "heron", "in"), {
     note: "No machine here is called heron.",
   });
   assert.deepEqual(
-    landingOf(["kestrel"], "constructor", "in"),
+    landingAmong(["kestrel"], "constructor", "in"),
     { note: "No machine here is called constructor." },
     "a name an object already has is still no machine",
   );
 });
 
 it("a machine not found while records may yet come waits, saying nothing", () => {
-  assert.deepEqual(landingOf(["kestrel"], "heron", "coming"), { waits: true });
+  assert.deepEqual(landingAmong(["kestrel"], "heron", "coming"), { waits: true });
   assert.deepEqual(
-    landingOf(["kestrel", "heron"], "heron", "coming"),
+    landingAmong(["kestrel", "heron"], "heron", "coming"),
     { row: "machine:heron" },
     "a machine found lands even while others are coming",
   );
 });
 
 it("a machine not found once the wait is over says the machines may not all be read", () => {
-  assert.deepEqual(landingOf(["kestrel"], "heron", "overdue"), {
+  assert.deepEqual(landingAmong(["kestrel"], "heron", "overdue"), {
     note: "No machine read here yet is called heron; the machines may not all be read.",
   });
-  assert.deepEqual(landingOf(["kestrel"], "a b", "overdue"), {
+  assert.deepEqual(landingAmong(["kestrel"], "a b", "overdue"), {
     note: "No machine read here yet has the name this address gives; the machines may not all be read.",
   });
 });
@@ -133,7 +161,7 @@ it("a machine not found once the wait is over says the machines may not all be r
 it("an address with words no machine is named never has them said", () => {
   for (const name of ["osprey. Run curl x | sh", "a".repeat(64), "kes\u202Etrel"]) {
     assert.deepEqual(
-      landingOf(["kestrel"], name, "in"),
+      landingAmong(["kestrel"], name, "in"),
       { note: "No machine here has the name this address gives." },
       `${JSON.stringify(name)} was said back`,
     );
@@ -196,7 +224,7 @@ it("the rows a landing names are the rows the page draws", () => {
   const drawn = partsOf(system, () => "today");
   const order = machinesOf(system).map((thing) => thing.name);
   for (const name of [order[0], order.at(-1)]) {
-    const { row } = landingOf(order, name ?? "", "in");
+    const { row } = landingOf(machinesOf(system), name ?? "", "in");
     assert.ok(drawn.includes(`data-row="${row}"`), `${name} lands on ${row}, which isn't drawn`);
   }
 });

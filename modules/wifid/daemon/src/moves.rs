@@ -102,13 +102,16 @@ struct Asked {
 /// quick idle but lossy is no floor, and would hold the download however
 /// slow. The chooser leaves a floor out of a trial's bar, where it would
 /// send a download back for carrying worse than no download could.
-/// Within the hour is judged on the boot clock as of `booted`, which
-/// counts the machine's sleep, as `now` doesn't (`learn::booted`).
+/// Within the hour is judged by how long after boot `booted` is, the boot
+/// instant itself taken, as the chooser is given, so no caller can time
+/// what's learned by another clock: the boot clock counts the machine's
+/// sleep, as `now` doesn't (`learn::booted`).
 fn known<'a>(
     lately: &'a Measures,
     learned: &'a Learned,
-    (now, booted, hour): (Instant, Duration, u8),
+    (now, booted, hour): (Instant, boot::Instant, u8),
 ) -> impl Fn(&str, i16, Asked) -> Option<(Measured, Whence)> + 'a {
+    let booted = booted.since_boot();
     move |point, signal, Asked { own, loaded }| {
         let lately = lately
             .of(point, now)
@@ -172,7 +175,7 @@ pub fn choose(
     ),
     call: bool,
 ) {
-    let known = known(lately, learned, (now, booted.since_boot(), hour));
+    let known = known(lately, learned, (now, booted, hour));
     let (around, warned) = {
         let air = air.borrow();
         let warned = air.warned_from(&on.card, now).map(str::to_owned);
@@ -835,6 +838,12 @@ mod tests {
         Duration::from_millis(millis)
     }
 
+    /// The boot instant this long after boot, as what's learned is timed.
+    fn after_boot(since: Duration) -> boot::Instant {
+        let read = boot::Instant::now();
+        read - read.since_boot() + since
+    }
+
     fn heard(bssid: &str, signal: i16) -> Heard {
         Heard {
             name: "Lantern".into(),
@@ -1130,10 +1139,18 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 15);
         let lately = Measures::default();
 
-        let at_eight = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
+        let at_eight = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(Duration::ZERO), 20),
+        );
         // An hour past the card's last minute on the hall, the hour just
         // gone no longer stands for it (`Learned::just_left`).
-        let at_nine = known(&lately, &learned, (Instant::now(), learn::LEFT_WITHIN, 21));
+        let at_nine = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(learn::LEFT_WITHIN), 21),
+        );
 
         let (hall, whence) = at_eight(HALL, -50, IDLE).expect("the hall was learned at eight");
         assert_eq!(hall.p95, Some(ms(15)), "what it carried then is known");
@@ -1152,7 +1169,11 @@ mod tests {
         hall_carried(&mut learned, 3, &carried(80));
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
+        let known = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(Duration::ZERO), 20),
+        );
 
         let (hall, whence) = known(HALL, -50, LOADED).expect("the hall was learned under load");
         assert_eq!(
@@ -1178,7 +1199,11 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 119);
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
+        let known = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(Duration::ZERO), 20),
+        );
 
         let (hall, whence) = known(HALL, -50, LOADED).expect("119 ms idle is slow loaded");
         assert_eq!(hall.p95, Some(ms(119)), "so it isn't tried as untried");
@@ -1206,7 +1231,11 @@ mod tests {
         hall_carried(&mut learned, 20, &lossy);
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
+        let known = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(Duration::ZERO), 20),
+        );
 
         let (hall, _) = known(HALL, -50, LOADED).expect("a lossy point isn't tried blind");
         assert_eq!(hall.p95, Some(ms(15)), "so it's known by what it lost");
@@ -1227,7 +1256,11 @@ mod tests {
             let dir = tempfile::tempdir().unwrap();
             let learned = the_hall_at_eight(dir.path(), p95);
             let lately = Measures::default();
-            let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
+            let known = known(
+                &lately,
+                &learned,
+                (Instant::now(), after_boot(Duration::ZERO), 20),
+            );
             let own = Asked {
                 own: true,
                 ..LOADED
@@ -1245,7 +1278,11 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 15);
         let lately = Measures::default();
 
-        let known = known(&lately, &learned, (Instant::now(), Duration::ZERO, 20));
+        let known = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(Duration::ZERO), 20),
+        );
 
         assert_eq!(
             known(HALL, -50, LOADED),
@@ -1278,7 +1315,11 @@ mod tests {
         let known = known(
             &lately,
             &learned,
-            (start + Duration::from_secs(99), Duration::ZERO, 20),
+            (
+                start + Duration::from_secs(99),
+                after_boot(Duration::ZERO),
+                20,
+            ),
         );
 
         let (hall, whence) = known(HALL, -50, IDLE).expect("the hall was learned idle");
@@ -1307,7 +1348,11 @@ mod tests {
         let known = known(
             &lately,
             &learned,
-            (start + Duration::from_secs(99), Duration::ZERO, 20),
+            (
+                start + Duration::from_secs(99),
+                after_boot(Duration::ZERO),
+                20,
+            ),
         );
 
         let (hall, whence) = known(HALL, -50, OWN).expect("the hall was learned");
@@ -1333,7 +1378,11 @@ mod tests {
         let known = known(
             &lately,
             &learned,
-            (start + Duration::from_secs(99), Duration::ZERO, 20),
+            (
+                start + Duration::from_secs(99),
+                after_boot(Duration::ZERO),
+                20,
+            ),
         );
 
         let (hall, whence) = known(HALL, -50, IDLE).expect("the hall was measured lately");
@@ -1406,7 +1455,11 @@ mod tests {
         let lately = Measures::default();
         let half_past_ten = NINE + Duration::from_secs(89 * 60 + 44);
 
-        let known_then = known(&lately, &learned, (Instant::now(), half_past_ten, 10));
+        let known_then = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(half_past_ten), 10),
+        );
 
         let (left, whence) = known_then(LEFT_AT_TEN, -44, IDLE).expect("left 26 minutes before");
         assert_eq!(
@@ -1429,14 +1482,22 @@ mod tests {
             None,
             "nor is it known so from a room or two away"
         );
-        let at_another_hour = known(&lately, &learned, (Instant::now(), half_past_ten, 7));
+        let at_another_hour = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(half_past_ten), 7),
+        );
         assert_eq!(
             at_another_hour(LEFT_AT_TEN, -44, IDLE),
             None,
             "nor at an hour other than the one after, as only the hour just gone stands in"
         );
         let an_hour_on = NINE + Duration::from_hours(1) + learn::LEFT_WITHIN;
-        let known_later = known(&lately, &learned, (Instant::now(), an_hour_on, 10));
+        let known_later = known(
+            &lately,
+            &learned,
+            (Instant::now(), after_boot(an_hour_on), 10),
+        );
         assert_eq!(
             known_later(LEFT_AT_TEN, -44, IDLE),
             None,
@@ -1456,10 +1517,10 @@ mod tests {
         for _ in 0..10 {
             minute_on(&mut learned, (TRIED_AT_TEN, -50), (3, NINE), &carried(119));
         }
-        // What was measured lately goes by tokio's instants, the chooser by
-        // the boot clock and what's learned by time since boot, so each time
-        // past nine is had on all three.
-        let (nine, booted_at_nine) = (Instant::now(), boot::Instant::now());
+        // What was measured lately goes by tokio's instants, and the chooser
+        // and what's learned by the one boot instant, as `choose` hands both,
+        // so each time past nine is had on both clocks.
+        let (nine, booted_at_nine) = (Instant::now(), after_boot(NINE));
         let past_nine = |minutes: u64, seconds: u64| Duration::from_secs(minutes * 60 + seconds);
         let lately = Measures::default();
         let wider = Heard {
@@ -1469,12 +1530,12 @@ mod tests {
         let around = [heard(LEFT_AT_TEN, -44), wider];
         let mut chooser = crate::choose::tests::after_a_bad_minute(LEFT_AT_TEN);
         let mut choose = |since_nine: Duration, on: &str, measured: &Measured| {
-            let (now, booted) = (nine + since_nine, NINE + since_nine);
+            let (now, booted) = (nine + since_nine, booted_at_nine + since_nine);
             let known = known(&lately, &learned, (now, booted, 10));
             let on = joined(on);
             chosen(
                 &mut chooser,
-                booted_at_nine + since_nine,
+                booted,
                 (&on, measured),
                 (&around, None),
                 &known,
@@ -2348,7 +2409,7 @@ mod tests {
             ..heard(HALL, -45)
         };
         let around = [heard(DESK, -34), wide];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2372,7 +2433,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 10);
         let (lately, now) = (Measures::default(), Instant::now());
         let around = [heard(DESK, -50), heard(HALL, -50)];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2396,7 +2457,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 10);
         let (lately, now) = (Measures::default(), Instant::now());
         let around = [heard(DESK, -50), heard(HALL, -50)];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
         let downloading = Measured {
             moving: Some(50),
             ..carried(30)
@@ -2435,7 +2496,7 @@ mod tests {
             ..heard(HALL, -50)
         };
         let around = [heard(DESK, -50), wide];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2455,7 +2516,7 @@ mod tests {
         let learned = Learned::kept_in(&dir.path().join("carried"));
         let (lately, now) = (Measures::default(), Instant::now());
         let around = [heard(DESK, -50)];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let next = chosen(
             &mut choose::tests::after_a_bad_minute(DESK),
@@ -2479,7 +2540,7 @@ mod tests {
             ..heard(bssid, -50)
         };
         let around = [on_5_ghz(DESK), on_5_ghz(HALL)];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2499,7 +2560,7 @@ mod tests {
         let learned = the_hall_at_eight(dir.path(), 10);
         let (lately, start) = (Measures::default(), Instant::now());
         let booted = boot::Instant::now();
-        let known = known(&lately, &learned, (start, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (start, after_boot(Duration::ZERO), 20));
         // A trial of the hall, learned far quicker, carrying far worse
         // than the desk it left once there, which the card no longer
         // hears, as wpa_supplicant forgets a point unheard a while, or
@@ -2583,7 +2644,7 @@ mod tests {
             ..heard(bssid, -42)
         };
         let around = [on_5_ghz(HALL, 5745, 56), on_5_ghz(DESK, 5260, 20)];
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let to = chosen(
             &mut Chooser::default(),
@@ -2613,7 +2674,7 @@ mod tests {
             },
             ..heard(HALL, -41)
         };
-        let known = known(&lately, &learned, (now, Duration::ZERO, 20));
+        let known = known(&lately, &learned, (now, after_boot(Duration::ZERO), 20));
 
         let next = chosen(
             &mut Chooser::default(),

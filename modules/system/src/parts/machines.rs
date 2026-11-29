@@ -12,7 +12,8 @@ use serde_json::Value;
 
 use super::builders::builders;
 use super::ties::ties;
-use super::{Answer, and, count, side_of, unread};
+use super::{Answer, and, count, plain_name, side_of, unread};
+use crate::keys::keyed;
 use crate::record::{Deeper, Health, Look, Part, Thing};
 use crate::words::grouped;
 
@@ -141,6 +142,8 @@ pub fn machines(
             (thing, looks)
         })
         .collect();
+    // Keyed in the node's order, before they are sorted as they stand.
+    keyed(read.iter_mut().map(|(thing, _)| thing));
     // The worst first, then by name, so the line a look wants leads. The
     // builders follow the machines, each kind the worst first.
     read.sort_by(|(a, _), (b, _)| b.health.cmp(&a.health).then_with(|| a.name.cmp(&b.name)));
@@ -194,6 +197,8 @@ pub fn machines(
     }
 }
 
+/// A machine's name as the node wrote it, which its sessions are keyed by;
+/// the name it is shown under is `plain_name`'s.
 fn name_of(said: &Value) -> &str {
     said.get("name").and_then(Value::as_str).unwrap_or("")
 }
@@ -243,7 +248,11 @@ impl Said {
 
 /// One machine: what its node says of it, then its sessions, each said
 /// only when it's worth saying, with the words of what is worth a look in
-/// it, its worst first.
+/// it, its worst first. Its name is made plain as a builder's is, and said
+/// unnamed where nothing of it is left, so the node's text never reaches
+/// the page unplain and a machine that can't be named is still seen. The
+/// node's own name is kept beside it, as the machine is keyed and found on
+/// the map by that; an empty one is none, since nothing finds it by that.
 fn machine(
     said: &Value,
     sessions: Option<&Value>,
@@ -273,11 +282,16 @@ fn machine(
     }
     let thing = Thing {
         kind: "machine",
-        name: name_of(said).to_owned(),
+        name: plain_name(said),
         health,
         says: line.join(", "),
         side,
         looks,
+        own: Some(name_of(said))
+            .filter(|own| !own.is_empty())
+            .map(str::to_owned),
+        // Each machine is keyed once all are read (keys.rs).
+        key: String::new(),
         address: None,
         ties: Value::Null,
     };
@@ -1192,6 +1206,68 @@ mod tests {
              read from every machine: {}",
             part.says
         );
+    }
+
+    #[test]
+    fn a_machine_s_name_is_said_as_plain_words_and_one_left_empty_unnamed() {
+        let hidden = json!({"name": "osp\u{200b}rey\u{1b}[0m", "state": "ready"});
+        let blank = json!({"name": "\u{200b}", "state": "unreachable"});
+        let part = machines(
+            &Ok(realm(&[laptop(&[], "healthy"), hidden, blank])),
+            &Err(String::new()),
+            None,
+            None,
+        );
+        let names: Vec<&str> = part
+            .things
+            .iter()
+            .map(|thing| thing.name.as_str())
+            .collect();
+        assert_eq!(
+            names,
+            ["unnamed", "laptop", "osprey"],
+            "a machine's name is said as it reads, its hidden characters and escapes gone, \
+             and one with nothing left is said unnamed, as a builder is"
+        );
+        assert_eq!(
+            part.side,
+            ["unnamed is out of reach"],
+            "a machine that can't be named is still said when it's worth a look"
+        );
+    }
+
+    #[test]
+    fn a_machine_is_called_by_the_node_s_own_name_where_it_is_shown_by_another() {
+        let machines_named = |names: &[Value]| {
+            let said: Vec<Value> = names
+                .iter()
+                .map(|name| json!({"name": name, "state": "ready"}))
+                .collect();
+            machines(&Ok(realm(&said)), &Err(String::new()), None, None)
+        };
+        let part = machines_named(&[json!("kite\u{200b}"), json!("osprey"), json!("\u{200b}")]);
+        let called: Vec<(&str, Option<&str>)> = part
+            .things
+            .iter()
+            .map(|thing| (thing.name.as_str(), thing.called()))
+            .collect();
+        assert_eq!(
+            called,
+            [
+                ("kite", Some("kite\u{200b}")),
+                ("osprey", None),
+                ("unnamed", Some("\u{200b}")),
+            ],
+            "a machine shown by a plain name the map doesn't know is called by the node's own"
+        );
+        for nameless in [json!(""), json!(7), Value::Null] {
+            let part = machines_named(std::slice::from_ref(&nameless));
+            assert_eq!(
+                part.things[0].called(),
+                None,
+                "a machine named {nameless} gives the map no name to find it by"
+            );
+        }
     }
 
     #[test]

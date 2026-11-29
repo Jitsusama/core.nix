@@ -19,20 +19,20 @@ use serde_json::Value;
 
 use super::at_risk::{self, Repo};
 use super::{Class, DAY, Measure, count, first_owner, lines, locked, misses, seconds, short};
+// The probe runs and the switches are each named where they're kept, so
+// this reads the same records as their other readers.
+use crate::axes::probes::RECORD as PROBES;
+use crate::hour::SWITCHES;
 use crate::tracking::{self, Tracking};
 
 /// The measure's key.
 pub const KEY: &str = "asks-unproven";
 
-/// Where the probe runs are kept, under the state folder: one line each,
-/// naming the ask by its id, when it ran, whether it passed, the switch it
-/// ran after and who ran it. Every cell here writes as the same person, so
-/// a run is taken as its keeper's probe runner wrote it; who may write one
-/// is that runner's to hold, as a cell is asked to run the probe itself.
-pub const PROBES: &str = "mission/probes.jsonl";
-
-/// Where the machine's switches are kept, under the state folder.
-const SWITCHES: &str = "integration/switches.jsonl";
+// The probe runs are one line each, naming the ask by its id, when it
+// ran, whether it passed, the switch it ran after and who ran it. Every
+// cell here writes as the same person, so a run is taken as its keeper's
+// probe runner wrote it; who may write one is that runner's to hold, as a
+// cell is asked to run the probe itself.
 
 /// Why the probe runs are unread when none has been written yet, which
 /// is no tear to mend.

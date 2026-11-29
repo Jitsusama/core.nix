@@ -308,7 +308,17 @@ feed speaks.
   `budgets.json` while the daemon's socket still takes a connection and
   the file is within eleven minutes, as long as the daemon beats without
   a pass that worked, rather than a pass each that took 20 seconds under
-  load (2026-11-07).
+  load (2026-11-07). A period cut one way, `report today by budget`, is
+  laid out the same way from what the watch's last pass summed, each
+  period under each cut, which the socket tells as a `tally` while that
+  pass is within the same eleven minutes, and the report says which
+  pass. With no watch to ask, the command reads the history for its
+  spend alone, leaving out the waste, the work and the shares rebuilt
+  that were four fifths of a whole read, and gives up after four
+  seconds unless asked to `--wait`, giving what the watch last wrote
+  for it in `collection.json` and exiting 75. On 28 November a whole
+  read of a 2.3 GB history on a disk 60% pressured ran past 170
+  seconds and printed nothing.
 
 ## Working on It
 

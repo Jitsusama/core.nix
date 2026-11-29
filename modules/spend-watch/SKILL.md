@@ -66,6 +66,10 @@ machine.
   into dollars. The whole across budgets is billed spend: what was metered
   and each plan's price, never its use. A budget marked undeclared was
   named in a log but not in the config; its spend still counts.
+- A period cut one way comes from the watch's last pass while it runs,
+  and says which pass. With no watch, a read of the history that takes
+  longer than 4 seconds gives what the watch last wrote for that report,
+  or nothing, and exits 75; `--wait` reads however long it takes.
 - A forecast's range is its 80% one, checked against the history by
   `spend-watch backtest`.
 - A finding marked expected (`spend-watch findings <key> expect`) stays in

@@ -188,7 +188,7 @@ pub fn relay(journal: Option<&str>) -> Vec<Measure> {
         share,
         judged(
             ANSWERED_502,
-            "requests the model relay answered pi 502 this hour",
+            "requests the model relay answered 502 this hour, pi's and the lend's",
             tally.answered_502,
             ANSWERED_502_AT_MOST,
             &tally.answered_why,
@@ -310,7 +310,9 @@ fn given<'a>(line: &'a str, then: &str) -> Option<&'a str> {
 
 /// Why the lend's request was answered 502 in a line of its own: the
 /// error after the 502 where it says one, else what it says before
-/// `, so`, as `4 of the lend's requests already go alone`.
+/// `, so`, as `4 of the lend's requests already go alone`. A line naming
+/// the connection it went on, `on connection 4.17`, always says its error,
+/// so the same cause groups whichever connection it was, as `given`'s do.
 fn lent_502(line: &str) -> Option<&str> {
     if !line.contains("the lend's request") {
         return None;

@@ -131,6 +131,33 @@ fn an_ended_sessions_pain_goes_to_a_holder_of_what_it_worked_on() {
     );
 }
 
+/// A cell kept apart holds no other cell's pain, so one a hub would hand
+/// it goes to the fallback, never hidden from the keeper as the apart
+/// cell's own (#6842's round, F83).
+#[test]
+fn a_cell_kept_apart_holds_no_others_pain_though_a_hub_names_it() {
+    let place = Place::new("hub-apart");
+    routed(&place, r#""apart":["FIT002"]"#);
+    a_day(&place);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"ended","working_on":"the dock's drawer"},
+        {"id":"s-fit","address":"FIT002","state":"idle"},
+        {"id":"s-hub","address":"HUB001","state":"idle"}]}}"#;
+    let ears = ears_with(&place, vec![Hub::new("dock:drawer", "HUB001", &["FIT002"])]);
+    let asked = asked_in(&ears, cells, |_| Sent::Went);
+    assert_eq!(
+        owners_of(&asked, "broken again"),
+        ["ORCH01"],
+        "another cell's pain went to a cell kept apart, not the fallback: {asked:?}"
+    );
+    assert!(
+        fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains("broken again"),
+        "the misses ledger left out another cell's pain a hub named a cell kept apart for"
+    );
+}
+
 #[test]
 fn a_session_known_to_be_the_void_holds_no_others_pain_though_the_routes_forgot_it() {
     let place = Place::new("hub-void-holder");
@@ -502,7 +529,7 @@ fn a_need_unkept_ahead_of_the_run_is_no_trouble() {
 
 /// read's state of one session's turn begun at `enter` whose first call
 /// failed at the provider and was tried again three minutes on.
-fn failed_at_the_provider(place: &Place, session: &str, enter: i64) {
+pub(super) fn failed_at_the_provider(place: &Place, session: &str, enter: i64) {
     let turns = json!([{"offset": 0, "enter": enter, "delivered": enter,
         "calls": [{"start": enter + 500, "ms": 2000, "stop": "error"},
                   {"start": enter + 180_000, "ms": 3000, "stop": "done"}],

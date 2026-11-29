@@ -14,6 +14,7 @@
 //! it opens the rest.
 
 use crate::hear::heard::Heard;
+use crate::hear::troubles::CELLLESS_AT_MOST_MS;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -62,6 +63,14 @@ pub struct Routes {
     /// rather than asked, since its owner answers it.
     #[serde(default)]
     pub told: Vec<String>,
+    /// Cells whose work lies outside the ledgers, as his own errands do:
+    /// a pain said in one goes to that cell alone, never the fallback
+    /// nor the keeper, and isn't written into the misses ledger, since
+    /// its owner carries it and the asks and misses ledgers don't hold
+    /// that work. A build from before this key refuses the file whole,
+    /// so take `apart` out of routes.json before rolling back past it.
+    #[serde(default)]
+    pub apart: Vec<String>,
 }
 
 impl Routes {
@@ -79,6 +88,16 @@ impl Routes {
             .as_deref()
             .is_some_and(|f| f.eq_ignore_ascii_case(address));
         !fallback && self.told.iter().any(|n| n.eq_ignore_ascii_case(address))
+    }
+
+    /// Whether the keeper hears nothing of a pain sent to `address`, in
+    /// any case: never the fallback's, which went to no owner of its own.
+    pub fn keeps_apart(&self, address: &str) -> bool {
+        let fallback = self
+            .fallback
+            .as_deref()
+            .is_some_and(|f| f.eq_ignore_ascii_case(address));
+        !fallback && self.apart.iter().any(|n| n.eq_ignore_ascii_case(address))
     }
 
     /// Why routes.json can't be used, when it's there but can't be read.
@@ -164,6 +183,8 @@ pub fn cells(printed: &str) -> BTreeMap<String, Cell> {
 
 /// The address a pain said in `session` goes to, or none for now: its own
 /// live cell, else the fallback when the session ended or is the void.
+/// A pain said in a cell kept apart goes to that cell alone, so once its
+/// session has ended it goes to no one.
 pub fn owner(
     session: &str,
     void: bool,
@@ -173,7 +194,13 @@ pub fn owner(
     // A session this realm's mycelium doesn't know may be another realm's,
     // whose words don't cross into this one, so it waits, counted open.
     cells.get(session)?;
-    own(session, void, cells, routes).or_else(|| routes.fallback.clone())
+    own(session, void, cells, routes).or_else(|| {
+        if apart(session, void, cells, routes) {
+            None
+        } else {
+            routes.fallback.clone()
+        }
+    })
 }
 
 /// The words a pain's subject is read from where no live cell of its own
@@ -267,6 +294,51 @@ pub fn own(
         .get(session)
         .filter(|cell| cell.live && !void && !routes.refuses(&cell.address))
         .map(|cell| cell.address.clone())
+}
+
+/// Whether a pain said in `session` is kept apart from the keeper: one
+/// said in a cell the routes keep apart, whatever its session is now,
+/// since the cell's work didn't change when its session ended. The
+/// void's pains are never kept apart.
+pub fn apart(session: &str, void: bool, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
+    apart_in(session, void, cells, routes).is_some()
+}
+
+/// The address of the cell `session` is said in, when `apart` finds the
+/// routes keep it apart.
+pub fn apart_in(
+    session: &str,
+    void: bool,
+    cells: &BTreeMap<String, Cell>,
+    routes: &Routes,
+) -> Option<String> {
+    cells
+        .get(session)
+        .filter(|cell| !void && routes.keeps_apart(&cell.address))
+        .map(|cell| cell.address.clone())
+}
+
+/// Whether a run over `cells` at `now` can't yet tell if a pain said in
+/// `session` at `at` is kept apart: the routes keep some cell apart and
+/// the node didn't name this session, having blinked or not listed it
+/// yet, so the pain would read as the keeper's before a run names its
+/// cell. A node naming no cells at all tells nothing of any session, so
+/// holds every pain until it names some. One naming others holds a pain
+/// only for as long as a node's blink is waited out from when it was
+/// said: a session never named past that, ended or another realm's, is
+/// judged as it was before cells were kept apart, so its pains still
+/// reach the keeper. The void's pains are never kept apart, so always
+/// placed.
+pub fn unplaced(
+    (session, void, at): (&str, bool, i64),
+    now: i64,
+    cells: &BTreeMap<String, Cell>,
+    routes: &Routes,
+) -> bool {
+    !void
+        && (cells.is_empty() || now - at < CELLLESS_AT_MOST_MS)
+        && !routes.apart.is_empty()
+        && !cells.contains_key(session)
 }
 
 /// His local time of day for a moment, as HH:MM.

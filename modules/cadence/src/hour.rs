@@ -25,9 +25,12 @@
 mod card;
 mod falling;
 mod good;
+// The axes read the asks list whole, and judge each of its lines a record,
+// by the hour's rule.
 pub(crate) mod ledger;
 mod lines;
-mod measures;
+// The axes read an ask's dates as the hour's measures do.
+pub(crate) mod measures;
 mod met;
 mod moved;
 mod net;
@@ -60,8 +63,8 @@ use card::compose;
 use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
-use owing::file;
-pub use owing::held_when_fixed;
+use owing::{ask_claims, file};
+pub use owing::{closed_together, held_when_fixed};
 use records::{RECORD_READ, aboard, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
@@ -70,6 +73,10 @@ use records::{RECORD_READ, aboard, tail};
 const NET_RULES: &str = "80ECO2";
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
+
+/// Where the machine's switches are kept, under the state folder, named
+/// here alone so the hour and its measures read the one record.
+const SWITCHES: &str = "integration/switches.jsonl";
 
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
 /// prints the hour's card, and sends it to the address given, the
@@ -98,10 +105,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     hour(to.as_deref(), &checkouts, &realms).map_err(failed)
 }
 
+/// What the hour kept, in its folder; the axes read it there too.
+pub(crate) const KEPT: &str = "hour.json";
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (_, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
-    let kept_at = folder.join("hour.json");
+    let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
     // Read once, so the misses measured and the words told for them come
     // from the same ledger; one not read whole leaves the misses unjudged.
@@ -236,10 +246,48 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
     send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
-    // findings and "fixed" lines again next hour rather than never.
-    findings::keep(&ledger_at, &ledger)?;
-    write_whole(&kept_at, &serde_json::to_string(&next)?)?;
-    Ok(())
+    // findings and "fixed" lines again next hour rather than never. The
+    // asks about claims of his rule go between the ledger and the hour,
+    // and the hour is kept whether they went or not.
+    let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now)?;
+    send_claims_and_keep(&mesh, claims, &kept_at, &serde_json::to_string(&next)?)
+}
+
+/// Files the asks about claims of his rule in `ledger` and keeps it whole
+/// at `ledger_at`, giving the asks to send. The hour calls it once the
+/// owners' questions are kept, so those keep none of the claims' lines.
+fn keep_with_claims(
+    ledger_at: &Path,
+    ledger: &mut Vec<findings::Entry>,
+    measures: &[Measure],
+    date: &str,
+    now: i64,
+) -> io::Result<Vec<(String, String)>> {
+    let claims = ask_claims(ledger, measures, date, now);
+    findings::keep(ledger_at, ledger)?;
+    Ok(claims)
+}
+
+/// Sends each ask about a claim of his rule to its sender, then keeps
+/// `record`, the hour's, whole at `kept_at` whether they went or not,
+/// and says a failed send only after. The hour calls it once the ledger
+/// holding the asks is kept, so a run stopped while sending them doesn't
+/// ask the same senders again next hour: each wakes its cell, and its
+/// claim leaves the count within the day, asked or not. The hour is kept
+/// though a send fails, since the card has gone: unkept, the next hour
+/// would tell its "fixed" lines again and lose what it saw of the asks.
+fn send_claims_and_keep(
+    mesh: &Mesh,
+    claims: Vec<(String, String)>,
+    kept_at: &Path,
+    record: &str,
+) -> io::Result<()> {
+    let sent = claims
+        .into_iter()
+        .filter(|(owner, _)| !owner.is_empty())
+        .try_for_each(|(owner, text)| mesh.send(&message(&owner, "finding", text)));
+    write_whole(kept_at, record)?;
+    sent
 }
 
 /// Sends `card` to `to`, and to the keeper the pain listener's routes
@@ -379,7 +427,7 @@ fn gather(
     // hour has this one's count to read against.
     let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
-    let switches = text(&state_home.join("integration/switches.jsonl"));
+    let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.
     let findings = measures::findings(
@@ -412,7 +460,7 @@ fn gather(
         &today(now),
         orchestrator,
     ));
-    all.push(measures::holds::read(state_home, &asks, now));
+    all.extend(measures::from_mesh(state_home, &asks, now));
     // Only the hour that files keeps what it read of the mesh; a look by
     // hand names no orchestrator, and keeps nothing.
     let keeps = orchestrator.is_some();
@@ -1026,6 +1074,39 @@ mod tests {
                 entry.key
             );
         }
+    }
+
+    /// An ask about a claim that can't be sent leaves the hour kept all the
+    /// same, since the card has gone, and the failure is said after it.
+    #[test]
+    fn a_claim_that_cant_be_sent_still_leaves_the_hour_kept() {
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        // No messages folder, so no send can go.
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let kept_at = dir.path().join("hour.json");
+        let record = r#"{"open": ["the backup ran twice"]}"#;
+        let ask = || ("ABC123".to_owned(), "whose words?".to_owned());
+        send_claims_and_keep(&mesh, vec![ask()], &kept_at, record)
+            .expect_err("a claim's ask went with no folder to go to");
+        assert_eq!(
+            fs::read_to_string(&kept_at).ok().as_deref(),
+            Some(record),
+            "a claim's failed ask left the hour unkept"
+        );
+
+        // With the folder there, the ask goes and the hour is kept too.
+        let folder = dir.path().join("mesh-workflow/messages");
+        fs::create_dir_all(&folder).expect("the messages folder");
+        fs::remove_file(&kept_at).expect("the last hour taken away");
+        send_claims_and_keep(&mesh, vec![ask()], &kept_at, record).expect("the claim's ask went");
+        assert_eq!(
+            fs::read_dir(&folder).expect("the messages read").count(),
+            1,
+            "the claim's ask wasn't sent"
+        );
+        assert!(kept_at.exists(), "the hour wasn't kept after its asks went");
     }
 
     #[test]

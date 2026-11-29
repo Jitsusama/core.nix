@@ -1122,7 +1122,8 @@ def test_new_work_is_pictured_from_its_folder_to_its_window(  # noqa: PLR0915
         # The moment after Return is what Joel judges took or not, so it's kept as it is,
         # not once the screen holds still, which a start under way may never do.
         if desktop.values["shots"]:
-            machine.sleep(1)  # A beat, as his eye takes in what Return changed.
+            # A beat, as his eye takes in what Return changed.
+            machine.sleep(dt.timedelta(seconds=1))
             machine.screenshot("new-work-5-returned")
         machine.wait_until_succeeds(
             desktop.in_session(f"grep -qx '{folder} ' {opened}"),
@@ -1157,7 +1158,7 @@ def test_new_work_is_pictured_from_its_folder_to_its_window(  # noqa: PLR0915
         desktop.shoot("new-work-8-same")
         # Room for a second start, asked at this Return, to reach the stand-in pi, which
         # writes pi-opened the moment it runs; nothing to wait for comes if none was asked.
-        machine.sleep(10)
+        machine.sleep(dt.timedelta(seconds=10))
         again = desktop.as_account(f"cat {opened} 2>/dev/null; true").strip()
         assert again == "", f"the same words started the work again: {again!r}"
     finally:
@@ -1204,7 +1205,7 @@ def test_a_start_the_shell_restarted_under_is_told_by_the_shell_started_again(
             desktop.in_session("qs ipc call launcher list > /dev/null"),
             timeout=dt.timedelta(seconds=120),
         )
-        noticed(desktop, UNANSWERED, before, dt.timedelta(seconds=ASKER_ANSWERS + 60))
+        noticed(desktop, UNANSWERED, before, ASKER_ANSWERS + dt.timedelta(seconds=60))
         # The new shell said it told, so the daemon keeps it no more.
         starts_kept(desktop, 0)
         # There's no event for a notice never sent, so a second is waited for.
@@ -1253,9 +1254,9 @@ def test_a_start_a_switch_cut_off_is_told_once(desktop: Desktop) -> None:
         # told it: at its first look every START_SETTLES past that, so as late as a second
         # step on, its notice landing after. There's no event for a notice never sent, so
         # that's waited.
-        waited = time.monotonic() - asked
+        waited = dt.timedelta(seconds=time.monotonic() - asked)
         latest = ASKER_ANSWERS + 2 * START_SETTLES + NOTICE_LANDS
-        machine.sleep(max(NOTICE_LANDS, int(latest - waited) + 1))
+        machine.sleep(max(NOTICE_LANDS, latest - waited + dt.timedelta(seconds=1)))
         told = starts_noticed(desktop)
         assert told == before + 1, f"a cut-off start was noticed {told - before} times"
     finally:
@@ -1310,13 +1311,13 @@ WALK_ENDED = shlex.quote("launcher: new work wasn't started")
 # The starts the agents daemon keeps until the shell says it told Joel (modules/agents/home.nix's
 # --kept folder, starts.rs's FILE).
 STARTS_KEPT = "~/.local/state/agents/starts.json"
-# Seconds for a notice spawned as a walk's end is journalled to reach the notices daemon's
+# How long a notice spawned as a walk's end is journalled to reach the notices daemon's
 # kept list, waited before saying none came: there's no event for a notice never sent.
-NOTICE_LANDS = 3
-# Seconds a shell waits before telling a kept start it never asked (Sprouting.js's SETTLE_MS),
+NOTICE_LANDS = dt.timedelta(seconds=3)
+# How long a shell waits before telling a kept start it never asked (Sprouting.js's SETTLE_MS),
 # and from the start's asking (its ASKER_ANSWERS_MS).
-START_SETTLES = 5
-ASKER_ANSWERS = 75
+START_SETTLES = dt.timedelta(seconds=5)
+ASKER_ANSWERS = dt.timedelta(seconds=75)
 STARTS_NOTICED = '.notices[]? | select(.app == "Agents" and .summary == "Start New Work")'
 UNANSWERED = (
     "the node didn't answer in time; it may still start it, so look in Agents before asking again"

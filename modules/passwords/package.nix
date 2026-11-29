@@ -40,6 +40,10 @@ rustPlatform.buildRustPackage {
   sourceRoot = "source/passwords";
   cargoLock.lockFile = ./Cargo.lock;
   doCheck = words != null;
+  # Only the build that runs the tests lets kitty's socket be held alone
+  # on a kernel before 6.5, as the builders' may be (Cargo.toml says why);
+  # a machine's own build, handed no words, refuses to type there.
+  buildFeatures = lib.optional (words != null) "tests-on-kernels-without-pidfds";
   # The asks' tests make git trees to ask from, and hand the daemon the
   # store's git by its whole path, as a machine hands it.
   nativeCheckInputs = [ git ];
