@@ -299,11 +299,18 @@ pub fn apart(session: &str, void: bool, cells: &BTreeMap<String, Cell>, routes: 
             .is_some_and(|cell| routes.keeps_apart(&cell.address))
 }
 
-/// Whether a run over `cells` can't tell which pains are kept apart: the
-/// node named no cells while the routes keep some apart, so a pain said
-/// in one of those would read as the keeper's until a run names its cell.
-pub fn blind(cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
-    cells.is_empty() && !routes.apart.is_empty()
+/// Whether a run over `cells` can't tell if a pain said in `session` is
+/// kept apart: the routes keep some cell apart and the node didn't name
+/// this session, having blinked or not listed it yet, so the pain would
+/// read as the keeper's until a run names its cell. The void's pains are
+/// never kept apart, so always placed.
+pub fn unplaced(
+    session: &str,
+    void: bool,
+    cells: &BTreeMap<String, Cell>,
+    routes: &Routes,
+) -> bool {
+    !void && !routes.apart.is_empty() && !cells.contains_key(session)
 }
 
 /// His local time of day for a moment, as HH:MM.

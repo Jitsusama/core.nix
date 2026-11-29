@@ -402,7 +402,6 @@ fn ledgers_carrying(
     ears: &Ears,
     kept: &mut [Heard],
     apart: &dyn Fn(&Heard) -> bool,
-    blind: bool,
 ) -> Vec<heard::Line> {
     let ledgers: Vec<heard::Line> = ears
         .ledgers
@@ -411,7 +410,7 @@ fn ledgers_carrying(
         .collect();
     for h in kept {
         let looked = h.at >= ears.at - DAY_MS || h.closed_by.is_none();
-        if !blind && !h.carried && !stalled::is(h) && looked && !apart(h) {
+        if !h.carried && !stalled::is(h) && looked && !apart(h) {
             h.carried = heard::carried(&h.words, &ledgers);
         }
     }
@@ -443,7 +442,13 @@ pub fn hear_putting(
     let cells = route::cells(cells_printed);
     mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
-    let ledgers = ledgers_carrying(ears, &mut kept, &apart, route::blind(&cells, &routes));
+    // Unsent and said where this run can't tell, a pain may be a cell's
+    // kept apart, so nobody's line carries it and the keeper's ledger
+    // doesn't hold it until a run names its cell.
+    let withheld = |h: &Heard| {
+        apart(h) || (h.to.is_none() && route::unplaced(&h.session, h.void, &cells, &routes))
+    };
+    let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
     hear_logs(
         ears,
         &mut following,
@@ -511,7 +516,7 @@ pub fn hear_putting(
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
     }
-    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &apart);
+    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
     let (waiting, given_up) = unsent(&kept, ears.at, &apart);
@@ -640,10 +645,10 @@ fn hear_logs(
                 void: log.void,
                 // A pain said in a cell kept apart is that cell's own
                 // errand, never the keeper's, whatever a ledger quotes.
-                // Nor is one heard while no cells are named carried, as
-                // it may be said in such a cell.
+                // Nor is one heard where the node didn't name its session
+                // carried, as it may be said in such a cell.
                 carried: !apart
-                    && !route::blind(cells, routes)
+                    && !route::unplaced(&log.session, log.void, cells, routes)
                     && heard::carried(&said.words, ledgers),
                 apart_at: apart.then_some(ears.at),
                 words: said.words,

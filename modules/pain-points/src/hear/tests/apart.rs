@@ -167,54 +167,74 @@ fn a_pain_in_a_cell_kept_apart_past_its_time_is_given_up_unsent() {
     );
 }
 
+/// Listings that don't name the session a pain was said in: a node that
+/// blinked and named no cells, and one that named others but not it yet.
+const UNPLACED: [(&str, &str); 2] = [
+    ("", "named no cells"),
+    (
+        r#"{"Ok":{"Sessions":[{"id":"s-void","address":"VOID01","state":"idle"}]}}"#,
+        "named other cells but not its session",
+    ),
+];
+
 #[test]
-fn a_run_naming_no_cells_writes_no_pain_sent_to_a_cell_kept_apart() {
-    let said = [user("e1", "2026-11-16T19:30:00.000Z", "no, that's broken")];
-    let place = apart_place("blink-after-apart", &said);
-    let (_, sent) = run(&place, CELLS, true);
-    assert!(
-        sent.iter().any(|(to, _)| to == "ABC123"),
-        "the pain wasn't sent to its cell, so this case proves nothing: {sent:?}"
-    );
-    run(&place, "", true);
-    assert_eq!(
-        fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
-        "",
-        "a run whose node named no cells wrote a pain sent to a cell kept apart into the \
-         misses ledger"
-    );
+fn a_run_not_naming_its_session_writes_no_pain_sent_to_a_cell_kept_apart() {
+    for (n, (cells, how)) in UNPLACED.iter().enumerate() {
+        let said = [user("e1", "2026-11-16T19:30:00.000Z", "no, that's broken")];
+        let place = apart_place(&format!("blink-after-apart-{n}"), &said);
+        let (_, sent) = run(&place, CELLS, true);
+        assert!(
+            sent.iter().any(|(to, _)| to == "ABC123"),
+            "the pain wasn't sent to its cell, so this case proves nothing: {sent:?}"
+        );
+        run(&place, cells, true);
+        assert_eq!(
+            fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+            "",
+            "a run whose node {how} wrote a pain sent to a cell kept apart into the misses \
+             ledger"
+        );
+    }
 }
 
 #[test]
-fn a_run_naming_no_cells_leaves_a_pain_kept_apart_its_own_cells() {
-    let said = [user(
-        "e1",
-        "2026-11-16T19:30:00.000Z",
-        "the budget sheet is broken again",
-    )];
-    let place = apart_place("blink-before-apart", &said);
-    fs::write(
-        place.root.join("asks.jsonl"),
-        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-    )
-    .expect("a ledger");
-    run(&place, "", true);
-    let (_, sent) = run(&place, CELLS, true);
-    assert!(
-        place.heard().iter().all(|h| !h.carried),
-        "a run naming no cells marked a pain kept apart carried by another's ledger line"
-    );
-    assert!(
-        sent.iter()
-            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
-        "a pain kept apart heard while no cells were named wasn't sent to its own cell \
-         after: {sent:?}"
-    );
-    assert_eq!(
-        fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
-        "",
-        "a pain kept apart heard while no cells were named was written into the misses ledger"
-    );
+fn a_run_not_naming_its_session_leaves_a_pain_kept_apart_its_own_cells() {
+    for (n, (cells, how)) in UNPLACED.iter().enumerate() {
+        let said = [user(
+            "e1",
+            "2026-11-16T19:30:00.000Z",
+            "the budget sheet is broken again",
+        )];
+        let place = apart_place(&format!("blink-before-apart-{n}"), &said);
+        fs::write(
+            place.root.join("asks.jsonl"),
+            r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
+        )
+        .expect("a ledger");
+        // Twice, so the second judges a pain already kept, not one new.
+        run(&place, cells, true);
+        run(&place, cells, true);
+        assert!(
+            place.heard().iter().all(|h| !h.carried),
+            "a run whose node {how} marked a pain kept apart carried by another's ledger line"
+        );
+        let (_, sent) = run(&place, CELLS, true);
+        assert!(
+            place.heard().iter().all(|h| !h.carried),
+            "a pain kept apart heard while its node {how} was carried once it named it"
+        );
+        assert!(
+            sent.iter()
+                .any(|(to, text)| to == "ABC123" && text.contains("budget")),
+            "a pain kept apart heard while its node {how} wasn't sent to its own cell \
+             after: {sent:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+            "",
+            "a pain kept apart heard while its node {how} was written into the misses ledger"
+        );
+    }
 }
 
 #[test]
