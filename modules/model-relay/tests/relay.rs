@@ -1620,8 +1620,10 @@ async fn a_hand_over_ends_the_answer_in_hand_whole_and_the_next_ask_goes_to_the_
     );
 }
 
+/// A build that can't start under the relay leaves it serving on the build
+/// it runs, so the reload passes and says so rather than failing the switch.
 #[tokio::test(flavor = "current_thread")]
-async fn a_hand_over_to_a_build_that_cant_serve_is_refused_and_the_relay_carries_on() {
+async fn a_hand_over_to_a_build_that_cant_serve_is_kept_and_the_relay_carries_on() {
     let origin = origin().await;
     let host = origin.address.to_string();
     let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
@@ -1638,12 +1640,13 @@ async fn a_hand_over_to_a_build_that_cant_serve_is_refused_and_the_relay_carries
     let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
 
     assert!(
-        !handed.status.success() && successor.is_none(),
-        "a build that can't serve was handed over to: {}",
+        handed.status.success() && successor.is_none(),
+        "a build that can't serve was handed over to, or failed the reload: {}",
         said_of(&handed)
     );
     assert!(
-        said_of(&handed).contains("the new build left before it listened"),
+        said_of(&handed).contains("the new build left before it listened")
+            && said_of(&handed).contains("keeps the build it runs"),
         "the refusal didn't say why: {}",
         said_of(&handed)
     );
@@ -1678,8 +1681,8 @@ async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_c
     let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
 
     assert!(
-        !handed.status.success() && successor.is_none(),
-        "an ask from outside the reload was handed over to: {}",
+        handed.status.success() && successor.is_none(),
+        "an ask from outside the reload was handed over to, or failed: {}",
         said_of(&handed)
     );
     assert!(

@@ -502,10 +502,13 @@ fn hand_over(control: &str) -> Result<(), Failure> {
     }
     let answer = if first.trim() == ASKED {
         let mut answer = String::new();
-        stream
+        if let Err(why) = stream
             .set_read_timeout(Some(READY_WITHIN + ASKED_WITHIN))
             .and_then(|()| (&mut heard).take(ASK_AT_MOST).read_to_string(&mut answer))
-            .map_err(|why| refused(format!("the relay at {control} didn't answer: {why}")))?;
+        {
+            kept(&format!("the relay at {control} didn't answer: {why}"));
+            return Ok(());
+        }
         answer
     } else {
         first
@@ -531,7 +534,17 @@ fn hand_over(control: &str) -> Result<(), Failure> {
             );
             Ok(())
         }
-        None => Err(refused(answer.trim().to_owned())),
+        // Anything else leaves the relay serving on the build it runs, as
+        // where this build couldn't start under it or the relay is
+        // stopping, so the reload passes and says so rather than failing
+        // the switch and every one after it.
+        None => {
+            kept(&format!(
+                "the relay at {control} didn't take this build: {}",
+                answer.trim()
+            ));
+            Ok(())
+        }
     }
 }
 
