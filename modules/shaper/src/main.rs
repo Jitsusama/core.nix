@@ -1462,13 +1462,7 @@ fn run(options: &Options) -> Result<(), Failure> {
                 swept = true;
                 sweep(&held(&shaped, &vpns.0));
             }
-            for (name, s) in &mut shaped {
-                if primary.as_ref() != Some(name) {
-                    s.share_lanes((0.0, lanes::Agents::default()), (0.0, 0.0), t);
-                    s.vpn_least = 0.0;
-                    s.relayed = lanes::Relayed::default();
-                }
-            }
+            unshare_all_but(&mut shaped, primary.as_ref(), t);
             reach = local(&shaped, &vpns.0);
             watch_real_time(&mut shaped, (now - began).as_secs_f64(), typed_lifted);
             live.tune(live::trial(&options.trial));
@@ -1518,6 +1512,18 @@ fn run(options: &Options) -> Result<(), Failure> {
             traces.write(&traced(second, &shaped, &house));
         }
         thread::sleep(STEP);
+    }
+}
+
+/// Gives every link but the primary, which no VPN rides, no lanes to
+/// split and no relay to make room for, at `t` seconds.
+fn unshare_all_but(shaped: &mut BTreeMap<String, Shaped>, primary: Option<&String>, t: f64) {
+    for (name, s) in shaped {
+        if primary != Some(name) {
+            s.share_lanes((0.0, lanes::Agents::default()), (0.0, 0.0), t);
+            s.vpn_least = 0.0;
+            s.relayed = lanes::Relayed::default();
+        }
     }
 }
 
@@ -1716,6 +1722,29 @@ fn moved(applied: Option<u64>, kbit: u64) -> bool {
 /// their count.
 type Vpns = (BTreeMap<String, Vpn>, cost::Cost, lanes::Relay);
 
+/// What the VPNs' bulk tins hold, summed from each CAKE's `read` JSON. The
+/// drops are counted only while every VPN's CAKE was read, so one missed
+/// reads as a fresh count rather than a press.
+fn bulk_of(read: &[String]) -> lanes::Agents {
+    read.iter().map(|json| qdisc::bulk(json)).fold(
+        lanes::Agents {
+            dropped: Some(0),
+            ..lanes::Agents::default()
+        },
+        |all, tin| match tin {
+            Some(tin) => lanes::Agents {
+                backlog: all.backlog + tin.backlog,
+                flows: all.flows + tin.flows,
+                dropped: all.dropped.map(|d| d + tin.drops + tin.marks),
+            },
+            None => lanes::Agents {
+                dropped: None,
+                ..all
+            },
+        },
+    )
+}
+
 /// Keeps a CAKE on each VPN that's there, each way: up, under the class
 /// the primary uplink's lanes give the VPNs riding it, less what their own
 /// packets cost the uplink past what their CAKE counts; down, at a share
@@ -1739,25 +1768,7 @@ fn follow_vpns(
         .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
         .collect();
     let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
-    // The drops are counted only while every VPN's CAKE was read, so one
-    // missed reads as a fresh count rather than a press.
-    let agents = read.iter().map(|json| qdisc::bulk(json)).fold(
-        lanes::Agents {
-            dropped: Some(0),
-            ..lanes::Agents::default()
-        },
-        |all, tin| match tin {
-            Some(tin) => lanes::Agents {
-                backlog: all.backlog + tin.backlog,
-                flows: all.flows + tin.flows,
-                dropped: all.dropped.map(|d| d + tin.drops + tin.marks),
-            },
-            None => lanes::Agents {
-                dropped: None,
-                ..all
-            },
-        },
-    );
+    let agents = bulk_of(&read);
     let carried = sh(&words(&format!(
         "nft -j list counter inet {TABLE} {}",
         cost::COUNTER
