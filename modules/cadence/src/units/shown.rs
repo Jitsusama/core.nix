@@ -30,13 +30,15 @@ pub fn shown_from(unit: &str, said: &str) -> (Option<i64>, bool) {
     (since, run)
 }
 
-/// Whether `unit` is a scope systemd failed because its processes were
-/// gone before it could take them in, as it says by a result of
-/// `resources`. A second 1Password did so at 05:56 on 29 November, seeing
+/// Whether `unit` is a scope systemd failed with a result of `resources`:
+/// it couldn't set the scope up, most often since its processes were
+/// gone before it could take them in, though a failed attach says the
+/// same. A second 1Password did the first at 05:56 on 29 November, seeing
 /// one already running and closing, so the watch said its scope had
-/// failed and stayed down while 1Password ran. A scope never restarts, so
-/// there's nothing in one to stay down; an app that crashed as it
-/// started is told by its crash instead.
+/// failed and stayed down while 1Password ran. Either way a scope never
+/// restarts, so there's nothing in one to stay down; an app that crashed
+/// as it started is told by its crash instead (#7545's round, F1, F8,
+/// F10, F14).
 pub fn emptied(unit: &str, said: &str) -> bool {
     let scope = unit
         .rsplit_once('.')
@@ -64,6 +66,23 @@ pub fn leave_runs(failed: &mut Vec<Failed>, held: impl Fn(&str) -> bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// systemd says only what's asked, so a key the watch reads but
+    /// doesn't ask for reads as never said (#7545's round, F2, F6).
+    #[test]
+    fn the_watch_asks_systemd_for_every_key_it_reads() {
+        let asked: Vec<&str> = SHOW
+            .windows(2)
+            .filter(|pair| pair[0] == "-p")
+            .flat_map(|pair| pair[1].split(','))
+            .collect();
+        for key in ["StateChangeTimestamp", "Transient", "Description", "Result"] {
+            assert!(
+                asked.contains(&key),
+                "the watch reads {key} but doesn't ask systemd for it: {asked:?}"
+            );
+        }
+    }
 
     #[test]
     fn systemd_says_when_a_unit_failed_and_whether_systemd_run_started_it() {
