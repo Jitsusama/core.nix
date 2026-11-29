@@ -19,11 +19,13 @@ function stillAsks(since, now) {
 }
 
 // Since when a line is asking for a frame, as it hears something new at
-// `now`, its `timing` the one waiting (null for none): from the first thing
-// heard since a frame of it was last shown, so a stream of notices on a
-// locked screen, each heard before any frame, asks for ten seconds in all
-// rather than ten from the last. A frame shown ends the timing, and the
-// next thing heard asks afresh.
+// `now`, its `timing` the one waiting (null for none, else when it heard
+// the last thing, `heard`, and since when it asks, `asking`): from the
+// first thing of a stream heard with no frame of it shown, so a stream of
+// notices on a locked screen asks for ten seconds in all rather than ten
+// from the last. A frame shown ends the timing, and a stream ends with ten
+// seconds heard of nothing, so the next thing heard asks afresh rather
+// than being denied by a lock long over.
 function askingSince(timing, now) {
-    return timing === null ? now : timing.asking;
+    return timing === null || now - timing.heard >= askingFor ? now : timing.asking;
 }
