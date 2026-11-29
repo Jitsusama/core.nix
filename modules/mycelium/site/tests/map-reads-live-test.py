@@ -430,7 +430,9 @@ def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
 # Sessions in no network that say nothing of themselves but one thing each,
 # as a node said them before it said titles: a plan's next step, a subject,
 # a quest, a tree in the harbour repository, who started it, and nothing
-# but its folder, with pi's own window title. Each one the map can name by
+# but its folder, with pi's own window title, as its window or, as World
+# sends it, its title; and a lane in a window start-world titled, saying
+# its quest, its owner and its title. Each one the map can name by
 # its one thing but gather only by its machine, the map's check names
 # ungrouped; the one it can name only by its place, unnamed; and none for
 # the one its repository gathers, nor the one its starter's network holds.
@@ -444,6 +446,8 @@ SAID: dict[str, dict[str, object]] = {
     "TREE01": {"trees": [{"key": "t", "repo": "github:shore/harbour", "branch": "jsama/tides"}]},
     "STRT01": {"started_by": STARTER},
     "WORLD1": {"cwd": "/home/tester/world", "window": "π - world", "machine": "osprey"},
+    "WORLD2": {"cwd": "/home/tester/world", "title": "π - world", "machine": "osprey"},
+    "LANE01": {"window": "π - QEST-20261116-LANE01 TERN03 Caulk the Hull - Port Side"},
 }
 UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
 UNSAID_FAILURES = {
@@ -451,6 +455,8 @@ UNSAID_FAILURES = {
     "SUBJ01": "ungrouped",
     "QUES01": "ungrouped",
     "WORLD1": "unnamed",
+    "WORLD2": "unnamed",
+    "LANE01": "ungrouped",
 }
 
 
