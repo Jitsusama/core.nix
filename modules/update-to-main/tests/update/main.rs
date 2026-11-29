@@ -5477,8 +5477,10 @@ fn a_parent_s_follows_of_no_names_stops_the_update() {
     assert!(
         why.contains(&format!(
             "what the build reads of {NESTED} can't be told: its follows"
-        )) && why.contains("name a path that isn't input names")
-            && why.contains(&format!("`update-to-main lift {older}`")),
+        )) && why.contains(&format!(
+            "its follows in core's lock at {} name a path that isn't input names",
+            &core[..12]
+        )) && why.contains(&format!("`update-to-main lift {older}`")),
         "core's follows of no names didn't say whose, why, or how to lift the hold: {why}"
     );
 }
@@ -5500,7 +5502,7 @@ fn a_follows_into_a_parent_without_a_lock_stops_the_update() {
     assert!(
         why.contains(&format!(
             "what the build reads of {NESTED} can't be told: its follows"
-        )) && why.contains("lead to core/kit, which no lock has"),
+        )) && why.contains("in the flake's lock lead to core/kit, which no lock has"),
         "a follows into a core without a lock didn't say whose, or why: {why}"
     );
 }
@@ -5545,6 +5547,7 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
             match world.update().1 {
                 Line::Failed { why, .. }
                     if why.contains("what the build reads of core can't be told")
+                        && why.contains("its follows in the flake's lock")
                         && why.contains(said)
                         && world.builds() == 0 =>
                 {
@@ -5601,6 +5604,7 @@ fn a_hold_beside_a_nested_input_s_looping_follows_stops_the_update() {
     };
     assert!(
         why.contains(&format!("what the build reads of {NESTED} can't be told"))
+            && why.contains("its follows in the flake's lock pass through more than 32")
             && why.contains("as only a loop does")
             && why.contains(&format!("`update-to-main lift {older}`")),
         "a loop in core's mycelium follows didn't say whose, or how to lift the hold: {why}"
