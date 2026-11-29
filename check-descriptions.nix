@@ -2525,7 +2525,8 @@
     them by their words, keeps its socket to its account, from a second
     relay and off a file or a link that isn't a socket, handed over to a new build ends the answer
     in hand whole while the new build takes the next, refuses a hand-over to a build that can't
-    serve and carries on, fails a hand-over with no relay to ask saying so, and logs nothing of a
+    serve and carries on, passes a hand-over with no relay to ask, or one nothing takes, saying
+    to restart the relay, which keeps its build, and logs nothing of a
     header or a body, a failure included; and its own cases hold a ping from behind an upload, with little held
     unsent in its sockets and short frames, retire a connection by its number alone, sparing one
     opened since, and at most once a minute for a reset, have the kernel probe by count alone

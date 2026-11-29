@@ -192,7 +192,8 @@ in
         ];
         ExecStart = lib.escapeShellArgs ([ (lib.getExe package) ] ++ flags);
         # The new build, run as the reload, asks the running one to hand
-        # over to it, and fails the reload saying why if it isn't taken.
+        # over to it, and fails the reload saying why if the hand-over is
+        # refused; a relay that can't be asked keeps its build, saying so.
         ExecReload = lib.escapeShellArgs (
           [
             (lib.getExe package)
@@ -224,7 +225,8 @@ in
         # socket, for the reload to ask on. That one may be missing, as on
         # the first switch to a build with it, if the reload runs before
         # its socket starts; the reload then says nothing answers there
-        # and to start the relay, rather than failing to set up its sandbox.
+        # and to restart the relay, leaving it on the build it runs, rather
+        # than failing to set up its sandbox.
         ProtectSystem = "strict";
         ProtectHome = "tmpfs";
         BindPaths = [

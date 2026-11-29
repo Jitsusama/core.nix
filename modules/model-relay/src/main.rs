@@ -18,7 +18,10 @@
 //! now, and leaves as src/lib.rs says. Should the new build not say so
 //! within `READY_WITHIN`, it's stopped, the running relay carries on, and
 //! the reload fails saying why, so a build that can't serve never takes
-//! pi's socket from one that can.
+//! pi's socket from one that can. A relay that can't be asked, as one
+//! started before it could hand over, keeps its build, and the reload
+//! passes saying to restart it, since a failed reload fails the switch.
+//! Only an ask from inside the relay's own unit is taken.
 //!
 //! Long because telling handed sockets apart, the hand-over's two sides
 //! and their tests each need the others close: the sockets a hand-over
@@ -441,33 +444,32 @@ fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
     }
     // Nothing answers where the control socket isn't listened on yet, as on
     // the first switch to a build that hands over, while the relay may well
-    // be running, so a restart, not a start, brings this build in.
-    let stream = std::os::unix::net::UnixStream::connect(control).map_err(|why| {
-        refused(format!("nothing answers {control}: {why}")).try_this(
-            "restart the relay, which then runs this build: systemctl --user restart \
-                       model-relay-agents",
-        )
-    })?;
+    // be running, so it's left on the build it runs, as `kept` says.
+    let stream = match std::os::unix::net::UnixStream::connect(control) {
+        Ok(stream) => stream,
+        Err(why) => {
+            kept(&format!("nothing answers {control}: {why}"));
+            return Ok(());
+        }
+    };
     // A relay that can hand over says it has the ask at once; systemd holds
     // the control socket even for one started before it could, which never
     // takes the ask, so only that word tells the two apart in good time.
     let mut heard = std::io::BufReader::new(&stream);
     let mut first = String::new();
-    stream
+    if let Err(why) = stream
         .set_read_timeout(Some(ASKED_WITHIN))
         .and_then(|()| (&stream).write_all(&ask))
         .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
         .and_then(|()| (&mut heard).take(ASK_AT_MOST).read_line(&mut first))
-        .map_err(|why| {
-            refused(format!(
-                "nothing took the ask on {control} within {} s: {why}",
-                ASKED_WITHIN.as_secs()
-            ))
-            .try_this(
-                "a relay started before it could hand over takes none, so restart it once: \
-                 systemctl --user restart model-relay-agents",
-            )
-        })?;
+    {
+        kept(&format!(
+            "nothing took the ask on {control} within {} s, as a relay started before it \
+             could hand over takes none: {why}",
+            ASKED_WITHIN.as_secs()
+        ));
+        return Ok(());
+    }
     let answer = if first.trim() == ASKED {
         let mut answer = String::new();
         stream
@@ -485,13 +487,29 @@ fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
         }
         // Taken and then left unanswered: the relay left as it took the
         // ask, as one does that has sat idle, and its sockets start this
-        // build when next asked.
-        None if answer.trim().is_empty() => Err(refused(format!(
-            "the relay at {control} left before it answered, as an idle one does"
-        ))
-        .try_this("start it, which runs this build: systemctl --user start model-relay-agents")),
+        // build when next asked, so nothing is wrong.
+        None if answer.trim().is_empty() => {
+            eprintln!(
+                "model-relay: the relay at {control} left before it answered, as an idle one \
+                 does, so its sockets start this build when next asked"
+            );
+            Ok(())
+        }
         None => Err(refused(answer.trim().to_owned())),
     }
+}
+
+/// Says the relay keeps the build it runs, since `why` it couldn't be asked
+/// to hand over, and how to bring this one in. The reload passes all the
+/// same: a failed one fails the whole switch, and a machine that goes back
+/// on a failed switch would go back on every one after, never taking this
+/// build, where the relay left on its old build is only what it was before
+/// it could hand over.
+fn kept(why: &str) {
+    eprintln!(
+        "model-relay: {why}; the relay keeps the build it runs, so restart it to run this one: \
+         systemctl --user restart model-relay-agents"
+    );
 }
 
 /// Tells systemd `state` as `sd_notify` does, when it was started to listen
@@ -690,13 +708,14 @@ async fn answer_hand_overs(
             (&mut stream).take(ASK_AT_MOST).read_to_end(&mut ask),
         )
         .await;
-        let taken = match read {
+        let taken = match (read, asked_from_its_unit(&stream)) {
             // Asked nothing, as by a look at whether it listens.
-            Ok(Ok(0)) => continue,
-            Ok(Ok(_)) if stopping.load(Ordering::SeqCst) => {
+            (Ok(Ok(0)), _) => continue,
+            (Ok(Ok(_)), _) if stopping.load(Ordering::SeqCst) => {
                 Err("this relay is stopping, so it hands over to nothing".to_owned())
             }
-            Ok(Ok(_)) => {
+            (Ok(Ok(_)), Err(why)) => Err(why),
+            (Ok(Ok(_)), Ok(())) => {
                 // Its asker waits only `ASKED_WITHIN` for this, and one
                 // that has hung up was told to restart the relay, so
                 // nothing is started for it.
@@ -716,8 +735,8 @@ async fn answer_hand_overs(
                 let _staying = stay.keep();
                 take_over(&ask, &shared, &stopping).await
             }
-            Ok(Err(why)) => Err(format!("its ask couldn't be read: {why}")),
-            Err(_) => Err(format!(
+            (Ok(Err(why)), _) => Err(format!("its ask couldn't be read: {why}")),
+            (Err(_), _) => Err(format!(
                 "its ask didn't arrive within {} s",
                 ASKED_WITHIN.as_secs()
             )),
@@ -737,6 +756,30 @@ async fn answer_hand_overs(
             }
             Err(why) => eprintln!("model-relay: a hand-over was refused: {why}"),
         }
+    }
+}
+
+/// Whether the ask on `stream` came from inside this relay's own unit, as
+/// its reload runs, or says why not. The control socket sits in the
+/// account's runtime folder, which units of the account kept off the
+/// network see too, and an ask names the program to run with pi's socket
+/// and the network; only systemd starts anything in the unit's cgroup.
+fn asked_from_its_unit(stream: &tokio::net::UnixStream) -> Result<(), String> {
+    let pid = stream
+        .peer_cred()
+        .map_err(|why| format!("its asker couldn't be told: {why}"))?
+        .pid()
+        .ok_or_else(|| "its asker's process couldn't be told".to_owned())?;
+    let cgroup = |of: &str| {
+        std::fs::read(format!("/proc/{of}/cgroup"))
+            .map_err(|why| format!("the cgroup of {of} couldn't be read: {why}"))
+    };
+    if cgroup(&pid.to_string())? == cgroup("self")? {
+        Ok(())
+    } else {
+        Err(format!(
+            "its asker, pid {pid}, runs outside this relay's unit, so it may not hand it over"
+        ))
     }
 }
 

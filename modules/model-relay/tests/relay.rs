@@ -1594,8 +1594,11 @@ async fn a_hand_over_to_a_build_that_cant_serve_is_refused_and_the_relay_carries
     );
 }
 
+/// With nothing to ask, as on the first switch before the control socket is
+/// listened on, the reload passes, leaving the relay on the build it runs
+/// and saying to restart it: a failed reload would fail the whole switch.
 #[test]
-fn a_hand_over_with_no_relay_to_ask_fails_saying_so() {
+fn a_hand_over_with_no_relay_to_ask_passes_saying_to_restart() {
     let folder = tempfile::tempdir().expect("a folder");
     let control = folder.path().join("control.sock");
 
@@ -1610,11 +1613,10 @@ fn a_hand_over_with_no_relay_to_ask_fails_saying_so() {
 
     let said = said_of(&ran);
     assert!(
-        !ran.status.success() && said.contains("nothing answers"),
-        "a hand-over with nobody to ask didn't fail saying so: {said}"
+        ran.status.success() && said.contains("nothing answers"),
+        "a hand-over with nobody to ask failed, which fails the switch, or didn't say why: {said}"
     );
-    // The relay may be running all the same, as on the first switch before
-    // the control socket is listened on, where a start would do nothing.
+    // The relay may be running all the same, where a start would do nothing.
     assert!(
         said.contains("systemctl --user restart model-relay-agents"),
         "a hand-over with nobody to ask didn't say to restart the relay: {said}"
@@ -1622,10 +1624,10 @@ fn a_hand_over_with_no_relay_to_ask_fails_saying_so() {
 }
 
 /// A relay started before it could hand over, beside a control socket
-/// systemd holds for it, takes no ask: the reload fails within the ask's
-/// time, saying to restart it, rather than waiting on a new build.
+/// systemd holds for it, takes no ask: the reload passes within the ask's
+/// time, leaving it on the build it runs and saying to restart it.
 #[test]
-fn a_hand_over_nothing_takes_fails_in_good_time_saying_to_restart() {
+fn a_hand_over_nothing_takes_passes_in_good_time_saying_to_restart() {
     let folder = tempfile::tempdir().expect("a folder");
     let control = folder.path().join("control.sock");
     let _held = std::os::unix::net::UnixListener::bind(&control).expect("a socket held");
@@ -1643,8 +1645,8 @@ fn a_hand_over_nothing_takes_fails_in_good_time_saying_to_restart() {
 
     let said = said_of(&ran);
     assert!(
-        !ran.status.success() && said.contains("nothing took the ask"),
-        "a hand-over nothing took didn't fail saying so: {said}"
+        ran.status.success() && said.contains("nothing took the ask"),
+        "a hand-over nothing took failed, which fails the switch, or didn't say why: {said}"
     );
     assert!(
         said.contains("systemctl --user restart model-relay-agents"),
