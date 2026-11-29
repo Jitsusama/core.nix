@@ -734,7 +734,9 @@ fn routed(m: &Measure) -> bool {
 /// Only the slips and the dates at risk of each kind are: not the parked
 /// asks' count, whose lines are rulings, whatever its key opens with
 /// (#7532's round, F3). Filed whole, the soonest date's owner was asked
-/// of every other owner's (#7532's whole round, F85).
+/// of every other owner's (#7532's whole round, F85). No hour counts the
+/// carried kind yet; it's named so one that does isn't filed whole again
+/// (#7532's whole round, F68).
 fn by_line(m: &Measure) -> bool {
     let slips = [Tracking::His, Tracking::Derived, Tracking::Carried]
         .into_iter()
@@ -2598,6 +2600,17 @@ mod tests {
             std::slice::from_ref(&slips),
             "2026-11-29",
             1000,
+        );
+        // Else its closing below proves nothing (#7532's whole round, F58).
+        let whole: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.key.as_str())
+            .collect();
+        assert_eq!(
+            whole,
+            ["hour:slips-derived"],
+            "an hour whose lines named no owner didn't file the whole list's ask alone"
         );
         slips.behind = vec![
             "land the guard · OLDEST".to_owned(),
