@@ -50,12 +50,14 @@ const PAUSE: Duration = Duration::from_millis(300);
 /// from 00:00 on 28 Nov to 10:40 on 29 Nov its pages read as unreachable
 /// 144 times while it answered every ping, each time five hang-ups running
 /// over 4.5 s, and each time the next round answered, 61 to 66 s later. So
-/// a request it hangs up on is asked again until the round's 45 s are
-/// spent, the pause doubling from 300 ms and stopping at 4.8 s, which asks
-/// about once each 5 s through a burst. A request that fails any other way
-/// keeps `TRIES`, so a switch that's off isn't waited on longer. The round's
-/// time bounds every page's tries together, so a round takes at most about
-/// its 45 s, a last try's 5 s and the sign-ins', rather than 45 s a page.
+/// every request is made `TRIES` times, and one it only hangs up on is
+/// asked again past that until the round's 45 s are spent, the pause
+/// doubling from 300 ms and stopping at 4.8 s, which asks about once each
+/// 5 s through a burst. A request that fails any other way stops at
+/// `TRIES`, so a switch that's off isn't waited on longer. Every page and
+/// sign-in shares the round's time, so hang-ups lengthen a round by at most
+/// 45 s and a last pause, not 45 s a page, and a request late in the round
+/// still gets its `TRIES`.
 struct Patience {
     pause: Duration,
     longest: Duration,
@@ -323,9 +325,10 @@ fn io_kind(error: &io::Error) -> &'static str {
 }
 
 /// Makes one request until the switch answers it, the pause between tries
-/// growing as `longer` says. While it only hangs up, it's asked again until a pause
-/// would end past `until`; once it has failed any other way, it's made
-/// `TRIES` times in all, or not again if it has been made that often.
+/// growing as `longer` says. It's made `TRIES` times however late in the
+/// round; while it only hangs up, it's asked again past that until a pause
+/// would end past `until`, and once it has failed any other way, it stops
+/// at `TRIES`, or at once if it has been made that often.
 fn again<T>(
     patience: &Patience,
     until: Instant,
@@ -341,7 +344,8 @@ fn again<T>(
         };
         tries += 1;
         only_hung_up &= why == HUNG_UP;
-        if (!only_hung_up && tries >= TRIES) || Instant::now() + pause > until {
+        let spent = Instant::now() + pause > until;
+        if tries >= TRIES && (!only_hung_up || spent) {
             return Err(why);
         }
         thread::sleep(pause);
@@ -365,6 +369,7 @@ fn write(file: &Path, contents: &str) -> io::Result<()> {
 mod tests {
     use super::*;
 
+    use std::collections::HashMap;
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
@@ -407,6 +412,9 @@ mod tests {
         /// answers, as the real switch's bursts of hang-ups ran past five
         /// tries 144 times from 28 Nov to 29 Nov and ended within the minute.
         HangsUpAtFirst(usize),
+        /// It closes each page's connections without a reply for this long
+        /// from when that page is first asked for, then answers it.
+        HangsUpOnEachPageFor(Duration),
     }
 
     fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>>>) {
@@ -417,6 +425,7 @@ mod tests {
         thread::spawn(move || {
             let mut session = signed_in;
             let mut dice: u32 = 0x9e37_79b9;
+            let mut first_asked: HashMap<String, Instant> = HashMap::new();
             for (nth, stream) in listener.incoming().enumerate() {
                 let Ok(mut stream) = stream else { return };
                 let mut buffer = [0; 8192];
@@ -457,6 +466,17 @@ mod tests {
                     continue;
                 }
                 if matches!(behaves, Behaves::HangsUpAtFirst(count) if nth < count) {
+                    kept.lock()
+                        .expect("the log")
+                        .push(format!("hung up {request}"));
+                    continue;
+                }
+                let asked_for = first_asked.entry(path.clone()).or_insert_with(Instant::now);
+                let page_hangs_up = matches!(
+                    behaves,
+                    Behaves::HangsUpOnEachPageFor(burst) if asked_for.elapsed() < burst
+                );
+                if page_hangs_up {
                     kept.lock()
                         .expect("the log")
                         .push(format!("hung up {request}"));
@@ -520,12 +540,13 @@ mod tests {
         round: Duration::from_secs(1),
     };
 
-    /// No pauses and a round of a minute, so only the count of tries can
-    /// end a request's asking.
+    /// No pauses and a round of a few seconds, so only the count of tries
+    /// ends a request's asking, and a request asked without end fails in
+    /// seconds rather than a minute.
     const UNHURRIED: Patience = Patience {
         pause: Duration::ZERO,
         longest: Duration::ZERO,
-        round: Duration::from_secs(60),
+        round: Duration::from_secs(5),
     };
 
     /// How many times `again` asks before giving up, the request failing in
@@ -676,26 +697,57 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
+        // Each page's burst fits in a round, but the second page's ends past
+        // the round's time once the first has spent most of it.
+        let patience = Patience {
+            pause: Duration::from_millis(1),
+            longest: Duration::from_millis(1),
+            round: Duration::from_millis(1500),
+        };
+        let burst = Duration::from_secs(1);
+        let (address, heard) = stand_in(true, Behaves::HangsUpOnEachPageFor(burst));
+        let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
+        assert_eq!(
+            report.reason.as_deref(),
+            Some("its Port Setting page didn't answer: it closed the connection without a reply")
+        );
+        assert_eq!(
+            report.state,
+            SourceState::Unreachable,
+            "each page was given a round's time: {:?}",
+            report.reason
+        );
+        assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    }
+
+    #[test]
     fn a_request_hung_up_on_is_asked_again_until_the_round_is_spent() {
         let patience = Patience {
             pause: Duration::from_millis(1),
             longest: Duration::from_millis(1),
-            round: Duration::from_millis(50),
+            round: Duration::from_millis(200),
         };
         let until = Instant::now() + patience.round;
         let started = Instant::now();
         let asked = asked(&patience, until, &[HUNG_UP]);
+        let took = started.elapsed();
         assert!(asked > TRIES, "a hang-up was asked only {asked} times");
         assert!(
-            started.elapsed() < Duration::from_millis(500),
-            "it went on asking past the round, for {:?}",
-            started.elapsed()
+            took + patience.longest >= patience.round,
+            "it stopped asking before the round was spent, at {took:?}"
+        );
+        assert!(
+            took < Duration::from_secs(2),
+            "it went on asking past the round, for {took:?}"
         );
     }
 
     #[test]
-    fn a_request_hung_up_on_once_the_round_is_spent_isnt_asked_again() {
-        assert_eq!(asked(&QUICK, Instant::now(), &[HUNG_UP]), 1);
+    fn a_request_once_the_round_is_spent_is_still_made_five_times() {
+        for why in [HUNG_UP, "it refused the connection", "it took too long"] {
+            assert_eq!(asked(&QUICK, Instant::now(), &[why]), TRIES, "{why}");
+        }
     }
 
     #[test]

@@ -260,12 +260,13 @@ Each minute it reads four status pages one at a time, since the switch
 drops a reply when asked for two, and asks for a page up to five times
 when it answers nothing, the pause doubling from 300 ms, since its drops
 come in bursts. A page it hung up on, taking the connection and closing
-it without a reply, is asked again until the round's 45 s are spent, the
-pause stopping at 4.8 s: the switch is up then, and its bursts of
-hang-ups outlast five tries but end within the minute. The 45 s bound
-every page's tries together, so a round stops asking again at 45 s
-however many pages it reads. System Info is read first, and the read stops there when
-it holds no status, since a signed-out switch may hang up on the other
+it without a reply, is asked again past five tries until the round's 45 s
+are spent, the pause stopping at 4.8 s: the switch is up then, and its
+bursts of hang-ups outlast five tries but end within the minute. Every
+page and sign-in in a round shares the 45 s, so hang-ups lengthen a round
+by at most 45 s however many pages it reads, and a page late in the round
+still gets its five tries. System Info is read first, and the read stops
+there when it holds no status, since a signed-out switch may hang up on the other
 pages rather than serve its sign-in form. It signs in only then, once
 the switch's session has ended, because the sign-in is plain HTTP and
 puts the password on the home network in the clear. Each change of what
