@@ -31,6 +31,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import QtQuick
 import KeyTimes
+import "Asks.js" as Asks
 import "NoticeLine.js" as Line
 
 Scope {
@@ -243,8 +244,10 @@ Scope {
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         WlrLayershell.namespace: "notifications"
         FramePresentation.onPresented: (frame, at) => root.presented(frame, at)
+        // Asked again only for so long, since niri drops every frame of a line it isn't
+        // showing (Asks.js).
         FramePresentation.onDiscarded: frame => {
-            if (root.timing !== null)
+            if (root.timing !== null && Asks.stillAsks(root.timing.heard, KeyTimes.now()))
                 surface.FramePresentation.ask();
         }
 

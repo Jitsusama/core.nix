@@ -1,11 +1,12 @@
-// What the arrival line says and how long a notice stays on it, and when a
-// notice knocks, run in Qt's own
-// JavaScript engine, the one the shell runs it in. The
+// What the arrival line says and how long a notice stays on it, when a
+// notice knocks, and how long a line asks for a frame niri dropped, run in
+// Qt's own JavaScript engine, the one the shell runs it in. The
 // `the-arrival-line-shows-what-still-waits` check copies
-// modules/quickshell/NoticeLine.js, modules/quickshell/Knock.js and
-// tests/lib/Expect.js beside this file and runs
-// `qml -platform offscreen notice-line.qml`.
+// modules/quickshell/NoticeLine.js, modules/quickshell/Knock.js,
+// modules/quickshell/Asks.js and tests/lib/Expect.js beside this file and
+// runs `qml -platform offscreen notice-line.qml`.
 import QtQuick
+import "Asks.js" as Asks
 import "Expect.js" as Expect
 import "Knock.js" as Knock
 import "NoticeLine.js" as Line
@@ -102,6 +103,18 @@ QtObject {
         ];
         for (const [what, chimes, alarms, sound, held, now, last, want] of knocking)
             Expect.same(what, Knock.knocks({ chimes, alarms, sound, held }, now, last), want);
+
+        // A line waiting on its frame asks again for one niri dropped for
+        // ten seconds from hearing what it shows, and then stops, as on a
+        // locked screen, where niri drops every one. [what, heard, now, want]
+        const asking = [
+            ["a frame dropped as it's heard asks again", 5000, 5000, true],
+            ["one dropped just short of ten seconds on asks again", 5000, 14999, true],
+            ["one dropped ten seconds on doesn't", 5000, 15000, false],
+            ["nor one dropped a minute on", 5000, 65000, false]
+        ];
+        for (const [what, heard, now, want] of asking)
+            Expect.same(what, Asks.stillAsks(heard, now), want);
 
         Qt.exit(0);
     }

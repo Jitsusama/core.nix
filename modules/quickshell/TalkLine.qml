@@ -20,6 +20,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import KeyTimes
+import "Asks.js" as Asks
 import "Columns.js" as Columns
 import "TalkLine.js" as Said
 import "TalkThread.js" as Thread
@@ -519,8 +520,10 @@ Scope {
         WlrLayershell.keyboardFocus: root.up ? Niri.asksForKeys : WlrKeyboardFocus.None
         WlrLayershell.namespace: "talk-line"
         FramePresentation.onPresented: (frame, at) => root.presented(frame, at)
+        // Asked again only for so long, since niri drops every frame of a line it isn't
+        // showing (Asks.js).
         FramePresentation.onDiscarded: frame => {
-            if (root.timing !== null)
+            if (root.timing !== null && Asks.stillAsks(root.timing.heard, KeyTimes.now()))
                 surface.FramePresentation.ask();
         }
 
