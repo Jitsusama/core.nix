@@ -67,6 +67,7 @@ let
         also = [ ];
         requests_a_day = 500;
         usd_a_day = 25;
+        hands = "models";
       }
     ];
     budgets = {
@@ -2316,11 +2317,17 @@ in
             && lib.hasInfix "crate::place::login_runtime())" source;
           parsing = ".map_err(|error| unparsed(&error)))";
           parses =
-            reads 3 [
+            reads 5 [
               "    fn read(&self) -> Result<Written, String> {"
-              ("            .and_then(|text| serde_json::from_slice(&text)" + parsing)
+              ("            .and_then(|raw| serde_json::from_value(raw)" + parsing)
             ]
-            && reads 1 [
+            && reads 3 [
+              "fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {"
+              ("        .and_then(|text| serde_json::from_slice(&text)" + parsing)
+            ]
+            # A lender handed its lend, with no file, takes it from what
+            # was handed before it reaches read.
+            && reads 12 [
               "    fn written(&self) -> Result<Written, Refusal> {"
               "        self.read().map_err(|why| {"
             ];
@@ -2368,11 +2375,38 @@ in
               derive = "#\\[derive\\(([A-Za-z]+, )*Deserialize(, [A-Za-z]+)*\\)]";
               deriving = line: builtins.match derive line != null;
               told = line: lib.hasPrefix "///" line || deriving line || line == denying;
-              # Each body line a doc line, the one field attribute serde
-              # may carry, or a field of one line.
+              # Each body line a doc line, one of the two field attributes
+              # serde may carry, or a field of one line. A skipped field is
+              # never read from the file, as a key handed over the link is
+              # held beside what the file says.
               field = builtins.match "    ([a-z_][a-z0-9_]*): (.*),";
               attribute = "    #[serde(default)]";
-              plain = line: lib.hasPrefix "    ///" line || line == attribute || field line != null;
+              skipping = "    #[serde(skip)]";
+              plain =
+                line: lib.hasPrefix "    ///" line || line == attribute || line == skipping || field line != null;
+              # The attribute nearest above the field at AT, past its doc
+              # lines, or null where the line above it is another field.
+              marking =
+                at:
+                let
+                  over = lib.filter (above: !lib.hasPrefix "    ///" above) (lib.take at body);
+                in
+                if over == [ ] then null else lib.last over;
+              # Each field serde reads from the file, by its name and type,
+              # with where it stands in the body.
+              fieldsRead = lib.concatLists (
+                lib.imap0 (
+                  at: line:
+                  let
+                    matched = field line;
+                  in
+                  lib.optional (matched != null && marking at != skipping) {
+                    inherit at;
+                    name = lib.head matched;
+                    value = lib.last matched;
+                  }
+                ) body
+              );
               fail = why: { failed = "struct ${struct} ${why}"; };
             in
             if from == null || to == null then
@@ -2386,39 +2420,14 @@ in
             then
               fail "has over it other than doc lines, a Deserialize derive and deny_unknown_fields"
             else if !lib.all plain body then
-              fail "has a line in its body other than a doc line, a field or #[serde(default)]"
+              fail "has a line in its body other than a doc line, a field, #[serde(default)] or #[serde(skip)]"
             else
               {
                 # Each field serde reads as its type's default where the
                 # file leaves it out: one whose nearest line above it, past
-                # its doc lines, is the one attribute a field may carry.
-                defaulted = lib.concatLists (
-                  lib.imap0 (
-                    at: line:
-                    let
-                      matched = field line;
-                      over = lib.filter (above: !lib.hasPrefix "    ///" above) (lib.take at body);
-                    in
-                    lib.optional (matched != null && over != [ ] && lib.last over == attribute) (lib.head matched)
-                  ) body
-                );
-                read = lib.listToAttrs (
-                  lib.concatMap (
-                    line:
-                    let
-                      matched = field line;
-                    in
-                    if matched == null then
-                      [ ]
-                    else
-                      [
-                        {
-                          name = lib.head matched;
-                          value = lib.last matched;
-                        }
-                      ]
-                  ) body
-                );
+                # its doc lines, is the default attribute.
+                defaulted = map (one: one.name) (lib.filter (one: marking one.at == attribute) fieldsRead);
+                read = lib.listToAttrs (map (one: { inherit (one) name value; }) fieldsRead);
               };
           fields = scan lines;
           named = struct: lib.attrNames (fields struct);
@@ -2577,6 +2586,7 @@ in
               also = "Vec<String>";
               requests_a_day = "u64";
               usd_a_day = "Option<f64>";
+              hands = "Option<String>";
             };
             Budget = {
               upstream = "PathBuf";
@@ -2934,6 +2944,18 @@ in
             "    most: u64,"
           ]) "Vm").defaulted == [ "requests_a_day" ]
         && (structScan (changedVm 6 [ ]) "Vm").defaulted == [ ]
+        # A skipped field is never read from the file, so the scan leaves
+        # it out, and the default above it stays its own field's.
+        &&
+          structScan (changedVm 7 [
+            "    requests_a_day: u64,"
+            "    /// Held beside the file."
+            "    #[serde(skip)]"
+            "    held: u64,"
+          ]) "Vm" == {
+            read = plainFields;
+            defaulted = [ "requests_a_day" ];
+          }
         && lib.all (struct: fields struct == shapes.${struct}) (lib.attrNames shapes)
         && sorted kindOption.type.functor.payload.values == sorted kinds.words
         && kindOption.default == kinds.unwritten
@@ -3005,6 +3027,10 @@ in
           lending // { vms = [ (vm // { also = [ "none" ]; }) ]; }
         ) "jitsusama.mycelium.lend.vms names a budget"
         && takes (lending // { vms = [ (vm // { also = [ "keyless" ]; }) ]; })
+        && refuses (
+          lending // { vms = [ (vm // { hands = "none"; }) ]; }
+        ) "jitsusama.mycelium.lend.vms names a budget"
+        && takes (lending // { vms = [ (removeAttrs vm [ "hands" ]) ]; })
         && refuses (
           lending
           // {

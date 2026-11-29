@@ -614,9 +614,12 @@ in
           assertion =
             cfg.lend != null
             -> lib.all (
-              vm: lib.all (budget: cfg.lend.budgets ? ${budget}) ([ vm.budget ] ++ vm.also)
+              vm:
+              lib.all (budget: cfg.lend.budgets ? ${budget}) (
+                [ vm.budget ] ++ vm.also ++ lib.optional (vm.hands != null) vm.hands
+              )
             ) cfg.lend.vms;
-          message = "jitsusama.mycelium.lend.vms names a budget, in budget or also, jitsusama.mycelium.lend.budgets doesn't hold.";
+          message = "jitsusama.mycelium.lend.vms names a budget, in budget, also or hands, jitsusama.mycelium.lend.budgets doesn't hold.";
         }
         {
           # mycelium refuses a machine whose name starts as two prefixes do,
