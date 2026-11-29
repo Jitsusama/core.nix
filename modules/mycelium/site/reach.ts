@@ -17,6 +17,7 @@
 // build test and `mycelium-map-check` to read. Otherwise it does nothing.
 
 import { oneCopyEach } from "./lineage.ts";
+import type { NamedFrom } from "./names.ts";
 
 /**
  * Why a cell fails: of an orchestration or the edge yet in no network, in
@@ -87,7 +88,7 @@ type Drawn = {
   readonly hub: Hub | null;
   readonly loose?: Hub;
   /** The rung of names.ts's ladder its name came from. */
-  readonly named?: string;
+  readonly named?: NamedFrom;
 };
 
 /** What the drawing made of a reading, of what this reads. */

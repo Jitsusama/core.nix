@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
+import type { NamedFrom } from "../names.ts";
 import { type Model, type Reading, asked, reachOf } from "../reach.ts";
 
 const AT = "2026-11-16T22:00:00Z";
@@ -43,13 +44,13 @@ const hubs = new Map([
  */
 function drew(
   cells: Record<string, string>,
-  named: Record<string, string> = {},
+  named: Record<string, NamedFrom> = {},
   startedBy: Record<string, string> = {},
 ): Model {
   const byAddress = new Map(
     Object.entries(cells).map(([address, key]) => {
       const hub = hubs.get(key) ?? null;
-      const from = named[address] ?? "title";
+      const from = named[address] ?? "purpose";
       return [
         address,
         hub?.gathered

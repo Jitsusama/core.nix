@@ -3576,7 +3576,8 @@ import {
     const all = allCells(h);
     const more = all.length - h.cells.length;
     const branches = h.children.length ? `, with ${more ? `${NUMBER.format(more)} more` : "none"} in ${plural(h.children.length, "branch", "branches")}` : "";
-    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries}.`;
+    // What a group carries says it is in no network, so this says it no more.
+    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}: ${h.carries}.`;
     if (h.edge) return `${plural(all.length, "receptor")} at the network's edge, on ${machinesOf(all)}: cells that hear the outside and work in no network.`;
     // Fed by, never on: a network belongs to no machine, and its drawer
     // lists every one that feeds it.
