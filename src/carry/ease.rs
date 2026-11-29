@@ -2641,18 +2641,12 @@ pub(super) mod tests {
     /// with what a reason says of it passed over.
     fn tainted_rooms() -> [(Machine, &'static str); 3] {
         [
-            (
-                unheard(a_room("tern", 4.6)),
-                "hasn't said its room lately",
-            ),
+            (unheard(a_room("tern", 4.6)), "hasn't said its room lately"),
             (
                 saturated(a_room("tern", 4.6)),
                 "has its processors saturated",
             ),
-            (
-                over(a_room("tern", 4.6)),
-                "is past a limit of its queue's",
-            ),
+            (over(a_room("tern", 4.6)), "is past a limit of its queue's"),
         ]
     }
 
@@ -2761,9 +2755,8 @@ pub(super) mod tests {
         );
         let most = "x".repeat(MOST_OF_A_REFUSAL);
         assert_eq!(one_line(&most), most, "one at its most is kept whole");
-        let refusals = |count: usize| -> Vec<String> {
-            (0..count).map(|n| format!("m{n} refuses")).collect()
-        };
+        let refusals =
+            |count: usize| -> Vec<String> { (0..count).map(|n| format!("m{n} refuses")).collect() };
         assert!(
             !told(&refusals(MOST_REFUSALS_TOLD)).contains("more"),
             "as many as its most are all named"
@@ -2794,7 +2787,7 @@ pub(super) mod tests {
         let mut worker = machine("osprey", 4.6);
         worker.worker = true;
         worker.declared.as_mut().expect("declared").takes_carries = true;
-        for room in tainted_rooms() {
+        for (room, _) in tainted_rooms() {
             let realm = vec![
                 machine("skiff", 86.0),
                 serviced.clone(),
