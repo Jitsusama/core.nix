@@ -36,9 +36,10 @@ Item {
     // so a case is judged first. Only one judged wrong is asked what moved
     // it: a step that ran more than `stepLate` late (past a driver's tick
     // and the cases' own 5 ms tick), a time past the case's span, or the
-    // thread held more than `held` before the spending. Then it's tried
-    // again, and fails, naming both, only when that was so on every try. A
-    // try where nothing moved it fails at once.
+    // thread held more than `held` before the spending. One judged right is
+    // asked only whether a hold set its spending's time (see `unsure`).
+    // Either is then tried again, and fails, naming both, only when that
+    // was so on every try. A wrong one that nothing moved fails at once.
     readonly property int held: 25
     readonly property int stepLate: 25
     readonly property int tries: 5
@@ -138,29 +139,53 @@ Item {
             : `the thread was held ${hold[1] - hold[0]} ms from ${hold[0]} ms`;
     }
 
+    // What set the time of a spending in its bounds, other than the meter,
+    // or "" when nothing did: a hold it came as the thread was let go from,
+    // or one just before the step it lasts from, which has the meter's
+    // Timer count from the driver's tick before the hold. Either can carry
+    // a wrong meter's spending into its bounds, so such a pass says nothing.
+    function unsure(one) {
+        if (heard === null)
+            return "";
+        const step = one.from < 0 ? null : did[one.from];
+        const hold = holds.find(([from, to]) =>
+            (from < heard.after && heard.after <= to + stepLate)
+                || (step !== null && from < step && step <= to + stepLate));
+        return hold === undefined ? ""
+            : `its spending was timed by the thread held ${hold[1] - hold[0]} ms `
+                + `from ${hold[0]} ms`;
+    }
+
     function judge() {
         const one = cases[at];
+        let judgment = "";
+        let why = "";
         try {
             judged(one);
+            why = unsure(one);
+            judgment = `${one.name}: spent in its bounds`;
         } catch (error) {
-            const why = moved(one);
+            judgment = error.message;
+            why = moved(one);
             if (why === "") {
-                fail(error.message);
+                fail(judgment);
                 return;
             }
-            tried += 1;
-            if (tried < tries) {
-                console.log(`${error.message}; ${why}, so it's tried again`);
-                begin();
-                return;
-            }
-            fail(`${error.message}, and on each of ${tries} tries its time was moved, `
-                + `on the last as ${why}`);
+        }
+        if (why === "") {
+            at += 1;
+            tried = 0;
+            begin();
             return;
         }
-        at += 1;
-        tried = 0;
-        begin();
+        tried += 1;
+        if (tried < tries) {
+            console.log(`${judgment}; ${why}, so it's tried again`);
+            begin();
+            return;
+        }
+        fail(`${judgment}, and on each of ${tries} tries its time was moved, `
+            + `on the last as ${why}`);
     }
 
     Moment {
