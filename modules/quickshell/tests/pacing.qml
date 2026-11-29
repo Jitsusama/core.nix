@@ -344,10 +344,35 @@ QtObject {
             false);
         check(failures, "as one heard from since it was shown waits from what it heard",
             Collector.idleQuietFrom(61000, 60000), 61000);
-        check(failures, "a collection while nobody's at it is said with when it came",
-            Collector.idleCollectedSaid(30.6, 66.4, 43.5, 776.2),
-            "launcher: collected idle in an opening in 31 ms, chunks 66 MB before it and 44"
-            + " after, 776 ms after the last input or its showing");
+        const cycle = { began: 9000, end: 9042, total: 30.6, longest: 5.84, slices: 7,
+            before: 66.4, after: 43.5, quiet: 776.2, finishedBy: "" };
+        check(failures, "a collection while nobody's at it is said with its slices and when",
+            Collector.idleCollectedSaid(cycle),
+            "launcher: collected idle in an opening in 31 ms over 7 slices, the longest 5.8 ms,"
+            + " 42 ms from its start to its end, chunks 66 MB before it and 44 after, 776 ms"
+            + " after the last input or its showing");
+        check(failures, "and one a closing finished says so",
+            Collector.idleCollectedSaid(Object.assign({}, cycle, { finishedBy: "its closing" }))
+                .endsWith(" or its showing, finished by its closing"), true);
+        // A key pressed into one collected all at once waited all of it
+        // before it was heard, and its share, counted from its hearing, was
+        // none (#7457's council, 2026-11-28).
+        check(failures, "a key pressed while one ran says how far into it",
+            Collector.idleIntoSaid(Collector.idleInto(cycle, 9012.6)),
+            ", pressed 13 ms into an idle collection");
+        check(failures, "as one pressed as it ended does",
+            Collector.idleInto(cycle, 9042), 42);
+        check(failures, "and one pressed while it still runs",
+            Collector.idleInto(Object.assign({}, cycle, { end: -1 }), 60000), 51000);
+        check(failures, "but one pressed before it or after it says nothing",
+            Collector.idleIntoSaid(Collector.idleInto(cycle, 8999))
+            + Collector.idleIntoSaid(Collector.idleInto(cycle, 9042.1))
+            + Collector.idleIntoSaid(Collector.idleInto(null, 9010)), "");
+        check(failures, "the closing counts such keys, even none",
+            Collector.keysIntoIdleSaid(0) + Collector.keysIntoIdleSaid(1)
+            + Collector.keysIntoIdleSaid(2),
+            "; 0 keys pressed into an idle collection; 1 key pressed into an idle collection"
+            + "; 2 keys pressed into an idle collection");
     }
 
     // What the shell's thread did in an opening's longest stall, from its

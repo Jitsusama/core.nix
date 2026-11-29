@@ -111,11 +111,43 @@ function idleCollectionDue(now, quietFrom, chunks, chunksFrom) {
     return now - quietFrom >= IDLE_QUIET_MS && chunks - chunksFrom >= IDLE_GROWN_MB;
 }
 
-// The journal's line for a collection while nobody's at it: how long it
-// took, the chunks before and after, and how long after the last input, or
-// the launcher's showing if that came later, it came.
-function idleCollectedSaid(took, before, after, quiet) {
-    return `launcher: collected idle in an opening in ${Math.round(took)} ms, chunks`
-        + ` ${Math.round(before)} MB before it and ${Math.round(after)} after,`
-        + ` ${Math.round(quiet)} ms after the last input or its showing`;
+// The journal's line for a collection while nobody's at it, from the
+// cycle Launcher.qml's collectIdle keeps: the collector's milliseconds in
+// it, over how many slices and the longest of them, which is what a key
+// heard between them may wait for (Heap.slices), how long it ran from its
+// start to its end, the chunks before and after, how long after the last
+// input, or the launcher's showing if that came later, it came, and what
+// finished it, when not its own slices.
+function idleCollectedSaid(cycle) {
+    return `launcher: collected idle in an opening in ${Math.round(cycle.total)} ms`
+        + ` over ${cycle.slices} slices, the longest ${cycle.longest.toFixed(1)} ms,`
+        + ` ${Math.round(cycle.end - cycle.began)} ms from its start to its end, chunks`
+        + ` ${Math.round(cycle.before)} MB before it and ${Math.round(cycle.after)} after,`
+        + ` ${Math.round(cycle.quiet)} ms after the last input or its showing`
+        + (cycle.finishedBy ? `, finished by ${cycle.finishedBy}` : "");
+}
+
+// How many milliseconds into the last idle collection a key was pressed,
+// from its press as the compositor stamped it, or as the shell heard it
+// where none was stamped, or -1 when it wasn't pressed while one ran: from
+// its start to its end, or to now while it still runs (end -1). A key
+// pressed while one ran collected in one go waited for all of it before
+// it was heard, which the collector's share of the key, counted from its
+// hearing, reads as none (#7457's council, 2026-11-28).
+function idleInto(cycle, pressed) {
+    const within = cycle !== null && pressed >= cycle.began
+        && (cycle.end < 0 || pressed <= cycle.end);
+    return within ? pressed - cycle.began : -1;
+}
+
+// What a key's line says of its press into an idle collection (idleInto),
+// nothing when it wasn't.
+function idleIntoSaid(into) {
+    return into < 0 ? "" : `, pressed ${Math.round(into)} ms into an idle collection`;
+}
+
+// What the closing's line says of the opening's keys pressed into an idle
+// collection, said even when none, so a closing with none says so.
+function keysIntoIdleSaid(count) {
+    return `; ${count} ${count === 1 ? "key" : "keys"} pressed into an idle collection`;
 }
