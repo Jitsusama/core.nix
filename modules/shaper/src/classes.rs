@@ -39,10 +39,11 @@ pub struct Sets {
     /// Each account's apps, whose UDP to anything but 443 is a call, as is
     /// anything they send Meet's media servers.
     pub app4: Vec<String>,
-    /// Each account's agents, whose own units' straight sends, such as a
-    /// node's tunnels, go by agents' class once the pi sessions inside
-    /// are sorted.
-    pub agents4: Vec<String>,
+    /// Each account's mycelium node, whose straight sends, its tunnels to
+    /// other machines, go by agents' class. Only the node's own unit: the
+    /// sessions and hosted conversations beside it in agents.slice keep
+    /// their classes.
+    pub node5: Vec<String>,
     /// Programs that are calls through and through: Tuple's daemon.
     pub video5: Vec<String>,
     /// The work Joel waits on at a terminal, which the slices keep inside
@@ -140,9 +141,9 @@ pub fn read(root: &Path) -> Sets {
         if exists(&apps) {
             sets.app4.push(apps);
         }
-        let agents = format!("{manager}/agents.slice");
-        if exists(&agents) {
-            sets.agents4.push(agents);
+        let node = format!("{manager}/agents.slice/mycelium.service");
+        if exists(&node) {
+            sets.node5.push(node);
         }
         for (cgroups, set) in [
             (&CALLS, &mut sets.video5),
@@ -367,7 +368,7 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
     fill("bulk4", &sets.bulk4, true);
     fill("voice2", &sets.voice2, true);
     fill("app4", &sets.app4, true);
-    fill("agents4", &sets.agents4, true);
+    fill("node5", &sets.node5, true);
     fill("video5", &sets.video5, true);
     for (n, set) in sets.first.iter().enumerate() {
         fill(&format!("first{}", n + first::DEPTH), set, true);
@@ -473,6 +474,7 @@ mod tests {
             "user.slice/user-1000.slice/user@1000.service/app.slice/tuple.service",
             "user.slice/user-1000.slice/user@1000.service/session.slice",
             "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/pi-conversation-a@b.service",
         ]);
         let sets = read(&root);
         assert_eq!(
@@ -484,7 +486,10 @@ mod tests {
             ]
         );
         assert_eq!(sets.app4, [format!("{ACCOUNT}/app.slice")]);
-        assert_eq!(sets.agents4, [format!("{ACCOUNT}/agents.slice")]);
+        assert_eq!(
+            sets.node5,
+            [format!("{ACCOUNT}/agents.slice/mycelium.service")]
+        );
         assert_eq!(sets.video5, [format!("{ACCOUNT}/app.slice/tuple.service")]);
     }
 
@@ -831,7 +836,7 @@ mod tests {
              flush set inet shaper bulk4\n\
              flush set inet shaper voice2\n\
              flush set inet shaper app4\n\
-             flush set inet shaper agents4\n\
+             flush set inet shaper node5\n\
              flush set inet shaper video5\n\
              flush set inet shaper first5\n\
              flush set inet shaper first6\n\

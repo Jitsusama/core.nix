@@ -17,7 +17,7 @@ set bulk2 { typeof socket cgroupv2 level 2; }
 set voice2 { typeof socket cgroupv2 level 2; }
 set bulk4 { typeof socket cgroupv2 level 4; }
 set app4 { typeof socket cgroupv2 level 4; }
-set agents4 { typeof socket cgroupv2 level 4; }
+set node5 { typeof socket cgroupv2 level 5; }
 set video5 { typeof socket cgroupv2 level 5; }
 set awaited5 { typeof socket cgroupv2 level 5; }
 set models5 { typeof socket cgroupv2 level 5; }
@@ -90,8 +90,8 @@ chain local {
   ct mark set ct mark and 0xf0ffffff or 0x0a000000
 }
 
-# Sends what agents' units send straight as bulk, which goes by agents'
-# class, and returns to classify; a connection classed video or voice
+# Sends what the mycelium node sends straight as bulk, which goes by
+# agents' class, and returns to classify; a connection classed video or voice
 # keeps its class, and inside a VPN the VPN's class carries it.
 chain agents {
   ct mark and 0x07000000 == 0x03000000 return
@@ -207,13 +207,12 @@ chain classify {
   # may be on, and for what chain typed holds out of video.
   socket cgroupv2 level 5 @typed5 goto best
 
-  # What else agents' units send straight goes by agents' class, such as
-  # a node's tunnels. Kept in Joel's class, they were sized from his own
-  # lane: on 29 November, with him asleep, it held them to about 1 Mbit/s
-  # and dropped half their packets, and no run reached a cloud node. The
-  # rules above sort the sessions and the relay first, and the home
-  # network went local. One line, as the build's check leaves it out.
-  socket cgroupv2 level 4 @agents4 jump agents
+  # What the mycelium node sends straight, its tunnels, goes by agents'
+  # class. Kept in Joel's class, they were sized from his own lane: on 29
+  # November, with him asleep, it held them to about 1 Mbit/s and dropped
+  # half their packets, and no run reached a cloud node. The home network
+  # went local above. One line, as the build's check leaves it out.
+  socket cgroupv2 level 5 @node5 jump agents
 
   # A unit that ends with bytes still to send leaves them in a socket whose
   # cgroup has gone from its set, so they match nothing; its connection

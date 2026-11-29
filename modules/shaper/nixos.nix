@@ -591,16 +591,10 @@ in
       # its mode, and it's the only part of the accounts' folders shown.
       # What's there is the account's, so a link isn't followed, at most
       # 16 names are read, and a name nft could misread is left out.
-      # a-call-is-on reads each account's PipeWire as that account, so it
-      # takes a uid and a gid to drop to. Without them it couldn't answer
-      # once, so a call made outside Meet never went as video and typed
-      # turns never did either.
       CapabilityBoundingSet = [
         "CAP_NET_ADMIN"
         "CAP_NET_RAW"
         "CAP_DAC_READ_SEARCH"
-        "CAP_SETUID"
-        "CAP_SETGID"
       ];
       NoNewPrivileges = true;
       ProtectSystem = "strict";

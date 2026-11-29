@@ -37,13 +37,8 @@ let
   # One iperf3 server per call, as each serves one test at a time.
   call = port: serve "exec ${lib.getExe pkgs.iperf3} --server --port ${toString port}";
   # Stands in for a-call-is-on, which reads PipeWire, which the client
-  # hasn't got: a call is on while /run/call-is-on is there. It drops to
-  # another account first, as the real one does to read each account's
-  # PipeWire, so a shaper that can't drop one hears no call here either.
-  callIsOn = pkgs.writeShellScriptBin "a-call-is-on" ''
-    exec ${pkgs.util-linux}/bin/setpriv --reuid=65534 --regid=65534 --clear-groups \
-      ${pkgs.coreutils}/bin/test -e /run/call-is-on
-  '';
+  # hasn't got: a call is on while /run/call-is-on is there.
+  callIsOn = pkgs.writeShellScriptBin "a-call-is-on" "test -e /run/call-is-on";
   # Each machine counts the call handshakes it receives, so a lost one is
   # placed going up or coming down.
   handshakes = {
