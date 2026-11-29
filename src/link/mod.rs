@@ -458,6 +458,7 @@ pub async fn run(
         reach,
         has: HashSet::new(),
         held_back,
+        released: HashSet::new(),
         routes: HashMap::new(),
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
@@ -1349,6 +1350,11 @@ struct End<S> {
     /// peer they are for lives there, until one does, a Have asks for
     /// them, or a message from there answers one.
     held_back: HashSet<String>,
+    /// The messages held back and then let go on this link, which stay
+    /// in the record kept for the next link until a Have there says the
+    /// far end holds them, since one sent as this link drops may never
+    /// have reached it ([`Self::keep_held_back`]).
+    released: HashSet<String>,
     /// What each session the other end sent says messages reach it by,
     /// as it last said, so the messages held back are judged again only
     /// when that moves.
@@ -3060,6 +3066,8 @@ impl<S: Store> End<S> {
         let mut moved = false;
         for id in ids {
             if self.has.contains(&id) {
+                // The far end holds it, so it is held back no more.
+                moved |= self.held_back.remove(&id);
                 continue;
             }
             let Some(body) = self.store.message(&id) else {
@@ -3078,7 +3086,9 @@ impl<S: Store> End<S> {
                     continue;
                 }
             }
-            moved |= self.held_back.remove(&id);
+            if self.held_back.remove(&id) {
+                self.released.insert(id.clone());
+            }
             self.has.insert(id.clone());
             send(writing, &Frame::Message { id, body }).await?;
         }
@@ -3344,9 +3354,16 @@ impl<S: Store> End<S> {
     /// Keeps the messages held back from the other end for the next link
     /// to it, within the week, so one whose peer comes there later is still
     /// judged again once a link stands, while the mark stays the last word
-    /// heard.
+    /// heard. Those let go on this link are kept with them, since the far
+    /// end may not hold what was sent as the link dropped; the next link
+    /// takes each off once its Have says the far end holds it.
     fn keep_held_back(&self) {
-        let ids: BTreeSet<String> = self.held_back.iter().cloned().collect();
+        let ids: BTreeSet<String> = self
+            .held_back
+            .iter()
+            .chain(&self.released)
+            .cloned()
+            .collect();
         let since = now() - millis(REACH);
         if let Err(error) = self.store.keep_held_back(&self.other, &ids, since) {
             eprintln!(

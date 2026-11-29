@@ -184,15 +184,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// Records that a link with `machine` was let in at `at`.
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()>;
 
-    /// The ids of the messages held back from `machine`, kept for the next
-    /// link to it ([`Self::keep_held_back`]), less any sent before `since`,
-    /// in milliseconds since the epoch.
+    /// The ids of the messages held back from `machine`, or let go to it
+    /// since without its saying it holds them, kept for the next link to
+    /// it ([`Self::keep_held_back`]), less any sent before `since`, in
+    /// milliseconds since the epoch.
     fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String>;
 
-    /// Keeps `ids`, the messages held back from `machine`, for the next
-    /// link to it, less any sent before `since`, so a message for a peer
-    /// not there yet is judged again once a link stands, however long ago
-    /// it was sent.
+    /// Keeps `ids`, the messages held back from `machine` or let go to it
+    /// unheld, for the next link to it, less any sent before `since`, so a
+    /// message for a peer not there yet, or one sent as a link dropped, is
+    /// judged again once a link stands, however long ago it was sent.
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
