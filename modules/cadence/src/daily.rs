@@ -273,6 +273,21 @@ fn failed(
     Ok(day::failed_units(&failed, runs, held))
 }
 
+/// The crashes coredumpctl's answer names by program, none where it says
+/// it found none, which it says with a failure, the way a fix said with
+/// nothing crashing since is kept. Any other failure is said why and read
+/// as unread, so a crash's finding stays found (#6959's round, F168).
+fn crashes_read(dumps: io::Result<String>) -> Option<BTreeMap<String, u32>> {
+    match dumps {
+        Ok(json) => Some(day::crashes(&json)),
+        Err(err) if err.to_string().contains("No coredumps found") => Some(BTreeMap::new()),
+        Err(err) => {
+            eprintln!("cadence: the crashes since the last read are unread: {err}");
+            None
+        }
+    }
+}
+
 /// The crashes and failed units from `from` to `to`, the two kinds a
 /// finding read again is judged by, and nothing else, as they're read
 /// before the ledger is held. A kind that couldn't be read is left out and
@@ -290,16 +305,7 @@ fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
         "coredumpctl",
         &["--json=short", "list", &since, &until, "--no-pager"],
     );
-    // coredumpctl says it found none with a failure, which is no crash.
-    let crashes = match dumps {
-        Ok(json) => Some(day::crashes(&json)),
-        Err(err) if err.to_string().contains("No coredumps found") => Some(BTreeMap::new()),
-        Err(err) => {
-            eprintln!("cadence: the crashes since the last read are unread: {err}");
-            None
-        }
-    };
-    if let Some(crashes) = crashes {
+    if let Some(crashes) = crashes_read(dumps) {
         day.named.insert("crashes".to_owned(), crashes);
     }
     let runs = systemd_runs(from, &until);
@@ -546,6 +552,29 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::*;
+
+    #[test]
+    fn coredumpctl_finding_none_is_no_crash_and_any_other_failure_is_unread() {
+        // coredumpctl prints "No coredumps found." and exits 1, which
+        // `command` gives as this error.
+        let none = io::Error::other("coredumpctl --json=short failed: No coredumps found.");
+        assert_eq!(
+            crashes_read(Err(none)),
+            Some(BTreeMap::new()),
+            "coredumpctl finding none was read as unread, so no fix would ever be kept"
+        );
+        let refused = io::Error::other("coredumpctl --json=short failed: Access denied");
+        assert_eq!(
+            crashes_read(Err(refused)),
+            None,
+            "a coredumpctl that couldn't read was taken for no crash"
+        );
+        assert_eq!(
+            crashes_read(Ok(r#"[{"time":1,"exe":"/a/b/tec"}]"#.to_owned())),
+            Some(BTreeMap::from([("tec".to_owned(), 1)])),
+            "coredumpctl's answer wasn't counted by program"
+        );
+    }
 
     /// A crash of tec found over the day to `DAY` and its fix said, then
     /// the day read again `after` seconds on, finding `again` over its
