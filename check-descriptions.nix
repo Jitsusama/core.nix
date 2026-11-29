@@ -667,8 +667,14 @@
   cadence-site-reads-each-order = ''
     the site's sampler times a watch live then records, or records then live, to its records;
     waits through a broken watch that comes live again; leaves records then broken, a refusal
-    and a failed connection unanswered, each saying why in the feed's or websocat's words; and
-    refuses a wss, portless, user-named or bracketed feed, writing it as a failed sample
+    and a failed connection unanswered, each saying why in the feed's or websocat's words, a
+    server refusing the hello among them; refuses a wss, portless, user-named or bracketed feed,
+    writing it as a failed sample; and refuses a feed of another scheme without writing it
+  '';
+  cadence-site-takes-only-a-feed-it-opens = ''
+    the site option takes no feed or a ws feed naming its port, and refuses at evaluation a wss,
+    portless, user-named, bracketed or http one; and the hour's unit always names CADENCE_SITE,
+    empty where no feed is sampled, so the hour tells a timed run from one by hand
   '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests

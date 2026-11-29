@@ -721,6 +721,42 @@ onLinux {
         bash ${./site-reads-each-order.sh} ${./site.sh}
         touch "$out"
       '';
+  # The site option refuses at evaluation each feed the sites' door would
+  # refuse, read from the option's own type, and takes the ones it opens,
+  # so a type that stopped refusing, or refused too much, fails. The hour's
+  # unit names CADENCE_SITE every time, empty where nothing is sampled,
+  # since an hour with no such variable is one run by hand, which measures
+  # whatever was sampled instead.
+  cadence-site-takes-only-a-feed-it-opens =
+    let
+      joel = exampleLaptop.options.home-manager.users.type.getSubOptions [ ];
+      inherit (joel.jitsusama.cadence.site) type;
+      taken = [
+        null
+        "ws://sites.localhost:8484/feed/node"
+        "ws://127.0.0.1:8484"
+      ];
+      refused = [
+        "wss://sites.localhost:8484/feed/node"
+        "ws://sites.localhost/feed/node"
+        "ws://joel@sites.localhost:8484/feed/node"
+        "ws://[::1]:8484/feed/node"
+        "http://sites.localhost:8484/feed/node"
+      ];
+      user = exampleLaptop.config.home-manager.users.joel;
+      sampled = user.jitsusama.cadence.site;
+      environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
+      named = map builtins.unsafeDiscardStringContext (
+        lib.filter (lib.hasPrefix "CADENCE_SITE=") environment
+      );
+    in
+    holds "cadence-site-takes-only-a-feed-it-opens"
+      "The site option takes a feed the sites' door refuses, or refuses one it opens, or the hour's unit leaves CADENCE_SITE out, so a timed hour reads as one run by hand."
+      (
+        lib.all type.check taken
+        && !lib.any type.check refused
+        && named == [ "CADENCE_SITE=${if sampled == null then "" else sampled}" ]
+      );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }
       ''

@@ -115,6 +115,32 @@ fn the_lends_502s_count_with_pis_under_their_own_causes() {
 }
 
 #[test]
+fn each_of_the_lends_502s_keeps_its_own_cause_whichever_connection_it_went_on() {
+    // Past the causes the card shows, so each line's cause is read from
+    // the tally itself; and a line saying no error after its 502 keeps
+    // what it says before, less the connection, so two connections group.
+    let bare = [
+        "model-relay: the lend's request went alone on 4.17 and couldn't be carried, so it's \
+         answered 502",
+        "model-relay: the lend's request went alone on 11.3 and couldn't be carried, so it's \
+         answered 502",
+    ];
+    let journal = [LENT_ANSWERED.join("\n"), bare.join("\n")].join("\n");
+    let why = tallied(&journal).answered_why;
+    let said = |cause: &str| why.get(cause).copied().unwrap_or(0);
+    assert_eq!(
+        said("the lend's request had no connection to go alone on"),
+        1,
+        "the lend's 502 with no connection to go alone on wasn't its own cause: {why:?}"
+    );
+    assert_eq!(
+        said("the lend's request went alone and couldn't be carried"),
+        2,
+        "the lend's 502s on two connections didn't group, less the connection: {why:?}"
+    );
+}
+
+#[test]
 fn a_reset_answered_502_is_counted_under_its_resets_own_error() {
     let journal = [RESET_ANSWERED, RESET_ANSWERED].join("\n");
     let measures = relay(Some(&journal));
