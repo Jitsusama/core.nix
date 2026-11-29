@@ -635,6 +635,43 @@ fn a_run_not_naming_its_session_writes_no_pain_sent_to_a_cell_kept_apart() {
     }
 }
 
+/// A pain first heard inside a blink, its session unnamed, is held then
+/// and judged as before once the blink is past: carried by the line
+/// quoting it, which the misses ledger then gains (#6842's round, F51,
+/// F58).
+#[test]
+fn a_pain_held_through_a_blink_is_judged_as_before_once_the_blink_is_past() {
+    let words = "the budget sheet is broken again";
+    let place = apart_place(
+        "held-then-judged",
+        &[user("e1", "2026-11-16T19:50:00.000Z", words)],
+    );
+    fs::write(
+        place.root.join("asks.jsonl"),
+        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
+    )
+    .expect("a ledger");
+    let (others, _) = UNPLACED[1];
+    run(&place, others, true);
+    assert!(
+        place.heard().iter().all(|h| !h.carried),
+        "a pain ten minutes old was carried inside the blink: {:?}",
+        place.heard()
+    );
+    run_at(&place, others, true, AT + 20 * 60_000);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && heard[0].carried,
+        "a pain held through a blink wasn't carried once it was past: {heard:?}"
+    );
+    assert!(
+        fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains(r#""owner":"Y""#),
+        "a pain held through a blink gained no misses line under its carrying owner"
+    );
+}
+
 /// A pain marked apart and never sent, its session named no more past a
 /// blink, is kept apart by its mark alone: no ledger carries it and the
 /// misses ledger gains no line of it (#6842's round, F61, F67).
