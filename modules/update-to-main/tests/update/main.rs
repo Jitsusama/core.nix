@@ -3559,6 +3559,32 @@ fn a_hold_beside_a_lock_that_cant_be_read_says_how_to_lift_it() {
     );
 }
 
+/// Every hold stops main whose inputs can't be read, since none can be
+/// judged, so the stop names each and how to lift each: lifting the one
+/// it named would leave the next to stop the update in its place.
+#[test]
+fn holds_beside_a_lock_that_cant_be_read_say_how_to_lift_each() {
+    let world = following();
+    let head = world.signed("one");
+    let first = "d".repeat(40);
+    let second = "e".repeat(40);
+    for hold in [&first, &second] {
+        held::ask(&world.config, &format!("hold {hold}"), Some(1000));
+    }
+    let why = held::stops(&world.config, &head, &BTreeMap::new())
+        .expect("holds beside a lock that couldn't be read let main through");
+    assert!(
+        why.contains(&format!("{}, {} are held", &first[..12], &second[..12])),
+        "holds beside a lock that couldn't be read didn't name each: {why}"
+    );
+    assert!(
+        why.contains(&format!(
+            "; `update-to-main lift {first}` and `update-to-main lift {second}` let them through"
+        )),
+        "holds beside a lock that couldn't be read didn't say how to lift each: {why}"
+    );
+}
+
 /// A hosted world whose account names the commit that last changed the
 /// folder with the shell command `changed` gives for the world's folder.
 fn with_changed(changed: impl Fn(&Path) -> String) -> World {

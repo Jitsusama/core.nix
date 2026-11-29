@@ -209,18 +209,29 @@ pub fn stops(config: &Config, head: &str, followed: &Followed) -> Option<String>
     // Each input is judged at the commit the build reads, its followed one
     // or its lock's pin, so one the lock dropped is neither asked nor
     // fetched: its repository may have gone with it. A lock that can't be
-    // read stops every update until it can, so the stop says how to let
-    // the hold through, as an untold one does.
+    // read stops every update until it can, and leaves every hold
+    // unjudged, so the stop names each and how to let each through, as an
+    // untold one does: naming one alone would leave the next to stop the
+    // update once it is lifted.
     let built = match follows::built(config, head, followed) {
         Ok(built) => built,
         Err(failure) => {
+            let shorts: Vec<&str> = holds.iter().map(|hold| git::short(&hold.commit)).collect();
+            let lifts: Vec<String> = holds
+                .iter()
+                .map(|hold| format!("`update-to-main {LIFT} {}`", hold.commit))
+                .collect();
+            let (is, lets) = if holds.len() == 1 {
+                ("is", "lets it")
+            } else {
+                ("are", "let them")
+            };
             return Some(format!(
-                "{} is held, and what main at {} builds couldn't be read: {}; \
-                 `update-to-main {LIFT} {}` lets it through",
-                git::short(&first.commit),
+                "{} {is} held, and what main at {} builds couldn't be read: {}; {} {lets} through",
+                shorts.join(", "),
                 git::short(head),
                 failure.why,
-                first.commit
+                lifts.join(" and ")
             ));
         }
     };
