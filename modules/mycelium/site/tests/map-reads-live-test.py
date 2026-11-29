@@ -443,7 +443,9 @@ def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
 # Sessions in no network that say nothing of themselves but one thing each,
 # as a node said them before it said titles: a plan's next step, a subject,
 # a quest, a tree in the harbour repository, who started it, and nothing
-# but its folder, with pi's own window title. Each one the map can name by
+# but its folder, with pi's own window title, as its window or, as World
+# sends it, its title; and a lane in a window start-world titled, saying
+# its quest, its owner and its title. Each one the map can name by
 # its one thing but gather only by its machine, the map's check names
 # ungrouped; the one it can name only by its place, unnamed; and none for
 # the one its repository gathers, nor the one its starter's network holds.
@@ -457,6 +459,8 @@ SAID: dict[str, dict[str, object]] = {
     "TREE01": {"trees": [{"key": "t", "repo": "github:shore/harbour", "branch": "jsama/tides"}]},
     "STRT01": {"started_by": STARTER},
     "WORLD1": {"cwd": "/home/tester/world", "window": "π - world", "machine": "osprey"},
+    "WORLD2": {"cwd": "/home/tester/world", "title": "π - world", "machine": "osprey"},
+    "LANE01": {"window": "π - QEST-20261116-LANE01 TERN03 Caulk the Hull - Port Side"},
 }
 UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
 UNSAID_FAILURES = {
@@ -464,6 +468,8 @@ UNSAID_FAILURES = {
     "SUBJ01": "ungrouped",
     "QUES01": "ungrouped",
     "WORLD1": "unnamed",
+    "WORLD2": "unnamed",
+    "LANE01": "ungrouped",
 }
 
 
@@ -2734,6 +2740,39 @@ def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
     assert failures == expected, f"the map misses {said['failures']}"
 
 
+# The group TREE01 gathers in, by its tree's whole repository, and what its
+# drawer says it is: in no network, said once.
+TREE_GROUP = "#repository.github:shore/harbour"
+TREE_GROUP_SAYS = (
+    "1 cell on kestrel, in no network: cells working in the harbour repository at "
+    "github:shore/harbour."
+)
+# The group WORLD1 and WORLD2 gather in, on their machine, whose drawer says
+# the same once, its own words ending without saying so again.
+MACHINE_GROUP = "#machine.osprey"
+MACHINE_GROUP_SAYS = re.compile(r"^\d+ cells on .+, in no network: cells on osprey\.$")
+
+
+def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Served) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.evaluate("(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", TREE_GROUP)
+        expect(
+            page.locator("#panel-body .carries").first, "a group's drawer said what it is twice"
+        ).to_have_text(TREE_GROUP_SAYS)
+        page.evaluate(
+            "(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", MACHINE_GROUP
+        )
+        expect(
+            page.locator("#panel-body .carries").first, "a machine's drawer said what it is twice"
+        ).to_have_text(MACHINE_GROUP_SAYS)
+    finally:
+        opened.close()
+
+
 # The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
 # status line, named so a run's log and a profile read alike.
 DRAW_MEASURE = "mycelium-redraw"
@@ -3016,6 +3055,20 @@ def test_a_basin_passes_the_maps_own_checks(browser: Browser, basins_served: Ser
         # They open every machine's drawer, the basin's among them.
         found = opened.page.evaluate((HERE / "site-checks.js").read_text())
         assert found == [], f"site-checks.js on a realm with a basin found {found}"
+    finally:
+        opened.close()
+
+
+def test_sessions_in_no_network_pass_the_maps_own_checks(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        the_map_stands(opened.page, "live")
+        # They open the drawer of each group its sessions in no network gather in.
+        found = opened.page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with sessions in no network found {found}"
     finally:
         opened.close()
 

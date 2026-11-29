@@ -67,6 +67,16 @@ const cut = (text: string, room: number): string => {
  */
 const PI_WINDOW = "\u03c0 - ";
 
+/**
+ * A lane's window as start-world titles it, "π - <quest> <owner> <title>":
+ * pi's letter, the quest's id and its owner's mesh address, then the title
+ * whole, which may itself hold " - ", so it is never split as a window of
+ * the program, the name and the folder is. The title is taken whole and
+ * trimmed after, since a pattern asking it to hold a word somewhere inside
+ * would try each place for it in turn, on a window a peer writes.
+ */
+const START_WORLD = /^\u03c0 - QEST-\d{8}-[0-9A-Z]+ [0-9A-Z]+ (?<title>.+)$/u;
+
 /** What splits a repository's key into its parts, and a branch into its. */
 const REPO_PARTS = /[:/]/u;
 const BRANCH_PARTS = "/";
@@ -137,14 +147,25 @@ const treesOf = (trees: unknown): readonly Tree[] =>
       })
     : [];
 
-/** The repository a cell works in, by name: its own word, else its first tree's. */
-const repositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
+/**
+ * The repository a cell works in, whole: its own word, as the tree of that
+ * name it holds says it whole (`github:harbour/oars` for `oars`), else its
+ * first tree's. The node may name a repository by its last part alone, and
+ * a tree by its whole key, and the two are one repository.
+ */
+const wholeRepositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
   const own = saying(cell.repo);
+  const trees = treesOf(cell.trees);
   if (own) {
-    return repoName(own);
+    return trees.find((tree) => repoName(tree.repo) === own)?.repo ?? own;
   }
-  const [tree] = treesOf(cell.trees);
-  return tree ? repoName(tree.repo) : null;
+  return trees[0]?.repo ?? null;
+};
+
+/** The repository a cell works in, by name: its whole repository's last part. */
+const repositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
+  const whole = wholeRepositoryOf(cell);
+  return whole ? repoName(whole) : null;
 };
 
 /** The repository a cell works in, with its tree's branch's last part where it holds one. */
@@ -163,6 +184,10 @@ const placeWords = (cell: Nameable): string => {
   const folder = (saying(cell.cwd) ?? "").split("/").filter(Boolean).at(-1);
   return `${folder || "a cell"} on ${cell.machine || "no machine"}`;
 };
+
+/** The title a window in start-world's form holds, or nothing for another window. */
+const startedTitle = (window: string | null | undefined): string | null =>
+  START_WORLD.exec(window ?? "")?.groups?.["title"]?.trim() || null;
 
 /** The words in a window's title between the program and the folder ("name" of "π - name - dir"). */
 const windowMiddle = (window: string | null | undefined): string => {
@@ -191,14 +216,19 @@ const RUNGS: readonly (readonly [NamedFrom, (cell: Nameable) => string | null])[
 const CUT_RUNGS: ReadonlySet<NamedFrom> = new Set(["plan", "subject"]);
 
 /**
- * A session's short name: the one its window goes by ("Git upkeep" of
- * "π - Git upkeep - kestrel"), else its project's title cut short, else
- * the window's own where it was cut mid-word. A cell with none of those,
- * as a World lane whose only title is pi's window, goes by the best it
- * says of itself (RUNGS), and one saying nothing by where it runs, never
- * by its code nor as unnamed.
+ * A session's short name: the title a window in start-world's form holds,
+ * cut short as a project's title is; else the one its window goes by
+ * ("Git upkeep" of "π - Git upkeep - kestrel"), else its project's title
+ * cut short, else the window's own where it was cut mid-word. A cell with
+ * none of those, as a World lane whose only title is pi's window, goes by
+ * the best it says of itself (RUNGS), and one saying nothing by where it
+ * runs, never by its code nor as unnamed.
  */
 const nameOf = (cell: Nameable): Name => {
+  const started = startedTitle(cell.window);
+  if (started) {
+    return { short: cut(started, NAME_ROOM), from: "purpose" };
+  }
   const middle = windowMiddle(cell.window);
   if (middle && !CUT_SHORT.test(middle)) {
     return { short: middle, from: "window" };
@@ -230,6 +260,12 @@ interface Gathering {
   readonly carries: string;
 }
 
+/** A network or group as the page holds it, of whether it is gathered and its cells. */
+interface Gathered<Cell> {
+  readonly gathered?: boolean;
+  readonly cells: readonly Cell[];
+}
+
 /** A cell as the drawing holds it, of what its group is read from. */
 interface Gatherable {
   readonly repo?: unknown;
@@ -238,20 +274,30 @@ interface Gatherable {
 }
 
 /**
- * The group a cell in no network gathers in: its repository's, named by
- * the repository, else its machine's, named as what the machine is: lanes
- * on one lent or borrowed from a basin, sessions on bare metal or one the
+ * The group a cell in no network gathers in: its repository's, keyed by
+ * the whole repository, so two of one name stay apart, and named by its
+ * last part; else its machine's, named as what the machine is: lanes on
+ * one lent or borrowed from a basin, sessions on bare metal or one the
  * node doesn't list. Each kind's keys begin apart (#repository., #machine),
  * and no network's key begins with #, so no two groups share one, and a
- * cell keeps its group's key from one reading to the next.
+ * cell keeps its group's key from one reading to the next. A cell naming
+ * its repository by its last part alone gathers with the one repository of
+ * that name `wholes` holds, so one repository is never drawn as two.
  */
-const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
-  const repo = repositoryOf(cell);
-  if (repo) {
+const gatheringOf = (
+  cell: Gatherable,
+  form: Form,
+  wholes: ReadonlyMap<string, string> = new Map(),
+): Gathering => {
+  const named = wholeRepositoryOf(cell);
+  const whole = named && named === repoName(named) ? (wholes.get(named) ?? named) : named;
+  if (whole) {
+    const repo = repoName(whole);
+    const at = whole === repo ? "" : ` at ${whole}`;
     return {
-      key: `#repository.${repo}`,
+      key: `#repository.${whole}`,
       name: repo,
-      carries: `cells working in the ${repo} repository, in no network`,
+      carries: `cells working in the ${repo} repository${at}, in no network`,
     };
   }
   const on = cell.machine || "";
@@ -261,6 +307,28 @@ const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
     name: `${kind} on ${on || "no machine"}`,
     carries: on ? `cells on ${on} in no network` : "cells on no known machine, in no network",
   };
+};
+
+/**
+ * The whole repository each last part names among `cells`' trees, where
+ * only one does: what a cell naming its repository by that part alone
+ * works in. A part two repositories share names neither.
+ */
+const wholesOf = (cells: Iterable<Pick<Nameable, "trees">>): Map<string, string> => {
+  const seen = new Map<string, Set<string>>();
+  for (const cell of cells) {
+    for (const { repo } of treesOf(cell.trees)) {
+      const part = repoName(repo);
+      if (part !== repo) {
+        seen.set(part, (seen.get(part) ?? new Set()).add(repo));
+      }
+    }
+  }
+  return new Map(
+    [...seen].flatMap(([part, repos]): [string, string][] =>
+      repos.size === 1 ? [[part, [...repos][0] ?? part]] : [],
+    ),
+  );
 };
 
 /**
@@ -286,6 +354,21 @@ const homeOf = <Home>(
 };
 
 /**
+ * The groups in no network with cells on one machine, each holding only that
+ * machine's: a repository's group gathers cells from every machine they run
+ * on, and a machine's drawer counts its own in each, in its glance and in
+ * its rows alike.
+ */
+const gatheredOn = <Cell extends { machine?: string | null }, Hub extends Gathered<Cell>>(
+  hubs: Iterable<Hub>,
+  machine: string,
+): Hub[] =>
+  [...hubs]
+    .filter((hub) => hub.gathered === true)
+    .map((hub) => ({ ...hub, cells: hub.cells.filter((cell) => cell.machine === machine) }))
+    .filter((hub) => hub.cells.length > 0);
+
+/**
  * What each kind of shared thing a network gathers round is called in words.
  * The model keeps only the networks whose kind is named here, so the panel
  * and the map's drawing never meet a kind without its word.
@@ -305,4 +388,4 @@ const foundBy = (n: { readonly key: string; readonly title?: string | null }): s
   `${n.title ?? ""} ${n.key}`;
 
 export type { Form, Gathering, Name, NamedFrom };
-export { cut, foundBy, gatheringOf, homeOf, nameOf, SHARED_WORD, SMALL };
+export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SHARED_WORD, SMALL, wholesOf };

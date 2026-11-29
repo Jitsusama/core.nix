@@ -17,6 +17,7 @@
 // build test and `mycelium-map-check` to read. Otherwise it does nothing.
 
 import { oneCopyEach } from "./lineage.ts";
+import type { NamedFrom } from "./names.ts";
 
 /**
  * Why a cell fails: of an orchestration or the edge yet in no network, in
@@ -29,9 +30,10 @@ type Why = "alone" | "unnamed network" | "unreachable" | "unnamed" | "ungrouped"
  * One cell the map misses, with whom to tell: the lead of its
  * orchestration, else the cell itself, and nobody for a cell with no name;
  * for a session named by its place or in no network, its starter, else
- * nobody. A machine is never one, since an owner is told on the mesh by
- * address; nor is the session itself, since what names and gathers it is
- * the node's booking, so the hour asks its own owner once for them all.
+ * the lead of its orchestration, else nobody, and never the session
+ * itself. A machine is never one, since an owner is told on the mesh by
+ * address; nor is such a session, since what names and gathers it is the
+ * node's booking, so the hour asks its own owner once for them all.
  */
 type Failure = {
   readonly cell: string;
@@ -86,7 +88,7 @@ type Drawn = {
   readonly hub: Hub | null;
   readonly loose?: Hub;
   /** The rung of names.ts's ladder its name came from. */
-  readonly named?: string;
+  readonly named?: NamedFrom;
 };
 
 /** What the drawing made of a reading, of what this reads. */
@@ -176,9 +178,11 @@ function words(value: unknown): string | undefined {
 }
 
 /**
- * Whom to tell of `cell` failing for `why`: its starter, or nobody, for a
- * session the map can't name or group, else the lead of `orchestration`,
- * else the cell itself.
+ * Whom to tell of `cell` failing for `why`. For a session the map can't
+ * name or group: its starter, as the page holds it and else as its record
+ * says, else the lead of `orchestration`, and nobody where that is the
+ * session itself. For any other: the lead of `orchestration`, else the cell
+ * itself.
  */
 function ownerOf(
   cell: Cell,
@@ -187,11 +191,14 @@ function ownerOf(
   model: Model,
 ): string | undefined {
   const address = addressOfCell(cell);
+  const lead = orchestration ? model.hubs.get(orchestration)?.lead?.address : undefined;
   if (why === "unnamed" || why === "ungrouped") {
-    const starter = address === undefined ? undefined : model.startedBy?.get(address);
-    return words(starter) ?? words(cell.started_by);
+    const held = address === undefined ? undefined : model.startedBy?.get(address);
+    return [held, cell.started_by, lead]
+      .map(words)
+      .find((each) => each !== undefined && each !== address);
   }
-  return (orchestration && model.hubs.get(orchestration)?.lead?.address) || address;
+  return lead || address;
 }
 
 /** The orchestration `drawn` sits in on the map, else the one `cell` belongs to. */

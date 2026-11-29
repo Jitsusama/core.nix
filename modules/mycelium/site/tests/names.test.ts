@@ -36,10 +36,37 @@ it("names a cell by its window, else its title cut short, as before", () => {
 });
 
 it("never names a cell by pi's window title", () => {
+  // The lane runs in a folder of another word than its window's, so a
+  // window's word leaking into the name would show.
   for (const window of ["π - world", "π - work", "π - trees"]) {
-    const { short } = nameOf({ ...LANE, window });
-    assert.ok(!short.startsWith("π"), `${window} named a cell ${short}`);
+    const named = nameOf({ ...LANE, cwd: "/home/tester/harbour", window });
+    assert.deepEqual(
+      named,
+      { short: "harbour on node 2", from: "place" },
+      `${window} named a cell`,
+    );
   }
+});
+
+it("names a lane by the title its window holds in start-world's form, never its quest's id", () => {
+  // start-world titles a lane's window "π - <quest> <owner> <title>":
+  // the title is known, so it names the lane, cut short as any title is,
+  // and a " - " inside the title splits nothing off it.
+  const started = (window: string) => nameOf({ ...LANE, window, quest: SAYS.quest });
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1 Caulk the Seams Along the Keel`), {
+    short: "Caulk the Seams Along",
+    from: "purpose",
+  });
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1 Mend Sails - Port Side`), {
+    short: "Mend Sails - Port Side",
+    from: "purpose",
+  });
+  assert.deepEqual(started(`π - ${SAYS.quest} 5EE13D6E Chart the Bay`), {
+    short: "Chart the Bay",
+    from: "purpose",
+  });
+  // With no title after its owner, the window says nothing of the work.
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1`), { short: SAYS.quest, from: "quest" });
 });
 
 it("names a cell with no window or title of its own by the best it has, in order", () => {
@@ -63,7 +90,7 @@ it("reads a repository from a tree where the cell names none, and names it alone
     nameOf({
       ...LANE,
       repo: "github:jitsusama/harbour",
-      trees: [{ key: "h", repo: "local:oars", commit: "ab12" }],
+      trees: [{ key: "h", repo: "local:oars", branch: "jsama/tides", commit: "ab12" }],
     }).short,
     "harbour",
     "a tree of another repository says nothing of this one",
@@ -84,6 +111,10 @@ it("passes over what says nothing: a blank, pi's window, or a field of another k
     short: "Charts",
     from: "subject",
   });
+  // Fields a reader could only fail on, unless it asks of each its kind:
+  // none of these is read as a plan, subjects or trees.
+  const otherKinds = { plan: null, subjects: "Charts", trees: "harbour", quest: SAYS.quest };
+  assert.deepEqual(nameOf({ ...LANE, ...otherKinds }), { short: SAYS.quest, from: "quest" });
 });
 
 it("names a cell nothing is known of by where it runs, never as unnamed", () => {

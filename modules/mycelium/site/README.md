@@ -64,6 +64,11 @@ of an orchestration or receptor drawn in no network, no network named only
 by its address, none the map holds nowhere, no session named only by where
 it runs, and none drawn in no network of the node's with only its machine's
 cells, since one gathered by its repository is grouped by its work.
+Each miss names whom to tell (reach.ts's `ownerOf`): for a session named
+only by where it runs or drawn with only its machine's cells, its starter,
+else the lead of its orchestration, and nobody where that would be the
+session itself; for any other cell, the lead of its orchestration, else
+the cell itself, and nobody for a cell with no name in no orchestration.
 `live-reach-test.py`
 asks the same of the page this machine serves, for `mycelium-map-check`.
 
