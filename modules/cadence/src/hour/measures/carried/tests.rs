@@ -407,6 +407,17 @@ fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
         "machines unread read as no World node live: {}",
         blind.says
     );
+    // A busy World cell naming no machine may be one here (#7485's third
+    // round, F67).
+    let unplaced = answer(&[world("c", ""), world("b", "v2s-gcp-1")]);
+    let sessions = [("work".to_owned(), unplaced)];
+    let read = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
+    assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
+    assert!(
+        read.says.contains("1 naming no machine, so unjudged"),
+        "a busy World cell naming no machine wasn't said: {}",
+        read.says
+    );
 }
 
 #[test]

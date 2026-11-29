@@ -140,14 +140,9 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
             let by = hold
                 .from
                 .as_deref()
-                .map_or_else(String::new, |from| format!(" by {from}"));
-            // A peer's words, so a newline in them can't start a line that
-            // reads as the card's own.
-            let why: String = hold
-                .why
-                .trim()
+                .map_or_else(String::new, |from| format!(" by {}", one_line(from)));
+            let why: String = one_line(hold.why.trim())
                 .chars()
-                .map(|c| if c.is_control() { ' ' } else { c })
                 .take(HELD_WHY_CHARS)
                 .collect();
             let why = if why.is_empty() {
@@ -212,6 +207,24 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
             "The session keeping the cycle fast is {watcher}; its last card went at {card_at}."
         );
     }
+}
+
+/// A peer's `words` as one line of the card, each control, line or
+/// paragraph separator and direction mark a space, so nothing in them can
+/// start a line, or turn one, that reads as the card's own.
+pub fn one_line(words: &str) -> String {
+    words
+        .chars()
+        .map(|c| {
+            let breaks = c.is_control()
+                || matches!(
+                    c,
+                    '\u{2028}' | '\u{2029}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}'
+                        | '\u{2066}'..='\u{2069}'
+                );
+            if breaks { ' ' } else { c }
+        })
+        .collect()
 }
 
 fn line(out: &mut String, what: &str, xs: &[f64]) {
@@ -319,15 +332,16 @@ mod tests {
             net_held_since: Some(crate::watch::held::NetHeld {
                 since: 100_000 - 17 * 3600,
                 // A hold's words break no card line (#7485's second
-                // round, F42).
-                why: "hold merge-net's watch\nuntil #7367 lands".into(),
-                from: Some("A210E4CA".into()),
+                // round, F42), by a line separator or a bidi override
+                // either (its third, F81).
+                why: "hold merge-net's watch\nuntil\u{2028}#7367 \u{202e}lands".into(),
+                from: Some("A210E4CA\u{2029}".into()),
             }),
             ..Snapshot::default()
         };
         let text = card(&s, |t| format!("t{t}"));
-        let want = "The net's watch after each merge is held since t38800 by A210E4CA \
-                    (hold merge-net's watch until #7367 lands), which holds no gate before \
+        let want = "The net's watch after each merge is held since t38800 by A210E4CA  \
+                    (hold merge-net's watch until #7367  lands), which holds no gate before \
                     a merge; it last tested 325900812, 106 merges behind main.";
         assert!(text.contains(want), "missing {want:?} in\n{text}");
         assert!(

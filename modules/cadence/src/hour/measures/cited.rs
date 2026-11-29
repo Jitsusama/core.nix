@@ -556,9 +556,10 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 /// work is blocked. A need denied heads nothing: by "not", "never" or a
 /// word ending in "n't" in the two words just before it, as "I don't
 /// need you" or "This doesn't really need you", or by "no", "nothing"
-/// or "none" anywhere in its clause, as "Nothing here needs you". So
-/// "These can't wait and need you" heads its list, and a denial before
-/// a comma or a spaced dash, as "No rush, but these need you", is
+/// or "none" in its clause with no "and", "but" or "yet" after it, as
+/// "Nothing here needs you". So "These can't wait and need you" and
+/// "These have no owner and need you" head their lists, and a denial
+/// before a comma or a spaced dash, as "No rush, but these need you", is
 /// another clause's.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
@@ -579,11 +580,17 @@ fn denies(clause: &str) -> bool {
     let negated = just_before
         .iter()
         .any(|word| word.ends_with("n't") || NEGATING.contains(word));
-    negated
-        || clause
-            .split(|c: char| !c.is_alphanumeric())
-            .any(|word| DENIED.contains(&word))
+    let bare: Vec<&str> = clause
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let denied = bare.iter().rposition(|word| DENIED.contains(word));
+    negated || denied.is_some_and(|at| !bare[at..].iter().any(|word| JOINING.contains(word)))
 }
+
+/// The words that join another clause to a denial, so the need after
+/// them is that clause's, not denied.
+const JOINING: [&str; 3] = ["and", "but", "yet"];
 
 /// The words that deny a need said just after them.
 const NEGATING: [&str; 2] = ["not", "never"];

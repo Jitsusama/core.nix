@@ -9,6 +9,7 @@
 //! we have the cloud ready"), so no count here is out of spec.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
 
 use serde_json::Value;
 
@@ -139,7 +140,8 @@ const WORLD: &str = "repo.world";
 /// a worker of the realm (one its node reached as a worker, or one that
 /// costs money or leaves) whose node says it's ready,
 /// and shown unjudged while none is, while no node's machines can be
-/// read, or while a realm's sessions can't be. On 27 November 30 World cells were
+/// read, while a realm's sessions can't be, or while a busy one names no
+/// machine. On 27 November 30 World cells were
 /// busy here all evening and none on the World node, and nothing said so
 /// (WCJQSG, 764e2e74), against A210E4CA's bar of under 40 here.
 #[must_use]
@@ -162,6 +164,8 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         *each.entry(listing.machine).or_default() += 1;
     }
     let mine = each.remove(here).unwrap_or_default();
+    // One naming no machine may be busy here, so none counted is no pass.
+    let unplaced = each.get("").copied().unwrap_or_default();
     let (on_nodes, elsewhere) = each.iter().fold((0, 0), |(on, off), (name, busy)| {
         if nodes.contains(name) {
             (on + busy, off)
@@ -186,11 +190,13 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         " (no node's machines could be read, so unjudged)"
     };
     // A realm unread may hold cells busy here, so none counted is no pass.
-    let judged = live && unread.is_empty();
-    let unsure = silent(&unread).map_or_else(String::new, |why| {
-        let so = if live { ", so unjudged" } else { "" };
-        format!(" ({why}{so})")
-    });
+    let judged = live && unread.is_empty() && unplaced == 0;
+    let so = if live { ", so unjudged" } else { "" };
+    let mut unsure: String =
+        silent(&unread).map_or_else(String::new, |why| format!(" ({why}{so})"));
+    if unplaced > 0 {
+        let _ = write!(unsure, " ({unplaced} naming no machine{so})");
+    }
     let mut behind = vec![format!("{here}: {mine} busy World cells")];
     behind.extend(
         nodes

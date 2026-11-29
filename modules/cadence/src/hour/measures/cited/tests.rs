@@ -335,9 +335,22 @@ fn a_need_is_denied_only_by_a_word_denying_it() {
                 This doesn't really need you:\n\
                 - The footer text is fixed.\n\n\
                 None of these need you:\n\
-                - The lock moved.";
+                - The lock moved.\n\n\
+                These have no owner and need you:\n\
+                - Merge the fix.\n\n\
+                These do not need you:\n\
+                - The bar moved.\n\n\
+                I'll never need you for these:\n\
+                - The logs rotated.";
     let m = judged(&said(text), "", "", &BTreeMap::new());
-    let asks = ["Approve the flag", "Pick the slot", "Sign the form"];
+    // A "no" before an "and" is about something else (#7485's third
+    // round, F64).
+    let asks = [
+        "Approve the flag",
+        "Pick the slot",
+        "Sign the form",
+        "Merge the fix",
+    ];
     let expected: Vec<String> = asks
         .iter()
         .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))

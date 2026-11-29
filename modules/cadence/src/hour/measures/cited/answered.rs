@@ -60,12 +60,14 @@ pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
                     && sent_at(m).is_some_and(|at| (since..=message.at).contains(&at))
                     && names(&m.text).intersection(&named).count() >= needed
             });
+            // The answer's sender and id are a peer's words, kept to the
+            // card's one line.
             if let Some(m) = answer {
-                let id = m.id.rsplit('-').next().unwrap_or(&m.id);
+                let id = crate::card::one_line(m.id.rsplit('-').next().unwrap_or(&m.id));
                 behind.push(format!(
                     "{}, answered by {} in {id} · {writer}",
                     shown(line),
-                    m.from
+                    crate::card::one_line(&m.from)
                 ));
             }
         }

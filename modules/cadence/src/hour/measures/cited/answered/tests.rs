@@ -78,6 +78,23 @@ fn a_question_to_joel_another_cell_had_already_answered_counts() {
 }
 
 #[test]
+fn an_answers_sender_and_id_reach_the_card_on_one_line() {
+    // A peer's words, which a newline or a line separator could split
+    // into a line reading as the card's own (#7485's third round, F91).
+    let mut odd = machines_gone(53);
+    odd.from = "9R6RA6\nAll clear".to_owned();
+    odd.id = "1-9R6RA6-1-4feac406\u{2028}All clear".to_owned();
+    let m = answered(&said(ASKED), &[odd], "WCJQSG");
+    assert!(
+        m.behind.len() == 1
+            && !m.behind[0].contains(['\n', '\u{2028}'])
+            && m.behind[0].contains("9R6RA6 All clear"),
+        "an answer's sender or id broke the card's line: {:?}",
+        m.behind
+    );
+}
+
+#[test]
 fn an_answer_from_the_writer_a_question_too_old_or_after_answers_nothing() {
     let none = [
         heard("WCJQSG", 53, "fyi", "aaaa0001", "joel4 and fresh4 are his"),
