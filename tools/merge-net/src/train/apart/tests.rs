@@ -131,6 +131,8 @@ struct Case<'a> {
     flaking: &'a [&'a str],
     /// Every test main's quarantine lists.
     listed: Result<BTreeSet<String>, String>,
+    /// When building apart stops.
+    until: Instant,
 }
 
 impl<'a> Case<'a> {
@@ -142,6 +144,7 @@ impl<'a> Case<'a> {
             failing,
             flaking: &[],
             listed: Ok(BTreeSet::new()),
+            until: Instant::now() + MOST_TIME,
         }
     }
 }
@@ -173,6 +176,7 @@ fn found_in(case: &Case<'_>, checkout: &Checkout) -> (Found, Vec<(String, Vec<St
         log: &log,
         riding,
         listed: &case.listed,
+        until: case.until,
     };
     let mut builders = Builders {
         check: "the-site-reads-live".to_owned(),
@@ -301,6 +305,85 @@ fn a_red_in_a_quarantined_check_or_an_unread_list_is_left_to_the_halving_unbuilt
         );
         assert!(asked.is_empty(), "the {name} red asked a build: {asked:?}");
     }
+}
+
+/// A quarantined check failing beside a real red is known to fail by
+/// chance, so it's left out of the builds, and the real red's rider is
+/// still found.
+#[test]
+fn a_quarantined_check_failing_beside_a_real_red_is_left_out_of_the_builds() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let said = words(
+        &["the-site-reads-live", "by-chance"],
+        &["the-site-reads-live", "by-chance"],
+    );
+    let checkout = Checkout::new(&[]);
+    let case = Case {
+        listed: Ok(BTreeSet::from(["by-chance".to_owned()])),
+        ..Case::new("beside", &said, &riding, &["b2"])
+    };
+    let (found, asked) = found_in(&case, &checkout);
+    let Found::Breaking(breaking) = found else {
+        panic!("the rider breaking the real red wasn't found beside a quarantined one: {found:?}");
+    };
+    assert_eq!(
+        breaking
+            .iter()
+            .map(|(head, _)| head.as_str())
+            .collect::<Vec<_>>(),
+        ["b2"],
+        "a rider other than the real red's was blamed beside a quarantined check"
+    );
+    assert!(
+        asked
+            .iter()
+            .all(|(_, checks, _)| checks == &["the-site-reads-live".to_owned()]),
+        "the quarantined check was built apart: {asked:?}"
+    );
+}
+
+/// A check the riders added isn't at the base, so its build there can't
+/// say the base passes it; it's left to the halving, saying so, rather
+/// than read as no builder taking the base's build.
+#[test]
+fn a_red_in_a_check_the_riders_added_is_left_to_the_halving_unbuilt() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let said = site_red().replace(
+        "changed  the-site-reads-live",
+        "added    the-site-reads-live",
+    );
+    let checkout = Checkout::new(&[]);
+    let (found, asked) = found("added", &said, &riding, &["b2"], &checkout);
+    assert!(
+        matches!(&found, Found::Unfound(why) if why.contains("new with the riders")),
+        "a red in an added check wasn't left to the halving as one: {found:?}"
+    );
+    assert!(
+        asked.is_empty(),
+        "an added check was built apart: {asked:?}"
+    );
+}
+
+/// Building apart past its time stops at the next build and leaves the
+/// red to the halving, so a slow builder can't hold the train.
+#[test]
+fn building_apart_past_its_time_is_left_to_the_halving() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let said = site_red();
+    let checkout = Checkout::new(&[]);
+    let case = Case {
+        until: Instant::now(),
+        ..Case::new("late", &said, &riding, &["b2"])
+    };
+    let (found, asked) = found_in(&case, &checkout);
+    assert!(
+        matches!(&found, Found::Unfound(why) if why.contains("ran past")),
+        "building apart past its time went on: {found:?}"
+    );
+    assert!(
+        asked.is_empty(),
+        "a build was asked past the time: {asked:?}"
+    );
 }
 
 /// Each rider's build is its own merge onto the base, as `cut` makes it:

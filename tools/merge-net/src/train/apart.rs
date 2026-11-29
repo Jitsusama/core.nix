@@ -17,13 +17,18 @@
 //! do, or one every rider's build shares, as a builder's does, is left to
 //! the halving as before. So is a red whose words name no failed check, a
 //! VM test among them, which takes a builder's VM lane for many minutes a
-//! rider, a check main's quarantine lists, which is known to fail by
-//! chance, more than `MOST_CHECKS` checks, or more than `MOST_RIDERS`
-//! riders; and a rider that conflicts with the base alone says nothing
-//! and stays aboard.
+//! rider, a check the riders added, which the base has none of to build,
+//! more than `MOST_CHECKS` checks, or more than `MOST_RIDERS` riders; and
+//! a rider that conflicts with the base alone says nothing and stays
+//! aboard. A check main's quarantine lists is known to fail by chance, so
+//! it's left out of the builds, and a red of those checks alone is left to
+//! the halving too. Building apart that runs past `MOST_TIME` stops where
+//! it is and leaves the red to the halving, so a slow builder can't hold
+//! the train longer than the halving would.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use super::Merging;
 use super::flaky::{self, Lent};
@@ -43,6 +48,11 @@ pub(super) const MOST_CHECKS: usize = 4;
 /// dozen of a few minutes each, the halving's runs of about 24 minutes
 /// find a breaker as soon.
 pub(super) const MOST_RIDERS: usize = 12;
+
+/// How long building a red candidate's riders apart may take before it
+/// stops and the train halves them: about two of the halving's runs of 24
+/// minutes, which find the breaker among a dozen riders in four.
+pub(super) const MOST_TIME: Duration = Duration::from_mins(45);
 
 /// What a VM test's name, and its run's derivation's, starts with.
 const VM_TEST: &str = "vm-";
@@ -73,6 +83,8 @@ pub(super) struct Riders<'a> {
     /// Every test main's quarantine at the base lists, or why it didn't
     /// read.
     pub listed: &'a Result<BTreeSet<String>, String>,
+    /// When building apart stops, if it hasn't ended by then.
+    pub until: Instant,
 }
 
 /// Build each of `riders` apart, under the net's state `root`, through
@@ -101,10 +113,19 @@ pub(super) fn find(
         short(riders.candidate),
         riders.riding.len()
     );
+    let late = || {
+        format!(
+            "building them apart ran past {} minutes",
+            MOST_TIME.as_secs() / 60
+        )
+    };
     let mut build = |commit: &str, named: &str| {
+        if Instant::now() >= riders.until {
+            return None;
+        }
         let log = super::folder(root).join(format!("{}-apart-{named}.log", riders.candidate));
         let (code, words) = lent.build(riders.checkout, ".", &log, &wanted, commit);
-        (flaky::at_base(code, &words), log)
+        Some((flaky::at_base(code, &words), log))
     };
     if let Err(why) = git(&[
         "checkout",
@@ -116,10 +137,13 @@ pub(super) fn find(
     ]) {
         return Found::Unfound(format!("the base didn't check out: {why}"));
     }
-    match build(riders.base, "base").0 {
-        Gated::Passed => {}
-        Gated::Red => return Found::Unfound("the base fails them too".to_owned()),
-        Gated::Unsent => return Found::Unfound("no builder took the base's build".to_owned()),
+    match build(riders.base, "base") {
+        None => return Found::Unfound(late()),
+        Some((Gated::Passed, _)) => {}
+        Some((Gated::Red, _)) => return Found::Unfound("the base fails them too".to_owned()),
+        Some((Gated::Unsent, _)) => {
+            return Found::Unfound("no builder took the base's build".to_owned());
+        }
     }
     let mut breaking = Vec::new();
     let mut passed = 0;
@@ -129,17 +153,19 @@ pub(super) fn find(
         };
         let head = short(&rider.head);
         match build(&commit, head) {
-            (Gated::Passed, _) => passed += 1,
-            (Gated::Red, log) => match build(&commit, &format!("{head}-again")).0 {
-                Gated::Red => breaking.push((rider.head.clone(), log)),
-                Gated::Passed => {
+            None => return Found::Unfound(late()),
+            Some((Gated::Passed, _)) => passed += 1,
+            Some((Gated::Red, log)) => match build(&commit, &format!("{head}-again")) {
+                None => return Found::Unfound(late()),
+                Some((Gated::Red, _)) => breaking.push((rider.head.clone(), log)),
+                Some((Gated::Passed, _)) => {
                     return Found::Unfound(format!(
                         "{head}'s build failed and then passed, so the red may be a flake's"
                     ));
                 }
-                Gated::Unsent => {}
+                Some((Gated::Unsent, _)) => {}
             },
-            (Gated::Unsent, _) => {}
+            Some((Gated::Unsent, _)) => {}
         }
     }
     match (breaking.len(), passed) {
@@ -150,7 +176,8 @@ pub(super) fn find(
 }
 
 /// The checks the candidate's gate failed, as its words say, each plainly
-/// named and none a VM test; or why they can't be built apart.
+/// named, none a VM test or one the riders added, and none main's
+/// quarantine lists; or why they can't be built apart.
 fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, String> {
     let words = super::words_of(riders.log);
     let failed = flaky::failed_derivations(&words)
@@ -169,9 +196,17 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
     if checks.iter().any(|check| check.starts_with(VM_TEST)) {
         return Err("a VM test failed".to_owned());
     }
+    if let Some(check) = checks.iter().find(|check| added.contains(*check)) {
+        return Err(format!(
+            "{check} is new with the riders, so the base has none to build"
+        ));
+    }
+    // A quarantined check failing beside another says nothing of the
+    // other, so it's left out rather than leaving the whole red unbuilt.
     let listed = riders.listed.as_ref().map_err(Clone::clone)?;
-    if let Some(check) = checks.iter().find(|check| listed.contains(*check)) {
-        return Err(format!("{check} is on main's quarantine list"));
+    checks.retain(|check| !listed.contains(check));
+    if checks.is_empty() {
+        return Err("every failed check is on main's quarantine list".to_owned());
     }
     if !checks.iter().all(|check| flaky::plainly_named(check)) {
         return Err("a failed check isn't plainly named".to_owned());

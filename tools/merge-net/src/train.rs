@@ -832,6 +832,7 @@ fn after_red(
         log: gated.log,
         riding: &riding,
         listed: &listed,
+        until: std::time::Instant::now() + apart::MOST_TIME,
     };
     if !splitting.searching() && told_apart(root, &riders, git) {
         return;
