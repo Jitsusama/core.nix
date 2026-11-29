@@ -12373,6 +12373,8 @@ mod tests {
     /// end of the link on `store`, handing starts to its node at `socket`.
     #[derive(Clone)]
     struct Piped {
+        /// The machine its far end is, whose node and link it runs.
+        machine: &'static str,
         store: Memory,
         socket: PathBuf,
         held: PathBuf,
@@ -12388,7 +12390,7 @@ mod tests {
 
     impl Dial for Piped {
         fn describe(&self) -> String {
-            "a pipe to kestrel".to_owned()
+            format!("a pipe to {}", self.machine)
         }
 
         fn dial(&self, _realm: &str) -> impl Future<Output = io::Result<Connection>> + Send {
@@ -12400,10 +12402,11 @@ mod tests {
             let proven = self.proven;
             let asking = self.asks_back.then_some(Asking::Dialled);
             let shares = self.shares.clone();
+            let machine = self.machine;
             tokio::spawn(async move {
                 let realm = Realm {
                     name: "work".to_owned(),
-                    machine: "kestrel".to_owned(),
+                    machine: machine.to_owned(),
                 };
                 let starting = Starting {
                     declared: Some(node.with_file_name("declared.json")),
@@ -17455,6 +17458,7 @@ esac
             Some(sharing),
         );
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket.clone(),
             held: dir.join("held"),
@@ -19382,6 +19386,7 @@ esac
         std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
         let _far = alone(&far_store, "tern", &far_socket);
         let dial = Piped {
+            machine: "tern",
             store: far_store,
             socket: far_socket,
             held,
@@ -19448,6 +19453,7 @@ esac
         std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
         let _far = alone(&far_store, "kestrel", &far_socket);
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket.clone(),
             held,
@@ -19522,6 +19528,7 @@ esac
         let near_store = Memory::default();
         let held = hold_a_session(dir.path(), &far_store);
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket,
             held,
@@ -19629,6 +19636,7 @@ esac
         );
         let near_store = Memory::default();
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket,
             held: dir.path().join("nothing.held"),
@@ -19727,6 +19735,7 @@ esac
             true,
         );
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket,
             held: dir.path().join("nothing.held"),
@@ -19912,6 +19921,7 @@ esac
             worker_socket: None,
         };
         let dial = Piped {
+            machine: "kestrel",
             store: far_store.clone(),
             socket: far_socket.clone(),
             held: dir.path().join("held"),
@@ -20032,6 +20042,7 @@ esac
         let far_store = Memory::default();
         let far = alone(&far_store, "kestrel", &far_socket);
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket,
             held: dir.join("held"),
@@ -20289,6 +20300,7 @@ esac
         far_store.start_here("0e53", presence, true);
         let far = alone(&far_store, "kestrel", &far_socket);
         let dial = Piped {
+            machine: "kestrel",
             store: far_store,
             socket: far_socket,
             held: far_held.clone(),
@@ -20645,6 +20657,7 @@ esac
         let far_store = Memory::default();
         let far = alone(&far_store, "kestrel", &far_socket);
         let dial = Piped {
+            machine: "kestrel",
             store: far_store.clone(),
             socket: far_socket.clone(),
             held: dir.path().join("held"),
@@ -25147,6 +25160,7 @@ esac
             );
             let far = alone(&far_store, "kestrel", &far_socket);
             let dial = Piped {
+                machine: "kestrel",
                 store: far_store,
                 socket: far_socket,
                 held: dir.path().join("held"),
