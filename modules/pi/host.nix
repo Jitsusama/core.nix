@@ -24,6 +24,7 @@
 }:
 let
   cfg = config.jitsusama.pi.hosts;
+  callIsOn = pkgs.callPackage ../calls/package.nix { };
 
   launch = import ./host-launch.nix { inherit lib; };
   inherit (launch) kinds loadsCode stopSeconds;
@@ -714,12 +715,20 @@ in
     '';
   };
 
+  # The hosts name a-call-is-on where the account's profile links it, not by
+  # its store path: a change to its crate's sources, a test in a crate it
+  # builds on included, would otherwise move every host's unit and restart
+  # the hosts, though they run nothing new. The profile is the store's too,
+  # and the switch that moves it moves the program at once.
   config.jitsusama.pi.hostRestartWaitsWhile = lib.mkBefore [
     {
-      command = [ (lib.getExe (pkgs.callPackage ../calls/package.nix { })) ];
+      command = [ "${config.home.profileDirectory}/bin/${lib.getName callIsOn}" ];
       why = "a call is on";
     }
   ];
+
+  # Where the hosts' restart finds it, whatever else the machine imports.
+  config.home.packages = [ callIsOn ];
 
   config.assertions =
     lib.mapAttrsToList (

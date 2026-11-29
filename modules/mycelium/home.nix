@@ -88,9 +88,15 @@ let
   linking = cfg.links != [ ] || cfg.vias != [ ] || cfg.providers != [ ];
   serving = cfg.realm != null;
   agentsKey = config.systemd.user.sockets ? agent-signing;
+  callIsOnPackage = pkgs.callPackage ../calls/package.nix { };
+  # The probe names a-call-is-on where the account's profile links it, not
+  # by its store path: a change to its crate's sources, a test in a crate it
+  # builds on included, would otherwise move the declared file and restart
+  # the node, though the node runs nothing new. The profile is the store's
+  # too, and the switch that moves it moves the program at once.
   declaration = import ./declaration.nix {
     inherit lib;
-    callIsOn = lib.getExe (pkgs.callPackage ../calls/package.nix { });
+    callIsOn = "${config.home.profileDirectory}/bin/${lib.getName callIsOnPackage}";
   } cfg;
   # The node reads the declaration from the store, where only root writes,
   # never from the account's config folder: anything running as the account
@@ -647,6 +653,8 @@ in
       home.packages = [
         package
         completion
+        # Where the declared probe finds it, whatever else the machine imports.
+        callIsOnPackage
       ];
       # Every realm's kit holds the shared tools; a machine adds its own.
       jitsusama.mycelium.kit = shared;

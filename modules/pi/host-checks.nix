@@ -161,6 +161,8 @@ in
         && lib.length probes == 2
         && (lib.head probes)."while" == "a call is on"
         && lib.hasSuffix "/bin/a-call-is-on" (lib.head (lib.head probes).run)
+        # By the profile's link, so a new store path for it restarts no host.
+        && !(lib.hasPrefix builtins.storeDir (lib.head (lib.head probes).run))
         && lib.length (lib.head probes).run == 1
         &&
           lib.last probes == {
@@ -172,7 +174,7 @@ in
           };
     in
     holds "pi-hosts-restart-waits-on-calls"
-      "A pi host's own restart doesn't wait out a call, or what a machine adds, or names it in another order, unescaped for systemd, or in words the host can't read."
+      "A pi host's own restart doesn't wait out a call, asked by the profile's link rather than a store path, or what a machine adds, or names it in another order, unescaped for systemd, or in words the host can't read."
       (
         lib.all waitsRight [
           "attended"
