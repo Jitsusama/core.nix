@@ -328,32 +328,56 @@ fn accept_passes(error: &io::Error) -> bool {
     )
 }
 
-/// Until a rest after a client that couldn't be taken ends; never, while
-/// the node isn't resting.
-async fn rested(rest: &mut Option<std::pin::Pin<Box<tokio::time::Sleep>>>) {
-    match rest {
-        Some(sleep) => sleep.await,
-        None => std::future::pending().await,
-    }
-}
-
 /// Says how the read of the messages the store held at start `ended`
-/// where it failed, and answers that none is under way now.
-fn read_ended(ended: &Result<(), tokio::task::JoinError>) -> Option<tokio::task::JoinHandle<()>> {
+/// where it failed.
+fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
     if let Err(error) = ended {
         eprintln!("the messages the store holds couldn't all be read: {error}");
     }
-    None
 }
 
-/// How the read of the messages the store held at start ended, once it
-/// has, or never where it already has.
-async fn read(
-    reading: &mut Option<tokio::task::JoinHandle<()>>,
-) -> Result<(), tokio::task::JoinError> {
-    match reading {
-        Some(reading) => reading.await,
-        None => std::future::pending().await,
+/// Takes each client of the node's socket, and each worker of its worker
+/// socket where it serves one, serving each in a task of its own, apart
+/// from the node's loop, so no step of the loop keeps one waiting in the
+/// backlog. None is taken until the messages the store held at start
+/// are read (`unread`), so none lists a part of them. After one that
+/// couldn't be taken for a want that passes, it rests [`ACCEPT_REST`]
+/// before taking more; one that won't pass ends it, and the node, with
+/// its error.
+async fn take_clients<S: Store>(
+    (socket, workers): (Arc<Socket>, Option<Arc<worker::Listening>>),
+    unread: Option<tokio::task::JoinHandle<()>>,
+    shared: Shared<S>,
+    holdings: worker::Holdings,
+) -> io::Result<()> {
+    if let Some(reading) = unread {
+        read_ended(&reading.await);
+    }
+    loop {
+        let failed = tokio::select! {
+            accepted = socket.accept() => match accepted {
+                Ok(stream) => {
+                    tokio::spawn(serve(stream, shared.clone()));
+                    None
+                }
+                Err(error) => Some((error, "client")),
+            },
+            accepted = worker::accept(workers.as_deref()) => match accepted {
+                Ok((stream, uid)) => {
+                    tokio::spawn(worker::serve(stream, shared.clone(), uid, holdings.clone()));
+                    None
+                }
+                Err(error) => Some((error, "worker")),
+            },
+        };
+        let Some((error, taken)) = failed else {
+            continue;
+        };
+        if !accept_passes(&error) {
+            return Err(error);
+        }
+        eprintln!("a {taken} couldn't be taken, so the node rests before taking more: {error}");
+        tokio::time::sleep(ACCEPT_REST).await;
     }
 }
 
@@ -1562,6 +1586,7 @@ where
         refusals,
         mut awake,
         receptors: keeping_receptors,
+        mut judged,
     } = kept;
     let (_watching_held, mut held) = watch(&shared.held, "what is held");
     let (_watching_parks, mut parks) = watch(&shared.parked, "what is parked");
@@ -1572,9 +1597,24 @@ where
     // dial until it had opened every one: some 97,000 on the busiest
     // machine, read for minutes while its links stood down. Clients are
     // taken once they are read, so none lists a part of them, or misses
-    // one the read held without telling.
-    shared.read_sessions();
-    let mut unread = shared.read_messages_apart();
+    // one the read held without telling. The first judgement is waited
+    // for, though off the node's thread, as no client is taken before it.
+    let first = shared.clone();
+    tokio::task::spawn_blocking(move || first.read_sessions())
+        .await
+        .map_err(io::Error::other)?;
+    let unread = shared.read_messages_apart();
+    // Clients are taken in a task of their own, never by a step of this
+    // loop, so one waiting on the disk keeps none waiting in the socket's
+    // backlog. The socket is kept here too, to be let go where it was.
+    let (socket, workers) = (Arc::new(socket), workers.map(Arc::new));
+    let mut taking = JoinSet::new();
+    taking.spawn(take_clients(
+        (Arc::clone(&socket), workers.clone()),
+        unread,
+        shared.clone(),
+        holdings,
+    ));
     let mut links = JoinSet::new();
     let mut found = discovery.found();
     let mut leaving = ticking(LEAVING_EVERY);
@@ -1599,35 +1639,15 @@ where
         handed.drain(within, crate::stop::stopped()).await;
     };
     tokio::pin!(stop);
-    let mut resting = None;
     // However the node ends, dropped mid-step as by its runtime ending
     // too, what it carries on in the background hears it.
     let _stops = Stops(shared.stopped.clone());
     let result = loop {
         tokio::select! {
             () = &mut stop => break Ok(()),
-            ended = read(&mut unread) => unread = read_ended(&ended),
-            accepted = socket.accept(), if resting.is_none() && unread.is_none() => match accepted {
-                Ok(stream) => {
-                    tokio::spawn(serve(stream, shared.clone()));
-                }
-                Err(error) if accept_passes(&error) => {
-                    eprintln!("a client couldn't be taken, so the node rests before taking more: {error}");
-                    resting = Some(Box::pin(tokio::time::sleep(ACCEPT_REST)));
-                }
-                Err(error) => break Err(error),
-            },
-            accepted = worker::accept(workers.as_ref()), if resting.is_none() && unread.is_none() => match accepted {
-                Ok((stream, uid)) => {
-                    tokio::spawn(worker::serve(stream, shared.clone(), uid, holdings.clone()));
-                }
-                Err(error) if accept_passes(&error) => {
-                    eprintln!("a worker couldn't be taken, so the node rests before taking more: {error}");
-                    resting = Some(Box::pin(tokio::time::sleep(ACCEPT_REST)));
-                }
-                Err(error) => break Err(error),
-            },
-            () = rested(&mut resting) => resting = None,
+            // Taking clients ends only where one couldn't be taken for a
+            // want that won't pass, which ends the node.
+            Some(taken) = taking.join_next() => break taken.unwrap_or_else(|error| Err(io::Error::other(error))),
             Some(dial) = found.recv() => {
                 let dial = Arc::new(dial);
                 let carries = (sharing.clone(), shared.starting(&dial, &socket.path), refusals.clone());
@@ -1644,11 +1664,15 @@ where
                 let keeping = shared.keeping(&made);
                 links.spawn(keep_made(dial, made, keeping, unwanted, linked));
             }
-            Some(()) = held.recv() => {
-                shared.read_sessions();
-                shared.keep_awake(&mut awake, power.as_ref());
+            Some(()) = held.recv() => drop(shared.judge_sessions_apart()),
+            () = shared.rejudge.notified() => drop(shared.judge_sessions_apart()),
+            Some(working) = judged.recv() => {
+                // A session seen arriving where it was carried may let the
+                // trees it left here go.
+                shared.settle_moved();
+                // A held session going idle, or busy, may let it sleep.
+                awake.keep(awake::wanted(working, power.as_ref()));
             }
-            () = shared.rejudge.notified() => shared.read_sessions(),
             // A park's marker says nothing of the session itself, so only
             // how it stands, which records read from the markers, moves.
             Some(()) = parks.recv() => shared.said.sessions_moved(),
@@ -1656,14 +1680,14 @@ where
             Ok(()) = health.changed() => shared.keep_health(health.borrow_and_update().clone()),
             // A holder that ended without letting its session go says
             // nothing, so what is held is looked at each minute too.
-            _ = leaving.tick() => power = shared.each_minute(&mut awake),
+            _ = leaving.tick() => power = shared.each_minute(),
             () = changed(&mut quests_told) => shared.said.ended_moved(),
             gathered = changes.gathered() => {
                 let Some(gathered) = gathered else {
                     break Err(io::Error::other("the store stopped telling its changes"));
                 };
                 for change in gathered {
-                    shared.changed(change, &mut awake, power.as_ref());
+                    shared.changed(change);
                 }
             }
         }
@@ -1672,6 +1696,9 @@ where
     // once every one has stopped and given up its claim, the node says so
     // for them.
     let stopping = std::time::Instant::now();
+    // Nothing is taken once the node stops, as before, though the socket
+    // stays bound until it is let go below.
+    taking.shutdown().await;
     seeing_fences.abort();
     signalling.abort();
     feeding.abort();
@@ -2317,6 +2344,9 @@ struct Kept {
     /// What keeps the receptors, where the node has a folder of them,
     /// ended as the node stops.
     receptors: Option<tokio::task::JoinHandle<()>>,
+    /// Whether what this machine holds is at work, as each judgement of
+    /// the sessions apart found it.
+    judged: mpsc::UnboundedReceiver<bool>,
 }
 
 /// Sets its flag as it drops: held by the node's loop, so the flag says
@@ -2762,6 +2792,13 @@ struct Shared<S> {
     /// Asks for a quest a cell works on to be read, when it hasn't been;
     /// none when the node has no quest store.
     to_read: Option<mpsc::UnboundedSender<String>>,
+    /// Whether the sessions are being judged apart
+    /// ([`Shared::judge_sessions_apart`]), and asked for again while they
+    /// are.
+    judging: Arc<Reads>,
+    /// Told after each judgement apart whether what this machine holds is
+    /// at work, so the node's loop keeps it awake by what was just read.
+    judged: mpsc::UnboundedSender<bool>,
 }
 
 /// What changes each time the node's sessions or the realm's machines may
@@ -2920,6 +2957,8 @@ impl<S: Clone> Clone for Shared<S> {
             feeders: Arc::clone(&self.feeders),
             forages: self.forages.clone(),
             to_read: self.to_read.clone(),
+            judging: Arc::clone(&self.judging),
+            judged: self.judged.clone(),
         }
     }
 }
@@ -4362,6 +4401,7 @@ impl<S: Store> Shared<S> {
         let inner = Arc::new(Mutex::new(Inner::after(&flows, &hello.realm)));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
+        let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()
             .map(|places| keep_forages(places, &forages, &said, &inner, &hello.machine, &starts));
@@ -4446,12 +4486,15 @@ impl<S: Store> Shared<S> {
             feeders: Arc::default(),
             forages,
             to_read,
+            judging: Arc::default(),
+            judged,
         };
         let kept = Kept {
             sharing,
             refusals,
             awake,
             receptors: keeping_receptors,
+            judged: judgements,
         };
         (shared, kept)
     }
@@ -4527,6 +4570,31 @@ impl<S: Store> Shared<S> {
             unread.len(),
             began.elapsed().as_secs_f64()
         );
+    }
+
+    /// Judges every session again as [`Shared::read_sessions`] does, off
+    /// the node's one thread, then tells `judged` whether what this machine
+    /// holds is at work. Its reads open every presence and what is held,
+    /// which on a busy disk waits for seconds; the node's loop, waiting,
+    /// took no client. One judgement runs at a time, and any number asked
+    /// while it does become one more after it, since it reads them all.
+    /// It answers the judging begun, or none where one already runs.
+    fn judge_sessions_apart(&self) -> Option<tokio::task::JoinHandle<()>> {
+        if !self.judging.begin() {
+            return None;
+        }
+        let shared = self.clone();
+        Some(tokio::task::spawn_blocking(move || {
+            let judging = Reading(&shared.judging);
+            loop {
+                shared.read_sessions();
+                // A node whose loop has ended keeps nothing awake.
+                let _ = shared.judged.send(shared.holds_work());
+                if !judging.0.again() {
+                    break;
+                }
+            }
+        }))
     }
 
     /// Judges every session again and sends what changed, with what is
@@ -5464,28 +5532,20 @@ impl<S: Store> Shared<S> {
         self.said.machines.send_modify(|said| *said += 1);
     }
 
-    /// Keeps this machine awake while what it holds is at work and it has
-    /// the charge, as `power` last read, and lets it sleep once it isn't
-    /// or hasn't.
-    /// Takes in one change the store told, keeping `awake` as a session
-    /// coming or going moves it.
-    fn changed(&self, change: Change, awake: &mut Awake, power: Option<&facts::Power>) {
+    /// Takes in one change the store told. A session coming or going is
+    /// judged apart, and what follows from it, the machine kept awake and
+    /// carries settled, follows each judgement on the node's loop.
+    fn changed(&self, change: Change) {
         match change {
             Change::Message(id) => self.read_message(&id),
-            Change::Presence => {
-                self.read_sessions();
-                // A session seen arriving where it was carried may let the
-                // trees it left here go.
-                self.settle_moved();
-                // A held session going idle, or busy, may let it sleep.
-                self.keep_awake(awake, power);
-            }
+            Change::Presence => drop(self.judge_sessions_apart()),
             Change::Rescan => {
                 // Every message is listed off the node's one thread, as
-                // at start. Sessions are judged here, so no judgement on
-                // an older reading lands after one on a newer.
+                // at start, and so are the sessions, one judgement at a
+                // time, so none on an older reading lands after one on a
+                // newer.
                 drop(self.read_messages_apart());
-                self.read_sessions();
+                drop(self.judge_sessions_apart());
                 self.said.machines_moved();
             }
             Change::Machine(_) => self.said.machines_moved(),
@@ -5493,28 +5553,31 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    fn keep_awake(&self, awake: &mut Awake, power: Option<&facts::Power>) {
+    /// Whether what this machine holds is at work, by what is held, the
+    /// jobs queued and the sessions as last judged: a folder and a file
+    /// read, so asked off the node's loop.
+    fn holds_work(&self) -> bool {
         let held = hold::held(&self.held);
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now().as_second();
         let queued = place::queue()
             .map(|queue| room::queued_by(&queue, now))
             .unwrap_or_default();
-        let holds = awake::at_work(&self.machine, &held, &sessions, &queued);
-        awake.keep(awake::wanted(holds, power));
+        awake::at_work(&self.machine, &held, &sessions, &queued)
     }
 
     /// What the node does each minute: it measures this machine, hands its
-    /// sessions over once it leaves soon, keeps it awake while work wants
-    /// it, tells its links of its carries, judges which tree and files
-    /// networks stand and lets go of machines made whose time is up and
-    /// that no link reaches, answering what it runs on.
-    fn each_minute(&self, awake: &mut Awake) -> Option<facts::Power> {
+    /// sessions over once it leaves soon, judges its sessions apart, so
+    /// what is held is looked at and the machine kept awake while work
+    /// wants it, tells its links of its carries, judges which tree and
+    /// files networks stand and lets go of machines made whose time is up
+    /// and that no link reaches, answering what it runs on.
+    fn each_minute(&self) -> Option<facts::Power> {
         let here = self.measure();
         let power = self.keep_measured(&here);
         tell_hosted(&here);
         self.hand_over(&here);
-        self.keep_awake(awake, power.as_ref());
+        drop(self.judge_sessions_apart());
         self.cross_waiting();
         self.tell_carries();
         self.read_arrivals();
@@ -14228,6 +14291,30 @@ esac
         }
     }
 
+    /// A client of the node at `socket` watching every session's change,
+    /// once it has the records that stood when it asked.
+    async fn watching_sessions(socket: &Path) -> Speaking {
+        let mut client = Speaking::greeted(socket).await;
+        client
+            .ask(json!({"id": 2, "ask": "watch", "kind": "session"}))
+            .await;
+        client.next().await;
+        client
+    }
+
+    /// Waits on `client`'s watch until a change has carried each of
+    /// `keys` as `holds` says, since the sessions are judged apart from
+    /// what asks of them, and only the watch says a judgement landed.
+    async fn changed_to(client: &mut Speaking, keys: &[&str], holds: fn(&Value) -> bool) {
+        let mut waiting = keys.to_vec();
+        while !waiting.is_empty() {
+            let came = client.next().await;
+            for record in came["changed"].as_array().into_iter().flatten() {
+                waiting.retain(|key| record["key"] != *key || !holds(record));
+            }
+        }
+    }
+
     /// Waits until `store` knows of the machine `name`. Nothing tells a
     /// test when a link has said what a machine is, so it looks again
     /// every few milliseconds until it has.
@@ -19704,6 +19791,7 @@ esac
             json!([]),
             "no session runs yet"
         );
+        let mut open = watching_sessions(&socket).await;
         put("read", "one");
         let came = client.next().await;
         assert_eq!(
@@ -19730,6 +19818,10 @@ esac
         );
 
         put("look", "two");
+        changed_to(&mut open, &["session:there"], |one| {
+            one["presence"]["step"] == "look"
+        })
+        .await;
         // The launcher opening asks for every change, under the same id.
         client
             .ask(json!({"id": 4, "ask": "watch", "kind": "session"}))
@@ -24611,6 +24703,7 @@ esac
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         declares_runs(&socket, true);
         let relayed = |session: &str| reopening(&["pi", "--session", session], false);
+        let mut watching = watching_sessions(&socket).await;
         // s-parked's holder still runs; s-marked's does too, named by its
         // marker alone, which a message wakes it through (round 7's F17);
         // s-orphan's marker stands, but the holder it names has gone, as
@@ -24647,6 +24740,13 @@ esac
         let (holder, program) = holds_for_real(&held, "e0r1");
         let (marked_holder, marked_program) = holds_for_real(&held, "e0r3");
         let _let_go = LetGo(vec![holder, program, marked_holder, marked_program]);
+        let parked = [
+            "session:s-parked",
+            "session:s-marked",
+            "session:s-orphan",
+            "session:s-napped",
+        ];
+        changed_to(&mut watching, &parked, |_| true).await;
         asks_below(&socket, 7001);
         assert_eq!(
             ask(socket.clone(), relayed("s-parked")).await,
@@ -26218,6 +26318,124 @@ esac
         drop(stop);
         let stopped = node.await.expect("the node runs to its end");
         assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
+
+    /// Whether the node at `socket` answers a client asking for its
+    /// messages, asked off the test's thread as a client's process would.
+    fn answers(socket: &Path) -> tokio::task::JoinHandle<bool> {
+        let socket = socket.to_owned();
+        tokio::task::spawn_blocking(move || {
+            let mut client = Client::connect(&socket).expect("the client connects");
+            let asked = Request::Messages {
+                groups: Pattern::new("peer.*").expect("a valid pattern"),
+                limit: 10,
+            };
+            matches!(client.ask(&asked), Ok(Ok(Response::Messages(_))))
+        })
+    }
+
+    /// The next read of the presences `begins` tells of, waited for off
+    /// the test's thread, answering `begins` for the reads after it.
+    async fn begun(
+        begins: std::sync::mpsc::Receiver<()>,
+    ) -> Result<std::sync::mpsc::Receiver<()>, std::sync::mpsc::RecvTimeoutError> {
+        tokio::task::spawn_blocking(move || begins.recv_timeout(PATIENCE).map(|()| begins))
+            .await
+            .expect("the wait runs to its end")
+    }
+
+    /// A node takes a client and answers it while a judgement of its
+    /// sessions waits on a disk too busy to open their folder, since it
+    /// judges them apart from the loop that took clients.
+    #[tokio::test(start_paused = true)]
+    async fn a_node_takes_a_client_while_its_sessions_are_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("mycelium").join("work.sock");
+        let store = Memory::default();
+        let (stop, node) = alone(&store, "skiff", &socket);
+        assert!(
+            answers(&socket).await.expect("the client asks"),
+            "the node answers"
+        );
+
+        let (begin, begins) = std::sync::mpsc::channel();
+        let reads = store.hold_presences(begin);
+        // Let go by the test once its client is answered, or by itself
+        // after a while: a node judging on its one thread would otherwise
+        // hold the test's thread too, and never fail it.
+        let (letting_go, let_go) = std::sync::mpsc::channel::<()>();
+        let lapsed = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let holding = std::thread::spawn({
+            let lapsed = Arc::clone(&lapsed);
+            move || {
+                let told = let_go.recv_timeout(2 * PATIENCE);
+                lapsed.store(told.is_err(), std::sync::atomic::Ordering::SeqCst);
+                drop(reads);
+            }
+        });
+        // A watch that overflowed has every session judged again.
+        store.overflow();
+        begun(begins).await.expect("the sessions are judged again");
+
+        assert!(
+            answers(&socket).await.expect("the client asks"),
+            "the node answers"
+        );
+        assert!(
+            !lapsed.load(std::sync::atomic::Ordering::SeqCst),
+            "the client is taken and answered while the sessions' read is held"
+        );
+        letting_go.send(()).expect("the reads are still held");
+        holding.join().expect("the reads are let go");
+        drop(stop);
+        let stopped = node.await.expect("the node runs to its end");
+        assert!(stopped.is_ok(), "the node stops cleanly: {stopped:?}");
+    }
+
+    /// Ten asks to judge the sessions while one judgement waits on the disk
+    /// become exactly one judgement more after it, never one each, since
+    /// each reads every presence there is.
+    #[tokio::test(start_paused = true)]
+    async fn asks_while_the_sessions_are_judged_make_one_judgement_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("mycelium").join("work.sock");
+        fs::create_dir_all(socket.parent().expect("its folder")).expect("made");
+        let store = Memory::default();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let (shared, _kept) = Shared::of(
+            store.clone(),
+            (membership.hello(), socket.with_file_name("node")),
+            given_beside(&socket, None, None),
+            to_dial,
+        );
+        let (begin, begins) = std::sync::mpsc::channel();
+        let reads = store.hold_presences(begin);
+        let judging = shared
+            .judge_sessions_apart()
+            .expect("none was being judged");
+        let begins = begun(begins).await.expect("the first judgement reads");
+
+        for _ in 0..10 {
+            assert!(
+                shared.judge_sessions_apart().is_none(),
+                "an ask while a judgement runs joins it"
+            );
+        }
+        drop(reads);
+        judging.await.expect("the judging runs to its end");
+        assert_eq!(
+            begins.try_iter().count(),
+            1,
+            "the ten asks made exactly one more read of the presences"
+        );
+        let again = shared
+            .judge_sessions_apart()
+            .expect("an ask once none runs judges again");
+        again.await.expect("the judging runs to its end");
     }
 
     #[tokio::test]
@@ -32866,7 +33084,7 @@ esac
     /// The cell the carried session `s-harbour` stands as, once a minute
     /// has passed: the one it left as, its new address, or neither.
     fn stands(shared: &Shared<Memory>) -> &'static str {
-        shared.each_minute(&mut Awake::by(None));
+        shared.each_minute();
         let cells = shared.cell_records();
         if cells.contains_key("cell:HARBOR") {
             "HARBOR"
@@ -33021,7 +33239,7 @@ esac
         made.asker = Some("P9R1KI".to_owned());
         shared.book_for(&made);
 
-        shared.each_minute(&mut Awake::by(None));
+        shared.each_minute();
 
         assert_eq!(
             book.standing().expect("the book reads").made,

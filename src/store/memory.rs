@@ -58,6 +58,10 @@ struct Held {
     /// Whether reading a message waits, as a slow disk's open does, until
     /// the test lets it go on.
     gate: Option<Arc<Gate>>,
+    /// Whether reading the presences waits, as a slow disk's open of their
+    /// folder does, until the test lets it go on, and what each read tells
+    /// as it begins.
+    presences_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
 }
 
 /// Shut while a test holds a store's reads, opened when it lets them go.
@@ -129,6 +133,19 @@ impl Memory {
             opened: Condvar::new(),
         });
         self.held().gate = Some(Arc::clone(&gate));
+        ReadsHeld(gate)
+    }
+
+    /// Holds every read of the presences, as a disk too busy to open their
+    /// folder would, until what this answers is dropped, telling `begun`
+    /// as each read begins, held or not. Nothing else waits.
+    #[must_use]
+    pub fn hold_presences(&self, begun: std::sync::mpsc::Sender<()>) -> ReadsHeld {
+        let gate = Arc::new(Gate {
+            shut: Mutex::new(true),
+            opened: Condvar::new(),
+        });
+        self.held().presences_gate = Some((Arc::clone(&gate), begun));
         ReadsHeld(gate)
     }
 
@@ -249,6 +266,18 @@ impl Store for Memory {
     }
 
     fn presences(&self) -> Vec<Presence> {
+        // Waited on with the store let go, so only reads wait.
+        let gate = self.held().presences_gate.clone();
+        if let Some((gate, begun)) = gate {
+            // A test no longer counting reads has let them go.
+            let _ = begun.send(());
+            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
+            drop(
+                gate.opened
+                    .wait_while(shut, |shut| *shut)
+                    .unwrap_or_else(PoisonError::into_inner),
+            );
+        }
         let held = self.held();
         held.presences
             .values()

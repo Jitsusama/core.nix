@@ -26,6 +26,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
+use std::mem;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -133,7 +134,16 @@ pub struct Folders {
     /// until it made one of that name again, the earliest kept: the
     /// node's word alone, never a file's, as the workers are.
     left: Arc<Mutex<BTreeMap<String, jiff::Timestamp>>>,
+    /// A gate a test shuts on the next scan of the presence folder, so
+    /// it can ask beside a scan still under way.
+    #[cfg(test)]
+    scan_gate: Arc<Mutex<Option<ScanGate>>>,
 }
+
+/// What a shut scan gate holds: where it says the scan began, and where
+/// the test opens it.
+#[cfg(test)]
+type ScanGate = (std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>);
 
 /// Whether each session's process lives, as last judged, kept until an end
 /// may have been told. The node reads every presence at each change and
@@ -183,6 +193,8 @@ impl Folders {
             judged: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
+            #[cfg(test)]
+            scan_gate: Arc::default(),
         })
     }
 
@@ -223,14 +235,20 @@ impl Folders {
     /// since it was last read, and none kept of one gone; each shared, not
     /// copied, with what reads it.
     fn presence_bodies(&self) -> Vec<Arc<Value>> {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        // What was kept is taken whole and the lock let go before the
+        // scan, which looks at every file for as long as a contended disk
+        // takes: held across it, every other reader of presence waited,
+        // the node's one thread among them. Two scans that race each keep
+        // a whole view, and the later one stands.
+        let mut kept = mem::take(&mut *self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence.
         let Ok(folder) = self.folder("presence") else {
-            kept.clear();
             return Vec::new();
         };
+        #[cfg(test)]
+        self.at_scan();
         let dir = self.presence();
         // Each file is only looked at, never opened, unless its stamp moved:
         // the node reads presence on every change any session makes, so
@@ -250,8 +268,25 @@ impl Folders {
             };
             seen.insert(path, one);
         }
-        *kept = seen;
-        kept.values().filter_map(|one| one.body.clone()).collect()
+        let bodies = seen.values().filter_map(|one| one.body.clone()).collect();
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = seen;
+        bodies
+    }
+
+    /// Tells a test that shut the scan gate that a scan began, then waits
+    /// until it opens. The gate holds only the first scan after it shut,
+    /// so a scan beside it runs through.
+    #[cfg(test)]
+    fn at_scan(&self) {
+        let gate = self
+            .scan_gate
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some((begun, open)) = gate {
+            let _ = begun.send(());
+            let _ = open.recv();
+        }
     }
 
     /// Whether `owner`'s process lives, judged again only once an end may
@@ -1361,6 +1396,38 @@ mod tests {
             boot_id: boot_id(),
             start_ticks: start_ticks(pid),
         }
+    }
+
+    // A scan held mid-folder holds back no other reader of presence, as
+    // the node's one thread reads it beside a judgement's scan.
+    #[test]
+    fn presence_is_read_while_another_scan_is_held() {
+        let (_dir, folders) = store();
+        let said = json!({"session": "s-wren", "title": "a wren's"});
+        folders.put_own_presence("s-wren", &said).expect("kept");
+        let (begun, begins) = std::sync::mpsc::channel();
+        let (open, opens) = std::sync::mpsc::channel();
+        *folders.scan_gate.lock().expect("the gate") = Some((begun, opens));
+        let held = std::thread::spawn({
+            let folders = folders.clone();
+            move || folders.presences().len()
+        });
+        begins.recv_timeout(PATIENCE).expect("the scan begins");
+        let (read, came) = std::sync::mpsc::channel();
+        std::thread::spawn({
+            let folders = folders.clone();
+            move || {
+                let _ = read.send(folders.presences().len());
+            }
+        });
+        let answered = came.recv_timeout(PATIENCE);
+        let _ = open.send(());
+        assert_eq!(answered, Ok(1), "presence is read beside a held scan");
+        assert_eq!(
+            held.join().expect("the held scan ends"),
+            1,
+            "the held scan sees it too"
+        );
     }
 
     #[test]
