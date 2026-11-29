@@ -166,10 +166,14 @@ pub fn built(config: &Config, head: &str, followed: &Followed) -> Result<Followe
 ///
 /// An input on the way that follows another, as a machine's flake setting
 /// `core.inputs.mycelium.follows` does, is read as the input it follows,
-/// wherever that one is pinned. So is a follows Nix copied into main's
-/// lock from core's own: main's lock keeps the node it came to when it
-/// was written, but with core followed the build follows it anew, through
-/// core's lock at the commit followed.
+/// wherever that one is pinned. A follows Nix copied into main's lock from
+/// core's own, which names a path through core, is passed over once core
+/// is followed: main's lock keeps it as it was when it was written, but
+/// the build reads core's lock at the commit followed, which says whether
+/// that input still follows another, and which. A machine's flake naming
+/// a path through core for core's own input reads the same in main's
+/// lock, so it is read through core's lock too: the lock alone can't tell
+/// the two apart, and Nix copies one far more often than a flake says it.
 fn pinned(
     config: &Config,
     lock: &Value,
@@ -224,12 +228,6 @@ fn pinned_through(
         }
     };
     let unnamed = || untold("name a path that isn't input names".to_owned());
-    match followed_through(lock, name) {
-        Through::Own => {}
-        Through::Input(name) => return again(&name),
-        Through::Root => return Ok(None),
-        Through::Unnamed => return Err(unnamed()),
-    }
     let nearest = name.rmatch_indices('/').find_map(|(cut, _)| {
         let parent = &name[..cut];
         Some((
@@ -239,6 +237,21 @@ fn pinned_through(
             config.follows.get(parent)?,
         ))
     });
+    let through_parent = |to: &str| {
+        nearest.is_some_and(|(parent, ..)| {
+            to.strip_prefix(parent)
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        })
+    };
+    match followed_through(lock, name) {
+        Through::Own => {}
+        // The followed parent's lock at the commit followed says where its
+        // own inputs go, so main's copy of what it said once gives way.
+        Through::Input(to) if through_parent(&to) => {}
+        Through::Input(name) => return again(&name),
+        Through::Root => return Ok(None),
+        Through::Unnamed => return Err(unnamed()),
+    }
     if let Some((parent, own, commit, follow)) = nearest {
         let repo = Repo::followed(config, parent, follow);
         let at = git::short(commit);
