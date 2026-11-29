@@ -54,10 +54,11 @@ const PAUSE: Duration = Duration::from_millis(300);
 /// asked again past that until the round's 45 s are spent, the pause
 /// doubling from 300 ms and stopping at 4.8 s, which asks about once each
 /// 5 s through a burst. A request that fails any other way stops at
-/// `TRIES`, so a switch that's off isn't waited on longer. Every page and
-/// sign-in shares the round's time, so hang-ups lengthen a round by at most
-/// 45 s and a last pause, not 45 s a page, and a request late in the round
-/// still gets its `TRIES`.
+/// `TRIES`, so a switch that's off isn't waited on longer. Every page read
+/// in a round, after a sign-in too, shares the round's time, so hang-ups
+/// lengthen a round by at most 45 s and a last ask of up to `PAGE`, not 45 s
+/// a page, and a request late in the round still gets its `TRIES`. The
+/// sign-ins themselves keep their own `TRIES`.
 struct Patience {
     pause: Duration,
     longest: Duration,
@@ -415,6 +416,41 @@ mod tests {
         /// It closes each page's connections without a reply for this long
         /// from when that page is first asked for, then answers it.
         HangsUpOnEachPageFor(Duration),
+        /// Signed out, it closes every page's connection without a reply
+        /// for this long from when it starts, then serves System Info as its
+        /// sign-in form; signed in, it closes every page's connection
+        /// without a reply.
+        HangsUpAWhileThenSignedIn(Duration),
+    }
+
+    /// What the stand-in knows of a request when it judges whether to hang up.
+    struct Asked<'a> {
+        path: &'a str,
+        session: bool,
+        nth: usize,
+        since_opened: Duration,
+        since_first_of_page: Duration,
+    }
+
+    impl Behaves {
+        fn hangs_up(self, asked: &Asked) -> bool {
+            let page = asked.path.ends_with("Rpm.htm");
+            match self {
+                Behaves::HangsUpSignedOut => {
+                    !asked.session && page && asked.path != "/SystemInfoRpm.htm"
+                }
+                Behaves::HangsUpOnPortStatistics => asked.path == "/PortStatisticsRpm.htm",
+                Behaves::HangsUpAtFirst(count) => asked.nth < count,
+                Behaves::HangsUpOnEachPageFor(burst) => asked.since_first_of_page < burst,
+                Behaves::HangsUpAWhileThenSignedIn(burst) => {
+                    page && (asked.session || asked.since_opened < burst)
+                }
+                Behaves::Well
+                | Behaves::Flakily
+                | Behaves::SlowlyOverTheSignIn
+                | Behaves::SilentlyOverTheSignIn => false,
+            }
+        }
     }
 
     fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>>>) {
@@ -424,6 +460,7 @@ mod tests {
         let kept = Arc::clone(&heard);
         thread::spawn(move || {
             let mut session = signed_in;
+            let opened = Instant::now();
             let mut dice: u32 = 0x9e37_79b9;
             let mut first_asked: HashMap<String, Instant> = HashMap::new();
             for (nth, stream) in listener.incoming().enumerate() {
@@ -455,34 +492,15 @@ mod tests {
                     continue;
                 }
                 let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
-                if behaves == Behaves::HangsUpSignedOut
-                    && !session
-                    && path.ends_with("Rpm.htm")
-                    && path != "/SystemInfoRpm.htm"
-                {
-                    kept.lock()
-                        .expect("the log")
-                        .push(format!("hung up {request}"));
-                    continue;
-                }
-                if matches!(behaves, Behaves::HangsUpAtFirst(count) if nth < count) {
-                    kept.lock()
-                        .expect("the log")
-                        .push(format!("hung up {request}"));
-                    continue;
-                }
                 let asked_for = first_asked.entry(path.clone()).or_insert_with(Instant::now);
-                let page_hangs_up = matches!(
-                    behaves,
-                    Behaves::HangsUpOnEachPageFor(burst) if asked_for.elapsed() < burst
-                );
-                if page_hangs_up {
-                    kept.lock()
-                        .expect("the log")
-                        .push(format!("hung up {request}"));
-                    continue;
-                }
-                if behaves == Behaves::HangsUpOnPortStatistics && path == "/PortStatisticsRpm.htm" {
+                let asked = Asked {
+                    path: &path,
+                    session,
+                    nth,
+                    since_opened: opened.elapsed(),
+                    since_first_of_page: asked_for.elapsed(),
+                };
+                if behaves.hangs_up(&asked) {
                     kept.lock()
                         .expect("the log")
                         .push(format!("hung up {request}"));
@@ -699,26 +717,57 @@ mod tests {
     #[test]
     fn a_switch_whose_pages_each_hang_up_for_a_while_shares_one_rounds_time() {
         // Each page's burst fits in a round, but the second page's ends past
-        // the round's time once the first has spent most of it.
+        // the round's time once the first has spent most of it. Each margin
+        // is a second, for a loaded builder.
         let patience = Patience {
             pause: Duration::from_millis(1),
             longest: Duration::from_millis(1),
-            round: Duration::from_millis(1500),
+            round: Duration::from_secs(3),
         };
-        let burst = Duration::from_secs(1);
+        let burst = Duration::from_secs(2);
         let (address, heard) = stand_in(true, Behaves::HangsUpOnEachPageFor(burst));
         let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
-        assert_eq!(
-            report.reason.as_deref(),
-            Some("its Port Setting page didn't answer: it closed the connection without a reply")
-        );
         assert_eq!(
             report.state,
             SourceState::Unreachable,
             "each page was given a round's time: {:?}",
             report.reason
         );
+        assert_eq!(
+            report.reason.as_deref(),
+            Some("its Port Setting page didn't answer: it closed the connection without a reply")
+        );
         assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    }
+
+    #[test]
+    fn a_read_after_a_sign_in_shares_the_rounds_time_with_the_read_before_it() {
+        // The read before the sign-in spends most of the round, so the read
+        // after it ends with the round, not a round later. Each margin is a
+        // second, for a loaded builder.
+        let patience = Patience {
+            pause: Duration::from_millis(1),
+            longest: Duration::from_millis(1),
+            round: Duration::from_secs(3),
+        };
+        let burst = Duration::from_secs(2);
+        let (address, heard) = stand_in(false, Behaves::HangsUpAWhileThenSignedIn(burst));
+        let started = Instant::now();
+        let report = super::round(&agent(), &address, Some(PASSWORD), 10, &patience);
+        let took = started.elapsed();
+        assert!(
+            took < patience.round + burst / 2,
+            "the read after the sign-in was given a round of its own: {took:?}"
+        );
+        assert_eq!(
+            report.reason.as_deref(),
+            Some("its System Info page didn't answer: it closed the connection without a reply")
+        );
+        assert_eq!(
+            signed_in(&heard),
+            1,
+            "the read before the sign-in ran out of round"
+        );
     }
 
     #[test]
@@ -728,8 +777,8 @@ mod tests {
             longest: Duration::from_millis(1),
             round: Duration::from_millis(200),
         };
-        let until = Instant::now() + patience.round;
         let started = Instant::now();
+        let until = started + patience.round;
         let asked = asked(&patience, until, &[HUNG_UP]);
         let took = started.elapsed();
         assert!(asked > TRIES, "a hang-up was asked only {asked} times");
