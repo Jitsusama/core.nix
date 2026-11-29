@@ -67,6 +67,11 @@ const MARKED: Duration = Duration::from_secs(10);
 /// follows a move as long.
 const GIVES_UP: Duration = Duration::from_secs(30);
 
+/// How long before the kernel says the radio went off a card's first step
+/// off its point is still the radio's. Both come from one switch, said on
+/// two sockets one loop reads, so they're expected well inside it.
+const RADIO_SAID: Duration = Duration::from_secs(2);
+
 /// Which way a card came to change access point.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
@@ -326,24 +331,35 @@ impl Costs {
         }
     }
 
-    /// Takes in that the radio went off, by Joel's switch, key or launcher:
-    /// every card goes off the air as he asked, so a change already begun
-    /// ends with it, said by nobody, and each card's steps begin no change
-    /// until it next lands. The kernel's word of the switch can come after
+    /// Takes in that the radio went off at `now`, by Joel's switch, key or
+    /// launcher: each card, those named and those Costs has seen, goes off
+    /// the air as he asked, and its steps begin no change until it next
+    /// lands. The kernel's word of the switch can come after
     /// wpa_supplicant's of the card's first step off, so a change begun
-    /// then is taken as the radio's too.
-    pub fn radio_off(&mut self) {
-        let cards: HashSet<String> = self
-            .on
-            .keys()
-            .chain(self.away.keys())
-            .chain(self.off.keys())
-            .cloned()
+    /// within `RADIO_SAID` is the radio's, said by nobody. One begun
+    /// earlier during a call was off the air before the radio, so it's
+    /// said as never landed, as a card going says it.
+    pub fn radio_off(&mut self, named: Vec<String>, now: Instant) -> Vec<Moved> {
+        let mut cards: HashSet<String> = named.into_iter().collect();
+        cards.extend(self.on.keys().chain(self.off.keys()).cloned());
+        let call = *self.calling.borrow();
+        let mut said: Vec<Moved> = self
+            .away
+            .drain()
+            .filter_map(|(card, away)| {
+                let gone = now.saturating_duration_since(away.left);
+                let said = away.in_call && gone > RADIO_SAID;
+                let end = away.unlanded(&call, now).unwrap_or(End::GaveUp { gone });
+                let moved = said.then(|| away.into_moved(&card, end));
+                cards.insert(card);
+                moved
+            })
             .collect();
-        self.away.clear();
         self.marked.clear();
         self.off.clear();
         self.dropped.extend(cards);
+        said.sort_by(|one, other| one.card.cmp(&other.card));
+        said
     }
 
     /// The way the card's change begun at `now` was marked, and when, if
@@ -1092,7 +1108,11 @@ mod tests {
         // kernel's of the switch.
         costs.asked("wlan0", Way::Chosen, now);
         costs.stepped("wlan0", "interface_disabled", Some(DESK), now + ms(10));
-        costs.radio_off();
+        assert_eq!(
+            costs.radio_off(Vec::new(), now + ms(15)),
+            [],
+            "the radio's own step off was said as a change"
+        );
         costs.stepped("wlan0", "disconnected", Some(DESK), now + ms(20));
 
         assert_eq!(
@@ -1132,6 +1152,52 @@ mod tests {
             moved(&mut costs, None, now + GIVES_UP + ms(10)).map(|moved| moved.way),
             Some(Way::Own),
             "a leave that never took the card off hid its change for good"
+        );
+    }
+
+    #[test]
+    fn the_radio_going_off_first_holds_a_card_costs_never_saw_land() {
+        let now = Instant::now();
+        let (calling, heard) = watch::channel(Calling::default());
+        let mut costs = Costs::new(heard);
+        call(&calling, true, now);
+        // wifid started again, and the kernel's word comes first.
+        assert_eq!(
+            costs.radio_off(vec!["wlan0".into()], now),
+            [],
+            "nothing was under way"
+        );
+        costs.stepped("wlan0", "interface_disabled", Some(DESK), now + ms(10));
+
+        assert_eq!(
+            costs.lapsed(now + GIVES_UP * 2),
+            Vec::<Moved>::new(),
+            "a card the radio took off was said as a change never landed"
+        );
+    }
+
+    #[test]
+    fn a_card_off_the_air_before_the_radio_went_says_it_never_landed() {
+        let now = Instant::now();
+        let (mut costs, calling) = on_the_desk(now);
+        call(&calling, true, now);
+        costs.stepped("wlan0", "disconnected", Some(DESK), now);
+        let gone = RADIO_SAID + ms(500);
+        let ends: Vec<End> = costs
+            .radio_off(Vec::new(), now + gone)
+            .into_iter()
+            .map(|moved| moved.end)
+            .collect();
+
+        assert_eq!(
+            ends,
+            [End::GaveUp { gone }],
+            "an outage begun before the radio went off was hidden"
+        );
+        assert_eq!(
+            costs.lapsed(now + GIVES_UP * 2),
+            Vec::<Moved>::new(),
+            "a change said as the radio went off was said again"
         );
     }
 }

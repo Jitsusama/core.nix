@@ -454,7 +454,9 @@ async fn follow(
                 // However the radio went off, each card went off the air
                 // as asked, so no step it takes then is a change of point.
                 if was && !radios.on() {
-                    wifid.costs.borrow_mut().radio_off();
+                    let cards = wifid.cards_on(None);
+                    let said = wifid.costs.borrow_mut().radio_off(cards, Instant::now());
+                    cost::told(said);
                 }
                 // The kernel takes every card's link down as its radio
                 // goes off, and wpa_supplicant brings them back up only
@@ -3333,8 +3335,9 @@ impl Wifid<'_> {
         let Some(asked) = self.leaving.borrow().get(card).copied() else {
             return;
         };
-        // Said again before it's asked, as a try that landed since Joel
-        // left the card ended the leave's first say (`Costs::left`).
+        // Said again before it's asked, as the leave's first say is let go
+        // of once `GIVES_UP` passes with no step, as tries can take
+        // (`Costs::left`).
         self.costs.borrow_mut().left(card, Instant::now());
         let left = async {
             interface(self.bus, self.supplicant.get_interface(card).await?)
