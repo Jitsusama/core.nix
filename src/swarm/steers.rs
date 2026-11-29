@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::{
     Standing, Swarm, address, asked, drawn_form, either, listed, names, shorts_of, title,
-    told_apart, unmarked,
+    title_holds, told_apart, unmarked,
 };
 
 /// Who a steer is from: the person, as the harness's steers name them.
@@ -113,13 +113,12 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
 }
 
 /// The teams whose titles hold `asked`, else the living sessions whose
-/// titles do, each in its [`drawn_form`] with dashes `folded` or not.
+/// titles do, as [`title_holds`] says, with dashes `folded` or not.
 /// Titles are matched folded, so two a page draws alike are several and
 /// a team's comes before a session's; spelt as asked, only to tell a
 /// session drawn alike with a team apart from none.
 fn titled<'a>(swarm: &'a Swarm, asked: &str, folded: bool) -> Vec<Named<'a>> {
-    let lower = drawn_form(asked, folded);
-    let matches = |record: &&Value| drawn_form(title(record), folded).contains(&lower);
+    let matches = |record: &&Value| title_holds(title(record), asked, folded);
     let teams: Vec<&Value> = swarm.teams.iter().filter(matches).collect();
     if teams.is_empty() {
         swarm
@@ -669,6 +668,22 @@ mod tests {
             aim(&swarm, Act::Pause, "harbour-tides").map(|aimed| addresses(&aimed).len()),
             Err("harbour-tides could be dock or harbour-tides notes".to_owned()),
             "one of two drawn alike took the steer"
+        );
+    }
+
+    #[test]
+    fn a_title_s_part_typed_without_its_accents_steers_its_team() {
+        // As `team` finds it, a part of a title typed with no accent
+        // steers the team whose title holds it with one.
+        let mut swarm = swarm();
+        swarm.teams[1]["swarm"] = json!("dock");
+        swarm.teams[1]["title"] = json!("Bootstrap Cafe\u{301} Tides");
+        let aimed = aim(&swarm, Act::Pause, "cafe")
+            .unwrap_or_else(|why| panic!("cafe steered nothing: {why}"));
+        assert_eq!(
+            addresses(&aimed),
+            ["LEAD", "BUSY", "ASK"],
+            "cafe steered another"
         );
     }
 

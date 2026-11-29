@@ -28,7 +28,7 @@ pub(crate) use asks::{ASKS_FIT, together};
 pub(crate) use asks::{asked, asking};
 pub use asks::{read, records};
 pub use names::short_names;
-pub(crate) use names::{drawn_form, says_again, shell_word};
+pub(crate) use names::{drawn_form, says_again, shell_word, title_holds};
 pub use shapes::Shapes;
 
 /// The swarm as the node holds it.
@@ -1089,6 +1089,8 @@ pub(crate) enum Picked<'a, T> {
 /// what's asked, so what a page or hint shows finds what it names, and
 /// two titles a page draws alike, however their dashes are spelt, are
 /// several, whichever spelling is asked: one may be pasted from another.
+/// A part of a title asked with no accent finds it with its accents, as
+/// [`title_holds`] says.
 pub(crate) fn picked<'a: 'n, 'n, T>(
     things: &'a [T],
     asked: &str,
@@ -1129,10 +1131,9 @@ pub(crate) fn picked<'a: 'n, 'n, T>(
             .collect()
     };
     let found = if whole.is_empty() {
-        let lower = drawn_form(asked, true);
         things
             .iter()
-            .filter(|thing| drawn_form(naming(thing).title, true).contains(&lower))
+            .filter(|thing| title_holds(naming(thing).title, asked, true))
             .collect()
     } else {
         whole

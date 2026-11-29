@@ -577,6 +577,29 @@ fn a_team_held_back_by_its_title_s_act_is_reached_by_its_title_however_dashed() 
 }
 
 #[test]
+fn a_title_is_found_by_a_part_typed_without_its_accents() {
+    // A keyboard with no accents types a title's word without them, and
+    // the title is found however its accents are spelt; asked with one,
+    // the word is sought as typed, so another accent finds nothing.
+    for spelt in ["Bootstrap Caf\u{E9} Tides", "Bootstrap Cafe\u{301} Tides"] {
+        let mut swarm = swarm();
+        swarm.teams[1]["swarm"] = json!("dock");
+        swarm.teams[1]["title"] = json!(spelt);
+        for asked in ["cafe", "caf\u{E9}", "Cafe\u{301} tides"] {
+            let found = team(&swarm, asked, &look()).unwrap_or_default();
+            assert!(
+                found.starts_with("Bootstrap"),
+                "{asked} missed {spelt}: {found}"
+            );
+        }
+        assert!(
+            team(&swarm, "caf\u{E8}", &look()).is_err(),
+            "another accent found {spelt}"
+        );
+    }
+}
+
+#[test]
 fn a_short_spelt_with_any_dash_is_drawn_with_a_hyphen_and_reached_however_dashed() {
     // A dash drawn like a hyphen is typed as the keyboard's, and asked
     // for as the quest spelt it, or with another dash, it reaches the

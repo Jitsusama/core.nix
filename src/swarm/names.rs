@@ -244,6 +244,22 @@ pub(crate) fn drawn_form(text: &str, folded: bool) -> String {
     if folded { hyphens(&lower) } else { lower }
 }
 
+/// Whether `title` holds `asked` as a part, each in its [`drawn_form`]
+/// with dashes `folded` or not. Asked with no mark, it's sought in the
+/// title past its marks, as `cafe` finds Café Tides, since a
+/// keyboard with no accents types a title's word so; asked with one,
+/// it's sought as typed, so a mark that tells two words apart, as an
+/// accent or a vowel sign may, still does.
+pub(crate) fn title_holds(title: &str, asked: &str, folded: bool) -> bool {
+    let (title, asked) = (drawn_form(title, folded), drawn_form(asked, folded));
+    if asked.nfd().any(mark) {
+        title.contains(&asked)
+    } else {
+        let unaccented: String = title.nfd().filter(|each| !mark(*each)).nfc().collect();
+        unaccented.contains(&asked)
+    }
+}
+
 /// `text` with each dash the keyboard's hyphen, as a short is held, so
 /// what a person asks for meets it however its dashes are spelt.
 pub(crate) fn hyphens(text: &str) -> String {
