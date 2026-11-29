@@ -54,7 +54,7 @@ use terminal_kit::Failure;
 use crate::findings;
 use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::tracking::Tracking;
-use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
+use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
 // names an ask's owner and reads its dates as the hour does
 // (axes/asked.rs).
@@ -225,10 +225,12 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         Ok(ledger) => ledger,
         // The card doesn't need the ledger, so one that can't be read
         // stops only the filing, never kept over as empty, and the run
-        // fails once the card has gone (#7269's round, F46).
+        // fails once the card has gone (#7269's round, F46). The hour is
+        // kept as any other, so one left as it stands isn't written over
+        // (#7554's round, F5).
         Err(err) => {
             send_card(&mesh, &reached, &state_home, to, &card)?;
-            write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+            kept.keep(&kept_at, &next)?;
             return Err(err);
         }
     };
@@ -942,6 +944,7 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::write_whole;
 
     #[test]
     fn a_merges_rounds_go_to_the_session_that_merged_it_not_its_quest() {
@@ -1263,7 +1266,18 @@ mod tests {
         };
         let mut ledger = before.clone();
         ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &at, now).expect("both went");
-        for entry in findings::read(&at).expect("the ledger read") {
+        let kept = findings::read(&at).expect("the ledger read");
+        // Checked first, so a ledger kept empty can't pass the loop
+        // (#7554's round, F17).
+        let mut keys: Vec<&str> = kept.iter().map(|e| e.key.as_str()).collect();
+        keys.sort_unstable();
+        let mut asked: Vec<&str> = before.iter().map(|e| e.key.as_str()).collect();
+        asked.sort_unstable();
+        assert!(
+            keys.len() == 2 && keys == asked,
+            "both lines weren't kept: {keys:?}"
+        );
+        for entry in kept {
             let [id] = entry.asked.as_slice() else {
                 panic!(
                     "{} was kept with {:?}, not its question",

@@ -269,6 +269,29 @@ fn a_last_hour_that_wont_read_is_said() {
     }
 }
 
+/// A last hour left as it stands, as it won't read as text, isn't written
+/// over by an hour whose ledger can't be read either (#7554's round, F5).
+#[test]
+fn an_hour_whose_ledger_wont_read_leaves_a_last_hour_left_as_it_stands() {
+    let account = account();
+    let kept = account.path().join("state/cadence");
+    fs::create_dir_all(kept.join("findings.jsonl")).expect("a ledger that can't be read");
+    let last = b"{\"open\": [\"\xff\"]}";
+    fs::write(kept.join("hour.json"), last).expect("last hour");
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "an hour whose ledger couldn't be read passed: {said}"
+    );
+    assert_eq!(
+        fs::read(kept.join("hour.json")).expect("the hour kept"),
+        last,
+        "an hour left as it stands was written over: {said}"
+    );
+}
+
 /// What one hour sending its card saw of the asks list guards the next, so
 /// a list written over between them is unread, not none of his asks.
 #[test]

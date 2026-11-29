@@ -269,6 +269,17 @@ mod tests {
             by_the_start.len() == 1 && by_the_start[0].says.contains("no hour in 2 h"),
             "an hour dated after the clock it's judged by was read: {by_the_start:?}"
         );
+        // As the hour reads it, by the clock at the read, so an hour
+        // written just now is read (#7554's round, F16).
+        let home = tempfile::tempdir().expect("a state home");
+        let at = home.path().join(FILE);
+        std::fs::create_dir_all(at.parent().expect("its folder")).expect("its folder");
+        std::fs::write(&at, hour(crate::now_ms() / 1000)).expect("an hour written now");
+        assert_eq!(
+            read(home.path()).len(),
+            5,
+            "an hour written just before it was read went unread"
+        );
     }
 
     #[test]
