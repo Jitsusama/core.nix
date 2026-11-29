@@ -403,15 +403,20 @@ struct Shaped {
     split: lanes::Split,
     split_at: Option<f64>,
     straight_tins: qdisc::TinRates,
+    /// What the model relay sent and was kept at the last split of the
+    /// VPN riding the link, for its status; nothing while none rides it.
+    relayed: lanes::Relayed,
 }
 
 impl Shaped {
     /// Splits the upload between its lanes, at `t` seconds, from what
     /// Joel's and agents' straight on the link carried and hold, and what
-    /// Joel sent inside the VPN riding it and its agents hold, `inside`;
-    /// and puts the split on the link's classes when one moved. Answers
-    /// the VPN's class's rate, in kbit/s.
-    fn share_lanes(&mut self, inside: (f64, lanes::Agents), t: f64) -> f64 {
+    /// Joel sent inside the VPN riding it and its agents hold, `inside`,
+    /// with the least lane the VPN needs for the model relay and what the
+    /// relay sent direct, `relay`, in kbit/s (`lanes::relay_lane`); and
+    /// puts the split on the link's classes when one moved. Answers the
+    /// VPN's class's rate, in kbit/s.
+    fn share_lanes(&mut self, inside: (f64, lanes::Agents), relay: (f64, f64), t: f64) -> f64 {
         let json = sh(&words(&format!(
             "tc -s -j qdisc show dev {}",
             self.uplink.name
@@ -420,10 +425,11 @@ impl Shaped {
         let tins = qdisc::tins(&json);
         self.straight_tins
             .take(tins.iter().map(|tin| tin.bytes).collect(), t);
-        let joel = self
-            .straight_tins
-            .kbit()
-            .map_or(0.0, |k| float(k.best + k.video + k.voice));
+        // The relay's calls sent direct leave by these tins, but they're
+        // the VPN's to carry, not Joel's.
+        let joel = self.straight_tins.kbit().map_or(0.0, |k| {
+            lanes::joel_straight(float(k.best + k.video + k.voice), relay.1)
+        });
         let bulk = tins
             .first()
             .map_or_else(lanes::Agents::default, |tin| lanes::Agents {
@@ -439,6 +445,7 @@ impl Shaped {
             agents_straight: bulk,
             agents_vpn: inside.1,
             agents_held: lanes::held_to(self.agents_share),
+            relay_lane: relay.0,
         };
         let dt = self.split_at.replace(t).map_or(1.0, |at| t - at);
         let split = self.lanes.split(&seen, dt);
@@ -764,6 +771,7 @@ fn start(
         split,
         split_at: None,
         straight_tins: qdisc::TinRates::default(),
+        relayed: lanes::Relayed::default(),
     };
     shaped.read_upload();
     Some(shaped)
@@ -1408,6 +1416,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut heard: BTreeMap<String, Heard> = BTreeMap::new();
     let mut up_tins = qdisc::TinRates::default();
     let mut relay = rate::Counted::default();
+    let mut direct = rate::Counted::default();
     let mut primary: Option<String> = None;
     let mut call = Call::default();
     // Whether the last sets let a typed turn go as video, which tells its
@@ -1445,7 +1454,7 @@ fn run(options: &Options) -> Result<(), Failure> {
             }
             primary = primary_after(order.as_deref(), &shaped, primary);
             let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
-            let inside = (up_tins.kbit(), relay.kbit(), t);
+            let inside = (up_tins.kbit(), (relay.kbit(), direct.kbit()), t);
             let read = follow_vpns(&mut vpns, &options.vpns, rides, inside);
             // A restart left the old shaper's queues; once this one has
             // taken up the links and VPNs it shapes, the rest go.
@@ -1453,12 +1462,7 @@ fn run(options: &Options) -> Result<(), Failure> {
                 swept = true;
                 sweep(&held(&shaped, &vpns.0));
             }
-            for (name, s) in &mut shaped {
-                if primary.as_ref() != Some(name) {
-                    s.share_lanes((0.0, lanes::Agents::default()), t);
-                    s.vpn_least = 0.0;
-                }
-            }
+            unshare_all_but(&mut shaped, primary.as_ref(), t);
             reach = local(&shaped, &vpns.0);
             watch_real_time(&mut shaped, (now - began).as_secs_f64(), typed_lifted);
             live.tune(live::trial(&options.trial));
@@ -1476,7 +1480,8 @@ fn run(options: &Options) -> Result<(), Failure> {
         let sets = sorted(options, &sessions, &mut call, &mut first, now);
         typed_lifted = !sets.typed_video5.is_empty();
         let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
-        read_vpns(&vpns.0, (&mut heard, &mut up_tins, &mut relay), rides, t);
+        let relayed = (&mut relay, &mut direct);
+        read_vpns(&vpns.0, (&mut heard, &mut up_tins, relayed), rides, t);
         let on_a_call = call.may_be_on();
         let text = [
             classes::transaction(TABLE, &sets, &reach),
@@ -1507,6 +1512,18 @@ fn run(options: &Options) -> Result<(), Failure> {
             traces.write(&traced(second, &shaped, &house));
         }
         thread::sleep(STEP);
+    }
+}
+
+/// Gives every link but the primary, which no VPN rides, no lanes to
+/// split and no relay to make room for, at `t` seconds.
+fn unshare_all_but(shaped: &mut BTreeMap<String, Shaped>, primary: Option<&String>, t: f64) {
+    for (name, s) in shaped {
+        if primary != Some(name) {
+            s.share_lanes((0.0, lanes::Agents::default()), (0.0, 0.0), t);
+            s.vpn_least = 0.0;
+            s.relayed = lanes::Relayed::default();
+        }
     }
 }
 
@@ -1631,15 +1648,15 @@ fn since(before: Option<u64>, now: u64) -> u64 {
 /// Counts each VPN's CAKE at every step, at `t` seconds: whether any held
 /// a queue, and what they dropped, are counted to the primary uplink they
 /// ride, whose queue it is, and what each of their tins sent to `tins`,
-/// with what the model relay sent inside them to `relay`. The VPN's tins
-/// are read rather than the uplink's, where the tunnel's packets all wait
-/// in best effort, whatever class they carry.
+/// with what the model relay sent inside them and outside them to
+/// `relay`. The VPN's tins are read rather than the uplink's, where the
+/// tunnel's packets all wait in best effort, whatever class they carry.
 fn read_vpns(
     vpns: &BTreeMap<String, Vpn>,
-    (heard, tins, relay): (
+    (heard, tins, (relay, direct)): (
         &mut BTreeMap<String, Heard>,
         &mut qdisc::TinRates,
-        &mut rate::Counted,
+        (&mut rate::Counted, &mut rate::Counted),
     ),
     primary: Option<&mut Shaped>,
     t: f64,
@@ -1668,14 +1685,19 @@ fn read_vpns(
         }
     }
     tins.take(sent, t);
-    // Read beside the tins, so the relay's rate spans the same seconds.
-    let relayed = if vpns.is_empty() {
-        None
-    } else {
-        let counter = format!("nft -j list counter inet {TABLE} {}", lanes::RELAY_COUNTER);
-        sh(&words(&counter)).ok()
+    // Read beside the tins, so the relay's rates span the same seconds.
+    // With no VPN all it sends is direct, and none of it is the VPN's to
+    // carry, so neither is read.
+    let counted = |name: &str| {
+        let counter = format!("nft -j list counter inet {TABLE} {name}");
+        (!vpns.is_empty())
+            .then(|| sh(&words(&counter)).ok())
+            .flatten()
+            .as_deref()
+            .and_then(cost::counter_bytes)
     };
-    relay.take(relayed.as_deref().and_then(cost::counter_bytes), t);
+    relay.take(counted(lanes::RELAY_COUNTER), t);
+    direct.take(counted(lanes::RELAY_DIRECT_COUNTER), t);
     if let Some(s) = primary {
         s.vpn_reads.0 += read.0;
         s.vpn_reads.1 += read.1;
@@ -1700,31 +1722,11 @@ fn moved(applied: Option<u64>, kbit: u64) -> bool {
 /// their count.
 type Vpns = (BTreeMap<String, Vpn>, cost::Cost, lanes::Relay);
 
-/// Keeps a CAKE on each VPN that's there, each way: up, under the class
-/// the primary uplink's lanes give the VPNs riding it, less what their own
-/// packets cost the uplink past what their CAKE counts; down, at a share
-/// of the uplink's rate. Splits the primary uplink's lanes on the way,
-/// from what was sent inside the VPNs ahead of bulk, `inside`, the model
-/// relay's part of it, `relay`, and what their bulk holds. Lets go of one
-/// that's gone or has no uplink to ride. What a VPN receives goes straight
-/// in, past its IFB, while the uplink's does. Read at `t` seconds. Gives
-/// whether every VPN there was taken up: one whose read failed is left as
-/// it was, and one with no link to ride is let go.
-fn follow_vpns(
-    (applied, spent, pressing): &mut Vpns,
-    names: &[String],
-    primary: Option<&mut Shaped>,
-    (inside, relay, t): (Option<qdisc::Tins>, Option<u64>, f64),
-) -> bool {
-    let mut every_read = true;
-    let read: Vec<String> = applied
-        .keys()
-        .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
-        .collect();
-    let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
-    // The drops are counted only while every VPN's CAKE was read, so one
-    // missed reads as a fresh count rather than a press.
-    let agents = read.iter().map(|json| qdisc::bulk(json)).fold(
+/// What the VPNs' bulk tins hold, summed from each CAKE's `read` JSON. The
+/// drops are counted only while every VPN's CAKE was read, so one missed
+/// reads as a fresh count rather than a press.
+fn bulk_of(read: &[String]) -> lanes::Agents {
+    read.iter().map(|json| qdisc::bulk(json)).fold(
         lanes::Agents {
             dropped: Some(0),
             ..lanes::Agents::default()
@@ -1740,7 +1742,33 @@ fn follow_vpns(
                 ..all
             },
         },
-    );
+    )
+}
+
+/// Keeps a CAKE on each VPN that's there, each way: up, under the class
+/// the primary uplink's lanes give the VPNs riding it, less what their own
+/// packets cost the uplink past what their CAKE counts; down, at a share
+/// of the uplink's rate. Splits the primary uplink's lanes on the way,
+/// from what was sent inside the VPNs ahead of bulk, `inside`, the model
+/// relay's part of it and what it sent outside them, `relay`, and what
+/// their bulk holds. Lets go of one that's gone or has no uplink to ride.
+/// What a VPN receives goes straight in, past its IFB, while the uplink's
+/// does. Read at `t` seconds. Gives whether every VPN there was taken up:
+/// one whose read failed is left as it was, and one with no link to ride
+/// is let go.
+fn follow_vpns(
+    (applied, spent, pressing): &mut Vpns,
+    names: &[String],
+    primary: Option<&mut Shaped>,
+    (inside, (relay, direct), t): (Option<qdisc::Tins>, (Option<u64>, Option<u64>), f64),
+) -> bool {
+    let mut every_read = true;
+    let read: Vec<String> = applied
+        .keys()
+        .map(|name| sh(&words(&format!("tc -s -j qdisc show dev {name}"))).unwrap_or_default())
+        .collect();
+    let counted: Option<u64> = read.iter().map(|json| qdisc::counted_bytes(json)).sum();
+    let agents = bulk_of(&read);
     let carried = sh(&words(&format!(
         "nft -j list counter inet {TABLE} {}",
         cost::COUNTER
@@ -1755,11 +1783,22 @@ fn follow_vpns(
     // Joel's and agents' model calls, counted up to the floor's most (F46).
     let ahead = inside.map_or(0.0, |k| float(k.best + k.video + k.voice));
     let relay = relay.map_or(0.0, float);
+    let direct = direct.map_or(0.0, float);
     let best = inside.map_or(0.0, |k| float(k.best));
     let relayed = pressing.read(qdisc::best_dropped(&read), relay, best);
     let given = applied.values().map(|v| float(v.up)).reduce(f64::max);
+    // The relay's part of the floor this second, as `vpn_given` keeps it
+    // below, so the split gives the lane it needs: split without it, a
+    // pressed tin raised a floor the lane had already capped.
+    let kept = lanes::relay_kept(relayed.0, given, relayed.1);
+    let needs = (lanes::relay_lane(kept, float(extra), direct), direct);
     let base = primary.map(|s| {
-        let vpn = s.share_lanes((lanes::joel_inside(ahead, relay), agents), t);
+        let vpn = s.share_lanes((lanes::joel_inside(ahead, relay), agents), needs, t);
+        s.relayed = lanes::Relayed {
+            kept,
+            direct,
+            pressed: relayed.1,
+        };
         // Held under its tunnel's pace while it waits inside it, so the
         // queue stands in this CAKE; agents' direct lane borrows the rest.
         let (held, least) = lanes::vpn_given(vpn, s.vpn_share, ahead, relayed, given, float(extra));
@@ -2749,7 +2788,7 @@ fn write_status(
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
-            lanes: s.lanes.said(&s.split),
+            lanes: s.lanes.said(&s.split).map(|said| s.relayed.onto(said)),
             room: s.room.held(),
         })
         .collect();
