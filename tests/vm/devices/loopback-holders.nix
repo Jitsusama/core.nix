@@ -5,8 +5,8 @@
 # names itself, yet names a reader in a person's own unit of the relay's
 # name, keeps each name to one line, catches a holder that changes
 # without an open or close, names one holding the node bound elsewhere in
-# a mount namespace of its own, even unmounted once it's open, keeps
-# naming a holder through a run that's killed and started again, empties
+# a mount namespace of its own, keeps naming a holder through a run
+# that's killed and started again, empties
 # when they close it, stays in a folder that outlives the camera's service
 # and says nobody while it's down, follows the camera to its next loopback,
 # takes no loopback of another name for it, and waits rather than failing
@@ -52,7 +52,6 @@ let
       renamed = pkgs.lib.getExe renamed;
       unshare = "${pkgs.util-linux}/bin/unshare";
       mount = "${pkgs.util-linux}/bin/mount";
-      umount = "${pkgs.util-linux}/bin/umount";
     }
   );
 in

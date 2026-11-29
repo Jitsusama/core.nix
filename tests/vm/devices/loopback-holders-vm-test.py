@@ -56,7 +56,6 @@ class Camera:
         # Make a mount namespace of a person's own, and bind and unbind in it.
         self.unshare: str = values["unshare"]
         self.mount: str = values["mount"]
-        self.umount: str = values["umount"]
 
     def device(self) -> str:
         """Give the loopback the stand-in's service made, once udev has it."""
@@ -301,23 +300,19 @@ def test_it_waits_while_the_camera_isnt_there_and_finds_it_when_it_is(
 def test_a_node_bound_elsewhere_in_a_namespace_of_its_own_is_named(
     camera: Camera, hold: Callable[..., None]
 ) -> None:
-    """A node bound elsewhere in a mount namespace of a person's own is named, even unmounted.
+    """A node bound elsewhere in a mount namespace of a person's own is named.
 
-    Anyone may bind the camera's node anywhere in a namespace of their own, and one holder lazily
-    unmounts its bind once it has it open, so its mount shows nowhere; missing either would show
-    a camera in use as off.
+    Anyone may bind the camera's node anywhere in a namespace of their own, and missing its
+    reader would show a camera in use as off.
     """
-    device = camera.device()
     bound = (
-        f"{camera.unshare} -Urm {camera.bash} -c ': > /tmp/{{0}}; "
-        f"{camera.mount} --bind {device} /tmp/{{0}}; exec 3< /tmp/{{0}}; {{1}}exec {{2}} 300'"
+        f"{camera.unshare} -Urm {camera.bash} -c ': > /tmp/bound-camera; "
+        f"{camera.mount} --bind {camera.device()} /tmp/bound-camera; "
+        f"exec 3< /tmp/bound-camera; exec {camera.doze} 300'"
     )
-    hold("bound", bound.format("bound-camera", "", camera.doze))
-    unbinding = f"{camera.umount} -l /tmp/unbound-camera; "
-    hold("unbound", bound.format("unbound-camera", unbinding, camera.sleep))
+    hold("bound", bound)
     camera.named("doze")
-    camera.named("sleep")
-    assert camera.holders() == ["doze", "sleep"]
+    assert camera.holders() == ["doze"]
 
 
 def test_a_run_killed_keeps_its_holder_said_until_its_next_run(

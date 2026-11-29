@@ -1,8 +1,5 @@
 //! Which processes hold a camera's node, and the programs they are, read
 //! from /proc.
-//!
-//! Long because over half of it is the tests beside it, each over a /proc
-//! of its own, which reach its private parts.
 
 use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashSet};
@@ -159,13 +156,12 @@ pub fn maps(mapped: &[u8], node: &Path, inode: u64) -> bool {
     })
 }
 
-/// A number an open file's fdinfo gives on the line its label begins,
-/// such as `mnt_id:` for the mount it's on or `ino:` for its inode.
-fn fdinfo_field(fdinfo: &[u8], label: &[u8]) -> Option<u64> {
+/// The mount an open file is on, by the `mnt_id` line of its fdinfo.
+fn mount_id(fdinfo: &[u8]) -> Option<u64> {
     fdinfo
         .split(|byte| *byte == b'\n')
-        .find_map(|line| line.strip_prefix(label))
-        .and_then(|value| std::str::from_utf8(value).ok()?.trim().parse().ok())
+        .find_map(|line| line.strip_prefix(b"mnt_id:"))
+        .and_then(|id| std::str::from_utf8(id).ok()?.trim().parse().ok())
 }
 
 /// The most of a process's mountinfo read. A person can make tens of
@@ -180,8 +176,8 @@ const MOUNTS_MOST: u64 = 256 * 1024;
 fn mounts_of(proc: &Path) -> Option<Vec<u8>> {
     let mut mounts = Vec::new();
     // A process gone since its descriptors were listed holds no camera
-    // now; one alive whose mounts can't be read has its descriptors judged
-    // as on mounts it doesn't show, by their inodes (outside_dev).
+    // now; one alive whose mounts can't be read is named by maps, if at
+    // all, as it was before mounts were asked.
     fs::File::open(proc.join("mountinfo"))
         .and_then(|file| file.take(MOUNTS_MOST).read_to_end(&mut mounts))
         .ok()?;
@@ -211,67 +207,27 @@ fn mount_type(mountinfo: &[u8], id: u64) -> Option<&[u8]> {
     })
 }
 
-/// Whether a link names a file the kernel made for itself on a mount no
-/// process shows: a memfd or shared memory segment, which the kernel says
-/// is deleted, or a dma-buf. Its inode is counted apart from devtmpfs's,
-/// so it may match the node's while being nothing like it, and a long-lived
-/// one would name a compositor or a browser the camera's holder for good.
-/// A camera's node is never deleted short of root, who could hide a reader
-/// anyway, so no bound node is taken for one.
-fn kernels_own(link: &[u8]) -> bool {
-    link.ends_with(b" (deleted)") || link.starts_with(b"/dmabuf:")
-}
-
-/// What a link outside /dev may be, by what the kernel says of its
-/// descriptor and of the process's mounts, never by the file.
-enum Outside {
-    /// On a devtmpfs mount, so it may be the node bound there, which its
-    /// device says.
-    Devtmpfs,
-    /// On a mount the process doesn't show, with the node's inode.
-    Unshown,
-    /// Not the node.
-    Not,
-}
-
-/// What a link outside /dev may be. The mounts are read the first time a
-/// process needs them, and kept for its other descriptors.
-///
-/// A descriptor on a mount the process's mountinfo doesn't show, past the
-/// bound or not there at all, was opened on a mount the process can't
-/// see: one it unmounted lazily once it had the node open, or one in
-/// another namespace whose process handed the descriptor on over a
-/// socket. Either is how a reader would hide a camera it holds, so such a
-/// descriptor counts as the node whenever its fdinfo's inode is the
-/// node's, failing closed: a held camera never reads as off, and the
-/// worst a stray file whose inode happens to match can do is say a camera
-/// held that isn't. Its device isn't asked, since that asks its
-/// filesystem, and one on a FUSE mount whose server hangs would hang the
-/// watch for good, its camera's file then never naming a reader again;
-/// the inode in fdinfo is the kernel's own, asked of nobody.
-fn outside_dev(
-    proc: &Path,
-    fd: &OsStr,
-    inode: u64,
-    mountinfo: &OnceCell<Option<Vec<u8>>>,
-) -> Outside {
+/// Whether an open file is on a devtmpfs mount, by what the kernel says
+/// of the descriptor and of the process's mounts, never by the file. The
+/// mounts are read the first time a process needs them, and kept for its
+/// other descriptors; a descriptor or mounts that can't be read say no,
+/// as does a mount the process doesn't show, past the bound or not there
+/// at all.
+fn on_devtmpfs(proc: &Path, fd: &OsStr, mountinfo: &OnceCell<Option<Vec<u8>>>) -> bool {
     // A descriptor closed or a process gone since its link was read holds
     // no camera now, just as one skipped for its link is.
-    let Some(fdinfo) = fs::read(proc.join("fdinfo").join(fd)).ok() else {
-        return Outside::Not;
+    let Some(id) = fs::read(proc.join("fdinfo").join(fd))
+        .ok()
+        .as_deref()
+        .and_then(mount_id)
+    else {
+        return false;
     };
-    let Some(id) = fdinfo_field(&fdinfo, b"mnt_id:") else {
-        return Outside::Not;
-    };
-    let kind = mountinfo
+    mountinfo
         .get_or_init(|| mounts_of(proc))
         .as_deref()
-        .and_then(|mounts| mount_type(mounts, id));
-    match kind {
-        Some(b"devtmpfs") => Outside::Devtmpfs,
-        None if fdinfo_field(&fdinfo, b"ino:") == Some(inode) => Outside::Unshown,
-        Some(_) | None => Outside::Not,
-    }
+        .and_then(|mounts| mount_type(mounts, id))
+        .is_some_and(|kind| kind == b"devtmpfs")
 }
 
 /// Whether a process has the node open, under any name: a by-id link,
@@ -284,40 +240,29 @@ fn outside_dev(
 /// node comes from. Which mount it is comes from the descriptor's fdinfo
 /// and the process's mountinfo, read only for such a link, rather than
 /// from the file itself, since one on a network or FUSE filesystem that
-/// hangs would hang the watch for every camera; one on a mount the
-/// process doesn't show counts by its inode, as `outside_dev` says. A
-/// socket, pipe or other link that isn't a path can't be a bound node, so
-/// it's never asked, which keeps a process holding thousands of them as
-/// cheap to walk as before; nor is a file the kernel made for itself, as
-/// `kernels_own` says. A link too long for the kernel to say is still a
-/// path, so a reader binding the node deeper than that is judged by its
-/// mount as any other is. A descriptor whose fdinfo can't be read is
+/// hangs would hang the watch for every camera. A socket, pipe or other
+/// link that isn't a path can't be a bound node, so it's never asked,
+/// which keeps a process holding thousands of them as cheap to walk as
+/// before. A link too long for the kernel to say is still a path, so a
+/// reader binding the node deeper than that is judged by its mount as any
+/// other is. A descriptor whose fdinfo or mountinfo can't be read is
 /// skipped, as one that's closed is.
-fn holds(proc: &Path, device: u64, inode: u64) -> io::Result<bool> {
+fn holds(proc: &Path, device: u64) -> io::Result<bool> {
     let mountinfo = OnceCell::new();
     for fd in fs::read_dir(proc.join("fd"))? {
         let fd = fd?;
         let path = fd.path();
-        let by_mount = match fs::read_link(&path) {
-            Ok(link) => {
-                let link = link.as_os_str().as_bytes();
-                if link.starts_with(b"/dev/") {
-                    false
-                } else if link.starts_with(b"/") && !kernels_own(link) {
-                    true
-                } else {
-                    continue;
-                }
+        let maybe_a_node = match fs::read_link(&path) {
+            Ok(link) if link.as_os_str().as_bytes().starts_with(b"/dev/") => true,
+            Ok(link) if !link.as_os_str().as_bytes().starts_with(b"/") => false,
+            Ok(_) => on_devtmpfs(proc, &fd.file_name(), &mountinfo),
+            Err(error) if error.kind() == io::ErrorKind::InvalidFilename => {
+                on_devtmpfs(proc, &fd.file_name(), &mountinfo)
             }
-            Err(error) if error.kind() == io::ErrorKind::InvalidFilename => true,
-            Err(_) => continue,
+            Err(_) => false,
         };
-        if by_mount {
-            match outside_dev(proc, &fd.file_name(), inode, &mountinfo) {
-                Outside::Devtmpfs => {}
-                Outside::Unshown => return Ok(true),
-                Outside::Not => continue,
-            }
+        if !maybe_a_node {
+            continue;
         }
         if fs::metadata(&path).is_ok_and(|status| status.rdev() == device) {
             return Ok(true);
@@ -362,7 +307,7 @@ fn holders_in(
         }
         let proc = entry.path();
         let found = (|| -> io::Result<Option<String>> {
-            let mut held = holds(&proc, status.rdev(), status.ino())?;
+            let mut held = holds(&proc, status.rdev())?;
             if !held && before.contains(&pid) {
                 held = maps(&fs::read(proc.join("maps"))?, node, status.ino());
             }
@@ -567,29 +512,24 @@ mod tests {
         }
     }
 
-    /// The inode of /dev/null, which stands in for the camera's node.
-    fn nodes_inode() -> u64 {
-        fs::metadata("/dev/null").unwrap().ino()
-    }
-
     /// What a fake process's fdinfo says of its descriptor 3: the mount
-    /// it's on, by id, and its inode.
-    fn fake_fdinfo(root: &Path, pid: u32, mount: u64, inode: u64) {
+    /// it's on, by id.
+    fn fake_fdinfo(root: &Path, pid: u32, mount: u64) {
         let proc = root.join(pid.to_string());
         fs::create_dir_all(proc.join("fdinfo")).unwrap();
-        let fdinfo = format!("pos:\t0\nflags:\t0100000\nmnt_id:\t{mount}\nino:\t{inode}\n");
+        let fdinfo = format!("pos:\t0\nflags:\t0100000\nmnt_id:\t{mount}\nino:\t1\n");
         fs::write(proc.join("fdinfo/3"), fdinfo).unwrap();
     }
 
-    /// The mount a fake process's descriptor 3 is on, mount 42, with an
-    /// inode that isn't the node's, and the process's mountinfo saying that
-    /// mount is of the kind given, or no mountinfo when there's none. A
+    /// The mount a fake process's descriptor 3 is on, mount 42, and the
+    /// process's mountinfo saying that mount is of the kind given, or no
+    /// mountinfo when there's none. A
     /// devtmpfs mount whose id starts with the same digits comes first, so
     /// only the whole id finds it. Each mount's source differs from its
     /// type, and mount 42's names devtmpfs unless it is one, as anyone
     /// mounting a tmpfs may name it, so only the type is read as the kind.
     fn fake_mount(root: &Path, pid: u32, kind: Option<&str>) {
-        fake_fdinfo(root, pid, 42, nodes_inode() + 1);
+        fake_fdinfo(root, pid, 42);
         if let Some(kind) = kind {
             let source = if kind == "devtmpfs" {
                 "udev"
@@ -721,7 +661,7 @@ mod tests {
     fn a_descriptor_whose_mount_cant_be_read_is_skipped_without_failing_the_walk() {
         // Each link leads to /dev/null, so following one would name its
         // process. The odd processes have no fdinfo, the even ones no
-        // mountinfo and an inode that isn't the node's; the ones that held
+        // mountinfo; the ones that held
         // the camera before still map it, and are named only if skipping
         // the link left their walk going.
         let root = fake_proc("unreadable-mount");
@@ -769,69 +709,13 @@ mod tests {
     }
 
     #[test]
-    fn a_descriptor_on_a_mount_its_process_doesnt_show_counts_by_its_inode() {
-        // A reader that lazily unmounted the node it bound, or was handed
-        // it from another namespace, holds it on a mount its mountinfo
-        // doesn't show. Each link leads nowhere, so asking its device would
-        // name neither; only the inode in fdinfo names the first, and the
-        // second, with another inode, shows an unshown mount alone isn't
-        // taken for the camera.
-        let root = fake_proc("unshown-mount");
-        let gone = root.join("gone/video0");
-        let cgroup = b"0::/user.slice/user-1000.slice\n";
-        let mounts = "421 1 0:5 / /dev rw,nosuid shared:2 - devtmpfs udev rw,mode=755\n";
-        for (pid, inode) in [(4_000_001, nodes_inode()), (4_000_002, nodes_inode() + 1)] {
-            fake_process(&root, pid, &gone, Some(cgroup));
-            fake_fdinfo(&root, pid, 7, inode);
-            fs::write(root.join(pid.to_string()).join("mountinfo"), mounts).unwrap();
-        }
-        let (names, pids) = walked(&root);
-        assert_eq!(
-            names,
-            BTreeSet::from(["reader".to_owned()]),
-            "a reader holding the node on a mount it doesn't show wasn't named"
-        );
-        assert_eq!(
-            pids,
-            HashSet::from([4_000_001]),
-            "only the process whose descriptor has the node's inode is seen"
-        );
-    }
-
-    #[test]
-    fn a_file_the_kernel_made_for_itself_isnt_taken_for_the_node() {
-        // A memfd, a shared memory segment and a dma-buf each sit on a
-        // mount no process shows, with inodes counted apart from
-        // devtmpfs's, so each here carries the node's. Their links say what
-        // they are, so none is taken for the camera.
-        let root = fake_proc("kernels-own");
-        let cgroup = b"0::/user.slice/user-1000.slice\n";
-        let mounts = "421 1 0:5 / /dev rw,nosuid shared:2 - devtmpfs udev rw,mode=755\n";
-        let links = [
-            "/memfd:wayland-shm (deleted)",
-            "/SYSV00000000 (deleted)",
-            "/dmabuf:",
-        ];
-        for (pid, link) in (4_000_011..).zip(links) {
-            fake_process(&root, pid, Path::new(link), Some(cgroup));
-            fake_fdinfo(&root, pid, 7, nodes_inode());
-            fs::write(root.join(pid.to_string()).join("mountinfo"), mounts).unwrap();
-        }
-        let (names, _) = walked(&root);
-        assert!(
-            names.is_empty(),
-            "a file the kernel made for itself was taken for the camera: {names:?}"
-        );
-    }
-
-    #[test]
     fn a_mountinfo_is_read_only_up_to_its_bound() {
         use std::fmt::Write as _;
-        // Both descriptors are on a devtmpfs mount, mount 42, whose line
-        // comes past the bound, and both links lead to /dev/null, so a read
-        // of the whole mountinfo would name both by their device. Cut at the
-        // bound, the mount isn't shown, so only the first, with the node's
-        // inode, is named.
+        // The first descriptor is on a devtmpfs mount, mount 42, whose line
+        // comes past the bound, and its link leads to /dev/null, so a read
+        // of the whole mountinfo would name it by its device. Cut at the
+        // bound, the mount isn't shown, so only the reader beside it, under
+        // /dev, is named, which shows the walk saw the folder.
         let root = fake_proc("bounded-mounts");
         let outside = bound(&root);
         let cgroup = b"0::/user.slice/user-1000.slice\n";
@@ -846,15 +730,14 @@ mod tests {
             id += 1;
         }
         mounts.push_str("42 421 0:5 /video0 /home/someone/v rw shared:2 - devtmpfs udev rw\n");
-        for (pid, inode) in [(4_000_001, nodes_inode()), (4_000_002, nodes_inode() + 1)] {
-            fake_process(&root, pid, &outside, Some(cgroup));
-            fake_fdinfo(&root, pid, 42, inode);
-            fs::write(root.join(pid.to_string()).join("mountinfo"), &mounts).unwrap();
-        }
+        fake_process(&root, 4_000_001, &outside, Some(cgroup));
+        fake_fdinfo(&root, 4_000_001, 42);
+        fs::write(root.join("4000001/mountinfo"), &mounts).unwrap();
+        fake_process(&root, 4_000_002, Path::new("/dev/null"), Some(cgroup));
         let (_, pids) = walked(&root);
         assert_eq!(
             pids,
-            HashSet::from([4_000_001]),
+            HashSet::from([4_000_002]),
             "a mount past the bound of its process's mountinfo was read"
         );
     }
