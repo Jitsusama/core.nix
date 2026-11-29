@@ -28,7 +28,7 @@ use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
-use mycelium::link::discovery::Listed;
+use mycelium::link::discovery::{Filed, READ_EVERY};
 use mycelium::link::membership::{Membership, Proven, Realm};
 use mycelium::link::refused::Refusals;
 use mycelium::placement::{Need, Work};
@@ -839,6 +839,11 @@ struct Node {
     /// for each. PROTOCOL.md says what the program is asked.
     #[arg(long = "via", value_parser = Program::parse)]
     programs: Vec<Program>,
+    /// A file of more machines to keep linked with, a `PROGRAM:PLACE`
+    /// line each as `--via` takes it, read again every 30 seconds, so a
+    /// machine added to it is linked without the node starting again.
+    #[arg(long)]
+    vias_file: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its
     /// path or as found on `PATH`; given again for each. PROTOCOL.md says
     /// what it is asked.
@@ -962,6 +967,16 @@ fn lent_builders(said: &str) -> Result<builders::File, String> {
 }
 
 impl Node {
+    /// The machines to keep linked with: those it dials, and those its
+    /// `--vias-file` names as it is read again.
+    fn discovery(&self) -> Filed {
+        Filed {
+            listed: self.dials(),
+            file: self.vias_file.clone(),
+            every: READ_EVERY,
+        }
+    }
+
     /// The ways its links are dialled: over SSH, then through programs.
     fn dials(&self) -> Vec<Way> {
         let over_ssh = self.destinations.iter().map(|destination| Ssh {
@@ -2364,7 +2379,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
-    let (dials, serves) = (node.dials(), node.serves(&machine)?);
+    let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
     let providers = node.providers;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
@@ -2464,7 +2479,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
-        node::run(store, membership, Listed(dials), given, bound, stop).await
+        node::run(store, membership, discovery, given, bound, stop).await
     });
     // Once the node has stopped, its links ended and their sessions let go,
     // what its tasks still hold is left for the process's end to free.

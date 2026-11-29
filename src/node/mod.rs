@@ -79,6 +79,7 @@ mod formed;
 pub use formed::Formed;
 mod glyph;
 mod hub;
+mod idle;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
 };
@@ -2954,6 +2955,8 @@ struct Shared<S> {
     /// planted. Nothing else can add one, and it empties when the node
     /// starts again.
     refused: Arc<Mutex<HashSet<String>>>,
+    /// The lanes whose owners were told they sat idle (`idle`).
+    idle_told: Arc<idle::Told>,
     /// The folder its receptors say how they stand in, where each also
     /// keeps the items it feeds to cells (`feed`); none when it has none.
     receptors_at: Option<PathBuf>,
@@ -3118,6 +3121,7 @@ impl<S: Clone> Clone for Shared<S> {
             launches_as: self.launches_as,
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
+            idle_told: Arc::clone(&self.idle_told),
             receptors_at: self.receptors_at.clone(),
             feeders: Arc::clone(&self.feeders),
             forages: self.forages.clone(),
@@ -4683,6 +4687,7 @@ impl<S: Store> Shared<S> {
                 .filter(|uid| *uid != rustix::process::geteuid().as_raw()),
             spoken: Arc::default(),
             refused: Arc::default(),
+            idle_told: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
             forages,
@@ -4991,6 +4996,38 @@ impl<S: Store> Shared<S> {
                 "{}'s session can't be told where its trees stay: {error}",
                 address.escape_debug()
             );
+        }
+    }
+
+    /// Tells each cell running here of the lanes it started or owns that
+    /// sat idle past the mark, once each stretch (`idle`); a notice that
+    /// can't be sent is tried again the next minute.
+    fn tell_idle(&self) {
+        let sessions = self.lock().state.sessions();
+        let now = jiff::Timestamp::now();
+        for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told) {
+            let draft = peer(&notice.cell).map(|session| Draft {
+                from: self.speaker(),
+                groups: vec![session],
+                intent: Some(Intent::Finding),
+                text: notice.text.clone(),
+                re: None,
+                realm: None,
+            });
+            match draft.and_then(|draft| self.send(&draft)) {
+                Ok(_) => {
+                    self.idle_told.sent(&notice, now);
+                    eprintln!(
+                        "told {} of {} idle lanes",
+                        notice.cell.escape_debug(),
+                        notice.stretches.len()
+                    );
+                }
+                Err(error) => eprintln!(
+                    "{} can't be told of its idle lanes: {error}",
+                    notice.cell.escape_debug()
+                ),
+            }
         }
     }
 
@@ -5744,6 +5781,7 @@ impl<S: Store> Shared<S> {
         self.cross_waiting();
         self.tell_carries();
         self.read_arrivals();
+        self.tell_idle();
         // A making is what forms, leaves and fades a tree's or a folder's
         // network, so one runs each minute though nobody asks. No tie
         // forms one, so it weaves none: a weaving is for those who ask

@@ -275,6 +275,28 @@ same code, each line a JSON value:
    machine keeps its file after it ends there: that file, ended, gives
    way to the presence from where it runs now, and its holding with it,
    while one whose process still lives there never does.
+   To a worker, a body goes only as far as the worker reads it, so
+   that what a machine says of its sessions doesn't grow as sessions
+   times workers. No worker runs the person's launcher, so none is sent
+   `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
+   `repo` or `paused`, and a change of those alone sends none of
+   them: a worker reads `hosted` only of its own sessions. Beyond
+   that, a session goes so only where one of the worker's own
+   sessions shares its quest (the same `quest`, or a
+   `#quest/` group at or under one of the other's) or names one of its
+   addresses or its id as its `orchestratedBy` or `stewardedBy`.
+   Every other goes as a stub of who it is, keeping only `session`,
+   `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
+   `driven`, `fence`, `wake`, `state`, `busy`, `since`, `at`, `title`,
+   `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
+   `orchestrates`, `joined`, `cwd` and `signsSince`: what mesh and
+   need routing, pivots, hubs from use, the node's hubs, carries,
+   placement, wakes and a start bringing it back read, and who it
+   is. A session a worker's session comes to want goes whole at its
+   next pace. Both cuts are the
+   sender's alone, so a worker of any build takes them, and they save
+   bandwidth rather than keep anything from a worker, which says its
+   own sessions' groups.
 5. `{"Ended": {"session"}}`: a session of the sending end's machine has
    ended.
 6. `{"Share": say}`: talk about shared quests, as below. An end that
@@ -520,7 +542,16 @@ Three seams shape a link:
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder. Or a
   provider's program
-  (`--via PROGRAM:PLACE`), for a machine SSH can't reach: run as
+  (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
+  node reads again every 30 seconds and dials each line it hasn't
+  dialled yet, so a machine added there links without the node
+  starting again; a line taken out stays linked until it does, blank
+  lines and lines starting `#` are passed over, a last line with no
+  newline is dialled once two reads find it the same, and a file
+  owned by a user other than the node's or root, or that its group
+  or anyone may write, is refused, since each line names a program
+  the node runs; root may own it, as Nix's store does), for a machine
+  SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
   input and output to `mycelium link` on that machine, and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
@@ -3127,6 +3158,23 @@ whole; the quest is not carried, since the node it lands on judges its
 own asker the same way. Each node names a session's `owner` and
 `starter_quest` from its own book as it names its `title`, and a third
 machine names neither. A node older than `owner` passes over it.
+
+Each minute a node tells the cells that started and own a lane that
+sat idle. A session counts as such a lane where it is held, idle,
+waiting on nothing its person must answer (no `wants`), and idle for
+30 minutes or more since its last turn ended, by its presence's
+`usage.turns.last.at`, else its `since`, else its `at`. Its cells are
+its `started_by` and its `owner`, each where it reads as an address.
+The node tells only a cell running as a session on its own machine,
+so a start relayed and booked on two machines is told once, and an
+owner named on a third machine is not told. It tells each cell in one
+finding from `mycelium@<machine>`, listing at most 20 lanes, each by
+its address, machine, held id and idle minutes, and counting the
+rest, with how to end one: `mycelium holds <held> end`. A lane is told
+once per idle stretch, keyed by when its last turn ended: it is told
+again only once it has run a turn and gone idle afresh, a day after
+it was told while it stays idle, or once the node has started again.
+A notice that can't be sent is tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under

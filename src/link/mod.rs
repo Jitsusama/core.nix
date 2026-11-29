@@ -53,6 +53,7 @@ pub mod dial;
 pub mod discovery;
 pub mod hands;
 mod held_once;
+mod interest;
 pub mod membership;
 mod paced;
 pub mod refused;
@@ -450,6 +451,7 @@ pub async fn run(
         has: HashSet::new(),
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
+        cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
         refusals: Refusals::default(),
@@ -1338,6 +1340,9 @@ struct End<S> {
     /// When each session's presence last went, and those held back
     /// until their pace allows.
     pacing: paced::Pacing,
+    /// What a worker reads of each session's presence, as last cut
+    /// ([`interest`]); none is cut for an end that isn't a worker.
+    cuts: interest::Cuts,
     /// The realm's folder of held sessions on this machine, if this end
     /// says which hold its sessions.
     held: Option<PathBuf>,
@@ -3054,12 +3059,17 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Sends what changed in this machine's living sessions since last sent.
+    /// Sends what changed in this machine's living sessions since last
+    /// sent, each to a worker only as far as it reads it ([`interest`]).
     async fn send_presence(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let living = self.living();
+        let reading = self.store.reading();
+        let living = self.living_in(&reading, &self.holds_in(&reading));
+        let interest = self
+            .worker
+            .then(|| interest::Interest::of(&reading, &self.other));
         self.handover.ran |= !living.is_empty();
         let ended: Vec<String> = self
             .sent
@@ -3070,12 +3080,17 @@ impl<S: Store> End<S> {
         for session in ended {
             self.sent.remove(&session);
             self.pacing.ended(&session);
+            self.cuts.ended(&session);
             send(writing, &Frame::Ended { session }).await?;
         }
         self.ask_starters(&living);
         let holdings = self.store.holdings();
         let now = tokio::time::Instant::now();
         for (session, (body, held)) in living {
+            let body = match &interest {
+                Some(interest) => self.cuts.of(&session, &body, interest.wants(&body)),
+                None => body,
+            };
             let started_by = held
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
@@ -4371,6 +4386,75 @@ mod tests {
                 Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:00:50Z"
             ),
             "the latest `at` went: {refreshed:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_hears_whole_only_the_sessions_of_its_own_quests() {
+        // Proves a worker hears a session whole, but for what only the
+        // launcher reads, once one of its own sessions shares its quest,
+        // and every other session as a stub of who it is.
+        let skiff = Memory::default();
+        skiff.start_here(
+            "hub",
+            json!({"session": "hub", "groups": ["#quest/a"], "doing": "starting lanes",
+                   "trees": ["big"], "usage": {"turns": 1}}),
+            true,
+        );
+        skiff.start_here(
+            "far",
+            json!({"session": "far", "groups": ["#quest/z"], "doing": "other work",
+                   "worksOn": "z", "trees": ["big"]}),
+            true,
+        );
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "lane".to_owned(),
+                    body: json!({"session": "lane", "groups": ["#quest/a/b"]}),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "hub" && body.get("doing").is_some())
+        })
+        .await;
+        let last_of = |id: &str| {
+            heard.iter().rev().find_map(|frame| match frame {
+                Frame::Presence { session, body, .. } if session == id => Some(body.clone()),
+                _ => None,
+            })
+        };
+
+        assert_eq!(
+            last_of("hub"),
+            Some(json!({"session": "hub", "groups": ["#quest/a"], "doing": "starting lanes"})),
+            "the lane's hub, whole but for the launcher's fields"
+        );
+        assert_eq!(
+            last_of("far"),
+            Some(json!({"session": "far", "groups": ["#quest/z"], "worksOn": "z"})),
+            "a session of another quest, as a stub"
         );
     }
 
