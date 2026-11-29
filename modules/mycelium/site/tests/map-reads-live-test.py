@@ -2678,8 +2678,8 @@ def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
 # drawer says it is: in no network, said once.
 TREE_GROUP = "#repository.github:shore/harbour"
 TREE_GROUP_SAYS = (
-    "1 cell on kestrel: cells working in the harbour repository at "
-    "github:shore/harbour, in no network."
+    "1 cell on kestrel, in no network: cells working in the harbour repository at "
+    "github:shore/harbour."
 )
 
 
