@@ -87,6 +87,7 @@
       cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
       cp ${../tests/asked-served.qml} shell.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/PlaceCase.qml} PlaceCase.qml
       cp ${../../../tests/lib/Until.qml} Until.qml
       mkdir -p runtime/daemons
       chmod 700 runtime

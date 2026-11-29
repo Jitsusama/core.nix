@@ -14,27 +14,20 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
-import "Expect.js" as Expect
 
-ShellRoot {
+PlaceCase {
     id: root
 
     readonly property string net: `${Quickshell.shellDir}/net`
 
-    // The launcher, as much of it as Address reads: whether it's open.
-    QtObject {
-        id: shown
-
-        property bool open: false
-        property var held: []
-        property var answer: null
-    }
+    // The launcher, shut until the case opens it.
+    launcher.open: false
 
     Launcher.Networks {
         id: networks
 
         kernel: root.net
-        launcher: shown
+        launcher: root.launcher
         settings: ({ lookups: false })
     }
 
@@ -152,7 +145,7 @@ ShellRoot {
             waits.until("Wi-Fi said as the way out once the routes are loaded",
                 soon("wlan0"), root.loaded);
         } catch (error) {
-            Expect.fail(error.message ?? error);
+            root.fail(error.message ?? error);
         }
     }
 
@@ -168,15 +161,15 @@ ShellRoot {
     // as they were; once they land the launcher is told, so it asks again
     // and shows the change.
     function settled() {
-        shown.open = false;
+        root.launcher.open = false;
         written(table(["enp0s1", "wlan0"]));
         const out = wayOut();
-        Expect.expect("an answer says the routes as last loaded, reading no file",
+        root.expect("an answer says the routes as last loaded, reading no file",
             out === "wlan0", out);
         told = [];
-        shown.open = true;
+        root.launcher.open = true;
         const loading = wayOut();
-        Expect.expect("an answer while the opening's load is under way waits on none of it",
+        root.expect("an answer while the opening's load is under way waits on none of it",
             loading === "wlan0", loading);
         waits.until("the launcher told of the cable as the way out once the opening's load lands",
             toldSoon("enp0s1"), root.opened);
@@ -196,7 +189,7 @@ ShellRoot {
     // routes loaded as it opened, not yet old: the links changing loads the
     // routes again.
     function used() {
-        Expect.expect("a load that changes no gateway or cost tells nothing",
+        root.expect("a load that changes no gateway or cost tells nothing",
             told.length === 0, JSON.stringify(told));
         written(table(["wlan0"]));
         networks.links = links.slice(0, 1);

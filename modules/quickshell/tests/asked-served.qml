@@ -18,49 +18,19 @@ import QtQuick
 import "launcher" as Launcher
 import "Expect.js" as Expect
 
-ShellRoot {
+PlaceCase {
     id: root
 
-    readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR")
     readonly property bool unread: Quickshell.env("ASKED_READ") === "unread"
-
-    readonly property var expect: Expect.expect
-    readonly property var same: Expect.same
 
     // The launcher as Asked For asks it: open, with "asked" typed, so the
     // daemon is watched.
-    QtObject {
-        id: asking
-
-        property bool open: true
-        property string typed: "asked"
-        property var matches: []
-        property var held: []
-        property var placed: []
-        property var answer: null
-
-        function wants(source) {
-            return true;
-        }
-
-        function becomesAll(source, holds, how) {
-        }
-
-        function becameNot(key, why) {
-        }
-
-        function afterFrame(then) {
-            then();
-        }
-
-        function enter(row) {
-        }
-    }
+    launcher.typed: "asked"
 
     Launcher.Asked {
         id: asked
         settings: ({ name: "asked" })
-        launcher: asking
+        launcher: root.launcher
     }
 
     // The daemon, as its unit runs it, asking the stand-in for the rows;
