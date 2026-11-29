@@ -1569,7 +1569,9 @@ impl<S: Store> End<S> {
     fn leave(&self, result: io::Result<Ending>) -> io::Result<Ending> {
         let left = now();
         // Had the link died outright, the last minute's mark would stand.
-        let _ = self.store.mark_linked(&self.other, self.mark());
+        let _ = self
+            .store
+            .mark_linked(&self.other, self.hearing.linked_until());
         // A handover is the link's work done, so only a drop counts as one.
         if !matches!(result, Ok(Ending::HandedOver)) {
             let _ = self.store.mark_ended(&self.other, left);
@@ -3314,19 +3316,8 @@ impl<S: Store> End<S> {
                 eprintln!("couldn't keep {session} from {}: {error}", self.other);
             }
         }
-        self.store.mark_linked(&self.other, self.mark())
-    }
-
-    /// The mark the next link to the other end reaches back from: when
-    /// this end last heard it, or when the oldest message held back from
-    /// it was sent, if earlier, so the next link judges that message
-    /// again rather than leaving it out of reach for good. The week still
-    /// floors the reach read from it.
-    fn mark(&self) -> i64 {
-        self.held_back
-            .iter()
-            .filter_map(|id| store::folders::sent_at(id))
-            .fold(self.hearing.linked_until(), i64::min)
+        self.store
+            .mark_linked(&self.other, self.hearing.linked_until())
     }
 }
 
@@ -4889,6 +4880,31 @@ mod tests {
                 .chain(&early)
                 .any(|frame| message_of(frame, &held)),
             "the message went before its peer's presence: {first:?} {early:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_message_held_back_leaves_the_mark_at_the_last_word_heard() {
+        // Proves a message held back for good, its peer living on another
+        // machine, doesn't pull the link's mark back to when it was sent,
+        // so the link never reads as down since then.
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(3_600_000, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        assert!(
+            !heard.iter().any(|frame| message_of(frame, &held)),
+            "the message is held back: {heard:?}"
+        );
+        let mark = skiff.linked_until("kestrel").expect("the link is marked");
+        assert!(
+            mark > now() - 600_000,
+            "the mark stays at the last word heard, not an hour back: {mark}"
         );
     }
 
