@@ -2983,6 +2983,20 @@ def test_a_basin_passes_the_maps_own_checks(browser: Browser, basins_served: Ser
         opened.close()
 
 
+def test_sessions_in_no_network_pass_the_maps_own_checks(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        the_map_stands(opened.page, "live")
+        # They open the drawer of each group its sessions in no network gather in.
+        found = opened.page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with sessions in no network found {found}"
+    finally:
+        opened.close()
+
+
 def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
     browser: Browser, fed_served: Served, fed_node: StandIn
 ) -> None:
