@@ -48,6 +48,27 @@ it("never names a cell by pi's window title", () => {
   }
 });
 
+it("names a lane by the title its window holds in start-world's form, never its quest's id", () => {
+  // start-world titles a lane's window "π - <quest> <owner> <title>":
+  // the title is known, so it names the lane, cut short as any title is,
+  // and a " - " inside the title splits nothing off it.
+  const started = (window: string) => nameOf({ ...LANE, window, quest: SAYS.quest });
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1 Caulk the Seams Along the Keel`), {
+    short: "Caulk the Seams Along",
+    from: "purpose",
+  });
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1 Mend Sails - Port Side`), {
+    short: "Mend Sails - Port Side",
+    from: "purpose",
+  });
+  assert.deepEqual(started(`π - ${SAYS.quest} 5EE13D6E Chart the Bay`), {
+    short: "Chart the Bay",
+    from: "purpose",
+  });
+  // With no title after its owner, the window says nothing of the work.
+  assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1`), { short: SAYS.quest, from: "quest" });
+});
+
 it("names a cell with no window or title of its own by the best it has, in order", () => {
   const rungs: [Partial<typeof SAYS>, string, string][] = [
     [SAYS, "Caulk the seams along", "plan"],
