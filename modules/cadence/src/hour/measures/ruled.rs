@@ -86,8 +86,9 @@ pub fn asking() -> bool {
 }
 
 /// Who answers for the measure when none is unsourced, or the mesh
-/// can't be read: the keeper of his rulings.
-const KEEPER: &str = "1JQPPC";
+/// can't be read: cadence's keeper, who keeps his rulings since 1JQPPC's
+/// session ended (#7498's round, F122, F136, F157).
+const KEEPER: &str = crate::KEEPER;
 
 /// The sender cadence's own messages go by, the one its asks are sent
 /// as, so the asks read back here are the ones sent.
