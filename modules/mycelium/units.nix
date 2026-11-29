@@ -10,9 +10,10 @@
 }:
 {
   # The node NAME, as a unit, and the unit that restarts it when a switch
-  # changes how it runs, named NAME-follows.
+  # changes how it runs, named NAME-follows. HELD is what else its service
+  # is given, such as its memory floor, which a change restarts it for too.
   linuxNode =
-    name: description: words: key: realm:
+    name: description: words: key: realm: held:
     let
       # The node reads what it serves only as it starts, so a change to it
       # restarts the node, which the sessions outlive: on 2026-11-06 a
@@ -23,21 +24,16 @@
         Wants = lib.optional (key != null) "${key}.socket";
         After = lib.optional (key != null) "${key}.socket";
       };
-      service = {
+      service = held // {
         ExecStart = lib.escapeShellArgs words;
         Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
       };
       # What the node runs as, and what it serves, which each start writes
       # down and the follower compares with what the switch installed. It
-      # reads the unit as every module left it, such as the memory floor
-      # home.nix gives it, all but the line writing it down.
-      installed = config.systemd.user.services.${name};
-      runsAs = builtins.hashString "sha256" (
-        builtins.toJSON {
-          inherit (installed) Unit;
-          Service = removeAttrs installed.Service [ "ExecStartPre" ];
-        }
-      );
+      # is read from these words rather than the unit as the modules left
+      # it, which would be read through the line writing it down; what
+      # follows below changes only with this file.
+      runsAs = builtins.hashString "sha256" (builtins.toJSON { inherit unit service; });
       startedAs = "${serves}-${runsAs}";
       said = "\${XDG_RUNTIME_DIR}/${name}.started-as";
       writesDown = pkgs.writeShellScript "${name}-writes-how-it-starts" ''

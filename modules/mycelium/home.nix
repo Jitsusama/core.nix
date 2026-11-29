@@ -730,18 +730,16 @@ in
       # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
       # giving way 696 times while the hard one held. A further realm's
       # node keeps none, since that day's held 6 MB.
-      // lib.recursiveUpdate (linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith cfg.realm) {
-        mycelium.Service = {
-          MemoryMin = "2560M";
-          MemoryLow = "3G";
-        };
+      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith cfg.realm {
+        MemoryMin = "2560M";
+        MemoryLow = "3G";
       }
       // lib.concatMapAttrs (
         realm: words:
         let
           inherit (cfg.alsoJoins.${realm}) signsInWith;
         in
-        linuxNode "mycelium-${realm}" (describe realm) words signsInWith realm
+        linuxNode "mycelium-${realm}" (describe realm) words signsInWith realm { }
       ) furtherNodes;
     })
     (lib.mkIf (isDarwin && serving) {

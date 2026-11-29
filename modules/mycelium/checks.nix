@@ -2333,11 +2333,19 @@ in
               stop = stopsIn node;
             in
             drain != null && stop != null && stop >= drain + 60;
-          # The locked mycelium reads --lends-drain-within as seconds.
-          inSeconds = lib.hasInfix ''
-            #[arg(long, value_name = "SECS", default_value_t = LENDS_DRAIN_WITHIN.as_secs())]
-                lends_drain_within: u64,
-          '' (builtins.readFile "${self.inputs.mycelium}/src/main.rs");
+          # The locked mycelium reads --lends-drain-within as seconds, read
+          # line by line, since a match over the whole file overflows the
+          # evaluator's stack.
+          inSeconds =
+            let
+              main = builtins.readFile "${self.inputs.mycelium}/src/main.rs";
+              mainLines = lib.splitString "\n" main;
+              taken = line: lib.trim line == "lends_drain_within: u64,";
+              at = lib.lists.findFirstIndex taken null mainLines;
+              secs = "LENDS_DRAIN_WITHIN.as_secs()";
+              said = "#[arg(long, value_name = \"SECS\", default_value_t = ${secs})]";
+            in
+            at != null && at > 0 && lib.trim (builtins.elemAt mainLines (at - 1)) == said;
           # Each Linux node is kept by a switch, which restarts its follower
           # instead, and the follower names the node.
           followed =
@@ -2345,8 +2353,9 @@ in
             services.${name}.Unit.X-SwitchMethod or null == "keep-old"
             && services.${name}.Unit.X-Restart-Triggers or [ ] == [ ]
             && services."${name}-follows".Unit.X-Restart-Triggers or [ ] != [ ]
+            # Read from the script's own text, which needs no build.
             && lib.hasInfix "try-restart ${name}.service" (
-              builtins.readFile services."${name}-follows".Service.ExecStart
+              (lib.head (lib.toList services."${name}-follows".Service.ExecStart)).text or ""
             );
           # The store file, built as the machine's own: the budget with no
           # key is written with none.
