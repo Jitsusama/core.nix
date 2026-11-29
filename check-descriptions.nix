@@ -5064,7 +5064,8 @@
   '';
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
-    colours and copies them, says once and quietly what needs a network couldn't, holds an
+    colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
+    and quietly what needs a network couldn't, holds an
     answer's row from the keystroke, finds the power acts by their names and the names they had
     and asks before they act, draws nothing closed as a minute turns though it says the new time
     as it opens, draws nothing left open and still, its caret steady, makes no window's rows
@@ -6837,8 +6838,8 @@
   vm-desktop-launcher-finds-by-name = ''
     the launcher lists each thing once for everything Joel types, finds a thing by every name it
     had, a collection by its name and emoji in their own place, steps in by a category's word and
-    a row's hidden words, a command finishes by Tab, Ctrl+Y puts a sum's answer in its place as
-    it copies, and its field's keys take what's typed away and put it back
+    a row's hidden words, a command finishes by Tab, and its field's keys take what's typed away
+    and put it back
   '';
   vm-desktop-launcher-draws-still = ''
     the launcher draws only what changes: a list scrolled by hand stays put as it refreshes, a
