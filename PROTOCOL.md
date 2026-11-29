@@ -261,8 +261,9 @@ same code, each line a JSON value:
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
    a far `at` lags by about a minute at most. A change held back goes
-   as its body then reads, once its time comes. An older end sent a
-   presence again whenever any of it changed. `held` is the id a
+   as its body then reads, once its time comes, and before the session
+   is said to have ended. An older end sent a presence again whenever
+   any of it changed. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts says asked for that hold, which the other end writes

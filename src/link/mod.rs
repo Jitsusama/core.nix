@@ -3157,6 +3157,9 @@ impl<S: Store> End<S> {
             .filter(|session| !living.contains_key(*session))
             .cloned()
             .collect();
+        if !ended.is_empty() {
+            self.send_last_held(&ended, writing).await?;
+        }
         for session in ended {
             self.sent.remove(&session);
             self.pacing.ended(&session);
@@ -3195,19 +3198,11 @@ impl<S: Store> End<S> {
                 going if !self.pacing.allows(&session, now, going.after()) => continue,
                 _ => {}
             }
-            // What a session says of itself under the link's fields
-            // never goes, so no hearer, however old, keeps it as the
-            // link's word.
-            let mut body = (*said.body).clone();
-            if let Some(fields) = body.as_object_mut() {
-                fields.remove(mesh::HELD_AS);
-                fields.remove(mesh::STARTED_BY_AS);
-            }
             send(
                 writing,
                 &Frame::Presence {
                     session: session.clone(),
-                    body,
+                    body: unclaimed(&said.body),
                     leases: Some(said.leases.clone()),
                     held: said.held.clone(),
                     started_by: said.started_by.clone(),
@@ -3216,6 +3211,36 @@ impl<S: Store> End<S> {
             .await?;
             self.pacing.sent(&session, now);
             self.sent.insert(session, said);
+        }
+        Ok(())
+    }
+
+    /// Sends, of the sessions `ended` here, each last body the pace still
+    /// held back, so the far end keeps the gone record as the session
+    /// last read rather than as it was last sent.
+    async fn send_last_held(
+        &mut self,
+        ended: &[String],
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        for presence in self.store.presences() {
+            let Some(said) = self.sent.get(&presence.session) else {
+                continue;
+            };
+            if presence.elsewhere.is_some()
+                || !ended.contains(&presence.session)
+                || *said.body == *presence.body
+            {
+                continue;
+            }
+            let last = Frame::Presence {
+                session: presence.session,
+                body: unclaimed(&presence.body),
+                leases: Some(said.leases.clone()),
+                held: said.held.clone(),
+                started_by: said.started_by.clone(),
+            };
+            send(writing, &last).await?;
         }
         Ok(())
     }
@@ -3283,6 +3308,18 @@ impl<S: Store> End<S> {
 /// boot, here or, as its machine says, on another.
 fn stands(presence: &store::Presence) -> bool {
     presence.lives || parked_in(&presence.body, store::folders::boot_id().as_deref())
+}
+
+/// A session's presence `body` as it goes over a link: what it says of
+/// itself under the link's own fields never goes, so no hearer, however
+/// old, keeps it as the link's word.
+fn unclaimed(body: &Value) -> Value {
+    let mut body = body.clone();
+    if let Some(fields) = body.as_object_mut() {
+        fields.remove(mesh::HELD_AS);
+        fields.remove(mesh::STARTED_BY_AS);
+    }
+    body
 }
 
 /// Whether a presence saying `body` was parked in this machine's `boot`,
@@ -4652,6 +4689,32 @@ mod tests {
         assert!(
             tokio::time::Instant::now() < sent_at + paced::PACE,
             "a new session or an end waited on the pace"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_end_sends_first_the_body_the_pace_held() {
+        // Proves a session that ends while the pace holds its last change
+        // sends that body before its end, so the far end's gone record
+        // keeps the step it last read rather than the one before.
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4", "step": "a"}), true);
+        let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        skiff.start_here("16V6F4", json!({"session": "16V6F4", "step": "b"}), true);
+        skiff.start_here("16V6F4", json!({"session": "16V6F4", "step": "b"}), false);
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "16V6F4"),
+        )
+        .await;
+
+        assert!(
+            matches!(
+                heard.iter().rev().nth(1),
+                Some(Frame::Presence { session, body, .. })
+                    if session == "16V6F4" && body["step"] == "b"
+            ),
+            "the held body didn't go before the end: {heard:?}"
         );
     }
 
