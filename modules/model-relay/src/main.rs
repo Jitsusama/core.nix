@@ -439,9 +439,12 @@ fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
         ask.push(0);
         ask.extend_from_slice(arg.as_bytes());
     }
+    // Nothing answers where the control socket isn't listened on yet, as on
+    // the first switch to a build that hands over, while the relay may well
+    // be running, so a restart, not a start, brings this build in.
     let stream = std::os::unix::net::UnixStream::connect(control).map_err(|why| {
         refused(format!("nothing answers {control}: {why}")).try_this(
-            "start the relay, which then runs this build: systemctl --user start \
+            "restart the relay, which then runs this build: systemctl --user restart \
                        model-relay-agents",
         )
     })?;

@@ -1614,6 +1614,12 @@ fn a_hand_over_with_no_relay_to_ask_fails_saying_so() {
         !ran.status.success() && said.contains("nothing answers"),
         "a hand-over with nobody to ask didn't fail saying so: {said}"
     );
+    // The relay may be running all the same, as on the first switch before
+    // the control socket is listened on, where a start would do nothing.
+    assert!(
+        said.contains("systemctl --user restart model-relay-agents"),
+        "a hand-over with nobody to ask didn't say to restart the relay: {said}"
+    );
 }
 
 /// A relay started before it could hand over, beside a control socket
