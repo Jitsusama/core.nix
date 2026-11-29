@@ -166,12 +166,12 @@ let
     )}"
     # A stop waits this long for the calls in flight, and ends sooner once
     # none is. The default minute cut 174 of 201 at a restart on
-    # 2026-11-29, each charged and asked again; the calls it cut had run
-    # 70 to 151 s. It is no longer, since a switch's activation waits for
-    # the stop within its own five minutes; units.nix sizes the stop
-    # timeout past this.
+    # 2026-11-29, each charged and asked again, since an opus call runs
+    # past 150 s. No switch waits on the stop, since a switch keeps a
+    # lending node running (units.nix), which sizes the stop timeout past
+    # this.
     "--lends-drain-within"
-    "150"
+    "240"
   ];
   # The person's table of which receptors' climbs the node says, from the
   # store as the declaration is: the node refuses one any other account
@@ -705,12 +705,15 @@ in
         # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
         # giving way 696 times while the hard one held. A further realm's
         # node keeps none, since that day's held 6 MB.
-        mycelium = lib.recursiveUpdate (linuxNode (describe cfg.realm) node cfg.signsInWith cfg.realm) {
-          Service = {
-            MemoryMin = "2560M";
-            MemoryLow = "3G";
-          };
-        };
+        mycelium =
+          lib.recursiveUpdate
+            (linuxNode (describe cfg.realm) node cfg.signsInWith cfg.realm (lendArgs != [ ]))
+            {
+              Service = {
+                MemoryMin = "2560M";
+                MemoryLow = "3G";
+              };
+            };
         mycelium-balance = {
           Unit = {
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
@@ -731,7 +734,7 @@ in
       // lib.mapAttrs' (
         realm: words:
         lib.nameValuePair "mycelium-${realm}" (
-          linuxNode (describe realm) words cfg.alsoJoins.${realm}.signsInWith realm
+          linuxNode (describe realm) words cfg.alsoJoins.${realm}.signsInWith realm false
         )
       ) furtherNodes;
     })

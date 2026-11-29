@@ -1303,7 +1303,7 @@ in
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node, on Linux or a Mac, doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node lending nothing on Linux, or one on a Mac, doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -2280,7 +2280,7 @@ in
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch restarts a lending node or keeps one lending nothing, a lending node's stop timeout isn't a minute past its drain, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -2305,6 +2305,18 @@ in
             in
             if at == null then null else builtins.elemAt words (at + 1);
           given = node: after (lib.splitString " " (toString node.Service.ExecStart));
+          lendingNode = home.systemd.user.services.mycelium;
+          # How long the node waits for calls in flight, and how long
+          # systemd waits for its stop, each in seconds.
+          drainOf =
+            node:
+            let
+              words = lib.splitString " " (toString node.Service.ExecStart);
+              at = lib.lists.findFirstIndex (word: word == "--lends-drain-within") null words;
+              word = builtins.elemAt words (at + 1);
+            in
+            lib.toInt (lib.removeSuffix "'" (lib.removePrefix "'" word));
+          stopsIn = node: lib.toInt (lib.removeSuffix "s" node.Service.TimeoutStopSec);
           # The store file, built as the machine's own: the budget with no
           # key is written with none.
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
@@ -2929,6 +2941,15 @@ in
         && given home.systemd.user.services.mycelium == holding
         && given home.systemd.user.services.mycelium-other == null
         && given bothLinux.mycelium == null
+        # A switch keeps a lending node running, since sd-switch waits 120 s
+        # on each job and the drain is longer, and its stop outlasts the
+        # drain by a minute for the links' ends; a node lending nothing
+        # still restarts when what it serves changes.
+        && lendingNode.Unit.X-SwitchMethod or null == "keep-old"
+        && !(lendingNode.Unit ? X-Restart-Triggers)
+        && stopsIn lendingNode >= drainOf lendingNode + 60
+        && !(home.systemd.user.services.mycelium-other.Unit ? X-SwitchMethod)
+        && !(bothLinux.mycelium.Unit ? X-SwitchMethod)
         && lib.any refusesOnMac onMac.assertions
         && after onMac.launchd.agents.mycelium.config.ProgramArguments == null
         && joins

@@ -8,57 +8,79 @@
   servesIn,
 }:
 {
-  linuxNode = description: words: key: realm: {
-    Unit = {
-      Description = description;
-      Wants = lib.optional (key != null) "${key}.socket";
-      After = lib.optional (key != null) "${key}.socket";
-      # The node reads what it serves only as it starts, so a switch that
-      # changes it restarts the node, which the sessions outlive: on
-      # 2026-11-06 a switch added the runs and the node served none.
-      X-Restart-Triggers = [ (builtins.hashString "sha256" (builtins.toJSON (servesIn realm))) ];
+  # LENDS says whether the node lends model calls, which only the home
+  # realm's may.
+  linuxNode =
+    description: words: key: realm: lends:
+    let
+      serves = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
+    in
+    {
+      Unit = {
+        Description = description;
+        Wants = lib.optional (key != null) "${key}.socket";
+        After = lib.optional (key != null) "${key}.socket";
+      }
+      // (
+        if lends then
+          {
+            # A switch leaves a lending node be, and its new words take hold
+            # at the next restart, chosen when few calls are in flight. A
+            # switch that restarted it waited on the stop, and sd-switch gives
+            # each job 120 s, shorter than a drain that lets a model call
+            # end: the switch at 05:53 on 2026-11-29 restarted it with 134
+            # lends in flight. What it serves is read only as it starts too,
+            # so a change to it waits for that restart as well.
+            X-SwitchMethod = "keep-old";
+          }
+        else
+          {
+            # The node reads what it serves only as it starts, so a switch
+            # that changes it restarts the node, which the sessions outlive:
+            # on 2026-11-06 a switch added the runs and the node served none.
+            # Lending nothing, it has no call to wait on as it stops.
+            X-Restart-Triggers = [ serves ];
+          }
+      );
+      Service = {
+        ExecStart = lib.escapeShellArgs words;
+        Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
+        # The node lets go of the sessions it carried when told to stop,
+        # and redials a dropped link itself. It is started again however it
+        # ends, unless systemd stopped it: a terminate signal from anything
+        # else ends it cleanly too, and on 2026-11-14 one left the work
+        # realm's node down for seven minutes.
+        Restart = "always";
+        RestartSec = "5s";
+        # A stop lets the model calls it lends end first, for at most the
+        # 240 s home.nix gives --lends-drain-within, while its links carry
+        # the answers back. systemd's own control-group kill would end each
+        # link's ssh at the same moment, cutting every call it lends and
+        # charging the rooms for each retry, so the terminate goes to the
+        # node alone, which ends its links itself once the calls are in;
+        # whatever it leaves running when it exits, or at the timeout, is
+        # killed outright. The stop timeout is said here because the drain
+        # is sized within it, with a minute past it for the links' ends and
+        # the store's sweep; no switch waits on it, since a switch keeps a
+        # lending node running, and checks.nix holds the two clocks
+        # together. A logout or reboot stops the user manager on its own,
+        # shorter clock, which bounds the drain there.
+        KillMode = "mixed";
+        TimeoutStopSec = "300s";
+        # Each client, link and session it holds is a file, and at systemd's
+        # 1024 a failed accept once ended the node (mycelium #372). A bare
+        # number would set the hard limit too, so the hard limit is named
+        # as systemd's own default, 524288, rather than lowered.
+        LimitNOFILE = "65536:524288";
+        # It wakes with every session it carries, so it runs among them, not
+        # among Joel's programs, whose tasks each wakeup would preempt. What it
+        # swaps out stays compressed in memory (checks.nix has the numbers):
+        # waking to read it back from the disk held its calls up to 44 s.
+        Slice = "agents.slice";
+        MemoryZSwapWriteback = false;
+      };
+      Install.WantedBy = [ "default.target" ];
     };
-    Service = {
-      ExecStart = lib.escapeShellArgs words;
-      Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
-      # The node lets go of the sessions it carried when told to stop,
-      # and redials a dropped link itself. It is started again however it
-      # ends, unless systemd stopped it: a terminate signal from anything
-      # else ends it cleanly too, and on 2026-11-14 one left the work
-      # realm's node down for seven minutes.
-      Restart = "always";
-      RestartSec = "5s";
-      # A stop lets the model calls it lends end first, for at most the
-      # 150 s home.nix gives --lends-drain-within, while its links carry
-      # the answers back. systemd's own
-      # control-group kill would end each link's ssh at the same moment,
-      # cutting every call it lends and charging the rooms for each retry,
-      # so the terminate goes to the node alone, which ends its links
-      # itself once the calls are in; whatever it leaves running when it
-      # exits, or at the timeout, is killed outright. The stop timeout is
-      # said here because the drain is sized within it, with a minute past
-      # it for the links' ends and the store's sweep. It stays well inside
-      # the five minutes NixOS gives home-manager's whole activation, which
-      # restarts the node and waits for its stop: a stop that took them
-      # all would fail the switch. A logout or reboot
-      # stops the user manager on its own, shorter clock, which bounds the
-      # drain there.
-      KillMode = "mixed";
-      TimeoutStopSec = "210s";
-      # Each client, link and session it holds is a file, and at systemd's
-      # 1024 a failed accept once ended the node (mycelium #372). A bare
-      # number would set the hard limit too, so the hard limit is named
-      # as systemd's own default, 524288, rather than lowered.
-      LimitNOFILE = "65536:524288";
-      # It wakes with every session it carries, so it runs among them, not
-      # among Joel's programs, whose tasks each wakeup would preempt. What it
-      # swaps out stays compressed in memory (checks.nix has the numbers):
-      # waking to read it back from the disk held its calls up to 44 s.
-      Slice = "agents.slice";
-      MemoryZSwapWriteback = false;
-    };
-    Install.WantedBy = [ "default.target" ];
-  };
   macNode = words: log: realm: {
     enable = true;
     config = {
@@ -75,7 +97,8 @@
         SIGN_AS = "agent";
         # The node reads what it serves only as it starts, and launchd
         # reloads an agent only when its own file changes, so what it
-        # serves is written into it, as X-Restart-Triggers is on Linux.
+        # serves is written into it, as X-Restart-Triggers is on a Linux
+        # node lending nothing.
         MYCELIUM_SERVES = builtins.hashString "sha256" (builtins.toJSON (servesIn realm));
       };
       RunAtLoad = true;

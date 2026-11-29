@@ -2768,8 +2768,9 @@
     from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and
     queue, the queue's jobs and the queue whole from the login's runtime folder, the void's
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
-    the launcher reads it, a wait with no id by its title; and each node, on Linux or a Mac,
-    restarts when what it serves changes, since it reads that only as it starts
+    the launcher reads it, a wait with no id by its title; and each node lending nothing on Linux,
+    and each on a Mac, restarts when what it serves changes, since it reads that only as it
+    starts
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2829,10 +2830,12 @@
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
     the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder, its fields exactly those the locked mycelium's lender parses the file into, by
-    name and type, from structs that derive Deserialize with only deny_unknown_fields over them
-    and no field attribute but default, which a scan shown to refuse eleven other layouts reads,
-    and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend
+    config folder, is kept running by a switch, which would otherwise wait on a drain past
+    sd-switch's 120 s, while a node lending nothing isn't, and is given a stop timeout at least a
+    minute past its drain, its fields exactly those the locked mycelium's lender parses the file
+    into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
+    them and no field attribute but default, which a scan shown to refuse eleven other layouts
+    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend
     takes, and the one it writes where none is said, are the lowercased variants of the lender's
     Kind and the one marked default, read from an enum that derives Deserialize with one lowercase
     rename over it and plain variants, by a scan shown to refuse ten other layouts; a lend
