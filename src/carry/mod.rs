@@ -3354,10 +3354,15 @@ mod tests {
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "a park under an earlier hold is no pi this start took up: {lines:?}"
+        );
         let said = last_said(&lines);
         assert!(
-            done.is_err() && said.contains("NAPS02") && !said.contains("BUSY01"),
-            "a park under an earlier hold is no pi this start took up: {lines:?}"
+            said.contains("NAPS02") && !said.contains("BUSY01"),
+            "naming the one parked from before, not one running there: {said}"
         );
     }
 
