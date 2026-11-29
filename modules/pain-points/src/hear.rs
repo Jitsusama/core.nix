@@ -494,7 +494,7 @@ pub fn hear_putting(
     let heard_at = ears.state.join("heard.jsonl");
     let mut kept = still_kept(&heard_at, ears, &routes);
     let cells = route::cells(cells_printed);
-    mark_apart(&mut kept, &cells, &routes, ears.at);
+    let let_out = mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
     let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
     let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
@@ -511,11 +511,7 @@ pub fn hear_putting(
     // What it heard is kept before anything is sent, and again after each
     // send, so a run stopped partway sends nothing twice but the one it
     // was sending.
-    keep(&heard_at, &kept)?;
-    crate::write_whole(
-        &following_at,
-        &serde_json::to_string(&following).map_err(|e| e.to_string())?,
-    )?;
+    keep_following(&heard_at, &kept, &following_at, &following)?;
     // Nothing reaches a cell the routes say never to, whichever way it
     // was found: it waits, its tries kept, as the hour's troubles say of a
     // fallback or keeper that is one. Each send that failed, or waits as
@@ -587,8 +583,12 @@ pub fn hear_putting(
         .flatten();
     hour.troubles
         .extend(hour.hubless.as_ref().map(Hubless::trouble));
-    hour.troubles
-        .extend(unnamed(ears, &routes).into_iter().chain(ledgered));
+    hour.troubles.extend(
+        unnamed(ears, &routes)
+            .into_iter()
+            .chain(ledgered)
+            .chain(let_out),
+    );
     hour.unkept = troubles::unkept(&ears.state, ears.at, unkept);
     hour.troubles
         .extend(hour.unkept.as_ref().map(Unkept::trouble));
@@ -597,6 +597,21 @@ pub fn hear_putting(
         &serde_json::to_string(&hour).map_err(|e| e.to_string())?,
     )?;
     Ok(hour)
+}
+
+/// Keeps `kept` at `heard_at`, and how far each log was read, `following`,
+/// at `following_at`.
+fn keep_following(
+    heard_at: &Path,
+    kept: &[Heard],
+    following_at: &Path,
+    following: &BTreeMap<String, Following>,
+) -> Result<(), String> {
+    keep(heard_at, kept)?;
+    crate::write_whole(
+        following_at,
+        &serde_json::to_string(following).map_err(|e| e.to_string())?,
+    )
 }
 
 /// Since when the node has named no cells while pains waited, as
@@ -662,15 +677,21 @@ fn still_kept(heard_at: &Path, ears: &Ears, routes: &Routes) -> Vec<Heard> {
 /// that can't be read, or aren't there, stop the run's sends and take no
 /// mark away, as one carried on into another cell couldn't be marked
 /// again (F130, F135, F139).
-fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
+fn mark_apart(
+    kept: &mut [Heard],
+    cells: &BTreeMap<String, Cell>,
+    routes: &Routes,
+    at: i64,
+) -> Option<String> {
+    // Each cell's pains let out this run, said once as a trouble, since
+    // what's ledgered of them then can't be taken back (F155).
+    let mut let_out: BTreeMap<String, usize> = BTreeMap::new();
     for h in kept {
         if routes.sends()
-            && h.apart_in
-                .as_deref()
-                .is_some_and(|cell| !routes.keeps_apart(cell))
+            && let Some(cell) = h.apart_in.take_if(|cell| !routes.keeps_apart(cell))
         {
             h.apart_at = None;
-            h.apart_in = None;
+            *let_out.entry(cell).or_default() += 1;
         }
         // Marked by its session's cell, else by the cell it was sent to,
         // so one sent before that cell was kept apart, its session since
@@ -686,6 +707,17 @@ fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Route
             h.carried = false;
         }
     }
+    (!let_out.is_empty()).then(|| {
+        let each: Vec<String> = let_out
+            .iter()
+            .map(|(cell, n)| format!("{n} pains of {cell}"))
+            .collect();
+        format!(
+            "{} are kept apart no more, as the routes no longer name their cell, so the keeper \
+             and the misses ledger hear of them from now",
+            each.join(", ")
+        )
+    })
 }
 
 /// Whether `pain` is kept apart from the keeper: marked so by an earlier

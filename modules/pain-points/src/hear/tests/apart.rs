@@ -296,7 +296,24 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
             "the pain wasn't marked kept apart, so this case proves nothing"
         );
         routed(&place, now);
-        run(&place, CELLS, true);
+        let (hour, _) = run(&place, CELLS, true);
+        // The run that lets them out says so, as what it ledgers can't be
+        // taken back (#6842's round, F155).
+        assert!(
+            hour.troubles
+                .iter()
+                .any(|t| t.contains("1 pains of ABC123 are kept apart no more")),
+            "the run that let a cell's pains out of apart didn't say so, once the routes {why}: \
+             {hour:?}"
+        );
+        let (hour, _) = run(&place, CELLS, true);
+        assert!(
+            !hour
+                .troubles
+                .iter()
+                .any(|t| t.contains("kept apart no more")),
+            "a run after said again what the one before let out: {hour:?}"
+        );
         assert!(
             fs::read_to_string(place.root.join("misses.jsonl"))
                 .unwrap_or_default()
