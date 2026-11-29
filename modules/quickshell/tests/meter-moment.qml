@@ -24,17 +24,17 @@ Item {
     readonly property int late: 70
     // A busy builder holds this thread for as long as it likes, as one
     // fired the first case's spending 68 ms late (2026-11-27). Held where a
-    // case's time is made, it fires the spending late, or runs a step after
-    // the spending it was meant to come before, so what the case would
-    // judge is the builder, not the meter. A late step alone moves
-    // nothing: the meter is told each step as it's timed, and a spending is
-    // judged from when its step really ran. So a case is tried again rather
-    // than judged only when a step meant to come before the spending ran
-    // more than `stepLate` late (past a driver's tick and the cases' own
-    // 5 ms tick) and after it, when its time fell past the case's span, or
-    // when the cases' tick saw the thread held more than `held` within its
-    // spending's bounds. A case fails so only when its time was moved on
-    // every try.
+    // case's time is made, it fires the spending late, runs a step after
+    // the spending it was meant to come before, or, held just before a
+    // step, has the meter's Timer count from the driver's tick before the
+    // hold and so spend early. Then what the case judges is the builder, not
+    // the meter. A spending in its bounds was moved by nothing that matters,
+    // so a case is judged first. Only one judged wrong is asked what moved
+    // it: a step that ran more than `stepLate` late (past a driver's tick
+    // and the cases' own 5 ms tick), a time past the case's span, or the
+    // thread held more than `held` before the spending. Then it's tried
+    // again, and fails, naming both, only when that was so on every try. A
+    // try where nothing moved it fails at once.
     readonly property int held: 40
     readonly property int stepLate: 25
     readonly property int tries: 5
@@ -118,42 +118,40 @@ Item {
 
     // What moved the case's time, or "" when nothing did.
     function moved(one) {
-        if (heard !== null) {
-            for (let step = 0; step < one.does.length; step++) {
-                const meant = one.does[step][0];
-                const behind = did[step] - meant;
-                if (meant < heard.after && did[step] >= heard.after && behind > stepLate)
-                    return `its step ${step} ran ${behind} ms late, after the spending`;
-            }
+        for (let step = 0; step < did.length; step++) {
+            const behind = did[step] - one.does[step][0];
+            if (behind > stepLate)
+                return `its step ${step} ran ${behind} ms late`;
         }
-        if (one.after === null)
-            return "";
-        const due = (one.from < 0 ? 0 : did[one.from]) + one.after;
-        if (due + late > one.span)
-            return `its time of ${due} ms fell past its span of ${one.span} ms`;
-        const hold = holds.find(([from, to]) => from < due + late && to > due - early);
+        if (one.after !== null) {
+            const due = (one.from < 0 ? 0 : did[one.from]) + one.after;
+            if (due + late > one.span)
+                return `its time of ${due} ms fell past its span of ${one.span} ms`;
+        }
+        const until = heard === null ? one.span : heard.after;
+        const hold = holds.find(([from]) => from < until);
         return hold === undefined ? ""
-            : `the thread was held ${hold[1] - hold[0]} ms at its time of ${due} ms`;
+            : `the thread was held ${hold[1] - hold[0]} ms from ${hold[0]} ms`;
     }
 
     function judge() {
         const one = cases[at];
-        const why = moved(one);
-        if (why !== "") {
-            tried += 1;
-            if (tried < tries) {
-                console.log(`${one.name}: ${why}, so it's tried again`);
-                begin();
-                return;
-            }
-            fail(`${one.name}: its time was moved on each of ${tries} tries, `
-                + `on the last as ${why}, so nothing was judged`);
-            return;
-        }
         try {
             judged(one);
         } catch (error) {
-            fail(error.message);
+            const why = moved(one);
+            if (why === "") {
+                fail(error.message);
+                return;
+            }
+            tried += 1;
+            if (tried < tries) {
+                console.log(`${one.name}: judged wrong as ${why}, so it's tried again`);
+                begin();
+                return;
+            }
+            fail(`${error.message}, and on each of ${tries} tries its time was moved, `
+                + `on the last as ${why}`);
             return;
         }
         at += 1;
