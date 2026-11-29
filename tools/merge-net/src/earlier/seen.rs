@@ -10,8 +10,9 @@
 //! that commit (no `unpinned`), it was collected (neither `open` nor
 //! `closed`), and one of them answered. The harness's own merge reads its
 //! records the same way (`readSomething` in its review store). A round
-//! over a range of commits counts only where its base is on main: the
-//! commit it records as `from`. A recorded `from` that's no full commit
+//! over a range of commits counts only where its base is on main, or
+//! where its diff from that base is the head's whole change against main:
+//! the base is the commit it records as `from`. A recorded `from` that's no full commit
 //! id is no base, so the round counts for no head; only a round that
 //! records none, from before rounds did, falls back to the base the
 //! range is named by, and a mirrored one does so only when that name is
@@ -369,17 +370,18 @@ pub fn base_named(base: &str) -> String {
 }
 
 /// Why `commit`, which only rounds over a range of commits read, may not
-/// merge: each read from a base that's on no main, or that it recorded as
-/// no commit (`read_in` above), so none stands for the commits under it.
+/// merge: each read from a base that's on no main and whose diff to it is
+/// less than its whole change, or that it recorded as no commit (`read_in`
+/// above), so none stands for the commits under it.
 /// The bases are `named`, each as `base_named` gives it, since git failing
 /// to check one (a repo it can't read, a spawn that failed) reads the same
 /// as a base off main, and the name is how a reader checks which.
 pub fn read_from_no_base(short: &str, named: &str) -> String {
     format!(
         "a review round read {short} only over a range from a base that isn't a commit on \
-         main, or that git couldn't check (read from: {named}), so it doesn't stand for the \
-         commits under it: ask a council (review_ask) on the change, or on a range from \
-         main, and ask ready again once it's collected"
+         main and doesn't show its whole change, or that git couldn't check (read from: \
+         {named}), so it doesn't stand for the commits under it: ask a council (review_ask) \
+         on the change, or on a range from main, and ask ready again once it's collected"
     )
 }
 

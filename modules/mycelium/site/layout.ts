@@ -63,8 +63,8 @@ export interface Hub {
   readonly within?: string | null;
   /** The receptors', standing at the edge. */
   readonly edge?: boolean;
-  /** Cells working alone, which stand after the networks. */
-  readonly alone?: boolean;
+  /** A group of cells in no network, which stands after the networks. */
+  readonly gathered?: boolean;
   readonly children: readonly Hub[];
   readonly cells: readonly Seeded[];
 }
@@ -208,7 +208,7 @@ const placerOf = (disc: ReadonlyMap<string, number>, placing: Placing) => {
   return place;
 };
 
-/** The networks on the ring, in turn: the top machine's first, those working alone last. */
+/** The networks on the ring, in turn: the top machine's first, groups of cells in no network last. */
 const topsOf = (realm: Realm): Hub[] => {
   const machineAt = new Map(realm.machines.map((x, i) => [x.name, i]));
   const arc = (h: Hub): number => machineAt.get(h.machine ?? "") ?? realm.machines.length;
@@ -216,7 +216,7 @@ const topsOf = (realm: Realm): Hub[] => {
     .filter((h) => !(h.within || h.edge))
     .sort(
       (a, b) =>
-        Number(Boolean(a.alone)) - Number(Boolean(b.alone)) ||
+        Number(Boolean(a.gathered)) - Number(Boolean(b.gathered)) ||
         arc(a) - arc(b) ||
         collate(a.name, b.name),
     );

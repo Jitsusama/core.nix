@@ -30,16 +30,12 @@ MIB = 2**20
 APPS_SHARE = 0.13
 APPS_SOFT_SHARE = 0.20
 AGENTS_SHARE = 0.10
+ABOVE_SHARE = 0.24
 ABOVE_SOFT_SHARE = 0.38
 SESSION_FLOOR = 4608 * MIB
-# The one hard part of agents.slice's floor: jobs-sorter's hard floors on at most three windows'
-# pi or conversation, beside the floors of the account's own units in it, of which this
-# machine's account has none, having no home-manager user.
-AGENTS_FLOOR = 1536 * MIB
-# The account's hard floor, and every slice's above it: app.slice's 13%, session.slice's and
-# agents.slice's sizes, as a share of the 62 GiB machine the module measured them on, rounded
-# up, which comes to 23% here.
-ABOVE_SHARE = 0.23
+# The one hard part of agents.slice's floor: what the sessions' kitty keeps for itself, and
+# what jobs-sorter's hard floors on at most three windows' pi or conversation claim.
+AGENTS_FLOOR = 2048 * MIB
 # The journal's soft floor, which every machine's system.slice claims.
 JOURNAL_FLOOR = 64 * MIB
 # The share of memory past which work in jobs is slowed.
@@ -242,8 +238,8 @@ def test_apps_keep_a_hard_share_of_memory(account: Account) -> None:
 
     Apps and the desktop keep what they swap out compressed in memory, never on the disk.
 
-    Agents' sessions keep a hard floor as large as the account's own units' in agents.slice and
-    jobs-sorter's three 512M hard floors on the windows Joel is at.
+    Agents' sessions keep a hard floor as large as the sessions' kitty's own and jobs-sorter's
+    three 512M hard floors on the windows Joel is at.
     Every slice above both claims them too. system.slice claims what its
     services' floors add up to, at least those running now, so theirs hold.
     The remount that turns favordynmods on keeps memory_recursiveprot, without

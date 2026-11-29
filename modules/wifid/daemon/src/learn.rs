@@ -432,21 +432,17 @@ pub fn hour_here() -> u8 {
     terminal_kit::local::now().map_or(0, |here| u8::try_from(here.hour).unwrap_or(0))
 }
 
-/// The kernel's clock that counts the machine's sleep, named once so a
-/// test can pin it: nothing short of a suspend can show a clock counts
-/// sleep, and the monotonic clock in its place would pass every other case.
-const BOOT_CLOCK: libc::clockid_t = libc::CLOCK_BOOTTIME;
-
 /// How long the machine has been up, its sleep counted, by the kernel's
 /// boot clock. An `Instant` is of the monotonic clock, which stops while
 /// the machine sleeps, so a day asleep would read as no time at all
 /// (`just_left`).
 pub fn booted() -> Duration {
-    read_clock(BOOT_CLOCK)
+    read_clock(libc::CLOCK_BOOTTIME)
 }
 
-/// The time on one of the kernel's clocks.
-fn read_clock(clock: libc::clockid_t) -> Duration {
+/// The time on one of the kernel's clocks, for a case too, to tell the
+/// boot clock from the monotonic one (`boot::asleep`).
+pub(crate) fn read_clock(clock: libc::clockid_t) -> Duration {
     let mut time = libc::timespec {
         tv_sec: 0,
         tv_nsec: 0,
@@ -473,6 +469,7 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
+    use crate::boot;
 
     const DESK: &str = "02:00:00:00:a4:00";
     const HALL: &str = "02:00:00:00:a6:00";
@@ -951,10 +948,13 @@ mod tests {
     fn a_point_just_left_isn_t_read_by_this_hour_s_minutes_of_another_day() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(FILE);
-        let mut another_day = Learned::kept_in(&file);
-        on_the_desk(&mut another_day, (10, NINE), &carried(Some(300), 0.0), 3);
-        let mut learned = Learned::kept_in(&file);
         let last = NINE + Duration::from_hours(1);
+        // Another day's boot clock began afresh, so it may have read what
+        // today's does: stamped at today's `last`, those minutes read as
+        // recent unless what's read back from the disk keeps no stamp.
+        let mut another_day = Learned::kept_in(&file);
+        on_the_desk(&mut another_day, (10, last), &carried(Some(300), 0.0), 3);
+        let mut learned = Learned::kept_in(&file);
         on_the_desk(&mut learned, (9, last), &carried(Some(35), 0.0), 60);
 
         assert_eq!(
@@ -1026,23 +1026,21 @@ mod tests {
         );
     }
 
-    // That the boot clock counts sleep can't be shown without a suspend, so
-    // this pins which clock is read, and that it reads at least what the
-    // monotonic clock does, read first: a constant below the machine's
-    // uptime fails it.
+    // Run where the boot clock is a day ahead of the monotonic, as a day's
+    // sleep leaves them, so the monotonic clock read in the boot clock's
+    // place, or a constant, fails it.
     #[test]
-    fn booted_reads_the_boot_clock_and_no_less_than_the_monotonic() {
-        assert_eq!(
-            BOOT_CLOCK,
-            libc::CLOCK_BOOTTIME,
-            "booted reads a clock other than the boot clock, which may not count sleep"
-        );
+    fn booted_counts_a_day_asleep() {
+        if !boot::asleep::there() {
+            boot::asleep::after_a_day("learn::tests::booted_counts_a_day_asleep");
+            return;
+        }
         let monotonic = read_clock(libc::CLOCK_MONOTONIC);
         let booted = booted();
         assert!(
-            booted >= monotonic,
-            "the boot clock read less than the monotonic clock read before it: \
-             {booted:?} against {monotonic:?}"
+            booted >= monotonic + boot::asleep::SLEPT,
+            "a day asleep, the boot clock read {booted:?} against {monotonic:?} on the \
+             monotonic clock read before it: the day wasn't counted"
         );
     }
 

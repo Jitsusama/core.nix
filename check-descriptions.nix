@@ -667,8 +667,14 @@
   cadence-site-reads-each-order = ''
     the site's sampler times a watch live then records, or records then live, to its records;
     waits through a broken watch that comes live again; leaves records then broken, a refusal
-    and a failed connection unanswered, each saying why in the feed's or websocat's words; and
-    refuses a wss, portless, user-named or bracketed feed, writing it as a failed sample
+    and a failed connection unanswered, each saying why in the feed's or websocat's words, a
+    server refusing the hello among them; refuses a wss, portless, user-named or bracketed feed,
+    writing it as a failed sample; and refuses a feed of another scheme without writing it
+  '';
+  cadence-site-takes-only-a-feed-it-opens = ''
+    the site option takes no feed or a ws feed naming its port, and refuses at evaluation a wss,
+    portless, user-named, bracketed or http one; and the hour's unit always names CADENCE_SITE,
+    empty where no feed is sampled, so the hour tells a timed run from one by hand
   '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
@@ -2678,8 +2684,7 @@
   '';
   mycelium-runs-among-the-sessions = ''
     on Linux, every realm's node runs in the agents' slice, beside Joel's programs rather than among
-    them, and keeps what it swaps out compressed in memory, never writing it to disk; the machine's
-    own node keeps a hard memory floor, which the agents' slice's own hard floor covers
+    them, and keeps what it swaps out compressed in memory, never writing it to disk
   '';
   mycelium-site-holds = ''
     the mycelium map typechecks on the kit at its strictest and builds, its tests passing: the
@@ -3442,8 +3447,14 @@
     into the niri window it was asked for once the launcher has let go of the keys and while
     that window still has them, refusing a second while one is under way, never into one an
     agent's process is behind, above or below (pi, pi-spawner,
-    mycelium, the hosted runtime, or the agents' or jobs' slices), nor a kitty whose foreground
-    runs one or a multiplexer or that can't say, and writes one journal line for each type
+    mycelium, the hosted runtime, or the agents' or jobs' slices, kitty or not, whatever its
+    scope is named), nor one whose program is gone or can't be read,
+    nor a kitty listening where another program could answer for it, nor a kitty whose
+    abstract address another program holds or nothing listens at, nor a kitty whose
+    foreground runs one or a multiplexer or that can't say, nor a kitty window another may lie
+    over or that isn't the one the first look found, nor more than 5 s after it was asked, and
+    writes one journal line
+    for each type
     naming no secret, can't be read through /proc by the
     account's other processes nor write a core dump, says nothing of its own on the shell's pipe
     whether it ends well, fails or panics, ends once whatever ran it closes its end,
@@ -3811,9 +3822,13 @@
   '';
   pi-conversations-read-says-what-it-read = ''
     what the pi host VM test's failures read from the machine is said on one line, blank lines
-    dropped, an empty read and a failed one saying so with its exit, one cut short by its
-    timeout naming its own seconds, and every character a terminal would act on but a newline
-    written as its escape within its line, readable words kept as they are
+    dropped but a line holding only a control code kept, an empty read and a failed one saying
+    so with its exit, one cut short by its timeout naming its own seconds, one that raised
+    saying what it raised, and every character that isn't printable but a newline, invisible
+    ones such as a no-break space among them, written as its escape within its line, readable
+    words and a byte the driver replaced kept as they are; a host's backslash, pipe and backtick
+    are escaped, so a read reads back one way, and a failed wait quotes each read in backticks,
+    so its message splits back one way whatever the host wrote
   '';
   pi-conversations-set-heap-growth = ''
     a realm's conversationHeapGrowingPercent reaches each of its conversations' own processes,
@@ -4860,11 +4875,6 @@
   terminal-kit-passes-clippy = ''
     clippy finds nothing in terminal-kit, the library every command takes its shape from
   '';
-  the-account-covers-its-hard-floors = ''
-    the account's hard memory floor covers app.slice's, session.slice's and agents.slice's hard
-    floors on the 62 GiB machine they were measured on, by under a point more, so a floor added
-    inside them is kept rather than shared away
-  '';
   the-apple-silicon-stick-evaluates = ''
     the stick for an Apple silicon Mac, aarch64-linux on Asahi's kernel and booted as BOOTAA64.EFI,
     evaluates
@@ -5202,9 +5212,8 @@
   '';
   the-sessions-kitty-comes-before-its-sessions = ''
     the kitty every session's window is drawn by sits in agents.slice above its sessions' weight,
-    with a hard memory floor agents.slice keeps beside the mycelium node's and the 1.5 GiB
-    jobs-sorter holds for the windows Joel is at, so a session opening never starves the window
-    Joel types in
+    with a hard memory floor agents.slice keeps beside the 1.5 GiB jobs-sorter holds for the
+    windows Joel is at, so a session opening never starves the window Joel types in
   '';
   a-paste-lands-while-the-shell-is-busy-on-niri = ''
     on niri, Return on a copy in the launcher pastes it into the terminal under, though the
@@ -5386,6 +5395,10 @@
     so an opening right after a closing stays open as the closing's late focus arrives; held, a
     click on a window closes it, and a notice held over it leaves it open
   '';
+  the-launcher-collects-while-idle-in-an-opening-on-niri = ''
+    an open launcher whose drawers are walked collects once nobody's pressed a key for 700 ms
+    and its chunks have grown 8 MB, saying so, and the key after it gives the collector no share
+  '';
   the-launcher-holds-a-key-for-its-answers = ''
     a key whose search awaits a daemon's answer is held for it, a key typed over it drops its
     search, and Return or anything else that reads what was found searches it at once; the next
@@ -5491,7 +5504,8 @@
     and a chord into a kept place draws the rows it kept only once niri has said nothing casts
     the screen, unless its source, a mark or what it's led to lists them afresh, and a share
     begun before a kept opening is filled in, or before home is found after it, is judged to
-    do it at once
+    do it at once; and an open launcher collects only once nobody's been at it 700 ms and its
+    chunks have grown 8 MB since the room was left, saying how long after the last input
   '';
   the-launcher-places-each-row-it-is-served = ''
     the rows a daemon serves ready are kept in the order each says, each a change names placed
@@ -5774,6 +5788,11 @@
   the-launcher-says-what-counted-most = ''
     the launcher's journal names what counted most, the most first and a tie by name, no more
     than it's asked for, none that counted nothing, and nothing for none
+  '';
+  the-launcher-says-what-you-asked-for = ''
+    the launcher's Asked For reads what the cadence-spec daemon serves: still asking before it
+    answers, two asks in the order served under a warning head, the unread head with no rows when
+    cadence can't read the list, and no answer of its own once the daemon stops
   '';
   the-launcher-says-the-page-zathura-is-on = ''
     zathura's provider reads open-now's lines as each zathura's document, page and page count,
@@ -7469,7 +7488,8 @@
     program and a pi with the host's patches, holding a parked and an idle conversation, is
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
-    drawn each one's screen
+    drawn each one's screen; a wait that fails says how the unit stands and quotes its manager's
+    journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''
     every USB 2 and 1.1 root hub may wake the machine, so a cable plugged into a sleeping laptop

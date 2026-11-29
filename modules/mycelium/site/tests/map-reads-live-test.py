@@ -73,12 +73,13 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What a first visit to the map may cost, drawn from the stand-in's cells:
-# 33 files since the balance, who started each cell, the tree beside the map,
+# 34 files since the balance, who started each cell, the tree beside the map,
 # what each thing is in words, how a time is said, how each thing stands, what
 # each is doing, what each spent, what waits, how wide each line is drawn, how
 # a cell is named, how the map's motion is timed, where everything stands,
 # what the ground layer's canvas touches, a reading's shape, what new work
-# hands the Launcher and what a cell's drawer offers were read in modules of
+# hands the Launcher, what a cell's drawer offers and what each cell is called
+# and where one in no network gathers were read in modules of
 # their own; about 668 KB since the builders, the legend's moving samples and
 # new work's line, and since no comment is sent, view.js's and the styles'
 # included, a little more with the drawer's acts and its whole question, and
@@ -92,9 +93,10 @@ CELLS = 8
 # a lone blank name takes its id, a little more once the drawers say unread
 # messages as the line does, and 690.1 KB once Now says who owes an answer is
 # unknown until they're read, and 691.6 KB once the offer of new work moved
-# into sprout.ts beside these, under the 692 KB allowed; new work's line and
+# into sprout.ts beside these, and 696.6 KB once each cell is named by its
+# work and gathered with it, under the 698 KB allowed; new work's line and
 # its hidden controls draw about 20 elements of the 611.
-BUDGET = Budget(files=33, kilobytes=692, elements=620)
+BUDGET = Budget(files=34, kilobytes=698, elements=620)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -421,6 +423,54 @@ def own_titled() -> dict[str, list[dict[str, object]]]:
     return {**reading, "network": networks}
 
 
+# Sessions in no network that say nothing of themselves but one thing each,
+# as a node said them before it said titles: a plan's next step, a subject,
+# a quest, a tree in the harbour repository, who started it, and nothing
+# but its folder, with pi's own window title. Each one the map can name by
+# its one thing but gather only by its machine, the map's check names
+# ungrouped; the one it can name only by its place, unnamed; and none for
+# the one its repository gathers, nor the one its starter's network holds.
+# None has a starter, so each is said with no owner: the hour then asks its
+# own owner once for them all, rather than each cell for itself.
+STARTER = "TERN03"
+SAID: dict[str, dict[str, object]] = {
+    "PLAN01": {"plan": {"plan": "PLAN-20261116-HULL", "item": 3, "next": "Caulk the Hull"}},
+    "SUBJ01": {"subjects": ["Tide tables for the bay"]},
+    "QUES01": {"quest": "QEST-20261116-QUES01"},
+    "TREE01": {"trees": [{"key": "t", "repo": "github:shore/harbour", "branch": "jsama/tides"}]},
+    "STRT01": {"started_by": STARTER},
+    "WORLD1": {"cwd": "/home/tester/world", "window": "π - world", "machine": "osprey"},
+}
+UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
+UNSAID_FAILURES = {
+    "PLAN01": "ungrouped",
+    "SUBJ01": "ungrouped",
+    "QUES01": "ungrouped",
+    "WORLD1": "unnamed",
+}
+
+
+def unsaid() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with each of SAID a session in no network, saying only its one thing."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    session = next(cell for cell in reading["cell"] if cell["name"] == STARTER)
+    cells = [
+        {
+            **copy.deepcopy(session),
+            **UNSAID,
+            "key": f"cell:{name}",
+            "id": f"01a1a877-0000-7000-8000-1000000000{n:02d}",
+            "name": name,
+            "cwd": "/home/tester",
+            "networks": [],
+            "leads": [],
+            **said,
+        }
+        for n, (name, said) in enumerate(SAID.items())
+    ]
+    return {**reading, "cell": reading["cell"] + cells}
+
+
 def foraging() -> dict[str, list[dict[str, object]]]:
     """Node.json's realm with forages served, none of them yet, as a node serves the kind."""
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
@@ -544,6 +594,13 @@ def forage_node(tmp_path: Path) -> Iterator[StandIn]:
 @pytest.fixture
 def forage_served(tmp_path: Path, forage_node: StandIn) -> Iterator[Served]:
     yield from serve(tmp_path, forage_node)
+
+
+@pytest.fixture
+def unsaid_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "unsaid.sock", "node", unsaid()).start()
+    yield from serve(tmp_path, stand_in)
+    stand_in.leave()
 
 
 @pytest.fixture
@@ -2588,6 +2645,20 @@ def test_the_map_reaches_every_cell_of_ten_thousand(browser: Browser, twin_serve
     judged = TWIN_CELLS + TWIN_RECEPTORS
     assert said["cells"] == judged, f"the map judged {said['cells']} of {judged} cells"
     assert said["failures"] == [], f"the map misses {said['failures'][:5]} of {said['count']}"
+
+
+def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    said = reach(browser, root)
+    assert said["cells"] == CELLS + len(SAID), f"the map judged {said['cells']} cells"
+    failures = {each["cell"]: each for each in said["failures"]}
+    expected = {
+        cell: {"cell": cell, "orchestration": None, "why": why}
+        for cell, why in UNSAID_FAILURES.items()
+    }
+    assert failures == expected, f"the map misses {said['failures']}"
 
 
 # The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
