@@ -14,7 +14,7 @@ const tern = { name: "orchestration.ternss", shape: "orchestration" };
 /**
  * The map's hubs: kestrel's, led by KESTRL; osprey's, drawn by its
  * address in another case; tern's, under a parent the map doesn't draw;
- * and those working alone.
+ * and the sessions on skiff in no network.
  */
 const hubs = new Map([
   [
@@ -30,8 +30,8 @@ const hubs = new Map([
     { key: "orchestration.ternss", name: "Tern", within: "orchestration.gone", lead: null },
   ],
   [
-    "#loose.skiff",
-    { key: "#loose.skiff", name: "Working alone on skiff", within: null, alone: true },
+    "#machine.skiff",
+    { key: "#machine.skiff", name: "Sessions on skiff", within: null, gathered: true },
   ],
 ]);
 
@@ -40,7 +40,7 @@ function drew(cells: Record<string, string>): Model {
   const byAddress = new Map(
     Object.entries(cells).map(([address, key]) => {
       const hub = hubs.get(key) ?? null;
-      return [address, hub?.alone ? { address, hub: null, loose: hub } : { address, hub }];
+      return [address, hub?.gathered ? { address, hub: null, loose: hub } : { address, hub }];
     }),
   );
   return { hubs, byAddress };
@@ -55,7 +55,7 @@ it("a map that draws every cell where it belongs misses nothing", () => {
     { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
     { name: "TERN01", type: "session", networks: ["repo.skiff"] },
   ]);
-  const reach = reachOf(now, drew({ KESTRL: "orchestration.kestrl", TERN01: "#loose.skiff" }));
+  const reach = reachOf(now, drew({ KESTRL: "orchestration.kestrl", TERN01: "#machine.skiff" }));
   assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [] });
 });
 
@@ -64,7 +64,7 @@ it("a cell of an orchestration drawn alone is named, with its lead to tell", () 
     { name: "TERN02", type: "session", networks: ["orchestration.kestrl"] },
     { name: "TERN03", type: "session", networks: ["quest.kestrl.ternss"] },
   ]);
-  const reach = reachOf(now, drew({ TERN02: "#loose.skiff", TERN03: "#loose.skiff" }));
+  const reach = reachOf(now, drew({ TERN02: "#machine.skiff", TERN03: "#machine.skiff" }));
   assert.deepEqual(reach.failures, [
     { cell: "TERN02", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
     { cell: "TERN03", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
@@ -73,7 +73,7 @@ it("a cell of an orchestration drawn alone is named, with its lead to tell", () 
 
 it("a receptor drawn alone is named, since it sits at the realm's edge", () => {
   const now = reading([{ name: "mail@skiff", type: "receptor", networks: ["outside.mail"] }]);
-  assert.deepEqual(reachOf(now, drew({ "mail@skiff": "#loose.skiff" })).failures, [
+  assert.deepEqual(reachOf(now, drew({ "mail@skiff": "#machine.skiff" })).failures, [
     { cell: "mail@skiff", orchestration: null, owner: "mail@skiff", why: "alone" },
   ]);
 });
@@ -103,7 +103,7 @@ it("a cell failing is told of the network the map drew it in", () => {
 
 it("a cell two machines both list is judged once", () => {
   const twice = { name: "TERN05", type: "session", networks: ["orchestration.kestrl"] };
-  const reach = reachOf(reading([twice, twice]), drew({ TERN05: "#loose.skiff" }));
+  const reach = reachOf(reading([twice, twice]), drew({ TERN05: "#machine.skiff" }));
   assert.equal(reach.cells, 1);
   assert.equal(reach.count, 1);
 });
@@ -131,7 +131,7 @@ it("a cell two machines list is judged as the map keeps it, by either copy's net
       [moved, stale],
       [stale, moved],
     ]) {
-      const reach = reachOf(reading(told), drew({ TERN05: "#loose.skiff" }));
+      const reach = reachOf(reading(told), drew({ TERN05: "#machine.skiff" }));
       assert.deepEqual(reach.failures, [
         { cell: "TERN05", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
       ]);
@@ -146,7 +146,7 @@ it("a cell with no name, which the map can't draw, is unreachable and said as wo
     { name: 42, machine: "osprey", type: "receptor", networks: [] },
     { name: "TERN06", type: "session", networks: ["repo.skiff"] },
   ]);
-  const reach = reachOf(now, drew({ TERN06: "#loose.skiff" }));
+  const reach = reachOf(now, drew({ TERN06: "#machine.skiff" }));
   assert.equal(reach.cells, 4);
   // As the page says it, so as the map's check and the hourly measure read
   // it: every cell named as words, and no owner where nobody can be told.

@@ -219,8 +219,8 @@ const nameOf = (cell: Nameable): Name => {
   return { short: placeWords(cell), from: "place" };
 };
 
-/** The name of the page's own group of cells in no network. */
-const ALONE = "Working alone";
+/** The form a machine is drawn in, as health.ts's machineForm says it; none where unlisted. */
+type Form = "basin" | "lent" | "shut" | null | undefined;
 
 /** A group of cells in no network, as the drawing gathers them. */
 interface Gathering {
@@ -229,15 +229,60 @@ interface Gathering {
   readonly carries: string;
 }
 
-/** The group a cell in no network gathers in, by the machine it runs on. */
-const gatheringOf = (cell: { readonly machine?: string | null | undefined }): Gathering => {
+/** A cell as the drawing holds it, of what its group is read from. */
+interface Gatherable {
+  readonly repo?: unknown;
+  readonly trees?: unknown;
+  readonly machine?: string | null | undefined;
+}
+
+/**
+ * The group a cell in no network gathers in: its repository's, named by
+ * the repository, else its machine's, named as what the machine is: lanes
+ * on one lent or borrowed from a basin, sessions on bare metal or one the
+ * node doesn't list. Each kind's keys begin apart (#repository., #machine),
+ * and no network's key begins with #, so no two groups share one, and a
+ * cell keeps its group's key from one reading to the next.
+ */
+const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
+  const repo = repositoryOf(cell);
+  if (repo) {
+    return {
+      key: `#repository.${repo}`,
+      name: repo,
+      carries: `cells working in the ${repo} repository, in no network`,
+    };
+  }
   const on = cell.machine || "";
+  const kind = form === "lent" || form === "basin" ? "Lanes" : "Sessions";
   return {
-    key: on ? `#loose.${on}` : "#loose",
-    name: on ? `${ALONE} on ${on}` : ALONE,
-    carries: "cells that work alone, in no network",
+    key: on ? `#machine.${on}` : "#machine",
+    name: `${kind} on ${on || "no machine"}`,
+    carries: on ? `cells on ${on} in no network` : "cells on no known machine, in no network",
   };
 };
 
-export type { Gathering, Name, NamedFrom };
-export { ALONE, cut, gatheringOf, nameOf, SMALL };
+/**
+ * The network a cell in no network is drawn in: that of the cell that
+ * started it, else of whoever started that one, and on up, as `networkOf`
+ * says each is drawn in; none where nobody up the line is in one, or the
+ * line loops back.
+ */
+const homeOf = <Home>(
+  address: string,
+  startedBy: ReadonlyMap<string, string>,
+  networkOf: (address: string) => Home | null,
+): Home | null => {
+  const seen = new Set([address]);
+  for (let at = startedBy.get(address); at !== undefined && !seen.has(at); at = startedBy.get(at)) {
+    const home = networkOf(at);
+    if (home !== null) {
+      return home;
+    }
+    seen.add(at);
+  }
+  return null;
+};
+
+export type { Form, Gathering, Name, NamedFrom };
+export { cut, gatheringOf, homeOf, nameOf, SMALL };

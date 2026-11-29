@@ -64,7 +64,7 @@ type Hub = {
   readonly key: string;
   readonly name: string;
   readonly within: string | null;
-  readonly alone?: boolean;
+  readonly gathered?: boolean;
   readonly lead?: { readonly address: string } | null;
 };
 
@@ -135,7 +135,7 @@ function missed(
   if (!(drawn && drawnIn(drawn.hub ?? drawn.loose, model))) {
     return "unreachable";
   }
-  const alone = drawn.hub === null && drawn.loose?.alone === true;
+  const alone = drawn.hub === null && drawn.loose?.gathered === true;
   if (alone && (orchestration !== null || cell.type === "receptor")) {
     return "alone";
   }
