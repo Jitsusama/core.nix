@@ -13717,11 +13717,11 @@ Scope {
     property int presentedShown: -1
     property bool presentedTimed: false
     // The frames begun before the opening was asked up, the newest of its
-    // own niri dropped, and whether one dropped with none after it asked
-    // for one more (Presented.asksAgain).
+    // own niri dropped, and the frames begun when one dropped with none
+    // after it last asked for one more, -1 before any (Presented.asksAgain).
     property int presentedBegun: -1
     property int presentedDropped: -1
-    property bool presentedAskedAgain: false
+    property int presentedAskedAgain: -1
     // Niri's answers before the opening's frame is known, each
     // `{frame, at}`, which may hold that frame's (Presented.answersWith).
     property var presentedAnswers: []
@@ -13750,7 +13750,7 @@ Scope {
         presentedTimed = false;
         presentedBegun = surface.FramePresentation.framesBegun;
         presentedDropped = -1;
-        presentedAskedAgain = false;
+        presentedAskedAgain = -1;
         presentedAnswers = [];
         surface.FramePresentation.ask();
     }
@@ -13825,12 +13825,12 @@ Scope {
         presentedAsksAgain();
     }
     function presentedAsksAgain() {
+        const begun = surface.FramePresentation.framesBegun;
         const opening = { from: presentedBegun, frame: presentedFrame,
-            asked: presentedAskedAgain };
-        if (!Presented.asksAgain(presentedDropped, surface.FramePresentation.framesBegun,
-                opening))
+            asked: presentedAskedAgain, shown: presentedAt >= 0 };
+        if (!Presented.asksAgain(presentedDropped, begun, opening))
             return;
-        presentedAskedAgain = true;
+        presentedAskedAgain = begun;
         surface.FramePresentation.ask();
     }
     function presentedSaid(ms) {

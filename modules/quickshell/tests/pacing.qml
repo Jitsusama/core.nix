@@ -107,19 +107,26 @@ QtObject {
 
     // A frame dropped while an opening waits asks for one more only when
     // it was the opening's own or after it, none was begun after it, and
-    // once an opening (Presented.asksAgain).
+    // again only for a frame begun since its last ask (Presented.asksAgain).
     function openingDroppedAsks(failures) {
-        const waits = { from: 39, frame: 41, asked: false };
+        const waits = { from: 39, frame: 41, asked: -1, shown: false };
         check(failures, "dropped as a later frame replaced it, nothing is asked",
             Presented.asksAgain(41, 42, waits), false);
         check(failures, "its own dropped with none begun after it, one more is asked",
             Presented.asksAgain(41, 41, waits), true);
         check(failures, "one after its own dropped with none after it, one more is asked",
             Presented.asksAgain(43, 43, waits), true);
-        check(failures, "asked once, a second such drop asks nothing",
-            Presented.asksAgain(43, 43, Object.assign({}, waits, { asked: true })), false);
-        check(failures, "a frame begun before the opening was asked up is never its own",
-            Presented.asksAgain(39, 39, Object.assign({}, waits, { frame: -1 })), false);
+        check(failures, "a frame before its own dropped with none after it asks nothing",
+            Presented.asksAgain(40, 40, waits), false);
+        const askedAt43 = Object.assign({}, waits, { asked: 43 });
+        check(failures, "the frame one more drew dropped in turn, one more again is asked",
+            Presented.asksAgain(44, 44, askedAt43), true);
+        check(failures, "a frame begun before the last ask dropped asks nothing again",
+            Presented.asksAgain(43, 43, askedAt43), false);
+        check(failures, "its frame taken, a drop after it asks nothing",
+            Presented.asksAgain(43, 43, Object.assign({}, waits, { shown: true })), false);
+        check(failures, "read as the frames begun when timed, the frame before isn't its own",
+            Presented.asksAgain(39, 39, Object.assign({}, waits, { frame: 39 })), false);
         check(failures, "with its own frame not yet known, the drop waits to be weighed",
             Presented.asksAgain(40, 40, Object.assign({}, waits, { frame: -1 })), false);
     }
