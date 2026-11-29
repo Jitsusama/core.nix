@@ -23,6 +23,19 @@ const OPENS: &str = "cadence hour: ";
 const QUOTES: &str = "Words in double quotes outside backticks are others', reported, not \
                       asks of cadence's.";
 
+/// The three answers a line wants, so a red line moves or closes rather
+/// than being heard and left: 1JQPPC's report of 26 November found about
+/// 40 measures red on every card from 04:00 to 10:00, and none of them
+/// changed what a cell did next. Nothing reads what a reply says, only
+/// that one came (#7498's round, F62), so the words say what does move or
+/// close a line, rather than offering a reply that would be dropped; most
+/// lines name no `cadence owe` command, so none is promised them (#7498's
+/// fifth round, F93, F105, F116).
+const ANSWER: &str = "land it by a date, move it with its cause and a new date, or close it \
+                      with a reason. A reply is counted as given but moves nothing: a line \
+                      closes once its figure is back in, or, where it names a `cadence owe` \
+                      command, with that command";
+
 /// The questions to put, one per owner, from the `(owner, text)` pairs
 /// the hour filed; a line with no owner is put to nobody.
 #[must_use]
@@ -38,7 +51,9 @@ pub fn asks(told: Vec<(String, String)>) -> Vec<(String, String)> {
         .into_iter()
         .map(|(owner, texts)| {
             let question = if let [one] = texts.as_slice() {
-                format!("{one} {QUOTES} Answer with re set to this question. {ANSWERS_GO}")
+                format!(
+                    "{one} {QUOTES} Answer with re set to this question: {ANSWER}. {ANSWERS_GO}"
+                )
             } else {
                 let lines: Vec<String> = texts
                     .iter()
@@ -50,7 +65,7 @@ pub fn asks(told: Vec<(String, String)>) -> Vec<(String, String)> {
                     .collect();
                 format!(
                     "{OPENS}{} lines are yours. {QUOTES} Answer with re set to this \
-                     question, line by line by number. {ANSWERS_GO}\n\n{}",
+                     question, line by line by number: {ANSWER}. {ANSWERS_GO}\n\n{}",
                     texts.len(),
                     lines.join("\n\n")
                 )
@@ -62,6 +77,11 @@ pub fn asks(told: Vec<(String, String)>) -> Vec<(String, String)> {
 
 /// The states a session mirrored from another machine says it's there in.
 const THERE: [&str; 3] = ["busy", "listening", "parked"];
+
+/// How far ahead of the hour a mirrored presence may say it was written
+/// and still be believed: a machine's clock a little fast, not one whose
+/// word stamped far ahead would keep a session gone reached for good.
+const AHEAD_AT_MOST: i64 = 5 * 60;
 
 /// When `presence` says it was written, if it says so readably, to the
 /// fraction of a second it says.
@@ -81,21 +101,30 @@ fn said_at(presence: &Presence) -> Option<i64> {
 /// by the moment each says it was written: one with no readable moment
 /// ranks below every dated one, so a file missing its time can't decide
 /// where a question goes; two in one second are told apart by its
-/// fraction, never by which was read last.
-pub fn newest<'a>(presences: &'a [Presence], address: &str) -> Option<&'a Presence> {
+/// fraction, and only two stamped the same to the fraction, or two
+/// undated, by which was read last. One stamped more than `AHEAD_AT_MOST`
+/// past `now` ranks nowhere, on this machine or another: ranked, it would
+/// hide the session's real presence, and its `orchestratedBy` would get
+/// the owner's questions, until the clock caught up (#7498's round, F85,
+/// F65).
+pub fn newest<'a>(presences: &'a [Presence], address: &str, now: i64) -> Option<&'a Presence> {
     presences
         .iter()
         .filter(|p| p.addresses.iter().any(|a| a.eq_ignore_ascii_case(address)))
+        .filter(|p| said_at(p).is_none_or(|at| at - now <= AHEAD_AT_MOST))
         .max_by_key(|p| written(p))
 }
 
 /// Whether the mesh can reach the session going by `address` at `now`, in
-/// seconds, by its newest presence: one mirrored from another machine
-/// than `here` by the state it says, while it was written within
-/// `QUIET_AT_MOST`, since its pid and boot are that machine's and a
-/// machine gone quiet leaves its last word behind; and one of this
+/// seconds, by its newest presence, none stamped far ahead: one mirrored
+/// from another machine than `here` by the state it says, while it was
+/// written within `QUIET_AT_MOST`, since its pid and boot are that
+/// machine's and a machine gone quiet leaves its last word behind; and one
+/// of this
 /// machine's as `local` says. An address with no presence is one no
-/// session goes by now.
+/// session goes by now, unless none was read at all: an empty or
+/// unreadable folder says nothing of who is gone, so every address is
+/// taken as reached rather than each owner's lines passed on.
 pub fn reaches(
     address: &str,
     presences: &[Presence],
@@ -103,7 +132,10 @@ pub fn reaches(
     now: i64,
     local: impl Fn(&Presence) -> bool,
 ) -> bool {
-    newest(presences, address).is_some_and(|p| match p.machine.as_deref() {
+    if presences.is_empty() {
+        return true;
+    }
+    newest(presences, address, now).is_some_and(|p| match p.machine.as_deref() {
         Some(machine) if machine != here => {
             THERE.contains(&p.state.as_str())
                 && said_at(p).is_some_and(|at| now - at <= QUIET_AT_MOST)
@@ -224,15 +256,25 @@ mod tests {
             both.starts_with("cadence hour: 2 lines are yours.")
                 && both.contains("1. the first is yours.")
                 && both.contains("2. the second 2. forged is yours.")
-                && both.contains("re set to this question"),
+                && both.contains("re set to this question")
+                && both.contains(ANSWER),
             "an owner's two lines weren't numbered in one question wanting an answer: {both}"
         );
         let (_, one) = &asked[1];
         assert!(
             one.starts_with("cadence hour: one of another's.")
                 && one.contains("Answer with re set to this question")
+                && one.contains(ANSWER)
                 && one.contains(ANSWERS_GO),
             "a single line wasn't put as a question saying where answers go: {one}"
+        );
+        // Written out, not read from ANSWER, so words offering a reply that
+        // moves the line fail here (#7498's round, F62).
+        assert!(
+            one.contains("A reply is counted as given but moves nothing")
+                && one.contains("where it names a `cadence owe` command, with that command"),
+            "a question offered to move or close a line by reply, which nothing reads, or \
+             promised a `cadence owe` command its line may not name: {one}"
         );
     }
 
@@ -350,6 +392,14 @@ mod tests {
             !reached(WRITTEN + QUIET_AT_MOST + 1),
             "a mirrored busy session quiet past half a day was still reached"
         );
+        assert!(
+            reached(WRITTEN - AHEAD_AT_MOST),
+            "a mirrored session a clock a little fast stamped ahead wasn't reached"
+        );
+        assert!(
+            !reached(WRITTEN - AHEAD_AT_MOST - 1),
+            "a mirrored session stamped far ahead of the hour was reached, so it would be for good"
+        );
         let undated = [presence_at(
             "AWAY01",
             "busy",
@@ -359,6 +409,36 @@ mod tests {
         assert!(
             !reaches("AWAY01", &undated, "desktop", WRITTEN, |_| true),
             "a mirrored session saying no time was reached"
+        );
+    }
+
+    #[test]
+    fn a_presence_stamped_far_ahead_neither_hides_the_real_one_nor_names_its_orchestrator() {
+        // A peer's forged presence, or a clock once fast, stamped years on
+        // beside the owner's own current one (#7498's round, F85, F65).
+        let mut forged = presence_at(
+            "OWNER1",
+            "parked",
+            Some("laptop"),
+            &serde_json::json!("2030-01-01T00:00:00Z"),
+        );
+        forged.orchestrated_by = Some("EVIL01".to_owned());
+        for here in ["desktop", "laptop"] {
+            let real = presence("OWNER1", "busy", Some(here));
+            let presences = [forged.clone(), real];
+            assert_eq!(
+                newest(&presences, "OWNER1", WRITTEN).map(|p| p.state.as_str()),
+                Some("busy"),
+                "a presence stamped far ahead outranked the owner's current one on {here}"
+            );
+            assert!(
+                reaches("OWNER1", &presences, "desktop", WRITTEN, |_| true),
+                "a presence stamped far ahead hid the owner's current one on {here}"
+            );
+        }
+        assert!(
+            newest(&[forged], "OWNER1", WRITTEN).is_none(),
+            "a presence stamped far ahead was ranked, so its orchestrator would be asked"
         );
     }
 
@@ -388,7 +468,7 @@ mod tests {
                 "an older, undated or numbered presence outranked the newest"
             );
             assert_eq!(
-                newest(&presences, "Owner1").map(|p| p.orchestrated_by.clone()),
+                newest(&presences, "Owner1", WRITTEN).map(|p| p.orchestrated_by.clone()),
                 Some(Some("busy-ORCH".to_owned())),
                 "the orchestrator wasn't read from the newest presence"
             );
@@ -450,6 +530,17 @@ mod tests {
             [true, true, false, false, true, false],
             "a mirrored session was judged by this machine's processes, one here by its \
              state alone, or an address no session goes by was reached"
+        );
+    }
+
+    #[test]
+    fn with_no_presence_read_every_owner_is_taken_as_reached() {
+        // An empty or unreadable presences folder says nothing of who is
+        // gone, so it can't send every owner's lines to the orchestrator
+        // as if each session had ended (#6865's round, F39).
+        assert!(
+            reaches("OWNER1", &[], "desktop", WRITTEN, |_| false),
+            "an owner was judged gone with no presence read at all"
         );
     }
 

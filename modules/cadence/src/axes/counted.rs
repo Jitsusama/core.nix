@@ -145,7 +145,7 @@ pub fn pained(s: &Sources) -> Reading {
             .as_ref()
             .and_then(|figures| figures.get("health.words.errors").copied()),
         "",
-        "1JQPPC",
+        crate::KEEPER,
     )
     .bar(Bar::AtMost(0.0))
     .from("health's day file")
@@ -223,8 +223,8 @@ pub fn held(s: &Sources) -> Vec<Reading> {
 /// (80ECO2, from 13 November); a correction outside one isn't counted. Most of the week's pained lines that named no place were
 /// him correcting an agent's judgement (the first blind-spot review,
 /// 2026-11-13), so this is collaboration read from his side, and every
-/// one is a pain point: the bar is none. 1JQPPC, who routes his pains,
-/// owns it.
+/// one is a pain point: the bar is none. The keeper, who routes his
+/// pains, owns it.
 #[must_use]
 pub fn corrected(s: &Sources) -> Reading {
     let figure = |key: &str| s.health.as_ref().and_then(|f| f.get(key).copied());
@@ -235,7 +235,7 @@ pub fn corrected(s: &Sources) -> Reading {
         "agents he stopped or corrected in the day's worst moments {}",
         both.map(|(s, c)| s + c),
         "",
-        "1JQPPC",
+        crate::KEEPER,
     )
     .bar(Bar::AtMost(0.0))
     .detail(both.map(|(s, c)| {

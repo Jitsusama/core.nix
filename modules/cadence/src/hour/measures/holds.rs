@@ -28,7 +28,7 @@ const LASTS: i64 = 2 * 3600;
 const OWNER: &str = "1OGSE7";
 
 /// Who answers for a mesh cadence can't read: the measure's keeper.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// The measure, from the mesh's messages of the last two hours under
 /// `state_home`'s harness folder and the asks list `asks`. With no
