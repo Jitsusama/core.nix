@@ -234,14 +234,7 @@ same code, each line a JSON value:
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
    heard, which a watch that missed a write would otherwise leave
-   behind for good. To a worker goes only a message one of its
-   sessions hears, as the mesh reaches it: sent to its home (`@` and
-   an address it goes by) or to a group it is in or under, or
-   answering a message one of its sessions said. One naming no target,
-   or a target of no shape the mesh knows, goes too. One its sessions
-   don't hear yet is kept back, and goes once what its sessions say
-   moves and one does, so a lane hears what came for it before its
-   presence did.
+   behind for good.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
@@ -287,7 +280,7 @@ same code, each line a JSON value:
    of them. Beyond that, a session goes so only where one of the
    worker's own sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's) or names one of its
-   addresses as its `orchestratedBy`, `stewardedBy` or `startedByAs`.
+   addresses or its id as its `orchestratedBy` or `stewardedBy`.
    Every other goes as a stub of who it is, keeping only `session`,
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `fence`, `wake`, `state`, `busy`, `since`, `at`, `title`,
