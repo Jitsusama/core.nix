@@ -731,9 +731,13 @@ onLinux {
     let
       # The option is read from cadence's module evaluated alone, since a
       # home-manager user's options are those of the shared modules only,
-      # and cadence is imported per machine. Only its declaration is read.
+      # and cadence is imported per machine. Only its declaration is read,
+      # so what it sets for options declared elsewhere goes unchecked.
       alone = lib.evalModules {
-        modules = [ (import ./home.nix { quickshell = { }; }) ];
+        modules = [
+          (import ./home.nix { quickshell = { }; })
+          { _module.check = false; }
+        ];
         specialArgs = { inherit pkgs; };
       };
       inherit (alone.options.jitsusama.cadence.site) type;
