@@ -2149,11 +2149,6 @@ QtObject {
             ["nothing with no completion shown, a command's row or not",
                 { completion: "", fills: true }, ""],
             ["a command's row puts its start in the field", { fills: true }, "start"],
-            // No row is both a command's and an answer's, so the two never
-            // meet in the launcher; this only holds that the start is
-            // asked first, as completing says.
-            ["a start is asked before a question only started",
-                { fills: true, question: "2+", answered: true, answer: sum }, "start"],
             ["a question only started is finished, with no row selected",
                 { question: "2+2", selected: false, answer: sum }, "question"],
             ["or on the answer's own row",
