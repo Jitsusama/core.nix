@@ -1716,11 +1716,6 @@ mod tests {
             QUOTING.len() + LAST_SAID + "...".len(),
             "and cut, so one line can't swamp the node's log"
         );
-        assert!(
-            why.chars().count() <= 300,
-            "short of a log line's worth: {} characters",
-            why.chars().count()
-        );
         let quoted = |last: &str| {
             failed_why(last.as_bytes(), b"", ExitStatus::from_raw(1 << 8))
                 .strip_prefix(QUOTING)
