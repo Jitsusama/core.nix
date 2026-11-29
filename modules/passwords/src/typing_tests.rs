@@ -275,6 +275,31 @@ fn a_kitty_that_doesnt_hold_its_socket_is_refused_whoever_made_it() {
     }
 }
 
+#[test]
+fn a_refused_maker_never_reads_the_socket_table() {
+    // Settling the maker first keeps a refused one from costing a walk of
+    // the socket table, which held_by's doc promises.
+    for (made, alone) in [
+        (Maker::Made(8), true),
+        (Maker::Unasked, false),
+        (Maker::Unknown, true),
+    ] {
+        let mut looked = false;
+        let held = held_by(made, 9, alone, || {
+            looked = true;
+            true
+        });
+        assert!(
+            !held,
+            "a refused maker was taken for kitty's, made by {made:?}, alone {alone}"
+        );
+        assert!(
+            !looked,
+            "a refused maker still read the socket table, made by {made:?}, alone {alone}"
+        );
+    }
+}
+
 /// Whether this kernel names a connection's peer as a pidfd, as 6.5 and
 /// later do, which a socket pair's own ends show.
 fn peer_pidfds() -> bool {
