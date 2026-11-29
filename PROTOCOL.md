@@ -1905,8 +1905,9 @@ one (The Socket); closing that terminal only leaves, and a frame of
 a kind it doesn't know is passed over rather than ending the join. Its
 `presence` goes along whole, as its session wrote it, for a reader that
 shows more of it, such as the launcher; a session elsewhere's is as
-its link last sent it (Presence), with its process taken out. Whether a session lives is its `state`, never
-anything in its presence.
+its link last sent it (Presence), with its process taken out.
+Whether a session lives is its `state`, never anything in its
+presence.
 
 A machine is what its node measures of it when asked, the facts work is
 placed by: its `name`, `measured_at`, `state` (`ready` for a node answering
