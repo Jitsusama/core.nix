@@ -62,6 +62,7 @@ it("changes with each thing the whole draw reads", () => {
     ["a knot gone", { ...READING, shared: [] }, READS],
     ["a knot's glyph", { ...READING, shared: [{ ...KNOT, shape: "group" }] }, READS],
     ["a knot's cells", { ...READING, shared: [{ ...KNOT, cells: [{ id: "c2" }] }] }, READS],
+    ["a knot's ties", { ...READING, shared: [{ ...KNOT, ties: [["c1", "c2"]] }] }, READS],
     ["the machines drawn", READING, { ...READS, machines: [] }],
   ];
   for (const [what, reading, reads] of changed) {

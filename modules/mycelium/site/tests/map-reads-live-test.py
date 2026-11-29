@@ -181,6 +181,16 @@ GROWN_FROM_TITLE = "Rig the Skiff for the Season"
 GROWN_CELL = "HERON1"
 GROWN_BY = "SKIFF1"
 GROWN_BY_TITLE = "Rig The Skiff"
+# A network of ties the node weaves round SKIFF1 from who works with whom:
+# SKIFF1, TERN03 of Mend the Sails and HERON1 of Chart the Harbour, HERON1
+# bridging it to its own network, each two of them tied; and the title the
+# node gives its network, as a repository holding half its cells would.
+WOVEN = "ties.skiff1"
+WOVEN_KEY = "woven:skiff1"
+WOVEN_TITLE = "Scrape the Keel"
+WOVEN_CELLS = ["SKIFF1", "TERN03", "HERON1"]
+WOVEN_BRIDGES = ["HERON1"]
+WOVEN_KNOT = f'#world g.knot[data-key="n:{WOVEN}"]'
 # A cell's membrane in the map's units (view.js's R), the radius on screen it
 # draws from (view.js's FOLD_PX), and the radius one step out from node.json's
 # whole map stays under at a desk's width, 8 px across, where a hundred cells
@@ -493,6 +503,51 @@ def foraging() -> dict[str, list[dict[str, object]]]:
     return {**reading, "forage": []}
 
 
+def woven_by(cells: list[str], bridges: list[str]) -> dict[str, object]:
+    """Make the network of ties WOVEN of `cells`, as the node serves its woven kind."""
+    return {
+        "key": WOVEN_KEY,
+        "kind": "woven",
+        "heard": int(datetime.now(UTC).timestamp() * 1000),
+        "name": WOVEN.removeprefix("ties."),
+        "cells": cells,
+        "bridges": bridges,
+    }
+
+
+def weaving() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with WOVEN woven of WOVEN_CELLS, each two tied, and its network titled."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    ties = [
+        {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
+        for one, other, strength in [
+            ("HERON1", "SKIFF1", 3),
+            ("SKIFF1", "TERN03", 2),
+            ("HERON1", "TERN03", 1),
+        ]
+    ]
+    # The node names the network as it names the woven record, and the map
+    # takes only its title from it, so the network is drawn once.
+    network = {
+        "key": f"network:{WOVEN}",
+        "name": WOVEN,
+        "shape": "ties",
+        "short": WOVEN,
+        "title": WOVEN_TITLE,
+        "within": None,
+        "glyph": None,
+        "machines": ["kestrel", "osprey"],
+        "cells": WOVEN_CELLS,
+    }
+    return {
+        **reading,
+        "network": [*reading["network"], network],
+        "tie": ties,
+        "woven": [woven_by(WOVEN_CELLS, WOVEN_BRIDGES)],
+    }
+
+
 def told(sender: str, nth: int) -> dict[str, object]:
     """Make `sender`'s `nth` finding for HEARD, a minute old, as node.json holds a message."""
     said = datetime.now(UTC) - MINUTE
@@ -610,6 +665,18 @@ def forage_node(tmp_path: Path) -> Iterator[StandIn]:
 @pytest.fixture
 def forage_served(tmp_path: Path, forage_node: StandIn) -> Iterator[Served]:
     yield from serve(tmp_path, forage_node)
+
+
+@pytest.fixture
+def woven_node(tmp_path: Path) -> Iterator[StandIn]:
+    stand_in = StandIn(tmp_path / "woven.sock", "node", weaving()).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def woven_served(tmp_path: Path, woven_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, woven_node)
 
 
 @pytest.fixture
@@ -3011,6 +3078,56 @@ def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
         page.wait_for_function(
             "document.getElementById('map-ground').painted().fed === 0", timeout=PACE_MS
         )
+    finally:
+        opened.close()
+
+
+# Who works with whom now, as the node weaves it (mycelium's networks of
+# ties): the map draws each network of ties once, as a knot of its own
+# joined to its cells by their ties, finds it by its title and its whole
+# name, says which of its cells bridge it to others, and follows the node
+# as it weaves the network anew or lets it go.
+def test_a_network_of_ties_is_drawn_found_and_followed(
+    browser: Browser, woven_served: Served, woven_node: StandIn
+) -> None:
+    root, _ = woven_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "a network of ties changed the count")
+        knot = page.locator(WOVEN_KNOT)
+        expect(knot, "the network of ties wasn't drawn once").to_have_count(1)
+        across = page.evaluate("document.getElementById('map-ground').painted().across")
+        found = page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with a network of ties found {found}"
+        # Find finds it by its title, as its knot is labelled, and by its
+        # whole name, and opens its drawer, which names its bridges.
+        title, body = page.locator("#panel-title"), page.locator("#panel-body")
+        for sought in (WOVEN_TITLE, WOVEN):
+            page.locator("#map-view").focus()
+            page.keyboard.press("/")
+            page.keyboard.type(sought)
+            page.keyboard.press("Enter")
+            expect(title, f"find never opened the network of ties by {sought}").to_have_text(WOVEN)
+            expect(body, "its drawer named none of its bridges").to_contain_text("Its Bridges")
+            expect(body, "its drawer didn't say what wove it").to_contain_text(
+                "who works with whom"
+            )
+            # Escape closes find, then lets go, so the next find opens it afresh.
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(page, "Escape didn't let go of the network").to_have_url(
+                re.compile(r"/mycelium/$")
+            )
+        # Woven anew without TERN03, it loses that cell's lines; let go, its knot.
+        woven_node.tell("woven", changed=[woven_by(["SKIFF1", "HERON1"], WOVEN_BRIDGES)])
+        page.wait_for_function(
+            f"document.getElementById('map-ground').painted().across < {across}", timeout=PACE_MS
+        )
+        expect(knot, "the network woven anew wasn't drawn").to_have_count(1)
+        woven_node.tell("woven", gone=[WOVEN_KEY])
+        expect(knot, "the network let go was still drawn").to_have_count(0, timeout=PACE_MS)
     finally:
         opened.close()
 
