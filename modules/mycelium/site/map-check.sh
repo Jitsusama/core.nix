@@ -7,9 +7,9 @@
 # "orchestration","owner","why"}]}, each why "alone", "unnamed network",
 # "unreachable", "unnamed" or "ungrouped", the owner the lead of its
 # orchestration, else for a session named only by where it runs or drawn
-# in no network with only its machine's cells its starter, else the cell
-# itself, each a mesh address, and left out for a cell with no name and no
-# orchestration,
+# in no network with only its machine's cells its starter, each a mesh
+# address, and left out for such a session with no starter and for a cell
+# with no name and no orchestration,
 # which names nobody to tell. It exits 0 when it misses none, 1 when it
 # misses some, 69 when the map never read the node and 70 when the check itself broke.
 # The browser's own words go to standard error only when the check broke,

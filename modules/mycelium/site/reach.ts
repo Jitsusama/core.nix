@@ -29,8 +29,9 @@ type Why = "alone" | "unnamed network" | "unreachable" | "unnamed" | "ungrouped"
  * One cell the map misses, with whom to tell: the lead of its
  * orchestration, else the cell itself, and nobody for a cell with no name;
  * for a session named by its place or in no network, its starter, else
- * the session itself. A machine is never one: an owner is told on the mesh
- * by address, and a machine's name is none.
+ * nobody. A machine is never one, since an owner is told on the mesh by
+ * address; nor is the session itself, since what names and gathers it is
+ * the node's booking, so the hour asks its own owner once for them all.
  */
 type Failure = {
   readonly cell: string;
@@ -175,9 +176,9 @@ function words(value: unknown): string | undefined {
 }
 
 /**
- * Whom to tell of `cell` failing for `why`: its starter for a session the
- * map can't name or group, else the lead of `orchestration`, else the
- * cell itself.
+ * Whom to tell of `cell` failing for `why`: its starter, or nobody, for a
+ * session the map can't name or group, else the lead of `orchestration`,
+ * else the cell itself.
  */
 function ownerOf(
   cell: Cell,
@@ -188,7 +189,7 @@ function ownerOf(
   const address = addressOfCell(cell);
   if (why === "unnamed" || why === "ungrouped") {
     const starter = address === undefined ? undefined : model.startedBy?.get(address);
-    return words(starter) ?? words(cell.started_by) ?? address;
+    return words(starter) ?? words(cell.started_by);
   }
   return (orchestration && model.hubs.get(orchestration)?.lead?.address) || address;
 }

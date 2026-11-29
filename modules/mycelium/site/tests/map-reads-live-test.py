@@ -413,6 +413,8 @@ def own_titled() -> dict[str, list[dict[str, object]]]:
 # its one thing but gather only by its machine, the map's check names
 # ungrouped; the one it can name only by its place, unnamed; and none for
 # the one its repository gathers, nor the one its starter's network holds.
+# None has a starter, so each is said with no owner: the hour then asks its
+# own owner once for them all, rather than each cell for itself.
 STARTER = "TERN03"
 SAID: dict[str, dict[str, object]] = {
     "PLAN01": {"plan": {"plan": "PLAN-20261116-HULL", "item": 3, "next": "Caulk the Hull"}},
@@ -424,10 +426,10 @@ SAID: dict[str, dict[str, object]] = {
 }
 UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
 UNSAID_FAILURES = {
-    "PLAN01": ("PLAN01", "ungrouped"),
-    "SUBJ01": ("SUBJ01", "ungrouped"),
-    "QUES01": ("QUES01", "ungrouped"),
-    "WORLD1": ("WORLD1", "unnamed"),
+    "PLAN01": "ungrouped",
+    "SUBJ01": "ungrouped",
+    "QUES01": "ungrouped",
+    "WORLD1": "unnamed",
 }
 
 
@@ -2515,8 +2517,8 @@ def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
     assert said["cells"] == CELLS + len(SAID), f"the map judged {said['cells']} cells"
     failures = {each["cell"]: each for each in said["failures"]}
     expected = {
-        cell: {"cell": cell, "orchestration": None, "owner": owner, "why": why}
-        for cell, (owner, why) in UNSAID_FAILURES.items()
+        cell: {"cell": cell, "orchestration": None, "why": why}
+        for cell, why in UNSAID_FAILURES.items()
     }
     assert failures == expected, f"the map misses {said['failures']}"
 
