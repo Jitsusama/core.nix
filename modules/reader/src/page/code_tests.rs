@@ -4,6 +4,7 @@
 
 use super::super::pitch_pt;
 use super::{OPENING, Setter, Width, baselines, steps};
+use crate::test_folder::TestFolder;
 
 /// How the page splits `code` into pieces on the measure a window
 /// `window_pt` wide gets, as the template's own `code-pieces` says: each
@@ -156,14 +157,12 @@ fn short_pieces_hold_in_pairs_a_paths_opening_to_its_path_and_the_last_to_those_
 /// holding `from` on, each without the spaces it ends on, and their
 /// baselines.
 fn lines_from(name: &str, markdown: &str, from: &str, window_pt: f64) -> Vec<(String, f64)> {
-    let dir = std::env::temp_dir().join(format!("reader-lines-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new(&format!("lines-{name}"));
     let file = dir.join("page.md");
     std::fs::write(&file, markdown).expect("the file");
     let mut setter = Setter::new(file.to_str().expect("a path"));
     setter.fit(Width::for_window(window_pt));
     let (page, _) = setter.set().expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     crate::text::lines(crate::text::runs(&page.frame))
         .into_iter()
         .skip_while(|line| !line.text.contains(from))
@@ -314,18 +313,12 @@ fn a_piece_wider_than_two_thirds_of_the_measure_breaks_where_it_can() {
 /// across, how wide the name sets, and where the furthest line ends.
 fn set_in_a_list(name: &str, width: Width) -> (f64, f64, f64) {
     let markdown = format!("{OPENING}- One\n  - Two\n    - Three\n      - Four `{name}` here\n");
-    let dir = std::env::temp_dir().join(format!(
-        "reader-nested-{}-{}",
-        std::process::id(),
-        name.len()
-    ));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("nested");
     let file = dir.join("page.md");
     std::fs::write(&file, &markdown).expect("the file");
     let mut setter = Setter::new(file.to_str().expect("a path"));
     setter.fit(width);
     let (page, _) = setter.set().expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     let runs = crate::text::runs(&page.frame);
     let item = runs
         .iter()
@@ -446,14 +439,12 @@ fn code_in_a_narrow_column_keeps_to_it_when(name: &str, code: &str, window_pt: f
         "{OPENING}| Alpha | Command | Wraps |\n|---|---|---|\n| one | `{code}` | a cell long enough that it wraps onto a second line in its column, however narrow the face its words are set in, and longer still so it squeezes the others |\n"
     );
     let page = {
-        let dir = std::env::temp_dir().join(format!("reader-{name}-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
+        let dir = TestFolder::new(name);
         let file = dir.join("page.md");
         std::fs::write(&file, &markdown).expect("the file");
         let mut setter = Setter::new(file.to_str().expect("a path"));
         setter.fit(Width::for_window(window_pt));
         let (page, _) = setter.set().expect("set");
-        std::fs::remove_dir_all(&dir).expect("cleaned");
         page
     };
     let runs = crate::text::runs(&page.frame);
