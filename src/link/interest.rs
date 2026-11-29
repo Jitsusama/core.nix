@@ -33,7 +33,9 @@ use serde_json::Value;
 use crate::store::Reading;
 
 /// The fields only the person's launcher reads, which go to no worker.
-pub const LAUNCHER: [&str; 9] = [
+/// A worker's node reads `hosted` only of its own machine's sessions,
+/// to join a window to one, so none of this machine's.
+pub const LAUNCHER: [&str; 8] = [
     "trees",
     "usage",
     "hosted",
@@ -42,17 +44,19 @@ pub const LAUNCHER: [&str; 9] = [
     "questInfo",
     "repo",
     "paused",
-    "cwd",
 ];
 
 /// The fields a stub keeps: what mesh routing (`addresses`, `groups`,
 /// `stops`), need routing (`worksOn`, and `subjects`, which the node's
 /// hubs are made of), carries (`driven`), placement (`fence`) and wakes
-/// (`wake`) read, and what tells who a session is, its quest and whether
-/// it is there. What else the node's records read of it (`doing`,
-/// `step`, `events`) goes only where it is wanted. `owner`, the process
-/// facts the receiving store drops, goes in neither.
-pub const STUB: [&str; 21] = [
+/// (`wake`) read, the folder a start bringing it back there opens in
+/// (`cwd`), and what tells who a session is, its quest and whether it is
+/// there. The harness's peers read `orchestrates` to send a pivot or a
+/// question to whoever orchestrates it, and `joined` to find a hub from
+/// use, so both go too. What else the node's records read of it
+/// (`doing`, `step`, `events`) goes only where it is wanted. `owner`, the
+/// process facts the receiving store drops, goes in neither.
+pub const STUB: [&str; 24] = [
     "session",
     "machine",
     "addresses",
@@ -73,6 +77,9 @@ pub const STUB: [&str; 21] = [
     "wants",
     "orchestratedBy",
     "stewardedBy",
+    "orchestrates",
+    "joined",
+    "cwd",
     "signsSince",
 ];
 
@@ -285,7 +292,8 @@ mod tests {
         json!({
             "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
             "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
-            "trees": ["big"], "usage": {"turns": 9}, "cwd": "/x",
+            "trees": ["big"], "usage": {"turns": 9}, "hosted": {"host": "h"},
+            "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
             "doing": "reading", "events": [],
         })
     }
@@ -297,6 +305,7 @@ mod tests {
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
                 "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
+                "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
                 "doing": "reading", "events": [],
             })
         );
@@ -309,6 +318,7 @@ mod tests {
             json!({
                 "session": "s", "addresses": ["P9R1KI"], "stops": ["B0B0B0B0"],
                 "worksOn": "much", "fence": "strict", "wake": {}, "driven": true,
+                "cwd": "/x", "orchestrates": "QEST-1", "joined": ["#harness"],
             })
         );
     }

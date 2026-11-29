@@ -276,17 +276,18 @@ same code, each line a JSON value:
    that what a machine says of its sessions doesn't grow as sessions
    times workers. No worker runs the person's launcher, so none is sent
    `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
-   `repo`, `paused` or `cwd`, and a change of those alone sends none
-   of them. Beyond that, a session goes so only where one of the
+   `repo` or `paused`, and a change of those alone sends none of
+   them: a worker reads `hosted` only of its own sessions. Beyond that, a session goes so only where one of the
    worker's own sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's) or names one of its
    addresses or its id as its `orchestratedBy` or `stewardedBy`.
    Every other goes as a stub of who it is, keeping only `session`,
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `fence`, `wake`, `state`, `busy`, `since`, `at`, `title`,
-   `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy` and
-   `signsSince`: what mesh and need routing, the node's hubs, carries,
-   placement and wakes read, and who it is. A session a worker's
+   `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
+   `orchestrates`, `joined`, `cwd` and `signsSince`: what mesh and
+   need routing, pivots, hubs from use, the node's hubs, carries,
+   placement, wakes and a start bringing it back read, and who it is. A session a worker's
    session comes to want goes whole at its next pace. Both cuts are the
    sender's alone, so a worker of any build takes them, and they save
    bandwidth rather than keep anything from a worker, which says its
