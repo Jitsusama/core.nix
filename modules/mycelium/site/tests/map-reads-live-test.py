@@ -408,10 +408,12 @@ def namesakes() -> dict[str, list[dict[str, object]]]:
 
 # A network titled as one of the page's own groups, and what tells the two
 # apart: its id after its title. The groups are the receptors at the realm's
-# edge, and the sessions in no network gathered by a machine, which
-# node.json's osprey runs cells on, so the page tells a network from each it
-# could draw.
+# edge, and the sessions in no network gathered by a machine, as LONER is on
+# osprey, so the page tells a network from each it draws. Every cell of
+# node.json's own is in a network, so the page draws no machine's group
+# without LONER.
 OWN_TITLED = "orchestration.tern01"
+LONER = "TERN09"
 OWN_GROUPS = {
     "Receptors": "Receptors (TERN01)",
     "Sessions on osprey": "Sessions on osprey (TERN01)",
@@ -419,13 +421,22 @@ OWN_GROUPS = {
 
 
 def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
-    """Node.json's realm with OWN_TITLED titled as the page's own `group`."""
+    """Node.json's realm with OWN_TITLED titled as the page's own `group`, and LONER."""
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
     networks = copy.deepcopy(reading["network"])
     for network in networks:
         if network["name"] == OWN_TITLED:
             network["title"] = group
-    return {**reading, "network": networks}
+    on_osprey = next(cell for cell in reading["cell"] if cell["name"] == "GULL01")
+    loner = {
+        **copy.deepcopy(on_osprey),
+        "key": f"cell:{LONER}",
+        "id": "01a1a877-0000-7000-8000-200000000001",
+        "name": LONER,
+        "networks": [],
+        "leads": [],
+    }
+    return {**reading, "network": networks, "cell": [*reading["cell"], loner]}
 
 
 # Sessions in no network that say nothing of themselves but one thing each,
