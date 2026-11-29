@@ -116,34 +116,38 @@ fn a_pain_in_a_cell_kept_apart_is_tried_three_times_hours_apart_then_given_up_ne
         "no, that's broken again",
     )];
     let place = apart_place("tries-apart", &said);
-    // A node stalled through a switch fails every run for half an hour,
-    // which spends one try, not all three (#6842's round, F110); then a
-    // try each `APART_TRY_GAP_MS`, the last inside its `APART_MS`.
+    // A node failing every run, as one stalled through a switch, spends
+    // one try, not all three (#6842's round, F110). What's left of the
+    // pain's `APART_MS` from each try is cut into one share more than the
+    // tries left, so on a five-minute timer they land at the run, 1h50m
+    // on and 3h40m on, and it's given up once the third is spent (F133,
+    // F136, F143, F150).
     let five_minutes = 5 * 60_000;
-    let runs = (0..6).map(|n| (AT + n * five_minutes, 1, false)).chain([
-        (AT + APART_TRY_GAP_MS, 2, false),
-        (AT + APART_TRY_GAP_MS + five_minutes, 2, false),
-        (AT + 2 * APART_TRY_GAP_MS, 3, true),
-        (AT + 2 * APART_TRY_GAP_MS + five_minutes, 3, true),
-    ]);
-    let mut asked = 0;
-    for (at, asked_by_now, gave_up) in runs {
+    let mut tried_at = Vec::new();
+    let mut first_given_up = None;
+    let mut at = AT;
+    while at <= AT + APART_MS {
         let (hour, sent) = run_at(&place, CELLS, false, at);
         assert!(
             !sent.iter().any(|(to, _)| to == "ORCH01"),
             "the keeper was sent a pain kept apart at {at}: {sent:?}"
         );
-        asked += sent.len();
-        assert_eq!(
-            asked, asked_by_now,
-            "its owner was asked {asked} times by {at}, not {asked_by_now}"
-        );
-        assert_eq!(
-            given_up(&hour),
-            gave_up,
-            "the run at {at} said it gave up, or didn't, wrongly: {hour:?}"
-        );
+        tried_at.extend(sent.iter().map(|_| (at - AT) / 60_000));
+        if given_up(&hour) {
+            first_given_up.get_or_insert((at - AT) / 60_000);
+        }
+        at += five_minutes;
     }
+    assert_eq!(
+        tried_at,
+        [0, 110, 220],
+        "its owner wasn't asked at the run, 110 and 220 minutes on"
+    );
+    assert_eq!(
+        first_given_up,
+        Some(220),
+        "it wasn't first said given up as its third try was spent"
+    );
 }
 
 /// How many times a run every five minutes from `from` to `until` asked
