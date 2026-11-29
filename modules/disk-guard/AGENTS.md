@@ -360,7 +360,13 @@ or launchd, and [`home.nix`][2] the account's.
   every other file there is saved as root's alone.
 - **Replaced builds.** The account's guard marks every target's `deps` with
   fanotify and keeps when each artifact was last opened in `uses.json`, since
-  under noatime nothing on disk says. A replaced build is an older build
+  under noatime nothing on disk says. It marks each quest's `tmp/` and the
+  folders right in it too, filing what opens there under the entry a survey
+  offers, so a live quest's script a timer runs is dated by its runs, not
+  only its writes. A group per Btrfs subvolume is needed, up to half of what
+  the account may hold (the machine module raises that to 2,048), and
+  scratch claims groups only within half of the watch's, so builds keep the
+  rest; a folder left unmarked is dated by its writes. A replaced build is an older build
   beside a newer one: of its crate, for a library, or of its unit, for an
   executable, which is its package and target as its fingerprint names
   them, so a binary and its tests, or two packages' tests of one name,
