@@ -90,7 +90,7 @@ chain local {
   ct mark set ct mark and 0xf0ffffff or 0x0a000000
 }
 
-# Sends what the mycelium node sends straight as bulk, which goes by
+# Sends what the mycelium nodes send straight as bulk, which goes by
 # agents' class, and returns to classify; a connection classed video or voice
 # keeps its class, and inside a VPN the VPN's class carries it.
 chain agents {
@@ -207,11 +207,14 @@ chain classify {
   # may be on, and for what chain typed holds out of video.
   socket cgroupv2 level 5 @typed5 goto best
 
-  # What the mycelium node sends straight, its tunnels, goes by agents'
+  # What the mycelium nodes send straight, their tunnels, goes by agents'
   # class. Kept in Joel's class, they were sized from his own lane: on 29
   # November, with him asleep, it held them to about 1 Mbit/s and dropped
-  # half their packets, and no run reached a cloud node. The home network
-  # went local above. One line, as the build's check leaves it out.
+  # half their packets, and no run reached a cloud node. The cost: what
+  # Joel types into a session on another machine, and model answers lent
+  # over the links, now queue behind agents' uploads too, and their
+  # downloads take bulk's tin. The home network went local above. One
+  # line, as the build's check leaves it out.
   socket cgroupv2 level 5 @node5 jump agents
 
   # A unit that ends with bytes still to send leaves them in a socket whose
