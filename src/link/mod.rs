@@ -3246,7 +3246,8 @@ impl<S: Store> End<S> {
             .cloned()
             .collect();
         if !ended.is_empty() {
-            self.send_last_held(&ended, writing).await?;
+            self.send_last_held(&ended, interest.as_ref(), writing)
+                .await?;
         }
         for session in ended {
             self.sent.remove(&session);
@@ -3305,25 +3306,38 @@ impl<S: Store> End<S> {
 
     /// Sends, of the sessions `ended` here, each last body the pace still
     /// held back, so the far end keeps the gone record as the session
-    /// last read rather than as it was last sent.
+    /// last read rather than as it was last sent: to a worker, cut as
+    /// far as it reads it, as [`Self::send_presence`] sends each.
     async fn send_last_held(
         &mut self,
         ended: &[String],
+        interest: Option<&interest::Interest>,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         for presence in self.store.presences() {
+            if presence.elsewhere.is_some()
+                || !ended.contains(&presence.session)
+                || !self.sent.contains_key(&presence.session)
+            {
+                continue;
+            }
+            let body = match interest {
+                Some(interest) => self.cuts.of(
+                    &presence.session,
+                    &presence.body,
+                    interest.wants(&presence.body),
+                ),
+                None => Arc::clone(&presence.body),
+            };
             let Some(said) = self.sent.get(&presence.session) else {
                 continue;
             };
-            if presence.elsewhere.is_some()
-                || !ended.contains(&presence.session)
-                || *said.body == *presence.body
-            {
+            if *said.body == *body {
                 continue;
             }
             let last = Frame::Presence {
                 session: presence.session,
-                body: unclaimed(&presence.body),
+                body: unclaimed(&body),
                 leases: Some(said.leases.clone()),
                 held: said.held.clone(),
                 started_by: said.started_by.clone(),
@@ -4843,6 +4857,55 @@ mod tests {
                     if session == "16V6F4" && body["step"] == "b"
             ),
             "the held body didn't go before the end: {heard:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_end_sends_a_worker_only_the_cut_it_reads() {
+        // Proves a session a worker hears as a stub that ends, changed
+        // only in what the stub cuts away, goes to that worker as its
+        // end alone, not as its whole body before the end.
+        let skiff = Memory::default();
+        let far = |doing: &str| json!({"session": "far", "groups": ["#quest/z"], "doing": doing});
+        skiff.start_here("far", far("other work"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let first = heard_until(&mut lines, |frame| presence_of(frame, "far")).await;
+        assert!(
+            matches!(first.last(), Some(Frame::Presence { body, .. }) if body.get("doing").is_none()),
+            "the worker heard the session as a stub first: {first:?}"
+        );
+        skiff.start_here("far", far("more work"), true);
+        skiff.start_here("far", far("more work"), false);
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "far"),
+        )
+        .await;
+
+        assert!(
+            !heard.iter().any(
+                |frame| matches!(frame, Frame::Presence { body, .. } if body.get("doing").is_some())
+            ),
+            "the worker heard the whole body before the end: {heard:?}"
         );
     }
 
