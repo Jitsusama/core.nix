@@ -11,10 +11,11 @@
 //! the signal: niri says which window has it, as it changes.
 //!
 //! So the pi window with the focus, and those that had it within [`FOR`],
-//! [`MOST`] in all, run at [`WEIGHT`], keep a floor of [`FLOOR`], which
-//! holds inside agents.slice's own floor against its ceiling, and are the
-//! last systemd-oomd ends. What of them is paged out stays compressed
-//! in memory, never written to the disk: on 10 November the zswap pool
+//! the first [`MOST`] whose scopes are found, run at [`WEIGHT`], keep a
+//! floor of [`FLOOR`], which holds inside agents.slice's own floor
+//! against its ceiling, and are the last systemd-oomd ends. What of them
+//! is paged out stays compressed in memory, never written to the disk:
+//! on 10 November the zswap pool
 //! counted against agents.slice's ceiling, so the slice's reclaim wrote
 //! a window's cold pages to disk long before the pool filled, and 97% of
 //! the held windows' swap-ins read the disk, a 4 KiB page a fault on pi's
@@ -46,6 +47,14 @@
 //! (modules/quickshell's Sessions.qml), or else, for a kitty of its own,
 //! by the one scope that kitty has, or else by what the kitty drawing it
 //! says runs there (`src/kitty.rs`).
+//!
+//! A plain kitty window Joel opened himself counts too, while a
+//! `mycelium attach` typed in its shell names a session whose pi is found:
+//! on 28 November two of his agents' windows were such kitties, and
+//! neither's pi was held, as only the shell's own windows were looked at.
+//! A kitty running only a shell is neither held nor kept, and holds go to
+//! the first [`MOST`] windows whose scopes are found, so the shells he
+//! moves between all day never take the place of a pi window he left.
 //!
 //! Long because its cases, near half of it, stay beside the windows'
 //! private pieces as every module in this crate keeps them.
@@ -84,7 +93,9 @@ pub const KEEP: Duration = Duration::from_hours(2);
 /// is off, every window's paged-out memory goes to the disk.
 pub const KEEP_OFF: &str = "memory/no-arm-c";
 
-/// The most windows held at once, the focused one among them.
+/// The most windows held at once, the focused one among them, given in
+/// the order Joel was at them to those whose session's scope or pi is
+/// found ([`given_holds`]).
 pub const MOST: usize = 3;
 
 /// How long a window keeps the focus before leaving it counts as having
@@ -108,6 +119,13 @@ impl Window {
     /// as pi-session or pi-spawned (modules/quickshell's Niri.qml).
     pub fn session(&self) -> bool {
         self.app_id.starts_with("pi-session") || self.app_id.starts_with("pi-spawned")
+    }
+
+    /// Whether it may hold a session: one the shell opened for one, or a
+    /// plain kitty, whose shell Joel may attach one in. Only a kitty of its
+    /// own is plain, as one the shell opens carries the shell's class.
+    pub fn candidate(&self) -> bool {
+        self.session() || self.app_id == "kitty"
     }
 }
 
@@ -224,8 +242,8 @@ impl Windows {
     }
 }
 
-/// The session window Joel is at, since when, and those he has been at,
-/// with when he left each.
+/// The window Joel is at that may hold a session, since when, and those
+/// he has been at, with when he left each ([`Window::candidate`]).
 #[derive(Debug, Default)]
 pub struct Recent {
     at: Option<(Window, Instant)>,
@@ -238,11 +256,11 @@ pub struct Recent {
 }
 
 impl Recent {
-    /// Notes the focus on `window`, or on none, `now`. One that holds no
-    /// session is nobody's to hold, but leaving one for it still counts.
+    /// Notes the focus on `window`, or on none, `now`. One that can hold
+    /// no session is nobody's to hold, but leaving one for it still counts.
     /// Leaving one within [`STAY`] leaves where it was among those left.
     pub fn focus(&mut self, window: Option<&Window>, now: Instant) {
-        let window = window.filter(|window| window.session());
+        let window = window.filter(|window| window.candidate());
         if self.at.as_ref().map(|(at, _)| at) == window {
             return;
         }
@@ -268,14 +286,15 @@ impl Recent {
         }
     }
 
-    /// The session window with the focus, if one has it.
+    /// The window with the focus that may hold a session, if one has it.
     pub fn at(&self) -> Option<&Window> {
         self.at.as_ref().map(|(window, _)| window)
     }
 
-    /// Takes up, once, the session windows Joel was at within [`KEEP`]
-    /// before this sorter started, from when each last had the focus on
-    /// the clock since boot and that clock's time `since_boot`, as `now`.
+    /// Takes up, once, the windows that may hold a session Joel was at
+    /// within [`KEEP`] before this sorter started, from when each last had
+    /// the focus on the clock since boot and that clock's time
+    /// `since_boot`, as `now`.
     /// A window's focus came before he left it, so each counts as left
     /// a little early, never late.
     pub fn seed(&mut self, stamped: &[(Window, Duration)], since_boot: Duration, now: Instant) {
@@ -285,7 +304,7 @@ impl Recent {
         self.taken_up = true;
         let mut left: Vec<(Window, Instant)> = stamped
             .iter()
-            .filter(|(window, _)| window.session())
+            .filter(|(window, _)| window.candidate())
             .filter_map(|(window, stamp)| {
                 let ago = since_boot.checked_sub(*stamp)?;
                 (ago < KEEP).then_some(())?;
@@ -297,8 +316,9 @@ impl Recent {
         self.left.sort_by_key(|(_, when)| std::cmp::Reverse(*when));
     }
 
-    /// The windows to keep in memory `now`: every session window left
-    /// within [`KEEP`], latest first, those [`Recent::held`] among them.
+    /// The windows to keep in memory `now`: every window that may hold a
+    /// session left within [`KEEP`], latest first, those [`Recent::held`]
+    /// among them.
     pub fn kept(&self, now: Instant) -> Vec<Window> {
         self.left
             .iter()
@@ -307,7 +327,8 @@ impl Recent {
             .collect()
     }
 
-    /// The session windows Joel is at `now` or left within `since`.
+    /// The windows that may hold a session Joel is at `now` or left within
+    /// `since`.
     pub fn within(&self, now: Instant, since: Duration) -> Vec<Window> {
         self.at
             .iter()
@@ -322,9 +343,11 @@ impl Recent {
             .collect()
     }
 
-    /// The windows to hold `now`: the one with the focus, once Joel has
-    /// stayed at it for [`STAY`] or at once if he was at it before, then
-    /// those left within [`FOR`], latest first, [`MOST`] in all.
+    /// The windows wanted held `now`, every one that may hold a session:
+    /// the one with the focus, once Joel has stayed at it for [`STAY`] or
+    /// at once if he was at it before, then those left within [`FOR`],
+    /// latest first. Only the first [`MOST`] whose scopes are found hold
+    /// ([`given_holds`]), which only looking for them says.
     pub fn held(&self, now: Instant) -> Vec<Window> {
         let at = self
             .at
@@ -344,7 +367,6 @@ impl Recent {
                     })
                     .map(|(window, _)| window),
             )
-            .take(MOST)
             .cloned()
             .collect()
     }
@@ -574,6 +596,37 @@ pub fn held_and_kept<S: Clone>(
     (held, kept)
 }
 
+/// Whether a window looked at is Joel's to hold or keep, given whether its
+/// pi is found: a session's window is, and a plain kitty only while the
+/// session its shell attaches is, as a shell alone isn't what he waits on.
+pub fn counts(window: &Window, pi_found: bool) -> bool {
+    window.session() || pi_found
+}
+
+/// The holds given to each window looked at, as [`held_and_kept`] takes
+/// them, from each in the order Joel was at them: the window, whether
+/// it's wanted ([`Recent::held`]), and its own scope and its pi's, either
+/// unfound. The first [`MOST`] wanted whose scopes are found hold, and
+/// the rest are only kept: Joel moves between his pi windows and plain
+/// shells all day, and a shell taking a place would leave the window he
+/// comes back to type in unheld. One that [`counts`] not gives nothing.
+pub fn given_holds<'a, S>(
+    looked: impl IntoIterator<Item = (&'a Window, bool, Option<S>, Option<S>)>,
+) -> Vec<(bool, Option<S>, Option<S>)> {
+    let mut given = 0;
+    looked
+        .into_iter()
+        .map(|(window, wanted, own, pi)| {
+            if !counts(window, pi.is_some()) {
+                return (false, None, None);
+            }
+            let holds = wanted && given < MOST && (own.is_some() || pi.is_some());
+            given += usize::from(holds);
+            (holds, own, pi)
+        })
+        .collect()
+}
+
 /// The scopes spared, as each window's own scope and its pi's are found:
 /// both are Joel's, so each window gives up to two.
 pub fn spared<'a, S: ?Sized>(
@@ -629,13 +682,13 @@ impl Following {
         Following { heard }
     }
 
-    /// The windows to hold `now`.
+    /// The windows wanted held `now` ([`Recent::held`]).
     pub fn held(&self, now: Instant) -> Vec<Window> {
         let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
         heard.1.held(now)
     }
 
-    /// The session window with the focus, if one has it.
+    /// The window with the focus that may hold a session, if one has it.
     pub fn at(&self) -> Option<Window> {
         let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
         heard.1.at().cloned()
@@ -647,7 +700,8 @@ impl Following {
         heard.1.kept(now)
     }
 
-    /// The session windows Joel is at `now` or left within `since`.
+    /// The windows that may hold a session Joel is at `now` or left within
+    /// `since`.
     pub fn within(&self, now: Instant, since: Duration) -> Vec<Window> {
         let heard = self.heard.lock().unwrap_or_else(PoisonError::into_inner);
         heard.1.within(now, since)
@@ -734,6 +788,15 @@ mod tests {
         }
     }
 
+    fn kitty(id: u64) -> Window {
+        Window {
+            id,
+            app_id: "kitty".into(),
+            pid: 5269,
+            title: "Letters".into(),
+        }
+    }
+
     #[test]
     fn the_focus_is_followed_through_niris_events() {
         let mut windows = Windows::default();
@@ -784,7 +847,7 @@ mod tests {
     }
 
     #[test]
-    fn the_focused_window_and_those_left_within_ten_minutes_are_held_three_at_most() {
+    fn the_focused_window_and_those_left_within_ten_minutes_are_wanted() {
         let start = Instant::now();
         let at = |seconds| start + Duration::from_secs(seconds);
         let mut recent = Recent::default();
@@ -793,14 +856,16 @@ mod tests {
         recent.focus(Some(&pi(2)), at(10));
         recent.focus(Some(&pi(3)), at(20));
         recent.focus(Some(&pi(4)), at(30));
+        // Which three of them hold is for looking for their scopes to say
+        // (given_holds), so every one is wanted here.
         assert_eq!(
             recent.held(at(32)),
-            [pi(4), pi(3), pi(2)],
+            [pi(4), pi(3), pi(2), pi(1)],
             "the focused first, then the latest left"
         );
         // Going back to one moves it up at once rather than twice.
         recent.focus(Some(&pi(2)), at(40));
-        assert_eq!(recent.held(at(40)), [pi(2), pi(4), pi(3)]);
+        assert_eq!(recent.held(at(40)), [pi(2), pi(4), pi(3), pi(1)]);
         // Leaving for an app keeps the pi he left held, until it ages out.
         let slack = Window {
             id: 70,
@@ -809,11 +874,11 @@ mod tests {
             title: String::new(),
         };
         recent.focus(Some(&slack), at(50));
-        assert_eq!(recent.held(at(50)), [pi(2), pi(4), pi(3)]);
+        assert_eq!(recent.held(at(50)), [pi(2), pi(4), pi(3), pi(1)]);
         assert_eq!(
             recent.held(at(50 + 599)),
             [pi(2)],
-            "4 and 3 were left earlier"
+            "4, 3 and 1 were left earlier"
         );
         assert_eq!(recent.held(at(50 + 600)), [] as [Window; 0]);
     }
@@ -830,14 +895,14 @@ mod tests {
         recent.focus(Some(&pi(5)), at(30_500));
         assert_eq!(
             recent.held(at(32_500)),
-            [pi(5), pi(3), pi(2)],
+            [pi(5), pi(3), pi(2), pi(1)],
             "4 had the focus for half a second, on the way to 5"
         );
         recent.focus(Some(&pi(2)), at(40_000));
         recent.focus(Some(&pi(6)), at(40_500));
         assert_eq!(
             recent.held(at(42_500)),
-            [pi(6), pi(5), pi(3)],
+            [pi(6), pi(5), pi(3), pi(2), pi(1)],
             "passing over 2 again neither brings it up nor forgets it"
         );
         recent.keep_only(|id| id != 5 && id != 3);
@@ -1299,6 +1364,22 @@ mod tests {
     }
 
     #[test]
+    fn a_session_window_or_a_plain_kitty_may_hold_a_session() {
+        assert!(pi(1).candidate(), "a session's window");
+        assert!(
+            kitty(1).candidate(),
+            "a plain kitty, whose shell may attach one"
+        );
+        for app_id in ["slack", "kitty-quick", "org.kitty"] {
+            let window = Window {
+                app_id: app_id.into(),
+                ..pi(1)
+            };
+            assert!(!window.candidate(), "{app_id} holds no session");
+        }
+    }
+
+    #[test]
     fn every_window_left_within_two_hours_is_kept_in_memory() {
         let start = Instant::now();
         let at = |seconds| start + Duration::from_secs(seconds);
@@ -1417,6 +1498,152 @@ mod tests {
                 "app-kitty-mycelium-pi-7.scope"
             ],
             "a held pi's scope is left out, whatever its agents' commands say"
+        );
+    }
+
+    #[test]
+    fn a_plain_kitty_window_he_is_at_or_was_at_is_among_those_wanted() {
+        let start = Instant::now();
+        let mut recent = Recent::default();
+        recent.focus(Some(&kitty(16)), start);
+        assert_eq!(
+            recent.held(start + Duration::from_secs(10)),
+            [kitty(16)],
+            "the window Joel types into is wanted"
+        );
+        let mut recent = Recent::default();
+        recent.seed(
+            &[(kitty(16), Duration::from_mins(165))],
+            Duration::from_secs(10_000),
+            start,
+        );
+        assert_eq!(
+            recent.held(start),
+            [kitty(16)],
+            "one left 100 s before the sorter started is taken up"
+        );
+    }
+
+    #[test]
+    fn a_kitty_window_whose_shell_attaches_a_session_holds_its_scope_and_that_sessions_pi() {
+        let start = Instant::now();
+        let mut recent = Recent::default();
+        recent.focus(Some(&kitty(16)), start);
+        let wanted = recent.held(start + Duration::from_secs(10));
+        assert_eq!(wanted, [kitty(16)], "the window Joel types into is wanted");
+        let scopes = [
+            ("kitty-5269-0.scope".to_owned(), vec![]),
+            (
+                "mycelium-pi-67c3ecff.scope".to_owned(),
+                vec!["pi-session.3".to_owned()],
+            ),
+        ];
+        let pis = ["mycelium-pi-".to_owned()];
+        let own = scope_of(&wanted[0], &scopes, &pis);
+        assert_eq!(own, Some("kitty-5269-0.scope"), "its kitty's one scope");
+        // Joel typed the attach in the zsh his kitty started.
+        let procs = [(5270, 5269, "zsh"), (5301, 5270, "mycelium")];
+        let cmdline = |pid| {
+            (pid == 5301)
+                .then(|| [&b"mycelium\0--realm\0work\0attach\0"[..], b"67c3ecff\0"].concat())
+        };
+        let ids = window_ids(&procs, 5269, cmdline, |_| Vec::new());
+        assert_eq!(ids, ["67c3ecff"], "the session its shell's attach names");
+        let pi = pi_scope(&ids, &[PathBuf::from("/cg/agents.slice")], &pis, |scope| {
+            scope == Path::new("/cg/agents.slice/mycelium-pi-67c3ecff.scope")
+        });
+        let own = own.map(|unit| PathBuf::from("/cg/app.slice").join(unit));
+        let (held, kept) = held_and_kept(given_holds([(&wanted[0], true, own, pi)]));
+        let both = [
+            PathBuf::from("/cg/app.slice/kitty-5269-0.scope"),
+            PathBuf::from("/cg/agents.slice/mycelium-pi-67c3ecff.scope"),
+        ];
+        assert_eq!(
+            held, both,
+            "its kitty's scope and the pi it attaches are held"
+        );
+        assert_eq!(kept, both, "and kept in memory");
+    }
+
+    #[test]
+    fn a_kitty_window_running_only_a_shell_holds_nothing() {
+        let procs = [(5270, 5269, "zsh")];
+        let ids = window_ids(&procs, 5269, |_| Some(b"-zsh\0".to_vec()), |_| Vec::new());
+        let pis = ["mycelium-pi-".to_owned()];
+        let pi = pi_scope(&ids, &[PathBuf::from("/cg/agents.slice")], &pis, |_| true);
+        assert_eq!(pi, None, "a shell attaches no session");
+        let own = |n| Some(PathBuf::from(format!("/cg/app.slice/kitty-5269-{n}.scope")));
+        let (held, kept) = held_and_kept(given_holds([
+            (&kitty(16), true, own(0), pi.clone()),
+            (&kitty(17), false, own(1), pi),
+        ]));
+        assert_eq!(
+            held,
+            [] as [PathBuf; 0],
+            "a plain shell never gets the floor"
+        );
+        assert_eq!(kept, [] as [PathBuf; 0], "nor is it kept in memory");
+    }
+
+    #[test]
+    fn a_pi_window_stays_held_while_he_moves_through_three_shells() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut recent = Recent::default();
+        recent.focus(Some(&pi(1)), at(0));
+        recent.focus(Some(&kitty(2)), at(10));
+        recent.focus(Some(&kitty(3)), at(20));
+        recent.focus(Some(&kitty(4)), at(30));
+        let wanted = recent.held(at(32));
+        assert_eq!(
+            wanted,
+            [kitty(4), kitty(3), kitty(2), pi(1)],
+            "every window he was at within ten minutes, latest first"
+        );
+        let own = |window: &Window| Some(format!("window-{}", window.id));
+        let its_pi = |window: &Window| window.session().then(|| format!("pi-{}", window.id));
+        let (held, _) = held_and_kept(given_holds(
+            wanted
+                .iter()
+                .map(|window| (window, true, own(window), its_pi(window))),
+        ));
+        assert_eq!(
+            held,
+            ["window-1", "pi-1"],
+            "the shells found no pi, so the pi window he left keeps its hold"
+        );
+    }
+
+    #[test]
+    fn holds_go_to_the_first_three_wanted_windows_whose_scopes_are_found() {
+        let windows = [pi(1), kitty(2), pi(3), pi(4), pi(5), pi(6)];
+        let found =
+            |id: u64, pi: bool| (Some(format!("window-{id}")), pi.then(|| format!("pi-{id}")));
+        let scopes = [
+            (true, (None, None)),
+            (true, found(2, true)),
+            (true, found(3, false)),
+            (true, found(4, true)),
+            (true, found(5, true)),
+            (false, found(6, false)),
+        ];
+        let (held, kept) = held_and_kept(given_holds(
+            windows
+                .iter()
+                .zip(scopes)
+                .map(|(window, (wanted, (own, pi)))| (window, wanted, own, pi)),
+        ));
+        assert_eq!(
+            held,
+            ["window-2", "pi-2", "window-3", "window-4", "pi-4"],
+            "one unfound takes no place, and a kitty's pi and a window alone take one each"
+        );
+        assert_eq!(
+            kept,
+            [
+                "window-2", "pi-2", "window-3", "window-4", "pi-4", "window-5", "pi-5", "window-6"
+            ],
+            "those past the three are only kept"
         );
     }
 
