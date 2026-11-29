@@ -732,14 +732,24 @@ fn fetch_or_keep(fetch: impl Fn() -> io::Result<String>) -> bool {
 
 /// The record of broken units told, at `path`. One barred is refused, as
 /// it can't be written either. One torn, or of another shape, is moved
-/// aside to `units.json.torn`, said on stderr, and read as none told: each
-/// spell under way is told once more, rather than none ever again while
-/// the record stays refused.
+/// aside, appended on a line of its own to `units.json.torn` so an earlier
+/// one set aside stays (#6959's round, F169, F182, F186), said on stderr,
+/// and read as none told: each spell under way is told once more, rather
+/// than none ever again while the record stays refused.
 fn units_told(path: &Path) -> io::Result<units::Told> {
     match whole::read_kept(path) {
         Err(err) if err.kind() == io::ErrorKind::InvalidData => {
             let aside = path.with_extension("json.torn");
-            fs::rename(path, &aside)?;
+            let mut torn = fs::read(path)?;
+            torn.push(b'\n');
+            io::Write::write_all(
+                &mut fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&aside)?,
+                &torn,
+            )?;
+            fs::remove_file(path)?;
             eprintln!(
                 "cadence: {err}; moved to {}, and each spell under way is told again",
                 aside.display()
@@ -799,17 +809,22 @@ mod tests {
     fn a_torn_record_of_units_told_is_moved_aside_and_read_as_none_told() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let path = root.path().join("units.json");
+        // A second torn record joins the first set aside, never replaces it.
+        let mut aside = String::new();
         for torn in ["{\"spells\":{\"a\":", "{\"spells\":5}"] {
             fs::write(&path, torn).expect("a torn record");
             let told = units_told(&path).expect("a torn record read as none told");
             assert!(told.spells.is_empty(), "a torn record was read: {torn}");
+            aside.push_str(torn);
+            aside.push('\n');
             assert_eq!(
                 (
                     path.exists(),
                     fs::read_to_string(path.with_extension("json.torn")).ok()
                 ),
-                (false, Some(torn.to_owned())),
-                "a torn record wasn't moved aside whole, so the tick would refuse it for good"
+                (false, Some(aside.clone())),
+                "a torn record wasn't moved aside whole beside any set aside before, so the \
+                 tick would refuse it for good or one set aside was lost"
             );
         }
         fs::create_dir(&path).expect("a barred record");
