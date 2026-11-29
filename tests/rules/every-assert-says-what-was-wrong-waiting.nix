@@ -27,7 +27,7 @@
   "modules/disk-guard/tests/guard/anchor.rs" = 3;
   "modules/disk-guard/tests/guard/cli.rs" = 2;
   "modules/disk-guard/tests/guard/collecting.rs" = 6;
-  "modules/disk-guard/tests/guard/commands.rs" = 7;
+  "modules/disk-guard/tests/guard/commands.rs" = 5;
   "modules/disk-guard/tests/guard/config.rs" = 2;
   "modules/disk-guard/tests/guard/daemon.rs" = 21;
   "modules/disk-guard/tests/guard/decide.rs" = 18;
@@ -56,9 +56,9 @@
   "modules/disk-guard/tests/guard/pool.rs" = 1;
   "modules/disk-guard/tests/guard/procs.rs" = 7;
   "modules/disk-guard/tests/guard/reclaim.rs" = 4;
-  "modules/disk-guard/tests/guard/serve.rs" = 8;
+  "modules/disk-guard/tests/guard/serve.rs" = 7;
   "modules/disk-guard/tests/guard/snapshots.rs" = 7;
-  "modules/disk-guard/tests/guard/socket.rs" = 5;
+  "modules/disk-guard/tests/guard/socket.rs" = 4;
   "modules/disk-guard/tests/guard/state.rs" = 2;
   "modules/disk-guard/tests/guard/survey.rs" = 4;
   "modules/disk-guard/tests/guard/temp.rs" = 3;
@@ -176,8 +176,6 @@
   "modules/update-to-main/src/session.rs" = 1;
   "modules/update-to-main/src/system.rs" = 11;
   "modules/update-to-main/tests/update/main.rs" = 11;
-  "modules/wifid/daemon/src/detail.rs" = 2;
-  "modules/wifid/daemon/src/service.rs" = 5;
   "modules/wifid/daemon/src/state.rs" = 18;
   "modules/wifid/daemon/src/supplicant.rs" = 7;
   "tests/desktop/launcher/desktop-launcher-finds-by-name-vm-test.py" = 1;
