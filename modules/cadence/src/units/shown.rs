@@ -46,6 +46,22 @@ pub fn emptied(unit: &str, said: &str) -> bool {
     scope && once(said, "Result") == Some("resources")
 }
 
+/// The lines of `listed`, as `systemctl --failed` says them, a unit first
+/// on each, but for scopes `show` says were [`emptied`], so the day's
+/// readings don't count as down what the unit watch leaves out (#7545's
+/// round, F4, F12, F15). `show` is asked only of scopes, and gives what
+/// `systemctl show -p Result` says of one.
+pub fn still_down(listed: &str, show: impl Fn(&str) -> String) -> String {
+    listed
+        .lines()
+        .filter(|line| {
+            let unit = line.split_whitespace().next().unwrap_or_default();
+            !(unit.ends_with(".scope") && emptied(unit, &show(unit)))
+        })
+        .flat_map(|line| [line, "\n"])
+        .collect()
+}
+
 /// The value `said` gives `key`, only when it gives it once.
 fn once<'a>(said: &'a str, key: &str) -> Option<&'a str> {
     let mut values = said
@@ -82,6 +98,33 @@ mod tests {
                 "the watch reads {key} but doesn't ask systemd for it: {asked:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_day_counts_down_every_failed_unit_but_an_emptied_scope() {
+        let listed = "camera.service loaded failed failed Camera\n\
+                      app-a-1.scope loaded failed failed A\n\
+                      app-b-2.scope loaded failed failed B\n";
+        let asked = std::cell::RefCell::new(Vec::new());
+        let show = |unit: &str| {
+            asked.borrow_mut().push(unit.to_owned());
+            if unit == "app-a-1.scope" {
+                "Result=resources".to_owned()
+            } else {
+                "Result=oom-kill".to_owned()
+            }
+        };
+        assert_eq!(
+            still_down(listed, show),
+            "camera.service loaded failed failed Camera\n\
+             app-b-2.scope loaded failed failed B\n",
+            "the day counted an emptied scope as down, or lost a unit still down"
+        );
+        assert_eq!(
+            *asked.borrow(),
+            ["app-a-1.scope", "app-b-2.scope"],
+            "systemd was asked of a unit that isn't a scope, or not of each scope"
+        );
     }
 
     #[test]

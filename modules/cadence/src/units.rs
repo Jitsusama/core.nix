@@ -31,8 +31,8 @@ use crate::holders::a_run;
 pub mod journal;
 mod shown;
 
-pub use shown::leave_runs;
 use shown::{SHOW, emptied, shown_from};
+pub use shown::{leave_runs, still_down};
 
 /// How far back restarts are counted.
 pub const WITHIN: i64 = 15 * 60;

@@ -623,7 +623,11 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
     let failed = ["--system", "--user"]
         .iter()
         .filter_map(|scope| {
-            command("systemctl", &[scope, "--failed", "--plain", "--no-legend"]).ok()
+            let listed =
+                command("systemctl", &[scope, "--failed", "--plain", "--no-legend"]).ok()?;
+            Some(crate::units::still_down(&listed, |unit| {
+                command("systemctl", &[scope, "show", "-p", "Result", unit]).unwrap_or_default()
+            }))
         })
         .collect::<String>();
     let mesh = Mesh {
