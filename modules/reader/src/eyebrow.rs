@@ -75,6 +75,7 @@ fn when(changed: &jiff::Zoned, now: &jiff::Zoned) -> String {
 #[cfg(test)]
 mod tests {
     use super::{lives, said, when};
+    use crate::test_folder::TestFolder;
 
     fn at(year: i16, month: i8, day: i8, hour: i8, minute: i8) -> jiff::Zoned {
         jiff::civil::date(year, month, day)
@@ -85,7 +86,7 @@ mod tests {
 
     #[test]
     fn a_file_lives_in_its_repositorys_folders_or_else_its_own() {
-        let dir = std::env::temp_dir().join(format!("reader-lives-{}", std::process::id()));
+        let dir = TestFolder::new("lives");
         let repo = dir.join("core.nix");
         std::fs::create_dir_all(repo.join(".git")).expect("a repository");
         std::fs::create_dir_all(repo.join("docs/notes")).expect("its folders");
@@ -97,7 +98,6 @@ mod tests {
             "core.nix \u{b7} docs \u{b7} notes"
         );
         assert_eq!(lives(&dir.join("loose/page.md")), "loose");
-        std::fs::remove_dir_all(&dir).expect("cleaned");
     }
 
     #[test]
