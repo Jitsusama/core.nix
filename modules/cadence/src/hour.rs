@@ -18,14 +18,19 @@
 //! records, and `reviews` the harness's review records.
 //!
 //! Long because the run reads each record the measures need and keeps the
-//! hour, its ledger and its sends in order, and its tests sit beside it.
+//! hour, its ledger and its sends in order, it gathers every measure the
+//! hour reads into one list, so a measure is added in one place, and its
+//! tests sit beside it.
 
 mod card;
 mod falling;
 mod good;
+// The axes read the asks list whole, and judge each of its lines a record,
+// by the hour's rule.
 pub(crate) mod ledger;
 mod lines;
-mod measures;
+// The axes read an ask's dates as the hour's measures do.
+pub(crate) mod measures;
 mod met;
 mod moved;
 mod net;
@@ -69,6 +74,10 @@ const NET_RULES: &str = "80ECO2";
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
 
+/// Where the machine's switches are kept, under the state folder, named
+/// here alone so the hour and its measures read the one record.
+const SWITCHES: &str = "integration/switches.jsonl";
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
 /// prints the hour's card, and sends it to the address given, the
 /// orchestrator's; one without `--to` is a look, keeping nothing. Each
@@ -96,10 +105,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     hour(to.as_deref(), &checkouts, &realms).map_err(failed)
 }
 
+/// What the hour kept, in its folder; the axes read it there too.
+pub(crate) const KEPT: &str = "hour.json";
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (_, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
-    let kept_at = folder.join("hour.json");
+    let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
     // Read once, so the misses measured and the words told for them come
     // from the same ledger; one not read whole leaves the misses unjudged.
@@ -444,7 +456,7 @@ fn gather(
     // hour has this one's count to read against.
     let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
-    let switches = text(&state_home.join("integration/switches.jsonl"));
+    let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.
     let findings = measures::findings(
@@ -483,6 +495,14 @@ fn gather(
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
     all.extend(parted::dates_at_risk(state_home, &core, &asks, now));
+    all.push(measures::unproven::read(
+        state_home,
+        folder,
+        checkouts,
+        &asks,
+        now,
+        Path::new("/"),
+    ));
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);

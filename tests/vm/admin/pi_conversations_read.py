@@ -15,15 +15,17 @@ if TYPE_CHECKING:
 # tests/desktop names it.
 CUT_SHORT = 124
 # What a host may write that would read as the quoting's own: a backslash as the start of an
-# escape, a pipe as the line break failure_read writes between lines.
-QUOTED = {"\\": "\\\\", "|": "\\|"}
+# escape, a pipe as the line break failure_read writes between lines, and a backtick as the end
+# of a read never_did quotes, so the words between its reads can't be forged inside one.
+QUOTED = {"\\": "\\\\", "|": "\\|", "`": "\\`"}
 
 
 def escaped(line: str) -> str:
     """Give a line with each character that isn't printable written as its escape.
 
     That takes in every control code a terminal acts on, and invisible ones too, such as a
-    no-break space. A backslash and a pipe are escaped as well, so the line reads back one way.
+    no-break space. A backslash, a pipe and a backtick are escaped as well, so the line reads
+    back one way, and so does the failure quoting it.
     """
     return "".join(
         QUOTED.get(c) or (c if c.isprintable() else c.encode("unicode_escape").decode())
@@ -46,6 +48,18 @@ def failure_read(status: int, out: str, seconds: int) -> str:
     if status != 0:
         return f"nothing, as it exited {status}: {said or 'saying nothing'}"
     return said or "nothing at all"
+
+
+def never_did(what: str, standing: str, manager: str, own: str) -> str:
+    """Give a failed wait's message: what the host never did, then each read in backticks.
+
+    Each read is failure_read's, which escapes a backtick the host wrote, so a read ends only at
+    its closing backtick and the words between reads are never the host's.
+    """
+    return (
+        f"the host never {what}; the unit says `{standing}`;"
+        f" its manager's journal ends `{manager}`; its own ends `{own}`"
+    )
 
 
 def read_for_failure(run: Callable[[], tuple[int, str]], seconds: int) -> str:

@@ -396,8 +396,7 @@ fn written(
     record["whole"] = json!(traced_whole);
     record["carried"] = json!(carried);
     record["waiting"] = json!(left);
-    fs::write(&writing, record.to_string()).map_err(failed)?;
-    fs::rename(&writing, at).map_err(failed)
+    crate::whole::written(at, &writing, &record.to_string()).map_err(failed)
 }
 
 /// Evaluate the check `name` alone from `checks`, a plain path's, under

@@ -101,6 +101,7 @@ import "launcher/PlaceRow.js" as PlaceRow
 import "launcher/SystemPart.js" as SystemPart
 import "launcher/Weighing.js" as Weighing
 import "launcher/WidestVerb.js" as WidestVerb
+import "launcher/FootReturn.js" as FootReturn
 import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
@@ -3424,6 +3425,13 @@ Scope {
                 [":", hints.commands ?? ""]]
                 .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
         }
+        // A row whose Return does nothing says no Return, its other keys
+        // kept (FootReturn.js), as a safe-word stop with no link.
+        return FootReturn.keysOf(choice, rowKeys(choice));
+    }
+
+    // A row's keys, as the foot says them outside a drawer and visual.
+    function rowKeys(choice) {
         // The row landed on says the act a second Return does, its verb in
         // strong and its key in text, as the selected row's name and note
         // are, since it's the one key that changes something now and rank
@@ -7870,6 +7878,13 @@ Scope {
                 Awaited.framesTimed(surface.FramePresentation.framesBegun,
                     frame => surface.FramePresentation.timesOf(frame)), answersWaitedFor);
         Report.say(`key framed ${newest.text}`);
+        keyCollecting = Heap.collected() - newest.collected;
+        // Pressed into an idle collection, a key may have waited for one of
+        // its slices before it was heard, which its share above doesn't count.
+        for (const key of drawnKeys) {
+            if (Collector.idleInto(idleCycle, key.pressed) >= 0)
+                keysIntoIdle += 1;
+        }
         // Timed from its press, where the compositor stamped one, as Joel
         // feels it: timed from its handler, a key heard 37 ms late behind an
         // opening's work drew within 8 ms of it and was never said (ZINAWZ,
@@ -7889,7 +7904,8 @@ Scope {
                 pressed: felt.pressed,
                 waiting: Math.round(newest.begun - newest.done),
                 drawing: Math.round(shown - newest.begun),
-                collecting: Math.round(Heap.collected() - newest.collected),
+                collecting: Math.round(keyCollecting),
+                idleInto: Collector.idleIntoSaid(Collector.idleInto(idleCycle, newest.pressed)),
                 thread: newest.thread,
                 // The frames before its own, which a slow key's line counts
                 // (Trials.js's framesBefore), read only for a key said.
@@ -7973,6 +7989,12 @@ Scope {
     property var keysHeard: []
     property var keysDone: []
     property int keysTimed: 0
+    // What the collector ran of the newest key framed, from its being
+    // heard to its frame, as a slow key's line says it, kept for a key too
+    // quick to be said too, so the check that an idle opening collects
+    // between keys reads the key after it whatever it took
+    // (tests/idle-collection-on-niri-test.py).
+    property real keyCollecting: 0
 
     // The last f or F, which ; and , go again (Finding.js).
     property var lastLetter: null
@@ -9419,15 +9441,25 @@ Scope {
         // the frame it's drawn in began, when that frame's swap began and
         // when it reached the screen, in milliseconds of the monotonic
         // clock, oldest first, a key at each place in all six, its press
-        // null if no press made it; and how many keys have reached a frame
-        // since the shell started.
+        // null if no press made it; how many keys have reached a frame
+        // since the shell started; and what the collector ran of the newest.
+        // Beside them, for the idle check, the idle collections, each from
+        // its start to its end, -1 while it runs (idleCycle); the last
+        // opening's first frame; when it was last shown or asked, which
+        // counts as heard (idleShown); when its timer last looked; how many
+        // keys since the last closing were pressed into one (keysIntoIdle);
+        // and the chunks now and where the room was last left.
         function framed(): string {
             const drawn = root.keysFramed.length;
             return JSON.stringify({ timed: root.keysTimed, clock: "monotonic",
                 pressed: root.keysPressed.slice(0, drawn),
                 heard: root.keysHeard.slice(0, drawn), done: root.keysDone.slice(0, drawn),
                 begun: root.keysBegun, rendered: root.keysRendered,
-                frames: root.keysFramed });
+                frames: root.keysFramed, collecting: root.keyCollecting,
+                idle: root.idleCycles.concat(root.idleCycle?.end < 0 ? [root.idleCycle] : []),
+                shownFirst: root.shownFirst, shown: root.idleShown, ticked: root.idleTicked,
+                marked: root.keysIntoIdle, chunks: Heap.standing().chunks,
+                chunksFrom: root.idleChunksFrom });
         }
 
         // How many rows each source has made since the shell started, by
@@ -12080,9 +12112,18 @@ Scope {
     property int openingsDrawn: 0
     function askedToOpen() {
         toldFromOutside += 1;
+        // A chord into a place while it's open asks here and does the
+        // place's work without opening again, so it counts as heard.
+        idleShown = KeyTimes.now();
         if (!open && !opening) {
             Heap.leaveRoom(openingRoom);
+            // An idle collection still running from before a closing whose
+            // own collection hasn't come yet leaves no room of its own over
+            // this one (idleCycleEnded).
+            if (idleCycle !== null && idleCycle.end < 0)
+                idleCycle = Object.assign({}, idleCycle, { leaves: false });
             openAskedHeap = Heap.standing();
+            idleChunksFrom = openAskedHeap.chunks;
             openAsked = KeyTimes.now();
             openAskedClocks = feltClocks();
             openWorkedClocks = null;
@@ -12715,6 +12756,10 @@ Scope {
     // When its first frame was swapped, so its drawing is that frame's
     // own, and the frames waited for niri's size are said apart as sizing.
     property real openFirstDrawn: -1
+    // The last opening's first frame, kept past its timing, which forgets
+    // openFirstDrawn, so the idle check sees no collection came within
+    // 700 ms of it (the framed IPC).
+    property real shownFirst: -1
     // And that frame's drawing said apart as a key's is (frameSplit), read
     // as its swap is heard, since the render thread keeps only its last 16
     // frames' times and an opening may wait 20 for its size: Joel's at
@@ -12761,6 +12806,7 @@ Scope {
         openFramesWaited += 1;
         if (openFirstDrawn < 0) {
             openFirstDrawn = swappedAt ?? KeyTimes.now();
+            shownFirst = openFirstDrawn;
             openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn);
             openFirstMade = tallies();
             openFirstWeighings = keysWeighings;
@@ -13316,6 +13362,88 @@ Scope {
     // against where the collector would start, weighed before it collects,
     // so whether 32 is still ample is read there.
     readonly property real openingRoom: 32
+    // While the launcher is open and nobody's at it, it collects once its
+    // chunks have grown far enough past where the room was last left, at
+    // the ask or its last such collection, so a long opening's collection
+    // comes between keys rather than inside one, and leaves the room again
+    // as collectClosed does (Collector.idleCollectionDue says when, and why
+    // then). KeyTimes hears every key, click and scroll however it reaches
+    // the launcher, so nothing here marks them, but not the chord that
+    // opens it, a chord into a place while it's open, nor : in a viewer,
+    // so its being shown and every ask count as heard too (idleShown).
+    // Never while it opens or parts, nor until the opening's felt record
+    // has settled or while a key waits for answers, which time their own
+    // frames and would blame a collection of ours on Qt's.
+    property real idleChunksFrom: 0
+    property real idleShown: 0
+    Timer {
+        interval: 100
+        repeat: true
+        running: root.open && !root.opening && root.parting === "" && !feltTicking.running
+            && root.answersAwaited === null
+        onRunningChanged: {
+            if (running)
+                root.idleShown = KeyTimes.now();
+        }
+        onTriggered: root.collectIdle()
+    }
+    // It collects in Qt's own slices, a few milliseconds each, with the
+    // event loop between them (Heap.collectInSlices), since gc() runs the
+    // whole collection at once and a key pressed during it waited all of
+    // it, 31 ms at the median and 91 at most in the lab, before it was even
+    // heard (#7457's council, 2026-11-28). The room is left once its slices
+    // have ended (idleCycleEnded), as collectClosed leaves it after its own.
+    // `idleCycle` is the last such collection, its `end` -1 while it runs,
+    // so a key pressed into it says so (Collector.idleInto), and
+    // `idleCycles` the ones ended since the shell started, the last 20.
+    property var idleCycle: null
+    property var idleCycles: []
+    property int keysIntoIdle: 0
+    // When the timer last looked, so the idle check aims a key at a look.
+    property real idleTicked: 0
+    function collectIdle() {
+        const began = KeyTimes.now();
+        idleTicked = began;
+        const quietFrom = Collector.idleQuietFrom(KeyTimes.lastInputHeard(), idleShown);
+        const before = Heap.standing().chunks;
+        if (!Collector.idleCollectionDue(began, quietFrom, before, idleChunksFrom))
+            return;
+        // One still running, or ended with its end not yet heard, grows
+        // nothing it hasn't yet freed, so it would be due again at once;
+        // the heap refuses a second while one runs, Qt's own included.
+        if ((idleCycle !== null && idleCycle.end < 0) || !Heap.collectInSlices())
+            return;
+        idleCycle = { began, end: -1, before, quiet: began - quietFrom, leaves: true };
+        // A heap small enough to collect in its first slice ends here.
+        if (!Heap.standing().collecting)
+            idleCycleEnded("");
+    }
+    Connections {
+        target: Heap
+
+        function onSlicesEnded() {
+            root.idleCycleEnded("");
+        }
+    }
+    // An idle collection has ended, by its own slices or finished by what
+    // `finishedBy` names, so it leaves the room once, unless the room was
+    // left over it since by an ask or a closing (`leaves`), whose own room
+    // it would leave again, and says its line. Heard again for the same
+    // one, as its end is heard after a closing finished it, it does nothing.
+    function idleCycleEnded(finishedBy) {
+        const cycle = idleCycle;
+        if (cycle === null || cycle.end >= 0)
+            return;
+        const end = KeyTimes.now();
+        if (cycle.leaves)
+            Heap.leaveRoom(openingRoom);
+        const after = Heap.standing().chunks;
+        if (cycle.leaves)
+            idleChunksFrom = after;
+        idleCycle = Object.assign({}, cycle, Heap.slices(), { end, after, finishedBy });
+        idleCycles = idleCycles.concat([idleCycle]).slice(-20);
+        console.info(Collector.idleCollectedSaid(idleCycle));
+    }
     function collectClosed() {
         // A count or a weighing already due would land within a second of
         // this closing, so it waits for the resume below instead; what it
@@ -13332,8 +13460,14 @@ Scope {
         // and resident, and only the collection's own weighing says those.
         const reached = Heap.standing();
         const began = KeyTimes.now();
+        // An idle collection still under way is this one's to finish: gc()
+        // finishes the cycle running rather than starting a second
+        // (Heap.collectInSlices), and the room is left once, here.
+        if (idleCycle !== null && idleCycle.end < 0)
+            idleCycle = Object.assign({}, idleCycle, { leaves: false });
         gc();
         Heap.leaveRoom(openingRoom);
+        idleCycleEnded(reached.collecting ? "its closing" : "");
         const collected = KeyTimes.now();
         const weight = Heap.weigh();
         const allocator = Heap.allocator();
@@ -13380,7 +13514,9 @@ Scope {
             + (allocator.used === undefined ? ""
                 : `; jemalloc ${Math.round(allocator.used)} MB in use of`
                 + ` ${Math.round(allocator.resident)} MB resident,`
-                + ` ${Math.round(allocator.kept)} MB freed and kept`));
+                + ` ${Math.round(allocator.kept)} MB freed and kept`)
+            + Collector.keysIntoIdleSaid(keysIntoIdle));
+        keysIntoIdle = 0;
         const next = Weighing.afterClosing(heapWeighed, KeyTimes.now() >= censusDue);
         if (next === "census")
             censusLater.restart();
@@ -13502,7 +13638,11 @@ Scope {
             }
             // A name from holders() is filtered for the journal, so it's
             // safe to say when freedBy() won't say it, its holder emptied.
+            // What's outside the heap leaves out text shared with a string
+            // no collection has freed yet (Heap.freedBy), which letting go
+            // may free too, so the line says so rather than claiming it all.
             console.info("launcher: " + (freed.held ? freed.said
+                + "; text shared with a string no collection has freed yet isn't counted"
                 : name + " holds nothing now"));
             if (Weighing.countsTurn(root.heapWeighed) === "weigh")
                 freedLater.restart();

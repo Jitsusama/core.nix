@@ -218,6 +218,12 @@ pub struct Collection {
     pub periods: Vec<Words>,
     pub cuts: Vec<Words>,
     pub examples: Vec<String>,
+    /// Each period's spend under each cut, summed, by "<period>/<cut>",
+    /// for the socket to tell the command line (`report::Tally`). It's
+    /// kept out of `collection.json`, whose readers lay out the reports
+    /// ready made.
+    #[serde(skip)]
+    pub tallies: BTreeMap<String, report::Tally>,
 }
 
 /// Whether a line is a finding that wants a look, which comes first.
@@ -743,19 +749,30 @@ fn quiet_finding(finding: &Finding) -> Line {
 }
 
 /// Every report, by its id, as the collection keeps it.
-fn reports(picture: &Picture, config: &crate::config::Config) -> BTreeMap<String, (Report, Shown)> {
+type Reports = BTreeMap<String, (Report, Shown)>;
+
+/// Every report, by its id, as the collection keeps it, and each period's
+/// spend under each cut summed, which they're laid out from.
+fn reports(
+    picture: &Picture,
+    config: &crate::config::Config,
+) -> (Reports, BTreeMap<String, report::Tally>) {
     let mut reports = BTreeMap::new();
+    let mut tallies = BTreeMap::new();
     let mut keep = |id: String, words: &str, report: Report| {
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
     };
     for period in Period::ALL {
         for cut in Cut::ALL {
+            let id = format!("{}/{}", period.id(), cut.id());
+            let tally = report::tally(picture, period, cut);
             keep(
-                format!("{}/{}", period.id(), cut.id()),
+                id.clone(),
                 &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
-                report::cut(picture, period, cut, TOP),
+                tally.report(period, cut, TOP),
             );
+            tallies.insert(id, tally);
         }
     }
     keep(
@@ -788,7 +805,7 @@ fn reports(picture: &Picture, config: &crate::config::Config) -> BTreeMap<String
             config.detectors.floor,
         ),
     );
-    reports
+    (reports, tallies)
 }
 
 /// The widest cap first: it's the one a week's work runs into.
@@ -1080,7 +1097,7 @@ pub fn collection(
     findings: &[Finding],
     config: &crate::config::Config,
 ) -> Collection {
-    let reports = reports(picture, config);
+    let (reports, tallies) = reports(picture, config);
     let standing = crate::standing::standing(picture, config, None);
     let now = now(picture, &reports, &standing);
     let mut more = Vec::new();
@@ -1164,6 +1181,7 @@ pub fn collection(
         ]
         .map(str::to_owned)
         .to_vec(),
+        tallies,
     }
 }
 
@@ -1260,6 +1278,7 @@ pub fn held(shape: i64) -> Collection {
         periods: Vec::new(),
         cuts: Vec::new(),
         examples: Vec::new(),
+        tallies: BTreeMap::new(),
     }
 }
 
@@ -1594,6 +1613,18 @@ mod tests {
         let config = config();
         let picture = Picture::read(&history, &config, NOW).unwrap();
         let collected = collection(&picture, &[], &config);
+        // The pass keeps a tally for every period under every cut, by the
+        // id the command line asks for it by, as a read of its own sums.
+        for period in report::Period::ALL {
+            for by in report::Cut::ALL {
+                let id = format!("{}/{}", period.id(), by.id());
+                assert_eq!(
+                    collected.tallies.get(&id),
+                    Some(&report::tally(&picture, period, by)),
+                    "the pass kept no tally {id} as a read sums it"
+                );
+            }
+        }
         assert_eq!(
             collected.sessions,
             BTreeMap::from([

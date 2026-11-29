@@ -271,6 +271,33 @@ def test_return_goes_into_an_answer_with_parts_and_y_copies_it(shell: Shell) -> 
     copied(shell, "12*7", "84")
 
 
+def test_ctrl_y_puts_in_a_sums_place_what_its_return_copies(shell: Shell) -> None:
+    """Ctrl+Y puts in a sum's place what its Return copies, not the headline it shows.
+
+    A sum has no rows and asks no question, so no row is selected: its answer stands above
+    them, said in the field's grey, grouped as it's shown but bare as it's copied. Ctrl+Y puts
+    in what's copied (KeyActs.answerPut), so the sum can be carried on as a number.
+    """
+    shell.answer("1000*1000")
+    with shell.told("parted copied"):
+        shell.send_key("ret")
+    shell.launcher_closed()
+    copy = shell.copied()
+    assert copy not in {"", "1,000,000"}, f"Return on 1000*1000 copied {copy!r}"
+    shell.answer("1000*1000")
+    shell.launcher_until(
+        lambda shown: shown["current"] == -1 and shown["completion"] == " = 1,000,000"
+    )
+    shell.send_key("ctrl-y")
+    try:
+        shell.launcher_until(lambda shown: shown["typed"] == copy)
+    except AssertionError as failed:
+        typed = shell.showing()["typed"]
+        message = f"{failed}\nCtrl+Y put {typed!r} in, where Return copied {copy!r}"
+        raise AssertionError(message) from failed
+    shell.close_launcher()
+
+
 def test_arming_goes_as_the_launcher_shuts(shell: Shell) -> None:
     """A row armed is let go as the launcher shuts, by a key the line never takes.
 
