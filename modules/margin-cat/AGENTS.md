@@ -495,7 +495,7 @@ once rather than fading.
 
 ### Faster, Truer and More at Play
 
-Joel, 2026-11-28 14:04: "every part of omnipotus needs insane speed and
+Joel, 2026-11-28 14:04: "every part of [the desktop] needs insane speed and
 reactivity. it needs more whimsy, it needs to lead to more joy. the cat needs
 more fidelity. better physics. it also needs to logically handle when i move
 left/right across windows, when a view on a window shifts left and right it
@@ -514,7 +514,9 @@ not frozen; and it reacts within a frame to what happens around it.
 
 - Owed since 2026-11-28: on nested niri, a view scrolled left and then right under the
   cat seated, walking and visited, each carrying it with its window and back in head
-  first, never left pinned on the screen.
+  first, never left pinned on the screen. The view scrolls with the keys kept on the
+  cat's window, as centring its column or a swipe does, since a scroll a focus
+  brings already passes there.
 - Owed since 2026-11-28: Qt cases of a leap's path as a throw's, a landing that gives, and
   a tail and ears that lag and settle as springs.
 - Owed since 2026-11-28: Qt cases of the new frames, turns and expressions, each drawn in
