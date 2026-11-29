@@ -2992,12 +2992,35 @@ in
           };
           # A machine lending only a forge, whose spend no dollar caps.
           forgeOnly = lending // {
-            vms = [ (removeAttrs vm [ "usd_a_day" ] // { budget = "forge"; }) ];
+            vms = [
+              (
+                removeAttrs vm [
+                  "usd_a_day"
+                  "hands"
+                ]
+                // {
+                  budget = "forge";
+                }
+              )
+            ];
             budgets = lending.budgets // {
               forge = forge // {
                 kind = "forge";
               };
             };
+          };
+          # The same machine handed the models budget, which lends models
+          # from it as surely as a budget it borrows through.
+          handsModels = forgeOnly // {
+            vms = [
+              (
+                removeAttrs vm [ "usd_a_day" ]
+                // {
+                  budget = "forge";
+                  hands = "models";
+                }
+              )
+            ];
           };
           # A model with a price of nothing, refused as the machine builds,
           # since it would spend past any daily cap: each price alike.
@@ -3090,6 +3113,7 @@ in
         && warnsOf unpriced "${budgetWarned},"
         && warnsOf alsoModels "jitsusama.mycelium.lend.vms' agents- names no usd_a_day"
         && !warnsOf forgeOnly vmWarned
+        && warnsOf handsModels "jitsusama.mycelium.lend.vms' agents- names no usd_a_day"
         && !warnsOf forgeOnly "jitsusama.mycelium.lend.budgets.forge"
         # Each lend warned of still meets every assertion, so its machine
         # builds and lends what it can.
@@ -3099,6 +3123,7 @@ in
           unpriced
           alsoModels
           forgeOnly
+          handsModels
         ]
         &&
           lendWarned lending == [
