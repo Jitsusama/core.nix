@@ -715,6 +715,12 @@ fn a_head_moved_past_its_round_by_tests_alone_is_read() {
     git_in(&repo, &["commit", "-qm", "a module"]);
     let named = git_in(&repo, &["rev-parse", "HEAD"]);
     git_in(&repo, &["checkout", "-q", &tested]);
+    fs::create_dir_all(repo.join("src/bin")).unwrap();
+    fs::write(repo.join("src/bin/tests.rs"), "fn main() {}\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "a binary"]);
+    let binary = git_in(&repo, &["rev-parse", "HEAD"]);
+    git_in(&repo, &["checkout", "-q", &tested]);
     let coded = commit(&repo, "a\nB\nc\nd\n");
     git_in(&repo, &["checkout", "-q", &base]);
     fs::write(repo.join("v"), "y\n").unwrap();
@@ -760,6 +766,10 @@ fn a_head_moved_past_its_round_by_tests_alone_is_read() {
     assert!(
         search(&named, &base).is_err(),
         "a head past its round by a *_tests.rs was read"
+    );
+    assert!(
+        search(&binary, &base).is_err(),
+        "a head past its round by a binary named tests.rs was read"
     );
     assert!(
         search(&tests_more, &main).is_err(),

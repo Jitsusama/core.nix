@@ -328,11 +328,19 @@ fn same_or_past_tests(
     }
     let past = same_patch(repo, commit, main, read, below, untested_patch_id);
     if let Some(earlier) = past.first() {
+        // A tests.rs under a bin folder is a binary Cargo ships, and a
+        // list git can't give can't show there is none, so either needs
+        // a round.
+        let Ok(said) = git_at(repo, &["diff", "--name-only", earlier, commit, "--"]) else {
+            return Vec::new();
+        };
+        let tests = tests_among(&said);
+        if tests.iter().any(|path| ships(path)) {
+            return Vec::new();
+        }
         // Across a rebase the diff holds main's moves too, so only the
         // head's own files are named.
-        let moved: Vec<String> = git_at(repo, &["diff", "--name-only", earlier, commit, "--"])
-            .map(|said| tests_among(&said))
-            .unwrap_or_default()
+        let moved: Vec<String> = tests
             .into_iter()
             .filter(|path| files.is_empty() || files.contains(path))
             .collect();
@@ -368,6 +376,12 @@ fn is_test(path: &str) -> bool {
             && Path::new(name)
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("py")))
+}
+
+/// Whether the test path `path` is a binary Cargo builds and ships, as a
+/// `tests.rs` under a `bin` folder is.
+fn ships(path: &str) -> bool {
+    path.starts_with("bin/") || path.contains("/bin/")
 }
 
 /// The test paths among the lines of `said`, sorted.
