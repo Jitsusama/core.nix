@@ -18,7 +18,9 @@
 //! records, and `reviews` the harness's review records.
 //!
 //! Long because the run reads each record the measures need and keeps the
-//! hour, its ledger and its sends in order, and its tests sit beside it.
+//! hour, its ledger and its sends in order, it gathers every measure the
+//! hour reads into one list, so a measure is added in one place, and its
+//! tests sit beside it.
 
 mod card;
 mod falling;
@@ -416,6 +418,14 @@ fn gather(
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
     all.extend(parted::dates_at_risk(state_home, &core, &asks, now));
+    all.push(measures::unproven::read(
+        state_home,
+        folder,
+        checkouts,
+        &asks,
+        now,
+        Path::new("/"),
+    ));
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
