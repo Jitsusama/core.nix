@@ -38,7 +38,9 @@ it("gathers a cell with no repository on its machine, named as what the machine 
   assert.deepEqual(named(null, null), ["#machine", "Sessions on no machine"]);
 });
 
-it("never says a group works alone, and keeps each group's key apart and the same each time", () => {
+it("never says a group works alone, and keeps each group's key apart", () => {
+  // A repository named as a machine is, and a machine of no name, are the
+  // likeliest to share a key with another group, so each is here.
   const cells = [
     { repo: "harbour", machine: "kestrel" },
     { repo: "kestrel", machine: "kestrel" },
@@ -55,10 +57,22 @@ it("never says a group works alone, and keeps each group's key apart and the sam
     cells.length,
     "two groups share a key",
   );
-  assert.deepEqual(
-    cells.map((cell) => gatheringOf(cell, "shut").key),
-    groups.map((group) => group.key),
-    "a group's key moved between readings",
+});
+
+it("keeps a group's key from one reading to the next, as what it reads of the cell changes", () => {
+  // A machine lent out, or taken back, is drawn as another kind, and its
+  // group named again; its cells stay in the one group, under one key.
+  const forms = ["lent", "basin", "shut", null, undefined] as const;
+  const keys = forms.map((form) => gatheringOf({ machine: "kestrel" }, form).key);
+  assert.deepEqual(new Set(keys), new Set(["#machine.kestrel"]), "a machine's group moved");
+  // A cell's trees come in the node's order, which a new tree can change;
+  // while it names its repository, that is the group it keeps.
+  const tides = { key: "t", repo: "github:jitsusama/oars", branch: "jsama/tides" };
+  const keel = { key: "k", repo: "local:keel", branch: null };
+  assert.equal(
+    gatheringOf({ repo: "github:jitsusama/oars", trees: [tides, keel] }, "shut").key,
+    gatheringOf({ repo: "github:jitsusama/oars", trees: [keel, tides] }, "shut").key,
+    "a cell's group moved with the order of its trees",
   );
 });
 
