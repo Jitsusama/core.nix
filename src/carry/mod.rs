@@ -703,11 +703,25 @@ fn rest<F: FnMut(&Value)>(
 /// hold its start made has run there too, though another machine's link
 /// lists it as ended, since only a pi that took the session up parks it,
 /// and that hold keeps it to wake; a park under any other hold, or none,
-/// is left from before and says nothing of this start.
+/// is left from before and says nothing of this start. A look that
+/// fails, as at a node too busy to answer, is one more wait, judged by
+/// the last look that read, and said in the end where the last look
+/// failed. With nothing started there, there is nothing to look for.
 fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
+    if arrived.is_empty() {
+        return Ok(());
+    }
     let mut ran: BTreeSet<&str> = BTreeSet::new();
+    let mut there: Vec<Session> = Vec::new();
+    let mut unread: Option<String> = None;
     loop {
-        let there = hands.sessions()?;
+        match hands.sessions() {
+            Ok(looked) => {
+                there = looked;
+                unread = None;
+            }
+            Err(error) => unread = Some(error),
+        }
         let record = |one: &Arrived| {
             there.iter().find(|session| {
                 session.machine == to && session_id(session) == Some(one.session.as_str())
@@ -765,9 +779,12 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                     }
                 })
                 .collect();
+            let unread = unread
+                .map(|error| format!("; the last look at what runs failed: {error}"))
+                .unwrap_or_default();
             return Err(format!(
-                "{}; a carry asked again carries only the quest's trees and won't say whether \
-                 they run, so look with `mycelium sessions`",
+                "{}{unread}; a carry asked again carries only the quest's trees and won't say \
+                 whether they run, so look with `mycelium sessions`",
                 each.join("; ")
             ));
         }
@@ -1716,6 +1733,11 @@ mod tests {
         /// How many looks at the sessions there have been since the first
         /// start.
         looks: usize,
+        /// How many looks at the sessions, from the first once told to
+        /// wait afresh, fail, as a look at a node too busy to answer.
+        unread: usize,
+        /// Whether it was told to wait afresh, as the answer step is.
+        answering: bool,
         /// Who the node proves ordered an `ordered-carry`.
         by: Option<String>,
         /// Who it proves ordered one session's instead, by its address.
@@ -1887,6 +1909,10 @@ mod tests {
                 for one in &mut sessions {
                     one.state = State::Ended;
                 }
+            }
+            if self.answering && self.unread > 0 {
+                self.unread -= 1;
+                return Err("the node didn't answer in time".to_owned());
             }
             if self.looks > self.slow {
                 sessions.extend(self.arrived_there());
@@ -2089,6 +2115,7 @@ mod tests {
         }
         fn wait_afresh(&mut self) {
             self.patience = self.afresh;
+            self.answering = true;
         }
         fn clock(&self) -> Clock {
             let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
@@ -3067,6 +3094,45 @@ mod tests {
             said.contains("so look again with `mycelium sessions`"),
             "with how to look again: {said}"
         );
+    }
+
+    #[test]
+    fn a_look_that_fails_while_waiting_for_the_starts_is_one_more_wait() {
+        let mut realm = Realm {
+            unread: 2,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert!(done.is_ok(), "carried, the third look seeing both run: {lines:?}");
+
+        let mut realm = Realm {
+            unread: 10,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02 started on tern but isn't running there yet")
+                && said.contains(
+                    "the last look at what runs failed: the node didn't answer in time"
+                ),
+            "each start named, and why the looks saw none: {said}"
+        );
+    }
+
+    #[test]
+    fn a_carry_that_started_no_session_looks_for_none() {
+        let none = json!({});
+        let mut realm = Realm {
+            sessions: vec![session("THERE3", "tern", QUEST, "idle", &none)],
+            rest_trees_alone: true,
+            unread: 10,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert!(done.is_ok(), "a look that would fail is never taken: {lines:?}");
+        assert_eq!(last_said(&lines), "no session started there");
     }
 
     #[test]
