@@ -457,27 +457,35 @@ omni <noun> <action> [words]  the action's command, given the words after it
   come from one set and read as `omni cell new`, and because many of its
   nouns, such as spend, the lan and vita, have no plural.
 - **A noun is typed alone**, so `omni solum disk` and `omni disk` are
-  the same, and a part is typed only where two parts hold one word: node
-  and link are each Agents' and the home network's, so `omni node` is
-  refused with 64 naming `omni mycelium node` and `omni solum node`. A
-  noun may share only its own part's name, as vita and flumen do: then
-  `omni vita` is that noun, and `omni vita --help` still lists the
-  part's other nouns. A table holding one noun twice in one part is
-  refused when it's built.
+  the same. A noun is a line of omni's table, the few things a command
+  acts on, not every word a part's contexts hold. A part is typed only
+  where two parts' tables hold one noun, as node might be Mycelium's
+  and the eero's in Radix: then bare `omni node` is refused with 64
+  naming both. A table holding one noun twice in one part is refused
+  when it's built.
+- **A noun may share only its own part's name**, as vita and flumen do:
+  then `omni vita` is that noun, the word after it is always its action,
+  and `omni vita --help` still lists the part's other nouns, each of
+  which is typed alone.
 - **The word after a noun is always its action**, and a name follows
   the action, as `omni cell talk ABC`. Unlike a collection's command
   above, whose next word is a name, every noun takes its actions from
   one set, so a word that isn't one of its actions is a mistake, refused
   with 64 and the nearest action, and never looked up as a name; a new
   action can't change what an old line does.
-- **Everything after the action is its command's**, its flags included.
-  Before the action, omni takes only `-h/--help`, and refuses every
-  other flag with 64, so `omni -n cell end ABC` never runs for real.
+- **Everything after the action is its command's**, its flags included,
+  and omni becomes that command, so its terminal, signals, answers and
+  exit are the command's own. Before the action, the shared flags read
+  omni's own answers, its help and its glance; `-n/--dry-run`, `-y/--yes`
+  and `--no-input` there are refused with 64, so `omni -n cell end ABC`
+  never runs for real. An action whose command this machine doesn't
+  have ends 69, naming the command.
 - **A route is a line of omni's table**, core's own in the omni module.
   A machine's own routes, which core can't name, wait on its next
-  version. commands-agree reads omni's own help, its parts and nouns,
-  like any command's; an action's help is its command's, which
-  commands-agree checks where that command is named.
+  version. commands-agree walks omni as it walks any command: each part,
+  noun and action answers a help of its own under omni's name, an
+  action's saying which command it runs; that command's own options are
+  in its own `--help`, which commands-agree checks where it's named.
 
 ## Errors
 
