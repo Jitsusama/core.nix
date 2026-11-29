@@ -638,7 +638,33 @@ fn probe_runs_none_has_written_are_owed_once_a_probed_ask_is_past_the_grace() {
              wrongly: {}",
             unwritten.says
         );
+        let torn = unproven(&probed, Err("permission denied"), Ok(""), &ANY, NOW);
+        assert_eq!(
+            records_unread(&torn, &probed, NOW)[0].now,
+            1.0,
+            "probe runs torn, with a probed ask landed {ago} s ago, weren't owed at once: {}",
+            torn.says
+        );
     }
+}
+
+#[test]
+fn a_switch_record_unknown_while_the_probe_runs_are_unread_is_left_unjudged() {
+    let asks = list(&[landed("both", 5 * 3600, "A", &json!({}))]);
+    let both = unproven(
+        &asks,
+        Err("permission denied"),
+        Err("permission denied"),
+        &ANY,
+        NOW,
+    );
+    let [runs, switches] = records_unread(&both, &asks, NOW);
+    assert_eq!(
+        (runs.now, runs.target, switches.now, switches.target),
+        (1.0, Some(0.0), 0.0, None),
+        "with both records unread, the switch record's ask could close as mended: {}",
+        switches.says
+    );
 }
 
 #[test]

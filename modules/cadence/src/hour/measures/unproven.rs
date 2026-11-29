@@ -133,7 +133,8 @@ const SWITCHES_UNREAD: &str = "the switch record unread";
 /// ago, by when its runner has had time to write one, so a record lost
 /// then is asked of the keeper. Cadence's own blindness is the hour's to
 /// mend, owed by neither. While the probe runs are unread the measure
-/// says only that, so the switch record waits on them.
+/// says only that, so the switch record's is unjudged, neither filed nor
+/// closed, until they read.
 #[must_use]
 pub fn records_unread(m: &Measure, asks: &str, now: i64) -> [Measure; 2] {
     let latest = latest(asks);
@@ -148,31 +149,35 @@ pub fn records_unread(m: &Measure, asks: &str, now: i64) -> [Measure; 2] {
         .split_once(" (")
         .and_then(|(_, why)| why.strip_suffix(')'))
         .filter(|_| m.target.is_none() && !probed.is_empty());
+    let runs_unread = why.is_some_and(|why| why.starts_with(RUNS_UNREAD));
     let runs = why.filter(|why| why.starts_with(RUNS_UNREAD) && (due || *why != none_kept));
     let switches = why.filter(|why| why.starts_with(SWITCHES_UNREAD));
     [
-        writer_asked(RUNS_UNREAD_KEY, RUNS_UNREAD, KEEPER, runs),
+        writer_asked(RUNS_UNREAD_KEY, RUNS_UNREAD, KEEPER, runs, true),
         writer_asked(
             SWITCHES_UNREAD_KEY,
             SWITCHES_UNREAD,
             cited::SWITCHES,
             switches,
+            !runs_unread,
         ),
     ]
 }
 
 /// The measure keyed `key` of the record `record` unread, owned by its
-/// `writer`: 1 while unread, saying `why`, else 0.
-fn writer_asked(key: &str, record: &str, writer: &str, why: Option<&str>) -> Measure {
+/// `writer`: 1 while unread, saying `why`, else 0, or unjudged while
+/// whether it reads isn't `known`, so an ask open on it stays open.
+fn writer_asked(key: &str, record: &str, writer: &str, why: Option<&str>, known: bool) -> Measure {
     Measure {
         key: key.to_owned(),
         class: Class::Functional,
-        says: why.map_or_else(
-            || format!("asks-unproven: {record} while an ask names a probe"),
-            |why| format!("asks-unproven judges no ask, {why}"),
-        ),
+        says: match why {
+            _ if !known => format!("asks-unproven: {record} unknown while {RUNS_UNREAD}"),
+            None => format!("asks-unproven: {record} while an ask names a probe"),
+            Some(why) => format!("asks-unproven judges no ask, {why}"),
+        },
         now: if why.is_some() { 1.0 } else { 0.0 },
-        target: Some(0.0),
+        target: known.then_some(0.0),
         owner: writer.to_owned(),
         behind: why
             .map(|why| format!("{why} · {writer}"))
