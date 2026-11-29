@@ -2882,8 +2882,8 @@
     is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
     seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
     into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
-    them and no field attribute but default, which a scan shown to refuse eleven other layouts
-    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    them and no field attribute but default or skip, a skipped field left out as never read
+    from the file, which a scan shown to refuse eleven other layouts reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
     the lend takes, and the one it writes where none is said, are the lowercased variants of
     the lender's Kind and the one marked default, read from an enum that derives Deserialize
     with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
@@ -2894,8 +2894,8 @@
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
-    budget or pricing none, and a machine lending models only beside a forge, each still meeting
-    every assertion; a lend whose every models budget is priced and watched and whose machines
+    budget or pricing none, a machine lending models only beside a forge, and one handed an
+    uncapped models budget, each still meeting every assertion; a lend whose every models budget is priced and watched and whose machines
     are capped is warned of by neither warning, nor is a machine lending only a forge or its
     forge budget; a price leaving its cache's prices unset is written without them, and a model
     with any of its four prices at nothing is refused by the option's type; a
@@ -2905,7 +2905,8 @@
     key packages are taken, and a lend with no realm, naming a budget it lacks, with a prefix that
     is empty, starts another, either way round, or is named twice, a key that is empty or whose
     program is outside the store, climbs out of it with .. or is named as text no package keeps
-    alive, a whole upstream or one with a dot part, a host with a scheme, a header holding a
+    alive, a machine handed a budget the lend lacks or a forge budget, a whole upstream or one
+    with a dot part, a host with a scheme, a header holding a
     space, a budget of a kind the lender lacks, or a path of / or /* alone or holding .. is
     refused, each by its own message or the option's type
   '';
