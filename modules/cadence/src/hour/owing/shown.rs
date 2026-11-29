@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, told_late,
+    unproven,
 };
 use crate::findings::shown::{Ended, How, Live, Said, Word};
 use crate::mesh::{Message, stamped_at};
@@ -32,9 +33,12 @@ const SAID_AT_MOST: usize = 300;
 /// a check merges and runs, a finding of the work system's on its owner's
 /// landing note, and a class of cause held for the week once its fix is
 /// named. A merge's fruitless rounds and a date told late are events that
-/// age out of their measures, with no fix to show.
-const OWN_RULE: [&str; 8] = [
+/// age out of their measures, with no fix to show. An ask unproven closes
+/// once its probe passes or its line goes, and its cell's why holds it, so
+/// a fix named for it would be a second gate on its cell.
+const OWN_RULE: [&str; 9] = [
     QUEUE,
+    unproven::KEY,
     causes::KEY,
     "miss:",
     "miss-held:",
