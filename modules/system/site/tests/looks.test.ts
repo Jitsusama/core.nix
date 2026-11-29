@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { test as it } from "node:test";
 import { looksDrawn } from "../draw.ts";
 import { keptOf, LOOKS_LISTED, looksOf } from "../looks.ts";
-import type { Part, System, Thing } from "../model.ts";
+import { keyOf, type Part, type System, type Thing } from "../model.ts";
 import { tiesOf } from "../ties.ts";
 
 const deeper = { command: "net", site: "network/", launcher: "Network" };
@@ -16,7 +16,8 @@ const ACT_AS_ROW = /<a\b(?=[^>]*class="launch")[^>]*data-row/u;
 
 function machine(name: string, health: Thing["health"], side: string[] = []): Thing {
   const [kind, ties] = ["machine", tiesOf({})];
-  return { kind, name, health, says: "", side, looks: undefined, address: undefined, ties };
+  const key = keyOf("machine", name);
+  return { kind, key, name, health, says: "", side, looks: undefined, address: undefined, ties };
 }
 
 function part(name: string, health: Part["health"], side: string[], says = ""): Part {
