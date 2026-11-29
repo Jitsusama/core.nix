@@ -28,6 +28,7 @@ import type { Look, Looks } from "./looks.ts";
 import {
   capital,
   type Health,
+  isHere,
   keyName,
   mapName,
   named,
@@ -211,7 +212,7 @@ function tieOf(tie: Tie, key: string): string {
  */
 function tiesOf(thing: Thing, here: string, when: (at: string) => string): readonly Tie[] {
   const network = networkSaid(thing.ties);
-  const code = codeSaid(thing.ties, thing.name, thing.name === here);
+  const code = codeSaid(thing.ties, thing.name, isHere(thing, here));
   const map = onTheMap(thing);
   return [
     {

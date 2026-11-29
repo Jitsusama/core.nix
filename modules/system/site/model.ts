@@ -298,6 +298,17 @@ function keyOf(kind: string, name: string): string {
 }
 
 /**
+ * Whether `thing` is the machine `here` names, the one the summary says it
+ * was read on, by its key rather than the name shown: a peer whose node
+ * name differs from this one's only by a hidden character is shown by the
+ * same plain name, a second given one name is keyed past it (`kite#2`),
+ * and one the node named none is keyed by its place, so none is this one.
+ */
+function isHere(thing: Pick<Thing, "key">, here: string): boolean {
+  return thing.key === keyOf("machine", here);
+}
+
+/**
  * A thing's key past its kind, which no other thing of its kind holds, for a
  * row drawn of it to be told from one drawn of another shown alike.
  */
@@ -400,6 +411,7 @@ export {
   allTold,
   capital,
   keyName,
+  isHere,
   keyOf,
   mapName,
   named,
