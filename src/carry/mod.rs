@@ -719,15 +719,14 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
     }
     let mut ran: BTreeSet<&str> = BTreeSet::new();
     let mut there: Vec<Session> = Vec::new();
-    let mut unread: Option<String> = None;
     loop {
-        match hands.sessions() {
+        let unread = match hands.sessions() {
             Ok(looked) => {
                 there = looked;
-                unread = None;
+                None
             }
-            Err(error) => unread = Some(error),
-        }
+            Err(error) => Some(error),
+        };
         let record = |one: &Arrived| {
             there.iter().find(|session| {
                 session.machine == to && session_id(session) == Some(one.session.as_str())
@@ -3121,18 +3120,18 @@ mod tests {
 
     #[test]
     fn a_look_that_fails_while_waiting_for_the_starts_is_one_more_wait() {
-        let mut realm = Realm {
+        let mut slow = Realm {
             unread: 2,
             ..realm()
         };
-        let (done, lines) = carried(&mut realm, "tern");
+        let (done, lines) = carried(&mut slow, "tern");
         assert!(done.is_ok(), "carried, the third look seeing both run: {lines:?}");
 
-        let mut realm = Realm {
+        let mut unanswering = Realm {
             unread: 10,
             ..realm()
         };
-        let (done, lines) = carried(&mut realm, "tern");
+        let (done, lines) = carried(&mut unanswering, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }));
         let said = last_said(&lines);
         assert!(
