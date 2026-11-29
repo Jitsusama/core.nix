@@ -5,16 +5,27 @@
 
 use super::*;
 
+/// Routes that send nothing: ones that can't be read, ones that aren't
+/// there, and ones read whole that name no cell never to send to and
+/// nothing apart.
+const UNSENDING: [(Option<&str>, &str); 3] = [
+    (Some("{\"apart\":["), "couldn't be read"),
+    (None, "were gone"),
+    (
+        Some(r#"{"from":"EAR001","apart":[]}"#),
+        "named nothing apart and sent nothing",
+    ),
+];
+
 /// Routes that can't be read, or aren't there, keep nothing apart only
 /// for the run's sends, which they stop; they never take a mark away, as
 /// a pain carried on into another cell couldn't be marked again
-/// (#6842's round, F130, F135, F139).
+/// (#6842's round, F130, F135, F139). Routes read whole that send
+/// nothing, naming no cell never to send to, count as these whatever
+/// their `apart` says (F166).
 #[test]
 fn routes_that_cant_be_read_take_no_apart_mark_away() {
-    for (broken, why) in [
-        (Some("{\"apart\":["), "couldn't be read"),
-        (None, "were gone"),
-    ] {
+    for (broken, why) in UNSENDING {
         let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
         let place = apart_place("routes-unread", &said);
         run(&place, CELLS, false);
@@ -66,10 +77,7 @@ fn routes_gone_give_up_on_no_pain_marked_apart() {
 /// (#6842's round, F149).
 #[test]
 fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
-    for (broken, why) in [
-        (Some("{\"apart\":["), "couldn't be read"),
-        (None, "were gone"),
-    ] {
+    for (broken, why) in UNSENDING {
         let said = [user(
             "e1",
             "2026-11-16T19:50:00.000Z",
