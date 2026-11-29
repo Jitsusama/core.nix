@@ -350,12 +350,7 @@ impl Hands for Through {
     }
 
     fn wait(&mut self) -> bool {
-        if Instant::now() >= self.until
-            || self
-                .stopped
-                .as_ref()
-                .is_some_and(|it| it.load(Ordering::Relaxed))
-        {
+        if Instant::now() >= self.until || self.stopped() {
             return false;
         }
         thread::sleep(LOOK_EVERY);
@@ -368,6 +363,12 @@ impl Hands for Through {
 
     fn clock(&self) -> crate::timings::Clock {
         crate::timings::clock()
+    }
+
+    fn stopped(&self) -> bool {
+        self.stopped
+            .as_ref()
+            .is_some_and(|it| it.load(Ordering::Relaxed))
     }
 }
 
@@ -1644,10 +1645,11 @@ mod tests {
             hands.until >= before + ANSWERED_WITHIN && hands.until <= after + ANSWERED_WITHIN,
             "the answer waits its own span from when it begins"
         );
+        assert!(!hands.stopped(), "nor has anyone stopped");
         stopped.store(true, Ordering::Relaxed);
         assert!(
-            !hands.wait(),
-            "and no longer once whoever carries has stopped"
+            !hands.wait() && hands.stopped(),
+            "and no longer once whoever carries has stopped, which it says"
         );
     }
 

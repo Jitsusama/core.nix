@@ -398,6 +398,10 @@ pub trait Hands {
     fn wait_afresh(&mut self);
     /// Where the carry reads the time, to say how long each step took.
     fn clock(&self) -> Clock;
+    /// Whether whoever carries has stopped, as this machine's node does
+    /// as it shuts down, so a wait ended for that rather than for want
+    /// of patience.
+    fn stopped(&self) -> bool;
 }
 
 /// Carries `quest` from `here` to the machine `to`, saying each step to
@@ -706,7 +710,9 @@ fn rest<F: FnMut(&Value)>(
 /// is left from before and says nothing of this start. A look that
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
-/// failed. With nothing started there, there is nothing to look for.
+/// failed. A wait cut short as this machine's node stops says only that,
+/// as nothing follows from it of the starts. With nothing started there,
+/// there is nothing to look for.
 fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
     if arrived.is_empty() {
         return Ok(());
@@ -747,6 +753,14 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
             return Ok(());
         }
         if !hands.wait() {
+            if hands.stopped() {
+                let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
+                return Err(format!(
+                    "{} started on {to}, but this machine's node stopped before it could see \
+                     them run, so look with `mycelium sessions` once it is back",
+                    addresses.join(", ")
+                ));
+            }
             let each: Vec<String> = silent
                 .iter()
                 .map(|one| {
@@ -1738,6 +1752,9 @@ mod tests {
         unread: usize,
         /// Whether it was told to wait afresh, as the answer step is.
         answering: bool,
+        /// Whether this machine's node stops once the starts there are
+        /// waited for.
+        stopping: bool,
         /// Who the node proves ordered an `ordered-carry`.
         by: Option<String>,
         /// Who it proves ordered one session's instead, by its address.
@@ -2106,6 +2123,9 @@ mod tests {
             self.untaken.clone().map_or(Ok(()), Err)
         }
         fn wait(&mut self) -> bool {
+            if self.stopped() {
+                return false;
+            }
             let more = self.patience > 0;
             self.patience = self.patience.saturating_sub(1);
             if more {
@@ -2116,6 +2136,9 @@ mod tests {
         fn wait_afresh(&mut self) {
             self.patience = self.afresh;
             self.answering = true;
+        }
+        fn stopped(&self) -> bool {
+            self.stopping && self.answering
         }
         fn clock(&self) -> Clock {
             let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
@@ -3118,6 +3141,25 @@ mod tests {
                     "the last look at what runs failed: the node didn't answer in time"
                 ),
             "each start named, and why the looks saw none: {said}"
+        );
+    }
+
+    #[test]
+    fn a_node_stopping_while_the_starts_are_waited_for_says_it_stopped() {
+        let mut realm = Realm {
+            silent: ["s-naps02"].map(str::to_owned).into(),
+            stopping: true,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        let said = last_said(&lines);
+        assert!(
+            said.contains(
+                "NAPS02 started on tern, but this machine's node stopped before it could see \
+                 them run"
+            ),
+            "the stop said, not a start that never ran: {said}"
         );
     }
 
