@@ -57,7 +57,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at);
     found_since(&mut judged.worse, &ledger, now, |from| {
-        read(state_home, from, now, &held)
+        found_again(from, now, &held)
     });
     // An owner with no session to answer leaves its findings with the
     // watcher, and the orchestrator hears which flags to change.
@@ -251,7 +251,7 @@ fn failed(
     until: &str,
     runs: &holders::Runs,
     held: &dyn Fn(&str) -> bool,
-) -> BTreeMap<String, u32> {
+) -> io::Result<BTreeMap<String, u32>> {
     let failed = command(
         "journalctl",
         &[
@@ -262,8 +262,47 @@ fn failed(
             until,
             "MESSAGE_ID=d9b373ed55a64feb8242e02dbe79a49c",
         ],
+    )?;
+    Ok(day::failed_units(&failed, runs, held))
+}
+
+/// The crashes and failed units from `from` to `to`, the two kinds a
+/// finding read again is judged by, and nothing else, as the ledger is
+/// held while they're read. A kind that couldn't be read is left out and
+/// said why, so its findings stay found rather than read as none.
+fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
+    let since = format!("--since=@{from}");
+    let until = format!("--until=@{to}");
+    let mut day = Day {
+        date: local_date(to),
+        from,
+        to,
+        ..Day::default()
+    };
+    let dumps = command(
+        "coredumpctl",
+        &["--json=short", "list", &since, &until, "--no-pager"],
     );
-    day::failed_units(&failed.unwrap_or_default(), runs, held)
+    // coredumpctl says it found none with a failure, which is no crash.
+    let crashes = match dumps {
+        Ok(json) => Some(day::crashes(&json)),
+        Err(err) if err.to_string().contains("No coredumps found") => Some(BTreeMap::new()),
+        Err(err) => {
+            eprintln!("cadence: the crashes since the last read are unread: {err}");
+            None
+        }
+    };
+    if let Some(crashes) = crashes {
+        day.named.insert("crashes".to_owned(), crashes);
+    }
+    let runs = systemd_runs(from, &until);
+    match failed(&since, &until, &runs, held) {
+        Ok(units) => {
+            day.named.insert("failed".to_owned(), units);
+        }
+        Err(err) => eprintln!("cadence: the failed units since the last read are unread: {err}"),
+    }
+    day
 }
 
 fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
@@ -286,8 +325,10 @@ fn read(state_home: &Path, from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> D
         day::crashes(&dumps.unwrap_or_default()),
     );
     let runs = systemd_runs(from, &until);
-    day.named
-        .insert("failed".to_owned(), failed(&since, &until, &runs, held));
+    day.named.insert(
+        "failed".to_owned(),
+        failed(&since, &until, &runs, held).unwrap_or_default(),
+    );
 
     let kernel = command(
         "journalctl",
@@ -415,8 +456,10 @@ fn on_machine(worse: &mut [judge::Finding], machine: &str, to: i64) {
 /// it failed again. Left out, its line keeps the first read's words and
 /// hours, any fix said since and the day its close is counted from. Any
 /// other finding, and one failed again since, is found as ever, and
-/// forgets a fix said before. `since` reads the day from a moment to now,
-/// and is read only when a finding may be left out, once from each last
+/// forgets a fix said before, as is one whose kind the hours since
+/// couldn't read. `since` reads the day from a moment to now, each kind
+/// it couldn't read left out, and is read only when a finding may be
+/// left out, once from each last
 /// read, so a finding is judged by the hours since its own: one run files
 /// most findings, so there are seldom more than one or two.
 fn found_since(
@@ -452,10 +495,11 @@ fn found_since(
         let Some(gap) = last_read(&f.key).and_then(|read| gaps.get(&read)) else {
             return true;
         };
-        gap.named
-            .get(kind)
-            .and_then(|names| names.get(name))
-            .is_some_and(|&times| times > 0)
+        // A kind the hours since couldn't read leaves its finding found.
+        let Some(names) = gap.named.get(kind) else {
+            return true;
+        };
+        names.get(name).is_some_and(|&times| times > 0)
     });
 }
 
@@ -554,6 +598,42 @@ mod tests {
             (flaky.fixed, read),
             (None, false),
             "a finding of no unit or program kept its fix through a run again"
+        );
+    }
+
+    #[test]
+    fn hours_since_that_couldnt_be_read_leave_a_finding_found() {
+        // Read as none, a crash or a failure again would keep its fix and
+        // go unsaid (#6959's second round, F41, F48).
+        let finding = |key: &str| judge::Finding {
+            key: key.to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: format!("{key} again"),
+        };
+        let day = Day {
+            date: "d1".to_owned(),
+            from: 0,
+            to: DAY,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let mut ledger = Vec::new();
+        let both = [finding("crashes:tec"), finding("failed:a.service")];
+        findings::update(&mut ledger, &day, &both, &owners, &known);
+        let mut worse = both.to_vec();
+        found_since(&mut worse, &ledger, DAY + 3600, |from| Day {
+            date: "d1".to_owned(),
+            from,
+            to: DAY + 3600,
+            ..Day::default()
+        });
+        let left: Vec<&str> = worse.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(
+            left,
+            ["crashes:tec", "failed:a.service"],
+            "a finding whose hours since couldn't be read was taken as not found again"
         );
     }
 
