@@ -441,15 +441,14 @@ command on the kit and fails one whose help is its parent's.
 in rather than a hundred names: it routes and replaces nothing, and each
 command keeps its own name, help and answers. Its words are Omnipotus's,
 as [the glossary][omnipotus] names them: eight parts, each holding nouns,
-and one set of actions, the launcher's word for what a row can do.
+and one set of actions.
 
 ```text
 omni                          how the whole system stands, as system says
 omni <part>                   the part's nouns
+omni <part> <noun> ...        the noun, reached through its part
 omni <noun>                   its things, by its list action, else its show
 omni <noun> <action> [words]  the action's command, given the words after it
-omni <noun> <name> [action]   the action on that one thing; show when none
-omni help internal            the commands only machines run
 ```
 
 - **A noun is singular, and its plural answers too**, unlisted:
@@ -457,23 +456,28 @@ omni help internal            the commands only machines run
   thing still holds, as above; it's spelled singular because its actions
   come from one set and read as `omni cell new`, and because many of its
   nouns, such as spend, the lan and vita, have no plural.
-- **A noun is unique across every part**, so `omni solum disk` and
-  `omni disk` are the same, and a part is never typed to reach one. A
+- **A noun is typed alone**, so `omni solum disk` and `omni disk` are
+  the same, and a part is typed only where two parts hold one word: node
+  and link are each Agents' and the home network's, so `omni node` is
+  refused with 64 naming `omni mycelium node` and `omni solum node`. A
   noun may share only its own part's name, as vita and flumen do: then
   `omni vita` is that noun, and `omni vita --help` still lists the
-  part's other nouns.
-- **The action may come before the name or after it.** Unlike a
-  collection's command above, a word after a noun is its action when
-  it's one of the noun's, and its name when it isn't, so
-  `omni cell talk ABC` and `omni cell ABC talk` both answer; a thing
-  named for an action is reached with its action first.
-- **Everything after the action is its command's**, its flags included,
-  and `--format` and `--color` given before the action are passed on, so
-  `omni --json lan list` answers as `net devices --format json` does.
-- **A route is a line of a table**, core's own in the omni module and a
-  machine's added through `jitsusama.omni.nouns`, never named in core.
-  commands-agree reads omni's help like any command's, so each action's
-  help answers alone.
+  part's other nouns. A table holding one noun twice in one part is
+  refused when it's built.
+- **The word after a noun is always its action**, and a name follows
+  the action, as `omni cell talk ABC`. Unlike a collection's command
+  above, whose next word is a name, every noun takes its actions from
+  one set, so a word that isn't one of its actions is a mistake, refused
+  with 64 and the nearest action, and never looked up as a name; a new
+  action can't change what an old line does.
+- **Everything after the action is its command's**, its flags included.
+  Before the action, omni takes only `-h/--help`, and refuses every
+  other flag with 64, so `omni -n cell end ABC` never runs for real.
+- **A route is a line of omni's table**, core's own in the omni module.
+  A machine's own routes, which core can't name, wait on its next
+  version. commands-agree reads omni's own help, its parts and nouns,
+  like any command's; an action's help is its command's, which
+  commands-agree checks where that command is named.
 
 ## Errors
 

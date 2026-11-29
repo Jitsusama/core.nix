@@ -94,7 +94,7 @@ says; inside a part, each context below keeps its own words.
 | Word | Means | Not | In code |
 | ---- | ----- | --- | ------- |
 | Omnipotus | everything of Joel's as one thing, whose three faces are the launcher, the sites and the `omni` command | | `omni` |
-| part | one of Omnipotus's eight areas, each a word of `omni` listing what it holds | | `omni <part>`, `omni.routes/1`'s `parts` |
+| part | one of Omnipotus's eight areas, each a word of `omni` listing what it holds | | `omni <part>` |
 | Solum | the part for the ground everything stands on: the machines and the system each runs, its disk, network, keyboards, desktop and security; soil science's word for the living horizons of soil | | `omni solum` |
 | Mycelium | the part for the agents: every cell, network, node, link and realm, and the harness each cell runs, by Agents' own word for them | | `omni mycelium` |
 | Arboretum | the part for code: repositories, their trees, changes and checks; a garden of trees kept, labelled and studied | | `omni arboretum` |
@@ -103,15 +103,14 @@ says; inside a part, each context below keeps its own words.
 | Hortus | the part for the sites, all on one home; a walled garden | | `omni hortus` |
 | Felis | the part for the cat in the margin | | `omni felis` |
 | Vita | the part for how well every part lives: its health, its healing of itself, and what it costs in machines, cloud and AI spend | | `omni vita` |
-| noun | a word of `omni` naming one kind of thing, singular and unique across every part, its plural answered too | | `omni <noun>` |
-| action | a word of `omni` saying what to do to a noun's thing, from one set first, as a launcher row's are: list, show, new, edit, end, drop, watch, pause, resume, move, fork, talk, go and answer | | `omni <noun> <action>`, `omni.routes/1`'s `actions` |
-| route | one line of `omni`'s table: a noun's action and the command it runs, core's own or a machine's | | `routes.json`, `jitsusama.omni.nouns` |
-| internal command | a command a machine runs and Joel doesn't, such as a daemon, left out of `omni`'s help but for `omni help internal` | | `jitsusama.omni.internal` |
+| noun | a word of `omni` naming one kind of thing, singular, its plural answered too, and typed with its part only where two parts hold it | | `omni <noun>` |
+| action | a word of `omni` saying what to do to a noun's thing, from one set: list, show, new, edit, end, drop, watch, pause, resume, move, fork, talk, go and answer | | `omni <noun> <action>` |
+| route | one line of `omni`'s table: a noun's action and the command it runs | | the omni module's table |
 
 A cell's actions are what a fungal cell does: new is germination, pause is
 dormancy, resume regrowth, move dispersal (today's carry), fork a hyphal tip
 branching in two, and end autolysis, what the cell held returning to its
-work. Three words inside the parts are chosen and wait on the code that
+work. Four words inside the parts are chosen and wait on the code that
 says them, moving into Agents' table as the launcher, the quest tool and
 the node take them up:
 
@@ -126,8 +125,14 @@ the node take them up:
   another's work.
 - **rivus**: a channel drawn off a stream, for one reader's filtered view
   of the flumen, such as the launcher's or Joel's asks.
+- **tie**: what joins two cells, by its cause: talk between them, a tree
+  or a file they share, one starting the other, a need one answers or a
+  change one reviews; a link joins machines. A network then becomes the
+  cells working with each other now, across quests, joined by their ties
+  and named by what most of them share.
 
-Until then quest, subquest, sidequest and forage stay Agents' words.
+Until then quest, subquest, sidequest and forage stay Agents' words, and
+a network keeps the meaning Agents' table gives it.
 
 ## Agents
 
@@ -190,8 +195,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | link key | the key a realm's node signs in to the realm's other machines with, held apart from every other realm's | | `jitsusama.linkKeys`, `<realm>-link` |
 | mycelium | every cell on Joel's machines and the networks they share, seen and steered as one living thing | | `mycelium`, `jitsusama.mycelium` |
 | cell | one living thing in the mycelium, such as a session or a receptor, with its own identity and purpose | | `mycelium cells`, a cell's `kind` |
-| network | the cells working with each other now, across quests, joined by their ties and named by what most of them share: messages passed between them, a shared file surface or a tree on a repository, which a worktree, being one session's alone, can't be | | `mycelium networks`, `tree.<repo key>:<branch>`, shown as `<repo>@<branch>` |
-| tie | what joins two cells, by its cause: talk between them, a tree or a file they share, one starting the other, a need one answers or a change one reviews; a link joins machines | | |
+| network | a channel cells that engage with each other share: messages passed between them, a shared file surface or a tree on a repository, which a worktree, being one session's alone, can't be | | `mycelium networks`, `tree.<repo key>:<branch>`, shown as `<repo>@<branch>` |
 | feeds | what a machine does for a network it runs cells in: a network is fed by every machine its cells run on and belongs to none of them; a cell is never fed this way, only by a receptor (see fed) | hosts, owns | |
 | receptor | a cell that takes in what comes from outside the mycelium, such as Slack, mail or a call, onto a network of its own | | cell type `receptor`, `outside.<source>` networks |
 | fed | what a receptor did when it passed a cell something from outside, such as a review asked of Joel or a call's summary; the map draws it as a dot-and-dash arc for ten minutes; a network is fed in the other sense (see feeds) | handed | the node's `fed` |
