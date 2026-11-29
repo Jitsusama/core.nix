@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
+from live_page import LOOKS, SIZES, Budget, Opened, Served, readied, serving
 from playwright.sync_api import Browser, Locator, Page, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from stand_in_daemon import StandIn, standing_in
@@ -3328,7 +3328,9 @@ def test_a_first_reading_that_fails_twice_still_opens_the_cell_the_address_names
 ) -> None:
     root, _ = mycelium_served
     address = f"{root}mycelium/#cell={SOUGHT}"
-    opened = Opened(browser, address, SIZES[-1], "dark", READINGS_HELD + PANEL_FAILS)
+    opened = Opened(
+        browser, address, SIZES[-1], "dark", before=readied(READINGS_HELD + PANEL_FAILS)
+    )
     try:
         page = opened.page
         page.wait_for_function("window.held !== null", timeout=PACE_MS)
@@ -3352,7 +3354,9 @@ def test_a_first_reading_that_fails_once_is_drawn_whole_by_the_first_path(
     browser: Browser, mycelium_served: Served
 ) -> None:
     root, _ = mycelium_served
-    opened = Opened(browser, f"{root}mycelium/#cell={SOUGHT}", SIZES[-1], "dark", READINGS_HELD)
+    opened = Opened(
+        browser, f"{root}mycelium/#cell={SOUGHT}", SIZES[-1], "dark", before=readied(READINGS_HELD)
+    )
     try:
         page = opened.page
         page.wait_for_function("window.held !== null", timeout=PACE_MS)

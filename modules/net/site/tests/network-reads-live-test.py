@@ -26,6 +26,8 @@ both looks.
 Anything the page logs fails it, but for the browser's own lines once the test
 takes the server away. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's.
+Long because every case reads the one page against the one stand-in net and node
+and their fixtures, which a split would copy into each half.
 """
 
 import json
