@@ -3223,14 +3223,22 @@ mod tests {
     }
 
     #[test]
-    fn a_session_that_ended_there_points_at_the_node_log_not_its_start() {
+    fn a_session_whose_record_there_has_ended_fails_the_carry_pointing_at_the_node_log() {
         let mut realm = Realm {
             ended_there: ["s-naps02"].map(str::to_owned).into(),
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
-        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "a session there that has ended doesn't run there"
+        );
         let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02") && !said.contains("BUSY01"),
+            "naming the one that ended, not one running there: {said}"
+        );
         assert!(
             !said.contains("attach") && said.contains("tern's node log"),
             "its start went as its pi ended there, so only the log there says why: {said}"
@@ -3295,25 +3303,6 @@ mod tests {
         assert!(
             said.contains("NAPS02") && !said.contains("BUSY01"),
             "naming the one running elsewhere, not one running there: {said}"
-        );
-    }
-
-    #[test]
-    fn a_session_whose_record_there_has_ended_fails_the_carry() {
-        let mut realm = Realm {
-            ended_there: ["s-naps02"].map(str::to_owned).into(),
-            ..realm()
-        };
-        let (done, lines) = carried(&mut realm, "tern");
-        assert_eq!(
-            done,
-            Err(Failed { step: Step::Answer }),
-            "a session there that has ended doesn't run there"
-        );
-        let said = last_said(&lines);
-        assert!(
-            said.contains("NAPS02") && !said.contains("BUSY01"),
-            "naming the one that ended, not one running there: {said}"
         );
     }
 

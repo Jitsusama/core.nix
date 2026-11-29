@@ -1807,12 +1807,14 @@ impl<S: Store> End<S> {
                     "{other} spoke for {session}, a session of another machine's, which a worker can't"
                 )))
             }
-            Frame::Presence { session, body, .. } => self.taken_name(session, body).map(|name| {
-                Refused::Dropped(format!(
-                    "{other} spoke for {session} as {name}, which a session living elsewhere \
-                     answers to, so a worker can't"
-                ))
-            }),
+            Frame::Presence { session, body, .. } => self
+                .taken_name(&self.store.presences(), session, body)
+                .map(|name| {
+                    Refused::Dropped(format!(
+                        "{other} spoke for {session} as {name}, which a session living \
+                         elsewhere answers to, so a worker can't"
+                    ))
+                }),
             Frame::Replies(replies) if !self.carries(&replies.address) => {
                 Some(Refused::Dropped(format!(
                     "{other} replied in a talk of {}, which isn't a session of its own",
@@ -1918,11 +1920,16 @@ impl<S: Store> End<S> {
     /// back until it ends here, and an idle one says it only once, so
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
-    fn taken_name(&self, session: &str, body: &Value) -> Option<String> {
+    /// It is judged by `standing`, the presences the store holds.
+    fn taken_name(
+        &self,
+        standing: &[store::Presence],
+        session: &str,
+        body: &Value,
+    ) -> Option<String> {
         let its = names(session, body);
-        self.store
-            .presences()
-            .into_iter()
+        standing
+            .iter()
             .filter(|presence| {
                 stands(presence)
                     && presence.elsewhere.as_deref() != Some(self.other.as_str())
@@ -2219,7 +2226,7 @@ impl<S: Store> End<S> {
                 fields.insert(mesh::STARTED_BY_AS.to_owned(), Value::String(started_by));
             }
         }
-        let put = self.keep_presence(session, body, leases);
+        let put = self.keep_presence(session, body, leases, None);
         if self.refusals.first(session, &put) {
             self.kept(session, put);
         }
@@ -2229,12 +2236,15 @@ impl<S: Store> End<S> {
     /// `leases`, or holds it among the unkept to put again when the store
     /// refuses it for a session of this machine's own, carried there
     /// while it still lives here. One refused as a third machine's is
-    /// dropped, as no change here makes it the other end's to say.
+    /// dropped, as no change here makes it the other end's to say. Whose
+    /// it is, is judged by `standing`, the presences the store holds,
+    /// where a pass over many has read them once, or else read here.
     fn keep_presence(
         &mut self,
         session: &str,
         body: Value,
         leases: Option<Vec<Value>>,
+        standing: Option<&[store::Presence]>,
     ) -> io::Result<()> {
         let put = self.store.put_presence(session, &self.other, &body);
         match &put {
@@ -2249,24 +2259,22 @@ impl<S: Store> End<S> {
                     );
                 }
             }
-            Err(error)
-                if error.kind() == io::ErrorKind::PermissionDenied && self.is_ours(session) =>
-            {
-                self.unkept.insert(session.to_owned(), (body, leases));
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                let ours = match standing {
+                    Some(standing) => is_ours(standing, session),
+                    None => is_ours(&self.store.presences(), session),
+                };
+                if ours {
+                    self.unkept.insert(session.to_owned(), (body, leases));
+                } else {
+                    self.unkept.remove(session);
+                }
             }
             Err(_) => {
                 self.unkept.remove(session);
             }
         }
         put
-    }
-
-    /// Whether `session` is this machine's own, as the store holds it.
-    fn is_ours(&self, session: &str) -> bool {
-        self.store
-            .presences()
-            .iter()
-            .any(|presence| presence.session == session && presence.elsewhere.is_none())
     }
 
     /// Puts each unkept presence again, since this machine's sessions
@@ -2277,9 +2285,14 @@ impl<S: Store> End<S> {
     /// lived here may since have parked here rather than ended, whose name
     /// stays taken.
     fn put_unkept(&mut self) {
-        for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
+        let unkept = std::mem::take(&mut self.unkept);
+        if unkept.is_empty() {
+            return;
+        }
+        let standing = self.store.presences();
+        for (session, (body, leases)) in unkept {
             if self.worker
-                && let Some(name) = self.taken_name(&session, &body)
+                && let Some(name) = self.taken_name(&standing, &session, &body)
             {
                 eprintln!(
                     "{} spoke for {session} as {name}, which a session parked here or \
@@ -2288,7 +2301,7 @@ impl<S: Store> End<S> {
                 );
                 continue;
             }
-            if let Err(error) = self.keep_presence(&session, body, leases)
+            if let Err(error) = self.keep_presence(&session, body, leases, Some(&standing))
                 && error.kind() != io::ErrorKind::PermissionDenied
             {
                 self.kept(&session, Err(error));
@@ -3047,6 +3060,14 @@ impl<S: Store> End<S> {
         self.store
             .mark_linked(&self.other, self.hearing.linked_until())
     }
+}
+
+/// Whether `session` is this machine's own, as `standing`, the presences
+/// the store holds, says.
+fn is_ours(standing: &[store::Presence], session: &str) -> bool {
+    standing
+        .iter()
+        .any(|presence| presence.session == session && presence.elsewhere.is_none())
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
