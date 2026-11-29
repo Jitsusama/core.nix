@@ -1665,11 +1665,61 @@ fn a_walk_kept_from_after_the_window_long_before_it_or_unread_is_walked_whole() 
         [1, 6],
         "a walk kept from over a week before the window kept what it had left: {moved:?}"
     );
+    // Kept sound, this walk would keep #1 from the last, as the late-merge
+    // case shows; torn, only a whole walk is left (#7546's whole round, F50).
+    let (torn_repo, _) = walked_world(&home.path().join("torn"));
+    let walk_torn = |since, at| super::walked::merges(&torn_repo, "torn", since, at, home.path());
+    walk_torn(NOW - 22 * DAY, NOW - 10 * DAY).expect("the main read");
+    commit(&torn_repo, "feat: new (#6)", NOW - 3600);
     std::fs::write(home.path().join("walked-merges.json"), "not json").expect("a torn file");
-    let torn = walk(NOW - 18 * DAY, NOW).expect("the main read");
+    let torn = walk_torn(NOW - 18 * DAY, NOW).expect("the main read");
     assert_eq!(
         torn.keys().copied().collect::<Vec<_>>(),
         [6],
         "an unread kept walk wasn't walked whole from main: {torn:?}"
+    );
+}
+
+#[test]
+fn a_kept_walk_reads_only_past_its_commit_for_each_checkout_keeping_the_newest_merge() {
+    let home = tempfile::tempdir().expect("a state folder");
+    let (repo, _) = walked_world(home.path());
+    let other = home.path().join("other");
+    std::fs::create_dir_all(&other).expect("a scratch repository");
+    git(&other, &["init", "-q", "-b", "main"], NOW);
+    let three = commit(&other, "feat: three (#3)", NOW - 20 * DAY);
+    let four = commit(&other, "feat: four (#4)", NOW - 20 * DAY);
+    let walk = |path: &Path, name, since, at| {
+        super::walked::merges(path, name, since, at, home.path()).expect("the main read")
+    };
+    walk(&other, "other", NOW - 22 * DAY, NOW - 10 * DAY);
+    walk(&repo, "world", NOW - 22 * DAY, NOW - 10 * DAY);
+    // #1 struck from what was kept: a walk bounded by the kept commit never
+    // reads it again, where one walking all of main would (F55).
+    let kept = home.path().join("walked-merges.json");
+    let mut walks: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&kept).expect("the kept walks"))
+            .expect("the kept walks as JSON");
+    walks["world"]["merges"]
+        .as_object_mut()
+        .expect("world's kept merges")
+        .remove("1");
+    std::fs::write(&kept, walks.to_string()).expect("the kept walks");
+    commit(&repo, "feat: new (#6)", NOW - 3600);
+    let again = commit(&other, "fix: three again (#3)", NOW - 3600);
+    let world = walk(&repo, "world", NOW - 18 * DAY, NOW);
+    assert_eq!(
+        world.keys().copied().collect::<Vec<_>>(),
+        [6],
+        "a kept walk read main from before its commit: {world:?}"
+    );
+    // #4 is kept only by a read of what was kept for "other", after
+    // "world" was kept twice (F56); #3, merged again, is its newest (F57).
+    let other = walk(&other, "other", NOW - 18 * DAY, NOW);
+    assert_eq!(
+        (other.get(&3), other.get(&4)),
+        (Some(&again), Some(&four)),
+        "another checkout's kept walk was lost when one was kept, or a change merged \
+         again kept its older merge ({three}): {other:?}"
     );
 }
