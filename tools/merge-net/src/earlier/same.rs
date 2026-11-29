@@ -63,7 +63,7 @@ fn read_in_repo(
                 |witnessed| candidates_at(repo, commit, main, files, witnessed).unwrap_or_default(),
                 |read| {
                     let below = stacked_below(rounds);
-                    same_patch(repo, commit, main, read, &below, read_patch_id)
+                    same_or_past_tests(repo, (commit, main, files), read, &below)
                 },
             )
         })
@@ -309,6 +309,91 @@ fn same_patch(
         .collect()
 }
 
+/// Those of `read`, in the repo at `repo`, that are `commit`'s change, or
+/// are its change but for test paths alone. A head that moved past its
+/// round only by a test case was refused, and its new round cost about
+/// $3 and 30 minutes, as #7573 and #7577 did on 29 November, so its
+/// tests are taken as the gate's changed checks prove them, not as a
+/// reviewer reads them. The commit read and the test paths it let
+/// through are said, so the landing can carry them.
+fn same_or_past_tests(
+    repo: &Path,
+    (commit, main, files): (&str, &str, &[String]),
+    read: Vec<String>,
+    below: &HashMap<String, HashSet<String>>,
+) -> Vec<String> {
+    let same = same_patch(repo, commit, main, read.clone(), below, read_patch_id);
+    if !same.is_empty() {
+        return same;
+    }
+    let past = same_patch(repo, commit, main, read, below, untested_patch_id);
+    if let Some(earlier) = past.first() {
+        // Across a rebase the diff holds main's moves too, so only the
+        // head's own files are named.
+        let moved: Vec<String> = git_at(repo, &["diff", "--name-only", earlier, commit, "--"])
+            .map(|said| tests_among(&said))
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|path| files.is_empty() || files.contains(path))
+            .collect();
+        eprintln!(
+            "merge-net: a round read {}, and {} moved past it only by tests: {}",
+            short(earlier),
+            short(commit),
+            moved.join(", ")
+        );
+    }
+    past
+}
+
+/// The paths A210E4CA's ruling of 29 November counts as tests: anything
+/// under a `tests` folder, a `tests.rs` or `*_tests.rs`, a `*.test.ts` or
+/// a `test_*.py`, as pathspecs leaving them out of a diff.
+const NOT_TESTS: [&str; 5] = [
+    ":(exclude,glob)**/tests/**",
+    ":(exclude,glob)**/tests.rs",
+    ":(exclude,glob)**/*_tests.rs",
+    ":(exclude,glob)**/*.test.ts",
+    ":(exclude,glob)**/test_*.py",
+];
+
+/// Whether `path` is a test path by [`NOT_TESTS`]' rules.
+fn is_test(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    path.starts_with("tests/")
+        || path.contains("/tests/")
+        || name == "tests.rs"
+        || name.ends_with("_tests.rs")
+        || name.ends_with(".test.ts")
+        || (name.starts_with("test_") && name.ends_with(".py"))
+}
+
+/// The test paths among the lines of `said`, sorted.
+fn tests_among(said: &str) -> Vec<String> {
+    let mut tests: Vec<String> = said
+        .lines()
+        .filter(|path| is_test(path))
+        .map(str::to_owned)
+        .collect();
+    tests.sort();
+    tests
+}
+
+/// [`read_patch_id`] of every path but the tests, so two changes that
+/// differ only in their tests are one; a change of tests alone has none.
+fn untested_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
+    patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &NOT_TESTS)
+}
+
+/// The shape of the diff a review's patch id is read from, as
+/// [`read_patch_id`] says.
+const READ_SHAPE: [&str; 4] = [
+    "--unified=3",
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+];
+
 /// The patch id a review carries by, from `base` to `head` in the repo at
 /// `repo`: with git's three lines of context, so a block moved within its
 /// file is another change, and whitespace kept, since it is code in some
@@ -317,14 +402,8 @@ fn same_patch(
 /// diff's shape is named rather than left to git's config, where
 /// `diff.context=0` would drop the context the id is read with.
 fn read_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
-    let shape = [
-        "--unified=3",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-    ];
     // Verbatim ids are stable ones too; git takes only one of the two.
-    patch_of(repo, base, head, &shape, "--verbatim")
+    patch_of(repo, (base, head), &READ_SHAPE, "--verbatim", &[])
 }
 
 #[cfg(test)]
