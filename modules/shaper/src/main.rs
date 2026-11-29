@@ -434,7 +434,7 @@ impl Shaped {
         // agents'.
         let agents = self.agents_best.kbit().map_or(0.0, float);
         let joel = self.straight_tins.kbit().map_or(0.0, |k| {
-            lanes::joel_straight(float(k.best + k.video + k.voice), relay.1, agents)
+            lanes::joel_straight((float(k.best), float(k.video + k.voice)), relay.1, agents)
         });
         let bulk = tins
             .first()

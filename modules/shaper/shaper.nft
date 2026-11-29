@@ -96,8 +96,13 @@ chain local {
   ct mark set ct mark and 0xf0ffffff or 0x0a000000
 }
 
-# Counts what agents' units send straight, and returns to classify.
+# Counts what agents' units send straight as best effort, or on a
+# connection not classed yet, which classify sends there, and returns to
+# classify; what kept another class, such as a gone unit's bulk, isn't.
 chain agents {
+  ct mark and 0x07000000 == 0x01000000 return
+  ct mark and 0x07000000 == 0x03000000 return
+  ct mark and 0x07000000 == 0x04000000 return
   oifname != @vpnlinks oifname @uplinks counter name "agentsbest"
 }
 

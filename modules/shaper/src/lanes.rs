@@ -644,18 +644,21 @@ pub const RELAY_DIRECT_COUNTER: &str = "relaydirect";
 pub const AGENTS_BEST_COUNTER: &str = "agentsbest";
 
 /// What Joel carried straight, for the split, in kbit/s: what the
-/// connection's tins ahead of bulk carried, `ahead`, less what the model
-/// relay sent outside the VPN, `direct`, and what agents' own units sent
-/// straight as best effort, `agents`, which leave by those tins too.
-/// Counted as his, each call
-/// the relay sent direct after a failure grew his straight lane and shrank
-/// the VPN's, and more of its calls failed: on 28 November at 15:04 the
-/// best tin carried 2,103 kbit/s straight with nobody at the machine. On
-/// 29 November a node's tunnels made his lane 3,446 kbit/s with him
+/// connection's best effort tin carried, `best`, less what the model relay
+/// sent outside the VPN, `direct`, and what agents' own units sent
+/// straight, `agents`, which leave by that tin too; with what its video
+/// and voice tins carried, `calls`, which are his. Counted as his, each
+/// call the relay sent direct after a failure grew his straight lane and
+/// shrank the VPN's, and more of its calls failed: on 28 November at 15:04
+/// the best tin carried 2,103 kbit/s straight with nobody at the machine.
+/// On 29 November a node's tunnels made his lane 3,446 kbit/s with him
 /// asleep, which the relay's due never takes (`relay_due`), and the relay
-/// stayed held in a pressed VPN.
-pub fn joel_straight(ahead: f64, direct: f64, agents: f64) -> f64 {
-    (ahead - direct.max(0.0) - agents.max(0.0)).max(0.0)
+/// stayed held in a pressed VPN. Both are counted as they're offered,
+/// before the tin drops any, so they're taken out of best alone: taken
+/// from all three, an offer past what best sent took his call's room
+/// (round 2's F24).
+pub fn joel_straight((best, calls): (f64, f64), direct: f64, agents: f64) -> f64 {
+    (best - direct.max(0.0) - agents.max(0.0)).max(0.0) + calls.max(0.0)
 }
 
 /// The least lane the VPN needs for the model relay, in kbit/s: its part
@@ -1247,7 +1250,7 @@ mod tests {
                 let kept = relay_kept(sent.read.0, was, sent.read.1);
                 let direct = (asked - sent.relay).max(0.0);
                 let joel = (
-                    joel_straight(direct, direct, 0.0),
+                    joel_straight((direct, 0.0), direct, 0.0),
                     joel_inside(sent.best, sent.relay),
                 );
                 let seen = Seen {
@@ -1458,7 +1461,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(2_103.0, 2_103.0, 0.0), 1_500.0),
+                (joel_straight((2_103.0, 0.0), 2_103.0, 0.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1488,7 +1491,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(6_103.0, 2_103.0, 0.0), 1_500.0),
+                (joel_straight((6_103.0, 0.0), 2_103.0, 0.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1503,6 +1506,23 @@ mod tests {
             near(split.joel, scaled),
             "Joel's 4,000 straight beside the relay was given {:.0}, not {scaled:.0}",
             split.joel
+        );
+    }
+
+    // Agents' tunnels offering 5,000 beside a best tin that sent 3,000,
+    // the rest dropped, with Joel on a call sending 2,000 as video: what
+    // they offered comes out of best alone, so his call stays his.
+    #[test]
+    fn agents_offer_never_takes_joel_s_call() {
+        let joel = joel_straight((3_000.0, 2_000.0), 0.0, 5_000.0);
+        assert!(
+            near(joel, 2_000.0),
+            "Joel's 2,000 call beside tunnels offering 5,000 read as {joel:.0}"
+        );
+        let joel = joel_straight((3_000.0, 2_000.0), 500.0, 1_000.0);
+        assert!(
+            near(joel, 3_500.0),
+            "Joel's 1,500 best and 2,000 call beside 1,500 not his read as {joel:.0}"
         );
     }
 
@@ -1521,7 +1541,7 @@ mod tests {
             relay_lane: 4_536.0,
             agents_best: agents,
             ..seen(
-                (joel_straight(carried, 0.0, agents), 0.0),
+                (joel_straight((carried, 0.0), 0.0, agents), 0.0),
                 (waiting(2), waiting(30)),
             )
         };
