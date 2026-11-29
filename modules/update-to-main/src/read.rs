@@ -124,9 +124,12 @@ pub fn holds(
 ) -> Result<bool, Failure> {
     let host = Host::new(config, api, token)?;
     host.descends(commit, head).map_err(|failure| {
-        match host.get_one(&format!("git/commits/{head}")) {
+        let shown = host
+            .get_one(&format!("git/commits/{head}"))
+            .map_err(|shown| (refused_token(&shown), shown));
+        match shown {
             Ok(seen) if seen["sha"].as_str() == Some(head) => failure,
-            Err(shown) if let Some(code) = refused_token(&shown) => Failure {
+            Err((Some(code), shown)) => Failure {
                 why: format!(
                     "the host refused the account's token ({code}) when asked for main at {}, \
                      so its word on {} can't be read",
@@ -135,7 +138,7 @@ pub fn holds(
                 ),
                 lines: failure.lines.into_iter().chain(shown.lines).collect(),
             },
-            Err(shown) if !unknown_to_host(&shown) => Failure {
+            Err((None, shown)) if !unknown_to_host(&shown) => Failure {
                 why: format!(
                     "asking the host how {} and main at {} stand failed: {}, and asking it \
                      for main at {} failed too: {}",
