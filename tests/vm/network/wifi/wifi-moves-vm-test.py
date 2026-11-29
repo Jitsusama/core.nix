@@ -576,7 +576,7 @@ def test_a_held_card_says_its_points_asks_and_moves_when_one_warns_it_drops_it(
         assert "before it's dropped" not in said, f"wifid moved the card for a plain ask:\n{said}"
         # A hold let go after the line, or a move wpa_supplicant began on its own after the
         # signal, comes within milliseconds, so a second on either would have come.
-        machine.sleep(1)
+        machine.sleep(timedelta(seconds=1))
         held = held_at(machine)
         assert held == SECOND, f"a plain ask left the card held to {held}, not {SECOND}"
         machine.succeed(f"wpa_cli -i wlan2 status | grep -qx bssid={SECOND}")
@@ -711,12 +711,28 @@ def test_a_warned_card_hearing_none_named_stops_a_look_under_way_to_look_for_the
 ESS_DROPS_IN_MS = 30720
 
 
+def still_on_second(machine: BaseMachine, before: str) -> None:
+    """Fail saying so when the card has already left the second point.
+
+    The whole network's timer drops the card from it, and a step after that proves nothing, so
+    a run slow enough to reach the timer first is said to be, rather than failing later for
+    want of a line a card already dropped never brings.
+    """
+    status = machine.succeed("wpa_cli -i wlan2 status")
+    assert f"bssid={SECOND}" in status.splitlines(), (
+        f"the card left {SECOND} before {before}, its {ESS_DROPS_IN_MS} ms timer"
+        f" likely run out first:\n{status}"
+    )
+
+
 def test_a_card_whose_whole_network_drops_it_may_join_any_point_again(
     machine: BaseMachine, wifid: Wifid
 ) -> None:
     """A card warned its whole network drops it is let go of its point."""
     machine.succeed("systemctl start lantern-two")
     since = wifid.journal_now()
+    # What an earlier subtest kept, so the restart below is seen to take in this one's warning.
+    kept_before = machine.succeed("cat /run/wifid/kept/warned 2>/dev/null || true")
     try:
         warning(machine, wifid)
         station = machine.succeed("wpa_cli -i wlan2 status | sed -n 's/^address=//p'").strip()
@@ -740,11 +756,7 @@ def test_a_card_whose_whole_network_drops_it_may_join_any_point_again(
         # The hand-over below proves anything only while the card is still on the second point.
         # A run slow enough to reach its timer first is said to be, rather than failing later
         # for want of a line a card already dropped never brings.
-        status = machine.succeed("wpa_cli -i wlan2 status")
-        assert f"bssid={SECOND}" in status.splitlines(), (
-            f"the card left {SECOND} before the hand-over, its {ESS_DROPS_IN_MS} ms timer"
-            f" likely run out first:\n{status}"
-        )
+        still_on_second(machine, "the hand-over")
         since = wifid.journal_now()
         wifid.ask("Trust", {"name": "Lantern", "trusted": False})
         unheld = f"wlan2 isn't held to {SECOND}, as it warned it drops the card"
@@ -756,24 +768,49 @@ def test_a_card_whose_whole_network_drops_it_may_join_any_point_again(
         said = machine.succeed(f"journalctl -o cat -u wifid --after-cursor='{since}'")
         assert f"keeps to {SECOND}" not in said, f"wifid held the card back to {SECOND}:\n{said}"
         assert held_nowhere(machine), f"handed over again, the card was held to {held_at(machine)}"
+        # A switch stops wifid and starts it again, and the one started hands the card over as
+        # it finds it, on the point that warned it. It takes in the warning kept past the stop
+        # first, so the hand-over doesn't hold the card there either.
+        still_on_second(machine, "the restart")
+        since = wifid.journal_now()
+        machine.succeed("systemctl stop wifid")
+        kept_now = machine.succeed("cat /run/wifid/kept/warned")
+        assert kept_now != kept_before, f"the warning wasn't kept past the stop:\n{kept_now}"
+        assert json.loads(kept_now)["wlan2"]["point"].lower() == SECOND, (
+            f"the warning kept past the stop names another point than {SECOND}:\n{kept_now}"
+        )
+        # Where a laptop has been is kept from every other user, so the folder is wifid's alone.
+        mode = machine.succeed("stat -c %a /run/wifid/kept").strip()
+        assert mode == "700", f"the warnings kept past a stop are open to others, as {mode}"
+        machine.succeed("systemctl start wifid")
+        kept = f"wlan2 keeps off {SECOND} for [0-9]+ more minutes, as it warned before"
+        try:
+            machine.wait_until_succeeds(
+                f"journalctl -o cat -u wifid --after-cursor='{since}' | grep -qxE '{kept}'"
+                f" && journalctl -o cat -u wifid --after-cursor='{since}'"
+                f' | grep -qxF "{unheld}"',
+                timeout=timedelta(seconds=10),
+            )
+        except Exception:
+            # Said first, as a card the point's timer dropped during the restart has no
+            # hand-over to log, and the bare timeout would hide why.
+            still_on_second(machine, "wifid started again")
+            raise
+        said = machine.succeed(f"journalctl -o cat -u wifid --after-cursor='{since}'")
+        assert f"keeps to {SECOND}" not in said, (
+            f"started again, wifid held the card to {SECOND}:\n{said}"
+        )
+        assert held_nowhere(machine), f"started again, the card was held to {held_at(machine)}"
         # A move asked now is readied without holding the card where it is, as the hand-over
         # wasn't: held to the point that warned it, a move that missed would wait there to be
         # dropped. Its answer isn't judged, since the point's timer may drop the card mid-move.
+        still_on_second(machine, "the move")
         since = wifid.journal_now()
         wifid.acting({"act": "roam", "bssid": FIRST})
-        said = machine.succeed(f"journalctl -o cat -u wifid --after-cursor='{since}'")
-        assert unheld in said, f"a move was readied holding the card to {SECOND}:\n{said}"
-        # A switch restarts wifid, which takes in each warning still lasting before it hands
-        # the cards over again, so none is held back to a point that warned it.
-        since = wifid.journal_now()
-        machine.succeed("systemctl restart wifid")
-        kept = f"wlan2 keeps off {SECOND} for [0-9]+ more minutes, as it warned before"
         machine.wait_until_succeeds(
-            f"journalctl -o cat -u wifid --after-cursor='{since}' | grep -qxE '{kept}'",
+            f"journalctl -o cat -u wifid --after-cursor='{since}' | grep -qxF \"{unheld}\"",
             timeout=timedelta(seconds=10),
         )
-        mode = machine.succeed("stat -c %a /run/wifid/kept").strip()
-        assert mode == "700", f"the points the card was warned by were readable past wifid: {mode}"
     finally:
         machine.log(machine.succeed(f"journalctl -o short-precise --after-cursor='{since}'"))
         machine.succeed("systemctl stop lantern-two")
