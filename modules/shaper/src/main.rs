@@ -20,6 +20,7 @@
 //! `SHAPER_TURN_DOWNLOAD`, set to `1`, keeps every download turned
 //! through its IFB, so a test can count what each class received.
 
+mod agents;
 mod bars;
 mod call;
 mod classes;
@@ -1527,6 +1528,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut relay = rate::Counted::default();
     let mut direct = rate::Counted::default();
     let mut primary: Option<String> = None;
+    let mut seen = agents::Seen::default();
     let mut call = Call::default();
     // Whether the last sets let a typed turn go as video, which tells its
     // video from a call's (src/realtime.rs).
@@ -1587,6 +1589,7 @@ fn run(options: &Options) -> Result<(), Failure> {
         // step. nixos-rebuild loads the table afresh on a switch, empty, so
         // the sets are also written every few seconds, changed or not.
         let sets = sorted(options, &sessions, &mut call, &mut first, now);
+        seen.heed(&sets, t, counters);
         typed_lifted = !sets.typed_video5.is_empty();
         let rides = primary.as_ref().and_then(|p| shaped.get_mut(p));
         let relayed = (&mut relay, &mut direct);
@@ -1616,7 +1619,7 @@ fn run(options: &Options) -> Result<(), Failure> {
             h.up_tins_kbit = up_tins.kbit();
             (link, h)
         });
-        write_status(&options.runtime, &shaped, heard.as_ref());
+        write_status(&options.runtime, &shaped, heard.as_ref(), seen.said());
         if let Some(second) = live.traced() {
             traces.write(&traced(second, &shaped, &house));
         }
@@ -1812,6 +1815,12 @@ fn read_vpns(
         s.vpn_reads.1 += read.1;
         s.dropped += dropped;
     }
+}
+
+/// What every counter in the shaper's table has counted, as nft prints
+/// it, read in one call, or none where nft couldn't say.
+fn counters() -> Option<String> {
+    sh(&words(&format!("nft -j list counters table inet {TABLE}"))).ok()
 }
 
 /// The mark a VPN's own packets carry, read from the routing rules.
@@ -2873,12 +2882,17 @@ struct LinkStatus {
     /// round 2's F19).
     #[serde(default)]
     room: Option<u64>,
+    /// What the mycelium nodes and the rest of agents.slice send, the
+    /// machine's and so the same on each link (src/agents.rs).
+    #[serde(default)]
+    agents: agents::Said,
 }
 
 fn write_status(
     runtime: &Path,
     shaped: &BTreeMap<String, Shaped>,
     heard: Option<&(&str, live::Heard)>,
+    agents: &agents::Said,
 ) {
     let all: Vec<LinkStatus> = shaped
         .values()
@@ -2899,6 +2913,7 @@ fn write_status(
                 .map(|(_, heard)| heard.clone()),
             lanes: s.lanes.said(&s.split).map(|said| s.relayed.onto(said)),
             room: s.room.held(),
+            agents: agents.clone(),
         })
         .collect();
     let path = runtime.join("status.json");

@@ -106,7 +106,10 @@ mod tests {
         assert_eq!(counter_named(&json, NODES_COUNTER), Some(1_000));
         assert_eq!(counter_named(&json, LEFT_COUNTER), Some(2_000));
         assert_eq!(counter_named(&json, "gone"), None);
-        assert_eq!(counter_named("Error: No such file or directory", NODES_COUNTER), None);
+        assert_eq!(
+            counter_named("Error: No such file or directory", NODES_COUNTER),
+            None
+        );
     }
 
     // The nodes and what's left are said as rates over a second, read at
@@ -144,6 +147,10 @@ mod tests {
         seen.heed(&sets, 0.0, || None);
         assert_eq!(seen.said().nodes, 0);
         assert_eq!(seen.said().unlisted, sets.unlisted);
-        assert_eq!(seen.said().nodes_kbit, None, "an unread counter read a rate");
+        assert_eq!(
+            seen.said().nodes_kbit,
+            None,
+            "an unread counter read a rate"
+        );
     }
 }

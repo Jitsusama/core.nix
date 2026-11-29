@@ -190,6 +190,7 @@ fn held() -> LinkStatus {
         }),
         lanes: Some(shared(12, 3)),
         room: Some(81_000),
+        agents: crate::agents::Said::default(),
     }
 }
 
