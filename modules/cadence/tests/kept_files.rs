@@ -18,7 +18,6 @@ const SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
 /// Each kept file's name more than one file of `src` names today, with
 /// those files, waiting to be read through the one module that keeps it.
 const WAITING: &[(&str, &[&str])] = &[
-    ("asks.jsonl", &["axes/asks.rs", "hour.rs"]),
     ("collection.json", &["axes/landings.rs", "hour.rs"]),
     (
         "findings.jsonl",

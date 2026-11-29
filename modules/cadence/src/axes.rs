@@ -16,7 +16,7 @@
 //! (RSCH-20261111-I1QC91); they only ever tighten.
 
 mod asked;
-mod asks;
+pub(crate) mod asks;
 mod counted;
 mod faults;
 mod kept;

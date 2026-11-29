@@ -383,14 +383,13 @@ fn gather(
     orchestrator: Option<&str>,
 ) -> io::Result<Vec<Measure>> {
     let text = |path: &Path| fs::read_to_string(path).unwrap_or_default();
-    let mission = state_home.join("mission");
     let core = folder.join("core.git");
     let quarantine = quarantine(&core);
     let card_text = fresh_card(folder, now);
     let [core_log, harness_log, machine_log] = axes::repository::mains(folder, now);
     // Read even when what the last hour kept of it is lost, so the next
     // hour has this one's count to read against.
-    let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
+    let (asks, asks_unread) = ledger::whole(&axes::asks::list(state_home), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
     let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
