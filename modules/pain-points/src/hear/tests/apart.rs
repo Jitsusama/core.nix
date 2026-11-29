@@ -335,6 +335,67 @@ fn routes_that_cant_be_read_take_no_apart_mark_away() {
     }
 }
 
+/// Nor do they let a ledger quoting a pain sent to its cell kept apart
+/// carry it, which would take its open miss off the card for good
+/// (#6842's round, F149).
+#[test]
+fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
+    for (broken, why) in [
+        (Some("{\"apart\":["), "couldn't be read"),
+        (None, "were gone"),
+    ] {
+        let said = [user(
+            "e1",
+            "2026-11-16T19:50:00.000Z",
+            "the budget sheet is broken",
+        )];
+        let place = apart_place("routes-unread-carried", &said);
+        run(&place, CELLS, true);
+        assert!(
+            place.heard().iter().all(|h| h.routed_at.is_some()),
+            "the pain wasn't sent to its cell, so this case proves nothing"
+        );
+        fs::write(
+            place.root.join("asks.jsonl"),
+            r#"{"at":"x","words":"the budget sheet is broken","owner":"Y"}"#,
+        )
+        .expect("a ledger");
+        let routes = place.root.join("state/routes.json");
+        match broken {
+            Some(text) => fs::write(&routes, text).expect("routes broken"),
+            None => fs::remove_file(&routes).expect("routes gone"),
+        }
+        run_at(&place, CELLS, true, AT + 600_000);
+        assert!(
+            place.heard().iter().all(|h| !h.carried && h.is_miss()),
+            "a ledger carried a pain sent apart in a run whose routes {why}: {:?}",
+            place.heard()
+        );
+    }
+}
+
+/// A misses ledger whose folder isn't there gives no answer, as one that
+/// can't be read gives none, so no open miss kept apart is let go at a
+/// fortnight for a line it may hold (#6842's round, F153).
+#[test]
+fn a_misses_ledger_whose_folder_is_gone_lets_no_miss_kept_apart_go() {
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
+    let place = apart_place("ledger-folder-gone", &said);
+    run(&place, CELLS, true);
+    let ears = Ears {
+        at: AT + heard::KEPT_MS + DAY_MS,
+        misses: place.root.join("gone/misses.jsonl"),
+        ..place.ears()
+    };
+    // What the run says of a ledger it can't write isn't what's asked.
+    let _ = hear(&ears, CELLS, &mut |_, _| true);
+    assert!(
+        place.heard().iter().any(|h| h.is_miss() && !h.closed()),
+        "an open miss kept apart was let go with its ledger's folder gone: {:?}",
+        place.heard()
+    );
+}
+
 /// An open miss whose line the ledger gained before its cell was kept
 /// apart stays kept past a fortnight, so a landing still checks that
 /// line; and one of a cell let out of apart while no run came stays kept

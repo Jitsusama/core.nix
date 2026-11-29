@@ -112,15 +112,19 @@ pub fn write(
 }
 
 /// The pains `ledger` holds a line of, by key: none when there is no
-/// ledger, and no answer when it can't be read, so a caller letting go
-/// of what has no line lets go of nothing then.
+/// ledger in its folder, and no answer when it can't be read or its
+/// folder isn't there, so a caller letting go of what has no line lets
+/// go of nothing then (#6842's round, F153).
 #[must_use]
 pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
-    // A ledger not there holds no line yet; one that can't be read gives
-    // no answer, which keeps every open miss rather than letting one go.
+    // A ledger not there holds no line yet; one that can't be read, or
+    // whose folder is gone (moved, unmounted, or a wrong flag), gives no
+    // answer, which keeps every open miss rather than letting one go.
     let text = match fs::read_to_string(ledger) {
         Ok(text) => text,
-        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+        Err(e) if e.kind() == ErrorKind::NotFound && ledger.parent().is_some_and(Path::is_dir) => {
+            String::new()
+        }
         Err(_) => return None,
     };
     Some(
