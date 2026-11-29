@@ -229,8 +229,13 @@ same code, each line a JSON value:
    behind for good.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
-   Have counts it, again whenever it, its
-   leases, its `held` id or its starter change. `held` is the id a
+   Have counts it. It goes again at once when its leases, its `held`
+   id or its starter change; when what a far end reads of its body
+   changes, at most once every 10 seconds; and when only what none
+   reads changes (its `at`, its `owner`, and of its `usage` all but
+   what the launcher's lists show), at most once every 60 seconds, so
+   a far `at` lags by about a minute at most. A change held back goes
+   as its body then reads, once its time comes. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts says asked for that hold, which the other end writes
@@ -1899,8 +1904,8 @@ joins it through its host's socket in the login's runtime folder,
 one (The Socket); closing that terminal only leaves, and a frame of
 a kind it doesn't know is passed over rather than ending the join. Its
 `presence` goes along whole, as its session wrote it, for a reader that
-shows more of it, such as the launcher; a session elsewhere's has its
-process taken out. Whether a session lives is its `state`, never
+shows more of it, such as the launcher; a session elsewhere's is as
+its link last sent it (Presence), with its process taken out. Whether a session lives is its `state`, never
 anything in its presence.
 
 A machine is what its node measures of it when asked, the facts work is

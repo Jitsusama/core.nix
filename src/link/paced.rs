@@ -1,6 +1,9 @@
 //! What of a living session's presence a far end reads, so that a link
-//! sends one again only when that moves, and no oftener than every ten
-//! seconds, the latest body going when the time comes.
+//! sends one again soon only when that moves: no oftener than every ten
+//! seconds, the latest body going when the time comes. A change of only
+//! what no far end reads goes too, but no oftener than every minute, so
+//! a far session's `at`, which readers there judge it heard by, lags by
+//! at most about a minute.
 //!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
@@ -8,14 +11,14 @@
 //!
 //! - `owner` goes unread, since a far end's store takes it out of each
 //!   presence a link writes and puts its machine there instead.
-//! - `at` goes unread as a reason to send: the node's records take it as
-//!   when a far session was last heard, and the harness reads it only of
-//!   presences with an owner, which far ones lack. It still goes in each
-//!   body sent, so a far end hears it as of the last change it reads.
-//! - Of `usage`, only `context`, `pi.cost.usd.today`, `turns.today` and
-//!   `turns.last.at` are read, by the launcher's lists (the networks'
-//!   `Usage::of` and `kept::PRESENCE`); the harness reads only its own
-//!   session's usage.
+//! - `at` goes unread as a reason to send soon: the node's records and
+//!   the launcher take it as when a far session was last heard, which a
+//!   minute's lag leaves true enough, and the harness reads it only of
+//!   presences with an owner, which far ones lack. It goes in each body
+//!   sent, and at least each minute while it moves.
+//! - Of `usage`, only what the launcher's lists read is compared, as the
+//!   networks' `kept::PRESENCE` names it, so a field they come to read is
+//!   compared too; the harness reads only its own session's usage.
 //! - What a session says under the link's own fields, which never goes.
 //!
 //! Every other field is read somewhere far, and so is compared: mesh
@@ -31,14 +34,20 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::time::{Duration, Instant};
 
 use crate::mesh;
+use crate::networks::kept::{self, Kept};
 
 /// The least time between two sends of one session's presence over a
-/// link, when only what it says has moved.
+/// link, when what a far end reads of it has moved.
 pub const PACE: Duration = Duration::from_secs(10);
+
+/// The least time between two sends of one session's presence over a
+/// link, when only what no far end reads has moved, so its `at` there
+/// lags by at most about this.
+pub const REFRESH: Duration = Duration::from_secs(60);
 
 /// The fields of a presence no far reader takes as news.
 const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
@@ -51,8 +60,8 @@ pub struct Said {
     /// Its body, shared with the store's reading of it, so one unchanged
     /// is known by pointer and never read again.
     pub body: Arc<Value>,
-    /// What of its body far readers read.
-    pub read: Value,
+    /// What of its body far readers read, judged once for each body.
+    pub read: Arc<Value>,
     /// The leases it holds.
     pub leases: Vec<Value>,
     /// The id its holder keeps it by.
@@ -62,17 +71,19 @@ pub struct Said {
 }
 
 impl Said {
-    /// A presence as it would be sent now, its read judged from `body`.
+    /// A presence as it would be sent now, far ends reading `read` of its
+    /// `body`.
     #[must_use]
     pub fn of(
         body: Arc<Value>,
+        read: Arc<Value>,
         leases: Vec<Value>,
         held: Option<String>,
         started_by: Option<String>,
     ) -> Self {
         Self {
-            read: read(&body),
             body,
+            read,
             leases,
             held,
             started_by,
@@ -91,8 +102,13 @@ impl Said {
             {
                 Going::AtOnce
             }
-            Some(before) if Arc::ptr_eq(&before.body, &self.body) || before.read == self.read => {
-                Going::Not
+            Some(before) if Arc::ptr_eq(&before.body, &self.body) => Going::Not,
+            Some(before) if Arc::ptr_eq(&before.read, &self.read) || before.read == self.read => {
+                if before.body == self.body {
+                    Going::Not
+                } else {
+                    Going::Refresh
+                }
             }
             Some(_) => Going::Paced,
         }
@@ -106,8 +122,23 @@ pub enum Going {
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
-    /// Not at all, since nothing a far end reads moved.
+    /// When a minute since it last went allows, since only what no far
+    /// end reads moved.
+    Refresh,
+    /// Not at all, since nothing moved.
     Not,
+}
+
+impl Going {
+    /// How long after the last send this may go.
+    #[must_use]
+    pub const fn after(&self) -> Duration {
+        match self {
+            Self::AtOnce | Self::Not => Duration::ZERO,
+            Self::Paced => PACE,
+            Self::Refresh => REFRESH,
+        }
+    }
 }
 
 /// What of a presence's `body` far readers read: all but its unread
@@ -120,37 +151,58 @@ pub fn read(body: &Value) -> Value {
             fields.remove(name);
         }
         if let Some(usage) = fields.get_mut("usage") {
-            let shown = json!({
-                "context": usage["context"].clone(),
-                "pi.cost.usd": {"today": usage["pi.cost.usd"]["today"].clone()},
-                "turns": {
-                    "today": usage["turns"]["today"].clone(),
-                    "last": {"at": usage["turns"]["last"]["at"].clone()},
-                },
-            });
+            let shown = kept::pruned(usage, usage_read());
             *usage = shown;
         }
     }
     read
 }
 
-/// When a link last sent each session's presence, and the sessions it
-/// holds back until their pace allows.
+/// What the launcher's lists read of a presence's usage, as the
+/// networks' `kept::PRESENCE` names it.
+fn usage_read() -> &'static Kept {
+    match kept::PRESENCE {
+        Kept::Only(fields) => fields
+            .iter()
+            .find(|(name, _)| *name == "usage")
+            .map_or(&Kept::Whole, |(_, usage)| usage),
+        Kept::Whole => &Kept::Whole,
+    }
+}
+
+/// When a link last sent each session's presence, the sessions it holds
+/// back until their pace allows, and what it last read of each body.
 #[derive(Debug, Default)]
 pub struct Pacing {
     /// When each session's presence last went.
     sent: BTreeMap<String, Instant>,
     /// When each session held back may go.
     held: BTreeMap<String, Instant>,
+    /// The body each session's read was last judged from, and that read.
+    reads: BTreeMap<String, (Arc<Value>, Arc<Value>)>,
 }
 
 impl Pacing {
-    /// Whether `session`'s presence may go at `now`; when it may not, it
-    /// is held back until it may.
-    pub fn allows(&mut self, session: &str, now: Instant) -> bool {
+    /// What far ends read of `session`'s `body`: the read last judged
+    /// while the body is the same one, else judged again.
+    pub fn read(&mut self, session: &str, body: &Arc<Value>) -> Arc<Value> {
+        match self.reads.get(session) {
+            Some((last, read)) if Arc::ptr_eq(last, body) => Arc::clone(read),
+            _ => {
+                let read = Arc::new(read(body));
+                self.reads
+                    .insert(session.to_owned(), (Arc::clone(body), Arc::clone(&read)));
+                read
+            }
+        }
+    }
+
+    /// Whether `session`'s presence may go at `now`, `pace` after it last
+    /// went; when it may not, it is held back until it may.
+    pub fn allows(&mut self, session: &str, now: Instant, pace: Duration) -> bool {
         match self.sent.get(session) {
-            Some(last) if now < *last + PACE => {
-                self.held.insert(session.to_owned(), *last + PACE);
+            Some(last) if now < *last + pace => {
+                self.held.insert(session.to_owned(), *last + pace);
                 false
             }
             _ => true,
@@ -172,6 +224,7 @@ impl Pacing {
     pub fn ended(&mut self, session: &str) {
         self.sent.remove(session);
         self.held.remove(session);
+        self.reads.remove(session);
     }
 
     /// When the first session held back may go, if any is.
@@ -191,6 +244,8 @@ pub async fn until(due: Option<Instant>) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -226,11 +281,39 @@ mod tests {
         // when those end.
         let mut pacing = Pacing::default();
         let start = Instant::now();
-        assert!(pacing.allows("16V6F4", start));
+        assert!(pacing.allows("16V6F4", start, PACE));
         pacing.sent("16V6F4", start);
 
-        assert!(!pacing.allows("16V6F4", start + Duration::from_secs(3)));
+        assert!(!pacing.allows("16V6F4", start + Duration::from_secs(3), PACE));
         assert_eq!(pacing.due(), Some(start + PACE));
-        assert!(pacing.allows("16V6F4", start + PACE));
+        assert!(pacing.allows("16V6F4", start + PACE, PACE));
+    }
+
+    #[test]
+    fn a_change_goes_as_what_a_far_end_reads_of_it_moved() {
+        // Proves the same body goes not at all, a tick alone goes on the
+        // minute's refresh, a read field on the pace, and a moved lease
+        // at once; and that the same body shares the read last judged.
+        let mut pacing = Pacing::default();
+        let mut said = |body: &Arc<Value>, leases: Vec<Value>| {
+            let read = pacing.read("16V6F4", body);
+            Said::of(Arc::clone(body), read, leases, None, None)
+        };
+        let first = Arc::new(json!({"session": "16V6F4", "at": "18:00:00", "step": "a"}));
+        let sent = said(&first, vec![]);
+        let same = said(&first, vec![]);
+        let leased = said(&first, vec![json!({"kind": "change"})]);
+        let ticked = Arc::new(json!({"session": "16V6F4", "at": "18:00:05", "step": "a"}));
+        let ticked = said(&ticked, vec![]);
+        let stepped = Arc::new(json!({"session": "16V6F4", "at": "18:00:05", "step": "b"}));
+        let stepped = said(&stepped, vec![]);
+
+        assert!(Arc::ptr_eq(&same.read, &sent.read));
+        assert_eq!(sent.after(None), Going::AtOnce);
+        assert_eq!(same.after(Some(&sent)), Going::Not);
+        assert_eq!(ticked.after(Some(&sent)), Going::Refresh);
+        assert_eq!(stepped.after(Some(&sent)), Going::Paced);
+        assert_eq!(leased.after(Some(&sent)), Going::AtOnce);
+        assert_eq!(Going::Refresh.after(), REFRESH);
     }
 }

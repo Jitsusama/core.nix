@@ -2916,22 +2916,25 @@ impl<S: Store> End<S> {
                 .as_deref()
                 .and_then(|held| self.starters.of(held))
                 .map(str::to_owned);
+            let read = self.pacing.read(&session, &body);
             let said = Sent::of(
                 body,
+                read,
                 mesh::carried_leases(&holdings, &session),
                 held,
                 started_by,
             );
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
-            // allows, as it then reads, and one that ticked goes not.
+            // allows, and one that only ticked when a minute does, each
+            // as it then reads; one the same as sent goes not.
             match said.after(self.sent.get(&session)) {
                 paced::Going::Not => {
                     self.pacing.settled(&session);
                     continue;
                 }
-                paced::Going::Paced if !self.pacing.allows(&session, now) => continue,
-                paced::Going::Paced | paced::Going::AtOnce => {}
+                going if !self.pacing.allows(&session, now, going.after()) => continue,
+                _ => {}
             }
             // What a session says of itself under the link's fields
             // never goes, so no hearer, however old, keeps it as the
@@ -4070,10 +4073,11 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_presence_whose_fields_only_tick_goes_not_again() {
-        // Proves a change only of fields no far reader takes as news sends
-        // nothing, even once its pace allows: the next presence the far
-        // end hears is a new session's.
+    async fn a_presence_whose_fields_only_tick_goes_only_each_minute() {
+        // Proves a change only of fields no far reader takes as news goes
+        // not on the pace but only once a minute has passed since the
+        // session's last send, with its latest `at`, so a far `at` lags by
+        // about a minute at most.
         let skiff = Memory::default();
         let ticking = |at: &str, input: u64| {
             json!({
@@ -4084,15 +4088,63 @@ mod tests {
         };
         skiff.start_here("16V6F4", ticking("2026-11-28T18:00:00Z", 1), true);
         let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let sent_at = tokio::time::Instant::now();
         tokio::time::advance(paced::PACE).await;
 
         skiff.start_here("16V6F4", ticking("2026-11-28T18:00:20Z", 9), true);
         skiff.start_here("20KSI7", json!({"session": "20KSI7"}), true);
-        let heard = heard_until(&mut lines, |frame| presence_of(frame, "20KSI7")).await;
+        let soon = heard_until(&mut lines, |frame| presence_of(frame, "20KSI7")).await;
+        tokio::time::advance(paced::REFRESH.saturating_sub(paced::PACE + Duration::from_secs(5)))
+            .await;
+        skiff.start_here("16V6F4", ticking("2026-11-28T18:00:50Z", 12), true);
+        skiff.start_here("7ARV2T", json!({"session": "7ARV2T"}), true);
+        let early = heard_until(&mut lines, |frame| presence_of(frame, "7ARV2T")).await;
+        let refreshed = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let gone_at = tokio::time::Instant::now();
 
         assert!(
-            !heard.iter().any(|frame| presence_of(frame, "16V6F4")),
-            "a presence that only ticked went again: {heard:?}"
+            !soon
+                .iter()
+                .chain(&early)
+                .any(|frame| presence_of(frame, "16V6F4")),
+            "a presence that only ticked went within the minute: {soon:?} {early:?}"
+        );
+        assert!(
+            gone_at >= sent_at + paced::REFRESH,
+            "it went before a minute"
+        );
+        assert!(
+            matches!(
+                refreshed.last(),
+                Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:00:50Z"
+            ),
+            "the latest `at` went: {refreshed:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_moved_lease_goes_within_the_pace() {
+        // Proves a session whose leases moved goes again at once, within
+        // the pace of its last send, though nothing in its body moved.
+        let skiff = Memory::default();
+        skiff.start_here("16V6F4", json!({"session": "16V6F4"}), true);
+        let (_skiff_end, _far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let sent_at = tokio::time::Instant::now();
+
+        skiff.hold_here(
+            "16V6F4",
+            json!({"session": "16V6F4", "leases": [{"kind": "change", "subject": "a"}]}),
+        );
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let gone_at = tokio::time::Instant::now();
+
+        assert!(gone_at < sent_at + paced::PACE, "it waited on the pace");
+        assert!(
+            matches!(
+                heard.last(),
+                Some(Frame::Presence { leases: Some(leases), .. }) if leases.len() == 1
+            ),
+            "the moved lease went: {heard:?}"
         );
     }
 
@@ -4123,6 +4175,10 @@ mod tests {
         assert!(
             gone_at >= sent_at + paced::PACE,
             "it went before ten seconds"
+        );
+        assert!(
+            gone_at < sent_at + KEEP_EVERY,
+            "it waited for a keep rather than its pace"
         );
         assert!(
             matches!(held.last(), Some(Frame::Presence { body, .. }) if body["step"] == "testing"),
