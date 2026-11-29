@@ -1695,7 +1695,8 @@ fn a_kept_walk_reads_only_past_its_commit_for_each_checkout_keeping_the_newest_m
     walk(&other, "other", NOW - 22 * DAY, NOW - 10 * DAY);
     walk(&repo, "world", NOW - 22 * DAY, NOW - 10 * DAY);
     // #1 struck from what was kept: a walk bounded by the kept commit never
-    // reads it again, where one walking all of main would (F55).
+    // reads it again, where one walking all of main, or the whole window by
+    // date, would (F55; the whole round after, F69, F83).
     let kept = home.path().join("walked-merges.json");
     let mut walks: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&kept).expect("the kept walks"))
@@ -1707,11 +1708,11 @@ fn a_kept_walk_reads_only_past_its_commit_for_each_checkout_keeping_the_newest_m
     std::fs::write(&kept, walks.to_string()).expect("the kept walks");
     commit(&repo, "feat: new (#6)", NOW - 3600);
     let again = commit(&other, "fix: three again (#3)", NOW - 3600);
-    let world = walk(&repo, "world", NOW - 18 * DAY, NOW);
+    let world = walk(&repo, "world", NOW - 21 * DAY, NOW);
     assert_eq!(
         world.keys().copied().collect::<Vec<_>>(),
         [6],
-        "a kept walk read main from before its commit: {world:?}"
+        "a kept walk read main from before its commit, or the window by date: {world:?}"
     );
     // #4 is kept only by a read of what was kept for "other", after
     // "world" was kept twice (F56); #3, merged again, is its newest (F57).
