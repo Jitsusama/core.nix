@@ -418,6 +418,23 @@ fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
         "a busy World cell naming no machine wasn't said: {}",
         read.says
     );
+    // A machine no node nor listing names by its own name may have its
+    // busy cells listed under another, as its hostname unread reads "this
+    // machine" (#7485's fourth round, F100, F107).
+    let here = answer(&[world("a", "here"), world("b", "here")]);
+    let sessions = [("work".to_owned(), here)];
+    let read = world_here(
+        &sessions,
+        &[with_node("v2s-gcp-1", "ready")],
+        "this machine",
+    );
+    assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);
+    assert!(
+        read.says
+            .contains("no node names this machine, this machine, so unjudged"),
+        "a machine no one names passed at none: {}",
+        read.says
+    );
 }
 
 #[test]

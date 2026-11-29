@@ -491,11 +491,17 @@ fn labelled_descriptions_nested_points_and_a_need_denied_are_no_asks() {
                 - Approve the Chrome flag.\n  - **Value:** less hunting.\n  - with a note under it\n\
                 - **Small fixes:** no stuck text in the footer.\n\
                 - **The flag:** could you turn it on?\n\
+                - **Decision:** keep the dock or drop it.\n\
+                - Your call: the old bar or the new.\n\
                 - Say which slot suits.";
     let m = judged(&said(text), "", "", &BTreeMap::new());
+    // A label naming a decision asks one, whatever follows it (#7485's
+    // fourth round, F109, F116).
     let asks = [
         "Approve the Chrome flag",
         "The flag:** could you turn it on",
+        "Decision:** keep the dock or drop it",
+        "Your call: the old bar or the new",
         "Say which slot suits",
     ];
     let expected: Vec<String> = asks
@@ -551,15 +557,26 @@ fn a_need_is_denied_only_by_a_word_denying_it() {
                 These do not need you:\n\
                 - The bar moved.\n\n\
                 I'll never need you for these:\n\
-                - The logs rotated.";
+                - The logs rotated.\n\n\
+                Fixes with no owner need you:\n\
+                - Merge the patch.\n\n\
+                Nothing yet needs you:\n\
+                - The bar moved again.\n\n\
+                None of the fixes and docs need you:\n\
+                - The docs moved.\n\n\
+                This doesn\u{2019}t need you:\n\
+                - The cache cleared.";
     let m = judged(&said(text), "", "", &BTreeMap::new());
-    // A "no" before an "and" is about something else (#7485's third
-    // round, F64).
+    // A "no" past the clause's opening is about something else, an "and"
+    // or a "yet" after a denial opening it joins no other clause, and a
+    // curly apostrophe denies as a straight one does (#7485's third and
+    // fourth rounds, F64, F97, F102, F108, F115).
     let asks = [
         "Approve the flag",
         "Pick the slot",
         "Sign the form",
         "Merge the fix",
+        "Merge the patch",
     ];
     let expected: Vec<String> = asks
         .iter()
@@ -782,7 +799,7 @@ fn read_at(root: &Path) -> Result<Measure, String> {
         "2026-11-25",
         "WCJQSG",
     )
-    .map(|mut both| both.swap_remove(0))
+    .and_then(|(cited, _)| cited)
 }
 
 fn read_machine(root: &Path) -> Measure {
@@ -1009,6 +1026,21 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
         unread(root.path()),
         "the morning note has no line opening \"For you\"",
         "a morning note in another shape was read as putting nothing to Joel"
+    );
+    // Questions-answered reads none of the citations, so stays judged
+    // (#7485's fourth round, F98).
+    let questions = gathered(
+        &root.path().join("state"),
+        &root.path().join("logs"),
+        NOW,
+        "2026-11-25",
+        "WCJQSG",
+    )
+    .map(|(_, questions)| questions.target);
+    assert_eq!(
+        questions,
+        Ok(Some(0.0)),
+        "questions-answered went unread with the morning note"
     );
     fs::remove_file(mission.join("morning-2026-11-25.md")).expect("the note is removed");
     fs::remove_file(mission.join("cited.jsonl")).expect("the citations are removed");

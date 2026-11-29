@@ -156,6 +156,14 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         .filter(|name| name != here)
         .collect();
     let (listed, unread) = listings(sessions, here);
+    // One no node nor listing names may have its cells listed under
+    // another name, so none counted here is no pass, as `carried` says.
+    let named_here = listed.iter().any(|l| l.machine == here)
+        || machines
+            .iter()
+            .filter_map(|answer| crate::elsewhere::machines(answer))
+            .flatten()
+            .any(|m| m["name"].as_str() == Some(here));
     let mut each: BTreeMap<String, usize> = BTreeMap::new();
     for listing in listed
         .into_iter()
@@ -190,12 +198,15 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         " (no node's machines could be read, so unjudged)"
     };
     // A realm unread may hold cells busy here, so none counted is no pass.
-    let judged = live && unread.is_empty() && unplaced == 0;
+    let judged = live && unread.is_empty() && unplaced == 0 && named_here;
     let so = if live { ", so unjudged" } else { "" };
     let mut unsure: String =
         silent(&unread).map_or_else(String::new, |why| format!(" ({why}{so})"));
     if unplaced > 0 {
         let _ = write!(unsure, " ({unplaced} naming no machine{so})");
+    }
+    if machines_read && !named_here {
+        let _ = write!(unsure, " (no node names this machine, {here}{so})");
     }
     let mut behind = vec![format!("{here}: {mine} busy World cells")];
     behind.extend(

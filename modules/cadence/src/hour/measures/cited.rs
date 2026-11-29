@@ -131,7 +131,10 @@ pub fn read(state_home: &Path, now: i64, today: &str, orchestrator: Option<&str>
     agent_folder()
         .ok_or_else(|| "no home here to find pi's logs under".to_owned())
         .and_then(|agent| gathered(state_home, &agent.join("sessions"), now, today, writer))
-        .unwrap_or_else(|why| vec![unread(&why), answered::unread(&why)])
+        .map_or_else(
+            |why| vec![unread(&why), answered::unread(&why)],
+            |(cited, questions)| vec![cited.unwrap_or_else(|why| unread(&why)), questions],
+        )
 }
 
 /// The measure unjudged, saying `why` it can't be read.
@@ -145,15 +148,17 @@ pub fn unread(why: &str) -> Measure {
     }
 }
 
-/// The measure as [`read`] gathers it for `writer`, with pi's session
-/// logs under `logs`, or why it can't be read.
+/// The measures as [`read`] gathers them for `writer`, with pi's session
+/// logs under `logs`, or why neither can be read: this one, or why it
+/// can't be, beside questions-answered, which reads none of its
+/// citations (#7485's fourth round, F98).
 fn gathered(
     state_home: &Path,
     logs: &Path,
     now: i64,
     today: &str,
     writer: &str,
-) -> Result<Vec<Measure>, String> {
+) -> Result<(Result<Measure, String>, Measure), String> {
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
@@ -185,14 +190,14 @@ fn gathered(
     let heard = answered::heard(&mesh, &said, now - SAID_SINCE - answered::ANSWERED_WITHIN);
     let questions = answered::answered(&said, &heard, writer);
     let mission = state_home.join("mission");
-    let cited = absent_as_none(&mission.join("cited.jsonl"))?;
-    let note = absent_as_none(&mission.join(format!("morning-{today}.md")))?;
-    let ids = cited_ids(&cited, &note)?;
-    let senders = mesh.senders((now - CITES_LAST) * 1000, &ids)?;
-    Ok(vec![
-        uncited(&said, &note, &cited, &senders, writer)?,
-        questions,
-    ])
+    let cited = (|| {
+        let cited = absent_as_none(&mission.join("cited.jsonl"))?;
+        let note = absent_as_none(&mission.join(format!("morning-{today}.md")))?;
+        let ids = cited_ids(&cited, &note)?;
+        let senders = mesh.senders((now - CITES_LAST) * 1000, &ids)?;
+        uncited(&said, &note, &cited, &senders, writer)
+    })();
+    Ok((cited, questions))
 }
 
 /// The file at `path`, or nothing where none is written yet, which cites
@@ -527,8 +532,8 @@ fn timed_uncited<'a>(
 /// question for him to decide. Of the points under such a line, only
 /// those as shallow as its first are asks, the deeper carrying the one
 /// above; and one opening with a label, as "**Scale:** ..." or "Small
-/// fixes: ...", is a description unless its words after the label ask
-/// or it asks a question.
+/// fixes: ...", is a description unless its label names a decision, its
+/// words after the label ask, or it asks a question.
 fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     let asking = |sentence: &&str| {
         let opening = plain(sentence).to_lowercase();
@@ -545,8 +550,9 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
             if under {
                 let depth = line.len() - line.trim_start().len();
                 let shallow = *first.get_or_insert(depth) >= depth;
-                let says =
-                    listed.contains('?') || labelled(listed).is_none_or(|rest| asking(&rest));
+                let says = listed.contains('?')
+                    || labelled(listed)
+                        .is_none_or(|(label, rest)| deciding(label) || asking(&rest));
                 if shallow && says {
                     asks.push(listed);
                 }
@@ -574,12 +580,12 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 /// Whether `line` says the points listed under it need Joel, or that the
 /// work is blocked. A need denied heads nothing: by "not", "never" or a
 /// word ending in "n't" in the two words just before it, as "I don't
-/// need you" or "This doesn't really need you", or by "no", "nothing"
-/// or "none" in its clause with no "and", "but" or "yet" after it, as
-/// "Nothing here needs you". So "These can't wait and need you" and
-/// "These have no owner and need you" head their lists, and a denial
-/// before a comma or a spaced dash, as "No rush, but these need you", is
-/// another clause's.
+/// need you" or "This doesn't really need you", or by "no", "nothing",
+/// "none" or "nobody" opening its clause with no "but" after it, as
+/// "Nothing here needs you" or "There's nothing that needs you". So
+/// "These can't wait and need you" and "Fixes with no owner need you"
+/// head their lists, and a denial before a comma or a spaced dash, as
+/// "No rush, but these need you", is another clause's.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
     let needed = NEEDED.iter().any(|need| {
@@ -596,38 +602,39 @@ fn heads(line: &str) -> bool {
 fn denies(clause: &str) -> bool {
     let words: Vec<&str> = clause.split_whitespace().collect();
     let just_before = &words[words.len().saturating_sub(2)..];
-    let negated = just_before
-        .iter()
-        .any(|word| word.ends_with("n't") || NEGATING.contains(word));
+    let negated = just_before.iter().any(|word| {
+        word.ends_with("n't") || word.ends_with("n\u{2019}t") || NEGATING.contains(word)
+    });
     let bare: Vec<&str> = clause
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
         .collect();
-    let denied = bare.iter().rposition(|word| DENIED.contains(word));
-    negated || denied.is_some_and(|at| !bare[at..].iter().any(|word| JOINING.contains(word)))
+    let opening = bare.iter().position(|word| !OPENING.contains(word));
+    let denied = opening.filter(|at| DENIED.contains(&bare[*at]));
+    negated || denied.is_some_and(|at| !bare[at..].contains(&"but"))
 }
 
-/// The words that join another clause to a denial, so the need after
-/// them is that clause's, not denied.
-const JOINING: [&str; 3] = ["and", "but", "yet"];
+/// The words a clause may open with before the denial that opens it, as
+/// "There's nothing" or "Here is nothing".
+const OPENING: [&str; 5] = ["there", "s", "is", "are", "here"];
 
 /// The words that deny a need said just after them.
 const NEGATING: [&str; 2] = ["not", "never"];
 
-/// The words that deny a need said after them anywhere in its clause.
-const DENIED: [&str; 3] = ["no", "nothing", "none"];
+/// The words that deny a need said after them in a clause they open.
+const DENIED: [&str; 4] = ["no", "nothing", "none", "nobody"];
 
 /// A point's words after its label, as "**Scale:** the views ..." or
 /// "Small fixes: no stuck text ..." gives what follows; none when it
 /// opens with no label. A plain label is at most `LABEL_WORDS` words
 /// opening with a capital, its colon followed by a space, so a point
 /// opening with a time, as "12:00 suits", has none.
-fn labelled(listed: &str) -> Option<&str> {
+fn labelled(listed: &str) -> Option<(&str, &str)> {
     let listed = listed.trim_start();
     if let Some(rest) = listed.strip_prefix("**") {
         let (label, after) = rest.split_once("**")?;
         return (label.ends_with(':') || after.starts_with(':'))
-            .then(|| after.trim_start_matches(':').trim_start());
+            .then(|| (label, after.trim_start_matches(':').trim_start()));
     }
     let (label, after) = listed.split_once(": ")?;
     let words: Vec<&str> = label.split(' ').collect();
@@ -636,8 +643,25 @@ fn labelled(listed: &str) -> Option<&str> {
         && words
             .iter()
             .all(|word| !word.is_empty() && word.chars().all(char::is_alphabetic));
-    named.then(|| after.trim_start())
+    named.then(|| (label, after.trim_start()))
 }
+
+/// Whether `label` names a decision for Joel, as "Decision" or "Your
+/// call", so the point under it asks one.
+fn deciding(label: &str) -> bool {
+    let label = label.trim_end_matches(':').to_lowercase();
+    DECIDING.iter().any(|word| label.contains(word))
+}
+
+/// The words of a label naming a decision.
+const DECIDING: [&str; 6] = [
+    "decide",
+    "decision",
+    "choose",
+    "choice",
+    "your call",
+    "approv",
+];
 
 /// The most words a plain label runs to, as "The local web pages".
 const LABEL_WORDS: usize = 4;
