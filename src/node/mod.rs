@@ -19875,7 +19875,9 @@ esac
                 .expect("a time")
                 .to_string()
         };
+        let mut open = watching_sessions(&socket).await;
         put(true, "read", &at(0));
+        changed_to(&mut open, &["session:kestrel"], |_| true).await;
         let shut = json!({
             "id": 4, "ask": "watch", "kind": "session", "when": ["told"],
             "deep": ["presence", "standing"],
@@ -19894,6 +19896,10 @@ esac
         );
 
         put(false, "look", &at(3));
+        changed_to(&mut open, &["session:kestrel"], |one| {
+            one["presence"]["step"] == "look"
+        })
+        .await;
         // The same deep in another order, and said twice, is the same watch.
         client
             .ask(json!({
@@ -24824,6 +24830,7 @@ esac
         let (_stop, _node, _client) =
             orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
         declares_runs(&socket, true);
+        let mut watching = watching_sessions(&socket).await;
         let held = held_of(&socket);
         fs::create_dir_all(parks_of(&socket)).expect("the parks' folder is made");
         let marker = json!({"session": "s-closed", "addresses": ["CLOSED"],
@@ -24837,6 +24844,7 @@ esac
         );
         let (holder, program) = holds_for_real(&held, "e0r3");
         let _let_go = LetGo(vec![holder, program]);
+        changed_to(&mut watching, &["session:s-closed"], |_| true).await;
         asks_below(&socket, 7001);
         assert_eq!(
             ask(
