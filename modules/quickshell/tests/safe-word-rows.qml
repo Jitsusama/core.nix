@@ -8,7 +8,8 @@ pragma ComponentBehavior: Bound
 // keeps its other keys, while another kind's foot is as the launcher made
 // it (launcher/FootReturn.js). Each stop is
 // a thing with a drawer, and only the linked one's offers Open by Return,
-// as its body says, Return opening its link through xdg-open.
+// as its body says, Return opening its link through xdg-open. Each of the
+// five alerts, a saying that stopped nothing, draws a drawer too.
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
@@ -27,8 +28,11 @@ ShellRoot {
     readonly property string unlinked: "on:waiting:pineapple:quest-stop"
     // Joel's own Pause All, as pineapple's pause::record writes it.
     readonly property string pauseAll: "on:waiting:pineapple:stop-all-1700000000000"
+    // The alerts, one of each verdict, by what each says, the thread its
+    // row is keyed by being that same word.
+    readonly property var alerts: ["asked", "joke", "no-tag", "unopened", "resume"]
     // How many rows the check's stops and sayings make.
-    readonly property int rowsServed: 3
+    readonly property int rowsServed: 8
 
     // Normal's foot for a row Return opens, as Launcher.qml's normalKeys
     // says it: Return's verb, then : and Space ?.
@@ -190,6 +194,22 @@ ShellRoot {
             row.run();
             Expect.same("Return on Joel's own stop opens nothing",
                 Niri.spawned.slice(before), []);
+        }],
+        ["each of the five alerts draws a drawer", () => {
+            const tells = Words.of("for-you:source:pineapple").tells;
+            for (const what of root.alerts) {
+                const row = root.served(`on:waiting:pineapple:${what}:C3:${what}`);
+                const plate = root.drawn(row);
+                Expect.same(`the ${what} alert's drawer says what it tells`,
+                    plate.body, tells[what]);
+                Expect.same(`the ${what} alert's drawer says where, its link`,
+                    root.factOf(plate, "pineapple:fact:where"),
+                    `https://example.slack.com/archives/C3/p${what}`);
+                const verbs = what === "resume" ? ["approve", "dismiss"] : ["stop", "dismiss"];
+                Expect.same(`the ${what} alert's drawer offers Open by Return, then its verbs`,
+                    root.actsSaid(plate), [[Words.name("pineapple:act:open"), "\u21b5"]]
+                        .concat(verbs.map(verb => [Words.name(`verb:pineapple:${verb}`), ""])));
+            }
         }],
         ["another kind's foot is unchanged", () => {
             // A row Return opens, as a program's, and a still one, as the

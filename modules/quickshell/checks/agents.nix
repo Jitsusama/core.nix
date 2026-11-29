@@ -54,7 +54,7 @@
   # from the stops written here, name Return in the foot only where Return
   # opens something, a web link, and another kind's foot is as the launcher
   # made it; each draws a drawer, only a linked one's offering Open by Return,
-  # which opens its link through xdg-open
+  # which opens its link through xdg-open, and the five alerts draw one too
   # (modules/quickshell/tests/safe-word-rows.qml), with the launcher and
   # niri stood in.
   a-safe-word-stop-offers-open-only-with-a-link =
@@ -107,6 +107,19 @@
        "heard_at": 1700000000000, "by_joel": true, "reaches": ["everything"],
        "fell_back": false, "resumed": null}
       EOF
+      # A stranger's saying of each verdict the safe word alerts Joel to, one a
+      # line, heard in 2100 so none is too old to offer.
+      for said in asked:stop-asked joke:waved:joke no-tag:waved:no-tag \
+        unopened:waved:unopened resume:resume-asked; do
+        thread=''${said%%:*} verdict=''${said#*:}
+        echo '{"key": "slack:C3:'$thread'", "thread": "C3:'$thread'",' \
+          '"verdict": "'$verdict'", "heard_at": 4102444800000, "said_at": "1.0",' \
+          '"shadow": false, "by_joel": false, "text": "pineapple please stop",' \
+          '"link": "https://example.slack.com/archives/C3/p'$thread'",' \
+          '"author": "U0OTHER001", "reaches": ["quest:SAFEQC"],' \
+          '"would_reach": ["quest:SAFEQC"], "would_fall_back": false}' \
+          >> state/pineapple/decisions.jsonl
+      done
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       socket=$XDG_RUNTIME_DIR/daemons/pineapple.sock

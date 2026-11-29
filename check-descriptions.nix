@@ -260,7 +260,8 @@
     another kind's foot, a still row's included, is as the launcher made it; each stop's row draws
     a drawer, the linked one's offering Open by Return, as its body says, Return opening its link
     through xdg-open, and an unlinked one's only its verbs, Joel's only Resume, Return on it
-    opening nothing
+    opening nothing; and each of the five alerts, asked, joke, no tag, unopened and resume,
+    draws a drawer saying what it tells, with Open by Return and its verbs
   '';
   a-hosted-viewer-reopens-where-it-was = ''
     Reopen Them All opens only the viewer of a session pi's host brought back, never its pi,
