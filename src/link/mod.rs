@@ -4361,8 +4361,15 @@ mod tests {
         let _link = linked(&skiff, &kestrel, 1 << 16);
         until(&skiff, |store| holds(store, "zz-after")).await;
         // The Mac says it again naming another session, which no store
-        // takes, so what it said before is no longer its word.
+        // takes, so what it said before is no longer its word. A change
+        // of what it says alone waits on its pace, while a new session
+        // goes at once; with a lease moved too it goes at once, before
+        // the later one, so skiff has heard it once the later one is here.
         kestrel.start_here("moved", json!({"session": "astray"}), true);
+        kestrel.hold_here(
+            "moved",
+            json!({"session": "moved", "leases": [{"kind": "change", "subject": "astray"}]}),
+        );
         kestrel.start_here("zz-later", json!({"session": "zz-later"}), true);
         until(&skiff, |store| holds(store, "zz-later")).await;
         skiff.start_here("moved", json!({"session": "moved"}), false);
