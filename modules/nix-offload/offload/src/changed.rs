@@ -51,6 +51,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::there::{self, Sending, Source};
+pub use kept::{KEPT_AS, keeps_base, reading_kept, taking_kept, whole_json};
 
 /// What `there --changed` exits with when nothing elsewhere took the run,
 /// so changed-checks runs it here: sysexits.h's temporary failure, which
@@ -559,92 +560,6 @@ pub fn base_of(arguments: &[String], folder: &Path, commit: &str) -> Option<Stri
     Some(String::from_utf8_lossy(&found.stdout).trim().to_owned())
 }
 
-/// What a lent builder is asked to learn whether its changed-checks keeps
-/// `base`'s checks for `system` evaluated, ending 0 when it does: the file
-/// changed-checks writes, by rename once whole, under XDG's cache folder.
-/// None for a base or system the shell could read as more than a word.
-pub fn keeps_base(base: &str, system: &str) -> Option<String> {
-    let plain =
-        |word: &str, allowed: fn(char) -> bool| !word.is_empty() && word.chars().all(allowed);
-    let named = plain(base, |c| c.is_ascii_hexdigit())
-        && plain(system, |c| {
-            c.is_ascii_alphanumeric() || c == '_' || c == '-'
-        });
-    named.then(|| {
-        let cache = "${XDG_CACHE_HOME:-$HOME/.cache}";
-        format!("test -e \"{cache}/changed-checks/{base}-{system}.json\"")
-    })
-}
-
-/// What the lent builder that ran a run is asked to print the checks it
-/// keeps evaluated at `base` for `system` by, for the other to take in as
-/// [`taking_kept`] says. keep-main keeps each head
-/// on one builder, and a run's evaluated base stays on the builder that
-/// ran it, so from 11:00 to 15:00 on 12 November 78 runs evaluated a base
-/// of only 46: 32 were the other builder evaluating, at about 280 s each,
-/// what one had kept. Kept derivations name the same paths on either. The
-/// file is put in place whole by rename, and it's taken in the same way,
-/// under a name of the writer's own so it never meets changed-checks'
-/// writing or another gate's copy of the same base, removed when it
-/// fails, and left alone where one is kept. `record` is one of
-/// [`KEPT_AS`]. None for a base or system the shell
-/// could read as more than a word, or a record changed-checks keeps none
-/// of.
-pub fn reading_kept(base: &str, system: &str, record: &str) -> Option<String> {
-    let kept = kept_record(base, system, record)?;
-    // A builder often keeps no record of a base, as when tracing failed,
-    // and the copy is then simply not made: cat's complaint said nothing.
-    Some(format!("cat \"{kept}\" 2>/dev/null"))
-}
-
-/// What the other lent builder is asked to take `bytes` of a base's kept
-/// `record` in by, from its standard input, as [`reading_kept`] says. Only
-/// all of them are taken, on disk before the copy takes the name: on 29
-/// November a builder kept a base's checks cut short at 98,304 bytes,
-/// and every run based on that commit failed at once, so the train
-/// blamed its riders. A copy that took in anything at all was kept, so a
-/// link that dropped partway kept what had come by then. None as
-/// [`reading_kept`] gives none.
-pub fn taking_kept(base: &str, system: &str, record: &str, bytes: usize) -> Option<String> {
-    let kept = kept_record(base, system, record)?;
-    let folder = "${XDG_CACHE_HOME:-$HOME/.cache}/changed-checks";
-    Some(format!(
-        "test -e \"{kept}\" || {{ mkdir -p \"{folder}\" && \
-         t=\"{kept}.copying.$$\" && {{ cat > \"$t\" && \
-         test \"$(wc -c < \"$t\")\" -eq {bytes} && sync \"$t\" && \
-         mv \"$t\" \"{kept}\" || {{ rm -f \"$t\"; false; }}; }}; }}"
-    ))
-}
-
-/// Whether `kept`, a record read from a lent builder, is whole: every
-/// record changed-checks keeps is one JSON value, and one cut short
-/// anywhere isn't.
-pub fn whole_json(kept: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(kept).is_ok()
-}
-
-/// Where a lent builder's changed-checks keeps `base`'s `record` for
-/// `system`, as its shell reads it, or none for a base or system the
-/// shell could read as more than a word, or a record changed-checks keeps
-/// none of.
-fn kept_record(base: &str, system: &str, record: &str) -> Option<String> {
-    keeps_base(base, system)?;
-    KEPT_AS.contains(&record).then(|| {
-        format!("${{XDG_CACHE_HOME:-$HOME/.cache}}/changed-checks/{base}-{system}.{record}")
-    })
-}
-
-/// What changed-checks keeps of an evaluated base, each file named after
-/// it and its system: the checks' derivations, then what its VM tests
-/// read, which a gate uses only beside the derivations, then what each
-/// other check read alone, by which a gate evaluates only the checks its
-/// change reaches. The rest are no use without the derivations, so none
-/// is copied when they aren't kept; otherwise each is copied where kept.
-/// Keeps now trace each VM test alone and seldom keep the joint trace, and
-/// on 14 November stopping at the first one missing left each builder
-/// without the other's alone records.
-pub const KEPT_AS: [&str; 3] = ["json", "reads.json", "alone.reads.json"];
-
 /// Waits for `host`'s turn to evaluate, had while what this gives is
 /// held, so an evaluator takes one run at a time and the rest wait here:
 /// on 8 November six runs at once sat on one for up to three hours, its
@@ -798,6 +713,7 @@ pub fn building(folder: &Path, system: &str, checks: &[String]) -> Command {
     command
 }
 
+pub mod kept;
 pub mod mac;
 pub mod pytest;
 pub use pytest::failed_on;
