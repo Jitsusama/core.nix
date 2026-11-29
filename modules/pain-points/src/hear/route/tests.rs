@@ -402,7 +402,9 @@ fn the_keeper_still_hears_of_what_went_to_the_fallback_though_named_apart() {
 
 /// Only a cell the routes can keep apart holds back a pain no listing
 /// names: one naming only the fallback keeps nothing apart, so holds back
-/// nothing (#6842's round, F114).
+/// nothing (#6842's round, F114). The void's never wait, and a listing
+/// naming others holds one back only for a blink from when it was said
+/// (F93).
 #[test]
 fn a_pain_unplaced_waits_only_while_some_cell_can_be_kept_apart() {
     let unnamed = ("s-gone", false, 0);
@@ -410,13 +412,28 @@ fn a_pain_unplaced_waits_only_while_some_cell_can_be_kept_apart() {
         apart: cells.iter().map(|&c| c.to_owned()).collect(),
         ..routes()
     };
+    let none = BTreeMap::new();
+    let kept = apart(&["abc123"]);
     assert!(
-        unplaced(unnamed, 60_000, &BTreeMap::new(), &apart(&["abc123"])),
+        unplaced(unnamed, 60_000, &none, &kept),
         "a pain no listing names didn't wait while a cell was kept apart"
     );
     assert!(
-        !unplaced(unnamed, 60_000, &BTreeMap::new(), &apart(&["orch01"])),
+        !unplaced(unnamed, 60_000, &none, &apart(&["orch01"])),
         "a pain waited though the only cell named apart was the fallback"
+    );
+    assert!(
+        !unplaced(("s-gone", true, 0), 60_000, &none, &kept),
+        "a pain said in the void waited to be placed"
+    );
+    let others = cells(SESSIONS);
+    assert!(
+        unplaced(unnamed, CELLLESS_AT_MOST_MS - 1, &others, &kept),
+        "a pain a listing of others didn't name waited no blink"
+    );
+    assert!(
+        !unplaced(unnamed, CELLLESS_AT_MOST_MS, &others, &kept),
+        "a pain a listing of others didn't name waited past its blink"
     );
 }
 

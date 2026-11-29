@@ -589,6 +589,22 @@ fn a_session_never_named_past_a_blink_is_carried_as_before_cells_were_kept_apart
             .any(|(to, text)| to == "ABC123" && text.contains("budget")),
         "a pain carried before its cell was found kept apart wasn't sent to it: {sent:?}"
     );
+    // The line the run judging it as before wrote under the carrying
+    // line's owner stays, so a landing still checks it: the cost of
+    // judging a session no listing names past a blink as before cells
+    // were kept apart, pinned so a change to it shows (#6842's round,
+    // F86, F90).
+    let misses = fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default();
+    let lines: Vec<Value> = misses
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a misses line"))
+        .filter(|line: &Value| line["pain"] == "s-live/e1")
+        .collect();
+    assert!(
+        lines.len() == 1 && lines[0]["owner"] == "Y",
+        "the misses ledger didn't keep the one line written while the pain was carried: \
+         {misses}"
+    );
 }
 
 #[test]
