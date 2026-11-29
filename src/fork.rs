@@ -13,11 +13,13 @@
 //! session that is idle is copied whole, what was put in its
 //! conversation since its last turn included.
 
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use serde::Deserialize;
@@ -224,6 +226,18 @@ pub struct Copied {
     path: PathBuf,
 }
 
+/// The copies this process made and hasn't let go of, each by its full
+/// path with the inode it was made as. The node alone makes them, and
+/// alone starts pi on one, so a file anything else put under a copy's
+/// name, or in a copy's place, is no copy of its own (KP0L6A, 29
+/// November). Kept in memory, so a copy outlives no node that made it.
+fn made() -> MutexGuard<'static, HashMap<PathBuf, u64>> {
+    static MADE: OnceLock<Mutex<HashMap<PathBuf, u64>>> = OnceLock::new();
+    MADE.get_or_init(Mutex::default)
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
 impl Copied {
     /// Copies `log`, cut as [`cut`] says for a session that is `idle` or
     /// not, for the session `id`, into the folder `log` is in, named by
@@ -255,7 +269,11 @@ impl Copied {
             .map_err(|error| format!("its copy {} wasn't made: {error}", path.display()))?;
         // Only once it made the file is it this copy's to remove, so one
         // there already is never let go of.
+        let inode = file.metadata().map(|made| made.ino());
         let copy = Self { path };
+        let inode = inode
+            .map_err(|error| format!("its copy {} wasn't found: {error}", copy.path.display()))?;
+        made().insert(copy.path.clone(), inode);
         let unwritten =
             |error: io::Error| format!("its copy {} wasn't written: {error}", copy.path.display());
         // A log only grows, so its first bytes are as they were when cut.
@@ -274,8 +292,11 @@ impl Copied {
         &self.path
     }
 
-    /// Removes the copy, now.
+    /// Forgets the copy was made, then removes it, now: in that order, so
+    /// no file made at its path once it is gone, on an inode reused, is
+    /// ever taken for it.
     pub fn remove(&self) {
+        made().remove(&self.path);
         let _ = fs::remove_file(&self.path);
     }
 }
@@ -317,8 +338,9 @@ fn remove_left(folder: &Path, now: SystemTime) {
 /// `id`, as [`Copied::of`] makes one, within pi's `sessions` folder: named
 /// by its full path, with no link at any step of it, so it is the very
 /// file it names; a regular file named [`copy_name`] of `id`, in one of
-/// the folders `sessions` holds; and this account's own, readable by it
-/// alone. A start forking any other file is pi reading what an agent
+/// the folders `sessions` holds; this account's own, readable by it
+/// alone; and one this process made and still holds, as the very file it
+/// made. A start forking any other file is pi reading what an agent
 /// chose, and goes through the launcher.
 #[must_use]
 pub fn copied_here(path: &Path, id: &str, sessions: &Path) -> bool {
@@ -339,6 +361,7 @@ pub fn copied_here(path: &Path, id: &str, sessions: &Path) -> bool {
         && found.file_type().is_file()
         && found.uid() == rustix::process::geteuid().as_raw()
         && found.mode() & 0o777 == 0o600
+        && made().get(path) == Some(&found.ino())
 }
 
 /// A new session's id, as pi mints one: a version 7 UUID, its first 48
@@ -607,6 +630,17 @@ mod tests {
         assert!(copied_here(&path, "n", &sessions));
         drop(copy);
         assert!(!path.exists(), "removed");
+        assert!(
+            !made().contains_key(&path),
+            "forgotten, whatever inode a file there has next"
+        );
+        fs::write(&path, HEADER).expect("written again");
+        fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600))
+            .expect("owned alone");
+        assert!(
+            !copied_here(&path, "n", &sessions),
+            "one let go of is forgotten"
+        );
     }
 
     // A copy made through a link to pi's folder is named by its full path,
@@ -684,6 +718,18 @@ mod tests {
         fs::set_permissions(&open, std::os::unix::fs::PermissionsExt::from_mode(0o644))
             .expect("readable by others");
         assert!(!copied_here(&open, "p", &sessions), "readable by others");
+        let planted = source.with_file_name(copy_name("q"));
+        fs::write(&planted, HEADER).expect("written");
+        fs::set_permissions(
+            &planted,
+            std::os::unix::fs::PermissionsExt::from_mode(0o600),
+        )
+        .expect("owned alone");
+        assert!(!copied_here(&planted, "q", &sessions), "one it never made");
+        assert!(copied_here(&path, "n", &sessions), "its own, before");
+        // Moved over its own, so the two are never one inode reused.
+        fs::rename(&planted, &path).expect("put in its place");
+        assert!(!copied_here(&path, "n", &sessions), "one put in its place");
         assert!(!copied_here(
             Path::new("/nowhere/.fork-n.jsonl"),
             "n",

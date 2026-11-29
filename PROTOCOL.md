@@ -3248,9 +3248,13 @@ session ran in, counted against the hourly starts as new work, in a
 fence no looser than the session's own or the asker's, and loading
 the session's quest. It answers once the new session's presence is
 held, waiting up to 120 seconds, and removes the copy whether the fork
-works or fails. One not present by then is ended. One present is named
-to start again as `pi --session <id>`, so its holder resumes it after a
-restart. A fork on another machine, `--on`, is to come. A node
+works or fails. One not present by then is ended. Until then a restart
+of its holder forks the copy again. Once present, before its copy
+goes, it is named to start again as `pi --session <id>`, so its holder
+resumes it after a restart rather than forking a copy that is gone;
+one that can't be named is ended, failing at `present`. Pi is let fence
+itself on a fork only of a copy this node made and still holds, as the
+very file it made. A fork on another machine, `--on`, is to come. A node
 from before `"Fork"` answers `not a request: unknown variant` naming
 it.
 
