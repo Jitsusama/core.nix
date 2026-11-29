@@ -242,8 +242,11 @@ in
         The checkouts whose mains say which of the misses' checks merged,
         by the name a check calls each by, beside the core and harness
         mirrors cadence keeps itself: a miss naming `mycelium #177` closes
-        once that pull request merged on the checkout's `origin/main`, or
-        its `main`. Only the hourly card fetches, and only mycelium's
+        once that pull request merged on the checkout's main: its
+        prefetched `origin/main` where `git maintenance` keeps one that
+        holds its `origin/main`, else its `origin/main`, else a lone
+        prefetched one, else its `main`.
+        Only the hourly card fetches, and only mycelium's
         `origin/main`, with `--no-write-fetch-head` so the checkout's
         `FETCH_HEAD` stays its own; every other main is read as it stands.
       '';
