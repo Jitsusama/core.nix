@@ -136,14 +136,25 @@ const treesOf = (trees: unknown): readonly Tree[] =>
       })
     : [];
 
-/** The repository a cell works in, by name: its own word, else its first tree's. */
-const repositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
+/**
+ * The repository a cell works in, whole: its own word, as the tree of that
+ * name it holds says it whole (`github:harbour/oars` for `oars`), else its
+ * first tree's. The node may name a repository by its last part alone, and
+ * a tree by its whole key, and the two are one repository.
+ */
+const wholeRepositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
   const own = saying(cell.repo);
+  const trees = treesOf(cell.trees);
   if (own) {
-    return repoName(own);
+    return trees.find((tree) => repoName(tree.repo) === own)?.repo ?? own;
   }
-  const [tree] = treesOf(cell.trees);
-  return tree ? repoName(tree.repo) : null;
+  return trees[0]?.repo ?? null;
+};
+
+/** The repository a cell works in, by name: its whole repository's last part. */
+const repositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
+  const whole = wholeRepositoryOf(cell);
+  return whole ? repoName(whole) : null;
 };
 
 /** The repository a cell works in, with its tree's branch's last part where it holds one. */
@@ -237,20 +248,23 @@ interface Gatherable {
 }
 
 /**
- * The group a cell in no network gathers in: its repository's, named by
- * the repository, else its machine's, named as what the machine is: lanes
- * on one lent or borrowed from a basin, sessions on bare metal or one the
+ * The group a cell in no network gathers in: its repository's, keyed by
+ * the whole repository, so two of one name stay apart, and named by its
+ * last part; else its machine's, named as what the machine is: lanes on
+ * one lent or borrowed from a basin, sessions on bare metal or one the
  * node doesn't list. Each kind's keys begin apart (#repository., #machine),
  * and no network's key begins with #, so no two groups share one, and a
  * cell keeps its group's key from one reading to the next.
  */
 const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
-  const repo = repositoryOf(cell);
-  if (repo) {
+  const whole = wholeRepositoryOf(cell);
+  if (whole) {
+    const repo = repoName(whole);
+    const at = whole === repo ? "" : ` at ${whole}`;
     return {
-      key: `#repository.${repo}`,
+      key: `#repository.${whole}`,
       name: repo,
-      carries: `cells working in the ${repo} repository, in no network`,
+      carries: `cells working in the ${repo} repository${at}, in no network`,
     };
   }
   const on = cell.machine || "";
