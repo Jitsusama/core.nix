@@ -400,6 +400,21 @@ fn the_keeper_still_hears_of_what_went_to_the_fallback_though_named_apart() {
     assert!(!routes.keeps_apart("GHI789"), "a cell not named apart");
 }
 
+/// Nor is the ledgers' keeper kept apart where it isn't the fallback, as
+/// each late pain goes to it for the misses ledger (#6842's round, F170).
+#[test]
+fn the_ledgers_keeper_is_never_kept_apart_though_named_so() {
+    let routes = Routes {
+        ledgers: Some("KEEP01".into()),
+        apart: vec!["keep01".into()],
+        ..routes()
+    };
+    assert!(
+        !routes.keeps_apart("KEEP01"),
+        "the ledgers' keeper was kept apart when named so"
+    );
+}
+
 #[test]
 fn a_pain_in_a_cell_kept_apart_goes_to_it_alone_and_once_it_ends_to_no_one() {
     let cells = cells(SESSIONS);

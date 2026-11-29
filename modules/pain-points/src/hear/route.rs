@@ -91,13 +91,17 @@ impl Routes {
     }
 
     /// Whether the keeper hears nothing of a pain sent to `address`, in
-    /// any case: never the fallback's, which went to no owner of its own.
+    /// any case: never the fallback's, which went to no owner of its own,
+    /// nor the ledgers' keeper's, which each late pain goes to for the
+    /// misses ledger (#6842's round, F170).
     pub fn keeps_apart(&self, address: &str) -> bool {
-        let fallback = self
-            .fallback
-            .as_deref()
-            .is_some_and(|f| f.eq_ignore_ascii_case(address));
-        !fallback && self.apart.iter().any(|n| n.eq_ignore_ascii_case(address))
+        let named = |n: &Option<String>| {
+            n.as_deref()
+                .is_some_and(|n| n.eq_ignore_ascii_case(address))
+        };
+        !named(&self.fallback)
+            && !named(&self.ledgers)
+            && self.apart.iter().any(|n| n.eq_ignore_ascii_case(address))
     }
 
     /// Why routes.json can't be used, when it's there but can't be read.
