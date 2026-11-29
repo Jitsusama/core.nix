@@ -453,7 +453,7 @@ holding a space, as one broken across two lines does, is counted too.
 ## Cells the Map Draws Wrongly
 
 - Measures: `map-cells`
-- Target: 0 cells the map draws alone, on an unnamed network or out of reach.
+- Target: 0 cells the map's check says it draws wrongly, each named with the check's reason.
 - Joel, 24 Nov 13:15: "no way for me to go from there to the agent needing me ... no feedback
   at all"
 - Over costs him: he can't find, from the map, the agent that needs him.
