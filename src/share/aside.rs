@@ -29,8 +29,9 @@ impl Mover for Filesystem {
 }
 
 /// Moves `folder` to `kept`, under `root`, by `mover`, answering where it
-/// went. Where that fails, the folders made for `kept` are taken away
-/// again as far up as they are empty, short of `root`; and where it
+/// went. Where that fails, or making a folder for `kept` does, the folders
+/// this made for it below `root` are taken away again, and none it didn't
+/// make, such as one another move made in the same second; and where it
 /// failed for crossing filesystems, `folder` moves beside itself instead,
 /// under a name starting with a dot and stamped `stamp` ([`beside`]),
 /// which [`may_name`](super::tree::may_name) never shares. Any other
@@ -42,20 +43,12 @@ pub fn aside(
     stamp: &str,
     mover: &dyn Mover,
 ) -> io::Result<PathBuf> {
-    let made = kept.parent().unwrap_or(kept);
-    fs::create_dir_all(made)?;
+    let made = made_for(kept.parent().unwrap_or(kept), root)?;
     let error = match mover.rename(folder, kept) {
         Ok(()) => return Ok(kept.to_owned()),
         Err(error) => error,
     };
-    for empty in made
-        .ancestors()
-        .take_while(|at| *at != root && at.starts_with(root))
-    {
-        if fs::remove_dir(empty).is_err() {
-            break;
-        }
-    }
+    take_away(&made);
     if error.kind() != io::ErrorKind::CrossesDevices {
         return Err(error);
     }
@@ -65,6 +58,38 @@ pub fn aside(
     let beside_itself = folder.with_file_name(beside(&name.to_string_lossy(), stamp));
     mover.rename(folder, &beside_itself)?;
     Ok(beside_itself)
+}
+
+/// Makes `folder` and each folder above it that is missing, answering those
+/// made below `root`, the deepest last. Where making one fails, those are
+/// taken away again before the error is answered.
+fn made_for(folder: &Path, root: &Path) -> io::Result<Vec<PathBuf>> {
+    let missing: Vec<&Path> = folder.ancestors().take_while(|at| !at.exists()).collect();
+    let mut made = Vec::new();
+    for at in missing.into_iter().rev() {
+        match fs::create_dir(at) {
+            Ok(()) if at != root && at.starts_with(root) => made.push(at.to_owned()),
+            // Mycelium's own folder, and what holds it, stay once made.
+            Ok(()) => {}
+            // Made meanwhile by another move, so it isn't this one's.
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => {
+                take_away(&made);
+                return Err(error);
+            }
+        }
+    }
+    Ok(made)
+}
+
+/// Takes away the folders `made`, the deepest first, each while it is
+/// empty: one another move filled meanwhile stays, with those above it.
+fn take_away(made: &[PathBuf]) {
+    for at in made.iter().rev() {
+        if fs::remove_dir(at).is_err() {
+            break;
+        }
+    }
 }
 
 /// A [`Mover`] for tests, failing the moves a test says.
@@ -229,5 +254,54 @@ mod tests {
             "and no folder made for it is left"
         );
         assert!(root.exists(), "short of mycelium's own");
+    }
+
+    #[test]
+    fn the_folders_made_for_a_copy_go_again_when_making_the_rest_fails() {
+        // Proves that where making the folders for a copy fails partway,
+        // those already made for it are taken away, short of mycelium's
+        // own, and the copy stays where it was.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("scratch").join(QUEST).join("notes");
+        fs::create_dir_all(&folder).expect("made");
+        let root = dir.path().join("state/before-share");
+        let stamp = "20261127T000000Z";
+        // A name no filesystem takes, so its folder can't be made.
+        let kept = root.join(stamp).join("x".repeat(300)).join("scratch/notes");
+
+        let error = aside(&folder, &kept, &root, stamp, &Filesystem).expect_err("refused");
+
+        assert!(folder.exists(), "the copy stays where it was: {error}");
+        assert!(
+            !root.join(stamp).exists(),
+            "and the folder made for it before the failure is gone"
+        );
+        assert!(root.exists(), "short of mycelium's own");
+    }
+
+    #[test]
+    fn an_empty_folder_a_failed_move_didnt_make_stays() {
+        // Proves that a move aside that fails takes away only the folders it
+        // made, never an empty one it found, such as another move in the
+        // same second made for its own copy.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let folder = dir.path().join("scratch").join(QUEST).join("notes");
+        fs::create_dir_all(&folder).expect("made");
+        let root = dir.path().join("state/before-share");
+        let stamp = "20261127T000000Z";
+        fs::create_dir_all(root.join(stamp)).expect("made");
+        let kept = root.join(stamp).join(QUEST).join("scratch/notes");
+        let refused = Failing::moving(dir.path(), &root, rustix::io::Errno::ACCESS);
+
+        aside(&folder, &kept, &root, stamp, &refused).expect_err("refused");
+
+        assert!(
+            !root.join(stamp).join(QUEST).exists(),
+            "the folders it made are gone"
+        );
+        assert!(
+            root.join(stamp).is_dir(),
+            "but the empty one it found stays"
+        );
     }
 }
