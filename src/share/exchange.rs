@@ -512,6 +512,9 @@ pub struct Exchange {
     /// The files this end lacks and hasn't asked for yet, by quest, each
     /// asked in its turn ([`Self::ask_more`]).
     to_want: BTreeMap<String, BTreeSet<String>>,
+    /// How many pieces of each file crossing in pieces are kept asked at
+    /// once, from its first piece on ([`Self::ahead_of`]).
+    ahead: BTreeMap<(String, String), u64>,
     /// The files asked of the other end that went unanswered, by quest
     /// and file, still waited on but no longer holding a turn.
     unanswered: BTreeSet<(String, String)>,
@@ -615,6 +618,23 @@ const ASKED_AT_ONCE: usize = 8;
 /// lost the file, says nothing back.
 const ANSWERED_WITHIN: Duration = Duration::from_secs(120);
 
+/// The offsets asked as a file's piece at `at` is staged up to `next`,
+/// with `ahead` of its pieces kept asked at once, each `stride` long:
+/// after its first piece, the next `ahead`; after any other, the one
+/// `ahead` pieces past it, those between being asked already. Pieces
+/// come back in the order asked, since a link carries everything so.
+fn asked_after(at: u64, next: u64, stride: u64, ahead: u64) -> impl Iterator<Item = u64> {
+    let (from, count) = if at == 0 {
+        (next, ahead)
+    } else {
+        (
+            next.saturating_add(ahead.saturating_sub(1).saturating_mul(stride)),
+            1,
+        )
+    };
+    (0..count).map(move |piece| from.saturating_add(piece.saturating_mul(stride)))
+}
+
 /// How a link stands with the quests shared only for those under them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Above {
@@ -706,6 +726,7 @@ impl Exchange {
             theirs: None,
             wanted: BTreeMap::new(),
             to_want: BTreeMap::new(),
+            ahead: BTreeMap::new(),
             unanswered: BTreeSet::new(),
             users: Box::new(Processes),
             mover: Box::new(Filesystem),
@@ -2414,6 +2435,7 @@ impl Exchange {
         }
         for file in gone {
             self.wanted.remove(&file);
+            self.ahead.remove(&file);
             self.unanswered.insert(file);
         }
         // A quest withheld from the other end takes no turn: what it sent
@@ -2490,6 +2512,27 @@ impl Exchange {
         }])
     }
 
+    /// How many of `file`'s pieces this end keeps asked at once, as its
+    /// piece at `at` comes. Its first piece, of a file asked in a turn,
+    /// takes the quest's free turns too, so a lone large file keeps
+    /// [`ASKED_AT_ONCE`] pieces in flight rather than one: one piece to a
+    /// round trip moved 64 KiB a round trip, and on 29 November a 35.6 MB
+    /// tarball never crossed within the two minutes `elsewhere` waits. One
+    /// whose ask lapsed, or a piece asked in no turn, keeps one.
+    fn ahead_of(&mut self, file: &(String, String), at: u64, lapsed: bool) -> u64 {
+        if lapsed || !self.wanted.contains_key(file) {
+            self.ahead.remove(file);
+            return 1;
+        }
+        if at == 0 {
+            let free = ASKED_AT_ONCE.saturating_sub(self.asked_of(&file.0));
+            let ahead = u64::try_from(1 + free).unwrap_or(1);
+            self.ahead.insert(file.clone(), ahead);
+            return ahead;
+        }
+        self.ahead.get(file).copied().unwrap_or(1)
+    }
+
     /// Stages a piece of a file the other end sent, asking for the next,
     /// and takes the file as a whole one once it is whole.
     fn piece(
@@ -2525,16 +2568,24 @@ impl Exchange {
                     queued.insert(key.to_owned());
                     return Ok(Vec::new());
                 }
+                let ahead = self.ahead_of(&file, at, lapsed);
                 if lapsed || self.wanted.contains_key(&file) {
                     self.wanted.insert(file, Instant::now());
                 }
-                Ok(vec![Say::Want {
-                    quest: id.to_owned(),
-                    file: key.to_owned(),
-                    at: Some(next),
-                }])
+                let stride = u64::try_from(body.len()).unwrap_or(u64::MAX);
+                Ok(asked_after(at, next, stride, ahead)
+                    .take_while(|from| *from < len)
+                    .map(|from| Say::Want {
+                        quest: id.to_owned(),
+                        file: key.to_owned(),
+                        at: Some(from),
+                    })
+                    .collect())
             }
-            Staged::Whole(whole) => self.take_file(id, key, theirs, Some(&whole), mode),
+            Staged::Whole(whole) => {
+                self.ahead.remove(&(id.to_owned(), key.to_owned()));
+                self.take_file(id, key, theirs, Some(&whole), mode)
+            }
             // The crossing begun again over it carries on.
             Staged::Astray => Ok(Vec::new()),
         }
@@ -5798,15 +5849,109 @@ mod tests {
     // to cloud machines, which carried 26 KB a second at their slowest,
     // since a turn of 1 MiB pieces couldn't cross in the wait. A turn, as
     // base64, crosses there in half the wait, or the next one lapses too.
+    // At most a turn of pieces, less one, of a lone file asked ahead and
+    // a turn of the files asked after it are in flight at once.
     #[test]
     fn a_turn_of_pieces_crosses_the_slowest_link_in_half_its_wait() {
         const SLOWEST: u64 = 26_000;
-        let turn = PIECE * u64::try_from(ASKED_AT_ONCE).expect("few") * 4 / 3;
+        let turn = PIECE * u64::try_from(2 * ASKED_AT_ONCE - 1).expect("few") * 4 / 3;
         assert!(
             turn / SLOWEST < ANSWERED_WITHIN.as_secs() / 2,
             "a turn of {turn} bytes takes {} s of a {} s wait",
             turn / SLOWEST,
             ANSWERED_WITHIN.as_secs()
+        );
+    }
+
+    /// A lone large file keeps its quest's free turns of pieces asked at
+    /// once, so it crosses several pieces to a round trip rather than
+    /// one, each piece once and in order.
+    #[test]
+    fn a_lone_large_file_crosses_many_pieces_to_a_round_trip() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let at = |machine: &Machine| machine.places.scratch.join(QUEST).join("bench/run.bin");
+        let count = 3 * u64::try_from(ASKED_AT_ONCE).expect("few");
+        let bytes: Vec<u8> = (0..=u8::MAX)
+            .cycle()
+            .take(usize::try_from(count * PIECE).expect("a size"))
+            .collect();
+        fs::create_dir_all(at(&skiff).parent().expect("a folder")).expect("made");
+        fs::write(at(&skiff), &bytes).expect("written");
+        share(&skiff, QUEST);
+        skiff
+            .places
+            .name_scratch(QUEST, "bench")
+            .expect("bench named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+
+        let mut to_far = near.look().expect("skiff looks");
+        far.look().expect("kestrel looks");
+        let (mut pieces, mut trips) = (Vec::new(), 0);
+        for _ in 0..100 {
+            let mut to_near = Vec::new();
+            for say in to_far.drain(..) {
+                if let Say::Piece { at, .. } = &say {
+                    pieces.push(*at);
+                }
+                to_near.extend(far.hear(say).expect("kestrel hears"));
+            }
+            for say in to_near {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+            if to_far.is_empty() {
+                break;
+            }
+            trips += 1;
+        }
+        let each: Vec<u64> = (0..count).map(|piece| piece * PIECE).collect();
+        assert_eq!(pieces, each, "each piece crossed once, in order");
+        assert!(
+            trips <= count / 2,
+            "{count} pieces crossed in {trips} round trips, not one a trip"
+        );
+        assert!(
+            fs::read(at(&kestrel)).expect("it crossed") == bytes,
+            "and landed whole"
+        );
+    }
+
+    /// A large file's first piece takes no more of its quest's turns than
+    /// are free, so a quest whose turns are all asked keeps one piece of
+    /// it in flight, and the link carries no more than it did.
+    #[test]
+    fn a_large_file_among_many_keeps_one_piece_asked() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let big = "attachments/00-big.md";
+        let length = usize::try_from(4 * PIECE).expect("a size");
+        skiff.write("README.md", "# Many\n");
+        skiff.write(big, &"x".repeat(length));
+        for n in 1..20 {
+            skiff.write(&format!("attachments/{n:02}.md"), &format!("note {n}\n"));
+        }
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        near.watch.hear_anything();
+        let mut wants = Vec::new();
+        for say in near.look().expect("skiff looks") {
+            wants.extend(far.hear(say).expect("kestrel hears"));
+        }
+        assert_eq!(far.asked_of(QUEST), ASKED_AT_ONCE, "every turn is asked");
+        let key = format!("record/{big}");
+        let want = wants
+            .into_iter()
+            .find(|say| matches!(say, Say::Want { file, .. } if *file == key))
+            .expect("the big file is among the first asked");
+        let said: Vec<Say> = near
+            .hear(want)
+            .expect("skiff answers")
+            .into_iter()
+            .flat_map(|piece| far.hear(piece).expect("kestrel hears the piece"))
+            .collect();
+        assert!(
+            matches!(said.as_slice(), [Say::Want { at: Some(at), .. }] if *at == PIECE),
+            "only the next piece is asked: {said:?}"
         );
     }
 
@@ -5856,7 +6001,7 @@ mod tests {
         assert_eq!(
             pieces,
             [(0, piece), (PIECE, piece), (2 * PIECE, piece / 2)],
-            "it crossed in three pieces, each asked for once the last was staged"
+            "it crossed in three pieces, in order"
         );
         assert!(
             fs::read(at(&kestrel)).expect("it crossed") == bytes,

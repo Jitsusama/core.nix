@@ -764,8 +764,12 @@ hearing the other end is said at the next look:
   (1 MiB from an end built before pieces shrank). The receiving end
   takes a piece of any length and asks next from where it ends, so the
   sender alone sets the size. It stages it under
-  `~/.local/state/mycelium/pieces/<machine>/` and asks for the next, so
-  the link's messages pass between pieces. Once whole, it is taken as a
+  `~/.local/state/mycelium/pieces/<machine>/` and asks for more, so
+  the link's messages pass between pieces. As the first piece comes it
+  asks the next few at once, one for each of the quest's eight turns
+  of asked files that is free, and the one that many past each piece
+  after, so a lone large file keeps eight pieces in flight rather than
+  one. The pieces come back in the order asked. Once whole, it is taken as a
   `File`; a piece that doesn't follow what is staged is passed over, and
   a link's start clears what an earlier one left.
 - `{"File": {"quest", "file", "state", "body", "mode"}}`: the file, in
