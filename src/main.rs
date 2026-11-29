@@ -1134,6 +1134,10 @@ struct Holds {
     /// For `add`: prints its id and leaves it running, unjoined.
     #[arg(long)]
     detached: bool,
+    /// For `end`: how the tree it worked in stands, which its starter's
+    /// orchestrator must say to end it once its starter has ended.
+    #[arg(long, value_name = "HOW")]
+    tree: Option<Worked>,
     /// For `add` and `again`: the program and its arguments, after `--`.
     #[arg(last = true)]
     command: Vec<String>,
@@ -1148,8 +1152,34 @@ enum HoldAct {
     Again,
     /// Ends it for good, here or on the machine holding it: its program
     /// is told to end, given ten seconds, then killed. Only the person
-    /// may, or the session's orchestrator on the machine where both run.
+    /// may, or the session's orchestrator on the machine where both run,
+    /// or, once the cell that started it has ended, that cell's
+    /// orchestrator, saying how its tree stands with `--tree`.
     End,
+}
+
+/// How the tree a held session worked in stands, as its ender says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Worked {
+    /// Its work went back as a patch in the store, named on the mesh.
+    HandedBack,
+    /// Its work is pushed.
+    Pushed,
+    /// It holds no work.
+    Clean,
+    /// Its work is let go with it.
+    Drop,
+}
+
+impl From<Worked> for hold::end::Tree {
+    fn from(worked: Worked) -> Self {
+        match worked {
+            Worked::HandedBack => Self::HandedBack,
+            Worked::Pushed => Self::Pushed,
+            Worked::Clean => Self::Clean,
+            Worked::Drop => Self::Drop,
+        }
+    }
 }
 
 /// What a line asks of the machines or of what is held here, read the same
@@ -1176,8 +1206,9 @@ enum Tree {
     Attach(String),
     /// The program the session held as `id` runs at its next start.
     Again { id: String, command: Vec<String> },
-    /// The session held by this id, here or elsewhere, ended for good.
-    End(String),
+    /// The session held by this id, here or elsewhere, ended for good,
+    /// with what its ender says of its tree.
+    End(String, Option<hold::end::Tree>),
     /// The hold this command runs in, ended for good by the node whose
     /// worker socket it reaches, which finds it by the kernel's word.
     EndOwn,
@@ -1217,8 +1248,12 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         act,
         folder,
         detached,
+        tree,
         command,
     } = holds;
+    if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
+        return Err("--tree is for holds ID end".to_owned());
+    }
     let adding = match (id.as_deref(), act) {
         (Some("add"), None) => true,
         // `hold -- PROGRAM`, the old spelling, names no `add`.
@@ -1251,7 +1286,7 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         }
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
         (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
-        (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone())),
+        (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
     }
@@ -2096,7 +2131,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             command,
         } => hold(realm, folder, detached, &command),
         Tree::Attach(id) => attach(&held, &id),
-        Tree::End(id) => print_reply(socket, &Request::End { held: id }),
+        Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
         Tree::EndOwn => end_own(),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
@@ -4728,6 +4763,34 @@ mod tests {
             .unwrap_or_else(|| panic!("{words:?} is a tree"))
     }
 
+    // KP0L6A's ruling on an ended starter's holds (2026-11-28): its
+    // orchestrator ends one only saying how its tree stands.
+    #[test]
+    fn an_end_says_how_its_tree_stands_and_nothing_else_does() {
+        for (word, standing) in [
+            ("handed-back", super::hold::end::Tree::HandedBack),
+            ("pushed", super::hold::end::Tree::Pushed),
+            ("clean", super::hold::end::Tree::Clean),
+            ("drop", super::hold::end::Tree::Drop),
+        ] {
+            assert_eq!(
+                asked(&format!("holds h0 end --tree {word}")),
+                Ok(Tree::End("h0".to_owned(), Some(standing))),
+                "one held, ended saying its tree is {word}"
+            );
+        }
+        assert_eq!(
+            asked("holds h0 attach --tree clean"),
+            Err("--tree is for holds ID end".to_owned()),
+            "how a tree stands is said only of an end"
+        );
+        assert_eq!(
+            asked("holds h0 end --tree tidy"),
+            Err(clap::error::ErrorKind::InvalidValue.to_string()),
+            "a standing it doesn't know is refused as it's read"
+        );
+    }
+
     // Joel's pivot to command trees (2026-11-12): one command for each
     // collection, the singular a silent alias, and every old spelling
     // still working for the callers that use it.
@@ -4804,7 +4867,7 @@ mod tests {
         );
         assert_eq!(
             asked("holds h0 end"),
-            Ok(Tree::End("h0".to_owned())),
+            Ok(Tree::End("h0".to_owned(), None)),
             "one held, ended"
         );
         assert_eq!(

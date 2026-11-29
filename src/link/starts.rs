@@ -503,9 +503,24 @@ pub(super) async fn answer(node: PathBuf, here: String, from: String, mut start:
 /// Hands the end the other end, the machine `from`, asks of the session
 /// held here as `held`, for `cell`, whose start it is by `from`'s book,
 /// to this machine's node at `node`, which ends it only where it booked
-/// that start as an agent's relayed from `from`.
-pub(super) async fn end_start(node: PathBuf, from: String, held: String, cell: String) -> Reply {
-    let ending = Request::EndStart { held, from, cell };
+/// that start as an agent's relayed from `from`; where `orphaned` says
+/// `cell` has ended, for the orchestrator it names, as that node judges.
+pub(super) async fn end_start(
+    node: PathBuf,
+    from: String,
+    held: String,
+    (cell, orphaned): (String, Option<crate::hold::end::Orphaned>),
+) -> Reply {
+    // An orphan's end is a request of its own, which a node too old to
+    // bar it refuses rather than taking as the starter's own end.
+    let ending = match orphaned {
+        Some(orphaned) => Request::EndOrphan {
+            held,
+            from,
+            orphaned,
+        },
+        None => Request::EndStart { held, from, cell },
+    };
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&ending)).await;
     match asked {
         Ok(Ok(reply)) => reply,

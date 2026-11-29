@@ -1166,6 +1166,13 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
             by: hold::end::Asker::Starter(_),
             ..
         } => (said.ends && said.ends_starts, "end a start for its starter"),
+        Asked::End {
+            by: hold::end::Asker::Orphaned(_),
+            ..
+        } => (
+            said.ends && said.ends_starts && said.ends_orphans,
+            "end a start for its ended starter's orchestrator",
+        ),
         Asked::End { .. } => (said.ends, "end held sessions"),
     };
     (!carries).then_some(cannot)
@@ -2618,9 +2625,13 @@ impl<S: Store> End<S> {
     /// a grace to save what it holds: only when the other end is proven
     /// to be its machine, as for a carry, and only for the person.
     fn end(&self, ask: u64, held: String, by: &hold::end::Asker) {
-        if let hold::end::Asker::Starter(cell) = by {
-            self.end_start(ask, held, cell);
-            return;
+        match by {
+            hold::end::Asker::Starter(cell) => return self.end_start(ask, held, cell, None),
+            hold::end::Asker::Orphaned(orphaned) => {
+                let cell = orphaned.starter.clone();
+                return self.end_start(ask, held, &cell, Some(orphaned.clone()));
+            }
+            hold::end::Asker::Person | hold::end::Asker::Session(_) => {}
         }
         let answering = self.answering.clone();
         let folder = if self.proven {
@@ -2638,13 +2649,13 @@ impl<S: Store> End<S> {
         // record of orchestrations, so across a link only the person's is.
         let may = folder.and_then(|folder| match by {
             hold::end::Asker::Person => Ok(folder),
-            hold::end::Asker::Session(address) | hold::end::Asker::Starter(address) => {
-                Err(format!(
-                    "{} ends a held session over a link only for the person, not for {address}, \
+            hold::end::Asker::Orphaned(hold::end::Orphaned { ender: address, .. })
+            | hold::end::Asker::Session(address)
+            | hold::end::Asker::Starter(address) => Err(format!(
+                "{} ends a held session over a link only for the person, not for {address}, \
                  whose orchestration is proved only where both run",
-                    self.here
-                ))
-            }
+                self.here
+            )),
         });
         let folder = match may {
             Ok(folder) => folder,
@@ -2684,7 +2695,7 @@ impl<S: Store> End<S> {
     /// this machine's node, away from the link's own work: only when the
     /// other end is proven to be its machine, since the node ends it only
     /// where it booked that start as an agent's relayed from there.
-    fn end_start(&self, ask: u64, held: String, cell: &str) {
+    fn end_start(&self, ask: u64, held: String, cell: &str, orphaned: Option<hold::end::Orphaned>) {
         let node = match (self.proven, self.node.clone()) {
             (true, Some(node)) => Ok(node),
             (true, None) => Err(format!(
@@ -2712,7 +2723,7 @@ impl<S: Store> End<S> {
         };
         let (from, cell) = (self.other.clone(), cell.to_owned());
         tokio::spawn(async move {
-            let reply = starts::end_start(node, from, held, cell).await;
+            let reply = starts::end_start(node, from, held, (cell, orphaned)).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -5543,6 +5554,38 @@ mod tests {
         );
     }
 
+    // KP0L6A (3043a61a): an ended starter's end, passed to its
+    // orchestrator, is asked only of an end that reads who it passed to,
+    // since an older one would take it as the starter's own.
+    #[test]
+    fn an_orphans_end_is_asked_only_of_an_end_that_takes_one() {
+        let end = Asked::End {
+            held: "h-1".to_owned(),
+            by: hold::end::Asker::Orphaned(hold::end::Orphaned {
+                starter: "OSPREY".to_owned(),
+                ender: "WCJQSG".to_owned(),
+                hypha: "QEST-20261120-OSPREY".to_owned(),
+                tree: hold::end::Tree::Pushed,
+            }),
+        };
+        assert_eq!(cannot_carry(&end, &realm("kestrel").hello()), None);
+        let older = Hello {
+            ends_orphans: false,
+            ..realm("kestrel").hello()
+        };
+        assert_eq!(
+            cannot_carry(&end, &older),
+            Some("end a start for its ended starter's orchestrator")
+        );
+        assert!(
+            serde_json::from_value::<Hello>(
+                json!({"machine": "tern", "realm": "work", "version": VERSION})
+            )
+            .is_ok_and(|said| !said.ends_orphans),
+            "an end whose hello doesn't say it takes none"
+        );
+    }
+
     /// The presence of `session`, held unless `held` says not, as a far
     /// end says it with `started_by`, the presence itself naming a starter
     /// of its own.
@@ -6296,6 +6339,7 @@ mod tests {
             shows: true,
             ends: true,
             ends_starts: true,
+            ends_orphans: true,
             reopens: true,
             lends: true,
             parks: true,
@@ -6485,6 +6529,15 @@ mod tests {
     async fn a_starters_end_as_handed_on(
         membership: impl Membership + 'static,
     ) -> (Reply, Option<crate::wire::Request>) {
+        let by = hold::end::Asker::Starter("OSPREY".to_owned());
+        an_end_as_handed_on(membership, by).await
+    }
+
+    /// As [`a_starters_end_as_handed_on`], kestrel asking it for `by`.
+    async fn an_end_as_handed_on(
+        membership: impl Membership + 'static,
+        by: hold::end::Asker,
+    ) -> (Reply, Option<crate::wire::Request>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("node.sock");
         let (_node, mut heard) = keeping_node(&socket);
@@ -6522,7 +6575,7 @@ mod tests {
                 Frame::End {
                     ask: 1,
                     held: "h-1".to_owned(),
-                    by: hold::end::Asker::Starter("OSPREY".to_owned()),
+                    by,
                 },
             ],
         )
@@ -6545,11 +6598,52 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } = request {
+            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. } =
+                request
+            {
                 ended = Some(request);
             }
         }
         (reply, ended)
+    }
+
+    // Council F12 on #609: an ended starter's end passed to its
+    // orchestrator goes to the node as the starter's end does, carrying
+    // who it passed to and the word on its tree, so the node bars it.
+    #[tokio::test]
+    async fn an_orphans_end_goes_to_the_node_with_who_it_passed_to() {
+        let orphaned = hold::end::Orphaned {
+            starter: "OSPREY".to_owned(),
+            ender: "WCJQSG".to_owned(),
+            hypha: "QEST-20261120-OSPREY".to_owned(),
+            tree: hold::end::Tree::Clean,
+        };
+        let proven = Proven {
+            by: realm("skiff"),
+            far: "kestrel".to_owned(),
+        };
+        let by = hold::end::Asker::Orphaned(orphaned.clone());
+        let (reply, ended) = an_end_as_handed_on(proven, by).await;
+        assert_eq!(
+            reply,
+            Err("it starts nothing".to_owned()),
+            "the node's answer"
+        );
+        assert_eq!(
+            ended,
+            Some(crate::wire::Request::EndOrphan {
+                held: "h-1".to_owned(),
+                from: "kestrel".to_owned(),
+                orphaned: orphaned.clone(),
+            })
+        );
+        let by = hold::end::Asker::Orphaned(orphaned);
+        let (reply, ended) = an_end_as_handed_on(realm("skiff"), by).await;
+        assert!(
+            reply.is_err_and(|why| why.contains("only when asked over a link its key proved")),
+            "an unproven end is refused"
+        );
+        assert_eq!(ended, None, "its node is never asked");
     }
 
     // Only the node judges a starter's end, by its own book of starts, and

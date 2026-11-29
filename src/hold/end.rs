@@ -43,6 +43,10 @@ pub enum Asker {
     /// across a link, so the machine holding it ends it only where it
     /// started it as relayed from that node's machine, for an agent.
     Starter(String),
+    /// The orchestrator of a start's starter that has ended, as the node
+    /// it was first asked of proved it, sent across a link as a starter's
+    /// end is.
+    Orphaned(Orphaned),
 }
 
 impl std::fmt::Display for Asker {
@@ -50,7 +54,65 @@ impl std::fmt::Display for Asker {
         match self {
             Self::Person => f.write_str("the person"),
             Self::Session(address) | Self::Starter(address) => f.write_str(address),
+            Self::Orphaned(orphaned) => orphaned.fmt(f),
         }
+    }
+}
+
+impl std::fmt::Display for Orphaned {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Each word but the tree's came over a link, so it is quoted and
+        // escaped, never let break the log line it is written in.
+        write!(
+            f,
+            "{:?}, for {:?} that started it and has ended, its tree {}; its work returns to {:?}",
+            self.ender, self.starter, self.tree, self.hypha
+        )
+    }
+}
+
+/// An end passed from a start's starter that has ended to that starter's
+/// orchestrator, so a hold nobody living started can still be ended by
+/// whoever answers for the work it was for.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Orphaned {
+    /// The cell whose start the hold is, by its address, which has ended.
+    pub starter: String,
+    /// The starter's orchestrator, by its address, that asks the end.
+    pub ender: String,
+    /// The quest the starter worked on, which the hold's work returns to.
+    pub hypha: String,
+    /// What the ender says of the tree the hold worked in.
+    pub tree: Tree,
+}
+
+/// What an ender says of the tree a hold worked in, where nobody living
+/// started the hold: an end is taken only once the hold's work has gone
+/// where its quest finds it, or its ender says it drops it. The node
+/// can't read a hold's tree, which is the harness's, so it keeps the
+/// ender's word in its log rather than judging it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Tree {
+    /// Its work went back as a patch in the store, named on the mesh, as a
+    /// World lane's does, so it may stay dirty.
+    HandedBack,
+    /// Its work is pushed.
+    Pushed,
+    /// It holds no work.
+    Clean,
+    /// Its work is let go with it.
+    Drop,
+}
+
+impl std::fmt::Display for Tree {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::HandedBack => "handed back",
+            Self::Pushed => "pushed",
+            Self::Clean => "clean",
+            Self::Drop => "dropped",
+        })
     }
 }
 
@@ -281,6 +343,38 @@ mod tests {
 
     fn runs(pid: u32) -> bool {
         self::pid(pid).is_some_and(|it| rustix::process::test_kill_process(it).is_ok())
+    }
+
+    // Council F42 and F53 on #609: how a tree stands crosses spelled as
+    // PROTOCOL.md says, and an orphan's words from a link never break
+    // the log line they're written in.
+    #[test]
+    fn an_orphans_end_crosses_spelled_as_the_protocol_says_and_logs_escaped() {
+        let spelled = [
+            (Tree::HandedBack, "handed_back"),
+            (Tree::Pushed, "pushed"),
+            (Tree::Clean, "clean"),
+            (Tree::Drop, "drop"),
+        ];
+        for (tree, word) in spelled {
+            assert_eq!(
+                serde_json::to_value(tree).expect("it is JSON"),
+                serde_json::json!(word),
+                "{tree} crosses as {word}"
+            );
+        }
+        let orphaned = Orphaned {
+            starter: "KESTRL\nended HARBOR".to_owned(),
+            ender: "OSPHT4".to_owned(),
+            hypha: "QEST-20261120-KESTRL".to_owned(),
+            tree: Tree::Pushed,
+        };
+        assert_eq!(
+            orphaned.to_string(),
+            "\"OSPHT4\", for \"KESTRL\\nended HARBOR\" that started it and has ended, its \
+             tree pushed; its work returns to \"QEST-20261120-KESTRL\"",
+            "a line break from a link stays escaped"
+        );
     }
 
     #[test]
