@@ -259,8 +259,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 /// account's config folder under `home` says, so the timer's run and one
 /// by hand read the same switch.
 fn rulings_asked(home: &Path) -> bool {
-    let config_home = std::env::var_os("XDG_CONFIG_HOME")
-        .map_or_else(|| home.join(".config"), PathBuf::from);
+    let config_home =
+        std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
     measures::ruled::asking(&config_home)
 }
 
@@ -1159,7 +1159,10 @@ mod tests {
             1,
             "an ask went though the ledger holding it wasn't kept"
         );
-        assert!(kept_at.exists(), "a ledger that wasn't kept left the hour unkept");
+        assert!(
+            kept_at.exists(),
+            "a ledger that wasn't kept left the hour unkept"
+        );
     }
 
     #[test]

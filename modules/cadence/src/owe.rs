@@ -831,10 +831,10 @@ mod tests {
     }
 
     /// A finding of cadence's own filed as a key ending in `:`, outside the
-    /// asks about claims, still closes by its fix, as any other key does,
-    /// rather than being refused as a prefix.
+    /// asks about claims, still takes its fix, as any other key does, and
+    /// closes once its figure is back, rather than being refused as a prefix.
     #[test]
-    fn a_finding_filed_as_a_key_ending_in_a_colon_closes_by_its_fix() {
+    fn a_finding_filed_as_a_key_ending_in_a_colon_takes_its_fix() {
         let mut ledger = Vec::new();
         let found = crate::judge::Finding {
             key: "crashes:tec:".to_owned(),
@@ -851,12 +851,18 @@ mod tests {
             &BTreeSet::new(),
         );
         let fixed = done(&mut ledger, "crashes:tec:", Some("core #6000"), DAY);
+        let waits = "cadence: crashes:tec: is fixed by core #6000, closing once its figure is \
+                     back two days";
         assert_eq!(
             fixed.map_err(|f| f.exit),
-            Ok("cadence: crashes:tec: is closed, fixed by core #6000".to_owned()),
-            "a finding filed as a key ending in `:` wasn't closed by its fix"
+            Ok(waits.to_owned()),
+            "a finding filed as a key ending in `:` wasn't taken as fixed by its fix"
         );
-        assert!(!ledger[0].open, "a finding closed by its fix stayed open");
+        assert_eq!(
+            ledger[0].fixed.as_deref(),
+            Some("core #6000"),
+            "a finding filed as a key ending in `:` didn't keep its fix"
+        );
     }
 
     /// Only a class of cause is held by its fix, so a fix named for another

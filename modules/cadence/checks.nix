@@ -127,11 +127,7 @@ onLinux {
     in
     holds "cadence-asks-about-his-rulings-switch-off"
       "askRulings = false doesn't write the file ruled.rs reads as the asks switched off, or left on writes it, so the option doesn't reach the hour."
-      (
-        lib.hasInfix named source
-        && (files off) ? "${name}"
-        && !((files exampleLaptop) ? "${name}")
-      );
+      (lib.hasInfix named source && (files off) ? "${name}" && !((files exampleLaptop) ? "${name}"));
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole
