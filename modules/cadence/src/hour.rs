@@ -1037,15 +1037,19 @@ mod tests {
         let presences: Vec<Presence> = [
             serde_json::json!({"addresses": ["HERE01"], "state": "busy", "machine": "here"}),
             serde_json::json!({"addresses": ["ENDED1"], "state": "ended", "machine": "here"}),
+            // Busy but quiet past half a day, so only the machine's own
+            // check keeps it from being reached; stamped before now, or the
+            // far-ahead filter would drop it and the check never run
+            // (#7498's fifth round, F94, F104).
             serde_json::json!({
-                "addresses": ["THERE1"], "state": "ended", "machine": "there",
+                "addresses": ["THERE1"], "state": "busy", "machine": "there",
                 "at": "2026-11-27T05:00:00Z",
             }),
         ]
         .into_iter()
         .map(|said| serde_json::from_value(said).expect("a presence the test writes"))
         .collect();
-        let now = 1_795_000_000;
+        let now = 1_795_755_600 + crate::findings::gone::QUIET_AT_MOST + 1;
         let dead = |_: &Presence| false;
         let reached_now = |address: &str| reached(address, &presences, "here", now, true, dead);
         assert!(
@@ -1054,8 +1058,8 @@ mod tests {
         );
         assert!(
             !reached_now("THERE1") && !reached_now("NOBODY"),
-            "a host resuming here reached another machine's ended session, or an address no \
-             session goes by"
+            "a host resuming here reached another machine's session gone quiet, or an address \
+             no session goes by"
         );
         // No resume writes an ended session again, so asked, its lines would
         // wait a day on nobody (#7498's round, F73).

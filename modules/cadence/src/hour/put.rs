@@ -28,11 +28,13 @@ const QUOTES: &str = "Words in double quotes outside backticks are others', repo
 /// 40 measures red on every card from 04:00 to 10:00, and none of them
 /// changed what a cell did next. Nothing reads what a reply says, only
 /// that one came (#7498's round, F62), so the words say what does move or
-/// close a line, rather than offering a reply that would be dropped.
+/// close a line, rather than offering a reply that would be dropped; most
+/// lines name no `cadence owe` command, so none is promised them (#7498's
+/// fifth round, F93, F105, F116).
 const ANSWER: &str = "land it by a date, move it with its cause and a new date, or close it \
                       with a reason. A reply is counted as given but moves nothing: a line \
-                      closes once its figure is back in, or with the `cadence owe` command it \
-                      names";
+                      closes once its figure is back in, or, where it names a `cadence owe` \
+                      command, with that command";
 
 /// The questions to put, one per owner, from the `(owner, text)` pairs
 /// the hour filed; a line with no owner is put to nobody.
@@ -270,8 +272,9 @@ mod tests {
         // moves the line fail here (#7498's round, F62).
         assert!(
             one.contains("A reply is counted as given but moves nothing")
-                && one.contains("the `cadence owe` command it names"),
-            "a question offered to move or close a line by reply, which nothing reads: {one}"
+                && one.contains("where it names a `cadence owe` command, with that command"),
+            "a question offered to move or close a line by reply, which nothing reads, or \
+             promised a `cadence owe` command its line may not name: {one}"
         );
     }
 
