@@ -26,6 +26,12 @@ use super::{BUNDLE, Found, LARGEST_BUNDLE, LOG, NOT_NOW, REFUSED, REQUEST, RESUL
 const LONGEST: Duration = Duration::from_hours(2);
 /// How often it looks for the result.
 const LOOKING: Duration = Duration::from_secs(5);
+/// How long a start the answering machine refused for want of the gate's
+/// folder is asked again, while the plain share carries the folder there,
+/// and how often: a share that couldn't wait returns before the folder
+/// crosses, so the start right after it may find none.
+const CARRYING: Duration = Duration::from_secs(600);
+const CARRYING_EVERY: Duration = Duration::from_secs(10);
 
 /// The gate's own refusal and not-now, as the table names them, so an ask
 /// ends as an answer to it would.
@@ -116,12 +122,20 @@ fn failed(exit: Exit, what: &str, why: &str, instead: &str) -> Failure {
     Failure::new(exit, what).because(format!("{why}. {instead}"))
 }
 
-/// The gate's folder made afresh, holding the bundle and the request.
+/// The gate's folder, holding the bundle and the request, with no result
+/// from an earlier ask. The folder is this commit's alone, so it's kept
+/// rather than made afresh: an ask asked again after a start that went
+/// unanswered may find that start's `answer` still working in it, and
+/// each file is put in place whole, by rename, so that answer reads the
+/// old one or the new, never half of either.
 fn left(request: &Request, gate: &Path) -> Result<(), String> {
-    if gate.exists() {
-        fs::remove_dir_all(gate).map_err(|error| format!("{}: {error}", gate.display()))?;
-    }
     fs::create_dir_all(gate).map_err(|error| format!("{}: {error}", gate.display()))?;
+    match fs::remove_file(gate.join(RESULT)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("{}: {error}", gate.join(RESULT).display()));
+        }
+        _ => {}
+    }
     // Hidden while it's written, since mycelium carries no hidden file.
     let writing = gate.join(format!(".{BUNDLE}.writing"));
     git(&[
@@ -213,6 +227,25 @@ fn judged(ran: bool, said: &str, errors: &str) -> Result<(), Said> {
                 ),
         )),
     }
+}
+
+/// The words a machine refuses a start with when it hasn't the `gate`
+/// folder the start names (mycelium's `hold::start::no_folder`), alone or
+/// as the last words of a relay's refusal (its `lacks_folder`).
+fn lacks_folder(why: &str, gate: &Path) -> bool {
+    why.ends_with(&format!(
+        " has no folder {}, which the start names",
+        gate.display()
+    ))
+}
+
+/// Whether a start that came to `said`, asked first `waited` ago, is asked
+/// again: only a refusal for want of the gate's folder, which the share
+/// may still be carrying, and only within [`CARRYING`]. Any other no is
+/// the node's answer, and a start that failed may have started, so
+/// starting it again could run two answers.
+fn starts_again(said: &Result<(), Said>, gate: &Path, waited: Duration) -> bool {
+    matches!(said, Err(Said::Refused(why)) if lacks_folder(why, gate)) && waited < CARRYING
 }
 
 /// The node's first reply in `said`: the whole of it read as one, where
@@ -426,7 +459,9 @@ fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failu
     // can; otherwise shared, and `answer` finds the gate once it crosses.
     // Any no to the narrow share falls back to the plain one, as before:
     // a node whose mycelium can't wait answers it with an `Err` too, and
-    // a Mac's gate rests on the plain share. Only the start's no ends ask.
+    // a Mac's gate rests on the plain share. Only the start's no ends ask,
+    // save a no for want of the folder, which the plain share may not have
+    // carried yet, so the start is asked again a while (`starts_again`).
     let sharing = "Check `mycelium machines` reaches the gate's machine.";
     if mycelium(&["share", quest, "--to", on, "--wait"]).is_err() {
         mycelium(&["share", quest])
@@ -434,7 +469,14 @@ fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failu
     }
     let answering = answering(quest, on, commit, gate);
     let answering: Vec<&str> = answering.iter().map(String::as_str).collect();
-    mycelium(&answering).map_err(|said| {
+    let since = Instant::now();
+    let mut said = mycelium(&answering);
+    while starts_again(&said, gate, since.elapsed()) {
+        eprintln!("nix-offload: {on} hasn't the gate's folder yet, so ask starts it again");
+        thread::sleep(CARRYING_EVERY);
+        said = mycelium(&answering);
+    }
+    said.map_err(|said| {
         failed_by(
             said,
             "ask couldn't start the gate",
@@ -489,7 +531,7 @@ mod tests {
     fn a_plain_no_is_still_a_refusal() {
         for why in [
             "no room",
-            "tern hasn't the folder src/rows",
+            "tern has no folder src/rows, which the start names",
             "this asks as a fenced agent, so it starts nothing",
         ] {
             let said = format!("{{\"Err\":\"{why}\"}}\n");
@@ -583,6 +625,64 @@ mod tests {
             Exit::Unavailable,
             "a run that failed must end as unavailable"
         );
+    }
+
+    // A share that couldn't wait returns before the folder crosses, so a
+    // start refused for want of it is asked again while it may yet come;
+    // any other no, or one past the wait, ends the ask.
+    #[test]
+    fn a_start_refused_for_want_of_its_folder_is_asked_again_a_while() {
+        let gate = Path::new("/h/gates/abc");
+        let lacking = "kestrel has no folder /h/gates/abc, which the start names";
+        let relayed = format!("the relay refused: {lacking}");
+        for why in [lacking, relayed.as_str()] {
+            let said = refusal(why);
+            assert!(
+                starts_again(&said, gate, Duration::ZERO),
+                "a start lacking its folder should be asked again: {why}"
+            );
+            assert!(
+                !starts_again(&said, gate, CARRYING),
+                "a start lacking its folder past the wait should end the ask: {why}"
+            );
+        }
+        for said in [
+            refusal("kestrel has no folder /h/gates/other, which the start names"),
+            refusal("no room"),
+            Err(Said::Failed("kestrel didn't answer within 90s".to_owned())),
+            Ok(()),
+        ] {
+            assert!(
+                !starts_again(&said, gate, Duration::ZERO),
+                "only a want of this gate's folder starts it again: {said:?}"
+            );
+        }
+    }
+
+    // An ask asked again keeps the folder an earlier start's answer may
+    // still be working in, and drops only the result an earlier ask left.
+    #[test]
+    fn an_ask_asked_again_keeps_the_gates_folder() {
+        let scratch = std::env::temp_dir().join(format!("ask-left-{}", std::process::id()));
+        let gate = scratch.join("gate");
+        fs::create_dir_all(gate.join("answering")).expect("a folder an answer works in");
+        fs::write(gate.join(RESULT), "old").expect("an earlier result");
+        let request = Request {
+            repo: Repo::of_remote("https://github.com/o/r.git").expect("a GitHub repo"),
+            commit: "abc123".to_owned(),
+            quest: "QEST-20261115-ABC123".to_owned(),
+            session: None,
+        };
+        let _ = left(&request, &gate);
+        assert!(
+            gate.join("answering").is_dir(),
+            "what an earlier answer works in must survive the ask asked again"
+        );
+        assert!(
+            !gate.join(RESULT).exists(),
+            "an earlier ask's result must not be read as this one's"
+        );
+        fs::remove_dir_all(&scratch).expect("the scratch folder removed");
     }
 
     fn words(text: &str) -> Vec<String> {
