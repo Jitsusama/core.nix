@@ -4,6 +4,8 @@
 //! Each finding goes into the ledger (findings.rs), and each owner is
 //! told of its new ones.
 //! A program does it, not a session, so the loop costs no model turns.
+//! Long because the day's run and the rerun's hours since, which decide
+//! together what the ledger takes, are read and tested as one.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -56,7 +58,10 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let kept_at = folder.join("findings.jsonl");
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
-    found_since(&mut judged.worse, &ledger, now, |from| {
+    // The note and the day's record keep every finding found; only the
+    // ledger's lines are held to the hours since (#6959's sixth round,
+    // F137).
+    let refreshed = found_since(&judged.worse, &ledger, now, |from| {
         found_again(from, now, &held)
     });
     // An owner with no session to answer leaves its findings with the
@@ -72,14 +77,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     };
     let gone = gone::owners(&told.owners, &ledger, &mesh.all(), running, now);
     let flagged = gone::to_flag(&told.owners, &ledger, &gone);
-    gone::update_without(
-        &mut ledger,
-        &today,
-        &judged.worse,
-        &told.owners,
-        &known,
-        &gone,
-    );
+    gone::update_without(&mut ledger, &today, &refreshed, &told.owners, &known, &gone);
     // A typed run tells nobody, so it marks nobody told or late.
     let sending = told.orchestrator.is_some();
     let (late, put) = if sending {
@@ -463,11 +461,11 @@ fn on_machine(worse: &mut [judge::Finding], machine: &str, to: i64) {
 /// read, so a finding is judged by the hours since its own: one run files
 /// most findings, so there are seldom more than one or two.
 fn found_since(
-    worse: &mut Vec<judge::Finding>,
+    worse: &[judge::Finding],
     ledger: &[findings::Entry],
     now: i64,
     mut since: impl FnMut(i64) -> Day,
-) {
+) -> Vec<judge::Finding> {
     fn named(key: &str) -> Option<(&str, &str)> {
         key.split_once(':')
             .filter(|(kind, _)| matches!(*kind, "failed" | "crashes"))
@@ -476,8 +474,10 @@ fn found_since(
         ledger
             .iter()
             .rev()
-            .find(|e| e.key == key)
-            .filter(|e| e.open && now - e.last_to < DAY / 2)
+            // Only a line of cadence's own was dated by a read; a must's
+            // time is its filing, and a read ahead of now never happened.
+            .find(|e| e.key == key && e.kind.is_none())
+            .filter(|e| e.open && e.last_to <= now && now - e.last_to < DAY / 2)
             .map(|e| e.last_to)
     };
     let gaps: BTreeMap<i64, Day> = worse
@@ -488,7 +488,7 @@ fn found_since(
         .into_iter()
         .map(|from| (from, since(from)))
         .collect();
-    worse.retain(|f| {
+    let found = |f: &judge::Finding| {
         let Some((kind, name)) = named(&f.key) else {
             return true;
         };
@@ -500,7 +500,8 @@ fn found_since(
             return true;
         };
         names.get(name).is_some_and(|&times| times > 0)
-    });
+    };
+    worse.iter().filter(|f| found(f)).cloned().collect()
 }
 
 /// When a day that ended at `to` ended, to the minute, with its zone.
@@ -543,9 +544,9 @@ mod tests {
         let first = [crash(again, "a crash of tec, read over the day to 10:00")];
         findings::update(&mut ledger, &day(DAY), &first, &owners, &known);
         ledger[0].fixed = Some("core #6000".to_owned());
-        let mut worse = vec![crash(again, "a crash of tec, read over the day to 13:00")];
+        let worse = vec![crash(again, "a crash of tec, read over the day to 13:00")];
         let mut read = false;
-        found_since(&mut worse, &ledger, DAY + after, |from| {
+        let worse = found_since(&worse, &ledger, DAY + after, |from| {
             read = true;
             assert_eq!(from, DAY, "the hours since weren't read from the last read");
             let mut gap = day(DAY + after);
@@ -622,8 +623,7 @@ mod tests {
         let mut ledger = Vec::new();
         let both = [finding("crashes:tec"), finding("failed:a.service")];
         findings::update(&mut ledger, &day, &both, &owners, &known);
-        let mut worse = both.to_vec();
-        found_since(&mut worse, &ledger, DAY + 3600, |from| Day {
+        let worse = found_since(&both, &ledger, DAY + 3600, |from| Day {
             date: "d1".to_owned(),
             from,
             to: DAY + 3600,
@@ -671,9 +671,9 @@ mod tests {
             &owners,
             &known,
         );
-        let mut worse = vec![crash("crashes:tec"), crash("crashes:vim")];
+        let worse = vec![crash("crashes:tec"), crash("crashes:vim")];
         let mut reads = Vec::new();
-        found_since(&mut worse, &ledger, DAY + 3 * 3600, |from| {
+        let worse = found_since(&worse, &ledger, DAY + 3 * 3600, |from| {
             reads.push(from);
             let mut gap = day(DAY + 3 * 3600);
             gap.from = from;
@@ -691,6 +691,62 @@ mod tests {
             (vec![], vec![DAY, later]),
             "a crash found by a finding's own later read counted as new, or the hours since \
              each last read weren't read once each"
+        );
+    }
+
+    #[test]
+    fn only_a_read_of_cadences_own_and_not_ahead_of_now_is_a_findings_last_read() {
+        // A must filed over a crash's key, or a read dated ahead of now,
+        // would have the hours since read from then, and a crash in the
+        // day go unsaid with its fix held (#6959's sixth round, F141).
+        let crash = judge::Finding {
+            key: "crashes:tec".to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: "a crash of tec".to_owned(),
+        };
+        let day = Day {
+            date: "d1".to_owned(),
+            from: 0,
+            to: DAY,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let now = DAY + 20 * 3600;
+        let none_since = |from: i64| {
+            let mut gap = Day {
+                date: "d1".to_owned(),
+                from,
+                to: now,
+                ..Day::default()
+            };
+            gap.named.insert("crashes".to_owned(), BTreeMap::new());
+            gap
+        };
+        let mut owed = Vec::new();
+        let crashed = std::slice::from_ref(&crash);
+        findings::update(&mut owed, &day, crashed, &owners, &known);
+        let mut must = owed[0].clone();
+        must.kind = Some("hole".to_owned());
+        must.last_to = DAY + 10 * 3600;
+        owed.push(must);
+        let mut ahead = Vec::new();
+        findings::update(&mut ahead, &day, crashed, &owners, &known);
+        ahead[0].last_to = now + 3600;
+        let kept = |ledger: &[findings::Entry]| {
+            found_since(crashed, ledger, now, none_since)
+                .iter()
+                .map(|f| f.key.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            (kept(&owed), kept(&ahead)),
+            (
+                vec!["crashes:tec".to_owned()],
+                vec!["crashes:tec".to_owned()]
+            ),
+            "a must's filing, or a read ahead of now, was taken as the crash's last read"
         );
     }
 
