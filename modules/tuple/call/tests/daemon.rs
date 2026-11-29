@@ -459,14 +459,16 @@ fn a_sign_in_tuple_finishes_once_it_reaches_its_servers_is_heard() {
 #[test]
 fn tuple_starting_is_followed_at_once() {
     let mut running = Running::start("starts", false);
+    // The daemon binds its socket and then looks, and looks again five
+    // seconds on. Begun as soon as the socket is seen, before the client
+    // connects and watches, so a busy host's slow start isn't counted and
+    // nothing between the first look and this is either: a start heard
+    // only at the next look comes five seconds after this, less the
+    // moment it took to see the socket. Held short of that, the wrong
+    // behaviour fails.
+    let looked = Timed::start().short_of(Duration::from_secs(5));
     let mut client = running.client();
     client.watch();
-    // The daemon looks as it starts, just before it serves its socket, and
-    // again five seconds on. Begun once the socket answers, so a busy
-    // host's slow start isn't counted, a start heard only at that next
-    // look comes close to five seconds after this: held short of that,
-    // the wrong behaviour fails.
-    let looked = Timed::start().short_of(Duration::from_secs(5));
     // Past the first look, which found nothing answering.
     std::thread::sleep(Duration::from_millis(300));
     running.answer();
@@ -495,7 +497,8 @@ fn tuple_starting_is_followed_at_once() {
         "followed slowly: it {}",
         began.said(Duration::from_secs(3))
     );
-    // The 300 ms past the first look and the follow itself, at idle.
+    // The client's connect and watch, the 300 ms past the first look and
+    // the follow itself, at idle.
     assert!(
         looked.within(Duration::from_secs(2)),
         "followed only at the next look: since the daemon answered it {}",
