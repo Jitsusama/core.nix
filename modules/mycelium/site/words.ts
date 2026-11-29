@@ -406,6 +406,8 @@ interface Among {
   readonly networks: readonly Named[];
   readonly own: readonly string[];
 }
+/** Clips a text to the room given, as the map's labels are. */
+type Clip = (text: string, room: number) => string;
 
 /**
  * Each network's name, told apart from the others': networks whose titles
@@ -452,7 +454,7 @@ export const toldApart = (networks: readonly Named[], own: readonly string[] = [
 export const labelsApart = (
   networks: readonly Named[],
   told: Told & { readonly own: readonly string[] },
-  clip: (text: string, room: number) => string,
+  clip: Clip,
   room: number,
 ): Told => {
   const labels = new Map([...told].map(([key, name]) => [key, clip(name, room)]));
@@ -462,9 +464,7 @@ export const labelsApart = (
   // bounds it.
   for (let pass = 0; pass < networks.length; pass++) {
     const seen = timesEach([...labels.values(), ...among.own]);
-    const alike = networks.filter(
-      (n) => !hinted.has(n.key) && (seen.get(labels.get(n.key) ?? "") ?? 0) > 1,
-    );
+    const alike = networks.filter((n) => !hinted.has(n.key) && seen(labels.get(n.key) ?? "") > 1);
     if (alike.length === 0) {
       break;
     }
@@ -487,27 +487,25 @@ export const labelsApart = (
 const numberAlike = (
   { networks, own }: Among,
   labels: Map<string, string>,
-  clip: (text: string, room: number) => string,
+  clip: Clip,
   room: number,
 ): void => {
   const seen = timesEach([...labels.values(), ...own]);
-  const isAlike = (n: Named): boolean => (seen.get(labels.get(n.key) ?? "") ?? 0) > 1;
+  const isAlike = (n: Named): boolean => seen(labels.get(n.key) ?? "") > 1;
   // Keys are unique, so no two sort alike.
   const alike = networks.filter(isAlike).toSorted((a, b) => (a.key < b.key ? -1 : 1));
-  if (alike.length === 0) {
-    return;
-  }
-  const taken = new Set(networks.filter((n) => !isAlike(n)).map((n) => labels.get(n.key)));
+  const kept = networks.filter((n) => !isAlike(n));
+  const taken = new Set(kept.map((n) => asRead(labels.get(n.key))));
   // No number passes the count of networks, so the widest is kept room for.
   const stemRoom = room - ` ${networks.length}`.length;
   for (const n of alike) {
     const stem = clip(labels.get(n.key) ?? "", stemRoom);
     let place = 1;
-    while (taken.has(`${stem} ${place}`)) {
+    while (taken.has(asRead(`${stem} ${place}`))) {
       place++;
     }
     const label = `${stem} ${place}`;
-    taken.add(label);
+    taken.add(asRead(label));
     labels.set(n.key, label);
   }
 };
@@ -521,16 +519,12 @@ const LEAST_NAME = 8;
  * the id is too long to leave a name any room, the id alone clipped to the
  * room, so a label never runs past it.
  */
-const hintedLabel = (
-  n: Named,
-  clip: (text: string, room: number) => string,
-  room: number,
-): string => {
+const hintedLabel = (n: Named, clip: Clip, room: number): string => {
   const hint = idHint(n);
   const left = room - hint.length - 1;
   const name = asDrawn(n.name);
   // A name that draws as nothing leaves the id alone, so no label starts on a space.
-  if (left < LEAST_NAME || name === "") {
+  if (left < LEAST_NAME || asRead(name) === "") {
     return clip(hint, room);
   }
   return `${clip(name, left)} ${hint}`;
@@ -543,18 +537,27 @@ const SPACES = /[ \t\n\r\f]+/gu;
 // The space a page drops at either end, once each run is one; trim() would drop a
 // no-break space there too.
 const EDGE_SPACES = /^ | $/gu;
+// What a page draws as nothing: the format characters, as a zero-width space, a joiner or a
+// soft hyphen are, anywhere, and spaces of any kind at the end, among them or not.
+const UNSEEN = /\p{Cf}|[\s\p{Cf}]+$/gu;
 /**
  * What a key's tell writes out as a link has it, since a page can't run it
- * together: the spaces a page does, as SPACES has them, and the % that
- * opens each escape, so a written-out key stays as unique as the keys.
+ * together or draws it as nothing: the spaces a page runs together, as
+ * SPACES has them, the format characters, and the % that opens each
+ * escape, so a written-out key stays as unique as the keys as it reads.
  */
-const WRITTEN_OUT = /[ \t\n\r\f%]/gu;
+const WRITTEN_OUT = /[ \t\n\r\f%\p{Cf}]/gu;
 
 /**
  * A name as a page draws it, each run of spaces as one and none at its
  * ends, so two that read alike there are alike here too.
  */
 const asDrawn = (text: string): string => text.replace(SPACES, " ").replace(EDGE_SPACES, "");
+/**
+ * A name as it reads once drawn, without what draws as nothing, so names
+ * are compared as a reader sees them, though each is drawn as it is.
+ */
+const asRead = (text = ""): string => asDrawn(text.replace(UNSEEN, ""));
 
 /**
  * A network's id as a hint: the part of its key after its kind, as drawn,
@@ -563,18 +566,18 @@ const asDrawn = (text: string): string => text.replace(SPACES, " ").replace(EDGE
 const idHint = (n: Named): string =>
   `(${asDrawn(n.key.slice(n.key.indexOf(".") + 1)).toUpperCase()})`;
 
-/** How many times each text comes. */
-const timesEach = (texts: Iterable<string>): ReadonlyMap<string, number> => {
+/** How many times each text comes, as it reads. */
+const timesEach = (texts: Iterable<string>): ((text: string) => number) => {
   const seen = new Map<string, number>();
   for (const text of texts) {
-    seen.set(text, (seen.get(text) ?? 0) + 1);
+    seen.set(asRead(text), (seen.get(asRead(text)) ?? 0) + 1);
   }
-  return seen;
+  return (text) => seen.get(asRead(text)) ?? 0;
 };
 
 /**
  * Adds what `more` tells to each network's name that repeats among
- * `names` and the page's own, or draws as nothing, after `between`, and
+ * `names` and the page's own as it reads, or reads as nothing, after `between`, and
  * says whether any did;
  * a network `more` has nothing for keeps its name, and a blank one is its
  * tell alone.
@@ -589,10 +592,10 @@ const tell = (
   let any = false;
   for (const n of networks) {
     const name = names.get(n.key) ?? n.name;
-    if ((seen.get(name) ?? 0) > 1 || name === "") {
+    if (seen(name) > 1 || asRead(name) === "") {
       const told = more(n);
       if (told !== "") {
-        names.set(n.key, name === "" ? told : `${name}${between}${told}`);
+        names.set(n.key, asRead(name) === "" ? told : `${name}${between}${told}`);
       }
       any = true;
     }
