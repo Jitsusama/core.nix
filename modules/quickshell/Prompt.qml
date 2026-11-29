@@ -228,13 +228,15 @@ Item {
     property var standing: QueryKeys.rest()
     // Whether an ask stands (Launcher.qml's askOnce), which takes every
     // key as its answer, Return doing it and any other letting it go
-    // (Confirm.answer), so none reaches the line while it stands.
+    // (Launcher.qml's askSaid, by Confirm.said), so none reaches the line
+    // while it stands.
     property bool confirming: false
     // Whether the ask standing takes a key as its answer, by its name and
-    // when it came, as it answers it (Launcher.qml's answerAsk, by
-    // Confirm.answer): one pressed before the ask is ready is let go doing
-    // nothing. Both are told the same time, read once as the key comes, so
-    // a key on the ask's ready edge can't be timed idle and still answer.
+    // when it came, as it answers it (Launcher.qml's answerAsk), each by
+    // Confirm.takes of the launcher's askSaid: one pressed before the ask
+    // is ready is let go doing nothing. Both are told the same time, read
+    // once as the key comes, so a key on the ask's ready edge can't be
+    // timed idle and still answer.
     property var answerTaken: (key, at) => true
     signal answered(string key, real at)
     // When a key comes, in ms, as the ask and visual's operator time it: the
@@ -272,8 +274,12 @@ Item {
     // no Return until he's typed a key in it. It's trusted no more than a line he opened
     // himself, and nothing downstream may treat it differently: these only hold keys back.
     readonly property int linkQuiet: 700
-    // Until when, on keyNow's clock in ms, every key is dropped.
+    // Until when, in ms on the clock it was set on (quietClock), every key is dropped.
     property real quietUntil: 0
+    // The clock the quiet was set on, keyNow as it was then, read for as long as the quiet
+    // stands: were keyNow given another clock inside it, the wall's set and KeyTimes' read
+    // would drop every key, Escape among them, for decades, and the other way round none.
+    property var quietClock: () => 0
     // Whether Return waits for a key typed first.
     property bool returnWaits: false
     // How many keys the quiet dropped since the line opened, which Super+S's line and the
@@ -291,20 +297,22 @@ Item {
     // having maybe given way to another word since.
     signal endWaited
     function linked(offered) {
-        quietUntil = keyNow() + linkQuiet;
+        quietClock = keyNow;
+        quietUntil = quietClock() + linkQuiet;
         quietDropped = 0;
         returnWaits = true;
         endWaits = offered === true;
     }
     // A line opened any other way, or put away, holds nothing back.
     function unlinked() {
+        quietClock = () => 0;
         quietUntil = 0;
         quietDropped = 0;
         returnWaits = false;
         endWaits = false;
     }
     function heldForLink(event) {
-        if (keyNow() < quietUntil) {
+        if (quietClock() < quietUntil) {
             if (!event.isAutoRepeat)
                 quietDropped += 1;
             return true;

@@ -48,6 +48,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         thread: Vec::new(),
         shared: false,
         landed: Vec::new(),
+        none: None,
     }
 }
 
@@ -153,16 +154,22 @@ fn a_pains_subject_is_its_sessions_purpose_else_his_words() {
             "{why} pain didn't go by his words"
         );
     }
-    let stall = |why: &str| {
+    let stall_in = |session: &str, why: &str| {
         let words = format!("a turn of 90 s lost him 80 s, {why}");
-        let mut p = pain("s-blank", "turn-1", &words, 1);
+        let mut p = pain(session, "turn-1", &words, 1);
         p.kinds = vec![stalled::KIND.into()];
         super::said(&p, &cells, &routes)
     };
+    let stall = |why: &str| stall_in("s-blank", why);
     assert_eq!(
         stall(stalled::PROVIDER_FAILING),
         ["the", "provider", "failing"],
         "the provider failing him named no subject"
+    );
+    assert_eq!(
+        stall_in("s-ended", stalled::PROVIDER_FAILING),
+        ["the", "provider", "failing"],
+        "the provider failing him went by the session's purpose, which can't fix it"
     );
     assert!(
         stall("he stopped it").is_empty(),

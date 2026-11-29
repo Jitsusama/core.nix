@@ -5,6 +5,9 @@
 //! its slice or unit is made again, so the sets are refilled from the
 //! cgroup tree as it stands. nft takes a cgroup by its path and looks the ID
 //! up itself, so the sets are written as paths.
+//!
+//! Long because its tests, over half of it, walk each set a cgroup can land
+//! in and the one transaction that refills them all.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -51,9 +54,16 @@ pub struct Sets {
     /// typed, which `untyped` finds.
     pub bulk5: Vec<String>,
     /// The windows and hosts whose pi sessions run a turn a person typed,
-    /// which `typed` finds: each packet they send goes as best effort,
-    /// even on a connection a turn nobody typed opened as bulk.
+    /// which `typed` finds: each packet they send goes as best effort, even
+    /// on a connection a turn nobody typed opened as bulk, but for what
+    /// `typed_video5` sends as video first.
     pub typed5: Vec<String>,
+    /// The same windows and hosts while no call may be on (`place_typed`):
+    /// what their model calls send goes as video, as far as shaper.nft's
+    /// meter lets each connection, and the rest falls to `typed5`.
+    /// What pi marks bulk stays bulk. A set of their own, so that Tuple's
+    /// `video5` stays the call's alone.
+    pub typed_video5: Vec<String>,
     /// The protocols whose every packet from an app goes as video, which
     /// `calling` gives: UDP while a call is on, and none otherwise.
     pub calling: Vec<String>,
@@ -251,8 +261,25 @@ pub fn typed(root: &Path, sessions: &[Session]) -> Vec<String> {
     units(root, sessions, true)
 }
 
-/// The units with no typed turn, then those with one: the two sets the
-/// sessions fill each step.
+/// Puts the units running a typed turn, `typed`, where their packets go:
+/// their model calls as video while no call may be on, as `on_a_call`
+/// says, and the rest as best effort. Agents' model calls go as best
+/// effort to the same origin a typed turn reaches, and CAKE shares one
+/// host flow by flow, so beside the relay's many connections a typed turn
+/// would have had about one flow's part of it (model calls ahead round
+/// 1's F17). While a call may be on, the call goes first, as it always
+/// does. `on_a_call` is the call's `may_be_on_for_typed`, not the
+/// `calling` set, which empties once a-call-is-on has been silent for a
+/// minute though the call may go on (model calls ahead round 2's F29).
+/// They're in `typed5` either way, so what `typed_video5`'s meter holds
+/// out of video goes as best effort rather than keeping the video it had.
+pub fn place_typed(sets: &mut Sets, typed: Vec<String>, on_a_call: bool) {
+    sets.typed_video5 = if on_a_call { Vec::new() } else { typed.clone() };
+    sets.typed5 = typed;
+}
+
+/// The units with no typed turn, then those with one: the sessions fill
+/// `bulk5` with the first each step, and `place_typed` puts the second.
 pub fn by_typing(root: &Path, sessions: &[Session]) -> (Vec<String>, Vec<String>) {
     (untyped(root, sessions), typed(root, sessions))
 }
@@ -297,10 +324,12 @@ pub fn managers(root: &Path) -> Vec<String> {
 
 /// The links the shaper holds, and the addresses they reach without the
 /// router, which it leaves unshaped, and the marks its VPNs' own packets
-/// carry on them, which it counts.
+/// carry on them, which it counts. Of the links, the VPNs' are named again
+/// alone, so what the model relay sends inside them is counted apart.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Local {
     pub links: Vec<String>,
+    pub vpn_links: Vec<String>,
     pub v4: Vec<String>,
     pub v6: Vec<String>,
     pub marks: Vec<String>,
@@ -338,8 +367,10 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
     fill("models5", &sets.models5, true);
     fill("bulk5", &sets.bulk5, true);
     fill("typed5", &sets.typed5, true);
+    fill("typed_video5", &sets.typed_video5, true);
     fill("calling", &sets.calling, false);
     fill("vpns", &local.marks, false);
+    fill("vpnlinks", &local.vpn_links, true);
     fill("local4", &local.v4, false);
     fill("local6", &local.v6, false);
     fill("uplinks", &local.links, true);
@@ -479,6 +510,130 @@ mod tests {
             [format!("{ACCOUNT}/background.slice")],
             "the rest of background wasn't left as bulk"
         );
+    }
+
+    #[test]
+    fn a_typed_turn_goes_as_video_until_a_call_is_on() {
+        let window = format!("{ACCOUNT}/app.slice/pi-window.service");
+        let tuple = format!("{ACCOUNT}/app.slice/tuple.service");
+        let mut sets = Sets {
+            video5: vec![tuple.clone()],
+            ..Sets::default()
+        };
+        place_typed(&mut sets, vec![window.clone()], false);
+        assert_eq!(
+            sets.typed_video5,
+            std::slice::from_ref(&window),
+            "with no call on, a typed turn wasn't put ahead of the model calls"
+        );
+        assert_eq!(
+            sets.typed5,
+            std::slice::from_ref(&window),
+            "past its video's meter a typed turn's connection had no best effort to fall to"
+        );
+        assert_eq!(
+            sets.video5,
+            std::slice::from_ref(&tuple),
+            "a typed turn went in the call's own set"
+        );
+        place_typed(&mut sets, vec![window.clone()], true);
+        assert_eq!(
+            sets.typed5,
+            [window],
+            "during a call a typed turn left best effort"
+        );
+        assert!(
+            sets.typed_video5.is_empty(),
+            "a typed turn went as video beside a call: {sets:?}"
+        );
+        assert_eq!(sets.video5, [tuple], "the call's own set was changed");
+    }
+
+    /// The rules nixos.nix loads, which match the sets' members.
+    const RULES: &str = include_str!("../shaper.nft");
+
+    // A typed turn goes as video for what its model calls send, not for all
+    // a window's tools send: its rule jumps to chain typed, which sends a
+    // connection as video only as far as a meter of its own lets it, ending
+    // classify there, and what it doesn't send there returns to the typed5
+    // rule's best effort.
+    // A long context is about a megabyte, and pi's turns run to a few,
+    // images and all, so the meter's burst is between the two, and it
+    // refills while a call waits on its answer. What marks itself bulk is
+    // read before either, so a pi host's turns nobody typed stay bulk beside
+    // a typed one.
+    #[test]
+    fn a_typed_turn_s_video_is_metered_and_read_after_what_marks_itself_bulk() {
+        let rules: Vec<&str> = RULES
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        let at = |what: &str| {
+            rules
+                .iter()
+                .position(|rule| rule.starts_with(what))
+                .unwrap_or_else(|| panic!("no rule starts {what}"))
+        };
+        assert_eq!(
+            rules[at("socket cgroupv2 level 5 @typed_video5")],
+            "socket cgroupv2 level 5 @typed_video5 jump typed",
+            "a typed turn's video isn't metered by chain typed"
+        );
+        let typed = &rules[at("chain typed {") + 1..];
+        let typed = &typed[..typed.iter().position(|rule| *rule == "}").expect("its end")];
+        let meter = typed
+            .iter()
+            .find(|rule| rule.starts_with("update @typed_calls"))
+            .and_then(|rule| rule.strip_prefix("update @typed_calls { ct id limit rate "))
+            .and_then(|rest| rest.strip_suffix(" bytes } goto typed_video"))
+            .and_then(|rest| rest.split_once(" kbytes/second burst "))
+            .and_then(|(rate, burst)| {
+                Some((rate.parse::<u64>().ok()?, burst.parse::<u64>().ok()?))
+            });
+        let Some((rate, burst)) = meter else {
+            panic!("a typed turn's video isn't metered for each connection: {typed:#?}")
+        };
+        assert!(
+            (1_000_000..=8 * 1024 * 1024).contains(&burst),
+            "a typed turn's connection may send {burst} bytes as video at once, not a model call's"
+        );
+        assert!(
+            (64..=1024).contains(&rate),
+            "a typed turn's video refills at {rate} KB/s, not over a call's answer"
+        );
+        assert_eq!(
+            typed,
+            [
+                "ct id @typed_held meta length > 1000 update @typed_held { ct id } return",
+                "ct id @typed_held return",
+                "ct reply bytes >= 16777216 return",
+                typed[3],
+                "add @typed_held { ct id }",
+            ],
+            "a typed turn's connection past its meter isn't held out of video while it sends"
+        );
+        let video = &rules[at("chain typed_video {") + 1..];
+        assert_eq!(
+            video[..3],
+            ["jump video", "accept", "}"],
+            "a typed turn's video returns to classify, whose typed5 rule sends it as best effort"
+        );
+        assert_eq!(
+            rules[at("socket cgroupv2 level 5 @typed5")],
+            "socket cgroupv2 level 5 @typed5 goto best",
+            "past its meter a typed turn's connection doesn't fall to best effort"
+        );
+        assert!(
+            at("socket cgroupv2 level 5 @typed_video5") < at("socket cgroupv2 level 5 @typed5"),
+            "a typed turn's best effort is read before its video"
+        );
+        for cs1 in ["ip dscp cs1 goto bulk", "ip6 dscp cs1 goto bulk"] {
+            assert!(
+                at(cs1) < at("socket cgroupv2 level 5 @typed_video5"),
+                "a typed turn's video is read before what marks itself bulk ({cs1})"
+            );
+        }
     }
 
     #[test]
@@ -651,7 +806,8 @@ mod tests {
             ..Sets::default()
         };
         let local = Local {
-            links: vec!["enp1".into()],
+            links: vec!["enp1".into(), "wg0".into()],
+            vpn_links: vec!["wg0".into()],
             v4: vec!["192.168.4.0/22".into()],
             v6: vec![],
             marks: vec!["0xca6c".into(), "0x80000".into()],
@@ -673,14 +829,17 @@ mod tests {
              flush set inet shaper models5\n\
              flush set inet shaper bulk5\n\
              flush set inet shaper typed5\n\
+             flush set inet shaper typed_video5\n\
              flush set inet shaper calling\n\
              flush set inet shaper vpns\n\
              add element inet shaper vpns { 0xca6c, 0x80000 }\n\
+             flush set inet shaper vpnlinks\n\
+             add element inet shaper vpnlinks { \"wg0\" }\n\
              flush set inet shaper local4\n\
              add element inet shaper local4 { 192.168.4.0/22 }\n\
              flush set inet shaper local6\n\
              flush set inet shaper uplinks\n\
-             add element inet shaper uplinks { \"enp1\" }\n",
+             add element inet shaper uplinks { \"enp1\", \"wg0\" }\n",
             "the transaction left a set unflushed, filled an empty one, or named a member wrong"
         );
     }

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import time
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -67,6 +68,11 @@ LOCAL_LEAST = 500
 SHAPING = dt.timedelta(seconds=15)
 # How long a set may take to hold a slice held open for it.
 HOLDING = dt.timedelta(seconds=10)
+# How long real-time traffic still counts as flowing after its last second, as
+# src/realtime.rs's LIVE_HOLD_S has it.
+LIVE_HOLD = dt.timedelta(seconds=30)
+# The pi window's unit, as its cgroup is named under /sys/fs/cgroup.
+WINDOW = "user.slice/user-1000.slice/user@1000.service/app.slice/pi-window.service"
 # How long the client may take to boot to its first queues, or a tunnel or a
 # plugged-in link to come up.
 COMING_UP = dt.timedelta(seconds=30)
@@ -225,8 +231,10 @@ def connection(machines: dict[str, BaseMachine]) -> Connection:
         node.start()
     server.wait_for_unit("sink.service")
     server.wait_for_unit("source.service")
+    server.wait_for_unit("large-source.service")
     server.wait_for_open_port(5201)
     server.wait_for_open_port(5202)
+    server.wait_for_open_port(5203)
     client.wait_for_unit("user@1000.service")
     client.wait_for_unit("shaper.service")
     client.wait_until_succeeds("tc -j qdisc show dev eth1 | grep -q cake", timeout=COMING_UP)
@@ -445,14 +453,87 @@ def test_apps(connection: Connection) -> None:
     connection.lands("video", "app.slice", connection.datagrams(443, to=MEET))
 
 
+def in_window(script: str) -> str:
+    """Give a command running a bash script inside the pi window's cgroup."""
+    return f"{BIN}/bash -c 'echo $$ > /sys/fs/cgroup/{WINDOW}/cgroup.procs; {script}'"
+
+
+def in_set(name: str) -> str:
+    """Give a command that succeeds while one of the shaper's sets holds the pi window."""
+    return f"nft list set inet shaper {name} | grep -q pi-window"
+
+
+@dataclass
+class Meter:
+    """What shaper.nft lets each of a typed turn's connections send as video, in bytes."""
+
+    rate: int
+    burst: int
+    received: int
+
+
+def typed_meter(client: BaseMachine) -> Meter:
+    """Read a typed turn's meter from the shaper's own rules, as the kernel holds them."""
+    rules = client.succeed("nft list chain inet shaper typed")
+    units = {"bytes": 1, "kbytes": 1024, "mbytes": 1024 * 1024}
+    meter = re.search(r"limit rate (\d+) (\w+)/second burst (\d+) (\w+)", rules)
+    received = re.search(r"ct reply bytes >= (\d+)", rules)
+    assert meter, f"a typed turn's video has no meter: {rules}"
+    assert received, f"a typed turn's video has no bound on what it receives: {rules}"
+    rate, rate_unit, burst, burst_unit = meter.groups()
+    return Meter(
+        rate=int(rate) * units[rate_unit],
+        burst=int(burst) * units[burst_unit],
+        received=int(received.group(1)),
+    )
+
+
+def passes_the_meter(connection: Connection, meter: Meter) -> None:
+    """Check that what a typed pi sends or receives past its meter leaves video for best effort.
+
+    It sends three times the meter's burst, as a tool's upload might, and receives twice
+    what a connection may receive as video, as a tool's download might. Video carries about
+    each, a quarter either way for the headers and acknowledgements counted, and best effort
+    the rest.
+    """
+    client = connection.client
+    far = connection.far
+    size = 3 * meter.burst
+
+    def upload() -> None:
+        """Upload three times the burst from inside the window's cgroup."""
+        client.succeed(in_window(f"{BIN}/head -c {size} /dev/zero > /dev/tcp/{far}/5201"))
+
+    def download() -> None:
+        """Take the server's 32 MiB from inside the window's cgroup."""
+        client.succeed(in_window(f"exec 3<>/dev/tcp/{far}/5203; {BIN}/cat <&3 > /dev/null"))
+
+    for what, send, dev, most, sent in [
+        ("upload", upload, "eth1", meter.burst, size),
+        ("download", download, connection.ifb("eth1"), meter.received, 2 * meter.received),
+    ]:
+        moved = connection.moved_by(f"a typed pi's large {what}", send, dev)
+        assert most * 3 // 4 <= moved["video"] <= most * 5 // 4, f"{meter}: {moved}"
+        assert moved["best effort"] >= sent - most * 5 // 4, f"{meter}: {moved}"
+
+
 def test_pi_sessions(connection: Connection) -> None:
-    """A pi window running a turn nobody typed goes in bulk, and one a person typed doesn't.
+    """A pi window running a turn nobody typed goes in bulk, and one a person typed as video.
+
+    A typed turn's model calls go as video while no call may be on, ahead of agents' model
+    calls, which go as best effort to the same origin, even many on the connection pi keeps
+    open, as its meter refills while each waits on its answer. What it marks CS1 goes as bulk
+    still, what a connection sends or receives past its meter goes as best effort, and once a
+    call starts, mid-turn, all it sends does. The status and the journal name its video as a
+    typed turn's, never as a call's.
 
     The harness keeps /run/user/<uid>/pi/typed/<pid> while a pi runs a typed turn, so
     the shaper reads it through its sandbox. A send is run inside the window's cgroup, as
-    the window's own sockets are.
+    the window's own sockets are. The client's a-call-is-on says a call is on while
+    /run/call-is-on is there.
     """
     client = connection.client
+    since = client.succeed("date +%s").strip()
     client.succeed(f"mkdir -p /tmp/window && ln -sf {BIN}/bash /tmp/window/pi")
     client.succeed(
         "systemd-run -M alice@ --user --slice=app.slice --unit=pi-window"
@@ -462,58 +543,97 @@ def test_pi_sessions(connection: Connection) -> None:
     pid = client.succeed(
         "systemctl -M alice@ --user show -p MainPID --value pi-window.service"
     ).strip()
-    window = "user.slice/user-1000.slice/user@1000.service/app.slice/pi-window.service"
+    meter = typed_meter(client)
 
     def send() -> None:
         """Upload from inside the window's cgroup."""
-        client.succeed(
-            f"{BIN}/bash -c 'echo $$ > /sys/fs/cgroup/{window}/cgroup.procs; {connection.upload}'"
-        )
+        client.succeed(in_window(connection.upload))
 
-    listed = "nft list set inet shaper bulk5 | grep -q pi-window"
+    listed = in_set("bulk5")
     # The shaper looks for pi sessions every few seconds.
     client.wait_until_succeeds(listed, timeout=SHAPING)
     connection.reaches("bulk", "an untyped pi", send, "eth1", LEAST_TRANSFER)
     # pi keeps its connection to the model's server open from turn to turn,
     # so one is opened and used while nobody typed, and used again once a
-    # turn is typed: what it sends then has to leave bulk too.
+    # turn is typed: what it sends then has to leave bulk too. It makes
+    # three model calls of 2 MB, more than the meter's burst in all, each
+    # once the meter has had time to refill, as while waiting on an answer,
+    # and a last beside a call.
+    resends = iter(range(1, 5))
+    each = 2_000_000
     client.succeed(
-        f"{BIN}/bash -c 'echo $$ > /sys/fs/cgroup/{window}/cgroup.procs;"
-        f" exec 3<>/dev/tcp/{connection.far}/5201; {BIN}/head -c 1000000 /dev/zero >&3;"
-        f" until [ -e /tmp/typed-go ]; do {BIN}/sleep 0.1; done;"
-        f" {BIN}/head -c 1000000 /dev/zero >&3; {BIN}/touch /tmp/typed-sent'"
-        " > /dev/null 2>&1 &"
+        in_window(
+            f"exec 3<>/dev/tcp/{connection.far}/5201; {BIN}/head -c 1000000 /dev/zero >&3;"
+            f" for i in 1 2 3 4; do until [ -e /tmp/typed-go$i ]; do {BIN}/sleep 0.1; done;"
+            f" {BIN}/head -c {each} /dev/zero >&3; {BIN}/touch /tmp/typed-sent$i; done"
+        )
+        + " > /dev/null 2>&1 &"
     )
 
     def send_again() -> None:
         """Send once more on the connection opened while nobody typed."""
-        client.succeed("touch /tmp/typed-go")
-        client.wait_until_succeeds("test -e /tmp/typed-sent", timeout=STILLING)
+        i = next(resends)
+        client.succeed(f"touch /tmp/typed-go{i}")
+        client.wait_until_succeeds(f"test -e /tmp/typed-sent{i}", timeout=STILLING)
 
     connection.still("eth1")
     client.succeed(f"mkdir -p /run/user/1000/pi/typed && touch /run/user/1000/pi/typed/{pid}")
     client.wait_until_fails(listed, timeout=HOLDING)
+    client.wait_until_succeeds(in_set("typed_video5"), timeout=HOLDING)
+    for call in range(1, 4):
+        # The headers' few percent, and a quarter more.
+        time.sleep(each * 5 / 4 / meter.rate)
+        where = f"a typed pi's open connection, call {call}"
+        connection.reaches("video", where, send_again, "eth1", LEAST_TRANSFER)
+    connection.reaches("video", "a typed pi", send, "eth1", LEAST_TRANSFER)
+    typed = "real-time traffic flows: a typed turn, or a call not heard as one"
+    # grep reads it all: one that stops at the match leaves the status writing to nothing.
+    client.wait_until_succeeds(f"shaper status | grep '{typed}'", timeout=LIVE_HOLD + SHAPING)
+
+    def marked() -> None:
+        """Upload from inside the window's cgroup, the socket marked CS1."""
+        client.succeed(
+            in_window(
+                f"{BIN}/head -c 1000000 /dev/zero"
+                f" | {BIN}/socat -u STDIN TCP:{connection.far}:5201,tos=32"
+            )
+        )
+
+    connection.reaches("bulk", "a typed pi's CS1", marked, "eth1", LEAST_TRANSFER)
+    passes_the_meter(connection, meter)
+    # A call starts mid-turn: the typed pi leaves video, even on a
+    # connection that went as video.
+    client.succeed("touch /run/call-is-on")
+    client.wait_until_fails(in_set("typed_video5"), timeout=HOLDING)
+    client.succeed(in_set("typed5"))
     connection.reaches(
-        "best effort", "a typed pi's open connection", send_again, "eth1", LEAST_TRANSFER
+        "best effort", "a typed pi's open connection on a call", send_again, "eth1", LEAST_TRANSFER
     )
-    connection.reaches("best effort", "a typed pi", send, "eth1", LEAST_TRANSFER)
+    client.succeed("rm /run/call-is-on")
+    client.wait_until_succeeds(in_set("typed_video5"), timeout=HOLDING)
+    journal = f"journalctl -u shaper --since @{since}"
+    client.succeed(f"{journal} | grep -q '{typed}'")
+    client.fail(f"{journal} | grep -q 'real-time traffic flows: a call or a screen share'")
     client.succeed(f"rm /run/user/1000/pi/typed/{pid}")
     client.wait_until_succeeds(listed, timeout=HOLDING)
     client.succeed("systemctl -M alice@ --user stop pi-window.service")
 
 
 def test_real_time(connection: Connection) -> None:
-    """A call's packets show in the shaper's status and its journal.
+    """A call's packets show in the shaper's status and its journal as a call's.
 
     Datagrams an app sends past 443 are a call's, in the video tin, and a few hundred in a
-    second are as many as a call's audio sends; the shaper looks once a second.
+    second are as many as a call's audio sends; the shaper looks once a second. A typed pi's
+    video, just before, still counts, as a typed turn's, and a call seen meanwhile still
+    reads as a call.
     """
+    client = connection.client
+    flows = "real-time traffic flows: a call or a screen share"
+    since = client.succeed("date +%s").strip()
     connection.run("app.slice", connection.datagrams(9000, n=600))
     # grep reads it all: one that stops at the match leaves the status writing to nothing.
-    connection.client.wait_until_succeeds(
-        "shaper status | grep 'real-time traffic flows'", timeout=SHAPING
-    )
-    connection.client.succeed("journalctl -u shaper | grep -q 'real-time traffic flows'")
+    client.wait_until_succeeds(f"shaper status | grep '{flows}'", timeout=SHAPING)
+    client.succeed(f"journalctl -u shaper --since @{since} | grep -q '{flows}'")
 
 
 def test_tuple(connection: Connection) -> None:
@@ -680,7 +800,11 @@ def test_tunnel(tunnel: Connection) -> None:
         client.succeed("touch /tmp/models-sent")
         client.wait_until_fails("systemctl -M alice@ --user is-active model-relay-agents")
 
+    # The relay's part is counted apart from the app's beside it, so the split counts it as
+    # Joel's only up to the most its floor takes (model calls ahead round 6's F46).
+    client.succeed("nft list counter inet shaper relayvpn | grep -Eq 'bytes 0( |$)'")
     tunnel.reaches("best effort", "model-relay-agents", call_models, "wg0", LEAST_TRANSFER)
+    client.succeed("nft list counter inet shaper relayvpn | grep -Eq 'bytes [0-9]{7,}'")
     inner_down = f"exec 3<>/dev/tcp/10.9.0.2/5202; {BIN}/cat <&3 > /dev/null"
     back = tunnel.ifb("wg0")
     tunnel.lands("bulk", "jobs.slice", inner_down, dev=back)

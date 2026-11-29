@@ -465,17 +465,53 @@ Item {
 
         // A link's quiet is timed on that clock too, so a wall clock
         // stepped back inside it can't drop every key for as long as the
-        // step: a key in its 700 ms is dropped, and one after is taken.
+        // step: a key in its 700 ms is dropped, and one after is taken. The
+        // clock moves on as it's read, the quiet reading the one it was set
+        // on (the case after).
         function test_aLinksQuietIsTimedOnTheClockThePromptIsGiven() {
-            line.keyNow = () => 5000;
+            let now = 5000;
+            line.keyNow = () => now;
             line.linked(false);
-            line.keyNow = () => 5100;
+            now = 5100;
             keyClick(Qt.Key_Left);
             compare(line.quietDropped, 1, "a key inside the quiet, dropped");
-            line.keyNow = () => 5800;
+            now = 5800;
             keyClick(Qt.Key_Left);
             compare(line.quietDropped, 1, "and one after it, taken");
             line.unlinked();
+        }
+
+        // The quiet stays on the clock it was set on, whatever keyNow is
+        // given while it stands: set on the wall's (about 1.8e12 ms) and read
+        // on KeyTimes' (about 1e8), it would drop every key, Escape among
+        // them, for decades, and set on KeyTimes' and read on the wall's, it
+        // would drop none.
+        function test_aLinksQuietEndsThroughASwapOfClock() {
+            let since = 0;
+            line.keyNow = () => 1.8e12 + since;
+            line.linked(false);
+            line.keyNow = () => 1e8 + since;
+            since = 800;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 0, "Escape past the quiet, taken");
+            verify(line.keyActed, "and it acts, leaving the find");
+            compare(line.mode, "normal");
+        }
+
+        // And the other way round, a key inside it is still dropped.
+        function test_aLinksQuietHoldsThroughASwapOfClock() {
+            let since = 0;
+            line.keyNow = () => 1e8 + since;
+            line.linked(false);
+            line.keyNow = () => 1.8e12 + since;
+            since = 100;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "Escape inside the quiet, dropped");
+            compare(line.mode, "find", "so it leaves nothing");
+            since = 800;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "and one after it, taken");
+            compare(line.mode, "normal");
         }
 
         // The operator again is timed on that clock too, both its own time
