@@ -1569,9 +1569,7 @@ impl<S: Store> End<S> {
     fn leave(&self, result: io::Result<Ending>) -> io::Result<Ending> {
         let left = now();
         // Had the link died outright, the last minute's mark would stand.
-        let _ = self
-            .store
-            .mark_linked(&self.other, self.hearing.linked_until());
+        let _ = self.store.mark_linked(&self.other, self.mark());
         // A handover is the link's work done, so only a drop counts as one.
         if !matches!(result, Ok(Ending::HandedOver)) {
             let _ = self.store.mark_ended(&self.other, left);
@@ -3077,14 +3075,16 @@ impl<S: Store> End<S> {
         Ok(())
     }
 
-    /// Sends every message within reach the other end didn't say it holds,
-    /// those held back too, since its Have asks for them, then catches up.
+    /// Sends every message within reach the other end didn't say it holds
+    /// and can use, then catches up. What it can't use is held back as
+    /// ever, so a link opening again after a drop holds back again what
+    /// the last held back, until the first presences there judge it.
     async fn catch_up_asked(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         let ids = self.store.message_ids(self.reach);
-        self.send_messages(ids, writing, false).await?;
+        self.send_messages(ids, writing, true).await?;
         self.catch_up(writing).await
     }
 
@@ -3314,8 +3314,19 @@ impl<S: Store> End<S> {
                 eprintln!("couldn't keep {session} from {}: {error}", self.other);
             }
         }
-        self.store
-            .mark_linked(&self.other, self.hearing.linked_until())
+        self.store.mark_linked(&self.other, self.mark())
+    }
+
+    /// The mark the next link to the other end reaches back from: when
+    /// this end last heard it, or when the oldest message held back from
+    /// it was sent, if earlier, so the next link judges that message
+    /// again rather than leaving it out of reach for good. The week still
+    /// floors the reach read from it.
+    fn mark(&self) -> i64 {
+        self.held_back
+            .iter()
+            .filter_map(|id| store::folders::sent_at(id))
+            .fold(self.hearing.linked_until(), i64::min)
     }
 }
 
@@ -4841,9 +4852,51 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_have_still_gets_a_message_held_back() {
-        // Proves a message held back from a link goes once the far end's
-        // Have doesn't list it, though no peer it is for lives there.
+    async fn a_message_held_back_stays_in_reach_of_the_next_link() {
+        // Proves a message held back from a link that drops stays within
+        // the next link's reach, though older than the last word heard,
+        // and goes there once its peer's first presence arrives, not with
+        // the catch-up its Have asks.
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(180_000, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        let first = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let (_again, mut far_writing, mut lines) = heard_first_presence_of(&skiff, "16V6F4").await;
+        let later = recent(0, "16V6F4", 2);
+        said(&skiff, &later, "@CIJMZQ");
+        let early = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "kestrel-1".to_owned(),
+                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !first
+                .iter()
+                .chain(&early)
+                .any(|frame| message_of(frame, &held)),
+            "the message went before its peer's presence: {first:?} {early:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_have_gets_no_message_held_back() {
+        // Proves a message held back from a link stays held back when the
+        // far end's Have doesn't list it, since no peer it is for lives
+        // there, and goes once one does.
         let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
         let held = recent(0, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
@@ -4858,11 +4911,28 @@ mod tests {
             }],
         )
         .await;
+        let later = recent(0, "16V6F4", 2);
+        said(&skiff, &later, "@CIJMZQ");
+        let asked = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "kestrel-1".to_owned(),
+                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
 
         assert!(
-            !early.iter().any(|frame| message_of(frame, &held)),
-            "the message was held back before the Have: {early:?}"
+            !early
+                .iter()
+                .chain(&asked)
+                .any(|frame| message_of(frame, &held)),
+            "the message went before its peer's presence: {early:?} {asked:?}"
         );
     }
 
