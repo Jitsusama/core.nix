@@ -2555,11 +2555,14 @@ ARM = """({ selector, has, is, unlike, within }) => {
 # When the answer's frame was painted, from the last key, and the longest task from the first
 # key to then, taken from the observer's records rather than waiting on its delivery. The
 # check before it saw the answer read, so one never painted within `pace` ms fails the case;
-# evaluate has no clock of its own, and a wait on it would hold the build to its limit.
+# evaluate has no clock of its own, and a wait on it would hold the build to its limit. The
+# clock is stopped once the race settles, so no timer outlives the answer it timed.
 KEY_PAINTED = """async (pace) => {
-  const late = new Promise((_, missed) =>
-    setTimeout(() => missed(new Error(`no answer painted within ${pace} ms`)), pace));
-  const painted = await Promise.race([window.answered, late]);
+  let clock;
+  const late = new Promise((_, missed) => {
+    clock = setTimeout(() => missed(new Error(`no answer painted within ${pace} ms`)), pace);
+  });
+  const painted = await Promise.race([window.answered, late]).finally(() => clearTimeout(clock));
   window.longTasks.push(...window.longWatch.takeRecords());
   const within = window.longTasks.filter(
     (task) => task.startTime + task.duration > window.firstKey && task.startTime < painted,
