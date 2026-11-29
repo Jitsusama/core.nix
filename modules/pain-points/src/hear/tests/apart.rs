@@ -399,6 +399,43 @@ fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
     }
 }
 
+/// Nor one sent to a cell before it was kept apart, once its session has
+/// left the node's list: it's marked by the cell it went to, so routes
+/// that can't be read after keep it apart still (#6842's round, F164,
+/// F173).
+#[test]
+fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_before_its_cell_was_apart() {
+    let words = "the budget sheet is broken";
+    let place = apart_place(
+        "routes-unread-sent-before",
+        &[user("e1", "2026-11-16T19:50:00.000Z", words)],
+    );
+    routed(&place, r#""apart":[]"#);
+    run(&place, CELLS, true);
+    routed(&place, r#""apart":["abc123"]"#);
+    let session_gone = r#"{"Ok":{"Sessions":[
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    run_at(&place, session_gone, true, AT + 300_000);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && heard[0].to.as_deref() == Some("ABC123"),
+        "the pain wasn't sent to ABC123 alone, so this case proves nothing: {heard:?}"
+    );
+    fs::write(
+        place.root.join("asks.jsonl"),
+        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
+    )
+    .expect("a ledger");
+    fs::write(place.root.join("state/routes.json"), "{\"apart\":[").expect("routes broken");
+    run_at(&place, session_gone, true, AT + 600_000);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && !heard[0].carried && heard[0].is_miss(),
+        "a ledger carried a pain sent before its cell was kept apart, under routes that \
+         couldn't be read: {heard:?}"
+    );
+}
+
 /// A misses ledger whose folder isn't there gives no answer, as one that
 /// can't be read gives none, so no open miss kept apart is let go at a
 /// fortnight for a line it may hold (#6842's round, F153).

@@ -670,8 +670,12 @@ fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Route
             h.apart_at = None;
             h.apart_in = None;
         }
+        // Marked by its session's cell, else by the cell it was sent to,
+        // so one sent before that cell was kept apart, its session since
+        // gone from the node, stays apart when routes can't be read (F173).
         if h.apart_at.is_none()
             && let Some(cell) = route::apart_in(&h.session, h.void, cells, routes)
+                .or_else(|| h.to.clone().filter(|to| !h.void && routes.keeps_apart(to)))
         {
             h.apart_at = Some(at);
             h.apart_in = Some(cell);
@@ -683,7 +687,8 @@ fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Route
 }
 
 /// Whether `pain` is kept apart from the keeper: marked so by an earlier
-/// run in a cell the routes still keep apart, said in a cell `cells`
+/// run, by its session's cell or the one it went to, in a cell the routes
+/// still keep apart, said in a cell `cells`
 /// names that the routes keep apart, or sent to one, whatever cells this
 /// run's node named. A marked one stays so under routes that don't send,
 /// which can't say its cell was let out, so no ledger carries it then
