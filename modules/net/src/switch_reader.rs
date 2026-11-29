@@ -33,9 +33,10 @@ const PAGE: Duration = Duration::from_secs(5);
 /// needn't end the round either, since the next read is what tells.
 const SIGN_IN: Duration = Duration::from_secs(20);
 
-/// How many times a request that fails other than by a hang-up is made
-/// before the switch reads as unreachable, and the first pause between
-/// tries. The switch's web server closes
+/// How many times every request is made before the switch reads as
+/// unreachable, past which only one it has just hung up on is asked again,
+/// and the first pause between tries; a round signs in at most this often
+/// too. The switch's web server closes
 /// about one connection in four without a reply, at times twice running
 /// (5 of 20 asks on 15 Nov), so a round of nine requests asked twice each
 /// mostly lost one; five tries leave each about a 1 in 1000 chance. The
@@ -55,10 +56,10 @@ const PAUSE: Duration = Duration::from_millis(300);
 /// doubling from 300 ms and stopping at 4.8 s, which asks about once each
 /// 5 s through a burst. A request that fails any other way stops at
 /// `TRIES`, so a switch that's off isn't waited on longer. Every page read
-/// in a round, after a sign-in too, shares the round's time, so hang-ups
-/// lengthen a round by at most 45 s and a last ask of up to `PAGE`, not 45 s
-/// a page, and a request late in the round still gets its `TRIES`. The
-/// sign-ins themselves keep their own `TRIES`.
+/// in a round, after a sign-in too, shares the round's time, not 45 s a
+/// page. So hang-ups lengthen a round by at most 45 s and a last ask of up
+/// to `PAGE`; past that, each page still to read gets only its `TRIES`, as
+/// every page did before. The sign-ins keep their own `TRIES`.
 struct Patience {
     pause: Duration,
     longest: Duration,

@@ -265,7 +265,8 @@ are spent, the pause stopping at 4.8 s: the switch is up then, and its
 bursts of hang-ups outlast five tries but end within the minute. Every
 page read in a round, after a sign-in too, shares the 45 s, so hang-ups
 lengthen a round by at most 45 s and a last ask of up to 5 s however many
-pages it reads, and a page late in the round still gets its five tries.
+pages it reads; past that, each page still to read gets only its five
+tries, as every page did before.
 System Info is read first, and the read stops there when it holds no
 status, since a signed-out switch may hang up on the other pages rather
 than serve its sign-in form. It signs in only then, once
