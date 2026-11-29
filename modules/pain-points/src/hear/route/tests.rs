@@ -400,6 +400,26 @@ fn the_keeper_still_hears_of_what_went_to_the_fallback_though_named_apart() {
     assert!(!routes.keeps_apart("GHI789"), "a cell not named apart");
 }
 
+/// Only a cell the routes can keep apart holds back a pain no listing
+/// names: one naming only the fallback keeps nothing apart, so holds back
+/// nothing (#6842's round, F114).
+#[test]
+fn a_pain_unplaced_waits_only_while_some_cell_can_be_kept_apart() {
+    let unnamed = ("s-gone", false, 0);
+    let apart = |cells: &[&str]| Routes {
+        apart: cells.iter().map(|&c| c.to_owned()).collect(),
+        ..routes()
+    };
+    assert!(
+        unplaced(unnamed, 60_000, &BTreeMap::new(), &apart(&["abc123"])),
+        "a pain no listing names didn't wait while a cell was kept apart"
+    );
+    assert!(
+        !unplaced(unnamed, 60_000, &BTreeMap::new(), &apart(&["orch01"])),
+        "a pain waited though the only cell named apart was the fallback"
+    );
+}
+
 /// Nor is the ledgers' keeper kept apart where it isn't the fallback, as
 /// each late pain goes to it for the misses ledger (#6842's round, F170).
 #[test]

@@ -341,7 +341,7 @@ pub fn unplaced(
 ) -> bool {
     !void
         && (cells.is_empty() || now - at < CELLLESS_AT_MOST_MS)
-        && !routes.apart.is_empty()
+        && routes.apart.iter().any(|cell| routes.keeps_apart(cell))
         && !cells.contains_key(session)
 }
 
