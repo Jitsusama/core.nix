@@ -83,13 +83,7 @@ pub fn track(out: &mut BTreeMap<String, Out>, measures: &[Measure], now: i64) {
 /// any stayed out unseen, so it keeps them anew from `now`, and the week
 /// is unjudged until a week of them is kept again (#7498's round, F2).
 pub fn daily(card: &mut String, kept: &mut Kept, measures: &[Measure], now: i64, tz: &TimeZone) {
-    let unseen = kept
-        .out
-        .values()
-        .map(|run| run.seen)
-        .max()
-        .is_some_and(|seen| seen <= now - DAY);
-    if unseen {
+    if unseen(kept, now) {
         kept.out.clear();
         kept.out_from = None;
     }
@@ -115,7 +109,11 @@ pub fn daily(card: &mut String, kept: &mut Kept, measures: &[Measure], now: i64,
 pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Measure {
     let due = now - A_WEEK + SLACK;
     let mut out: BTreeMap<&str, String> = BTreeMap::new();
-    for m in measures.iter().filter(|m| m.key != A_WEEK_KEY) {
+    // Runs from before a day with no hour are let go here too, since the
+    // week is judged on last hour's before `daily` carries them on
+    // (#7498's second round, F26).
+    let gone = unseen(kept, now);
+    for m in measures.iter().filter(|m| m.key != A_WEEK_KEY && !gone) {
         let (Some(target), Some(_)) = (m.target, m.past()) else {
             continue;
         };
@@ -133,7 +131,7 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
             )
         });
     }
-    let from = kept_from(kept);
+    let from = kept_from(kept).filter(|_| !gone);
     let judged = from.is_some_and(|from| from <= due);
     #[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
     let count = out.len() as f64;
@@ -158,6 +156,17 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
         owner: crate::KEEPER.to_owned(),
         behind,
     }
+}
+
+/// Whether every run `kept` holds was last seen a day or more before
+/// `now`: no hour ran between, so none is carried across (#7498's round,
+/// F2).
+fn unseen(kept: &Kept, now: i64) -> bool {
+    kept.out
+        .values()
+        .map(|run| run.seen)
+        .max()
+        .is_some_and(|seen| seen <= now - DAY)
 }
 
 /// Since when `kept` has kept the runs out, as far as it shows: when it

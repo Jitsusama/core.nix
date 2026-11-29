@@ -261,6 +261,15 @@ fn after_a_day_with_no_hour_the_runs_are_kept_anew() {
         out_from: Some(NOW - 9 * DAY),
         ..Kept::default()
     };
+    // The hour judges the week on the runs last hour kept before it
+    // carries them on, so the first hour back lets them go too (#7498's
+    // second round, F26).
+    let first = a_week(&next, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        (first.now, first.target),
+        (0.0, None),
+        "the first hour back judged a week on runs from before the gap: {first:?}"
+    );
     daily(&mut card, &mut next, &measures, NOW, &TimeZone::UTC);
     let week = a_week(&next, &measures, NOW, &TimeZone::UTC);
     assert_eq!(
