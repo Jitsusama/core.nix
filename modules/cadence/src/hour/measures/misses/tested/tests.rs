@@ -195,3 +195,37 @@ fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
     }
     std::fs::remove_dir_all(&repo).ok();
 }
+
+#[test]
+fn a_checkouts_main_is_its_prefetched_main_then_its_origins_then_its_own() {
+    let repo = std::env::temp_dir().join(format!("cadence-main-of-{}", std::process::id()));
+    std::fs::remove_dir_all(&repo).ok();
+    std::fs::create_dir_all(&repo).expect("a scratch history");
+    git(&repo, &["init", "-q", "-b", "main"]);
+    git(&repo, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let path = repo.to_string_lossy().into_owned();
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        super::super::main_of(&path),
+        "main",
+        "a checkout with no origin wasn't read at its own main"
+    );
+    git(&repo, &["update-ref", "refs/remotes/origin/main", &head]);
+    assert_eq!(
+        super::super::main_of(&path),
+        "origin/main",
+        "a checkout with an origin wasn't read at its origin's main"
+    );
+    // A prefetch keeps the newest main where a fetch that fails leaves
+    // origin's behind, so a checkout that holds one is read there.
+    git(
+        &repo,
+        &["update-ref", "refs/prefetch/remotes/origin/main", &head],
+    );
+    assert_eq!(
+        super::super::main_of(&path),
+        "refs/prefetch/remotes/origin/main",
+        "a checkout's prefetched main wasn't the main it was read at"
+    );
+    std::fs::remove_dir_all(&repo).ok();
+}

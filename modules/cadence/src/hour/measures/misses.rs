@@ -133,8 +133,8 @@ fn walks(wanted: &[(Named, i64)], known: &BTreeSet<Named>) -> BTreeMap<String, i
 
 /// The changes of `wanted` merged, `known` among them, and the repositories
 /// whose main couldn't be read: each repository still wanting one has its
-/// main's first-parent subjects read once, from its `origin/main` where it
-/// has one, else its `main`.
+/// main's first-parent subjects read once, from its main as `main_of` finds
+/// it.
 fn merged(
     wanted: &[(Named, i64)],
     repos: &Checkouts,
@@ -179,19 +179,18 @@ fn merged(
     (found, unread)
 }
 
-/// A checkout's main: its `origin/main` where it has one, else its `main`.
+/// A checkout's main: its prefetched `origin/main` where it has one, which
+/// a background prefetch keeps newest even while plain fetches fail, else
+/// its `origin/main`, else its own `main`.
 fn main_of(path: &str) -> &'static str {
-    if command(
-        "git",
-        &["-C", path, "rev-parse", "-q", "--verify", "origin/main"],
-    )
-    .is_ok()
-    {
-        "origin/main"
-    } else {
-        "main"
-    }
+    [PREFETCHED_MAIN, "origin/main"]
+        .into_iter()
+        .find(|main| command("git", &["-C", path, "rev-parse", "-q", "--verify", main]).is_ok())
+        .unwrap_or("main")
 }
+
+/// Where git's background prefetch (`git maintenance`) keeps origin's main.
+const PREFETCHED_MAIN: &str = "refs/prefetch/remotes/origin/main";
 
 /// The misses in `text`, each closed once its check merged on a main
 /// cadence reads, core's and the harness's, as `folder` and pi-packages
