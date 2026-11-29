@@ -176,8 +176,6 @@
   "modules/update-to-main/src/session.rs" = 1;
   "modules/update-to-main/src/system.rs" = 11;
   "modules/update-to-main/tests/update/main.rs" = 11;
-  "modules/wifid/daemon/src/detail.rs" = 2;
-  "modules/wifid/daemon/src/service.rs" = 5;
   "modules/wifid/daemon/src/state.rs" = 18;
   "modules/wifid/daemon/src/supplicant.rs" = 7;
   "tests/desktop/launcher/desktop-launcher-finds-by-name-vm-test.py" = 1;
