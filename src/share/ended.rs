@@ -370,6 +370,57 @@ mod tests {
         );
     }
 
+    /// Works in no folder, but swaps `folder` for a link to `to` as it is
+    /// asked, as another process might between the sweep's look and its
+    /// removals.
+    #[cfg(unix)]
+    struct Swapping {
+        folder: PathBuf,
+        to: PathBuf,
+    }
+
+    #[cfg(unix)]
+    impl Users for Swapping {
+        fn inside(&self, _: &Path) -> bool {
+            fs::rename(&self.folder, self.folder.with_extension("moved")).expect("moved");
+            std::os::unix::fs::symlink(&self.to, &self.folder).expect("linked");
+            false
+        }
+    }
+
+    // Shows a gap left open: the sweep checks the scratch is no link once,
+    // then removes its entries by path, so a scratch swapped for a link
+    // between the two has what the link leads to emptied. Held to the
+    // folder it checked, the sweep would leave `elsewhere` whole, and this
+    // test's last assertion would turn.
+    #[cfg(unix)]
+    #[test]
+    fn a_scratch_swapped_for_a_link_mid_sweep_is_removed_through_the_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        fs::create_dir_all(scratch.join(beside("notes", "20261127T000000Z"))).expect("made");
+        fs::write(scratch.join("plan.md"), "shared\n").expect("written");
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("made");
+        fs::write(elsewhere.join("plan.md"), "not the scratch's\n").expect("written");
+        let swapping = Swapping {
+            folder: scratch.clone(),
+            to: elsewhere.clone(),
+        };
+
+        let taken = take_away_keeping_aside(&scratch, &swapping);
+
+        assert!(matches!(taken, Removal::Kept(_)), "swept: {taken:?}");
+        assert!(
+            scratch.with_extension("moved").join("plan.md").exists(),
+            "the folder it checked keeps its entry"
+        );
+        assert!(
+            !elsewhere.join("plan.md").exists(),
+            "while what the link leads to lost its own"
+        );
+    }
+
     #[test]
     fn only_a_dotted_name_holding_the_mark_is_a_copy_aside() {
         assert!(is_beside(&beside("notes", "20261127T000000Z")));
