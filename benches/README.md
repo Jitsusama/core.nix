@@ -21,6 +21,15 @@ nix develop -c cargo bench --bench heard -- --watches 100 --rate 200 --seconds 1
 nix develop -c cargo bench --bench many -- --cells 1000,3000,10000
 ```
 
+- `presences.rs`: what one session's presence rewritten costs the node,
+  as every link watching the store is told of it and reads presence
+  again: the reads of one round between them, median and slowest, over
+  a store of many sessions and a node of many links.
+
+```sh
+nix develop -c cargo bench --bench presences -- --presences 200 --links 22
+```
+
 - `unanswered.rs`: how the node's view of what waits on the mesh holds
   up at thousands of cells: how long each of two hours' messages takes
   to judge as it comes, the slowest one, and how long the `unanswered`
