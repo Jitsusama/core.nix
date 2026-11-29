@@ -147,3 +147,55 @@ fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_before_its_cell_was_
          couldn't be read: {heard:?}"
     );
 }
+
+/// The harm a kept mark guards against: a pain marked apart, carried on
+/// into a cell not kept apart while the routes can't be read, never
+/// reaches the keeper or the misses ledger once they can again
+/// (#6842's round, F151).
+#[test]
+fn a_pain_marked_apart_carried_on_while_routes_cant_be_read_stays_from_the_keeper() {
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "no, that's broken again",
+    )];
+    let place = apart_place("carried-on-unread", &said);
+    run(&place, CELLS, false);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && heard[0].apart_at.is_some() && heard[0].routed_at.is_none(),
+        "the pain wasn't left unsent and marked kept apart, so this case proves nothing: \
+         {heard:?}"
+    );
+    fs::write(place.root.join("state/routes.json"), "{\"apart\":[").expect("routes broken");
+    place.log_from("11", "src", "s-next", Path::new("/home/j/src"), &said);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"ended"},
+        {"id":"s-next","address":"DEF456","state":"busy"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    let (_, mut sent) = run_at(&place, cells, false, AT + 600_000);
+    assert!(
+        place.heard().iter().all(|h| h.session == "s-next"),
+        "the pain wasn't carried on while the routes couldn't be read, so this case proves \
+         nothing: {:?}",
+        place.heard()
+    );
+    routed(&place, r#""apart":["abc123"]"#);
+    for later in [AT + 1_200_000, AT + 3 * HOUR_MS] {
+        sent.extend(run_at(&place, cells, false, later).1);
+    }
+    assert!(
+        !sent
+            .iter()
+            .any(|(to, text)| to == "ORCH01" && text.contains("broken again")),
+        "the keeper heard of a pain marked apart, carried on while the routes couldn't be \
+         read: {sent:?}"
+    );
+    assert!(
+        !fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains("s-live/e1"),
+        "the misses ledger gained a pain marked apart, carried on while the routes couldn't \
+         be read"
+    );
+}
