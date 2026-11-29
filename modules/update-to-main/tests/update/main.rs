@@ -5336,6 +5336,71 @@ fn an_input_s_copy_behind_its_pin_is_fetched_before_a_hold_is_judged() {
     );
 }
 
+/// A copy behind its pin whose repository is out of reach is tried once an
+/// update, with its tries again, not once for each judgement of the holds:
+/// the build waiting for a grant and main's head often read the same pin,
+/// and each judgement would otherwise wait out the fetch's tries again.
+#[test]
+fn a_copy_behind_its_pin_out_of_reach_is_tried_once_an_update() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let later = world.commit_in("mycelium", "later", true);
+    let two = main_pinning_mycelium(&world, &later);
+    // Main's copy is brought to two as the update's own fetch brings it.
+    let main = update_to_main::git::Repo::main(&world.config);
+    assert_eq!(
+        update_to_main::git::fetch(&main).unwrap(),
+        two,
+        "main's copy wasn't brought to two"
+    );
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    fs::rename(
+        world.root.join("mycelium"),
+        world.root.join("mycelium-gone"),
+    )
+    .unwrap();
+    let mut copies = held::Copies::default();
+    let mut judged = || {
+        let stopped = held::stops(&world.config, &two, &BTreeMap::new(), &mut copies);
+        assert!(
+            stopped
+                .as_deref()
+                .is_some_and(|why| why.contains("couldn't be told")),
+            "a hold judged in a copy behind its pin out of reach wasn't untold: {stopped:?}"
+        );
+        world.read("fetches")
+    };
+    let first = judged();
+    assert!(
+        first.contains("mycelium"),
+        "a copy behind its pin wasn't fetched: {first}"
+    );
+    assert_eq!(
+        judged(),
+        first,
+        "a copy behind its pin out of reach was tried again in the same update"
+    );
+}
+
 #[test]
 fn an_input_asked_for_is_held_to_the_lock_of_the_core_built_with_it() {
     let world = asking_nested(following());
