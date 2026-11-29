@@ -707,7 +707,8 @@ fn rest<F: FnMut(&Value)>(
 /// hold its start made has run there too, though another machine's link
 /// lists it as ended, since only a pi that took the session up parks it,
 /// and that hold keeps it to wake; a park under any other hold, or none,
-/// is left from before and says nothing of this start. A look that
+/// is left from before and says nothing of this start, so it is said as
+/// one with no record there, maybe still arriving. A look that
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
 /// failed. A wait cut short as this machine's node stops says only that,
@@ -768,7 +769,12 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                         .iter()
                         .map(|word| crate::declared::controls_escaped(&quoted(word)))
                         .collect();
-                    match record(one).map(|there| there.state) {
+                    // A park here is under another hold than this start's,
+                    // or it would have run, so it says nothing of this start.
+                    match record(one)
+                        .filter(|there| !parked(there, None))
+                        .map(|there| there.state)
+                    {
                         Some(State::Ended) => format!(
                             "{} started on {to} but its pi there has ended, its start with \
                              it, so {to}'s node log says why",
@@ -3352,6 +3358,26 @@ mod tests {
         assert!(
             done.is_err() && said.contains("NAPS02") && !said.contains("BUSY01"),
             "a park under an earlier hold is no pi this start took up: {lines:?}"
+        );
+    }
+
+    // Our Mac round on #600 (F24, F29, F39): a park left from before reads
+    // as ended through another machine's link, so it was said as a pi of
+    // this start that had ended, with no way to join the start.
+    #[test]
+    fn a_park_left_from_before_the_start_is_said_as_still_arriving() {
+        let mut realm = Realm {
+            parked_before: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (_, lines) = carried(&mut realm, "tern");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("isn't running there yet")
+                && !said.contains("has ended")
+                && said.contains("`mycelium attach h1`"),
+            "a park under an earlier hold says nothing of this start, so it may still be \
+             arriving, and its start can be joined: {said}"
         );
     }
 
