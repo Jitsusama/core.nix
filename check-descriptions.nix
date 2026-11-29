@@ -2807,7 +2807,8 @@
   mycelium-declares-what-a-machine-says = ''
     a machine declaring what mycelium's node can't measure (its reach, a probe saying whether a
     call is on there through a-call-is-on alone, named by the root-written profile's link, which
-    holds it, rather than a store path so a new build of it restarts no node, what a held session outlives, whether work
+    holds it, rather than a store path so a new build of it restarts no node, what a held
+    session outlives, whether work
     costs money, its taints, its agents by realm, the fences its agent sessions run in, whether
     pi fences each command itself) has it written where mycelium reads it, in mycelium's words;
     a fence it doesn't say is left out, pi_fences_itself is written only when a Mac says so,

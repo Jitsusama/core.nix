@@ -9,6 +9,7 @@
   config,
   lib,
   pkgs,
+  osConfig ? { },
   ...
 }:
 let
@@ -24,4 +25,13 @@ in
 
   # Where the hosts' restart finds it, whatever else the machine imports.
   home.packages = [ callIsOn ];
+
+  # The link exists only where the system links the account's packages;
+  # without it a restart would ask a missing file.
+  assertions = [
+    {
+      assertion = osConfig.home-manager.useUserPackages or true;
+      message = "The pi hosts name a-call-is-on under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
+    }
+  ];
 }

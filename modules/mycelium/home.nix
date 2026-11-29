@@ -73,6 +73,7 @@
   config,
   lib,
   pkgs,
+  osConfig ? { },
   ...
 }:
 let
@@ -583,6 +584,12 @@ in
     })
     {
       assertions = [
+        {
+          # The call probe's link exists only where the system links the
+          # account's packages; without it the node would ask a missing file.
+          assertion = osConfig.home-manager.useUserPackages or true;
+          message = "jitsusama.mycelium names a-call-is-on under /etc/profiles/per-user, which only home-manager.useUserPackages writes.";
+        }
         {
           assertion = linking -> cfg.realm != null;
           message = "jitsusama.mycelium.links, vias and providers need jitsusama.mycelium.realm, the realm they link in.";

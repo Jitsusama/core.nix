@@ -467,6 +467,9 @@ let
   };
 in
 {
+  # The call a restart waits out first, so a host is never run without it.
+  imports = [ ./host-calls.nix ];
+
   options.jitsusama.pi.hosts = lib.mkOption {
     type = lib.types.attrsOf (
       lib.types.submodule {

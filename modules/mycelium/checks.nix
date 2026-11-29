@@ -317,10 +317,10 @@ let
   callByLink =
     bare:
     let
-      inherit ((bare { declares = declaring; }).home) packages;
+      inherit ((bare { declares = declaring; }).home) packages username;
       isProbe = p: (p.meta.mainProgram or null) == "a-call-is-on";
     in
-    lib.hasPrefix "/etc/profiles/per-user/" (lib.head (declared bare).probes.call.run)
+    lib.head (declared bare).probes.call.run == "/etc/profiles/per-user/${username}/bin/a-call-is-on"
     && lib.any isProbe packages;
   # A machine within another, and the host it runs in, each naming the other.
   declaredAs =
