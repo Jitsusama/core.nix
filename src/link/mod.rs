@@ -110,6 +110,14 @@ use tally::Counted;
 /// so a link never hands back a message the other end has already let go.
 const REACH: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 
+/// How long, by when it was sent, a message held back from the other end
+/// stays held and kept for the next link: an hour. A worker's link holds
+/// back nearly every message, about 25,000 a day on a busy machine, so a
+/// week of them made a record of megabytes rewritten at every message,
+/// and every first presence there judged them all again from disk. A
+/// peer that comes there within the hour still gets its messages.
+const HELD_FOR: Duration = Duration::from_secs(60 * 60);
+
 /// How often this end says again that the sessions it carried here still
 /// stand, so a copy nothing keeps saying so can be judged gone, and says
 /// again what its machine is, whose room changes by the minute.
@@ -386,10 +394,10 @@ pub async fn run(
     know_how_it_runs(starting.as_ref(), &other.machine);
     let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
     let reach = reach_start(&store, &other.machine);
-    // What the last link held back is judged again, however long ago it
-    // was sent, within the week.
+    // What the last link held back is judged again, however long ago the
+    // last link was, within the hour of its sending.
     let held_back = store
-        .held_back(&other.machine, now() - millis(REACH))
+        .held_back(&other.machine, now() - millis(HELD_FOR))
         .into_iter()
         .collect();
     // As it stood before admission, which marks a machine never linked
@@ -459,6 +467,7 @@ pub async fn run(
         has: HashSet::new(),
         held_back,
         released: HashSet::new(),
+        held_changed: false,
         routes: HashMap::new(),
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
@@ -528,6 +537,7 @@ pub async fn run(
         )),
     };
     end.keep_tally(&writing.tally);
+    end.keep_held_back();
     end.leave(result)
 }
 
@@ -1355,6 +1365,9 @@ struct End<S> {
     /// far end holds them, since one sent as this link drops may never
     /// have reached it ([`Self::keep_held_back`]).
     released: HashSet<String>,
+    /// Whether what is held back moved since its record was last kept,
+    /// which is kept each minute and as the link ends, not at each hold.
+    held_changed: bool,
     /// What each session the other end sent says messages reach it by,
     /// as it last said, so the messages held back are judged again only
     /// when that moves.
@@ -2878,6 +2891,7 @@ impl<S: Store> End<S> {
         // missed is offered first, or it would never cross.
         self.catch_up(writing).await?;
         self.keep_carried()?;
+        self.keep_held_back();
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
         self.ask_starters(&self.living());
@@ -3092,9 +3106,7 @@ impl<S: Store> End<S> {
             self.has.insert(id.clone());
             send(writing, &Frame::Message { id, body }).await?;
         }
-        if moved {
-            self.keep_held_back();
-        }
+        self.held_changed |= moved;
         Ok(())
     }
 
@@ -3352,24 +3364,35 @@ impl<S: Store> End<S> {
     }
 
     /// Keeps the messages held back from the other end for the next link
-    /// to it, within the week, so one whose peer comes there later is still
+    /// to it, within the hour, so one whose peer comes there later is still
     /// judged again once a link stands, while the mark stays the last word
     /// heard. Those let go on this link are kept with them, since the far
     /// end may not hold what was sent as the link dropped; the next link
-    /// takes each off once its Have says the far end holds it.
-    fn keep_held_back(&self) {
+    /// takes each off once its Have says the far end holds it. Those sent
+    /// more than [`HELD_FOR`] ago are let go here first, and the record is
+    /// written only when what is held moved, each minute and as the link
+    /// ends, so a node killed outright loses at most a minute's holds.
+    fn keep_held_back(&mut self) {
+        let since = now() - millis(HELD_FOR);
+        self.held_back
+            .retain(|id| store::folders::sent_since(id, since));
+        self.released
+            .retain(|id| store::folders::sent_since(id, since));
+        if !self.held_changed {
+            return;
+        }
         let ids: BTreeSet<String> = self
             .held_back
             .iter()
             .chain(&self.released)
             .cloned()
             .collect();
-        let since = now() - millis(REACH);
-        if let Err(error) = self.store.keep_held_back(&self.other, &ids, since) {
-            eprintln!(
+        match self.store.keep_held_back(&self.other, &ids, since) {
+            Ok(()) => self.held_changed = false,
+            Err(error) => eprintln!(
                 "couldn't keep what was held back from {}: {error}",
                 self.other
-            );
+            ),
         }
     }
 }
@@ -4942,7 +4965,7 @@ mod tests {
         // machine, doesn't pull the link's mark back to when it was sent,
         // so the link never reads as down since then.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
-        let held = recent(3_600_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
@@ -4957,7 +4980,37 @@ mod tests {
         let mark = skiff.linked_until("kestrel").expect("the link is marked");
         assert!(
             mark > now() - 600_000,
-            "the mark stays at the last word heard, not an hour back: {mark}"
+            "the mark stays at the last word heard, not half an hour back: {mark}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_message_held_back_past_the_hour_is_kept_no_more() {
+        // Proves a message held back that was sent over an hour ago is let
+        // go as the link keeps what it holds, so a worker's link, which
+        // holds back nearly every message, keeps an hour's, not a week's,
+        // while one held within the hour stays kept for the next link.
+        let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
+        let old = recent(2 * 3_600_000, "16V6F4", 0);
+        said(&skiff, &old, "@20KSI7");
+        let held = recent(1_800_000, "16V6F4", 1);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &marker, "@CIJMZQ");
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        assert!(
+            !heard
+                .iter()
+                .any(|frame| message_of(frame, &old) || message_of(frame, &held)),
+            "both are held back: {heard:?}"
+        );
+        let kept = skiff.held_back("kestrel", 0);
+        assert!(
+            kept.contains(&held) && !kept.contains(&old),
+            "only the one within the hour is kept: {kept:?}"
         );
     }
 
@@ -4968,9 +5021,9 @@ mod tests {
         // peer's first presence comes, and resends nothing else the far
         // end's Have leaves out from before the last word heard.
         let (skiff, skiff_end, far_writing, mut lines) = skiff_knowing_osprey().await;
-        let held = recent(3_600_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
-        let usable = recent(3_600_000, "16V6F4", 1);
+        let usable = recent(1_800_000, "16V6F4", 1);
         said(&skiff, &usable, "@CIJMZQ");
         heard_until(&mut lines, |frame| message_of(frame, &usable)).await;
         drop((far_writing, lines));
@@ -5011,9 +5064,9 @@ mod tests {
         // Proves a message held back, then let go as its peer's presence
         // comes, is still judged again by the next link, though sent long
         // before the last word heard, since the link that sent it dropped
-        // and the far end's Have doesn't list it, even once a later hold on
-        // that link writes the record again; and that a Have listing it
-        // takes it off what is kept.
+        // and the far end's Have doesn't list it, even beside a later hold
+        // the record keeps; and that a Have listing it takes it off what
+        // is kept.
         let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
         skiff
             .put_presence(
@@ -5029,7 +5082,7 @@ mod tests {
             held: None,
             started_by: None,
         };
-        let held = recent(3_600_000, "16V6F4", 0);
+        let held = recent(1_800_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
@@ -5041,12 +5094,13 @@ mod tests {
         let rewritten = recent(0, "16V6F4", 3);
         said(&skiff, &rewritten, "@CIJMZQ");
         heard_until(&mut lines, |frame| message_of(frame, &rewritten)).await;
-        assert!(
-            skiff.held_back("kestrel", 0).contains(&for_tern),
-            "the later hold wrote the record again"
-        );
         drop((far_writing, lines));
         let _ = skiff_end.await;
+        let kept = skiff.held_back("kestrel", 0);
+        assert!(
+            kept.contains(&for_tern) && kept.contains(&held),
+            "the link's end keeps the later hold and the one let go: {kept:?}"
+        );
 
         let linked = |have: Vec<String>, last: Option<Frame>| {
             let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
@@ -5072,10 +5126,12 @@ mod tests {
             "what the far end never said it holds stays kept"
         );
 
-        let (_held_now, _far_writing, mut lines) = linked(vec![held.clone()], None).await;
+        let (held_now, far_writing, mut lines) = linked(vec![held.clone()], None).await;
         let after = recent(0, "16V6F4", 4);
         said(&skiff, &after, "@CIJMZQ");
         let heard = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+        drop((far_writing, lines));
+        let _ = held_now.await;
         assert!(
             !heard.iter().any(|frame| message_of(frame, &held)),
             "a message the far end holds isn't sent again: {heard:?}"

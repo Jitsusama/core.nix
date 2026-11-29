@@ -254,11 +254,13 @@ same code, each line a JSON value:
    its `addresses` or `groups`; one goes at once when a message from
    there answers it. A Have gets every message within reach it didn't
    list that the other end can use, judged the same way. What is held
-   back is kept for the next link to that machine, within the week,
-   and judged again there however long ago it was sent, while the mark
-   stays at the last word heard. One let go stays kept until a later
-   link's Have lists it, since a link dropping as it was sent may not
-   have delivered it. An older end sent every message.
+   back is kept for the next link to that machine, written each minute
+   and as the link ends, and judged again there while the mark stays
+   at the last word heard. One sent over an hour ago is held and kept
+   no more, since a worker's link holds back nearly every message. One
+   let go stays kept until a later link's Have lists it, since a link
+   dropping as it was sent may not have delivered it. An older end
+   sent every message.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
