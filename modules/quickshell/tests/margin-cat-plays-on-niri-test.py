@@ -701,12 +701,13 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     """The keys gone to the column beside it end a visit; moved past its window, it rides.
 
     niri says a focus and a move of the focused column as two words, the focus first. The keys
-    gone to another column end the visit in the turn the shell hears them go
-    (MarginCatScreen.qml's follow, through visitEnds), so a move heard after finds no visit to
-    cut, and the cat rides that window as niri slides it aside (carried). The two words come
-    over two of the daemon's connections, so a loaded shell may take the move first, and then
-    cuts a visit the keys are still on as it heard them, which its report says (cutVisit's
-    keysOn); only a cut after the keys' going fails, and the run says which way it went.
+    gone to another column end the visit in the turn the shell hears them go, before a move
+    heard in that turn is taken (MarginCatScreen.qml's follow, through visitEnds), so the move
+    finds no visit to cut, and the cat rides that window as niri slides it aside (carried), or
+    its walk home from the visit is caught and walks on to its seat where niri moved it. The
+    two words come over two of the daemon's connections, so a loaded shell may take the move
+    first, while the keys are still on that window as it heard them, which walks the visit on
+    to the moved seat and cuts nothing; only a cut after the keys' going fails.
 
     niri says that slide as the column's move (modules/niri/tiled-positions.patch's
     ColumnMove), which move-column-left gives the column it swaps past. Qt's engine holds
@@ -762,11 +763,14 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     cut = carried.get("cutVisit")
     # Cut by the move after the shell heard the keys go, the visit would have outlasted their
     # going, which ends it.
-    assert cut is None or cut["at"] < sent - CLOCKED or cut["keysOn"], (
+    assert cut is None or cut["at"] < sent - CLOCKED, (
         f"the column's move cut a visit the keys going before it should have ended: {carried}"
     )
     rested = first_off_its_seat(shell, first, seat, since, resting=True)
-    took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
+    if walked_home(shell, first, since):
+        took_the_way = walked_or_dated(rested, sent, COLUMN)
+    else:
+        took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
     rest = rested["x"]
     there = seat["x"] + move
     assert abs(rest - there) <= 1, (
@@ -775,9 +779,33 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     )
     # A loaded builder may hear of every move late, which passes, so the run says which way it
     # took, where the summary of a passing run shows it.
-    moved_first = cut is not None and cut["at"] >= sent - CLOCKED
-    heard = "the move first, cutting the visit" if moved_first else "the keys' going first"
-    warnings.warn(f"the column moved past {took_the_way}, heard {heard}", stacklevel=1)
+    warnings.warn(f"the column moved past {took_the_way}", stacklevel=1)
+
+
+def walked_home(shell: Shell, window: Json, since: int) -> bool:
+    """Say whether the cat walked on `window` since the mark other than in the puppy's visit.
+
+    The visit ended mid-hop, the cat walks back to its seat (MarginCatScreen.qml's visitEnds),
+    and a column's move catching that walk walks it on to the seat where niri moved it
+    (Carried.caught), which no ride or seat at once says.
+    """
+    found, _ = reports(shell, since)
+    return any(
+        walking(at) and at.get("window") == window["id"] and at["walk"].get("play") != "puppy"
+        for at in found
+    )
+
+
+def walked_or_dated(rested: Json, sent: float, motion: tuple[str, str, str]) -> str:
+    """Fail unless the cat, walked to its seat, dates `motion` from after `sent` at rest."""
+    began, _, called = motion
+    dated = rested[began]
+    assert dated is not None, f"the cat walked to its seat, dating no {called} at rest: {rested}"
+    assert dated >= sent - CLOCKED, (
+        f"the cat walked to its seat, the last of {called} it heard of begun at {dated}, before it"
+        f" was set off at {sent:.0f}"
+    )
+    return f"walked to its seat as the visit ended, {called} catching its walk"
 
 
 def first_off_its_seat(

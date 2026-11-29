@@ -457,16 +457,19 @@ PanelWindow {
             // play plays on, as before: a key ends one (stroll), but for
             // a puppy's visit, which ends where niri carries its window
             // away (takeMoved), or as the keys leave that window.
-            takeMoved(saw, true);
-            const restarts = going !== null || !resting.running || wanted !== waitingOn;
             // The keys gone from the window it visits over end the visit
-            // now, in the turn that heard them go, not as the scene moves
-            // on a turn or two later (endStroll, then sits' beat): a
-            // loaded shell can take a move of that window in one of those
-            // turns, and the move then cut a visit the keys had already
-            // ended (margin-cat-plays-on-niri-test.py's column moved past).
+            // now, in the turn that heard them go, before any move of
+            // that window heard in the same turn is taken, not as the
+            // scene moves on a turn or two later (endStroll, then sits'
+            // beat): one word of niri's can carry both the focus and the
+            // move, and a move taken first cut a visit the keys had
+            // already ended (margin-cat-plays-on-niri-test.py's column
+            // moved past). The visit over, the move catches its walk home
+            // or carries it, as it would any walk or seat.
             if (going?.kind === "puppy" && wanted !== sat)
                 visitEnds();
+            takeMoved(saw, true);
+            const restarts = going !== null || !resting.running || wanted !== waitingOn;
             if (restarts) {
                 // Its wander forgotten a moment later, outside this
                 // change of `there`, which forgetting it changes again.
@@ -493,11 +496,10 @@ PanelWindow {
         const moved = Carried.moveTaken(saw, tiles, movingAs(seated));
         if (moved?.how === "cuts") {
             // Whether the keys were still on the window it visited over,
-            // as the shell had heard them: niri's word of the keys and of
-            // its windows' tiles come over two of the daemon's connections
-            // (Niri.qml's placesHeard and tilesHeard), so a loaded shell
-            // may take a move before the focus niri said first, and a
-            // visit the keys had left can be cut only that way round.
+            // as the shell had heard them: only a window scrolled wholly
+            // off under them cuts a visit so (follow, with no seat), since
+            // the keys leaving end it before a move heard with them is
+            // taken (follow's last branch).
             cutVisit = { window: moved.on, at: Date.now(), keysOn: wanted === moved.on };
             tell("puppy");
             halt();
