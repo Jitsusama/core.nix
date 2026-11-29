@@ -530,8 +530,9 @@ Three seams shape a link:
   starting again; a line taken out stays linked until it does, blank
   lines and lines starting `#` are passed over, a last line with no
   newline is dialled once two reads find it the same, and a file
-  another user owns, or its group or anyone may write, is refused,
-  since each line names a program the node runs), for a machine
+  owned by a user other than the node's or root, or that its group
+  or anyone may write, is refused, since each line names a program
+  the node runs; root may own it, as Nix's store does), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
   input and output to `mycelium link` on that machine, and run as

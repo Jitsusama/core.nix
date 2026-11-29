@@ -50,9 +50,11 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// with `#` are passed over, a last line with no newline is taken only
 /// once a second read finds it unchanged, since it may be a write still
 /// under way, and a line that isn't `PROGRAM:PLACE` is said on the log
-/// once. Since each line names a program the node runs, a file another
-/// user owns, or that its group or anyone may write, is refused, saying
-/// so on the log, as SSH refuses a key file others may write.
+/// once. Since each line names a program the node runs, a file owned by
+/// any user but the node's own or root, or that its group or anyone may
+/// write, is refused, saying so on the log, as SSH refuses a key file
+/// others may write. Root may own it, as a file a Nix build put in the
+/// store, linked from where the node reads it, is owned.
 #[derive(Debug, Clone)]
 pub struct Filed {
     /// The machines named up front.
@@ -133,11 +135,11 @@ impl Discovery for Filed {
     }
 }
 
-/// What the links file at `file` says, refused where another user owns
-/// it or its group or anyone may write it.
+/// What the links file at `file` says, refused where a user other than
+/// this one or root owns it, or its group or anyone may write it.
 fn read(file: &Path) -> Result<String, String> {
     let about = std::fs::metadata(file).map_err(|error| error.to_string())?;
-    if about.uid() != rustix::process::getuid().as_raw() {
+    if ![0, rustix::process::getuid().as_raw()].contains(&about.uid()) {
         return Err("another user owns it".to_owned());
     }
     if about.mode() & 0o022 != 0 {
