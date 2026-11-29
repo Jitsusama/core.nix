@@ -163,13 +163,19 @@ pub mod asleep {
             .args([case, "--exact", "--test-threads=1"])
             .env(THERE, "1");
         // SAFETY: between the fork and the exec the hook calls only
-        // unshare, open, write and close, each safe after a fork in a
-        // process of many threads, on what was made before the fork.
+        // unshare, open, write, close, fork, waitpid and _exit, each safe
+        // after a fork in a process of many threads, on what was made
+        // before the fork.
         unsafe {
             command.pre_exec(move || {
                 // The user namespace gives the hold on time that the time
-                // namespace's offsets are set with, and the exec moves the
-                // child into the time namespace, offsets set.
+                // namespace's offsets are set with. Unsharing moves only
+                // the children made after it into the time namespace, not
+                // the caller, so the hook forks once more and the fork's
+                // child runs the case there. Left to the exec, some
+                // kernels keep the case outside, where it can make no
+                // thread: a lent builder refused the harness's with
+                // EINVAL (29 Nov).
                 if libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWTIME) != 0 {
                     return Err(io::Error::last_os_error());
                 }
@@ -182,6 +188,25 @@ pub mod asleep {
                 libc::close(fd);
                 if usize::try_from(wrote).ok() != Some(offsets.len()) {
                     return Err(error);
+                }
+                let case = libc::fork();
+                if case < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                if case > 0 {
+                    // The output pipes are the case's too, so this waits
+                    // and ends as it did, for `output` to read.
+                    let mut status = 0;
+                    while libc::waitpid(case, &mut status, 0) < 0 {
+                        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+                            libc::_exit(127);
+                        }
+                    }
+                    libc::_exit(if libc::WIFEXITED(status) {
+                        libc::WEXITSTATUS(status)
+                    } else {
+                        128_i32.saturating_add(libc::WTERMSIG(status))
+                    });
                 }
                 Ok(())
             });
