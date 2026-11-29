@@ -1270,6 +1270,7 @@ in
       machine =
         (bareNixos [
           self.nixosModules.workstation
+          self.nixosModules.slices
           { home-manager.users.someone.jitsusama.mycelium = both; }
         ]).config;
       agents = machine.systemd.user.slices.agents.sliceConfig;
