@@ -35,12 +35,21 @@ const hubs = new Map([
   ],
 ]);
 
-/** A map that drew each of `cells` in the hub of its key. */
-function drew(cells: Record<string, string>): Model {
+/**
+ * A map that drew each of `cells` in the hub of its key, each named by the
+ * rung `named` gives it, else by a title of its own.
+ */
+function drew(cells: Record<string, string>, named: Record<string, string> = {}): Model {
   const byAddress = new Map(
     Object.entries(cells).map(([address, key]) => {
       const hub = hubs.get(key) ?? null;
-      return [address, hub?.gathered ? { address, hub: null, loose: hub } : { address, hub }];
+      const from = named[address] ?? "title";
+      return [
+        address,
+        hub?.gathered
+          ? { address, hub: null, loose: hub, named: from }
+          : { address, hub, named: from },
+      ];
     }),
   );
   return { hubs, byAddress };
@@ -53,9 +62,12 @@ function reading(cells: Reading["cells"]): Reading {
 it("a map that draws every cell where it belongs misses nothing", () => {
   const now = reading([
     { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
-    { name: "TERN01", type: "session", networks: ["repo.skiff"] },
+    { name: "TERN01", type: "session", started_by: "KESTRL", networks: [] },
   ]);
-  const reach = reachOf(now, drew({ KESTRL: "orchestration.kestrl", TERN01: "#machine.skiff" }));
+  const reach = reachOf(
+    now,
+    drew({ KESTRL: "orchestration.kestrl", TERN01: "orchestration.kestrl" }),
+  );
   assert.deepEqual(reach, { at: AT, cells: 2, count: 0, failures: [] });
 });
 
@@ -76,6 +88,36 @@ it("a receptor drawn alone is named, since it sits at the realm's edge", () => {
   assert.deepEqual(reachOf(now, drew({ "mail@skiff": "#machine.skiff" })).failures, [
     { cell: "mail@skiff", orchestration: null, owner: "mail@skiff", why: "alone" },
   ]);
+});
+
+it("a session in no network is named, with its starter or else its machine to tell", () => {
+  const now = reading([
+    { name: "TERN07", machine: "skiff", type: "session", started_by: "KESTRL", networks: [] },
+    { name: "TERN08", machine: "skiff", type: "session", networks: [] },
+  ]);
+  const reach = reachOf(now, drew({ TERN07: "#machine.skiff", TERN08: "#machine.skiff" }));
+  assert.deepEqual(reach.failures, [
+    { cell: "TERN07", orchestration: null, owner: "KESTRL", why: "ungrouped" },
+    { cell: "TERN08", orchestration: null, owner: "skiff", why: "ungrouped" },
+  ]);
+});
+
+it("a session named by nothing but where it runs is named, with its machine to tell", () => {
+  const now = reading([{ name: "TERN09", machine: "skiff", type: "session", networks: [] }]);
+  const named = { TERN09: "place" };
+  assert.deepEqual(reachOf(now, drew({ TERN09: "#machine.skiff" }, named)).failures, [
+    { cell: "TERN09", orchestration: null, owner: "skiff", why: "unnamed" },
+  ]);
+});
+
+it("a session drawn in its starter's network, named by its plan, misses nothing", () => {
+  const now = reading([
+    { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
+    { name: "TERN10", machine: "skiff", type: "session", started_by: "KESTRL", networks: [] },
+  ]);
+  const named = { TERN10: "plan" };
+  const model = drew({ KESTRL: "orchestration.kestrl", TERN10: "orchestration.kestrl" }, named);
+  assert.deepEqual(reachOf(now, model).failures, []);
 });
 
 it("a cell in a network with nothing but its address to go by is named", () => {
@@ -144,9 +186,9 @@ it("a cell with no name, which the map can't draw, is unreachable and said as wo
     { name: "", machine: "kestrel", type: "session", networks: ["orchestration.kestrl"] },
     { type: "session", networks: ["repo.skiff"] },
     { name: 42, machine: "osprey", type: "receptor", networks: [] },
-    { name: "TERN06", type: "session", networks: ["repo.skiff"] },
+    { name: "TERN06", type: "session", networks: ["orchestration.kestrl"] },
   ]);
-  const reach = reachOf(now, drew({ TERN06: "#machine.skiff" }));
+  const reach = reachOf(now, drew({ TERN06: "orchestration.kestrl" }));
   assert.equal(reach.cells, 4);
   // As the page says it, so as the map's check and the hourly measure read
   // it: every cell named as words, and no owner where nobody can be told.
