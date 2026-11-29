@@ -18,10 +18,6 @@ use crate::write_whole;
 /// folder.
 const WALKED: &str = "walked-merges.json";
 
-/// How far before the last walk the next starts, as a merge reaches the
-/// main a checkout reads hours after it's dated, while its prefetch lags.
-const SLACK: i64 = DAY;
-
 /// How long before the window opens a kept walk may start before it's
 /// walked again whole, so merges the window has left aren't kept forever.
 const STALE: i64 = 7 * DAY;
@@ -33,18 +29,25 @@ struct Walked {
     from: i64,
     /// When it was last walked.
     at: i64,
+    /// The commit its main was at then, from which the next walk reads;
+    /// none in a walk kept before it was, so that one is walked whole.
+    #[serde(default)]
+    tip: Option<String>,
     /// Each change merged there, by its number, at its newest merge.
     merges: BTreeMap<u64, String>,
 }
 
 /// The merges on the main of the checkout `name` at `path` since `since`,
 /// as `misses::merges_since` reads them, at `now`, with those kept in
-/// `folder`: where they were walked from `since` or before, only the main
-/// since `SLACK` before the last walk is read, the newest merge of each
-/// change kept; otherwise the whole window is. A walk kept from after
-/// `since` would leave out what came before it, and one from over `STALE`
-/// before it keeps what the window has left, so each is walked again.
-/// `None` where git couldn't read the main, keeping what was walked.
+/// `folder`: where they were walked from `since` or before, only what the
+/// main gained since the commit the last walk read to is read, the newest
+/// merge of each change kept; otherwise the whole window is. Read by
+/// commit, not date, a merge reaching a lagging checkout days after it's
+/// dated is still read (#7546's round, F1). A walk kept from after `since`
+/// would leave out what came before it, one from over `STALE` before it
+/// keeps what the window has left, and one whose commit the main no longer
+/// holds, as after a rewrite, keeps merges it lost (F2), so each is walked
+/// again. `None` where git couldn't read the main, keeping what was walked.
 pub fn merges(
     path: &Path,
     name: &str,
@@ -54,23 +57,33 @@ pub fn merges(
 ) -> Option<BTreeMap<u64, String>> {
     let at = folder.join(WALKED);
     let was = kept(&at);
-    let walked = match was.get(name) {
-        Some(kept) if kept.from <= since && since - kept.from <= STALE => {
-            let mut merges = misses::merges_since(path, kept.at - SLACK)?;
-            for (number, sha) in &kept.merges {
-                merges.entry(*number).or_insert_with(|| sha.clone());
-            }
-            Walked {
-                from: kept.from,
-                at: now,
-                merges,
-            }
+    let tip = misses::main_tip(path)?;
+    let gained = was
+        .get(name)
+        .filter(|kept| kept.from <= since && since - kept.from <= STALE)
+        .and_then(|kept| {
+            Some((
+                kept,
+                misses::merges_after(path, kept.tip.as_deref()?, &tip)?,
+            ))
+        });
+    let walked = if let Some((kept, mut merges)) = gained {
+        for (number, sha) in &kept.merges {
+            merges.entry(*number).or_insert_with(|| sha.clone());
         }
-        _ => Walked {
+        Walked {
+            from: kept.from,
+            at: now,
+            tip: Some(tip),
+            merges,
+        }
+    } else {
+        Walked {
             from: since,
             at: now,
-            merges: misses::merges_since(path, since)?,
-        },
+            merges: misses::merges_since(path, since, &tip)?,
+            tip: Some(tip),
+        }
     };
     let merges = walked.merges.clone();
     let mut now_kept = was.clone();

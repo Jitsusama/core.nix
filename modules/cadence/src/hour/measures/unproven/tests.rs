@@ -1588,7 +1588,7 @@ fn rewritten(repo: &Path) -> String {
 }
 
 #[test]
-fn a_kept_walk_reads_only_what_main_gained_since_a_day_before_it() {
+fn a_kept_walk_reads_what_main_gained_since_its_commit_however_late_it_came() {
     let home = tempfile::tempdir().expect("a state folder");
     let (repo, first) = walked_world(home.path());
     let since = NOW - 29 * DAY;
@@ -1599,22 +1599,37 @@ fn a_kept_walk_reads_only_what_main_gained_since_a_day_before_it() {
         Some(&first),
         "the first walk missed #1: {before:?}"
     );
-    let new = rewritten(&repo);
+    // Dated two days before the last walk, it reaches main after it, as a
+    // lagging checkout's prefetch brings one (#7546's round, F1).
+    let late = commit(&repo, "feat: late (#7)", NOW - 12 * DAY);
+    let new = commit(&repo, "feat: new (#6)", NOW - 3600);
     let after = walk(NOW).expect("the main read");
     assert_eq!(
         after.get(&1),
         Some(&first),
-        "a merge kept from the last walk was forgotten, so the walk read the whole window \
-         again: {after:?}"
+        "a merge kept from the last walk was forgotten: {after:?}"
     );
     assert_eq!(
-        after.get(&6),
-        Some(&new),
-        "a merge since the last walk went unread: {after:?}"
+        (after.get(&7), after.get(&6)),
+        (Some(&late), Some(&new)),
+        "a merge main gained since the last walk went unread, dated before that walk or \
+         after it: {after:?}"
     );
-    assert!(
-        !after.contains_key(&5),
-        "main was walked back past a day before the last walk: {after:?}"
+}
+
+#[test]
+fn a_kept_walk_whose_commit_main_no_longer_holds_is_walked_whole() {
+    let home = tempfile::tempdir().expect("a state folder");
+    let (repo, _) = walked_world(home.path());
+    let walk = |at| super::walked::merges(&repo, "world", NOW - 29 * DAY, at, home.path());
+    walk(NOW - 10 * DAY).expect("the main read");
+    rewritten(&repo);
+    let after = walk(NOW).expect("the main read");
+    assert_eq!(
+        after.keys().copied().collect::<Vec<_>>(),
+        [5, 6],
+        "a merge kept from a main since rewritten stayed, or the new main wasn't walked \
+         whole (#7546's round, F2): {after:?}"
     );
 }
 
