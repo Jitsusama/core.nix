@@ -30,9 +30,10 @@
 //! `driven`; placement reads `fence`; wakes read `wake`; and the harness's
 //! peer list reads `stepDetail` and the rest. A field no reader is known
 //! to leave unread is compared, so a new one still goes. What messages
-//! are routed by and wakes read goes at once rather than on the pace, as
-//! leases, the holder and the starter do, since a far end holds back a
-//! message from a link by where its peers live.
+//! are routed by, wakes read, and the fence and quest far authorisation
+//! reads go at once rather than on the pace, as leases, the holder and
+//! the starter do, since a far end holds back a message from a link by
+//! where its peers live, and a narrowed fence must not wait.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -59,8 +60,9 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 const ROUTED: [&str; 3] = ["addresses", "groups", "stops"];
 
 /// The fields of a presence a far end acts on as soon as they move,
-/// beside those it routes by: what wakes a parked session.
-const ACTED_ON: [&str; 1] = ["wake"];
+/// beside those it routes by: what wakes a parked session, and the fence
+/// and quest far authorisation reads.
+const ACTED_ON: [&str; 3] = ["wake", "fence", "quest"];
 
 /// A living session's presence as last sent: its body, what of it far
 /// readers read, the leases it holds, the id its holder keeps it by and
@@ -134,7 +136,7 @@ impl Said {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Going {
     /// Now, since it is new, or its leases, holder or starter moved, or
-    /// what a far end routes messages or wakes it by.
+    /// what a far end routes messages by, wakes it by or authorises by.
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
@@ -351,4 +353,21 @@ mod tests {
         assert_eq!(Going::Refresh.after(), REFRESH);
     }
 
+    #[test]
+    fn a_moved_fence_or_quest_goes_at_once() {
+        // Proves a narrowed fence or a moved quest goes at once rather than
+        // on the pace, since far authorisation reads them.
+        let mut pacing = Pacing::default();
+        let mut said = |body: Value| {
+            let body = Arc::new(body);
+            let read = pacing.read("16V6F4", &body);
+            Said::of(body, read, vec![], None, None)
+        };
+        let sent = said(json!({"session": "16V6F4", "fence": "fence", "quest": "tern"}));
+        let fenced = said(json!({"session": "16V6F4", "fence": "strict", "quest": "tern"}));
+        let moved = said(json!({"session": "16V6F4", "fence": "fence", "quest": "wren"}));
+
+        assert_eq!(fenced.after(Some(&sent)), Going::AtOnce);
+        assert_eq!(moved.after(Some(&sent)), Going::AtOnce);
+    }
 }

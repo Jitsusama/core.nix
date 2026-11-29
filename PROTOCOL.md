@@ -255,14 +255,14 @@ same code, each line a JSON value:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
    id or its starter change, or the `addresses`, `groups`, `stops` or
-   `wake` messages reach and wake it by; when what else a far end
-   reads of its body changes, at most once every 10 seconds; and when
-   only what none reads changes (its `at`, its `owner`, and of its
-   `usage` all but what the launcher's lists show), at most once every
-   60 seconds, so a far `at` lags by about a minute at most. A change
-   held back goes as its body then reads, once its time comes. An older
-   end sent a presence again whenever any of it changed. `held` is the
-   id a
+   `wake` messages reach and wake it by, or the `fence` or `quest` far
+   authorisation reads; when what else a far end reads of its body
+   changes, at most once every 10 seconds; and when only what none
+   reads changes (its `at`, its `owner`, and of its `usage` all but
+   what the launcher's lists show), at most once every 60 seconds, so
+   a far `at` lags by about a minute at most. A change held back goes
+   as its body then reads, once its time comes. An older end sent a
+   presence again whenever any of it changed. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts says asked for that hold, which the other end writes
