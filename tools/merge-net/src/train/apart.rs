@@ -128,7 +128,7 @@ pub(super) fn find(
             continue;
         };
         let head = short(&rider.head);
-        match build(&commit, &head) {
+        match build(&commit, head) {
             (Gated::Passed, _) => passed += 1,
             (Gated::Red, log) => match build(&commit, &format!("{head}-again")).0 {
                 Gated::Red => breaking.push((rider.head.clone(), log)),
