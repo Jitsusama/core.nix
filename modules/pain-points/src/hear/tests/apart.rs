@@ -301,6 +301,80 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
     }
 }
 
+/// Routes that can't be read, or aren't there, keep nothing apart only
+/// for the run's sends, which they stop; they never take a mark away, as
+/// a pain carried on into another cell couldn't be marked again
+/// (#6842's round, F130, F135, F139).
+#[test]
+fn routes_that_cant_be_read_take_no_apart_mark_away() {
+    for (broken, why) in [
+        (Some("{\"apart\":["), "couldn't be read"),
+        (None, "were gone"),
+    ] {
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
+        let place = apart_place("routes-unread", &said);
+        run(&place, CELLS, false);
+        assert!(
+            place.heard().iter().all(|h| h.apart_at.is_some()),
+            "the pain wasn't marked kept apart, so this case proves nothing"
+        );
+        let routes = place.root.join("state/routes.json");
+        match broken {
+            Some(text) => fs::write(&routes, text).expect("routes broken"),
+            None => fs::remove_file(&routes).expect("routes gone"),
+        }
+        run_at(&place, CELLS, true, AT + 600_000);
+        assert!(
+            place
+                .heard()
+                .iter()
+                .all(|h| h.apart_at.is_some() && h.apart_in.is_some()),
+            "an apart mark was taken away by a run whose routes {why}: {:?}",
+            place.heard()
+        );
+    }
+}
+
+/// An open miss whose line the ledger gained before its cell was kept
+/// apart stays kept past a fortnight, so a landing still checks that
+/// line; and one of a cell let out of apart while no run came stays kept
+/// though its mark is still there (#6842's round, F131, F132, F142).
+#[test]
+fn an_open_miss_with_a_line_or_let_out_of_apart_is_kept_past_a_fortnight() {
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
+    let place = apart_place("ledgered-then-apart", &said);
+    routed(&place, r#""apart":[]"#);
+    run(&place, CELLS, true);
+    assert!(
+        fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains("broken"),
+        "the miss gained no line before its cell was kept apart, so this case proves nothing"
+    );
+    routed(&place, r#""apart":["abc123"]"#);
+    run_at(&place, CELLS, true, AT + 600_000);
+    assert!(
+        place.heard().iter().all(|h| h.apart_at.is_some()),
+        "the pain wasn't marked kept apart, so this case proves nothing"
+    );
+    run_at(&place, CELLS, true, AT + heard::KEPT_MS + DAY_MS);
+    assert!(
+        place.heard().iter().any(|h| h.is_miss() && !h.closed()),
+        "an open miss with a line in the ledger was let go at a fortnight: {:?}",
+        place.heard()
+    );
+
+    let place = apart_place("let-out-unheard", &said);
+    run(&place, CELLS, true);
+    routed(&place, r#""apart":[]"#);
+    run_at(&place, CELLS, true, AT + heard::KEPT_MS + DAY_MS);
+    assert!(
+        place.heard().iter().any(|h| h.is_miss() && !h.closed()),
+        "an open miss of a cell let out of apart was let go before its mark was: {:?}",
+        place.heard()
+    );
+}
+
 /// A pain a ledger came to carry while no cell was kept apart is its own
 /// cell's again once that cell is kept apart anew, never left carried by a
 /// keeper it is kept from (#6842's round, F100).

@@ -111,6 +111,26 @@ pub fn write(
         .map_err(|e| format!("{}: {e}", ledger.display()))
 }
 
+/// The pains `ledger` holds a line of, by key: none when there is no
+/// ledger, and no answer when it can't be read, so a caller letting go
+/// of what has no line lets go of nothing then.
+#[must_use]
+pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
+    // A ledger not there holds no line yet; one that can't be read gives
+    // no answer, which keeps every open miss rather than letting one go.
+    let text = match fs::read_to_string(ledger) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
+        Err(_) => return None,
+    };
+    Some(
+        text.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .filter_map(|read| read.get(PAIN)?.as_str().map(str::to_owned))
+            .collect(),
+    )
+}
+
 /// Whom a pain carried unsent may be owed to: the ledger lines naming an
 /// owner a miss may be written to, and the ledgers' keeper that carried
 /// it, for one whose carrying lines name none; and the pains said in a

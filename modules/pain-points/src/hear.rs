@@ -478,7 +478,7 @@ pub fn hear_putting(
         .and_then(|text| serde_json::from_slice(&text).ok())
         .unwrap_or_default();
     let heard_at = ears.state.join("heard.jsonl");
-    let mut kept = still_kept(&heard_at, ears.at);
+    let mut kept = still_kept(&heard_at, ears, &routes);
     let cells = route::cells(cells_printed);
     mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
@@ -582,19 +582,31 @@ pub fn hear_putting(
     Ok(hour)
 }
 
-/// The pains `heard_at` keeps that are still kept at `at`: those heard
+/// The pains `heard_at` keeps that are still kept as `ears` hear: those heard
 /// within [`heard::KEPT_MS`], each miss still open, and each closed within
-/// the day. One found said in a cell kept apart goes with its age, open
-/// or not, as no ledger carries it and its fix may never be one a
-/// landing here closes (#6842's round, F102).
-fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
+/// the day. One found said in a cell `routes` still keep apart goes with
+/// its age, open or not, as its fix may never be one a landing here
+/// closes (#6842's round, F102), unless the misses ledger holds its
+/// line, written before its cell was kept apart, which only a landing
+/// closing it here can check (F131, F142). Routes judge it, not its
+/// mark, so a cell let out of apart while no run came keeps its misses
+/// (F132); and a ledger that can't be read lets none go.
+fn still_kept(heard_at: &Path, ears: &Ears, routes: &Routes) -> Vec<Heard> {
+    let at = ears.at;
+    let ledgered = missed::ledgered(&ears.misses);
+    let gone_apart = |h: &Heard| {
+        h.apart_in
+            .as_deref()
+            .is_some_and(|cell| routes.keeps_apart(cell))
+            && ledgered.as_ref().is_some_and(|keys| !keys.contains(&h.key))
+    };
     fs::read_to_string(heard_at)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .filter(|h: &Heard| {
             h.at >= at - heard::KEPT_MS
-                || (h.is_miss() && !h.closed() && h.apart_at.is_none())
+                || (h.is_miss() && !h.closed() && !gone_apart(h))
                 || h.closed_at.is_some_and(|closed| closed >= at - DAY_MS)
         })
         .collect()
@@ -608,12 +620,16 @@ fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
 /// another's (#6842's rounds, F74), and so is one a ledger came to carry
 /// while its cell wasn't kept apart, once it is again (F100). The mark
 /// goes once the routes keep its cell apart no longer, so its open miss
-/// is kept as any other's is (F117).
+/// is kept as any other's is (F117), but only by routes that send: ones
+/// that can't be read, or aren't there, stop the run's sends and take no
+/// mark away, as one carried on into another cell couldn't be marked
+/// again (F130, F135, F139).
 fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
     for h in kept {
-        if h.apart_in
-            .as_deref()
-            .is_some_and(|cell| !routes.keeps_apart(cell))
+        if routes.sends()
+            && h.apart_in
+                .as_deref()
+                .is_some_and(|cell| !routes.keeps_apart(cell))
         {
             h.apart_at = None;
             h.apart_in = None;
