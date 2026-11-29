@@ -8,7 +8,6 @@
 //! the requests the relay sent pi to make directly, its resets as a share
 //! of the requests it carried, and the 502s it answered pi with.
 
-use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use super::super::{Class, Measure, count};
@@ -270,11 +269,10 @@ fn tallied(journal: &str) -> Tally {
         }
         if let Some(cause) = given(line, THEN_502)
             .or_else(|| given(line, THEN_LEND_502))
-            .map(Cow::Borrowed)
             .or_else(|| lent_502(line))
         {
             tally.answered_502 += 1;
-            *tally.answered_why.entry(cause.into_owned()).or_default() += 1;
+            *tally.answered_why.entry(cause.to_owned()).or_default() += 1;
         }
         if let Some(asked) = tallied_asked(line) {
             if let Some((before, resets_then)) = tally.previous {
@@ -312,45 +310,17 @@ fn given<'a>(line: &'a str, then: &str) -> Option<&'a str> {
 
 /// Why the lend's request was answered 502 in a line of its own: the
 /// error after the 502 where it says one, else what it says before
-/// `, so`, as `4 of the lend's requests already go alone`, less the
-/// connection it went on, so the same cause groups whichever connection
-/// it was, as `given`'s do.
-fn lent_502(line: &str) -> Option<Cow<'_, str>> {
+/// `, so`, as `4 of the lend's requests already go alone`. A line naming
+/// the connection it went on, `on connection 4.17`, always says its error,
+/// so the same cause groups whichever connection it was, as `given`'s do.
+fn lent_502(line: &str) -> Option<&str> {
     if !line.contains("the lend's request") {
         return None;
     }
     let (before, after) = LEND_502
         .iter()
         .find_map(|then| line.split_once(&format!(", {then}")))?;
-    if let Some(error) = after.strip_prefix(": ") {
-        return Some(Cow::Borrowed(error));
-    }
-    Some(without_connection(before))
-}
-
-/// `said` less any ` on N.N`, the connection the relay names by its slot
-/// and generation.
-fn without_connection(said: &str) -> Cow<'_, str> {
-    if !said.split(' ').any(connection) {
-        return Cow::Borrowed(said);
-    }
-    let mut kept: Vec<&str> = Vec::new();
-    let mut words = said.split(' ').peekable();
-    while let Some(word) = words.next() {
-        if word == "on" && words.peek().is_some_and(|next| connection(next)) {
-            words.next();
-            continue;
-        }
-        kept.push(word);
-    }
-    Cow::Owned(kept.join(" "))
-}
-
-/// Whether `word` names a connection as the relay does, `4.17`.
-fn connection(word: &str) -> bool {
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-    word.split_once('.')
-        .is_some_and(|(slot, generation)| digits(slot) && digits(generation))
+    Some(after.strip_prefix(": ").unwrap_or(before))
 }
 
 /// The requests asked of the relay since it started, from its tally line

@@ -753,19 +753,33 @@ onLinux {
         "ws://[::1]:8484/feed/node"
         "http://sites.localhost:8484/feed/node"
       ];
-      user = exampleLaptop.config.home-manager.users.joel;
-      sampled = user.jitsusama.cadence.site;
-      environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
-      named = map builtins.unsafeDiscardStringContext (
-        lib.filter (lib.hasPrefix "CADENCE_SITE=") environment
-      );
+      # What the hour's unit names CADENCE_SITE as on a machine, against
+      # what it should: the feed it samples, or nothing.
+      namesItsFeed =
+        machine:
+        let
+          user = machine.config.home-manager.users.joel;
+          sampled = user.jitsusama.cadence.site;
+          environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
+          site = lib.filter (lib.hasPrefix "CADENCE_SITE=") environment;
+        in
+        map builtins.unsafeDiscardStringContext site
+        == [ "CADENCE_SITE=${if sampled == null then "" else sampled}" ];
+      # The example laptop names a feed, so the same machine with none
+      # proves the empty half.
+      unsampled = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.site = lib.mkForce null; } ];
+      };
     in
     holds "cadence-site-takes-only-a-feed-it-opens"
-      "The site option takes a feed the sites' door refuses, or refuses one it opens, or the hour's unit leaves CADENCE_SITE out, so a timed hour reads as one run by hand."
+      "The site option takes a feed the sites' door refuses, or refuses one it opens, or the hour's unit leaves CADENCE_SITE out, with a feed or with none, so a timed hour reads as one run by hand."
       (
         lib.all type.check taken
         && !lib.any type.check refused
-        && named == [ "CADENCE_SITE=${if sampled == null then "" else sampled}" ]
+        && exampleLaptop.config.home-manager.users.joel.jitsusama.cadence.site != null
+        && namesItsFeed exampleLaptop
+        && unsampled.config.home-manager.users.joel.jitsusama.cadence.site == null
+        && namesItsFeed unsampled
       );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }

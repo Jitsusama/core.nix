@@ -87,8 +87,8 @@ const LENT_ANSWERED: [&str; 5] = [
      application logic; the lend's request is answered 502",
     "model-relay: 4 of the lend's requests already go alone, so one more is answered 502",
     "model-relay: the lend's request had no connection to go alone on, so it's answered 502",
-    "model-relay: the lend's request went alone on 4.17 and couldn't be carried, so it's \
-     answered 502: connection error: connection reset",
+    "model-relay: the lend's request went alone on connection 4.17 and couldn't be carried, so \
+     it's answered 502: connection error: connection reset",
 ];
 
 #[test]
@@ -117,15 +117,15 @@ fn the_lends_502s_count_with_pis_under_their_own_causes() {
 #[test]
 fn each_of_the_lends_502s_keeps_its_own_cause_whichever_connection_it_went_on() {
     // Past the causes the card shows, so each line's cause is read from
-    // the tally itself; and a line saying no error after its 502 keeps
-    // what it says before, less the connection, so two connections group.
-    let bare = [
-        "model-relay: the lend's request went alone on 4.17 and couldn't be carried, so it's \
-         answered 502",
-        "model-relay: the lend's request went alone on 11.3 and couldn't be carried, so it's \
-         answered 502",
+    // the tally itself. The relay names the connection a lend went alone
+    // on, and its error after the 502, so two connections group by that.
+    let alone = [
+        "model-relay: the lend's request went alone on connection 4.17 and couldn't be carried, \
+         so it's answered 502: http2 error: keep-alive timed out",
+        "model-relay: the lend's request went alone on connection 11.3 and couldn't be carried, \
+         so it's answered 502: http2 error: keep-alive timed out",
     ];
-    let journal = [LENT_ANSWERED.join("\n"), bare.join("\n")].join("\n");
+    let journal = [LENT_ANSWERED.join("\n"), alone.join("\n")].join("\n");
     let why = tallied(&journal).answered_why;
     let said = |cause: &str| why.get(cause).copied().unwrap_or(0);
     assert_eq!(
@@ -134,9 +134,13 @@ fn each_of_the_lends_502s_keeps_its_own_cause_whichever_connection_it_went_on() 
         "the lend's 502 with no connection to go alone on wasn't its own cause: {why:?}"
     );
     assert_eq!(
-        said("the lend's request went alone and couldn't be carried"),
+        said("http2 error: keep-alive timed out"),
         2,
-        "the lend's 502s on two connections didn't group, less the connection: {why:?}"
+        "the lend's 502s on two connections didn't group by their error: {why:?}"
+    );
+    assert!(
+        why.keys().all(|cause| !cause.contains("connection 4.17")),
+        "a connection was kept in a lend's 502 cause: {why:?}"
     );
 }
 
