@@ -1050,6 +1050,72 @@ mod tests {
     }
 
     #[test]
+    fn a_gone_owner_s_question_goes_on_and_its_lines_stay_the_owner_s_marked_asked() {
+        let now = now_ms() / 1000;
+        let line = |key: &str, owner: &str| -> findings::Entry {
+            serde_json::from_value(serde_json::json!({
+                "key": key, "owner": owner, "first": "2026-11-26",
+                "last": "2026-11-26", "last_to": now, "due": 0,
+                "words": "as read", "axis": "slips", "evidence": "",
+                "fell_when": "", "open": true, "told": null, "late": false,
+                "kind": "drag",
+            }))
+            .expect("a line the test writes")
+        };
+        let before = vec![line("hour:a", "ABC123"), line("hour:b", "DEF456")];
+        let asks: Vec<(String, String)> = ["ABC123", "DEF456"]
+            .iter()
+            .map(|owner| ((*owner).to_owned(), format!("cadence hour: {owner}'s.")))
+            .collect();
+        let dir = tempfile::tempdir().expect("a folder for the test");
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        let folder = dir.path().join("mesh-workflow/messages");
+        fs::create_dir_all(&folder).expect("the messages folder");
+        let at = dir.path().join("findings.jsonl");
+        // ABC123 is gone and orchestrated by ORCH0A, which the mesh reaches.
+        let reached = |address: &str| address != "ABC123";
+        let whom = |owner: &str, text: &str| {
+            let over = (owner == "ABC123").then_some("ORCH0A");
+            put::reach(owner, text, reached, over, "HOUR00")
+        };
+        let mut ledger = before.clone();
+        ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &at, now).expect("both went");
+        for entry in findings::read(&at) {
+            let [id] = entry.asked.as_slice() else {
+                panic!(
+                    "{} was kept with {:?}, not its question",
+                    entry.key, entry.asked
+                );
+            };
+            let sent: crate::mesh::Message = serde_json::from_str(
+                &fs::read_to_string(folder.join(format!("{id}.json"))).unwrap_or_default(),
+            )
+            .unwrap_or_else(|err| panic!("{}'s question {id} wasn't sent: {err}", entry.key));
+            let (to, says) = match entry.owner.as_deref() {
+                Some("ABC123") => ("@ORCH0A", "For ABC123, whose session"),
+                _ => ("@DEF456", "cadence hour: DEF456's."),
+            };
+            assert!(
+                sent.to == [to] && sent.text.contains(says),
+                "{}'s question went to {:?} saying {:?}, not to {to} saying {says:?}",
+                entry.key,
+                sent.to,
+                sent.text
+            );
+            assert_eq!(
+                entry.owner.as_deref(),
+                before
+                    .iter()
+                    .find(|b| b.key == entry.key)
+                    .and_then(|b| b.owner.as_deref()),
+                "a line passed on changed its owner"
+            );
+        }
+    }
+
+    #[test]
     fn today_starts_at_midnight_where_the_machine_is() {
         let toronto = TimeZone::fixed(jiff::tz::offset(-5));
         // 19:48:16 UTC on 18 November, 14:48 in Toronto.
