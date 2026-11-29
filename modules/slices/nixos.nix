@@ -252,7 +252,10 @@ let
       )
     );
   agentsHeldMib =
-    3 * 512 + lib.foldl' lib.max 0 (map (heldIn "agents.slice") (lib.attrValues (config.home-manager.users or { })));
+    3 * 512
+    + lib.foldl' lib.max 0 (
+      map (heldIn "agents.slice") (lib.attrValues (config.home-manager.users or { }))
+    );
   agentsHeld = "${toString agentsHeldMib}M";
   session = "4608M";
 

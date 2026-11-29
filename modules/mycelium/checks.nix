@@ -1287,16 +1287,17 @@ in
         && (bothLinux.mycelium.Service.MemoryLow or null) == "3G"
         && !(bothLinux.mycelium-other.Service ? MemoryMin)
         && mib agents.MemoryMin >= mib bothLinux.mycelium.Service.MemoryMin + 3 * 512
-        && lib.all
-          (
-            node:
-            (node.Service.Slice or null) == "agents.slice"
-            && (node.Service.MemoryZSwapWriteback or true) == false
-          )
-          [
-            bothLinux.mycelium
-            bothLinux.mycelium-other
-          ]
+        &&
+          lib.all
+            (
+              node:
+              (node.Service.Slice or null) == "agents.slice"
+              && (node.Service.MemoryZSwapWriteback or true) == false
+            )
+            [
+              bothLinux.mycelium
+              bothLinux.mycelium-other
+            ]
       );
 
   mycelium-serves-the-harness-files =
