@@ -39,9 +39,9 @@ Item {
     // thread held more than `held` (two of the driver's ticks, so one it
     // missed isn't a hold) before the spending. One judged right is asked
     // only whether a step ran late, or a hold set its spending's time, by
-    // enough to carry a wrong rule into its bounds (`sure`, see `unsure`). Either is then tried again, and fails, naming both,
-    // only when that was so on every try. A wrong one that nothing moved
-    // fails at once.
+    // enough to carry a wrong rule into its bounds (`sure`, see `unsure`).
+    // Either is then tried again, and fails, naming both, only when that was
+    // so on every try. A wrong one that nothing moved fails at once.
     readonly property int held: 34
     readonly property int stepLate: 25
     readonly property int tries: 5
