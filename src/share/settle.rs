@@ -66,7 +66,7 @@ pub fn settle(shared: &Shared, ours: &State, theirs: &State) -> Settled {
 /// The name the other end's file is put under beside this end's: its own
 /// with the machine it came from, which never crosses back.
 #[must_use]
-pub fn beside(path: &str, machine: &str) -> String {
+pub fn theirs_beside(path: &str, machine: &str) -> String {
     format!("{path}.from-{machine}")
 }
 
@@ -186,7 +186,7 @@ mod tests {
             "a write here outlasts a deletion there"
         );
         assert_eq!(
-            beside("plans/PLAN-20261026-IZH11J.md", "kestrel"),
+            theirs_beside("plans/PLAN-20261026-IZH11J.md", "kestrel"),
             "plans/PLAN-20261026-IZH11J.md.from-kestrel",
             "theirs is named for its machine"
         );

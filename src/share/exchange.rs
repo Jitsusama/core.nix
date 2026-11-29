@@ -22,8 +22,9 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
 
+use super::aside::{Filesystem, Mover, aside};
 use super::clones::{Clone, Cloning};
-use super::ended::{Processes, Removal, Users, beside, take_away_keeping_aside};
+use super::ended::{Processes, Removal, Users, take_away_keeping_aside};
 use super::ledger::{
     Entry, Held, Ledger, Ledgers, Scan, Sight, clock, is_quest, lasting, shared_of,
 };
@@ -516,6 +517,9 @@ pub struct Exchange {
     unanswered: BTreeSet<(String, String)>,
     /// What on this machine works inside an ended quest's scratch.
     users: Box<dyn Users>,
+    /// What moves this machine's own copy of a quest aside before the
+    /// other end's takes its place ([`Self::move_aside`]).
+    mover: Box<dyn Mover>,
     /// When each ended quest's scratch, found in use, is tried again.
     sweep_again: BTreeMap<String, Instant>,
     /// When the quests of the other end's refused here are taken up again
@@ -704,6 +708,7 @@ impl Exchange {
             to_want: BTreeMap::new(),
             unanswered: BTreeSet::new(),
             users: Box::new(Processes),
+            mover: Box::new(Filesystem),
             sweep_again: BTreeMap::new(),
             take_up_again: None,
             take_up_wait: TAKE_UP_AGAIN,
@@ -1019,14 +1024,19 @@ impl Exchange {
     }
 
     /// How many files this end has asked of the other, or will ask in
-    /// their turn, and not yet taken. Once the other end has said all it
-    /// holds, none means this end holds all of it, as frames cross in the
-    /// order they are said.
+    /// their turn, or keeps for a refused quest's retry, and not yet taken.
+    /// Once the other end has said all it holds, none means this end holds
+    /// all of it, as frames cross in the order they are said.
     #[must_use]
     pub fn waiting(&self) -> usize {
         self.wanted.len()
             + self.unanswered.len()
             + self.to_want.values().map(BTreeSet::len).sum::<usize>()
+            + self
+                .refused_holds
+                .values()
+                .map(BTreeMap::len)
+                .sum::<usize>()
     }
 
     /// What the shared quests' sessions should hear since last asked, as
@@ -1302,12 +1312,24 @@ impl Exchange {
         self.owed.extend(wants);
     }
 
+    /// Takes up again, once a look, the quests refused here whose wait is
+    /// over ([`Self::take_up_refused_when_due`]), or, where the hold on the
+    /// quests above has lifted, all the other end shares, the refused with
+    /// the rest ([`Self::take_up_held_back`]), answering what that replay
+    /// asks for.
+    fn retake(&mut self) -> Option<Vec<Say>> {
+        if self.above == Above::Lifted {
+            return Some(self.take_up_held_back());
+        }
+        self.take_up_refused_when_due();
+        None
+    }
+
     /// Looks at every shared quest as [`Self::look`] does, asking for no
     /// file in its turn.
     fn look_quests(&mut self) -> io::Result<Vec<Say>> {
         self.cloning.reap();
-        self.take_up_refused_when_due();
-        let replay = (self.above == Above::Lifted).then(|| self.take_up_held_back());
+        let replay = self.retake();
         let ledgers = self.places.ledgers();
         let mut shares = BTreeMap::new();
         let mut holds = Vec::new();
@@ -1587,33 +1609,7 @@ impl Exchange {
                 Ok(Vec::new())
             }
             Say::Want { quest, .. } if self.withholds_quest(&quest)? => Ok(Vec::new()),
-            Say::Holds { quest, files } => {
-                // Kept for when a refused quest is taken up again.
-                if self.refused.contains(&quest) {
-                    self.refused_holds
-                        .entry(quest.clone())
-                        .or_default()
-                        .extend(files.clone());
-                }
-                // What this says joins what was kept back of it first, so
-                // whatever fails below, no replay hears the older over it.
-                let files = match self.held_back.get_mut(&quest) {
-                    Some(kept) => {
-                        kept.extend(files);
-                        kept.clone()
-                    }
-                    None => files,
-                };
-                let Some(wants) = self.take_holds(&quest, &files)? else {
-                    // Only what the hold refused is heard again, as it lifts.
-                    if self.above_withheld() {
-                        self.keep_back(quest, files);
-                    }
-                    return Ok(Vec::new());
-                };
-                self.held_back.remove(&quest);
-                Ok(wants)
-            }
+            Say::Holds { quest, files } => Ok(self.hear_holds(quest, files)),
             Say::Want { quest, file, at } => self.want(&quest, &file, at),
             Say::Piece {
                 quest,
@@ -1632,6 +1628,46 @@ impl Exchange {
                 mode,
             } => self.file(&quest, &file, &state, body.as_deref(), mode),
         }
+    }
+
+    /// Hears what the other end holds of `quest`, as a Holds says,
+    /// returning what this end asks for of it.
+    fn hear_holds(&mut self, quest: String, files: BTreeMap<String, State>) -> Vec<Say> {
+        // Kept for when a refused quest is taken up again.
+        if self.refused.contains(&quest) {
+            self.refused_holds
+                .entry(quest.clone())
+                .or_default()
+                .extend(files.clone());
+        }
+        // What this says joins what was kept back of it first, so
+        // whatever fails below, no replay hears the older over it.
+        let files = match self.held_back.get_mut(&quest) {
+            Some(kept) => {
+                kept.extend(files);
+                kept.clone()
+            }
+            None => files,
+        };
+        let wants = match self.take_holds(&quest, &files) {
+            Ok(Some(wants)) => wants,
+            // Only what the hold refused is heard again, as it lifts.
+            Ok(None) => {
+                if self.above_withheld() {
+                    self.keep_back(quest, files);
+                }
+                return Vec::new();
+            }
+            // The quest is refused, as one whose taking up fails
+            // is, rather than the Holds failing: it isn't said
+            // again until it changes, so it is kept for the retry.
+            Err(error) => {
+                self.refuse_holding(&quest, &error, files);
+                return Vec::new();
+            }
+        };
+        self.held_back.remove(&quest);
+        wants
     }
 
     /// Lets go what was kept back of file `key` of quest `id` once it is
@@ -1665,14 +1701,7 @@ impl Exchange {
         // Holds brings back, and the scratch is taken up again as any
         // refused quest's is, with what this Holds named of it.
         if brought && let Err(error) = self.take_up_scratch(id) {
-            self.refuse(id, &error);
-            self.refused_holds
-                .entry(id.to_owned())
-                .or_default()
-                .extend(files.clone());
-            if self.take_up_again.is_none() {
-                self.wait_to_take_up(self.take_up_wait);
-            }
+            self.refuse_holding(id, &error, files.clone());
         }
         let wants = self.held(id, files.clone())?;
         let heard = self.places.ledgers().hold(id).and_then(|mut held| {
@@ -1766,10 +1795,11 @@ impl Exchange {
     /// said while they were, since it says it again only when it changes:
     /// each quest it shares, then what it held of each it still names,
     /// returning what this end asks for. Each is heard once, as it would
-    /// have been with no hold: what fails is logged and let go, as a
-    /// failure heard live is, so a kept Holds that fails each time can't
-    /// keep the replay going, and what the rest asked for still goes. A
-    /// look that fails replays it all again at the next.
+    /// have been with no hold: one whose hearing fails refuses its quest
+    /// and is kept for its retry, as a failure heard live is, so a kept
+    /// Holds that fails each time can't keep the replay going, and what
+    /// the rest asked for still goes. A look that fails replays it all
+    /// again at the next.
     fn take_up_held_back(&mut self) -> Vec<Say> {
         self.take_up_theirs();
         self.drop_unnamed();
@@ -1791,10 +1821,7 @@ impl Exchange {
             };
             match heard {
                 Ok(said) => wants.extend(said.unwrap_or_default()),
-                Err(error) => eprintln!(
-                    "what {} holds of {quest} isn't taken up: {error}",
-                    self.other
-                ),
+                Err(error) => self.refuse_holding(&quest, &error, files),
             }
         }
         wants
@@ -1901,6 +1928,21 @@ impl Exchange {
             self.other
         );
         self.refused.insert(id.to_owned());
+    }
+
+    /// Refuses quest `id` for `error` as [`Self::refuse`] does, keeping
+    /// `files`, what the other end said it holds of it, to hear again once
+    /// it is taken up ([`Self::hear_refused_holds`]), and has it tried
+    /// again when the wait is over, unless a try is due already.
+    fn refuse_holding(&mut self, id: &str, error: &io::Error, files: BTreeMap<String, State>) {
+        self.refuse(id, error);
+        self.refused_holds
+            .entry(id.to_owned())
+            .or_default()
+            .extend(files);
+        if self.take_up_again.is_none() {
+            self.wait_to_take_up(self.take_up_wait);
+        }
     }
 
     /// Takes up the scratch folders and clones the other end's last Shares
@@ -2032,13 +2074,7 @@ impl Exchange {
             .to_string();
         let root = self.places.state.join("before-share");
         let kept = root.join(&stamp).join(id).join(name);
-        let moved = aside(
-            folder,
-            &kept,
-            &root,
-            &stamp,
-            |from: &std::path::Path, to: &std::path::Path| fs::rename(from, to),
-        )?;
+        let moved = aside(folder, &kept, &root, &stamp, self.mover.as_ref())?;
         if moved == kept {
             eprintln!(
                 "moved this machine's copy of {id}'s {name} aside to {}",
@@ -2500,7 +2536,15 @@ impl Exchange {
             if body.is_none() && held.ledger.aside {
                 return Ok(Vec::new());
             }
-            self.aside_first(id, &mut held)?;
+            // One whose own record can't move aside is refused, as a quest
+            // whose taking up fails is, and the file is asked again when it
+            // is tried again, while the other quests' files cross.
+            if let Err(error) = self.aside_first(id, &mut held) {
+                drop(held);
+                let files = BTreeMap::from([(key.to_owned(), theirs.clone())]);
+                self.refuse_holding(id, &error, files);
+                return Ok(Vec::new());
+            }
         }
         let sight = held.ledger.scan_one(&quest, &shared, &self.machine)?;
         if sight == Sight::Changed {
@@ -2650,51 +2694,14 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
     )))
 }
 
-/// Moves `folder` to `kept`, under `root`, by `rename`, answering where it
-/// went. Where that fails, the folders made for `kept` are taken away
-/// again as far up as they are empty, short of `root`; and where it
-/// failed for crossing filesystems, `folder` moves beside itself instead,
-/// under a name starting with a dot and stamped `stamp` ([`beside`]),
-/// which [`may_name`] never shares. Any other failure is answered as it
-/// is, with `folder` where it was.
-fn aside(
-    folder: &std::path::Path,
-    kept: &std::path::Path,
-    root: &std::path::Path,
-    stamp: &str,
-    rename: impl Fn(&std::path::Path, &std::path::Path) -> io::Result<()>,
-) -> io::Result<PathBuf> {
-    let made = kept.parent().unwrap_or(kept);
-    fs::create_dir_all(made)?;
-    let error = match rename(folder, kept) {
-        Ok(()) => return Ok(kept.to_owned()),
-        Err(error) => error,
-    };
-    for empty in made
-        .ancestors()
-        .take_while(|at| *at != root && at.starts_with(root))
-    {
-        if fs::remove_dir(empty).is_err() {
-            break;
-        }
-    }
-    if error.kind() != io::ErrorKind::CrossesDevices {
-        return Err(error);
-    }
-    let name = folder
-        .file_name()
-        .ok_or_else(|| io::Error::other(format!("{} names no folder", folder.display())))?;
-    let moved = folder.with_file_name(beside(&name.to_string_lossy(), stamp));
-    rename(folder, &moved)?;
-    Ok(moved)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    use super::super::settle::beside;
+    use super::super::aside::fake::Failing;
+    use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
+    use rustix::io::Errno;
 
     const QUEST: &str = "QEST-20261013-4UHC5Q";
 
@@ -3231,118 +3238,477 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let folder = dir.path().join("scratch").join(QUEST).join("notes");
-        fs::create_dir_all(&folder).expect("made");
-        fs::write(folder.join("old.md"), "kestrel's own\n").expect("written");
-        let state = dir.path().join("state");
-        let root = state.join("before-share");
-        let stamp = "20261127T000000Z";
-        let kept = root.join(stamp).join(QUEST).join("scratch/notes");
-        // Another quest's copy moved aside in the same second stays.
-        let neighbour = root.join(stamp).join("QEST-20261026-IZH11J/record");
-        fs::create_dir_all(&neighbour).expect("made");
-        fs::write(neighbour.join("README.md"), "# Other\n").expect("written");
-        let across = |from: &std::path::Path, to: &std::path::Path| {
-            if to.starts_with(&state) {
-                // As the kernel says it, so the mapping to the kind the
-                // move reads is pinned too.
-                Err(io::Error::from_raw_os_error(
-                    rustix::io::Errno::XDEV.raw_os_error(),
-                ))
-            } else {
-                fs::rename(from, to)
-            }
-        };
+    /// A plan in QUEST's record, as its key and its path in the record.
+    const PLAN: (&str, &str) = (
+        "record/plans/PLAN-20261026-IZH11J.md",
+        "plans/PLAN-20261026-IZH11J.md",
+    );
 
-        let moved = aside(&folder, &kept, &root, stamp, across).expect("moved");
-
-        assert_eq!(
-            moved,
-            folder.with_file_name(format!(".notes.before-share-{stamp}")),
-            "beside itself"
+    /// Skiff sharing QUEST with a plan in its record and its notes named,
+    /// and kestrel holding notes of its own for it, with each end of their
+    /// talk, kestrel's moving its own copies aside through a mover failing
+    /// each move into kestrel's own folder with `errno`.
+    fn kestrel_moving(errno: Errno) -> (Machine, Machine, Exchange, Exchange, Failing) {
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        skiff.write(PLAN.1, "plan\n");
+        put(
+            &skiff.places.scratch,
+            &format!("{QUEST}/notes/plan.md"),
+            "notes\n",
         );
-        assert!(
-            super::super::ended::is_beside(&moved.file_name().expect("named").to_string_lossy()),
-            "under a name the sweep keeps"
-        );
-        assert_eq!(
-            fs::read_to_string(moved.join("old.md")).expect("kept"),
+        share(&skiff, QUEST);
+        skiff
+            .places
+            .name_scratch(QUEST, "notes")
+            .expect("notes named");
+        let kestrel = Machine::new("kestrel");
+        put(
+            &kestrel.places.scratch,
+            &format!("{QUEST}/notes/old.md"),
             "kestrel's own\n",
-            "where nothing it held is lost"
         );
+        let near = skiff.exchange(&kestrel);
+        let mut far = kestrel.exchange(&skiff);
+        let own = kestrel.places.state.parent().expect("in a folder");
+        let mover = Failing::moving(own, &kestrel.places.state, errno);
+        far.mover = Box::new(mover.clone());
+        (skiff, kestrel, near, far, mover)
+    }
+
+    #[test]
+    fn a_retaken_quest_whose_kept_holds_fails_again_is_refused_again_keeping_it() {
+        // Proves a quest taken up again whose kept Holds can't be heard is
+        // refused again, keeps what skiff holds of it for the next try and
+        // waits twice as long, rather than losing that Holds for good.
+        let (_skiff, kestrel, mut near, mut far, mover) = kestrel_moving(Errno::ACCESS);
+        talk(&mut near, &mut far);
         assert!(
-            !folder.exists(),
-            "its place is free for the other end's copy"
+            far.refused.contains(QUEST),
+            "refused, kestrel's notes unable to move aside"
         );
-        let name = moved.file_name().expect("named").to_string_lossy();
-        assert!(!may_name(&name), "and the copy aside is never shared");
-        assert!(
-            !root.join(stamp).join(QUEST).exists(),
-            "no empty folder is left in mycelium's own"
-        );
+        let plan = kestrel.places.record(QUEST).join(PLAN.1);
         assert_eq!(
-            fs::read_to_string(neighbour.join("README.md")).expect("kept"),
-            "# Other\n",
-            "but one holding another's copy stays"
+            fs::read_to_string(&plan).ok().as_deref(),
+            Some("plan\n"),
+            "its record crossed meanwhile"
         );
 
-        let again = dir.path().join("scratch").join(QUEST).join("bench");
-        fs::create_dir_all(&again).expect("made");
-        let kept = root.join(stamp).join(QUEST).join("scratch/bench");
-        let moved = aside(
-            &again,
-            &kept,
-            &root,
-            stamp,
-            |from: &std::path::Path, to: &std::path::Path| fs::rename(from, to),
-        )
-        .expect("moved");
+        // A folder in the plan's place can't be read as a file, so hearing
+        // the kept Holds again fails though the notes now move aside.
+        fs::remove_file(&plan).expect("removed");
+        fs::create_dir(&plan).expect("made");
+        mover.pass();
+        far.take_up_again = Some(Instant::now());
+        far.take_up_refused_when_due();
+
+        assert!(far.refused.contains(QUEST), "it is refused again");
+        assert!(
+            far.refused_holds
+                .get(QUEST)
+                .is_some_and(|files| files.contains_key(PLAN.0)),
+            "keeping what skiff holds of it"
+        );
         assert_eq!(
-            moved, kept,
-            "one on the same filesystem goes into mycelium's own"
+            far.take_up_wait,
+            TAKE_UP_AGAIN * 2,
+            "and waiting twice as long"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_parent_refused_as_the_hold_lifts_keeps_what_was_held_back_for_its_retry() {
+        // Proves that a parent refused as the hold on the quests above
+        // lifts keeps what skiff said it holds of it while withheld, so its
+        // retry still takes its README up, though skiff says nothing new.
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        under_top(&skiff, top, child);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        near.withhold_above(true);
+        let said = far.look().expect("skiff looks");
+        carry(said, &mut far, &mut near);
+        assert!(
+            near.held_back.contains_key(top),
+            "what skiff holds of the parent is kept back"
+        );
+        // A lock leading nowhere keeps the parent's ledger from being held.
+        let lock = kestrel
+            .places
+            .state
+            .join("shared")
+            .join(format!("{top}.lock"));
+        std::os::unix::fs::symlink(kestrel.places.state.join("nowhere/lock"), &lock)
+            .expect("linked");
+
+        near.withhold_above(false);
+        near.look().expect("kestrel looks");
+        assert!(
+            near.refused.contains(top),
+            "the parent is refused as the hold lifts"
+        );
+        assert!(
+            near.refused_holds
+                .get(top)
+                .is_some_and(|files| files.contains_key(README)),
+            "keeping what skiff held of it"
+        );
+
+        fs::remove_file(&lock).expect("unlinked");
+        near.take_up_again = Some(Instant::now());
+        talk(&mut near, &mut far);
+        assert_eq!(
+            fs::read_to_string(kestrel.places.record(top).join("README.md"))
+                .ok()
+                .as_deref(),
+            Some(TOP_README),
+            "so its retry takes its README up"
         );
     }
 
     #[test]
-    fn a_copy_that_cant_move_aside_for_any_other_reason_stays_where_it_is() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let scratch = dir.path().join("scratch").join(QUEST);
-        let folder = scratch.join("notes");
-        fs::create_dir_all(&folder).expect("made");
-        fs::write(folder.join("old.md"), "kestrel's own\n").expect("written");
-        let root = dir.path().join("state/before-share");
-        let stamp = "20261127T000000Z";
-        let kept = root.join(stamp).join(QUEST).join("scratch/notes");
-        let refused = |from: &std::path::Path, to: &std::path::Path| {
-            if to.starts_with(&root) {
-                Err(io::Error::from(io::ErrorKind::PermissionDenied))
-            } else {
-                fs::rename(from, to)
-            }
-        };
-
-        let error = aside(&folder, &kept, &root, stamp, refused).expect_err("refused");
-
-        assert_eq!(error.kind(), io::ErrorKind::PermissionDenied, "{error}");
+    fn a_refused_quests_wait_doubles_to_half_an_hour_and_starts_over_at_a_shares() {
+        // Proves the wait before a refused quest is taken up again doubles
+        // at each refusal, to half an hour at most, and starts over at a
+        // minute once the other end says again what it shares.
+        let (_skiff, _kestrel, mut near, mut far, _mover) = kestrel_moving(Errno::ACCESS);
+        talk(&mut near, &mut far);
         assert_eq!(
-            fs::read_to_string(folder.join("old.md")).expect("kept"),
-            "kestrel's own\n",
-            "the copy stays where it was"
+            far.take_up_wait, TAKE_UP_AGAIN,
+            "refused, it waits a minute"
         );
-        let beside: Vec<_> = fs::read_dir(&scratch)
-            .expect("read")
-            .flatten()
-            .map(|entry| entry.file_name())
-            .collect();
-        assert_eq!(beside, ["notes"], "with nothing moved beside it");
+
+        let mut waits = Vec::new();
+        for _ in 0..6 {
+            far.take_up_again = Some(Instant::now());
+            far.take_up_refused_when_due();
+            waits.push(far.take_up_wait.as_secs() / 60);
+        }
+        assert_eq!(
+            waits,
+            [2, 4, 8, 16, 30, 30],
+            "each refusal doubles the wait, to half an hour"
+        );
+
+        // Skiff says what it shares again, as it does when it changes.
+        near.told.clear();
+        talk(&mut near, &mut far);
         assert!(
-            !root.join(stamp).exists(),
-            "and no folder made for it is left"
+            far.refused.contains(QUEST),
+            "the Shares heard refuses it again"
         );
-        assert!(root.exists(), "short of mycelium's own");
+        assert_eq!(far.take_up_wait, TAKE_UP_AGAIN, "and starts the wait over");
+        let due = far.take_up_again.expect("it is tried again");
+        assert!(due <= Instant::now() + TAKE_UP_AGAIN, "within the minute");
+    }
+
+    #[test]
+    fn a_brought_back_quests_scratch_refused_is_taken_up_on_its_retry() {
+        // Proves a quest ended here and brought back by the other end's
+        // Holds, whose scratch is refused as it comes, has that scratch
+        // taken up when it is tried again, though that Holds isn't said
+        // again.
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        skiff.write("README.md", &readme("active"));
+        share(&skiff, QUEST);
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        let mover = Failing::moving(&skiff.places.scratch, &skiff.places.state, Errno::ACCESS);
+        near.mover = Box::new(mover.clone());
+        talk(&mut near, &mut far);
+        skiff.write("README.md", &readme("concluded"));
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        assert!(
+            !skiff.places.ledgers().shares(QUEST),
+            "skiff no longer shares the ended quest"
+        );
+
+        put(
+            &skiff.places.scratch,
+            &format!("{QUEST}/notes/old.md"),
+            "skiff's own\n",
+        );
+        kestrel.write("README.md", &readme("active"));
+        put(
+            &kestrel.places.scratch,
+            &format!("{QUEST}/notes/plan.md"),
+            "the plan\n",
+        );
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "notes").expect("named");
+        for _ in 0..3 {
+            talk(&mut near, &mut far);
+        }
+        let plan = skiff.places.scratch.join(QUEST).join("notes/plan.md");
+        assert!(
+            skiff.places.ledgers().shares(QUEST),
+            "kestrel's Holds brings the quest back"
+        );
+        assert!(
+            near.refused.contains(QUEST),
+            "but its scratch is refused, skiff's own notes unable to move aside"
+        );
+        assert!(!plan.exists(), "so kestrel's notes haven't crossed");
+
+        mover.pass();
+        near.take_up_again = Some(Instant::now());
+        for _ in 0..2 {
+            talk(&mut near, &mut far);
+        }
+        assert_eq!(
+            fs::read_to_string(&plan).ok().as_deref(),
+            Some("the plan\n"),
+            "its retry takes the scratch up"
+        );
+        assert!(near.refused.is_empty(), "with nothing left refused");
+    }
+
+    #[test]
+    fn a_copy_that_cant_cross_filesystems_moves_aside_beside_itself_as_its_quest_comes() {
+        // Proves, through the exchange, that where mycelium's own folder is
+        // on another filesystem, kestrel's own record and notes move aside
+        // beside themselves and skiff's take their place, rather than the
+        // quest being refused.
+        let (_skiff, kestrel, mut near, mut far, _mover) = kestrel_moving(Errno::XDEV);
+        kestrel.write("README.md", "# Kestrel's own\n");
+        talk(&mut near, &mut far);
+
+        assert!(far.refused.is_empty(), "nothing is refused");
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "skiff's record takes the place of kestrel's"
+        );
+        let beside_in = |folder: &std::path::Path, name: &str| {
+            fs::read_dir(folder)
+                .expect("read")
+                .map(|entry| entry.expect("an entry").path())
+                .find(|path| {
+                    let file = path.file_name().expect("named").to_string_lossy();
+                    super::super::ended::is_beside(&file) && file.starts_with(&format!(".{name}"))
+                })
+        };
+        let record = beside_in(&kestrel.places.quests, QUEST).expect("the record moved beside");
+        assert_eq!(
+            fs::read_to_string(record.join("README.md")).ok().as_deref(),
+            Some("# Kestrel's own\n"),
+            "kestrel's own record is kept beside it"
+        );
+        let scratch = kestrel.places.scratch.join(QUEST);
+        assert_eq!(
+            fs::read_to_string(scratch.join("notes/plan.md"))
+                .ok()
+                .as_deref(),
+            Some("notes\n"),
+            "skiff's notes take the place of kestrel's"
+        );
+        let notes = beside_in(&scratch, "notes").expect("the notes moved beside");
+        assert_eq!(
+            fs::read_to_string(notes.join("old.md")).ok().as_deref(),
+            Some("kestrel's own\n"),
+            "kestrel's own notes are kept beside them"
+        );
+        let root = kestrel.places.state.join("before-share");
+        let left = match fs::read_dir(&root) {
+            Ok(entries) => entries.count(),
+            Err(_) => 0,
+        };
+        assert_eq!(left, 0, "with nothing left in mycelium's own folder");
+    }
+
+    #[test]
+    fn a_record_that_cant_move_aside_refuses_its_quest_alone() {
+        // Proves a quest whose own record can't move aside as the other
+        // end's first file comes is refused, rather than failing what was
+        // heard, while the other quest crosses, and is taken up once what
+        // refused it passes.
+        let other = "QEST-20261026-IZH11J";
+        let skiff = skiff_sharing_two(other);
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Kestrel's own\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        let own = kestrel.places.state.parent().expect("in a folder");
+        let mover = Failing::moving(own, &kestrel.places.state, Errno::ACCESS);
+        far.mover = Box::new(mover.clone());
+
+        talk(&mut near, &mut far);
+        assert_eq!(
+            there(&kestrel, other, "README.md").as_deref(),
+            Some("# Other\n"),
+            "the other quest crossed"
+        );
+        assert!(far.refused.contains(QUEST), "the quest is refused");
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Kestrel's own\n"),
+            "with kestrel's own record where it was"
+        );
+
+        mover.pass();
+        far.take_up_again = Some(Instant::now());
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "tried again, skiff's record takes its place"
+        );
+        assert!(far.refused.is_empty(), "with nothing left refused");
+    }
+
+    #[test]
+    fn a_holds_that_cant_be_heard_refuses_its_quest_alone() {
+        // Proves a Holds of a quest taken up that can't be heard refuses
+        // that quest and keeps what it holds for the retry, rather than
+        // failing what was heard, while the other quest crosses.
+        let other = "QEST-20261026-IZH11J";
+        let skiff = skiff_sharing_two(other);
+        let kestrel = Machine::new("kestrel");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        let (shares, holds): (Vec<Say>, Vec<Say>) = near
+            .look()
+            .expect("skiff looks")
+            .into_iter()
+            .partition(|say| matches!(say, Say::Shares { .. }));
+        carry(shares, &mut near, &mut far);
+        assert!(far.refused.is_empty(), "both quests are taken up");
+        // A folder where skiff's notes go can't be read as a file, so
+        // hearing QUEST's Holds fails.
+        let plan = kestrel.places.scratch.join(QUEST).join("notes/plan.md");
+        fs::create_dir_all(&plan).expect("made");
+
+        carry(holds, &mut near, &mut far);
+        assert_eq!(
+            there(&kestrel, other, "README.md").as_deref(),
+            Some("# Other\n"),
+            "the other quest crossed"
+        );
+        assert!(far.refused.contains(QUEST), "the quest is refused");
+        assert!(
+            far.refused_holds
+                .get(QUEST)
+                .is_some_and(|files| files.contains_key("scratch/notes/plan.md")),
+            "keeping what skiff holds of it"
+        );
+
+        fs::remove_dir(&plan).expect("removed");
+        far.take_up_again = Some(Instant::now());
+        talk(&mut near, &mut far);
+        assert_eq!(
+            fs::read_to_string(&plan).ok().as_deref(),
+            Some("notes\n"),
+            "tried again, it takes what skiff said it holds"
+        );
+    }
+
+    #[test]
+    fn a_record_file_kept_for_its_retry_is_still_waited_on() {
+        // Proves a record file kept for its quest's retry, its own record
+        // unable to move aside, counts as one this end still waits on, so
+        // a machine that handed over isn't let go before it comes, and
+        // that none is waited on once it is taken.
+        let skiff = Machine::new("skiff");
+        skiff.write("README.md", "# Shared\n");
+        share(&skiff, QUEST);
+        let kestrel = Machine::new("kestrel");
+        kestrel.write("README.md", "# Kestrel's own\n");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        let own = kestrel.places.state.parent().expect("in a folder");
+        let mover = Failing::moving(own, &kestrel.places.state, Errno::ACCESS);
+        far.mover = Box::new(mover.clone());
+
+        talk(&mut near, &mut far);
+        assert!(far.refused.contains(QUEST), "the quest is refused");
+        assert_eq!(far.waiting(), 1, "its README is still waited on");
+
+        mover.pass();
+        far.take_up_again = Some(Instant::now());
+        talk(&mut near, &mut far);
+        assert_eq!(
+            kestrel.read("README.md").as_deref(),
+            Some("# Shared\n"),
+            "tried again, skiff's README is taken"
+        );
+        assert_eq!(far.waiting(), 0, "and nothing is waited on");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_held_back_holds_failing_as_the_hold_lifts_is_kept_for_its_retry() {
+        // Proves that a Holds kept back while the quests above were
+        // withheld, which fails to be heard as the hold lifts, refuses its
+        // quest and is kept for the retry, rather than logged and lost.
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
+        under_top(&skiff, top, child);
+        // Ended here, so taking up what skiff shares passes over it and
+        // only its held-back Holds brings it back.
+        put(
+            &kestrel.places.quests,
+            &format!("{top}/README.md"),
+            "---\nstatus: concluded\n---\n# Top\n",
+        );
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        near.withhold_above(true);
+        let said = far.look().expect("skiff looks");
+        carry(said, &mut far, &mut near);
+        assert!(
+            near.held_back.contains_key(top),
+            "skiff's Holds is kept back"
+        );
+        // A lock leading nowhere keeps the parent's ledger from being held.
+        let lock = kestrel
+            .places
+            .state
+            .join("shared")
+            .join(format!("{top}.lock"));
+        std::os::unix::fs::symlink(kestrel.places.state.join("nowhere/lock"), &lock)
+            .expect("linked");
+
+        near.withhold_above(false);
+        near.look().expect("kestrel looks");
+        assert!(near.refused.contains(top), "the parent is refused");
+        assert!(
+            near.refused_holds
+                .get(top)
+                .is_some_and(|files| files.contains_key(README)),
+            "keeping the Holds kept back"
+        );
+
+        fs::remove_file(&lock).expect("unlinked");
+        near.take_up_again = Some(Instant::now());
+        talk(&mut near, &mut far);
+        assert_eq!(
+            fs::read_to_string(kestrel.places.record(top).join("README.md"))
+                .ok()
+                .as_deref(),
+            Some(TOP_README),
+            "tried again, its README is taken"
+        );
+    }
+
+    #[test]
+    fn a_refused_quest_is_tried_once_a_look_as_a_hold_lifts() {
+        // Proves a look that both tries the refused quests again, their
+        // wait over, and takes up what a lifted hold kept back tries each
+        // refused quest once, not once for each.
+        let (_skiff, _kestrel, mut near, mut far, mover) = kestrel_moving(Errno::ACCESS);
+        talk(&mut near, &mut far);
+        assert!(far.refused.contains(QUEST), "refused");
+        far.withhold_above(true);
+        far.withhold_above(false);
+        far.take_up_again = Some(Instant::now());
+        let before = mover.tried();
+
+        far.watch.hear_anything();
+        far.look().expect("kestrel looks");
+
+        assert_eq!(mover.tried() - before, 1, "its notes are tried once");
     }
 
     #[test]
@@ -5012,12 +5378,12 @@ mod tests {
             "and both ends hold it"
         );
         assert_eq!(
-            kestrel.read(&beside(plan, "skiff")),
+            kestrel.read(&theirs_beside(plan, "skiff")),
             Some(at(&kestrel)),
             "the other's is kept beside it, naming places as this machine does"
         );
         assert_eq!(
-            skiff.read(&beside(plan, "skiff")),
+            skiff.read(&theirs_beside(plan, "skiff")),
             None,
             "and never crosses back"
         );
@@ -5037,7 +5403,7 @@ mod tests {
             "as a finding to the quest's whole group"
         );
         assert!(
-            told[0].text.contains(&beside(plan, "skiff")),
+            told[0].text.contains(&theirs_beside(plan, "skiff")),
             "naming where the other's is: {}",
             told[0].text
         );
