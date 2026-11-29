@@ -441,6 +441,7 @@ pub async fn run(
         sent: BTreeMap::new(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        refusals: Refusals::default(),
         _claim: claim,
     };
 
@@ -1300,6 +1301,9 @@ struct End<S> {
     /// as it changes, so each is put again as this machine's sessions
     /// move, and stands once the one here has ended.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// The presences the other end sent that the store refused as not
+    /// its to say, and that the log was told of.
+    refusals: Refusals,
     exchange: Option<Exchange>,
     /// This machine's own health, as its node keeps it, which a word
     /// moving has said again at once rather than with the next minute's
@@ -1311,6 +1315,34 @@ struct End<S> {
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
     _claim: Claim,
+}
+
+/// The sessions whose presence the store refused as not the other end's
+/// to say, and that the log was told of. The other end says a presence
+/// again at each change of its session, so a refusal that stands would
+/// otherwise be said at every change; each is said once, until its
+/// presence is kept or the other end says it ended.
+#[derive(Default)]
+struct Refusals(HashSet<String>);
+
+impl Refusals {
+    /// Whether `put`, of `session`'s presence, is one to tell the log of:
+    /// any refusal but one as not the other end's to say, which is told
+    /// only the first time.
+    fn first(&mut self, session: &str, put: &io::Result<()>) -> bool {
+        match put {
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
+                self.0.insert(session.to_owned())
+            }
+            _ => true,
+        }
+    }
+
+    /// Forgets that `session` was refused, as its presence was kept or
+    /// has ended, so a later refusal is told again.
+    fn forget(&mut self, session: &str) {
+        self.0.remove(session);
+    }
 }
 
 /// This machine's own health as an end of a link says it.
@@ -1688,6 +1720,7 @@ impl<S: Store> End<S> {
             Frame::Ended { session } => {
                 self.carried.remove(&session);
                 self.unkept.remove(&session);
+                self.refusals.forget(&session);
                 self.store.remove_presence(&session, &self.other)?;
             }
             Frame::Share(say) => {
@@ -2187,7 +2220,9 @@ impl<S: Store> End<S> {
             }
         }
         let put = self.keep_presence(session, body, leases);
-        self.kept(session, put);
+        if self.refusals.first(session, &put) {
+            self.kept(session, put);
+        }
     }
 
     /// Keeps `body`, the presence the other end sent of `session`, with
@@ -2205,6 +2240,7 @@ impl<S: Store> End<S> {
         match &put {
             Ok(()) => {
                 self.unkept.remove(session);
+                self.refusals.forget(session);
                 self.carried.insert(session.to_owned());
                 if let Some(leases) = leases {
                     self.kept(
@@ -4235,6 +4271,32 @@ mod tests {
             })
         })
         .await;
+    }
+
+    #[test]
+    fn a_presence_refused_as_not_the_other_ends_is_told_once_until_kept_or_ended() {
+        let denied =
+            || -> io::Result<()> { Err(io::Error::from(io::ErrorKind::PermissionDenied)) };
+        let invalid = || -> io::Result<()> { Err(io::Error::from(io::ErrorKind::InvalidData)) };
+        let mut refusals = Refusals::default();
+        assert!(refusals.first("moved", &denied()), "told the first time");
+        assert!(
+            !refusals.first("moved", &denied()),
+            "and not at the next change"
+        );
+        assert!(
+            refusals.first("dozing", &denied()),
+            "another session's told apart"
+        );
+        assert!(
+            refusals.first("moved", &invalid()) && refusals.first("moved", &invalid()),
+            "any other refusal told each time"
+        );
+        refusals.forget("moved");
+        assert!(
+            refusals.first("moved", &denied()),
+            "told again once it was kept or ended"
+        );
     }
 
     /// Whether `store` holds `session` as living on `machine`.
