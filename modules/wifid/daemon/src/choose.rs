@@ -222,6 +222,17 @@ const LEAST: u32 = 25;
 const QUICKER_BY: f64 = 0.7;
 const QUICKER: Duration = Duration::from_millis(10);
 
+/// How much of what a trial lost the point it went back to must lose over
+/// its first whole span back for the two to have lost alike, the loss
+/// being behind both rather than the tried point's own. The card hears
+/// one point at a time, so the span just after the back is the nearest it
+/// has to what the point left carried over the trial's own minutes. From
+/// 00:47 to 01:12 on 29 Nov 2026 every radio of one access point lost 15
+/// to 33% of the card's echoes at once while its link rate and signal
+/// held, so a point losing 15 against a trial's 33, under half of it,
+/// still shared the spell; two radios were each kept off an hour for it.
+const ALIKE: f64 = 0.4;
+
 /// How much worse a trial may carry before the card goes back.
 const WORSE: Duration = Duration::from_millis(10);
 const WORSE_LOSS: f64 = 2.0;
@@ -364,6 +375,15 @@ pub struct Chooser {
     /// The access point a move on trial never reached, kept off from the
     /// last choice, and for how long, for the journal to say so.
     unreached: Option<(String, Duration)>,
+    /// The access point the card carried badly on where a look just ended
+    /// heard no other of its network, for the journal to say so.
+    unheard: Option<String>,
+    /// A trial gone back from for its loss, whose keep-off waits on what
+    /// the point gone back to loses over its first whole span back.
+    weighing: Option<Weighing>,
+    /// The keep-off the last choice lifted, as the point gone back to lost
+    /// alike, for the journal to say so.
+    lifted: Option<Lifted>,
     /// When a move judged last never stood. Another within `SPURNED` of it
     /// holds a whole settle, not a span: a stranger in radio range sending
     /// the network's name from point after point, none of which answers,
@@ -480,8 +500,37 @@ struct Gave {
     stood: bool,
 }
 
+/// A trial gone back from for its loss, kept off until the point gone
+/// back to says, over its first whole span back, whether it lost alike.
+struct Weighing {
+    from: String,
+    to: String,
+    /// What the trial lost, in percent.
+    lost: f64,
+    /// When the card was sent back.
+    back: Instant,
+    /// The tried point's keep-off and count of backs before this one,
+    /// put back where the two lost alike, as the trial said nothing.
+    kept: Option<Kept>,
+    struck: Option<Struck>,
+}
+
+/// A keep-off lifted as the point gone back to lost alike to the trial.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Lifted {
+    /// The access point tried and no longer kept off.
+    pub point: String,
+    /// The access point gone back to.
+    pub from: String,
+    /// What the trial lost, and what the point gone back to lost over its
+    /// first whole span back, in percent.
+    pub tried: f64,
+    pub back: f64,
+}
+
 /// An access point kept off, until when, and until when a failing link
 /// may not leave for it either.
+#[derive(Clone)]
 struct Kept {
     until: Instant,
     /// One kept off for carrying worse only than the usual carried no
@@ -517,6 +566,7 @@ enum Carrying {
 
 /// How many times running an access point's trials went back, and until
 /// when the last kept it off.
+#[derive(Clone, Copy)]
 struct Struck {
     times: u32,
     until: Instant,
@@ -592,6 +642,7 @@ impl Chooser {
         let (point, measured, signal, frequency) = on;
         self.kept_lately = self.kept_wide.take();
         let young = self.young(now, point);
+        self.weigh_back(now, (point, measured), young);
         let failing = measured.lost > FAILING;
         let carried_badly = badly(measured);
         // A card on a wider band bringing a download down is slowed by the
@@ -600,12 +651,11 @@ impl Chooser {
         // slower.
         let queued = wide(frequency) && slowed_by_its_own(measured);
         let queued_lately = queued || self.queued.is_some_and(|at| now.duration_since(at) <= TAIL);
-        if queued {
-            self.queued = Some(now);
-        }
+        self.queued = if queued { Some(now) } else { self.queued };
         // A failing link is left on its first minute, a merely bad one on
         // its second.
-        let lately = if self.again.take() == Some(now) {
+        let looked_over = self.again.take() == Some(now);
+        let lately = if looked_over {
             self.badly_before.clone()
         } else {
             let lately =
@@ -732,7 +782,8 @@ impl Chooser {
         let kept = holds_wide && chosen.is_none();
         self.keep_wide(kept, (point, signal, frequency), others, once, &ours);
         let Some(chosen) = chosen else {
-            return self.unchosen(now, on, others, (bad, holds_wide && !queued), crowded);
+            let held = holds_wide && !queued;
+            return self.unchosen(now, on, others, (bad, held, looked_over), crowded);
         };
         let banded = banded.is_some() && used(measured);
         let widened = !wide(frequency) && wide(chosen.frequency);
@@ -843,15 +894,22 @@ impl Chooser {
     /// it uses its narrower one's room, or a quieter channel where its own
     /// is crowded. A wider band holding well may take no narrower one, so
     /// carrying badly, not for its own download (`held`), and hearing only
-    /// those, it looks for another.
+    /// those, it looks for another. Carrying badly and hearing no other at
+    /// all just after a look ended (`looked_over`), it's said to hear none,
+    /// as only then is that what the air holds: the list read before a look
+    /// is what wpa_supplicant last heard, which may be minutes old or
+    /// empty, as at 00:48 and 01:10 on 29 Nov 2026, when the router named
+    /// two more radios of the network.
     fn unchosen(
         &mut self,
         now: Instant,
         (point, measured, signal, frequency): (&str, &Measured, i16, u32),
         others: &[Other],
-        (bad, held): (bool, bool),
+        (bad, held, looked_over): (bool, bool, bool),
         crowded: Option<u8>,
     ) -> Choice {
+        let unheard = bad && others.iter().all(|other| other.point == point);
+        self.unheard = (looked_over && unheard).then(|| point.to_owned());
         let narrow = frequency != 0 && !wide(frequency);
         let alone = bad
             && others
@@ -962,6 +1020,65 @@ impl Chooser {
     /// keep-off, and the point it was tried from, if one did, said once.
     pub fn freed(&mut self) -> Option<(String, String)> {
         self.freed.take()
+    }
+
+    /// The access point the card carried badly on as the look that just
+    /// ended heard no other of its network, if it did, said once.
+    pub fn unheard(&mut self) -> Option<String> {
+        self.unheard.take()
+    }
+
+    /// The keep-off the last choice lifted as the point gone back to lost
+    /// alike to the trial, if it did, said once.
+    pub fn lifted(&mut self) -> Option<Lifted> {
+        self.lifted.take()
+    }
+
+    /// Weighs a trial gone back from for its loss against what the point
+    /// gone back to lost over its first whole span back, the nearest the
+    /// card has to what that point carried over the trial's own minutes.
+    /// Losing past `LOSSY` and `ALIKE` of what the trial lost, the loss
+    /// was behind both points, so the trial said nothing of the one tried:
+    /// its keep-off and count of backs go back to what they were before it,
+    /// none for a point never kept off. A keep-off is otherwise all the
+    /// hold the chooser has on a point, but one lifted here isn't tried
+    /// again blind in the spell: what it lost on trial is known of it for
+    /// the span and the hour after (moves.rs), and the chooser leaves for
+    /// a point known only where it carried far quicker and lost no more.
+    /// An hour's keep-off would instead hold the card off it long after a
+    /// spell of 25 minutes ended. A card found elsewhere, or with no whole
+    /// span back by the second span after the back, as after a drop or a
+    /// sleep, has nothing to weigh by, and the keep-off stands.
+    fn weigh_back(&mut self, now: Instant, (point, measured): (&str, &Measured), young: bool) {
+        let Some(weighing) = self.weighing.take() else {
+            return;
+        };
+        let fresh = now.saturating_duration_since(weighing.back) < SPAN.saturating_mul(2);
+        if point != weighing.from || !fresh {
+            return;
+        }
+        if young {
+            self.weighing = Some(weighing);
+            return;
+        }
+        let alike = measured.lost > LOSSY && measured.lost >= weighing.lost * ALIKE;
+        if !alike {
+            return;
+        }
+        match weighing.kept {
+            Some(kept) => self.spurned.insert(weighing.to.clone(), kept),
+            None => self.spurned.remove(&weighing.to),
+        };
+        match weighing.struck {
+            Some(struck) => self.struck.insert(weighing.to.clone(), struck),
+            None => self.struck.remove(&weighing.to),
+        };
+        self.lifted = Some(Lifted {
+            point: weighing.to,
+            from: weighing.from,
+            tried: weighing.lost,
+            back: measured.lost,
+        });
     }
 
     /// Forgets each access point kept off whose keep-off is over, and
@@ -1652,7 +1769,19 @@ impl Chooser {
         let usual = matches!(why, Against::Usually(_));
         let again = usual && self.usually.insert(moved, now).is_some();
         if again || !usual {
+            let kept = self.spurned.get(point).cloned();
+            let struck = self.struck.get(point).copied();
             self.spurn(point, &trial.from, again, now);
+            // A trial that lost may have lost what the point it left
+            // loses too, which only that point's span back can say.
+            self.weighing = (measured.lost > LOSSY).then(|| Weighing {
+                from: trial.from.clone(),
+                to: point.to_owned(),
+                lost: measured.lost,
+                back: now,
+                kept,
+                struck,
+            });
         }
         self.moved = Some(now);
         self.went_back = Some(why);
@@ -1972,8 +2101,8 @@ pub(crate) mod tests {
             p50: Some(Duration::from_millis(p95 / 3)),
             p95: Some(Duration::from_millis(p95)),
             lost,
-            retried: 1.0,
-            failed: 0.0,
+            retried: Some(1.0),
+            failed: Some(0.0),
             signal: Some(-50),
             moving: Some(200),
             room: None,
@@ -2115,8 +2244,8 @@ pub(crate) mod tests {
             p50: Some(Duration::from_micros(5800)),
             p95: Some(Duration::from_millis(p95)),
             lost: 0.0,
-            retried: 0.0,
-            failed: 0.0,
+            retried: Some(0.0),
+            failed: Some(0.0),
             signal: Some(-36),
             moving: Some(52),
             room: Some(1200),
@@ -2150,8 +2279,8 @@ pub(crate) mod tests {
             p50: Some(Duration::from_millis(4)),
             p95: Some(Duration::from_millis(p95)),
             lost: 0.0,
-            retried: 1.0,
-            failed: 0.0,
+            retried: Some(1.0),
+            failed: Some(0.0),
             signal: Some(-38),
             moving: Some(moving),
             room: Some(1080),
@@ -2265,8 +2394,8 @@ pub(crate) mod tests {
             p50: Some(p50),
             p95: Some(Duration::from_millis(p95)),
             lost: 0.0,
-            retried: 0.0,
-            failed: 0.0,
+            retried: Some(0.0),
+            failed: Some(0.0),
             signal: Some(-46),
             moving: Some(moving),
             room: Some(1200),
@@ -5697,6 +5826,203 @@ pub(crate) mod tests {
         let judged = chooser.choose(minute, (HALL, &failing, -53, CH52), &[], false);
 
         assert_eq!(judged, Choice::Back(DESK.into()), "15% lost is judged");
+    }
+
+    /// A chooser whose card carried badly on the desk and heard no other
+    /// of its network in wpa_supplicant's last list, so looked, and the
+    /// look ending `after` that. Its choice to look is given.
+    pub(crate) fn looked_hearing_none(after: Duration, start: Instant) -> (Chooser, Choice) {
+        let mut chooser = after_a_bad_minute(DESK);
+        let badly = carried(119, 0.5);
+        let looks = chooser.choose(start, (DESK, &badly, -50, CH52), &[], false);
+        chooser.looked_over(start + after);
+        (chooser, looks)
+    }
+
+    #[test]
+    fn a_card_is_said_to_hear_no_other_only_once_a_look_comes_back_empty() {
+        let start = Instant::now();
+        let after = Duration::from_secs(6);
+        let badly = carried(119, 0.5);
+        let at = (DESK, &badly, -50, CH52);
+
+        let (mut empty, looks) = looked_hearing_none(after, start);
+        let before_the_look = empty.unheard();
+        let stays = empty.choose(start + after, at, &[], false);
+        let said = empty.unheard();
+        let said_again = empty.unheard();
+        let minute = empty.choose(start + after + Duration::from_secs(60), at, &[], false);
+        let without_a_look = empty.unheard();
+        let (mut heard, _) = looked_hearing_none(after, start);
+        let near = [hall(-53, Some(20), None)];
+        let tries = heard.choose(start + after, at, &near, false);
+
+        assert_eq!(
+            looks,
+            Choice::Look,
+            "a card carrying badly alone didn't look"
+        );
+        assert_eq!(
+            before_the_look, None,
+            "wpa_supplicant's last list was taken as the air"
+        );
+        assert_eq!(stays, Choice::Stay, "a look come back empty moved the card");
+        assert_eq!(
+            said,
+            Some(DESK.into()),
+            "a look come back empty wasn't said"
+        );
+        assert_eq!(said_again, None, "a look come back empty was said twice");
+        assert_eq!(minute, Choice::Stay, "a card that just looked looked again");
+        assert_eq!(
+            without_a_look, None,
+            "a choice with no look before it said none heard"
+        );
+        assert_eq!(
+            tries,
+            Choice::Try(HALL.into()),
+            "the hall the look found wasn't tried"
+        );
+        assert_eq!(
+            heard.unheard(),
+            None,
+            "a look that found the hall said none heard"
+        );
+    }
+
+    /// A chooser whose card left the desk losing 15%, as every radio of
+    /// one access point did from 00:47 on 29 Nov 2026, tried the hall, went
+    /// back on the hall's 25% a minute on, and was chosen for on the desk
+    /// carrying `back` over the span after, the second choice a whole span
+    /// since the back. Its two choices back on the desk are given.
+    pub(crate) fn tried_the_hall_losing(back: &Measured, start: Instant) -> (Chooser, [Choice; 2]) {
+        let mut chooser = after_a_bad_minute(DESK);
+        let near = [hall(-53, Some(20), None)];
+        let left = carried(400, 15.0);
+        let tried = chooser.choose(start, (DESK, &left, -50, CH52), &near, false);
+        assert_eq!(
+            tried,
+            Choice::Try(HALL.into()),
+            "the desk losing 15% wasn't left"
+        );
+        let minute = start + Duration::from_secs(60);
+        let lost = carried(400, 25.0);
+        let judged = chooser.choose(minute, (HALL, &lost, -53, CH52), &[], false);
+        assert_eq!(
+            judged,
+            Choice::Back(DESK.into()),
+            "the hall's 25% wasn't gone back from"
+        );
+        assert!(
+            chooser.keeps_off(HALL, minute),
+            "the hall wasn't kept off at the back"
+        );
+        let young = chooser.choose(minute + SPAN / 2, (DESK, back, -50, CH52), &[], false);
+        // Said that minute, as the daemon says each choice's asides.
+        chooser.held();
+        let whole = chooser.choose(minute + SPAN, (DESK, back, -50, CH52), &[], false);
+        (chooser, [young, whole])
+    }
+
+    #[test]
+    fn a_trial_losing_as_the_point_it_left_does_once_back_keeps_nothing_off() {
+        let start = Instant::now();
+        let shared = carried(400, 18.0);
+        let (mut chooser, [young, whole]) = tried_the_hall_losing(&shared, start);
+        let at = start + Duration::from_secs(60) + SPAN;
+
+        assert_eq!(
+            young,
+            Choice::Stay,
+            "the desk failing just after the back didn't hold"
+        );
+        assert_eq!(
+            whole,
+            Choice::Look,
+            "the desk failing alone a span back didn't look"
+        );
+        assert!(
+            !chooser.keeps_off(HALL, at),
+            "the hall stayed kept off though the desk lost 18% back against its 25%"
+        );
+        let lifted = Lifted {
+            point: HALL.into(),
+            from: DESK.into(),
+            tried: 25.0,
+            back: 18.0,
+        };
+        assert_eq!(
+            chooser.lifted(),
+            Some(lifted),
+            "the lifted keep-off wasn't said"
+        );
+        assert_eq!(chooser.lifted(), None, "the lifted keep-off was said twice");
+        assert!(
+            !chooser.struck.contains_key(HALL),
+            "a trial that said nothing of the hall counted toward its next keep-off"
+        );
+    }
+
+    #[test]
+    fn a_trial_losing_where_the_point_it_left_carries_well_once_back_stays_kept_off() {
+        let start = Instant::now();
+        let well = carried(30, 0.5);
+        let (mut chooser, _) = tried_the_hall_losing(&well, start);
+        let at = start + Duration::from_secs(60) + SPAN;
+
+        assert_eq!(
+            chooser.kept_for(HALL, at),
+            Some(SPURNED.saturating_sub(SPAN)),
+            "the hall, alone in losing 25%, wasn't kept off its hour"
+        );
+        assert_eq!(
+            chooser.lifted(),
+            None,
+            "a keep-off that stands was said lifted"
+        );
+    }
+
+    #[test]
+    fn a_trial_is_weighed_only_by_a_whole_span_on_the_point_it_left_just_after_the_back() {
+        let start = Instant::now();
+        let minute = start + Duration::from_secs(60);
+        let shared = carried(400, 18.0);
+        let near = [hall(-53, Some(20), None)];
+        let tried = || {
+            let mut chooser = after_a_bad_minute(DESK);
+            chooser.choose(start, (DESK, &carried(400, 15.0), -50, CH52), &near, false);
+            chooser.choose(minute, (HALL, &carried(400, 25.0), -53, CH52), &[], false);
+            chooser
+        };
+        // A span back younger than `SPAN` holds the roam's own outage.
+        let mut young = tried();
+        young.choose(minute + SPAN / 2, (DESK, &shared, -50, CH52), &[], false);
+        // Found on a third point a whole span after the back, then on the
+        // desk past the second span, no span is the desk's just after the
+        // trial.
+        let elsewhere = elsewhere().point;
+        let mut moved = tried();
+        moved.choose(minute + SPAN, (&elsewhere, &shared, -55, CH52), &[], false);
+        moved.choose(minute + SPAN * 3, (DESK, &shared, -50, CH52), &[], false);
+
+        assert!(
+            young.keeps_off(HALL, minute + SPAN / 2),
+            "the hall's keep-off was lifted by a span holding the roam back"
+        );
+        assert_eq!(
+            young.lifted(),
+            None,
+            "a keep-off still weighed was said lifted"
+        );
+        assert!(
+            moved.keeps_off(HALL, minute + SPAN * 3),
+            "the hall's keep-off was lifted by a span not the desk's just after the back"
+        );
+        assert_eq!(
+            moved.lifted(),
+            None,
+            "a keep-off that stands was said lifted"
+        );
     }
 
     #[test]
