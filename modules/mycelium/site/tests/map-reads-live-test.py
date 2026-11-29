@@ -410,9 +410,9 @@ def own_titled() -> dict[str, list[dict[str, object]]]:
 # as a node said them before it said titles: a plan's next step, a subject,
 # a quest, a tree in the harbour repository, who started it, and nothing
 # but its folder, with pi's own window title. Each one the map can name by
-# its one thing, and gather by its repository or its machine, the map's
-# check names ungrouped; the one it can name only by its place, unnamed;
-# and the one its starter's network holds, none, as that network takes it.
+# its one thing but gather only by its machine, the map's check names
+# ungrouped; the one it can name only by its place, unnamed; and none for
+# the one its repository gathers, nor the one its starter's network holds.
 STARTER = "TERN03"
 SAID = {
     "PLAN01": {"plan": {"plan": "PLAN-20261116-HULL", "item": 3, "next": "Caulk the Hull"}},
@@ -427,7 +427,6 @@ UNSAID_FAILURES = {
     "PLAN01": ("kestrel", "ungrouped"),
     "SUBJ01": ("kestrel", "ungrouped"),
     "QUES01": ("kestrel", "ungrouped"),
-    "TREE01": ("kestrel", "ungrouped"),
     "WORLD1": ("osprey", "unnamed"),
 }
 
