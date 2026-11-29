@@ -1100,8 +1100,7 @@ mod tests {
         let folder = dir.path().join("mesh-workflow/messages");
         fs::create_dir_all(&folder).expect("the messages folder");
         fs::remove_file(&kept_at).expect("the last hour taken away");
-        send_claims_and_keep(&mesh, vec![ask()], &kept_at, record)
-            .expect("the claim's ask went");
+        send_claims_and_keep(&mesh, vec![ask()], &kept_at, record).expect("the claim's ask went");
         assert_eq!(
             fs::read_dir(&folder).expect("the messages read").count(),
             1,
