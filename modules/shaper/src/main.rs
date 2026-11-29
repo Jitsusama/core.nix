@@ -452,6 +452,7 @@ impl Shaped {
             agents_vpn: inside.1,
             agents_held: lanes::held_to(self.agents_share),
             relay_lane: relay.0,
+            agents_best: agents,
         };
         let dt = self.split_at.replace(t).map_or(1.0, |at| t - at);
         let split = self.lanes.split(&seen, dt);

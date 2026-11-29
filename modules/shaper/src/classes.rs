@@ -40,8 +40,8 @@ pub struct Sets {
     /// anything they send Meet's media servers.
     pub app4: Vec<String>,
     /// Each account's agents, whose own units' best effort, such as a
-    /// node's tunnels, is counted apart from Joel's once the sessions and
-    /// the relay inside are sorted.
+    /// node's tunnels, is counted apart from Joel's once the pi sessions
+    /// inside are sorted.
     pub agents4: Vec<String>,
     /// Programs that are calls through and through: Tuple's daemon.
     pub video5: Vec<String>,
