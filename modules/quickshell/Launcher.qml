@@ -99,6 +99,7 @@ import "launcher/Order.js" as Order
 import "launcher/PlaceRow.js" as PlaceRow
 import "launcher/SystemPart.js" as SystemPart
 import "launcher/Weighing.js" as Weighing
+import "launcher/WidestVerb.js" as WidestVerb
 import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
@@ -3716,19 +3717,14 @@ Scope {
     // far end for the widest Return word the words file names"). A room
     // kept for "connect" alone let "\u21b5 brighten" move Return on the
     // first letter; "connect", which a network's source says, stays the
-    // least. A source's own wider verb may still move it once.
+    // least. A source's own wider verb may still move it once. Each
+    // distinct verb is weighed once (launcher/WidestVerb.js): the first
+    // opening since the shell started, with nothing weighed yet, measured
+    // every one of about 1,803 things' verbs twice, against the widest so
+    // far, 6 to 8 ms of the 141 and 209 ms before its frame (2026-11-27),
+    // though most things share a handful of verbs.
     function widestVerb(things) {
-        let widest = "connect";
-        for (const entry of things) {
-            const states = Object.values(entry.states ?? {});
-            for (const verb of [entry.verb].concat(states.map(state => state.verb))) {
-                if (typeof verb === "string"
-                    && statusLine.keys.advance("\u21b5", verb)
-                        > statusLine.keys.advance("\u21b5", widest))
-                    widest = verb;
-            }
-        }
-        return widest;
+        return WidestVerb.among(things, verb => statusLine.keys.advance("\u21b5", verb));
     }
     // Return and its widest word on the find, where the launcher opens,
     // and the completion key the first letter brings, since room is held
@@ -9358,7 +9354,18 @@ Scope {
             return drawn;
         const here = (trail ?? "") + "/" + String(item).replace(/\(0x[0-9a-f]+\)/, "")
             .replace(/_QMLTYPE_[0-9]+/, "");
-        const at = item.mapToItem(into, 0, 0);
+        // A mark says where its glyph's ink stands down its parent
+        // (Mark.qml's inkFrom), which a box its face's line tall, and
+        // taller than the name's, leaves empty above and below; judged
+        // by that box, a whole mark at a list's foot read as cut.
+        const marked = typeof item.inkFrom === "number" && typeof item.inkTo === "number"
+            && item.inkTo > item.inkFrom && item.parent !== null;
+        // A mark is placed from its parent, whose terms its ink is said in
+        // and which its own transform doesn't move: a turned mark's half
+        // turn (Mark.qml) maps its own top left to about twice its turn's
+        // origin, which put its room, its ink and its x that far off.
+        const at = marked ? item.parent.mapToItem(into, item.x, item.y)
+            : item.mapToItem(into, 0, 0);
         const own = { x: at.x, y: at.y, width: item.width, height: item.height };
         const shows = item.clip && item !== floor
             ? (clipped === null ? own : Contained.shared(clipped, own)) : clipped;
@@ -9380,11 +9387,15 @@ Scope {
             const down = item.height - item.contentHeight;
             const aligned = item.verticalAlignment === Qt.AlignBottom ? down
                 : item.verticalAlignment === Qt.AlignVCenter ? down / 2 : 0;
+            const inkTop = marked ? item.parent.mapToItem(into, 0, item.inkFrom) : null;
+            const inkFoot = marked ? item.parent.mapToItem(into, 0, item.inkTo) : null;
             const inked = {
                 x: at.x + (item.horizontalAlignment === Qt.AlignRight ? across
                     : item.horizontalAlignment === Qt.AlignHCenter ? across / 2 : 0),
-                y: at.y + (fixed && item.lineCount > 0 ? lines.top : aligned),
-                width: item.contentWidth, height: lines.height
+                y: marked ? inkTop.y
+                    : at.y + (fixed && item.lineCount > 0 ? lines.top : aligned),
+                width: item.contentWidth,
+                height: marked ? inkFoot.y - inkTop.y : lines.height
             };
             const ink = shows === null ? inked : Contained.shared(inked, shows);
             if (ink !== null) {
@@ -10545,6 +10556,11 @@ Scope {
             // whether the wheel or a flick still moves the view.
             groundCut: list.groundCut(),
             moving: list.moving,
+            // How many times it has come to rest, and whether it stands at
+            // its top or its foot, where the wheel can't move it that way.
+            movements: list.movementsEnded,
+            atTop: list.atYBeginning,
+            atFoot: list.atYEnd,
             // How wide its caret is drawn, and whether it's drawn: not in
             // normal. How lit it is as it blinks isn't said, since this is
             // said on every change.
@@ -12465,7 +12481,7 @@ Scope {
 
     // Its first frame drawn, the opening is timed to it; drawn at its size,
     // it's filled in.
-    function openShown(begun, frame) {
+    function openShown(begun, frame, swappedAt) {
         if (!opening)
             return;
         const sized = drawnAsAsked();
@@ -12479,7 +12495,7 @@ Scope {
             presentedSized(frame);
         openFramesWaited += 1;
         if (openFirstDrawn < 0) {
-            openFirstDrawn = KeyTimes.now();
+            openFirstDrawn = swappedAt ?? KeyTimes.now();
             openFirstSplit = frameSplit({ frame, begun }, openFirstDrawn);
             openFirstMade = tallies();
             openFirstWeighings = keysWeighings;
@@ -12493,7 +12509,7 @@ Scope {
         // left shut, and said, since it shows at a size it wasn't asked.
         if (openFramesSized === 0)
             Report.say(`filled an opening not at its size, after ${openFramesWaited} frames`);
-        openDrawn();
+        openDrawn(undefined, undefined, swappedAt);
         // Filled once niri has presented that frame, not as it's swapped:
         // filled at once, niri presented the kept frame a median 132 ms
         // after it was drawn, against 33 ms for a letter's, since the
@@ -13292,7 +13308,9 @@ Scope {
         openWorkedClocks = feltClocks();
         openWorked = KeyTimes.now() - openAsked;
     }
-    function openDrawn(beganAt, frame) {
+    // Told when its frame was heard swapped (`swappedAt`), or timed as
+    // it's called where it wasn't waiting on a frame.
+    function openDrawn(beganAt, frame, swappedAt) {
         const asked = openAsked;
         openAsked = -1;
         // Shut before its frame, an opening makes no record, so what
@@ -13306,12 +13324,14 @@ Scope {
         }
         if ((!open && !opening) || asked < 0)
             return;
-        const sized = KeyTimes.now();
+        const sized = swappedAt ?? KeyTimes.now();
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the
-        // card's size, so it's felt from here, not from the first frame.
-        const felt = chordAt < 0 ? -1 : Math.round(Date.now() - chordAt);
+        // card's size, so it's felt from here, not from the first frame,
+        // and from as that frame was heard, however late this runs.
+        const felt = Presented.chordBefore(chordAt, sized, () => KeyTimes.now(),
+            () => Date.now());
         feltBegin(felt < 0 ? asked : sized - felt, felt >= 0);
         const heard = Math.round(chordHeardAfter);
         chordAt = -1;
@@ -14324,7 +14344,8 @@ Scope {
             enabled: root.afterFrames.length > 0 || root.afterFramesDrawing.length > 0
 
             // Each is told when its frame began, so a drawer's time says how
-            // much of it waited for its frame and how much drew it.
+            // much of it waited for its frame and how much drew it, and when
+            // the shell heard that frame swapped.
             function onAfterAnimating() {
                 const begun = KeyTimes.now();
                 // The frame about to begin, as FramePresentation will number it.
@@ -14333,7 +14354,7 @@ Scope {
                         || root.afterFrames.includes(root.openShown)) && root.openBegun < 0)
                     root.openBegun = begun;
                 root.afterFramesDrawing = root.afterFramesDrawing
-                    .concat(root.afterFrames.map(then => () => then(begun, frame)));
+                    .concat(root.afterFrames.map(then => heard => then(begun, frame, heard)));
                 root.afterFrames = [];
             }
 
@@ -14344,14 +14365,20 @@ Scope {
             // said as the key's (Joel's down onto Slack, 28 ms before the
             // shell heard its frame swapped, as the drawer made in 28,
             // 2026-11-13). Their own handlers then find nothing to time.
-            // Each is run as what waits on the frame is, so a throw timing
-            // one holds none of it back.
+            // What waited on it is told when the swap was heard, read once
+            // first, so an opening's time to its frame doesn't count the
+            // keys' or the acts' work here as heard late. Another
+            // frameSwapped handler Qt calls before this one, as this one
+            // enabled again after them is, still counts in it. Each is run
+            // as what waits on the frame is, so a throw timing one holds
+            // none of it back.
             function onFrameSwapped() {
+                const heard = KeyTimes.now();
                 Thrown.runEach([() => root.keysFrameSwapped(), () => root.actsFrameSwapped()],
                     said => console.warn(`launcher: timing a frame threw: ${said}`));
                 const due = root.afterFramesDrawing;
                 root.afterFramesDrawing = [];
-                root.afterFramesRun(due);
+                root.afterFramesRun(due.map(then => () => then(heard)));
                 if (root.afterFrames.length > 0)
                     card.Window.window?.update();
             }
@@ -15467,12 +15494,17 @@ Scope {
                             // And the widest any row has said there.
                             readonly property int sides: root.sidesWidest
                             boundsBehavior: Flickable.StopAtBounds
+                            // How many times the wheel or a flick has come to
+                            // rest, so a check can tell a turn that rested
+                            // where it set off from one not yet heard.
+                            property int movementsEnded: 0
                             // Where the wheel or a flick leaves a list that
                             // rests whole, it rests on a row's top, as a
                             // step does (Headings.rested).
                             onMovementEnded: {
                                 if (root.restsWhole)
                                     list.contentY = Headings.rested(list.contentY, list.headed());
+                                list.movementsEnded += 1;
                             }
                             // A row built past the view each way, so the
                             // next an arrow reaches is drawn before it's

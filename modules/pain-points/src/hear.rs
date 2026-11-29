@@ -876,7 +876,12 @@ fn owners_for(
         if pain.tries >= SEND_TRIES || pain.at < ears.at - fresh_for(pain, apart) {
             continue;
         }
-        let owner = route::own(&pain.session, pain.void, cells, routes).or_else(|| {
+        // A stall the provider caused goes by its subject, not to the cell
+        // it hit, unless that cell is kept apart, whose pains never leave it.
+        let own = (apart || !route::the_providers(pain))
+            .then(|| route::own(&pain.session, pain.void, cells, routes))
+            .flatten();
+        let owner = own.or_else(|| {
             // Kept apart, it is its own cell's alone, live or not.
             if apart {
                 return None;

@@ -355,6 +355,26 @@ fn a_run_not_naming_its_session_leaves_a_pain_kept_apart_its_own_cells() {
     }
 }
 
+/// A provider's stall goes by its subject, but one in a cell kept apart
+/// stays that cell's, so nothing of an errand kept apart reaches a hub.
+#[test]
+fn a_stall_the_provider_caused_in_a_cell_kept_apart_stays_its_own() {
+    let said = [user("a", "2026-11-16T19:50:00.000Z", "make the bar green")];
+    let place = apart_place("provider-apart", &said);
+    super::hubs::failed_at_the_provider(&place, "s-live", AT - 600_000);
+    let (_, sent) = run(&place, CELLS, true);
+    assert!(
+        place.heard().iter().any(route::the_providers),
+        "no provider stall was heard, so this case proves nothing"
+    );
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("the provider failing"))
+            && sent.iter().all(|(to, _)| to == "ABC123"),
+        "a provider's stall in a cell kept apart left it, or went nowhere: {sent:?}"
+    );
+}
+
 #[test]
 fn a_stall_hours_old_in_a_cell_kept_apart_goes_to_no_one() {
     let said = [user("a", "2026-11-16T17:00:00.000Z", "make the bar green")];
