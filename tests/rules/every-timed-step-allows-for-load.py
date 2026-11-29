@@ -38,9 +38,9 @@ list only shrinks. Every failure is printed before the check exits 1.
 
 import ast
 import json
-from collections import Counter
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
