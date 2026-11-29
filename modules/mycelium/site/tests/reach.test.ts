@@ -33,6 +33,7 @@ const hubs = new Map([
     "#machine.skiff",
     { key: "#machine.skiff", name: "Sessions on skiff", within: null, gathered: true },
   ],
+  ["#repository.oars", { key: "#repository.oars", name: "oars", within: null, gathered: true }],
 ]);
 
 /**
@@ -88,6 +89,11 @@ it("a receptor drawn alone is named, since it sits at the realm's edge", () => {
   assert.deepEqual(reachOf(now, drew({ "mail@skiff": "#machine.skiff" })).failures, [
     { cell: "mail@skiff", orchestration: null, owner: "mail@skiff", why: "alone" },
   ]);
+});
+
+it("a session gathered with its repository's cells is grouped by its work", () => {
+  const now = reading([{ name: "TERN11", machine: "skiff", type: "session", networks: [] }]);
+  assert.deepEqual(reachOf(now, drew({ TERN11: "#repository.oars" })).failures, []);
 });
 
 it("a session in no network is named, with its starter or else its machine to tell", () => {

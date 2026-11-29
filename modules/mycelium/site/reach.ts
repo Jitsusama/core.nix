@@ -7,7 +7,8 @@
 // a cell the map holds in no network it draws, or under one whose parents
 // it doesn't, which no step-in, fold or find can then reach; a session
 // named by nothing but where it runs; and a session drawn in no network
-// of the node's, gathered by its repository or its machine. Every
+// of the node's and gathered only by its machine, which says nothing of its
+// work, where one gathered by its repository is grouped by it. Every
 // cell the map holds in a drawn network can be found by its address and
 // opened, so holding it there is reaching it.
 //
@@ -96,6 +97,9 @@ type Model = {
 
 const ORCHESTRATION = "orchestration.";
 
+/** What the key of a group of cells gathered by their machine begins with (names.ts). */
+const BY_MACHINE = "#machine";
+
 /** The address an orchestration's network is named for. */
 function addressOf(network: string): string {
   return network.slice(ORCHESTRATION.length);
@@ -158,7 +162,10 @@ function missed(
   if (cell.type === "session" && drawn.named === "place") {
     return "unnamed";
   }
-  return cell.type === "session" && alone ? "ungrouped" : null;
+  // A session gathered with its repository's cells is grouped by its work;
+  // only one gathered by the machine it runs on says nothing of it.
+  const byMachine = drawn.loose?.key.startsWith(BY_MACHINE) === true;
+  return cell.type === "session" && alone && byMachine ? "ungrouped" : null;
 }
 
 /** Words of `value`, or nothing where it is blank or not words. */
