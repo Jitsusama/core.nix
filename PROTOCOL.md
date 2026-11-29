@@ -272,6 +272,22 @@ same code, each line a JSON value:
    machine keeps its file after it ends there: that file, ended, gives
    way to the presence from where it runs now, and its holding with it,
    while one whose process still lives there never does.
+   To a worker, a body goes only as far as the worker reads it, so
+   that what a machine says of its sessions doesn't grow as sessions
+   times workers. No worker runs the person's launcher, so none is sent
+   `trees`, `usage`, `hosted`, `landings`, `shares`, `subjects`,
+   `questInfo`, `repo`, `paused` or `cwd`, and a change of those alone
+   sends nothing. Beyond that, a session goes so only where one of the
+   worker's own sessions shares its quest: the same `quest`, or a
+   `#quest/` group at or under one of the other's. Every other goes as
+   a stub of who it is, keeping only `session`, `machine`,
+   `addresses`, `groups`, `stops`, `worksOn`, `driven`, `fence`,
+   `wake`, `state`, `busy`, `since`, `at`, `title`, `quest`, `owns`,
+   `wants`, `orchestratedBy`, `stewardedBy`, `signsSince` and `owner`:
+   what mesh and need routing, carries, placement, wakes and the
+   node's records read. A session whose quest a worker's session comes
+   to share goes whole at its next pace. Both cuts are the sender's
+   alone, so a worker of any build takes them.
 5. `{"Ended": {"session"}}`: a session of the sending end's machine has
    ended.
 6. `{"Share": say}`: talk about shared quests, as below. An end that
