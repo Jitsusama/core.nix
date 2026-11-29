@@ -4723,9 +4723,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
         // Proves a worker's link holds a presence whose fields only ticked
-        // past the minute, sends a move it reads within the pace all the
-        // same, and sends a tick again only once ten minutes have passed
-        // since the last send, with its latest `at`.
+        // for ten minutes, sends a move it reads within the pace while
+        // that tick is held, and sends a tick again ten minutes after the
+        // last send, with its latest `at`. The markers' ids sort after
+        // 16V6F4's, so a pass that sent it early sends it before them.
         let skiff = Memory::default();
         let saying = |at: &str, state: &str| json!({"session": "16V6F4", "at": at, "state": state});
         skiff.start_here("16V6F4", saying("2026-11-28T18:00:00Z", "idle"), true);
@@ -4750,15 +4751,16 @@ mod tests {
         .await;
         let mut lines = BufReader::new(far_reading).lines();
         heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let first_at = tokio::time::Instant::now();
 
-        skiff.start_here("16V6F4", saying("2026-11-28T18:00:20Z", "idle"), true);
-        tokio::time::advance(paced::REFRESH + paced::PACE).await;
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:02Z", "idle"), true);
         skiff.start_here("7ARV2T", json!({"session": "7ARV2T"}), true);
         let ticked = heard_until(&mut lines, |frame| presence_of(frame, "7ARV2T")).await;
-        skiff.start_here("16V6F4", saying("2026-11-28T18:01:30Z", "busy"), true);
+        tokio::time::advance(paced::PACE / 2).await;
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:05Z", "busy"), true);
         let moved = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
         let sent_at = tokio::time::Instant::now();
-        skiff.start_here("16V6F4", saying("2026-11-28T18:02:00Z", "busy"), true);
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:30Z", "busy"), true);
         tokio::time::advance(paced::WORKER_REFRESH.saturating_sub(paced::PACE)).await;
         skiff.start_here("20KSI7", json!({"session": "20KSI7"}), true);
         let early = heard_until(&mut lines, |frame| presence_of(frame, "20KSI7")).await;
@@ -4776,13 +4778,18 @@ mod tests {
             matches!(
                 moved.last(),
                 Some(Frame::Presence { body, .. })
-                    if body["at"] == "2026-11-28T18:01:30Z" && body["state"] == "busy"
+                    if body["at"] == "2026-11-28T18:00:05Z" && body["state"] == "busy"
             ),
             "the move went with the latest `at`: {moved:?}"
         );
         assert!(
-            gone_at >= sent_at + paced::WORKER_REFRESH,
-            "it went before ten minutes"
+            sent_at >= first_at + paced::PACE && sent_at < first_at + paced::PACE * 2,
+            "the move went on the pace, not with the held tick"
+        );
+        assert!(
+            gone_at >= sent_at + paced::WORKER_REFRESH
+                && gone_at < sent_at + paced::WORKER_REFRESH + paced::PACE,
+            "the tick went ten minutes after the move"
         );
         assert!(
             matches!(

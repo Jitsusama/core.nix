@@ -274,7 +274,8 @@ same code, each line a JSON value:
    on none of them, such a change goes at most once every 10 minutes,
    so there a far `at` lags by about ten minutes at most. A change held
    back goes as its body then reads, once its time comes, and before
-   the session is said to have ended. An older end sent a presence
+   the session is said to have ended; one a far end reads goes on its
+   own pace though a refresh is held. An older end sent a presence
    again whenever any of it changed. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
