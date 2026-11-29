@@ -38,7 +38,7 @@ const LASTS: i64 = 2 * 3600;
 const OWNER: &str = "1OGSE7";
 
 /// Who answers for a mesh cadence can't read: the measure's keeper.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// The address the harness sends every stop's hold from, whichever
 /// session sends it (its pineapple `HOLD_SENDER`): a hold only the

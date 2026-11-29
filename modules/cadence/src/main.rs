@@ -110,6 +110,14 @@ const FROM: &str = "CADENCE";
 /// ends its watch, and a wake's counts as answered in collaboration.
 const ANSWERS_GO: &str = "Send it to CADENCE: the mesh says that reaches no peer, but \
                           cadence reads it from what you send.";
+/// Who keeps cadence: answers for its own measures and those no owner
+/// takes, hears the cells' cause lines, and is asked when the loop's red
+/// lines don't fall. 1JQPPC kept it until its session ended; WCJQSG gave it
+/// to CGFUHT on 28 November (4de8e8f7).
+const KEEPER: &str = "CGFUHT";
+/// The keeper before, whose address cells still send their cause lines
+/// to, so those are heard as the keeper's own.
+const KEEPER_BEFORE: &str = "1JQPPC";
 /// Core's repository, which cadence keeps a bare clone of to read merges.
 const CORE: &str = "https://github.com/Jitsusama/core.nix";
 /// How far back the records are read, so the hour and the six hours a
