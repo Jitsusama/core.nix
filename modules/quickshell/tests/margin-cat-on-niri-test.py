@@ -78,8 +78,13 @@ WALKED = "walked cat "
 # The fewest steps a second its walk may take, the nested screen drawing at 60.
 SMOOTH = 50
 # The farthest, in the cat's own size, a step of a move may take it between two frames
-# the shell says, a builder's dropped frames included.
+# the shell says close together.
 STEPS_ON = 2
+# A walk's place follows its clock, so a frame a loaded builder holds carries the cat as far as
+# its pace goes in that time. The fastest it walks, in its own cells a second, and the longest
+# stride, in cells, its place is stepped by (MarginCat.js's HURRIES and LONGEST_STRIDE).
+HURRIES = 80
+LONGEST_STRIDE = 3
 # How long, in seconds, the launcher is held open over a walk, which steps none of it then.
 HELD = 2.0
 # The farthest, in ms, a held walk's clock may go on between its last step before the launcher
@@ -265,6 +270,27 @@ def steps(shell: Shell, since: int) -> list[Json]:
     said, _ = shell.said_since(since)
     reports = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
     return [at for at in reports if at is not None and at.get("walk")]
+
+
+def jumps(walked: list[Json]) -> list[str]:
+    """Give each pair of a walk's steps farther apart than its pace takes it between them.
+
+    A step may go `STEPS_ON` of its size, or as far as its fastest pace goes in the walk's time
+    between the two and a stride more, where a held frame makes that farther. One of four runs
+    on a loaded builder (2026-11-28) had two steps 26 px apart, more than two of its size.
+    """
+    wrong: list[str] = []
+    for before, after in itertools.pairwise(walked):
+        went = math.hypot(after["x"] - before["x"], after["y"] - before["y"])
+        apart = max(0.0, after["walk"]["t"] - before["walk"]["t"])
+        paced = (HURRIES * apart / 1000 + LONGEST_STRIDE) * before["size"] / before["cells"]
+        if went > max(STEPS_ON * before["size"], paced):
+            wrong.append(
+                f"{went:.0f} px from {before['x']}, {before['y']} at {before['walk']['t']} ms"
+                f" to {after['x']}, {after['y']} at {after['walk']['t']} ms,"
+                f" its size {before['size']}"
+            )
+    return wrong
 
 
 def unseen_only_between_frames(walked: list[Json], beats: list[str]) -> list[str]:
@@ -597,13 +623,26 @@ def test_a_column_off_the_screen_is_walked_to_along_the_strip(shell: Shell) -> N
         assert -size <= first_x < across / 2, (
             f"carried off the left edge, it came back in at {first_x} of {across}"
         )
-    jumps = [
-        (before["x"], after["x"])
-        for before, after in itertools.pairwise(walked)
-        if math.hypot(after["x"] - before["x"], after["y"] - before["y"])
-        > STEPS_ON * before["size"]
+    jumped = jumps(walked)
+    assert not jumped, f"the cat jumped along the strip: {jumped[:3]}"
+
+
+def test_a_step_may_go_as_far_as_its_pace_in_a_held_frame_and_no_farther() -> None:
+    """A walk's step is held to two of its size, or to its pace over a frame held longer.
+
+    At 12 px across 8 cells its fastest pace is 120 px a second: two steps 26 px apart 217 ms
+    on the walk's clock pass, as a loaded builder's held frame had them; 26 px in 16 ms is a
+    jump, and 24 px, two of its size, never is.
+    """
+
+    def at(x: float, t: float) -> Json:
+        return {"x": x, "y": 40, "size": 12, "cells": 8, "walk": {"t": t}}
+
+    assert jumps([at(1066, 1000), at(1040, 1217)]) == []
+    assert jumps([at(1066, 1000), at(1042, 1016)]) == []
+    assert jumps([at(1066, 1000), at(1040, 1016)]) == [
+        "26 px from 1066, 40 at 1000 ms to 1040, 40 at 1016 ms, its size 12"
     ]
-    assert not jumps, f"the cat jumped along the strip: {jumps[:3]}"
 
 
 def test_keys_back_on_its_column_ride_it_back_with_its_window(shell: Shell) -> None:
