@@ -2305,15 +2305,19 @@ mod tests {
         }
 
         fs::remove_file(store.presence().join("s-old.json")).expect("removed");
-        for watch in &mut watches {
-            tokio::time::timeout(PATIENCE, async {
-                while watch.changes.recv().await.expect("still told") != Change::Presence {}
-            })
-            .await
-            .expect("its going is told");
-        }
-        assert!(!has(&other), "gone from one clone's reading");
-        assert!(!has(&store), "and from the other's");
+        // What is waited on is the presence gone, not the first change
+        // told: macOS may still tell a change made before its watch
+        // began, so the first told can come before the going. Each change
+        // is told only once the generation it moves has moved, so where
+        // the going never moves it, this waits out its patience.
+        let [watch, _] = &mut watches;
+        tokio::time::timeout(PATIENCE, async {
+            while has(&other) || has(&store) {
+                watch.changes.recv().await.expect("still told");
+            }
+        })
+        .await
+        .expect("gone from every clone's reading once its going is told");
     }
 
     #[tokio::test]
