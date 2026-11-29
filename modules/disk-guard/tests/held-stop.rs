@@ -60,10 +60,13 @@ fn main() {
         Some(libc::SIGTERM),
         "it ended otherwise: {ended:?}"
     );
+    // The guard waits its STOP_PATIENCE on the step, then the watch's next
+    // look, 50 ms at most, lets the stop through, and the signal ends it.
+    let stop_waits = disk_guard::serve::STOP_PATIENCE + Duration::from_millis(150);
     assert!(
-        told.within(Duration::from_millis(750)),
+        told.within(stop_waits),
         "stopping {}",
-        told.said(Duration::from_millis(750))
+        told.said(stop_waits)
     );
 }
 
