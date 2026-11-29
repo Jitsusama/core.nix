@@ -725,6 +725,34 @@ def test_now_says_who_owes_an_answer_is_unknown_until_messages_answer(
     opened.close()
 
 
+# Who owes an answer is unknown for as long as the messages are unread, said as the line and
+# every drawer say how they stand: waited on past the patience, unreadable once the map isn't
+# live.
+OWED_WAITING = "Not known: Still waiting on the node's latest messages."
+OWED_BROKEN = "Not known: Couldn't read the node's latest messages."
+
+
+def test_who_owes_an_answer_is_unknown_as_the_messages_stand(
+    browser: Browser, slow_talk_served: Served
+) -> None:
+    root, server = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    page.keyboard.press(".")
+    expect(page.locator("#panel-title"), ". didn't open Now").to_have_text("Now")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "Now said who owes was unknown as reading past its patience").to_contain_text(
+        OWED_WAITING, timeout=TALK_PATIENCE_MS + PACE_MS
+    )
+    opened.loses(server)
+    the_map_stands(page, "stale")
+    expect(drawer, "Now said who owes was unknown as reading on a stale map").to_contain_text(
+        OWED_BROKEN, timeout=PACE_MS
+    )
+    opened.close()
+
+
 # Messages that never answer leave the map drawn, and past ten seconds it
 # says it is still waiting on them rather than reading them for good. A
 # busy node took 14 s on 26 November, so a slow one is said as waited on too.
