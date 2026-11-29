@@ -4990,6 +4990,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_message_let_go_is_kept_until_a_have_says_the_far_end_holds_it() {
+        // Proves a message held back, then let go as its peer's presence
+        // comes, is still judged again by the next link, though sent long
+        // before the last word heard, since the link that sent it dropped
+        // and the far end's Have doesn't list it; and that a Have listing
+        // it takes it off what is kept.
+        let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let kestrel = Frame::Presence {
+            session: "kestrel-1".to_owned(),
+            body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let held = recent(3_600_000, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let marker = recent(0, "16V6F4", 1);
+        said(&skiff, &marker, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
+        says(&mut far_writing, &[kestrel.clone()]).await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+        drop((far_writing, lines));
+        let _ = skiff_end.await;
+
+        let linked = |have: Vec<String>, last: Option<Frame>| {
+            let (skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+            async move {
+                let greeting = [
+                    Frame::Hello(realm("kestrel").hello()),
+                    Frame::Have {
+                        messages: have,
+                        living: Some(Vec::new()),
+                    },
+                ];
+                says(&mut far_writing, &greeting).await;
+                says(&mut far_writing, last.as_slice()).await;
+                (skiff_end, far_writing, BufReader::new(far_reading).lines())
+            }
+        };
+        let (again, far_writing, mut lines) = linked(Vec::new(), Some(kestrel)).await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+        drop((far_writing, lines));
+        let _ = again.await;
+        assert!(
+            skiff.held_back("kestrel", 0).contains(&held),
+            "what the far end never said it holds stays kept"
+        );
+
+        let (_held_now, _far_writing, mut lines) = linked(vec![held.clone()], None).await;
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        assert!(
+            !heard.iter().any(|frame| message_of(frame, &held)),
+            "a message the far end holds isn't sent again: {heard:?}"
+        );
+        assert!(
+            !skiff.held_back("kestrel", 0).contains(&held),
+            "and is kept no more once its Have lists it"
+        );
+    }
+
+    #[tokio::test]
     async fn a_have_gets_no_message_held_back() {
         // Proves a message held back from a link stays held back when the
         // far end's Have doesn't list it, since no peer it is for lives
