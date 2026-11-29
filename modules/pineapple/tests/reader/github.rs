@@ -34,7 +34,7 @@ use serde_json::{Value, json};
 
 use super::{
     Answered, PACE, PATIENCE, Running, a_stop, answering, answering_whole, decisions, each, home,
-    journal, journal_of, resumed, until_decided, until_marked_anew,
+    journal, journal_of, resumed, until, until_decided, until_marked_anew,
 };
 
 /// Where the GitHub reader marks how far it has read github.com.
@@ -165,16 +165,9 @@ fn keyring(home: &Path) -> PathBuf {
 
 /// Waits until the stand-in has been asked `more` requests beyond `from`.
 fn until_asked(asked: &Mutex<Vec<String>>, from: usize, more: usize) {
-    let began = test_pace::Timed::start();
-    while asked.lock().expect("what was asked").len() < from + more {
-        assert!(
-            began.within(PATIENCE),
-            "the reader asked nothing more: it {}",
-            began.said(PATIENCE)
-        );
-        // It asks every tenth of a second, so a short wait sees each round.
-        thread::sleep(Duration::from_millis(50));
-    }
+    until("the reader asked nothing more", || {
+        asked.lock().expect("what was asked").len() >= from + more
+    });
 }
 
 #[test]
@@ -465,15 +458,7 @@ fn github_an_incomplete_search_is_searched_again_from_as_far_back() {
     });
     let (home, last) = read_lately();
     let mut reading = github_reader(&home, &origin, &[]);
-    let began = test_pace::Timed::start();
-    while searches(&asked).len() < 2 {
-        assert!(
-            began.within(PATIENCE),
-            "it never searched twice: it {}",
-            began.said(PATIENCE)
-        );
-        thread::sleep(Duration::from_millis(50));
-    }
+    until("it never searched twice", || searches(&asked).len() >= 2);
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 
@@ -778,16 +763,9 @@ fn github_joels_resume_ends_only_shadow_stops_even_let_go_live() {
     a_stop(&home, "live", "pr:example/shop#12", false, 120);
     let mut reading = github_reader(&home, &origin, &["--live"]);
     until_decided(&home, 1);
-    let began = test_pace::Timed::start();
-    while resumed(&home, "named").is_null() {
-        assert!(
-            began.within(PATIENCE),
-            "Joel's resume ended nothing: it {}",
-            began.said(PATIENCE)
-        );
-        // As above, a short wait sees it land without spinning.
-        thread::sleep(Duration::from_millis(50));
-    }
+    until("Joel's resume ended nothing", || {
+        !resumed(&home, "named").is_null()
+    });
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 

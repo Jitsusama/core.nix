@@ -493,6 +493,21 @@ fn until_marked_anew(home: &Path, mark: &str) {
     }
 }
 
+/// Waits until `done`, within [`PATIENCE`] paced with the host's load, or
+/// fails saying what it never did, as `stuck`. The reader asks every tenth
+/// of a second, so a short wait sees each round without spinning.
+fn until(stuck: &str, mut done: impl FnMut() -> bool) {
+    let began = test_pace::Timed::start();
+    while !done() {
+        assert!(
+            began.within(PATIENCE),
+            "{stuck}: it {}",
+            began.said(PATIENCE)
+        );
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// Waits until the reader has written `count` decisions, or says it's stuck.
 fn until_decided(home: &Path, count: usize) {
     until_decided_in(&home.join("state/pineapple"), count);
