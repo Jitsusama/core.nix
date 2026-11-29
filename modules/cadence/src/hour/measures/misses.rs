@@ -208,15 +208,36 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
     Some(merges)
 }
 
-/// A checkout's main: its prefetched `origin/main` where it has one, which
-/// a background prefetch keeps newest even while plain fetches fail, else
-/// its `origin/main`, else its own `main`.
+/// A checkout's main: the newer by its commit of its prefetched
+/// `origin/main`, which a background prefetch keeps fresh while plain
+/// fetches fail, and its `origin/main`, which the hour's own fetch keeps
+/// fresh should the prefetch stop; else, with neither, its own `main`.
+/// Read in one call, so an hour's readers can't each see a different
+/// main (#7525's round, F1, F2, F11, F13, F16).
 fn main_of(path: &str) -> &'static str {
-    [PREFETCHED_MAIN, "origin/main"]
-        .into_iter()
-        .find(|main| command("git", &["-C", path, "rev-parse", "-q", "--verify", main]).is_ok())
-        .unwrap_or("main")
+    let newest = command(
+        "git",
+        &[
+            "-C",
+            path,
+            "for-each-ref",
+            "--sort=-committerdate",
+            "--count=1",
+            "--format=%(refname)",
+            PREFETCHED_MAIN,
+            ORIGIN_MAIN,
+        ],
+    )
+    .unwrap_or_default();
+    match newest.trim() {
+        PREFETCHED_MAIN => PREFETCHED_MAIN,
+        ORIGIN_MAIN => "origin/main",
+        _ => "main",
+    }
 }
+
+/// Where a fetch keeps origin's main.
+const ORIGIN_MAIN: &str = "refs/remotes/origin/main";
 
 /// Where git's background prefetch (`git maintenance`) keeps origin's main.
 const PREFETCHED_MAIN: &str = "refs/prefetch/remotes/origin/main";

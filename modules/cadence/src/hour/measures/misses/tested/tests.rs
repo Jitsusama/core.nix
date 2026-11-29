@@ -122,8 +122,14 @@ fn test(path: &'static str, name: &'static str) -> Test<'static> {
 
 /// What git says in `repo`, run as no one's config would change it.
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
+    git_at(repo, None, args)
+}
+
+/// What git says in `repo`, as `git` does, committing `at` that time where
+/// one is given.
+fn git_at(repo: &Path, at: Option<&str>, args: &[&str]) -> String {
+    let mut git = Command::new("git");
+    git.arg("-C")
         .arg(repo)
         .args(args)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -131,9 +137,11 @@ fn git(repo: &Path, args: &[&str]) -> String {
         .env("GIT_AUTHOR_NAME", "here")
         .env("GIT_AUTHOR_EMAIL", "here@example.org")
         .env("GIT_COMMITTER_NAME", "here")
-        .env("GIT_COMMITTER_EMAIL", "here@example.org")
-        .output()
-        .expect("git runs");
+        .env("GIT_COMMITTER_EMAIL", "here@example.org");
+    if let Some(at) = at {
+        git.env("GIT_COMMITTER_DATE", at);
+    }
+    let out = git.output().expect("git runs");
     assert!(
         out.status.success(),
         "git {args:?}: {}",
@@ -196,36 +204,55 @@ fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
     std::fs::remove_dir_all(&repo).ok();
 }
 
+/// A checkout's main is the newer of its prefetched main and its origin's,
+/// so a prefetch that stopped doesn't hold it back while fetches go on,
+/// nor a fetch that fails while the prefetch goes on; with neither, its
+/// own (#7525's round, F1, F2, F6, F11, F13).
 #[test]
-fn a_checkouts_main_is_its_prefetched_main_then_its_origins_then_its_own() {
+fn a_checkouts_main_is_the_newer_of_its_prefetched_and_origins_then_its_own() {
     let repo = std::env::temp_dir().join(format!("cadence-main-of-{}", std::process::id()));
     std::fs::remove_dir_all(&repo).ok();
     std::fs::create_dir_all(&repo).expect("a scratch history");
     git(&repo, &["init", "-q", "-b", "main"]);
-    git(&repo, &["commit", "-q", "--allow-empty", "-m", "first"]);
+    let commit = |message: &str, at: &str| {
+        git_at(
+            &repo,
+            Some(at),
+            &["commit", "-q", "--allow-empty", "-m", message],
+        );
+        git(&repo, &["rev-parse", "HEAD"])
+    };
+    let older = commit("older", "2026-11-01T00:00:00Z");
+    let newer = commit("newer", "2026-11-02T00:00:00Z");
     let path = repo.to_string_lossy().into_owned();
-    let head = git(&repo, &["rev-parse", "HEAD"]);
+    let point = |name: &str, at: &str| git(&repo, &["update-ref", name, at]);
+    let (prefetched, origin) = (
+        "refs/prefetch/remotes/origin/main",
+        "refs/remotes/origin/main",
+    );
     assert_eq!(
         super::super::main_of(&path),
         "main",
         "a checkout with no origin wasn't read at its own main"
     );
-    git(&repo, &["update-ref", "refs/remotes/origin/main", &head]);
+    point(prefetched, &older);
+    assert_eq!(
+        super::super::main_of(&path),
+        prefetched,
+        "a checkout with only a prefetched main wasn't read there"
+    );
+    point(origin, &newer);
     assert_eq!(
         super::super::main_of(&path),
         "origin/main",
-        "a checkout with an origin wasn't read at its origin's main"
+        "a prefetch that stopped held a checkout's main back behind its origin's"
     );
-    // A prefetch keeps the newest main where a fetch that fails leaves
-    // origin's behind, so a checkout that holds one is read there.
-    git(
-        &repo,
-        &["update-ref", "refs/prefetch/remotes/origin/main", &head],
-    );
+    point(origin, &older);
+    point(prefetched, &newer);
     assert_eq!(
         super::super::main_of(&path),
-        "refs/prefetch/remotes/origin/main",
-        "a checkout's prefetched main wasn't the main it was read at"
+        prefetched,
+        "an origin's main a failed fetch left behind was read over the newer prefetch"
     );
     std::fs::remove_dir_all(&repo).ok();
 }
