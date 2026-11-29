@@ -46,8 +46,9 @@ pub const READ_EVERY: Duration = Duration::from_secs(30);
 /// starting again. A line already dialled, by up front or by an earlier
 /// read, is dialled no second time; one taken out of the file stays
 /// linked until the node starts again. Blank lines and lines starting
-/// with `#` are passed over, and a line that isn't `PROGRAM:PLACE` is
-/// said on the log once.
+/// with `#` are passed over, a last line with no newline yet is left for
+/// the next read, since it may be a write still under way, and a line
+/// that isn't `PROGRAM:PLACE` is said on the log once.
 #[derive(Debug, Clone)]
 pub struct Filed {
     /// The machines named up front.
@@ -78,10 +79,12 @@ impl Discovery for Filed {
             let mut each = tokio::time::interval(self.every);
             loop {
                 each.tick().await;
-                let said = match tokio::fs::read_to_string(&file).await {
+                // A file of a few lines, so read in place rather than
+                // handed to another thread.
+                let said = match std::fs::read_to_string(&file) {
                     Ok(said) => said,
                     Err(error) => {
-                        if misread.insert(format!("{error}")) {
+                        if misread.insert(error.to_string()) {
                             eprintln!(
                                 "the links file {} can't be read: {error}",
                                 file.display()
@@ -90,7 +93,8 @@ impl Discovery for Filed {
                         continue;
                     }
                 };
-                for line in said.lines().map(str::trim) {
+                let whole = said.rfind('\n').map_or("", |end| &said[..end]);
+                for line in whole.lines().map(str::trim) {
                     if line.is_empty() || line.starts_with('#') {
                         continue;
                     }
@@ -148,11 +152,14 @@ mod tests {
         .found();
 
         let first = described(&mut found, 2).await;
+        // Written aside and moved in whole, so no read finds half of it.
+        let aside = dir.path().join("vias.new");
         std::fs::write(
-            &file,
-            "aquifer-link:tern\naquifer-link:kestrel\nnot a via\naquifer-link:osprey\n",
+            &aside,
+            "aquifer-link:tern\naquifer-link:kestrel\nnot a via\naquifer-link:osprey\naquifer-link:sk",
         )
         .expect("written");
+        std::fs::rename(&aside, &file).expect("moved in");
         let then = described(&mut found, 1).await;
 
         assert_eq!(
@@ -163,7 +170,14 @@ mod tests {
         assert_eq!(
             then,
             ["aquifer-link osprey"],
-            "only the new line, the rest dialled already"
+            "only the new whole line, the rest dialled already"
+        );
+        std::fs::write(&aside, "aquifer-link:skiff\n").expect("written");
+        std::fs::rename(&aside, &file).expect("moved in");
+        assert_eq!(
+            described(&mut found, 1).await,
+            ["aquifer-link skiff"],
+            "the line once its write is whole, never the half before it"
         );
     }
 
