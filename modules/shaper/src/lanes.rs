@@ -626,15 +626,23 @@ pub const RELAY_COUNTER: &str = "relayvpn";
 /// VPNs, in bytes: the calls it sends direct after one fails inside.
 pub const RELAY_DIRECT_COUNTER: &str = "relaydirect";
 
+/// The counter shaper.nft keeps of what agents' own units sent outside
+/// the VPNs as best effort, in bytes, such as a node's tunnels.
+pub const AGENTS_BEST_COUNTER: &str = "agentsbest";
+
 /// What Joel carried straight, for the split, in kbit/s: what the
 /// connection's tins ahead of bulk carried, `ahead`, less what the model
-/// relay sent outside the VPN, `direct`, which leaves by those tins too.
-/// Counted as his, each call the relay sent direct after a failure grew
-/// his straight lane and shrank the VPN's, and more of its calls failed:
-/// on 28 November at 15:04 the best tin carried 2,103 kbit/s straight
-/// with nobody at the machine.
-pub fn joel_straight(ahead: f64, direct: f64) -> f64 {
-    (ahead - direct.max(0.0)).max(0.0)
+/// relay sent outside the VPN, `direct`, and what agents' own units sent
+/// straight as best effort, `agents`, which leave by those tins too.
+/// Counted as his, each call
+/// the relay sent direct after a failure grew his straight lane and shrank
+/// the VPN's, and more of its calls failed: on 28 November at 15:04 the
+/// best tin carried 2,103 kbit/s straight with nobody at the machine. On
+/// 29 November a node's tunnels made his lane 3,446 kbit/s with him
+/// asleep, which the relay's due never takes (`relay_due`), and the relay
+/// stayed held in a pressed VPN.
+pub fn joel_straight(ahead: f64, direct: f64, agents: f64) -> f64 {
+    (ahead - direct.max(0.0) - agents.max(0.0)).max(0.0)
 }
 
 /// The least lane the VPN needs for the model relay, in kbit/s: its part
@@ -1226,7 +1234,7 @@ mod tests {
                 let kept = relay_kept(sent.read.0, was, sent.read.1);
                 let direct = (asked - sent.relay).max(0.0);
                 let joel = (
-                    joel_straight(direct, direct),
+                    joel_straight(direct, direct, 0.0),
                     joel_inside(sent.best, sent.relay),
                 );
                 let seen = Seen {
@@ -1437,7 +1445,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(2_103.0, 2_103.0), 1_500.0),
+                (joel_straight(2_103.0, 2_103.0, 0.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1467,7 +1475,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(6_103.0, 2_103.0), 1_500.0),
+                (joel_straight(6_103.0, 2_103.0, 0.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1482,6 +1490,43 @@ mod tests {
             near(split.joel, scaled),
             "Joel's 4,000 straight beside the relay was given {:.0}, not {scaled:.0}",
             split.joel
+        );
+    }
+
+    // On 29 November at 02:34, with Joel asleep, a node's tunnels sent
+    // 3,446 kbit/s straight as best effort beside the relay's pressed tin
+    // asking 4,536. Counted as Joel's, they held his straight lane, which
+    // the relay's due never takes, and the VPN got 3,081 of 7,460 with a
+    // due of none. Counted as agents', the due comes first again.
+    #[test]
+    fn agents_own_best_effort_straight_is_not_joels_to_guard() {
+        let rate = 7_460.0;
+        let tunnels = |agents| Seen {
+            rate,
+            relay_lane: 4_536.0,
+            ..seen(
+                (joel_straight(3_446.0, 0.0, agents), 0.0),
+                (waiting(2), waiting(30)),
+            )
+        };
+        let held = Lanes::default().split(&tunnels(0.0), 1.0);
+        assert!(
+            held.vpn < 4_536.0 - 1.0,
+            "counted as Joel's, the tunnels should hold the relay's lane: {held:?}"
+        );
+        let split = Lanes::default().split(&tunnels(3_446.0), 1.0);
+        assert!(
+            adds_up(split, rate),
+            "the classes don't add up to the rate: {split:?}"
+        );
+        assert!(
+            split.vpn >= 4_536.0 - 1.0,
+            "a relay needing 4,536 beside agents' own tunnels was given {:.0}: {split:?}",
+            split.vpn
+        );
+        assert!(
+            split.agents >= rate * AGENTS_FLOOR / 2.0 - 1.0,
+            "agents straight were left under their part of the quarter: {split:?}"
         );
     }
 
