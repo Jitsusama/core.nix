@@ -10,14 +10,19 @@
 //! replacement. A date passed with the hold still on dates it no longer.
 //!
 //! A stop's hold, which the harness sends for the person's safe word, is
-//! parked on his ruling rather than undated: only he resumes a stop, so no
-//! cell's fix can be dated to end it, and the harness renews its hold
-//! every hundred minutes for as long as the stop stands.
+//! parked on his ruling rather than undated while a stop of his stands:
+//! only he resumes a stop, so no cell's fix can be dated to end it, and
+//! the harness renews its hold every hundred minutes for as long as the
+//! stop stands. With none standing, one left live is the harness's to
+//! end, so it counts as any other.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
+use std::io;
 use std::path::Path;
 
 use jiff::Timestamp;
+use serde_json::Value;
 
 use super::cells::short_id;
 use super::{Class, Measure, count, seconds, short};
@@ -40,6 +45,11 @@ const KEEPER: &str = "1JQPPC";
 /// person ends.
 const STOPPED: &str = "PINEAPPLE";
 
+/// Where core's pineapple reader keeps each stop the safe word made, under
+/// the state folder: one JSON file each, standing until it names when it
+/// was `resumed`.
+const STOPS: &str = "pineapple/stops";
+
 /// The measure, from the mesh's messages of the last two hours under
 /// `state_home`'s harness folder and the asks list `asks`. With no
 /// messages folder there, the measure is past its target, rather than
@@ -54,20 +64,79 @@ pub fn read(state_home: &Path, asks: &str, now: i64) -> Measure {
             now: 1.0,
             owner: KEEPER.to_owned(),
             behind: vec!["no mesh messages folder here, so no hold could be read".to_owned()],
-            ..holds(&[], "", now)
+            ..holds_while(&[], "", now, false)
         };
     }
-    holds(&mesh.sent_since((now - LASTS) * 1000), asks, now)
+    let stopped = a_stop_stands(&state_home.join(STOPS));
+    holds_while(&mesh.sent_since((now - LASTS) * 1000), asks, now, stopped)
+}
+
+/// Whether a stop of the safe word stands in `folder`: a record enforced,
+/// as only one saying `shadow` is false is, that names no time `resumed`.
+/// A shadow stop sends no hold, so a hold beside only those is left over.
+/// A folder or record that can't be read stands for none, said why, so a
+/// stop's hold counts rather than going unseen.
+fn a_stop_stands(folder: &Path) -> bool {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return false,
+        Err(error) => {
+            eprintln!(
+                "cadence: couldn't read the safe word's stops in {}: {error}, so a stop's \
+                 hold counts as undated",
+                folder.display()
+            );
+            return false;
+        }
+    };
+    let mut paths = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => paths.push(entry.path()),
+            Err(error) => eprintln!(
+                "cadence: couldn't list a stop in {}: {error}, so it stands for none",
+                folder.display()
+            ),
+        }
+    }
+    paths
+        .iter()
+        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
+        .any(|path| {
+            let read = fs::read_to_string(path).map_err(|error| error.to_string());
+            match read.and_then(|text| {
+                serde_json::from_str::<Value>(&text).map_err(|error| error.to_string())
+            }) {
+                Ok(stop) => stop["resumed"].is_null() && stop["shadow"] == Value::Bool(false),
+                Err(why) => {
+                    eprintln!(
+                        "cadence: the stop in {} is unread, {why}, so it stands for none",
+                        path.display()
+                    );
+                    false
+                }
+            }
+        })
+}
+
+/// The holds in `sent` live at `now` that no ask in `asks` dates, with no
+/// stop of the safe word standing, as `holds_while` reads them.
+#[cfg(test)]
+#[must_use]
+pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
+    holds_while(sent, asks, now, false)
 }
 
 /// The holds in `sent` still live at `now` that no ask in `asks` dates,
 /// oldest first, each named by its short id, its opening words and its
 /// holder, who answers for the measure while it holds the oldest. Its
 /// holder ends a hold by answering or replacing it, and anyone by an
-/// answer saying it ends it, as the harness reads each. A stop's hold,
-/// sent as `STOPPED`, waits on the person alone, so it's never undated.
+/// answer saying it ends it, as the harness reads each. While a stop of
+/// the safe word stands, as `stopped` says, a hold sent as `STOPPED`
+/// waits on the person alone, so it's never undated; any session could
+/// send as that address, but only then does it hide a hold.
 #[must_use]
-pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
+pub fn holds_while(sent: &[Message], asks: &str, now: i64, stopped: bool) -> Measure {
     let mut ended: BTreeSet<(&str, Option<&str>)> = BTreeSet::new();
     for m in sent {
         if let Some(re) = m.re.as_deref() {
@@ -81,7 +150,7 @@ pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
     let dated = dated(asks, now);
     let mut undated: Vec<(i64, &Message)> = sent
         .iter()
-        .filter(|m| m.intent == "hold" && m.from != STOPPED)
+        .filter(|m| m.intent == "hold" && !(stopped && m.from == STOPPED))
         .filter(|m| {
             let id = short_id(&m.id);
             !ended.contains(&(id, None)) && !ended.contains(&(id, Some(m.from.as_str())))

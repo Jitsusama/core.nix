@@ -196,29 +196,75 @@ fn the_hour_reads_holds_from_the_mesh_and_says_when_there_is_none() {
 
 /// On 29 November the hour counted the two holds Joel's safe word had
 /// put on a quest, which only he resumes, as undated, and asked a cell
-/// for a fix no cell can date.
+/// for a fix no cell can date. The harness sends each as `PINEAPPLE`
+/// (its pineapple `HOLD_SENDER`), written out here so a wrong address
+/// in the code fails.
 #[test]
-fn a_stops_hold_is_parked_on_the_persons_ruling_not_undated() {
-    let mut renewed = sent("0000000b", 600, STOPPED, "hold");
-    renewed.supersedes = Some(id("0000000a", 6600, STOPPED));
+fn a_stops_hold_is_parked_only_while_a_stop_stands() {
     let all = [
-        sent("0000000a", 6600, STOPPED, "hold"),
-        renewed,
-        sent("0000000c", 900, STOPPED, "hold"),
-        sent("0000000d", 300, "16V6F4", "hold"),
+        sent("0000000a", 900, "PINEAPPLE", "hold"),
+        sent("0000000b", 300, "16V6F4", "hold"),
     ];
-    let m = holds(&all, "", NOW);
+    let m = holds_while(&all, "", NOW, true);
     assert_eq!(
         named(&m),
-        ["0000000d"],
-        "a stop's hold, which only the person ends, was named undated"
+        ["0000000b"],
+        "a stop's hold, while the stop stands, was named undated"
     );
     assert_eq!(m.owner, "16V6F4", "a stop's sender answered for the holds");
-    let parked = holds(&all[..3], "", NOW);
+    let parked = holds_while(&all[..1], "", NOW, true);
     assert!(
-        parked.now < 0.5 && parked.owner == OWNER,
-        "stops alone left the measure past its target: {:?}",
+        parked.now < 0.5,
+        "a standing stop's hold alone left the measure past its target: {:?}",
         parked.behind
+    );
+    assert_eq!(parked.owner, OWNER, "a standing stop's hold named an owner");
+    assert_eq!(
+        named(&holds_while(&all, "", NOW, false)),
+        ["0000000a", "0000000b"],
+        "a stop's hold left live with no stop standing went unseen"
+    );
+}
+
+#[test]
+fn only_an_enforced_stop_unresumed_on_disk_parks_its_hold() {
+    let home = tempfile::tempdir().expect("a folder");
+    let folder = home
+        .path()
+        .join("pi/agentic-harness.pi/mesh-workflow/messages");
+    fs::create_dir_all(&folder).expect("the messages folder");
+    let on = sent("0000000a", 60, "PINEAPPLE", "hold");
+    let file = folder.join(format!("{}.json", on.id));
+    fs::write(file, serde_json::to_string(&on).expect("it writes")).expect("it lands");
+    let stops = home.path().join("pineapple/stops");
+    fs::create_dir_all(&stops).expect("the stops folder");
+    let stop = stops.join("s1.json");
+    let held = |record: &str| {
+        fs::write(&stop, record).expect("a stop");
+        named(&read(home.path(), "", NOW))
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        held(r#"{"id": "s1", "shadow": false, "resumed": null}"#).is_empty(),
+        "a stop's hold counted while its stop stood"
+    );
+    let resumed = r#"{"id": "s1", "shadow": false, "resumed": "2026-11-29T06:00:00Z"}"#;
+    assert_eq!(
+        held(resumed),
+        ["0000000a"],
+        "a stop's hold outliving its resume went unseen"
+    );
+    assert_eq!(
+        held(r#"{"id": "s1"}"#),
+        ["0000000a"],
+        "a shadow stop, which sends no hold, parked one"
+    );
+    assert_eq!(
+        held("not json"),
+        ["0000000a"],
+        "an unread stop parked a hold"
     );
 }
 
