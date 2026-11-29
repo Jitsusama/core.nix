@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod unread;
+
 /// A place whose routes keep ABC123 apart, with `said` in its session.
 fn apart_place(name: &str, said: &[String]) -> Place {
     let place = Place::new(name);
@@ -329,141 +331,6 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
             place.heard()
         );
     }
-}
-
-/// Routes that can't be read, or aren't there, keep nothing apart only
-/// for the run's sends, which they stop; they never take a mark away, as
-/// a pain carried on into another cell couldn't be marked again
-/// (#6842's round, F130, F135, F139).
-#[test]
-fn routes_that_cant_be_read_take_no_apart_mark_away() {
-    for (broken, why) in [
-        (Some("{\"apart\":["), "couldn't be read"),
-        (None, "were gone"),
-    ] {
-        let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
-        let place = apart_place("routes-unread", &said);
-        run(&place, CELLS, false);
-        let heard = place.heard();
-        assert!(
-            heard.len() == 1 && heard[0].apart_at.is_some(),
-            "the pain wasn't heard once and marked kept apart, so this case proves nothing: \
-             {heard:?}"
-        );
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
-        run_at(&place, CELLS, true, AT + 600_000);
-        let heard = place.heard();
-        assert!(
-            heard.len() == 1 && heard[0].apart_at.is_some() && heard[0].apart_in.is_some(),
-            "an apart mark was taken away by a run whose routes {why}: {:?}",
-            place.heard()
-        );
-    }
-}
-
-/// Nor, while they send nothing, do they give up on a pain whose cell
-/// was kept apart, failing a listener nobody set up for a pain no send
-/// could reach (#6842's round, F159).
-#[test]
-fn routes_gone_give_up_on_no_pain_marked_apart() {
-    let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
-    let place = apart_place("routes-gone-given-up", &said);
-    run(&place, CELLS, false);
-    let heard = place.heard();
-    assert!(
-        heard.len() == 1 && heard[0].apart_at.is_some() && heard[0].routed_at.is_none(),
-        "the pain wasn't left unsent and marked kept apart, so this case proves nothing: \
-         {heard:?}"
-    );
-    fs::remove_file(place.root.join("state/routes.json")).expect("routes gone");
-    let (hour, _) = run_at(&place, CELLS, true, AT + APART_MS);
-    assert!(
-        !given_up(&hour),
-        "a run whose routes were gone gave up on a pain marked apart: {hour:?}"
-    );
-}
-
-/// Nor do they let a ledger quoting a pain sent to its cell kept apart
-/// carry it, which would take its open miss off the card for good
-/// (#6842's round, F149).
-#[test]
-fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_apart() {
-    for (broken, why) in [
-        (Some("{\"apart\":["), "couldn't be read"),
-        (None, "were gone"),
-    ] {
-        let said = [user(
-            "e1",
-            "2026-11-16T19:50:00.000Z",
-            "the budget sheet is broken",
-        )];
-        let place = apart_place("routes-unread-carried", &said);
-        run(&place, CELLS, true);
-        let heard = place.heard();
-        assert!(
-            heard.len() == 1 && heard[0].routed_at.is_some() && heard[0].apart_at.is_some(),
-            "the pain wasn't heard once, sent to its cell and marked kept apart, so this case \
-             proves nothing: {heard:?}"
-        );
-        fs::write(
-            place.root.join("asks.jsonl"),
-            r#"{"at":"x","words":"the budget sheet is broken","owner":"Y"}"#,
-        )
-        .expect("a ledger");
-        let routes = place.root.join("state/routes.json");
-        match broken {
-            Some(text) => fs::write(&routes, text).expect("routes broken"),
-            None => fs::remove_file(&routes).expect("routes gone"),
-        }
-        run_at(&place, CELLS, true, AT + 600_000);
-        let heard = place.heard();
-        assert!(
-            heard.len() == 1 && !heard[0].carried && heard[0].is_miss(),
-            "a ledger carried a pain sent apart, or it was let go, in a run whose routes {why}: \
-             {heard:?}"
-        );
-    }
-}
-
-/// Nor one sent to a cell before it was kept apart, once its session has
-/// left the node's list: it's marked by the cell it went to, so routes
-/// that can't be read after keep it apart still (#6842's round, F164,
-/// F173).
-#[test]
-fn routes_that_cant_be_read_let_no_ledger_carry_a_pain_sent_before_its_cell_was_apart() {
-    let words = "the budget sheet is broken";
-    let place = apart_place(
-        "routes-unread-sent-before",
-        &[user("e1", "2026-11-16T19:50:00.000Z", words)],
-    );
-    routed(&place, r#""apart":[]"#);
-    run(&place, CELLS, true);
-    routed(&place, r#""apart":["abc123"]"#);
-    let session_gone = r#"{"Ok":{"Sessions":[
-        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    run_at(&place, session_gone, true, AT + 300_000);
-    let heard = place.heard();
-    assert!(
-        heard.len() == 1 && heard[0].to.as_deref() == Some("ABC123"),
-        "the pain wasn't sent to ABC123 alone, so this case proves nothing: {heard:?}"
-    );
-    fs::write(
-        place.root.join("asks.jsonl"),
-        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
-    )
-    .expect("a ledger");
-    fs::write(place.root.join("state/routes.json"), "{\"apart\":[").expect("routes broken");
-    run_at(&place, session_gone, true, AT + 600_000);
-    let heard = place.heard();
-    assert!(
-        heard.len() == 1 && !heard[0].carried && heard[0].is_miss(),
-        "a ledger carried a pain sent before its cell was kept apart, under routes that \
-         couldn't be read: {heard:?}"
-    );
 }
 
 /// A misses ledger whose folder isn't there gives no answer, as one that
