@@ -86,10 +86,10 @@ impl Weaving {
     /// watcher told a cell came, went or arrived never takes a weaving
     /// from before it, and one that waited its turn takes the weaving
     /// made meanwhile. A weaving is taken only while every cell goes by
-    /// the very names it did. The time never goes back past the last
-    /// weaving's, so a clock stepped back keeps every network's name
-    /// rather than weaving the ties as they stood before. Two asking at
-    /// once take turns, so the second takes the first's.
+    /// the very names it did and the time is within it; a clock stepped
+    /// back weaves anew at the time it says, from where the last left
+    /// each cell, so the networks keep their names. Two asking at once
+    /// take turns, so the second takes the first's.
     pub fn woven(
         &self,
         clock: impl Fn() -> i64,
@@ -97,7 +97,7 @@ impl Weaving {
         ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
     ) -> Arc<Weave> {
         let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let now = clock().max(last.weave.as_ref().map_or(i64::MIN, |weave| weave.at));
+        let now = clock();
         let who = who();
         if let Some(weave) = last
             .weave
@@ -380,40 +380,43 @@ mod tests {
             moved.networks.is_empty(),
             "a weaving asked for once a cell goes by another name is woven anew"
         );
-        let past = weaving.woven(|| now + 1 + FRESH, arrived, |_, _| BTreeMap::new());
+        let earlier = weaving.woven(|| now - 1, arrived, |_, _| BTreeMap::new());
         assert!(
-            !Arc::ptr_eq(&moved, &past) && past.networks.is_empty(),
+            !Arc::ptr_eq(&moved, &earlier),
+            "a weaving asked for at an earlier time is woven anew"
+        );
+        let past = weaving.woven(|| now + FRESH, arrived, |_, _| BTreeMap::new());
+        assert!(
+            !Arc::ptr_eq(&earlier, &past) && past.networks.is_empty(),
             "and one past it is woven anew from the ties now"
         );
     }
 
     #[test]
-    fn a_clock_stepped_back_weaves_nothing_from_before_the_last_weaving() {
+    fn a_clock_stepped_back_weaves_anew_and_every_network_keeps_its_name() {
         let now = 10 * HOUR;
         let weaving = Weaving::default();
         let first = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
+        // G would name the first three's network afresh, as it joins them
+        // more strongly than any.
+        let mut grown = two_threes(now);
+        grown.extend([tie("G", "A", 9.0, now, 9), tie("G", "B", 9.0, now, 9)]);
         let stepped = weaving.woven(
             || now - HOUR,
             Who::new,
-            |_, _| unreachable!("the ties read again"),
-        );
-        assert!(
-            Arc::ptr_eq(&first, &stepped),
-            "a clock stepped back takes the weaving it has"
-        );
-        let arrived = || Who::from([("KITE".to_owned(), "B".to_owned())]);
-        let moved = weaving.woven(
-            || now - HOUR,
-            arrived,
             |_, at| {
-                assert_eq!(at, now, "the ties are read as at the last weaving");
-                two_threes(now)
+                assert_eq!(at, now - HOUR, "woven at the time the clock says");
+                grown
             },
         );
+        assert!(
+            !Arc::ptr_eq(&first, &stepped),
+            "a weaving from later stands for none earlier"
+        );
         assert_eq!(
-            names(&moved),
+            names(&stepped),
             names(&first),
-            "and every network keeps its name"
+            "every network keeps its name"
         );
     }
 

@@ -49,6 +49,16 @@ const MAKING_AT_ONCE: usize = 4;
 /// The turns [`MAKING_AT_ONCE`] gives out.
 static MAKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAKING_AT_ONCE);
 
+/// How many gets and lists are made ready at once across every
+/// connection, each holding a thread while it waits on what its kinds
+/// share, so a burst of readers of one slow weaving waits past these
+/// holding none, and leaves the node's other blocking work its threads.
+/// Waiting costs a thread and nothing more, so more wait than make.
+const READYING_AT_ONCE: usize = 16;
+
+/// The turns [`READYING_AT_ONCE`] gives out.
+static READYING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(READYING_AT_ONCE);
+
 /// What a daemon holds, by kind, which the interface serves.
 pub trait Holds: Send + Sync + 'static {
     /// Each kind it holds, with the fields of its records that are live.
@@ -173,12 +183,19 @@ where
                 // making that panics hangs up as an inline one did.
                 // What its kinds share is made ready before its turn, so
                 // those waiting on one weaving hold no turn meanwhile.
+                // A making that waits longer for its turn than a weaving
+                // stands weaves once more within it, which the next
+                // readers then share.
                 Some(Answer::Made { kinds, making }) => {
-                    let readying = Arc::clone(&holds);
-                    let ready = move || kinds.iter().for_each(|kind| readying.ready(kind));
+                    let Ok(readying) = READYING.acquire().await else {
+                        break;
+                    };
+                    let readier = Arc::clone(&holds);
+                    let ready = move || kinds.iter().for_each(|kind| readier.ready(kind));
                     if tokio::task::spawn_blocking(ready).await.is_err() {
                         break;
                     }
+                    drop(readying);
                     let Ok(_turn) = MAKING.acquire().await else {
                         break;
                     };

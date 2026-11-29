@@ -1,7 +1,7 @@
 //! One connection answered as `speak` answers it, over an in-memory pipe.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -25,6 +25,7 @@ struct Held {
     waited_out: AtomicBool,
     weaving: Option<Mutex<std::sync::mpsc::Receiver<()>>>,
     readying: watch::Sender<usize>,
+    readied: AtomicUsize,
 }
 
 impl Holds for Held {
@@ -34,6 +35,12 @@ impl Holds for Held {
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
         assert_ne!(kind, "broken", "a kind whose making fails");
+        if kind == "woven" && self.weaving.is_some() {
+            assert!(
+                self.readied.load(Ordering::Relaxed) > 0,
+                "a woven list is made only once it is ready"
+            );
+        }
         if kind != "session" {
             return None;
         }
@@ -57,10 +64,12 @@ impl Holds for Held {
     }
 
     fn ready(&self, kind: &str) {
+        assert_ne!(kind, "unready", "a kind whose readying fails");
         if let ("woven", Some(weaving)) = (kind, &self.weaving) {
             self.readying.send_modify(|readying| *readying += 1);
             let let_go = weaving.lock().expect("its gate").recv_timeout(PATIENCE);
             assert!(let_go.is_ok(), "let go in time");
+            self.readied.fetch_add(1, Ordering::Relaxed);
         }
     }
 }
@@ -146,20 +155,32 @@ async fn reads_asked_before_the_client_hangs_up_are_each_answered_in_turn() {
 }
 
 #[tokio::test]
-async fn a_read_whose_making_fails_hangs_up_rather_than_leave_it_unanswered() {
-    let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
-    let mut lines = BufReader::new(reading).lines();
-    next(&mut lines).await;
-    writing
-        .write_all(b"{\"id\":1,\"ask\":\"list\",\"kind\":\"broken\"}\n")
-        .await
-        .expect("asked");
-    let after = tokio::time::timeout(PATIENCE, lines.next_line())
-        .await
-        .expect("the connection ends in time");
-    assert!(
-        matches!(after, Ok(None)),
-        "hung up, as an inline making's failure did: {after:?}"
+async fn a_read_whose_making_or_readying_fails_hangs_up_rather_than_leave_it_unanswered() {
+    for kind in ["broken", "unready"] {
+        let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
+        let mut lines = BufReader::new(reading).lines();
+        next(&mut lines).await;
+        writing
+            .write_all(format!("{{\"id\":1,\"ask\":\"list\",\"kind\":\"{kind}\"}}\n").as_bytes())
+            .await
+            .expect("asked");
+        let after = tokio::time::timeout(PATIENCE, lines.next_line())
+            .await
+            .expect("the connection ends in time");
+        assert!(
+            matches!(after, Ok(None)),
+            "{kind}: hung up, as an inline making's failure did: {after:?}"
+        );
+    }
+}
+
+#[test]
+fn a_get_is_made_ready_for_each_kind_its_keys_begin_with_once() {
+    let keys = ["woven:a", "session:b", "woven:c", "no-kind"].map(str::to_owned);
+    assert_eq!(
+        read_kinds(&What::Get(keys.to_vec())),
+        ["session", "woven"],
+        "each kind once, and none for a key that names none"
     );
 }
 
