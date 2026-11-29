@@ -62,7 +62,7 @@ pub use misses::{
 pub use pains::{keeper, pains};
 pub use parked::parked;
 pub use reports::{REPORTS_SINCE, Report, report, unasked};
-pub use slips::slips;
+pub use slips::{SLIPS, slips};
 pub use told_late::told_late;
 
 const DAY: i64 = 86_400;

@@ -19,7 +19,7 @@ use super::{Class, Measure, count, seconds, short};
 use crate::mesh::{Mesh, Message, stamped_at};
 
 /// The key the count of undated holds takes.
-const KEY: &str = "holds-undated";
+pub const KEY: &str = "holds-undated";
 
 /// How long the harness keeps a hold no one ends or replaces.
 const LASTS: i64 = 2 * 3600;

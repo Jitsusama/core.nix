@@ -7,6 +7,10 @@ use super::promised::promised;
 use super::{Class, DAY, Measure, asks, count, first_owner, parked, seconds, short};
 use crate::tracking::{self, Tracking};
 
+/// The key Joel's slips take, which the list's own and carried ones
+/// extend.
+pub const SLIPS: &str = "slips";
+
 /// A date that slipped: when it was due, the ask's words and its owner.
 type Slip = (i64, String, String);
 
@@ -93,7 +97,7 @@ pub fn slips(text: &str, now: i64, which: Tracking) -> Measure {
     let mut slipped: Vec<Slip> = latest.into_iter().filter_map(|(_, slip)| slip).collect();
     slipped.sort_by_key(|(expected, _, _)| *expected);
     Measure {
-        key: which.key("slips"),
+        key: which.key(SLIPS),
         class: Class::Slip,
         says: if which == Tracking::His {
             "dates promised that passed in the last day without landing, or since, unanswered"

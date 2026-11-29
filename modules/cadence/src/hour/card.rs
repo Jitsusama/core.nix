@@ -116,6 +116,8 @@ fn drag_line(measures: &[Measure], due: &str) -> String {
     } else if !by_owner(m).is_empty() {
         if m.class == Class::Cells {
             "each cell's owner"
+        } else if m.class == Class::Slip {
+            "each one's owner"
         } else {
             "each file's owner"
         }
