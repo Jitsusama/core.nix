@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 
 /// What of a JSON value is kept: all of it, or only the fields named,
 /// each kept as it says. An array keeps each of its values so.
-pub(super) enum Kept {
+pub(crate) enum Kept {
     /// All of it.
     Whole,
     /// Only these fields, each kept as it says.
@@ -66,7 +66,7 @@ pub(super) const RECORD: Kept = Only(&[
 ]);
 
 /// What the networks read of a session's presence.
-pub(super) const PRESENCE: Kept = Only(&[
+pub(crate) const PRESENCE: Kept = Only(&[
     ("addresses", Whole),
     ("cwd", Whole),
     ("paused", Whole),
@@ -153,7 +153,7 @@ pub(super) fn answered(
 /// `value` kept as `kept` says, as if it had been read so: each field
 /// kept looked up, rather than every field walked, since a presence is
 /// mostly what isn't.
-pub(super) fn pruned(value: &Value, kept: &Kept) -> Value {
+pub(crate) fn pruned(value: &Value, kept: &Kept) -> Value {
     match (kept, value) {
         (Only(fields), Value::Object(object)) => Value::Object(
             fields
