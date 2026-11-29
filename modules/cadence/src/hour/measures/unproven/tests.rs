@@ -546,7 +546,7 @@ fn records_unread_while_an_ask_names_a_probe_are_asked_of_their_keeper() {
             r#"{"ask": "torn", "at": "#.to_owned(),
         ],
     );
-    let owed = unread(&torn, &text);
+    let owed = records_unread(&torn, &text);
     assert_eq!(
         (
             owed.now,
@@ -559,34 +559,15 @@ fn records_unread_while_an_ask_names_a_probe_are_asked_of_their_keeper() {
         owed.behind
     );
     assert!(
-        owed.behind
-            .first()
-            .is_some_and(|why| why.starts_with("the probe runs unread: line 2")),
-        "the keeper wasn't told why its record is unread: {:?}",
-        owed.behind
-    );
-    let switches = unproven(
-        &text,
-        Ok(&run("torn", 3600, true, 1200)),
-        Err("permission denied"),
-        &ANY,
-        NOW,
-    );
-    assert_eq!(
-        (
-            unread(&switches, &text).now,
-            unread(&switches, &text).behind.len()
-        ),
-        (1.0, 1),
-        "an unread switch record wasn't owed by the keeper: {}",
-        switches.says
+        owed.says
+            .starts_with("asks-unproven judges no ask, the probe runs unread: line 2"),
+        "what the keeper is asked doesn't say why its record is unread: {}",
+        owed.says
     );
     let whole = read(&asks, &[run("torn", 3600, true, 1200)]);
+    let read_whole = records_unread(&whole, &text);
     assert_eq!(
-        (
-            unread(&whole, &text).now,
-            unread(&whole, &text).behind.len()
-        ),
+        (read_whole.now, read_whole.behind.len()),
         (0.0, 0),
         "records read whole were owed as unread: {}",
         whole.says
@@ -594,14 +575,66 @@ fn records_unread_while_an_ask_names_a_probe_are_asked_of_their_keeper() {
 }
 
 #[test]
-fn no_record_is_owed_before_any_ask_names_a_probe() {
-    let asks = list(&[landed("unprobed", 5 * 3600, "A", &json!({"probe": null}))]);
-    let gone = unproven(&asks, Err(NONE_KEPT), Ok(""), &ANY, NOW);
+fn a_switch_record_unread_is_asked_of_who_runs_the_switches() {
+    let asks = list(&[landed("switched", 5 * 3600, "A", &json!({}))]);
+    let probes = run("switched", 3600, true, 1200);
+    let untimed = json!({"generation": 1200}).to_string();
+    for (switches, why) in [
+        (Err("permission denied"), "permission denied"),
+        (Ok(untimed.as_str()), "no line names when it ran"),
+    ] {
+        let m = unproven(&asks, Ok(&probes), switches, &ANY, NOW);
+        let owed = records_unread(&m, &asks);
+        assert_eq!(
+            (owed.now, owed.owner.as_str(), owed.says.as_str()),
+            (
+                1.0,
+                SWITCHER,
+                format!("asks-unproven judges no ask, the switch record unread: {why}").as_str()
+            ),
+            "a switch record unread ({why}) wasn't asked of its writer, saying why: {}",
+            m.says
+        );
+    }
+}
+
+#[test]
+fn no_record_is_owed_before_any_ask_names_a_probe_or_any_run_is_written() {
+    let unprobed = list(&[landed("unprobed", 5 * 3600, "A", &json!({"probe": null}))]);
+    let gone = unproven(&unprobed, Err("permission denied"), Ok(""), &ANY, NOW);
     assert_eq!(
-        (gone.target, unread(&gone, &asks).now),
+        (gone.target, records_unread(&gone, &unprobed).now),
         (None, 0.0),
-        "a record not yet kept was owed before any ask named a probe: {}",
+        "probe runs unread were owed before any ask named a probe: {}",
         gone.says
+    );
+    let probed = list(&[landed("probed", 5 * 3600, "A", &json!({}))]);
+    let unwritten = unproven(&probed, Err(NONE_KEPT), Ok(""), &ANY, NOW);
+    assert_eq!(
+        (unwritten.target, records_unread(&unwritten, &probed).now),
+        (None, 0.0),
+        "probe runs not yet written, no tear, were owed as unread: {}",
+        unwritten.says
+    );
+}
+
+#[test]
+fn cadences_own_blindness_is_not_owed_by_a_records_writer() {
+    let asks = list(&[landed("unseen", 5 * 3600, "A", &json!({}))]);
+    let blind = Measure {
+        key: KEY.to_owned(),
+        class: Class::Functional,
+        says: format!("his asks ({SIGHTLESS} 1 of them are live)"),
+        now: 0.0,
+        target: None,
+        owner: KEEPER.to_owned(),
+        behind: Vec::new(),
+    };
+    assert_eq!(
+        records_unread(&blind, &asks).now,
+        0.0,
+        "cadence's own blindness was owed by a record's writer: {}",
+        blind.says
     );
 }
 

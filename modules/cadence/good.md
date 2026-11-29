@@ -285,8 +285,10 @@ holding a space, as one broken across two lines does, is counted too.
 
 - Measures: `asks-unproven-unread`
 - Target: 0 hours with the probe runs or the switch record unread while an ask names a probe,
-  asked of the probes' keeper, as while either is unread no ask is judged and every cell's
-  clock stops. Before any ask names a probe, no record is owed.
+  asked of its writer with why, the probe runs of the probes' keeper and the switch record of
+  who runs the switches, as while either is unread no ask is judged and every cell's clock
+  stops. Before any ask names a probe no record is owed, and probe runs not yet written are no
+  tear; nor is cadence's own blindness its writer's.
 - Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
 - Over costs him: the loop proving his asks reached him goes blind with nobody asked to mend
   it, so an ask that never reached him stays unasked for as long as it lasts.

@@ -36,8 +36,8 @@ pub struct Seen {
 
 /// The measures read from the asks list, by key, each of Joel's and the
 /// list's own, its `-derived` twin: each reads an unread list's empty text
-/// as none of his dates slipped, at risk or told late, or none of his asks
-/// landed unproven.
+/// as none of his dates slipped, at risk or told late, none of his asks
+/// landed unproven, or none naming a probe its records unread.
 const FROM_ASKS: [&str; 8] = [
     "asks-unproven",
     "asks-unproven-unread",

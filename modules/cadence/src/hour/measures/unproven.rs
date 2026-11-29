@@ -88,7 +88,7 @@ pub fn read(
 }
 
 /// The measure as `read` has it, and beside it whether its records are
-/// `unread`.
+/// unread, as `records_unread` reads it.
 #[must_use]
 pub fn read_with_unread(
     state_home: &Path,
@@ -99,7 +99,7 @@ pub fn read_with_unread(
     root: &Path,
 ) -> [Measure; 2] {
     let measure = read(state_home, folder, checkouts, asks, now, root);
-    [unread(&measure, asks), measure]
+    [records_unread(&measure, asks), measure]
 }
 
 /// The key of the measure of the measure's own records unread.
@@ -113,29 +113,53 @@ const RUNS_UNREAD: &str = "the probe runs unread";
 /// be read.
 const SWITCHES_UNREAD: &str = "the switch record unread";
 
-/// Whether the records `m`, the measure read from the asks list `asks`,
-/// reads are unread while an ask names a probe, so it can judge none: 1
-/// if so, else 0, against none, owned by the probes' keeper. While
-/// they're unread, every cell's ask is held and its clock stopped, so
-/// the outage is the keeper's to mend, filed as any drag is, rather than
-/// left on the card with nobody asked (round 19 on #6835, F75 and F78).
-/// Before any ask names a probe, no record is expected, so none is owed.
+/// Who runs the switches and writes their record.
+const SWITCHER: &str = "16V6F4";
+
+/// What `records_unread` says while both records read.
+const RECORDS_READ: &str = "the records asks-unproven reads, unread while an ask names a probe";
+
+/// Whether a record `m`, the measure read from the asks list `asks`,
+/// reads is unread while an ask names a probe, so it can judge none: 1
+/// if so, else 0, against none, owned by that record's writer, the probe
+/// runs by the probes' keeper and the switch record by who runs the
+/// switches. While one is unread, every cell's ask is held and its clock
+/// stopped, so the outage is its writer's to mend, filed as any drag is
+/// and saying why, rather than left on the card with nobody asked (round
+/// 19 on #6835, F75 and F78). Before any ask names a probe no record is
+/// owed, and probe runs not yet written are no tear, so neither counts;
+/// nor does cadence's own blindness, which is the hour's to mend.
 #[must_use]
-pub fn unread(m: &Measure, asks: &str) -> Measure {
-    let why = m
+pub fn records_unread(m: &Measure, asks: &str) -> Measure {
+    let none_kept = format!("{RUNS_UNREAD}: {NONE_KEPT}");
+    let unread = m
         .says
         .split_once(" (")
         .and_then(|(_, why)| why.strip_suffix(')'))
-        .filter(|why| why.starts_with(RUNS_UNREAD) || why.starts_with(SWITCHES_UNREAD))
+        .and_then(|why| {
+            if why.starts_with(RUNS_UNREAD) && why != none_kept {
+                Some((why, KEEPER))
+            } else if why.starts_with(SWITCHES_UNREAD) {
+                Some((why, SWITCHER))
+            } else {
+                None
+            }
+        })
         .filter(|_| m.target.is_none() && latest(asks).values().any(names_probe));
     Measure {
         key: UNREAD_KEY.to_owned(),
         class: Class::Functional,
-        says: "the records asks-unproven reads, unread while an ask names a probe".to_owned(),
-        now: if why.is_some() { 1.0 } else { 0.0 },
+        says: unread.map_or_else(
+            || RECORDS_READ.to_owned(),
+            |(why, _)| format!("asks-unproven judges no ask, {why}"),
+        ),
+        now: if unread.is_some() { 1.0 } else { 0.0 },
         target: Some(0.0),
-        owner: KEEPER.to_owned(),
-        behind: why.map(ToOwned::to_owned).into_iter().collect(),
+        owner: unread.map_or(KEEPER, |(_, owner)| owner).to_owned(),
+        behind: unread
+            .map(|(why, owner)| format!("{why} · {owner}"))
+            .into_iter()
+            .collect(),
     }
 }
 
