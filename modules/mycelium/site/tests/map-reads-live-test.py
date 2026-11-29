@@ -74,9 +74,10 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What a first visit to the map may cost, drawn from the stand-in's cells: its
-# measured cost when this line was last set, 35 files, 698.3 KB and 626
-# elements, plus room for four files, 8 KB and 16 elements, so most changes
-# never touch the line and parallel ones never clash on it. The room lets the
+# measured cost when this line was last set, 36 files, 710.0 KB and 626
+# elements, once the node's networks of ties are drawn, plus room for four
+# files, 8 KB and 16 elements, so most changes never touch the line and
+# parallel ones never clash on it. The room lets the
 # map grow that much unnoticed. Every run's summary says what the map cost, and
 # a change that grows it says in its commit what it cost and why that's worth
 # it. One that would pass the line sets it again to its measured cost plus the
@@ -84,7 +85,7 @@ CELLS = 8
 # neither moves this file, so a change that grows the map runs this test again
 # at its head over main once main's moves have changed this check's derivation
 # since (local-sites/AGENTS.md).
-BUDGET = Budget(files=39, kilobytes=707, elements=642)
+BUDGET = Budget(files=40, kilobytes=718, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -3086,10 +3087,13 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
         expect(knot, "the network of ties wasn't drawn once").to_have_count(1)
         # Its own ties join its cells, as few as join them all at least, and
         # its knot hangs from its strongest cell alone.
-        painted = page.evaluate("document.getElementById('map-ground').painted()")
-        ties, hung = painted["ties"], painted["hung"]
-        assert ties >= len(WOVEN_CELLS) - 1, f"{ties} lines of ties joined its cells"
-        assert hung == 1, f"{hung} lines hung from its knot, not the one to its strongest cell"
+        # Waited for, since the knot can be drawn before the ties are heard.
+        page.wait_for_function(
+            f"(p => p.ties >= {len(WOVEN_CELLS) - 1} && p.hung === 1)"
+            "(document.getElementById('map-ground').painted())",
+            timeout=PACE_MS,
+        )
+        ties = page.evaluate("document.getElementById('map-ground').painted().ties")
         found = page.evaluate((HERE / "site-checks.js").read_text())
         assert found == [], f"site-checks.js on a realm with a network of ties found {found}"
         # Find finds it by its title, as its knot is labelled, and by its
