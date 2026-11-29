@@ -1207,8 +1207,8 @@ impl Call {
     /// `CALL_UNSURE`, after which a call is taken to have ended, though
     /// typed turns go as if one may be on until it answers
     /// (`may_be_on_for_typed`).
-    fn heed(&mut self, now: Instant, heard: Option<Option<bool>>) -> Vec<String> {
-        if let Some(on) = heard
+    fn heed(&mut self, now: Instant, heard: Answer) -> Vec<String> {
+        if let Answer::Said(on) = heard
             && let Some(said) = self.answered(on, now)
         {
             eprintln!("{said}");
@@ -1297,51 +1297,59 @@ struct Asking {
     why: Option<String>,
 }
 
+/// What asking whether a call is on gave at a step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    /// a-call-is-on still runs, or isn't due to be asked.
+    Awaited,
+    /// a-call-is-on answered: whether a call is on, or none where it
+    /// couldn't tell.
+    Said(Option<bool>),
+}
+
 impl Asking {
-    /// What asking gave at `now`: none while a-call-is-on still runs or
-    /// isn't due, and otherwise its answer, none within it where it
-    /// couldn't tell. It starts a-call-is-on, by `start`, once
-    /// `CALL_EVERY` has passed since it last started, and stops one that
-    /// has run `CALL_LONGEST`.
-    fn poll(
-        &mut self,
-        now: Instant,
-        start: impl FnOnce() -> io::Result<Child>,
-    ) -> Option<Option<bool>> {
+    /// What asking gave at `now`. It starts a-call-is-on, by `start`, once
+    /// `CALL_EVERY` has passed since it last started, takes its answer in
+    /// a later step once it has exited, and stops one that has run
+    /// `CALL_LONGEST`, which couldn't tell.
+    fn poll(&mut self, now: Instant, start: impl FnOnce() -> io::Result<Child>) -> Answer {
         if let Some((child, since)) = &mut self.running {
-            let heard = match child.try_wait() {
-                Ok(Some(status)) => Some(meaning(status.code())),
-                Ok(None) if now.saturating_duration_since(*since) < CALL_LONGEST => return None,
+            let (on, why) = match child.try_wait() {
+                Ok(Some(status)) => match meaning(status.code()) {
+                    Some(on) => (Some(on), None),
+                    None => (None, Some(said_on(child))),
+                },
+                Ok(None) if now.saturating_duration_since(*since) < CALL_LONGEST => {
+                    return Answer::Awaited;
+                }
                 Ok(None) | Err(_) => {
                     let _ = child.kill();
                     let _ = child.wait();
-                    None
+                    (
+                        None,
+                        Some(format!("it ran past {}s", CALL_LONGEST.as_secs())),
+                    )
                 }
-            };
-            let why = match heard {
-                Some(Some(_)) => None,
-                Some(None) => Some(said_on(child)),
-                None => Some(format!("it ran past {}s", CALL_LONGEST.as_secs())),
             };
             self.running = None;
             self.say_why(why);
-            return Some(heard.flatten());
+            return Answer::Said(on);
         }
         if self
             .started
             .is_some_and(|at| now.saturating_duration_since(at) < CALL_EVERY)
         {
-            return None;
+            return Answer::Awaited;
         }
         self.started = Some(now);
         match start() {
             Ok(child) => {
                 self.running = Some((child, now));
-                None
+                Answer::Awaited
             }
             Err(error) => {
                 self.say_why(Some(format!("it couldn't start: {error}")));
-                Some(None)
+                Answer::Said(None)
             }
         }
     }
@@ -1425,7 +1433,7 @@ fn place_for_the_call(
     typed: Vec<String>,
     call: &mut Call,
     now: Instant,
-    heard: Option<Option<bool>>,
+    heard: Answer,
 ) {
     sets.calling = call.heed(now, heard);
     classes::place_typed(sets, typed, call.may_be_on_for_typed());
@@ -3516,7 +3524,13 @@ mod tests {
     /// answer `heard` at `now`.
     fn placed(call: &mut Call, heard: Option<bool>, now: Instant) -> classes::Sets {
         let mut sets = classes::Sets::default();
-        place_for_the_call(&mut sets, vec![WINDOW.into()], call, now, Some(heard));
+        place_for_the_call(
+            &mut sets,
+            vec![WINDOW.into()],
+            call,
+            now,
+            Answer::Said(heard),
+        );
         sets
     }
 
@@ -3532,14 +3546,15 @@ mod tests {
 
     /// What asking gives at `now` once the stand-in already running has
     /// exited, waiting for it at most five seconds of the test's own time.
-    fn answer(asking: &mut Asking, now: Instant) -> Option<Option<bool>> {
+    fn answer(asking: &mut Asking, now: Instant) -> Answer {
         for _ in 0..100 {
-            if let Some(heard) = asking.poll(now, || unreachable!("started again")) {
-                return Some(heard);
+            let heard = asking.poll(now, || unreachable!("started again"));
+            if heard != Answer::Awaited {
+                return heard;
             }
             thread::sleep(Duration::from_millis(50));
         }
-        None
+        Answer::Awaited
     }
 
     // A call being on makes a-call-is-on take two seconds, and waited on,
@@ -3551,15 +3566,18 @@ mod tests {
         let start = Instant::now();
         let mut asking = Asking::default();
         let began = Instant::now();
-        assert_eq!(asking.poll(start, || stand_in("exec sleep 30")), None);
+        assert_eq!(
+            asking.poll(start, || stand_in("exec sleep 30")),
+            Answer::Awaited
+        );
         assert_eq!(
             asking.poll(start + CALL_EVERY, || unreachable!("started again")),
-            None,
+            Answer::Awaited,
             "a-call-is-on was taken as answering while it ran"
         );
         assert_eq!(
             asking.poll(start + CALL_LONGEST, || unreachable!("started again")),
-            Some(None),
+            Answer::Said(None),
             "a-call-is-on that hung wasn't stopped and taken as unable to answer"
         );
         assert!(
@@ -3577,21 +3595,24 @@ mod tests {
     fn asking_takes_each_answer_once_it_comes() {
         let start = Instant::now();
         let mut asking = Asking::default();
-        assert_eq!(asking.poll(start, || stand_in("exit 0")), None);
+        assert_eq!(asking.poll(start, || stand_in("exit 0")), Answer::Awaited);
         assert_eq!(
             answer(&mut asking, start),
-            Some(Some(true)),
+            Answer::Said(Some(true)),
             "a call wasn't heard"
         );
         assert_eq!(
             asking.poll(start + CALL_EVERY / 2, || unreachable!("started early")),
-            None,
+            Answer::Awaited,
             "a-call-is-on was asked again before CALL_EVERY"
         );
-        assert_eq!(asking.poll(start + CALL_EVERY, || stand_in("exit 1")), None);
+        assert_eq!(
+            asking.poll(start + CALL_EVERY, || stand_in("exit 1")),
+            Answer::Awaited
+        );
         assert_eq!(
             answer(&mut asking, start + CALL_EVERY),
-            Some(Some(false)),
+            Answer::Said(Some(false)),
             "no call wasn't heard"
         );
         assert_eq!(asking.why, None, "an answer kept a reason it couldn't");
@@ -3606,8 +3627,8 @@ mod tests {
         let start = Instant::now();
         let mut asking = Asking::default();
         let script = "echo reading >&2; echo pw-dump as 1000: not permitted >&2; exit 69";
-        assert_eq!(asking.poll(start, || stand_in(script)), None);
-        assert_eq!(answer(&mut asking, start), Some(None));
+        assert_eq!(asking.poll(start, || stand_in(script)), Answer::Awaited);
+        assert_eq!(answer(&mut asking, start), Answer::Said(None));
         assert_eq!(
             asking.why.as_deref(),
             Some("pw-dump as 1000: not permitted")
@@ -3615,7 +3636,7 @@ mod tests {
         let gone = || Err(io::Error::new(io::ErrorKind::NotFound, "no such program"));
         assert_eq!(
             asking.poll(start + CALL_EVERY, gone),
-            Some(None),
+            Answer::Said(None),
             "a-call-is-on that couldn't start was waited for"
         );
         assert_eq!(
