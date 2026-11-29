@@ -24,7 +24,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use super::ledger::{Seen, seen};
 use super::pieces::{PIECE, piece_of};
-use super::settle::beside;
+use super::settle::theirs_beside;
 use super::tree::{Content, Place, Quest, Shared, content};
 
 /// What stands for the account's home folder in a record's text as it
@@ -166,7 +166,7 @@ impl Quest {
     }
 
     /// Writes what crossed from `machine` for a shared file beside this
-    /// end's own, under [`beside`]'s name, over any copy an earlier
+    /// end's own, under [`theirs_beside`]'s name, over any copy an earlier
     /// clash left there, answering where. Its places are written as this
     /// machine names them, as the file's own would be: the copy's name
     /// ends in the machine's, so it can't say by itself that its text
@@ -180,7 +180,7 @@ impl Quest {
     ) -> io::Result<Shared> {
         let at = Shared {
             place: shared.place,
-            path: beside(&shared.path, machine),
+            path: theirs_beside(&shared.path, machine),
         };
         if translates(shared) {
             self.write(&at, Some(&local(body, &self.home)), mode)?;

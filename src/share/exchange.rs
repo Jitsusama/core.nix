@@ -2696,7 +2696,7 @@ mod tests {
     use super::*;
 
     use super::super::aside::fake::Failing;
-    use super::super::settle::beside;
+    use super::super::settle::theirs_beside;
     use super::super::watch::HEARD_WITHIN;
     use rustix::io::Errno;
 
@@ -5279,12 +5279,12 @@ mod tests {
             "and both ends hold it"
         );
         assert_eq!(
-            kestrel.read(&beside(plan, "skiff")),
+            kestrel.read(&theirs_beside(plan, "skiff")),
             Some(at(&kestrel)),
             "the other's is kept beside it, naming places as this machine does"
         );
         assert_eq!(
-            skiff.read(&beside(plan, "skiff")),
+            skiff.read(&theirs_beside(plan, "skiff")),
             None,
             "and never crosses back"
         );
@@ -5304,7 +5304,7 @@ mod tests {
             "as a finding to the quest's whole group"
         );
         assert!(
-            told[0].text.contains(&beside(plan, "skiff")),
+            told[0].text.contains(&theirs_beside(plan, "skiff")),
             "naming where the other's is: {}",
             told[0].text
         );
