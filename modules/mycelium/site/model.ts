@@ -66,9 +66,9 @@ const FED_SHOWN_MS = 600_000;
 const FED_AHEAD_MS = 60_000;
 
 /**
- * The most ties the map draws from any one cell of a network of ties. The
- * node caps none, and a network of many cells all talking holds a tie for
- * every pair, so its strongest eight are what say whom a cell works with.
+ * The most ties the map draws from a cell of a network of ties, past one
+ * each for cells they'd leave out. The node caps none, and many cells all
+ * talking hold a tie each pair, so the strongest say whom a cell works with.
  */
 const TIES_PER_CELL = 8;
 

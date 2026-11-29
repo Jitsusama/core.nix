@@ -75,8 +75,9 @@ Nothing on it acts on the network.
   group.
 - **Dotted lines in the person colour join a network of ties**: cells
   working together now, as the node weaves them from who talks with
-  whom, each joined to its eight strongest ties in it at most, and the
-  network's knot to its strongest cell. Its drawer names the cells that
+  whom, each joined to its eight strongest ties in it, a cell those
+  leave out by its strongest one, and the network's knot to its
+  strongest cell and to any part its ties leave apart. Its drawer names the cells that
   bridge it to others, and find finds it by its title or its whole name.
 - **Names keep clear of lines.** Each name takes the place round its
   mark that lies over the fewest lines, nearest first, and never a place

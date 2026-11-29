@@ -929,14 +929,16 @@ import {
   // Where a line is knocked out round a name, it is said as two, ending
   // either side, since nothing is drawn there.
   // How many lines the canvas paints, by kind, said for the site's own
-  // checks: the lines across networks and of them the ties, the talk arcs, the talk held, the
+  // checks: the lines across networks, of them the ties and the lines hung
+  // from a network of ties' knot, the talk arcs, the talk held, the
   // talk with two ends to draw (talk inside one folded network has one),
   // the feedings, how many networks are folded into their grounds, and the
   // widest line the last frame stroked and the widest mark of a cell, each
   // as drawn and as wide as it carries.
   groundEl.painted = () => ({
     across: (groundLayers[1] || []).length,
-    ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties")).length,
+    ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties") && !l.cls.includes("hung")).length,
+    hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1444,30 +1446,38 @@ import {
           const r = Math.min(d, colonyRadius(m.hubs.get(home)));
           return [`h:${home}`, [hx + ((tx - hx) * r) / d, hy + ((ty - hy) * r) / d]];
         };
+        // Which ends the lines drawn so far join into one part, each part
+        // known by one of its ends.
+        const partOf = new Map();
+        const part = (k) => {
+          while (partOf.has(k)) k = partOf.get(k);
+          return k;
+        };
         const joins = new Set();
-        const join = (ka, pa, kb, pb) => {
+        const join = (ka, pa, kb, pb, hung = false) => {
           const pair = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
           if (!pa || !pb || ka === kb || joins.has(pair)) return;
           joins.add(pair);
+          if (part(ka) !== part(kb)) partOf.set(part(ka), part(kb));
           link(crossAdj, ka, kb);
-          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
+          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), hung ? " hung" : "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
         };
-        const tied = new Set();
         for (const [a, b] of n.ties) {
           const [one, other] = [m.byAddress.get(a), m.byAddress.get(b)];
           if (!pos.has(one.id) || !pos.has(other.id)) continue;
           const [ka, pa] = endOf(one, pos.get(other.id));
           const [kb, pb] = endOf(other, pos.get(one.id));
           join(ka, pa, kb, pb);
-          tied.add(a).add(b);
         }
-        // A cell its ties leave unjoined, its ties lapsed or its strongest
-        // taken by cells with more, hangs from the knot, so no cell of the
-        // network ever reads as outside it.
+        // Any part its ties leave apart from the knot, its ties lapsed or
+        // cut by the cap, hangs from the knot by its first cell, so no cell
+        // of the network ever reads as outside it. With no knot drawn, the
+        // first cell stands in for it.
         const knot = knotsAt.get(n.key);
         const [kk, pk] = knot ? [`n:${n.key}`, knot] : endOf(n.cells[0], pos.get(n.cells[1].id) || [0, 0]);
-        for (const [i, s] of n.cells.entries()) {
-          if ((i === 0 && knot) || !tied.has(s.address)) join(kk, pk, ...endOf(s, pk || [0, 0]));
+        for (const s of n.cells) {
+          const [ks, ps] = endOf(s, pk || [0, 0]);
+          if (ks && kk && part(ks) !== part(kk)) join(kk, pk, ks, ps, true);
         }
         continue;
       }
@@ -3330,7 +3340,7 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Hyphae: a hub's cells, branching out from it</dd></div>` +
       (WARMS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm3" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>${current?.ties ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet; talk between two networks is one arc between their hubs until you open it or one of its cells" : "Talk: an arc between two that messaged in the last ten minutes, thicker the more they said; talk between two networks is one arc between their hubs until you open it or one of its cells"}</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-repository" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Dotted cross-hyphae: cells sharing a repository, group or quest</dd></div>` +
-      (m.shared.some((n) => n.shape === "ties") ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-ties" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>A network of ties: dotted lines joining cells that work together now, as the node weaves them from who talks with whom, each cell to its eight strongest ties in it at most</dd></div>` : "") +
+      (m.shared.some((n) => n.shape === "ties") ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-ties" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>A network of ties: dotted lines joining cells that work together now, as the node weaves them from who talks with whom, each cell to its eight strongest ties in it, and a part they leave apart to the network's knot</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-changed" r="13"/><circle class="m-membrane" r="11"/><circle class="m-quiet" r="5.5"/></svg></dt><dd>A faint outer ring: changed since you last looked</dd></div>` +
       `</dl></details>`
     );

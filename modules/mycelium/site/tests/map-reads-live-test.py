@@ -192,6 +192,8 @@ WOVEN_KEY = "woven:skiff1"
 WOVEN_TITLE = "Scrape the Keel"
 WOVEN_CELLS = ["SKIFF1", "TERN03", "HERON1"]
 WOVEN_BRIDGES = ["HERON1"]
+# Each two of its cells tied, the strongest first.
+WOVEN_TIES = [("HERON1", "SKIFF1"), ("SKIFF1", "TERN03"), ("HERON1", "TERN03")]
 WOVEN_KNOT = f'#world g.knot[data-key="n:{WOVEN}"]'
 # A cell's membrane in the map's units (view.js's R), the radius on screen it
 # draws from (view.js's FOLD_PX), and the radius one step out from node.json's
@@ -523,11 +525,7 @@ def weaving() -> dict[str, list[dict[str, object]]]:
     heard = int(datetime.now(UTC).timestamp() * 1000)
     ties = [
         {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
-        for one, other, strength in [
-            ("HERON1", "SKIFF1", 3),
-            ("SKIFF1", "TERN03", 2),
-            ("HERON1", "TERN03", 1),
-        ]
+        for (one, other), strength in zip(WOVEN_TIES, [3, 2, 1], strict=True)
     ]
     # The node names the network as it names the woven record, and the map
     # takes only its title from it, so the network is drawn once.
@@ -3100,9 +3098,12 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
         the_map_counts(page, COUNTED, "a network of ties changed the count")
         knot = page.locator(WOVEN_KNOT)
         expect(knot, "the network of ties wasn't drawn once").to_have_count(1)
-        # Its own ties join its cells: as few as joins them all, at least.
-        ties = page.evaluate("document.getElementById('map-ground').painted().ties")
+        # Its own ties join its cells, as few as join them all at least, and
+        # its knot hangs from its strongest cell alone.
+        painted = page.evaluate("document.getElementById('map-ground').painted()")
+        ties, hung = painted["ties"], painted["hung"]
         assert ties >= len(WOVEN_CELLS) - 1, f"{ties} lines of ties joined its cells"
+        assert hung == 1, f"{hung} lines hung from its knot, not the one to its strongest cell"
         found = page.evaluate((HERE / "site-checks.js").read_text())
         assert found == [], f"site-checks.js on a realm with a network of ties found {found}"
         # Find finds it by its title, as its knot is labelled, and by its
@@ -3130,6 +3131,12 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
             f"document.getElementById('map-ground').painted().ties < {ties}", timeout=PACE_MS
         )
         expect(knot, "the network woven anew wasn't drawn").to_have_count(1)
+        # Its ties lapsed, each of its cells hangs from its knot instead.
+        woven_node.tell("tie", gone=[f"tie:{one}~{other}" for one, other in WOVEN_TIES])
+        page.wait_for_function(
+            "(p => p.ties === 0 && p.hung === 2)(document.getElementById('map-ground').painted())",
+            timeout=PACE_MS,
+        )
         woven_node.tell("woven", gone=[WOVEN_KEY])
         expect(knot, "the network let go was still drawn").to_have_count(0, timeout=PACE_MS)
     finally:

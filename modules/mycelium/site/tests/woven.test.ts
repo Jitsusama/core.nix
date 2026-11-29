@@ -1,7 +1,8 @@
 // The node weaves networks of ties from who works with whom (its `woven`
 // kind): these prove the map keeps each as its name, title, cells and
-// bridges, joins its cells by their strongest ties, each cell's eight at
-// most, and reads a node too old to weave them as one that says nothing.
+// bridges, joins its cells by their strongest ties, each cell's eight
+// unless that leaves one with none, and reads a node too old to weave
+// them as one that says nothing.
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
@@ -73,7 +74,7 @@ it("a woven record with no name, or fewer than two cells, is no network", () => 
   assert.deepEqual(nowOf(heard, AT).woven, []);
 });
 
-it("a cell of a network of ties is joined by its eight strongest ties at most", () => {
+it("a cell of a network of ties with room is joined by its eight strongest ties", () => {
   const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"];
   // OSPREY is tied to each of nine, the weakest first, and K1 to K2 the
   // weakest of all, so OSPREY's eight strongest leave K1 out, and the tie
