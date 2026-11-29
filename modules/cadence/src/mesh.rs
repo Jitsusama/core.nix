@@ -378,6 +378,17 @@ impl Mesh {
             .collect()
     }
 
+    /// Every message sent at `from_ms` or later that `keep` keeps, each
+    /// let go as soon as it's read otherwise, so a day of them isn't held.
+    #[must_use]
+    pub fn sent_since_kept(&self, from_ms: i64, keep: impl Fn(&Message) -> bool) -> Vec<Message> {
+        self.files_since(from_ms)
+            .iter()
+            .filter_map(|p| read_json::<Message>(p))
+            .filter(|m| keep(m))
+            .collect()
+    }
+
     /// Who sent each message sent at `from_ms` or later whose short id,
     /// the last part of its id, is among `ids`, and what it said, by that
     /// short id. A file's name is its message's id, `<ms>-<from>-<pid>-<short
