@@ -12,6 +12,7 @@ import {
   capital,
   type Health,
   keyName,
+  mapName,
   named,
   numbered,
   type Part,
@@ -143,23 +144,27 @@ function keptOf(system: System): string {
  * leave room for the few that need Joel; anything else their sides say
  * stays a look of its own. A builder, which has no section here, leads to
  * itself on the map after the machines in reach. Whatever leads to the map
- * goes by the name the map knows it by, the node's own.
+ * goes by the name the map knows it by, the node's own. One the node named
+ * none has no place there, so a builder's leads to the builders' card here,
+ * and a machine's past those drawn to the map whole.
  */
 function thingLooks(part: Part, drawn: number): readonly Look[] {
   const machines = thingsOf(part, "machine");
   const reached = machines.filter((thing) => thing.ties.reached);
   const away = machines.filter((thing) => !thing.ties.reached);
+  const onTheMap = (thing: Thing, nameless: string): string => {
+    const name = mapName(thing);
+    return name === undefined ? nameless : `../mycelium/#${thing.kind}=${encodeURIComponent(name)}`;
+  };
   const hrefOf = (thing: Thing): string => {
     if (thing.kind !== "machine") {
-      return `../mycelium/#${thing.kind}=${encodeURIComponent(thing.called ?? thing.name)}`;
+      return onTheMap(thing, "#across");
     }
     const at = reached.indexOf(thing);
     if (at < 0) {
       return "#away";
     }
-    return at < drawn
-      ? `#machine-${at + 1}`
-      : `../mycelium/#machine=${encodeURIComponent(thing.called ?? thing.name)}`;
+    return at < drawn ? `#machine-${at + 1}` : onTheMap(thing, "../mycelium/");
   };
   const own = (thing: Thing): readonly Look[] => {
     const looks = lookedOf(thing);

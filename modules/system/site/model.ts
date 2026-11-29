@@ -305,6 +305,17 @@ function keyName(thing: Pick<Thing, "key">): string {
   return thing.key.slice(thing.key.indexOf(":") + 1);
 }
 
+/**
+ * The name the map knows `thing` by, the node's own: the one it is called by
+ * where it is shown by another, its shown one where the two agree. None for
+ * a thing the node named none, keyed by its place (`machine:#1`), which has
+ * no place on the map to open, while the unnamed it is shown as may open
+ * the one the node named so.
+ */
+function mapName(thing: Pick<Thing, "key" | "name" | "called">): string | undefined {
+  return keyName(thing).startsWith("#") ? undefined : (thing.called ?? thing.name);
+}
+
 /** The things of the kind `kind` in `part`, in its order. */
 function thingsOf(part: Part | undefined, kind: string): readonly Thing[] {
   return part?.things.filter((thing) => thing.kind === kind) ?? [];
@@ -385,4 +396,16 @@ function allTold(
 }
 
 export type { Deeper, Health, Part, System, Thing, ThingLook };
-export { allTold, capital, keyName, keyOf, named, numbered, systemOf, thingsHeld, thingsOf, WORDS };
+export {
+  allTold,
+  capital,
+  keyName,
+  keyOf,
+  mapName,
+  named,
+  numbered,
+  systemOf,
+  thingsHeld,
+  thingsOf,
+  WORDS,
+};

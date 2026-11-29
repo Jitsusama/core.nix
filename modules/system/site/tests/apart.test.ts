@@ -74,8 +74,9 @@ it("draws each machine shown alike as a section and a row of its own", () => {
   const rows = rowsOf(drawn);
   assert.deepEqual(
     rows.filter((row) => row.startsWith("machine:")),
-    KEYS,
-    "each machine's name wasn't a row keyed as the daemon keys its record",
+    // One the node gave no name has no place on the map, so its name is no row (nameless.test.ts).
+    KEYS.filter((key) => !key.startsWith("machine:#")),
+    "each named machine's name wasn't a row keyed as the daemon keys its record",
   );
   assert.equal(
     new Set(rows).size,
