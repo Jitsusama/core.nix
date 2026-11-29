@@ -179,14 +179,28 @@ pub fn named(option: &str) -> String {
         .to_ascii_lowercase()
 }
 
-/// `word` as a shell reads it back whole.
+/// `word` as a shell reads it back whole, a POSIX shell and fish alike,
+/// as SSH hands it to the other machine's login shell and the person
+/// may paste it into their own, either of which may be fish. Inside
+/// single quotes fish reads a backslash before a quote or another
+/// backslash as an escape, which a POSIX shell doesn't, so neither is
+/// left there: a quote is closed around, as `'\''`, and a backslash put
+/// in double quotes, as `'"\\"'`, which each shell reads alike.
 pub(crate) fn quoted(word: &str) -> String {
     let plain = |byte: u8| byte.is_ascii_alphanumeric() || b"-_./=:@%+,".contains(&byte);
     if !word.is_empty() && word.bytes().all(plain) {
-        word.to_owned()
-    } else {
-        format!("'{}'", word.replace('\'', r"'\''"))
+        return word.to_owned();
     }
+    let mut quoted = String::from("'");
+    for letter in word.chars() {
+        match letter {
+            '\'' => quoted.push_str(r"'\''"),
+            '\\' => quoted.push_str(r#"'"\\"'"#),
+            letter => quoted.push(letter),
+        }
+    }
+    quoted.push('\'');
+    quoted
 }
 
 /// A machine reached through a program of its provider's, which mycelium
@@ -394,6 +408,22 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
+
+    #[test]
+    fn a_word_is_quoted_alike_for_a_posix_shell_and_fish() {
+        assert_eq!(quoted("h1"), "h1", "a plain word as it is");
+        assert_eq!(quoted(""), "''", "an empty word kept as one");
+        assert_eq!(
+            quoted("it's $HOME"),
+            r"'it'\''s $HOME'",
+            "a quote closed around"
+        );
+        assert_eq!(
+            quoted(r"C:\ends\"),
+            r#"'C:'"\\"'ends'"\\"''"#,
+            "a backslash in double quotes, never inside single ones"
+        );
+    }
 
     #[test]
     fn a_way_through_a_program_names_the_program_and_its_place() {
