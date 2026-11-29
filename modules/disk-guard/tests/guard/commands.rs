@@ -93,8 +93,8 @@ fn a_stopped_command_is_asked_to_end_and_given_its_grace() {
     let (ran, took) = stopped_when(
         &job(&["sh", "-c", &script]),
         || {
-            let began = Instant::now();
-            while !trapped.exists() && began.elapsed() < Duration::from_secs(10) {
+            let began = test_pace::Timed::start();
+            while !trapped.exists() && began.within(Duration::from_secs(10)) {
                 std::thread::sleep(Duration::from_millis(10));
             }
         },
