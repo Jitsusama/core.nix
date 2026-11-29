@@ -208,33 +208,37 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
     Some(merges)
 }
 
-/// A checkout's main: the newer by its commit of its prefetched
-/// `origin/main`, which a background prefetch keeps fresh while plain
-/// fetches fail, and its `origin/main`, which the hour's own fetch keeps
-/// fresh should the prefetch stop; else, with neither, its own `main`.
-/// Read in one call, so an hour's readers can't each see a different
-/// main (#7525's round, F1, F2, F11, F13, F16).
+/// A checkout's main, as a full ref name so no other ref can shadow it:
+/// its prefetched `origin/main`, which git's background prefetch keeps
+/// fresh while plain fetches fail, where that holds its `origin/main`;
+/// else its `origin/main`; with only a prefetch, that; with neither, its
+/// own `main`. The prefetch is taken only as a descendant of origin's
+/// main, as update-to-main takes a fetched main, since committer dates
+/// say nothing of order: a prefetch that stopped before a push rewrote
+/// main would otherwise outrank the main that dropped its merges, and a
+/// miss could close on a fix main no longer holds.
 fn main_of(path: &str) -> &'static str {
-    let newest = command(
-        "git",
-        &[
-            "-C",
-            path,
-            "for-each-ref",
-            "--sort=-committerdate",
-            "--count=1",
-            "--format=%(refname)",
-            PREFETCHED_MAIN,
-            ORIGIN_MAIN,
-        ],
-    )
-    .unwrap_or_default();
-    match newest.trim() {
-        PREFETCHED_MAIN => PREFETCHED_MAIN,
-        ORIGIN_MAIN => "origin/main",
-        _ => "main",
+    let git = |args: &[&str]| command("git", &[&["-C", path], args].concat()).is_ok();
+    let has = |name: &str| {
+        git(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{name}^{{commit}}"),
+        ])
+    };
+    match (has(PREFETCHED_MAIN), has(ORIGIN_MAIN)) {
+        (true, true) if git(&["merge-base", "--is-ancestor", ORIGIN_MAIN, PREFETCHED_MAIN]) => {
+            PREFETCHED_MAIN
+        }
+        (_, true) => ORIGIN_MAIN,
+        (true, false) => PREFETCHED_MAIN,
+        (false, false) => OWN_MAIN,
     }
 }
+
+/// A checkout's own main.
+const OWN_MAIN: &str = "refs/heads/main";
 
 /// Where a fetch keeps origin's main.
 const ORIGIN_MAIN: &str = "refs/remotes/origin/main";

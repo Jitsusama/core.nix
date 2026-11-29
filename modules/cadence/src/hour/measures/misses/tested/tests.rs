@@ -197,62 +197,73 @@ fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
         assert_eq!(revs["core"], core, "core was read at the wrong revision");
         assert_eq!(
             revs["other"].as_deref(),
-            Some("main"),
+            Some("refs/heads/main"),
             "a repository cadence doesn't follow wasn't read at its main"
         );
     }
     std::fs::remove_dir_all(&repo).ok();
 }
 
-/// A checkout's main is the newer of its prefetched main and its origin's,
-/// so a prefetch that stopped doesn't hold it back while fetches go on,
-/// nor a fetch that fails while the prefetch goes on; with neither, its
-/// own (#7525's round, F1, F2, F6, F11, F13).
+/// A checkout's main is its prefetched main where that holds its
+/// origin's, so a fetch that fails while the prefetch goes on doesn't hold
+/// it back; else its origin's, so a prefetch that stopped, even one dated
+/// after a push that rewrote main, can't outrank it; then its own. Each is
+/// judged by the commit it reads, not how it's spelled.
 #[test]
-fn a_checkouts_main_is_the_newer_of_its_prefetched_and_origins_then_its_own() {
-    let repo = std::env::temp_dir().join(format!("cadence-main-of-{}", std::process::id()));
-    std::fs::remove_dir_all(&repo).ok();
-    std::fs::create_dir_all(&repo).expect("a scratch history");
-    git(&repo, &["init", "-q", "-b", "main"]);
+fn a_checkouts_main_is_its_prefetch_only_where_that_holds_its_origins() {
+    let scratch = tempfile::tempdir().expect("a folder for the scratch history");
+    let repo = scratch.path();
+    git(repo, &["init", "-q", "-b", "main"]);
     let commit = |message: &str, at: &str| {
         git_at(
-            &repo,
+            repo,
             Some(at),
             &["commit", "-q", "--allow-empty", "-m", message],
         );
-        git(&repo, &["rev-parse", "HEAD"])
+        git(repo, &["rev-parse", "HEAD"])
     };
-    let older = commit("older", "2026-11-01T00:00:00Z");
-    let newer = commit("newer", "2026-11-02T00:00:00Z");
+    let base = commit("base", "2026-11-01T00:00:00Z");
+    let ahead = commit("Merge pull request #9 from a/b", "2026-11-03T00:00:00Z");
+    // main rewritten from base, dropping #9, by a commit dated before it.
+    git(repo, &["checkout", "-q", "--detach", &base]);
+    let rewritten = commit("rewritten", "2026-11-02T00:00:00Z");
     let path = repo.to_string_lossy().into_owned();
-    let point = |name: &str, at: &str| git(&repo, &["update-ref", name, at]);
+    let point = |name: &str, at: &str| git(repo, &["update-ref", name, at]);
+    let reads = || git(repo, &["rev-parse", super::super::main_of(&path)]);
     let (prefetched, origin) = (
         "refs/prefetch/remotes/origin/main",
         "refs/remotes/origin/main",
     );
+    git(repo, &["branch", "-q", "-f", "main", &base]);
     assert_eq!(
-        super::super::main_of(&path),
-        "main",
+        reads(),
+        base,
         "a checkout with no origin wasn't read at its own main"
     );
-    point(prefetched, &older);
+    point(prefetched, &ahead);
     assert_eq!(
-        super::super::main_of(&path),
-        prefetched,
+        reads(),
+        ahead,
         "a checkout with only a prefetched main wasn't read there"
     );
-    point(origin, &newer);
+    point(origin, &base);
     assert_eq!(
-        super::super::main_of(&path),
-        "origin/main",
+        reads(),
+        ahead,
+        "an origin's main a failed fetch left behind was read over the prefetch ahead of it"
+    );
+    point(origin, &ahead);
+    point(prefetched, &base);
+    assert_eq!(
+        reads(),
+        ahead,
         "a prefetch that stopped held a checkout's main back behind its origin's"
     );
-    point(origin, &older);
-    point(prefetched, &newer);
+    point(origin, &rewritten);
+    point(prefetched, &ahead);
     assert_eq!(
-        super::super::main_of(&path),
-        prefetched,
-        "an origin's main a failed fetch left behind was read over the newer prefetch"
+        reads(),
+        rewritten,
+        "a stopped prefetch outranked the main a push rewrote, keeping a merge main dropped"
     );
-    std::fs::remove_dir_all(&repo).ok();
 }
