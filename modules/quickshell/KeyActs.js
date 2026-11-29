@@ -69,8 +69,8 @@ function answerPut(answer) {
 
 // Everything completing answers, each a case of Launcher.qml's
 // onCompleted, so tests/query-keys.qml can hold that its cases answer
-// only these and reach every one. A function, as everything else this
-// file gives is.
+// only these and reach every one, and that Launcher.qml's case labels
+// are these. A function, as everything else this file gives is.
 function completions() {
     return ["", "start", "question", "rest", "answer"];
 }

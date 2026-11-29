@@ -2117,6 +2117,27 @@ QtObject {
                 KeyActs.reselectHere(mode, rows, chosen), has);
     }
 
+    // The case labels of Launcher.qml's Ctrl+Y switch (its onCompleted, from
+    // what completingNow says up to the default), sorted, as its source
+    // holds them (Launcher.qml.txt, named so the lint passes it by); null where
+    // the switch isn't found, so a moved switch fails rather than passes.
+    function completedCases() {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl("Launcher.qml.txt"), false);
+        request.send();
+        const source = request.responseText;
+        const from = source.indexOf("const does = root.completingNow();");
+        const until = from < 0 ? -1 : source.indexOf("default:", from);
+        if (until < 0)
+            return null;
+        const labels = [];
+        const label = /case "([^"]*)":/g;
+        const switched = source.slice(from, until);
+        for (let found = label.exec(switched); found !== null; found = label.exec(switched))
+            labels.push(found[1]);
+        return labels.sort();
+    }
+
     // What Ctrl+Y's completion does (KeyActs.completing), which the
     // launcher both does and says first, to time it as leaving a place.
     function completings(holds) {
@@ -2162,6 +2183,12 @@ QtObject {
             answered.filter(does => !KeyActs.completions().includes(does)), []);
         holds("Ctrl+Y's cases reach everything the launcher does",
             KeyActs.completions().filter(does => !answered.includes(does)), []);
+        // And the launcher does each of them, and no other: its onCompleted's
+        // case labels, read from its source, are completions, so an outcome
+        // renamed or missing there fails here, before it merges, rather than
+        // warning only once Ctrl+Y meets it.
+        holds("Launcher.qml's Ctrl+Y cases are KeyActs.completions",
+            completedCases(), KeyActs.completions().slice().sort());
         // [what, the answer, what Ctrl+Y puts in the question's place]
         const put = [
             ["its copy", { headline: "4", copy: "four" }, "four"],

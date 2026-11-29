@@ -103,6 +103,8 @@
   # search matches; and launcher/Headings.js to how the rows' moves count past a
   # list's headings, and to which lists rest on a whole row; and KeyActs.js to
   # which keys act, the rest leaving the launcher's clock at the key before.
+  # Launcher.qml comes as text, which the folder's lint passes by, for its Ctrl+Y
+  # switch's case labels, held to KeyActs.completions.
   the-query-field-takes-vi-modes =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -126,6 +128,7 @@
         "launcher/Headings.js"
       ]}
       cp ${(import ../launcher/words.nix).file} words.json
+      cp ${../Launcher.qml} Launcher.qml.txt
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
