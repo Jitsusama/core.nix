@@ -4006,6 +4006,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn two_links_told_of_one_presence_change_list_the_presence_folder_once() {
+        // Proves the links over one store share one reading of presence a
+        // change: skiff's two ends, to kestrel and to tern, told of one
+        // session's presence written, list skiff's presence folder once
+        // between them, not once each.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let presence = dir.path().join("mesh/presence");
+        // Living, as this test's own process owns it, written whole as a
+        // session writes its own.
+        let write = |session: &str| {
+            let body = json!({
+                "session": session,
+                "owner": {"pid": std::process::id(), "bootId": store::folders::boot_id()},
+            });
+            let staged = presence.join(format!(".{session}.tmp"));
+            std::fs::write(&staged, body.to_string()).expect("written");
+            std::fs::rename(&staged, presence.join(format!("{session}.json")))
+                .expect("renamed into place");
+        };
+        let carried = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        write("s-first");
+        let (kestrel, tern) = (Memory::default(), Memory::default());
+        let mut skiff_ends = Vec::new();
+        let mut far_ends = Vec::new();
+        for (far, machine) in [(&kestrel, "kestrel"), (&tern, "tern")] {
+            let (near, far_pipe) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let store = skiff.clone();
+            skiff_ends.push(tokio::spawn(async move {
+                run(
+                    store,
+                    &realm("skiff"),
+                    connection(reading, writing),
+                    None,
+                    None,
+                )
+                .await
+            }));
+            far_ends.push(end(far, machine, far_pipe));
+        }
+        until(&kestrel, carried("s-first")).await;
+        until(&tern, carried("s-first")).await;
+
+        let before = skiff.presence_listings();
+        write("s-new");
+        until(&kestrel, carried("s-new")).await;
+        until(&tern, carried("s-new")).await;
+        assert_eq!(
+            skiff.presence_listings() - before,
+            1,
+            "two links told of one change list the folder once between them"
+        );
+    }
+
+    #[tokio::test]
     async fn each_end_gets_the_messages_it_lacked_and_each_new_one() {
         let skiff = Memory::default();
         let kestrel = Memory::default();

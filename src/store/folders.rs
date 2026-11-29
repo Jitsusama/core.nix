@@ -133,6 +133,35 @@ pub struct Folders {
     /// until it made one of that name again, the earliest kept: the
     /// node's word alone, never a file's, as the workers are.
     left: Arc<Mutex<BTreeMap<String, jiff::Timestamp>>>,
+    /// How often what costs most in reading presence was done, for the
+    /// tests that hold the store to doing it once.
+    #[cfg(test)]
+    counted: Arc<Counted>,
+}
+
+/// How often a store did what costs most in reading presence.
+#[cfg(test)]
+#[derive(Debug, Default)]
+struct Counted {
+    /// Each listing of the presence folder.
+    listed: AtomicU64,
+    /// Each presence's facts read from its body.
+    parsed: AtomicU64,
+}
+
+#[cfg(test)]
+impl Folders {
+    /// How often this store, or any clone of it, listed the presence
+    /// folder.
+    pub(crate) fn presence_listings(&self) -> u64 {
+        self.counted.listed.load(Ordering::Relaxed)
+    }
+
+    /// How often this store, or any clone of it, read a presence's facts
+    /// from its body.
+    pub(crate) fn facts_parsed(&self) -> u64 {
+        self.counted.parsed.load(Ordering::Relaxed)
+    }
 }
 
 /// Whether each session's process lives, as last judged, kept until an end
@@ -183,6 +212,8 @@ impl Folders {
             judged: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
+            #[cfg(test)]
+            counted: Arc::default(),
         })
     }
 
@@ -232,6 +263,8 @@ impl Folders {
             return Vec::new();
         };
         let dir = self.presence();
+        #[cfg(test)]
+        self.counted.listed.fetch_add(1, Ordering::Relaxed);
         // Each file is only looked at, never opened, unless its stamp moved:
         // the node reads presence on every change any session makes, so
         // opening every file each time opened the whole folder several
@@ -448,7 +481,11 @@ impl Store for Folders {
         let read: Vec<(Facts, Arc<Value>)> = self
             .presence_bodies()
             .into_iter()
-            .filter_map(|body| Some((Facts::deserialize(&*body).ok()?, body)))
+            .filter_map(|body| {
+                #[cfg(test)]
+                self.counted.parsed.fetch_add(1, Ordering::Relaxed);
+                Some((Facts::deserialize(&*body).ok()?, body))
+            })
             .collect();
         let owners = read
             .iter()
@@ -1874,6 +1911,125 @@ mod tests {
             lives(&store),
             "the session lives again once its process is present"
         );
+    }
+
+    #[tokio::test]
+    async fn a_write_the_node_makes_is_read_at_once_by_every_clone() {
+        // Proves no clone of the store serves a reading of presence older
+        // than a write the node itself made, while its changes are watched
+        // and one reading may be shared: each write is seen by the very
+        // next read on every clone, waiting on no watch.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let clones = [store.clone(), store.clone()];
+        let found = |session: &str| -> Vec<Option<Presence>> {
+            clones
+                .iter()
+                .map(|one| one.presences().into_iter().find(|p| p.session == session))
+                .collect()
+        };
+        assert_eq!(found("s-far"), [None, None], "nothing there yet");
+
+        let far = json!({"session": "s-far", "title": "far"});
+        store.put_presence("s-far", "tern", &far).expect("kept");
+        for one in found("s-far") {
+            let one = one.expect("a session put is read at once");
+            assert_eq!(one.elsewhere.as_deref(), Some("tern"));
+        }
+        store
+            .mark_unreachable("s-far", "tern", 1_000, Some(2_000))
+            .expect("marked");
+        for one in found("s-far") {
+            let one = one.expect("still there");
+            assert_eq!(one.unreachable_since, Some(1_000), "a mark is read at once");
+        }
+        store
+            .put_away_unreachable("s-far", "tern", 3_000)
+            .expect("put away");
+        for one in found("s-far") {
+            let one = one.expect("still there");
+            assert_eq!(
+                (
+                    one.body.get(UNREACHABLE_SEEN),
+                    one.body.get(UNREACHABLE_SEEN_FOR)
+                ),
+                (None, Some(&json!(1_000))),
+                "a put-away is read at once"
+            );
+        }
+        store.remove_presence("s-far", "tern").expect("let go");
+        assert_eq!(found("s-far"), [None, None], "a session let go, at once");
+
+        let own = json!({"session": "s-own"});
+        store.put_own_presence("s-own", &own).expect("kept");
+        let lives = || -> Vec<Option<bool>> {
+            found("s-own")
+                .into_iter()
+                .map(|one| one.map(|one| one.lives))
+                .collect()
+        };
+        assert_eq!(lives(), [Some(true), Some(true)], "the node's own, at once");
+        store.ended(me().pid);
+        assert_eq!(lives(), [Some(false), Some(false)], "an end said, at once");
+        store.present(me().pid);
+        assert_eq!(lives(), [Some(true), Some(true)], "present again, at once");
+        store.remove_own_presence("s-own").expect("let go");
+        assert_eq!(
+            found("s-own"),
+            [None, None],
+            "the node's own let go, at once"
+        );
+    }
+
+    #[test]
+    fn a_presence_whose_file_is_unchanged_has_its_facts_read_once() {
+        // Proves a presence's facts are read from its body once and kept
+        // until its file changes, rather than read again by every pass
+        // over the sessions.
+        let (_dir, store) = store();
+        for session in ["s-one", "s-two"] {
+            let body = json!({"session": session, "title": "first"});
+            write_whole(&store.presence(), &format!("{session}.json"), &body)
+                .expect("its presence written");
+        }
+        for _ in 0..3 {
+            assert_eq!(store.presences().len(), 2, "both read");
+        }
+        assert_eq!(
+            store.facts_parsed(),
+            2,
+            "each read once, however often asked"
+        );
+
+        let again = json!({"session": "s-one", "title": "again"});
+        write_whole(&store.presence(), "s-one.json", &again).expect("rewritten");
+        assert_eq!(store.presences().len(), 2, "both read again");
+        assert_eq!(store.facts_parsed(), 3, "only the changed one read again");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn an_end_told_is_judged_though_a_reading_is_shared() {
+        // Proves a reading of presence shared between the store's clones
+        // never keeps a session living past its process's end: once an
+        // end is told, the next read on any clone judges it again.
+        let (_dir, store) = store();
+        let mut child = present_sleeping(&store, "ending");
+        let _changes = store.changes().expect("the store tells its changes");
+        let other = store.clone();
+        let lives = |store: &Folders| store.presences().iter().any(|one| one.lives);
+        assert!(
+            lives(&store) && lives(&other),
+            "it lives while its process runs"
+        );
+
+        child.kill().expect("the child is killed");
+        child.wait().expect("the child is reaped");
+        // As the watch of its process tells it, whether or not that watch
+        // has told it yet.
+        store.judged.ends.fetch_add(1, Ordering::AcqRel);
+        assert!(!lives(&other), "an end told is judged on another clone");
+        assert!(!lives(&store), "and on the one it was told to");
     }
 
     #[test]
