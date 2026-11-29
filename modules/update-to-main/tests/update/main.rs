@@ -3547,8 +3547,13 @@ fn a_hold_beside_a_lock_that_cant_be_read_says_how_to_lift_it() {
     let head = world.signed("one");
     let nobody = "d".repeat(40);
     held::ask(&world.config, &format!("hold {nobody}"), Some(1000));
-    let why = held::stops(&world.config, &head, &BTreeMap::new())
-        .expect("a hold beside a lock that couldn't be read let main through");
+    let why = held::stops(
+        &world.config,
+        &head,
+        &BTreeMap::new(),
+        &mut held::Copies::default(),
+    )
+    .expect("a hold beside a lock that couldn't be read let main through");
     assert!(
         why.contains("couldn't be read"),
         "a hold beside a lock that couldn't be read was stopped for another reason: {why}"
@@ -3571,8 +3576,13 @@ fn holds_beside_a_lock_that_cant_be_read_say_how_to_lift_each() {
     for hold in [&first, &second] {
         held::ask(&world.config, &format!("hold {hold}"), Some(1000));
     }
-    let why = held::stops(&world.config, &head, &BTreeMap::new())
-        .expect("holds beside a lock that couldn't be read let main through");
+    let why = held::stops(
+        &world.config,
+        &head,
+        &BTreeMap::new(),
+        &mut held::Copies::default(),
+    )
+    .expect("holds beside a lock that couldn't be read let main through");
     assert!(
         why.contains(&format!("{}, {} are held", &first[..12], &second[..12])),
         "holds beside a lock that couldn't be read didn't name each: {why}"
@@ -5105,7 +5115,12 @@ fn an_input_s_copy_looks_for_held_commits_once_however_many_it_lacks() {
         );
     }
     assert_eq!(
-        held::stops(&world.config, &one, &BTreeMap::new()),
+        held::stops(
+            &world.config,
+            &one,
+            &BTreeMap::new(),
+            &mut held::Copies::default()
+        ),
         None,
         "holds mycelium's copy shows it doesn't build stopped main"
     );
@@ -5156,6 +5171,74 @@ fn an_input_s_copy_looks_for_held_commits_once_an_update() {
     assert_eq!(
         of_mycelium, 1,
         "mycelium's copy wasn't fetched once in an update for one hold it lacks: {tried}"
+    );
+}
+
+/// A hold asked between one update's judgements may name a commit landed
+/// in an input's repository since its copy was looked in, so that copy
+/// is fetched again for it, though not for the holds it was looked in for.
+#[test]
+fn a_hold_asked_between_judgements_looks_in_an_input_s_copy_again() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    let mut copies = held::Copies::default();
+    let mut judged = |held: &str| {
+        held::ask(
+            &world.config,
+            &format!("hold {}", held.repeat(40)),
+            Some(1000),
+        );
+        let stopped = held::stops(&world.config, &one, &BTreeMap::new(), &mut copies);
+        assert_eq!(
+            stopped, None,
+            "a hold mycelium's copy shows it doesn't build stopped main"
+        );
+        world
+            .read("fetches")
+            .lines()
+            .filter(|line| line.contains("mycelium"))
+            .count()
+    };
+    assert_eq!(
+        judged("d"),
+        1,
+        "mycelium's copy wasn't looked in for a hold it lacks"
+    );
+    assert_eq!(
+        judged("e"),
+        2,
+        "mycelium's copy wasn't looked in again for a hold asked since"
+    );
+    let tried = world.read("fetches");
+    held::ask(
+        &world.config,
+        &format!("lift {}", "e".repeat(40)),
+        Some(1000),
+    );
+    let again = held::stops(&world.config, &one, &BTreeMap::new(), &mut copies);
+    assert_eq!(
+        again, None,
+        "a hold mycelium's copy shows it doesn't build stopped main"
+    );
+    assert_eq!(
+        world.read("fetches"),
+        tried,
+        "mycelium's copy was looked in again for holds it was looked in for"
     );
 }
 

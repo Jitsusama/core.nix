@@ -193,6 +193,8 @@ fn run(
     tell: &mut dyn FnMut(&Line),
 ) -> Line {
     let last = last(config);
+    // Every judgement of the holds this update makes shares what it fetched.
+    let mut copies = held::Copies::default();
     if let Some(why) = paused(config, following)
         .or_else(|| too_low(config))
         .or_else(|| busy::now(config))
@@ -212,7 +214,7 @@ fn run(
         && at
             .iter()
             .all(|(name, commit)| waiting.followed.get(name) == Some(commit))
-        && held::stops(config, &waiting.commit, &waiting.followed).is_none()
+        && held::stops(config, &waiting.commit, &waiting.followed, &mut copies).is_none()
     {
         return switch_waiting(config, waiting, last, tell);
     }
@@ -253,7 +255,7 @@ fn run(
     if !moved && let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
         return refused;
     }
-    if let Some(why) = held::stops(config, &head, &followed) {
+    if let Some(why) = held::stops(config, &head, &followed, &mut copies) {
         return Line::Refused { commit: last, why };
     }
 
@@ -296,7 +298,7 @@ fn run(
     if let Some(why) = busy::quiet(config, following)
         .or_else(|| busy::now(config))
         .or_else(|| paused(config, following))
-        .or_else(|| held::stops(config, &head, &followed))
+        .or_else(|| held::stops(config, &head, &followed, &mut copies))
     {
         return Line::Refused { commit: last, why };
     }

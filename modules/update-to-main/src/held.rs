@@ -201,9 +201,16 @@ pub fn paused(config: &Config) -> Option<String> {
 /// Why main at `head`, with `followed`, mustn't be switched to: it, or an
 /// input as the build reads it, holds a commit that is held. A hold
 /// neither can be seen to hold or not stops it too, since a hold is only
-/// ever asked for to keep a change off the machine.
+/// ever asked for to keep a change off the machine. `copies` is what this
+/// update's judgements so far have fetched, so a later one fetches only
+/// for what they didn't.
 #[must_use]
-pub fn stops(config: &Config, head: &str, followed: &Followed) -> Option<String> {
+pub fn stops(
+    config: &Config,
+    head: &str,
+    followed: &Followed,
+    copies: &mut Copies,
+) -> Option<String> {
     let holds = read(config).commits;
     if holds.is_empty() {
         return None;
@@ -237,37 +244,47 @@ pub fn stops(config: &Config, head: &str, followed: &Followed) -> Option<String>
             ));
         }
     };
-    let mut copies = Copies::default();
+    let standing: BTreeSet<String> = holds.iter().map(|hold| hold.commit.clone()).collect();
     holds
         .iter()
-        .find_map(|hold| stopped_by(config, head, &built, hold, &mut copies))
+        .find_map(|hold| stopped_by(config, head, &built, hold, &standing, copies))
 }
 
-/// What one judgement of the holds has fetched into each input's copy, so
-/// each is fetched at most once however many holds there are: a
-/// repository out of reach would otherwise cost each hold its fetch's
-/// tries again.
+/// What one update's judgements of the holds have fetched into each
+/// input's copy, so each is fetched at most once however many holds and
+/// judgements there are, unless a hold is asked between them: a
+/// repository out of reach would otherwise cost each hold, and each
+/// judgement, its fetch's tries again.
 #[derive(Default)]
-struct Copies {
-    /// Whether each input's copy has what the build reads of it, once
-    /// fetched for it if it hadn't, or why not.
-    readied: BTreeMap<String, Result<(), String>>,
-    /// The inputs whose main has been fetched, or tried.
-    fetched: BTreeSet<String>,
+pub struct Copies {
+    /// Whether each input's copy has the commit the build reads of it,
+    /// once fetched for it if it hadn't, or why not: the build waiting for
+    /// a grant and main's head may read different ones.
+    readied: BTreeMap<(String, String), Result<(), String>>,
+    /// The holds standing when each input's main was fetched, or tried: a
+    /// hold asked since may name a commit landed there since.
+    fetched: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl Copies {
     /// Whether the copy of `name` has `commit`, which the build reads,
     /// fetched first when it lacks it: its main, then, for a lock pinning a
     /// commit off its main, that commit by its id.
-    fn readied(&mut self, repo: &Repo, name: &str, commit: &str) -> Result<(), String> {
-        if let Some(readied) = self.readied.get(name) {
+    fn readied(
+        &mut self,
+        repo: &Repo,
+        name: &str,
+        commit: &str,
+        standing: &BTreeSet<String>,
+    ) -> Result<(), String> {
+        let key = (name.to_owned(), commit.to_owned());
+        if let Some(readied) = self.readied.get(&key) {
             return readied.clone();
         }
         let readied = if git::has(repo, commit) {
             Ok(())
         } else {
-            self.fetched.insert(name.to_owned());
+            self.fetched.insert(name.to_owned(), standing.clone());
             git::fetch(repo)
                 .and_then(|_| {
                     if git::has(repo, commit) {
@@ -289,17 +306,23 @@ impl Copies {
                     }
                 })
         };
-        self.readied.insert(name.to_owned(), readied.clone());
+        self.readied.insert(key, readied.clone());
         readied
     }
 
-    /// Fetches the main of `name` once, so a commit landed there since its
-    /// copy's last fetch is seen to be its own. Its failure is only said in
+    /// Fetches the main of `name` once for the holds `standing`, so a commit
+    /// landed there since its copy's last fetch is seen to be its own, and
+    /// again only once a hold is asked that wasn't then. Its failure is only said in
     /// the journal, since the copy still proves what it builds.
-    fn look_again(&mut self, repo: &Repo, name: &str) {
-        if !self.fetched.insert(name.to_owned()) {
+    fn look_again(&mut self, repo: &Repo, name: &str, standing: &BTreeSet<String>) {
+        if self
+            .fetched
+            .get(name)
+            .is_some_and(|looked| standing.is_subset(looked))
+        {
             return;
         }
+        self.fetched.insert(name.to_owned(), standing.clone());
         if let Err(failure) = git::fetch_once(repo) {
             eprintln!(
                 "looking for held commits in {} failed, so its copy is judged as it was: {}",
@@ -328,6 +351,7 @@ fn stopped_by(
     head: &str,
     built: &Followed,
     hold: &Hold,
+    standing: &BTreeSet<String>,
     copies: &mut Copies,
 ) -> Option<String> {
     let main = Repo::main(config);
@@ -356,12 +380,12 @@ fn stopped_by(
             continue;
         };
         let repo = Repo::followed(config, name, follow);
-        if let Err(why) = copies.readied(&repo, name, commit) {
+        if let Err(why) = copies.readied(&repo, name, commit, standing) {
             unknown.get_or_insert(why);
             continue;
         }
         if !git::has(&repo, &hold.commit) {
-            copies.look_again(&repo, name);
+            copies.look_again(&repo, name, standing);
         }
         if git::has(&repo, &hold.commit) {
             theirs = true;
