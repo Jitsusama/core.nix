@@ -44,6 +44,20 @@ const SIGN_IN: Duration = Duration::from_secs(20);
 const TRIES: usize = 5;
 const PAUSE: Duration = Duration::from_millis(300);
 
+/// How many times a request the switch hung up on is made, and the longest
+/// pause between two. A hang-up means its web server took the connection,
+/// so the switch is up: on 29 Nov it answered every ping while its pages
+/// read as unreachable 107 times on the Saturday, each five hang-ups
+/// running over 4.5 s, and each answered the next minute. Its bursts last
+/// longer than five tries and less than a minute, so a hang-up is asked
+/// again for about 24 s; a refusal or a request that took too long keeps
+/// `TRIES`, so a switch that's off isn't waited on longer.
+const HUNG_UP_TRIES: usize = 9;
+const LONGEST_PAUSE: Duration = Duration::from_millis(4800);
+
+/// What a connection the switch closed without a reply is called.
+const HUNG_UP: &str = "it closed the connection without a reply";
+
 /// The switch's one account; its name can't be changed on these switches'
 /// status pages, only its password.
 const USER: &str = "admin";
@@ -168,7 +182,7 @@ fn pages(agent: &Agent, address: &str) -> Result<Pages, String> {
     let mut pages = Pages::new();
     for page in switch::PAGES {
         let url = format!("http://{address}/{page}.htm");
-        let text = again(|| {
+        let text = again(pauses(), || {
             let text = agent
                 .get(&url)
                 .call()
@@ -229,7 +243,7 @@ fn sign_in(address: &str, password: &str) -> Result<(), &'static str> {
     // whether the session started.
     let mut first = [0; 1];
     match stream.read(&mut first) {
-        Ok(0) => Err("it closed the connection without a reply"),
+        Ok(0) => Err(HUNG_UP),
         Ok(_) => Ok(()),
         Err(error) => Err(io_kind(&error)),
     }
@@ -270,29 +284,42 @@ fn io_kind(error: &io::Error) -> &'static str {
     match error.kind() {
         ErrorKind::ConnectionRefused => "it refused the connection",
         ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::UnexpectedEof => {
-            "it closed the connection without a reply"
+            HUNG_UP
         }
         ErrorKind::TimedOut | ErrorKind::WouldBlock => "it took too long",
         _ => "the connection failed",
     }
 }
 
-/// Makes one request until the switch answers it, at most `TRIES` times,
-/// the pauses between them as `pauses` says.
-fn again<T>(mut ask: impl FnMut() -> Result<T, &'static str>) -> Result<T, &'static str> {
-    for pause in pauses() {
-        if let Ok(answer) = ask() {
-            return Ok(answer);
+/// Makes one request until the switch answers it, with the given pauses
+/// between tries: at most `HUNG_UP_TRIES` times while it hangs up, and no
+/// more than `TRIES` once it fails any other way.
+fn again<T>(
+    pauses: impl IntoIterator<Item = Duration>,
+    mut ask: impl FnMut() -> Result<T, &'static str>,
+) -> Result<T, &'static str> {
+    let mut pauses = pauses.into_iter();
+    let mut tries = 1;
+    loop {
+        let why = match ask() {
+            Ok(answer) => return Ok(answer),
+            Err(why) => why,
+        };
+        let most = if why == HUNG_UP { HUNG_UP_TRIES } else { TRIES };
+        match pauses.next() {
+            Some(pause) if tries < most => thread::sleep(pause),
+            _ => return Err(why),
         }
-        thread::sleep(pause);
+        tries += 1;
     }
-    ask()
 }
 
-/// The pauses between one request's tries, one fewer than the tries,
-/// each twice the one before.
+/// The pauses between one request's tries, one fewer than the most tries,
+/// each twice the one before until `LONGEST_PAUSE`.
 fn pauses() -> impl Iterator<Item = Duration> {
-    (0..).take(TRIES - 1).map(|nth: u32| PAUSE * 2_u32.pow(nth))
+    (0..)
+        .take(HUNG_UP_TRIES - 1)
+        .map(|nth: u32| (PAUSE * 2_u32.pow(nth)).min(LONGEST_PAUSE))
 }
 
 /// Writes a file whole, so net's daemon never reads half of one.
@@ -344,6 +371,10 @@ mod tests {
         /// Signed in or not, it closes Port Statistics' connection without a
         /// reply, as the real switch did for one round at 03:51 on 17 Nov.
         HangsUpOnPortStatistics,
+        /// It closes its first this many connections without a reply, then
+        /// answers, as the real switch's bursts of hang-ups ran past five
+        /// tries 107 times on 28 Nov and ended within the minute.
+        HangsUpAtFirst(usize),
     }
 
     fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>>>) {
@@ -354,7 +385,7 @@ mod tests {
         thread::spawn(move || {
             let mut session = signed_in;
             let mut dice: u32 = 0x9e37_79b9;
-            for stream in listener.incoming() {
+            for (nth, stream) in listener.incoming().enumerate() {
                 let Ok(mut stream) = stream else { return };
                 let mut buffer = [0; 8192];
                 let read = stream.read(&mut buffer).unwrap_or(0);
@@ -388,6 +419,12 @@ mod tests {
                     && path.ends_with("Rpm.htm")
                     && path != "/SystemInfoRpm.htm"
                 {
+                    kept.lock()
+                        .expect("the log")
+                        .push(format!("hung up {request}"));
+                    continue;
+                }
+                if matches!(behaves, Behaves::HangsUpAtFirst(count) if nth < count) {
                     kept.lock()
                         .expect("the log")
                         .push(format!("hung up {request}"));
@@ -558,9 +595,62 @@ mod tests {
     }
 
     #[test]
-    fn each_pause_between_tries_doubles_from_the_first() {
+    fn a_switch_that_hangs_up_past_five_tries_is_asked_until_it_answers() {
+        let (address, heard) = stand_in(true, Behaves::HangsUpAtFirst(TRIES));
+        let report = round(&agent(), &address, Some(PASSWORD), 10);
+        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
+        assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
+        let hung_up = heard
+            .lock()
+            .expect("the log")
+            .iter()
+            .filter(|request| request.starts_with("hung up GET /SystemInfoRpm.htm"))
+            .count();
+        assert_eq!(hung_up, TRIES, "the stand-in hung up on {hung_up} asks");
+        assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
+    }
+
+    #[test]
+    fn a_request_hung_up_on_is_made_at_most_nine_times() {
+        let mut asked = 0;
+        let said: Result<(), _> = again(std::iter::repeat(Duration::ZERO), || {
+            asked += 1;
+            Err(HUNG_UP)
+        });
+        assert_eq!(said, Err(HUNG_UP));
+        assert_eq!(asked, HUNG_UP_TRIES);
+    }
+
+    #[test]
+    fn a_request_that_fails_otherwise_is_made_at_most_five_times() {
+        for why in ["it refused the connection", "it took too long"] {
+            let mut asked = 0;
+            let said: Result<(), _> = again(std::iter::repeat(Duration::ZERO), || {
+                asked += 1;
+                Err(why)
+            });
+            assert_eq!(said, Err(why));
+            assert_eq!(asked, TRIES, "{why}");
+        }
+    }
+
+    #[test]
+    fn a_request_is_made_no_more_than_its_pauses_allow() {
+        let mut asked = 0;
+        let said: Result<(), _> = again([Duration::ZERO; 2], || {
+            asked += 1;
+            Err(HUNG_UP)
+        });
+        assert_eq!(said, Err(HUNG_UP));
+        assert_eq!(asked, 3);
+    }
+
+    #[test]
+    fn each_pause_between_tries_doubles_from_the_first_up_to_the_longest() {
         let pauses: Vec<u128> = pauses().map(|pause| pause.as_millis()).collect();
-        assert_eq!(pauses, [300, 600, 1200, 2400]);
+        assert_eq!(pauses, [300, 600, 1200, 2400, 4800, 4800, 4800, 4800]);
+        let waited: u128 = pauses.iter().sum();
+        assert!(waited < 30_000, "a hang-up is waited on {waited} ms");
     }
 
     #[test]
