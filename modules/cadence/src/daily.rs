@@ -55,7 +55,7 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     on_machine(&mut judged.worse, &host, today.to);
     let kept_at = folder.join("findings.jsonl");
     let _held = findings::lock(&kept_at)?;
-    let mut ledger = findings::read(&kept_at);
+    let mut ledger = findings::read(&kept_at)?;
     found_since(&mut judged.worse, &ledger, now, |from| {
         found_again(from, now, &held)
     });

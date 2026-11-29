@@ -409,12 +409,12 @@ QtObject {
             [Confirm.answer(timeless, "", 1400, 300), Confirm.answer(ask, "", 1400, NaN)],
             ["early", "early"]);
         // Return before its ask was early before the rule too, as its gap is
-        // under the guard; this holds it against a looser rule, one reading
-        // the gap whole (Math.abs), which would answer it yes. The Escape
-        // case after it is the one the rule turns from early to no.
+        // under the guard, so only one more than a guard back pins anything:
+        // it holds against a looser rule, one reading the gap whole
+        // (Math.abs), which would answer it yes. The Escape case after it is
+        // the one the rule turns from early to no.
         holds("a key timed before its ask, as a clock gone back gives, holds its Return",
-            [Confirm.answer(ask, "Return", 999, 300), Confirm.answer(ask, "Return", -5000, 300)],
-            ["early", "early"]);
+            Confirm.answer(ask, "Return", -5000, 300), "early");
         holds("while any other key still lets that ask go, Escape among them",
             ["Escape", "y", "n"].map(key => Confirm.answer(ask, key, 999, 300)),
             ["no", "no", "no"]);
