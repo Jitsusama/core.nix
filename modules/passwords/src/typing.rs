@@ -640,6 +640,7 @@ const HOLDING_ALONE_WITHOUT_PIDFDS: bool = cfg!(feature = "tests-on-kernels-with
 
 /// Who made the socket listening at an abstract name listen, as the kernel
 /// says of a connection to it.
+#[derive(Clone, Copy, Debug)]
 enum Maker {
     /// The live process with this pid.
     Made(u32),
@@ -756,12 +757,27 @@ fn kitty_holds(pid: u32, address: &str) -> bool {
     let Some(name) = address.strip_prefix("unix:@") else {
         return false;
     };
-    let made = match made_listen(name.as_bytes()) {
+    held_by(
+        made_listen(name.as_bytes()),
+        pid,
+        HOLDING_ALONE_WITHOUT_PIDFDS,
+        || listening(name.as_bytes()).is_some_and(|inode| holds(pid, inode)),
+    )
+}
+
+/// `kitty_holds`'s judgement, apart from the kernel it asks: whether kitty
+/// at `pid` holds its address, given who `made` the socket there listen,
+/// whether holding it stands alone where the kernel can't say who did
+/// (`alone`, as `HOLDING_ALONE_WITHOUT_PIDFDS`), and whether kitty holds
+/// the socket listening there (`held`), asked only once the maker is
+/// settled, so a refused maker costs no look at the socket table.
+fn held_by(made: Maker, pid: u32, alone: bool, held: impl FnOnce() -> bool) -> bool {
+    let made = match made {
         Maker::Made(by) => by == pid,
-        Maker::Unasked => HOLDING_ALONE_WITHOUT_PIDFDS,
+        Maker::Unasked => alone,
         Maker::Unknown => false,
     };
-    made && listening(name.as_bytes()).is_some_and(|inode| holds(pid, inode))
+    made && held()
 }
 
 /// What kitty's `ls` says runs in the window that has its keys: each

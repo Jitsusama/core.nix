@@ -224,6 +224,57 @@ fn a_socket_of_another_type_at_kittys_name_isnt_its_listener() {
     drop(kept);
 }
 
+#[test]
+fn kitty_holds_its_address_only_where_it_made_it_listen() {
+    assert!(
+        held_by(Maker::Made(9), 9, false, || true),
+        "a kitty that made its socket listen and holds it was refused"
+    );
+    for alone in [false, true] {
+        assert!(
+            !held_by(Maker::Made(8), 9, alone, || true),
+            "a socket another process made listen was taken for kitty's, alone {alone}"
+        );
+    }
+}
+
+#[test]
+fn holding_kittys_address_stands_alone_only_where_the_build_lets_it() {
+    // A kernel before 6.5 can't name who made the socket listen, so only
+    // the tests' own build takes holding it alone (kitty_holds says why).
+    assert!(
+        held_by(Maker::Unasked, 9, true, || true),
+        "the build taking holding alone refused a kitty holding its socket"
+    );
+    assert!(
+        !held_by(Maker::Unasked, 9, false, || true),
+        "a machine's build took holding the socket alone, with no maker named"
+    );
+}
+
+#[test]
+fn a_maker_that_cant_be_told_refuses_kitty_in_every_build() {
+    for alone in [false, true] {
+        assert!(
+            !held_by(Maker::Unknown, 9, alone, || true),
+            "a socket whose maker can't be told was taken for kitty's, alone {alone}"
+        );
+    }
+}
+
+#[test]
+fn a_kitty_that_doesnt_hold_its_socket_is_refused_whoever_made_it() {
+    for made in [Maker::Made(9), Maker::Unasked, Maker::Unknown] {
+        for alone in [false, true] {
+            assert!(
+                !held_by(made, 9, alone, || false),
+                "a kitty holding no socket at its address was taken to hold it, made by \
+                 {made:?}, alone {alone}"
+            );
+        }
+    }
+}
+
 /// Whether this kernel names a connection's peer as a pidfd, as 6.5 and
 /// later do, which a socket pair's own ends show.
 fn peer_pidfds() -> bool {
