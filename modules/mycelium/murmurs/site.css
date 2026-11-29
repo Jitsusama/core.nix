@@ -5,7 +5,7 @@
    are.
 
    What your sessions murmur: every murmur a quest's sessions said into its
-   web, said first in one sentence over the flock, then listed newest first
+   web, counted first in the kit's head under the flock, then listed newest first
    with its words, who said it, when, its ties and how it settled. An
    interface to keep open: the sentence and the flock are the overview, the
    rows the detail, and nothing moves under the reader but the cursor. */
@@ -22,7 +22,8 @@ code {
   font-size: 0.92em;
 }
 
-/* ---- The first screen: the flock, the sentence, and where it stands. ---- */
+/* ---- The first screen: the flock, then the kit's head (head.css) on its
+   centre axis, the page's own only in its title's size and its glyph. ---- */
 
 .hero {
   display: grid;
@@ -38,21 +39,7 @@ code {
   overflow: visible;
 }
 
-.eyebrow {
-  margin: 0;
-  color: var(--tint-word);
-  font: var(--label-weight) var(--step-small) / 1.5 var(--label-face);
-  font-feature-settings: var(--mono-features);
-  letter-spacing: var(--label-tracking);
-  text-transform: lowercase;
-}
-
-/* The headline's counts wrap where its opening words don't, so the box holds the lines the
-   longest count takes: four on a phone and in a narrow window, three a little wider, and two
-   from a third of a desk up. Each step comes a little past where one browser's counts take a
-   line fewer, since another breaks them a few pixels later. */
 .headline {
-  min-block-size: 2lh;
   max-inline-size: 18ch;
   margin: 0;
   color: var(--strong);
@@ -75,7 +62,9 @@ code {
   font-weight: 420;
 }
 
-.headline a {
+/* The counts lead to what they count, so each is a link, underlined by a
+   hairline until it's pointed at. */
+.lede a {
   color: inherit;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -83,64 +72,41 @@ code {
   text-underline-offset: 0.12em;
 }
 
-.headline a:hover {
+.lede a:hover {
   text-decoration-color: currentColor;
 }
 
-/* The lede quotes the newest murmur in the air, so how many lines it takes turns on where its
-   words wrap. The model trims the quote and its quest's name to what four lines hold on a
-   phone, and the box is held at those four, so the head stays still as the node answers and as
-   murmurs settle, and nothing in it is cut away. */
-.lede {
+/* The lede opens on the counts and quotes the newest murmur in the air, so how many lines it
+   takes turns on where its words wrap. The model trims the quote and its quest's name, and the
+   box holds the lines the longest lede then takes: six on the narrowest phone, five on a phone,
+   and four from a narrow window up. Each step comes a little past where one browser's ledes
+   take a line fewer, since another breaks them a few pixels later. So the head stays still as
+   the node answers and as murmurs settle, and nothing in it is cut away. A cell's words may
+   hold a long run with no space, which wraps anywhere rather than widening the page. */
+.page-head .lede {
   min-block-size: 4lh;
-  max-inline-size: 33rem;
-  margin: 0;
-  color: var(--text);
-  font-family: var(--voice-face);
-  font-size: var(--step-large);
-  font-style: italic;
-  font-weight: var(--voice-weight);
-  font-variation-settings: "SOFT" var(--voice-soft), "WONK" var(--voice-wonk);
-  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.standing {
-  display: flex;
-  align-items: center;
-  gap: var(--mark);
-  min-block-size: 44px;
-  margin: 0;
+@media (max-width: 28.75rem) {
+  .page-head .lede {
+    min-block-size: 5lh;
+  }
 }
 
-.asof {
-  color: var(--text);
-  font-size: var(--step-small);
+@media (max-width: 22.5rem) {
+  .page-head .lede {
+    min-block-size: 6lh;
+  }
 }
 
-/* The keys said once, quietly, inside the composition, beside the theme. */
-.ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--mark) var(--groups);
-  margin-block-start: var(--mark);
-  color: var(--text);
-  font-size: var(--step-small);
-}
-
-.ways .keys {
-  margin: 0;
-  max-inline-size: 40rem;
+/* The keys act only through the page's script, so a page without one keeps
+   the line's room and shows nothing in it. */
+html:not(.js) .page-head .keys {
   visibility: hidden;
 }
 
-.js .ways .keys {
-  visibility: visible;
-}
-
-.ways kbd {
+.page-head .keys kbd {
   cursor: pointer;
 }
 
@@ -261,14 +227,22 @@ code {
   font-weight: 420;
 }
 
+/* The head's counted turn keeps the tint it had in the title: the lede is
+   italic already, so the colour is what sets it apart. It follows the
+   parts' turn, as the more particular of the two. */
+.page-head .lede em {
+  color: var(--tint-word);
+}
+
 .hint {
   padding: var(--items) 0;
   color: var(--text);
   font-style: italic;
 }
 
-/* A quiet day is said in one line where the rows would start, on the same rule. */
-.quiet {
+/* A quiet day is said in one line where the rows would start, on the same
+   rule. Only the list's: the head's quiet row is the kit's. */
+.whole-list .quiet {
   margin: 0;
   padding: var(--items) var(--mark);
   border-block-start: 1px solid var(--rule);
@@ -337,18 +311,6 @@ code {
   color: var(--text);
   font-size: var(--step-small);
   font-style: italic;
-}
-
-@media (max-width: 45rem) {
-  .headline {
-    min-block-size: 3lh;
-  }
-}
-
-@media (max-width: 38.75rem) {
-  .headline {
-    min-block-size: 4lh;
-  }
 }
 
 @supports (text-wrap: pretty) {

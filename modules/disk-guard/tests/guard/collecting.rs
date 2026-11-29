@@ -1,12 +1,13 @@
 //! The system daemon collecting Nix's garbage, against a fake store and a
 //! fake nix that does to it what Nix would.
 
+use crate::daemon::CALM;
 use disk_guard::band::Band;
 use disk_guard::clock::Tick;
 use disk_guard::config::Config;
 use disk_guard::daemon::{Guard, Hearing, Places, Senses};
 use disk_guard::garbage::BATCH_BYTES;
-use disk_guard::moments::{Power, Pressure};
+use disk_guard::moments::Pressure;
 use disk_guard::socket::Responder;
 use std::collections::HashMap;
 use std::fs;
@@ -25,32 +26,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// test that really hangs, which it fails as the guard's own command
 /// timeout would.
 const AT_IDLE: Duration = Duration::from_secs(300);
-
-const CALM: Senses = Senses {
-    power: Power {
-        on_charger: true,
-        battery: None,
-    },
-    saver: false,
-    pressure: Pressure {
-        io: disk_guard::moments::Stall {
-            some: 0.0,
-            full: 0.0,
-            full_minute: 0.0,
-        },
-        memory: disk_guard::moments::Stall {
-            some: 0.0,
-            full: 0.0,
-            full_minute: 0.0,
-        },
-        cpu: disk_guard::moments::Stall {
-            some: 0.0,
-            full: 0.0,
-            full_minute: 0.0,
-        },
-        memory_room: None,
-    },
-};
 
 fn now() -> f64 {
     SystemTime::now()

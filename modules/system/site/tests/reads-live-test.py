@@ -63,6 +63,8 @@ PACE_MS = 6000
 RETRY_MS = 35000
 # What system.json comes to: two machines, each worth a look for what it says of itself.
 COUNTED = "Two machines, both worth a look."
+# A clock time, which moves each minute, and so never in a live region a reader hears.
+CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json: 25 files,
 # about 437 KB and 397 elements since the list of what is worth a look, six to a row,
 # and since no comment is sent, its styles' included; about 445 KB since machines
@@ -73,7 +75,9 @@ COUNTED = "Two machines, both worth a look."
 # tells the reader's first act from its own focus and lets the press that shows it only show it,
 # about 1.9 KB of index.html, most of it the comments saying why; about 458 KB since a thing
 # the node named none has its name drawn unlinked rather than leading to another on the map.
-BUDGET = Budget(files=25, kilobytes=458, elements=416)
+# One file more is the kit's head.css, the head every live page shares, which the gate
+# measured at about 1.7 KB and four elements more; 460 KB and 420 elements are those added.
+BUDGET = Budget(files=26, kilobytes=460, elements=420)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a machine's places or looks arriving don't.
 STILL = 0.01
@@ -189,6 +193,10 @@ def test_the_system_page_draws_every_machine_live(system_page: Page) -> None:
     expect(system_page.locator("#standing-words"), "the page didn't say where").to_contain_text(
         "kestrel"
     )
+    expect(
+        system_page.locator("#standing-words"), "the line a reader hears said the minute"
+    ).not_to_contain_text(CLOCK)
+    expect(system_page.locator("#read-at"), "the page didn't say when").to_contain_text(CLOCK)
     for machine in ["kestrel", "osprey"]:
         row = system_page.locator(f'#parts a[data-row="machine:{machine}"]')
         expect(row, f"the page drew no row for {machine}").to_be_visible()

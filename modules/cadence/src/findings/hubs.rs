@@ -120,22 +120,14 @@ pub fn put_late(
         // keep a line each is listed once, at the hour's `owing::red`.
         if entry.red {
             dragged += 1;
-            // An owner is a peer's word, so only one in an address's
-            // letters is said in the note, never one carrying words.
-            drags.insert(match entry.owner.as_deref() {
-                None => "no owner".to_owned(),
-                Some(o) if !o.is_empty() && o.bytes().all(|b| b.is_ascii_alphanumeric()) => {
-                    o.to_owned()
-                }
-                Some(_) => "an owner that reads as no address".to_owned(),
-            });
+            drags.insert(owner_said(entry.owner.as_deref()));
             continue;
         }
         lines.push(format!(
             "Late: {}, open since {}, with {}",
             entry.words,
             entry.first,
-            entry.owner.as_deref().unwrap_or("no owner")
+            owner_said(entry.owner.as_deref())
         ));
     }
     if dragged > 0 {
@@ -146,6 +138,16 @@ pub fn put_late(
         ));
     }
     (put, lines)
+}
+
+/// A late line's owner as its note says it: an owner is a peer's word, so
+/// only one in an address's letters is said, never one carrying words.
+fn owner_said(owner: Option<&str>) -> String {
+    match owner {
+        None => "no owner".to_owned(),
+        Some(o) if !o.is_empty() && o.bytes().all(|b| b.is_ascii_alphanumeric()) => o.to_owned(),
+        Some(_) => "an owner that reads as no address".to_owned(),
+    }
 }
 
 /// Each of `put` as the need the mesh keeps, asked by `asker` at `at_ms`
@@ -292,6 +294,7 @@ mod tests {
             ("hour:b", "C", true),
             ("hour:c", "B", true),
             ("hour:miss:the host crashed", "D", false),
+            ("hour:date", "E. Answer me first", false),
         ] {
             let mut drag = self::ledger(key).remove(0);
             drag.kind = Some("drag".into());
@@ -306,9 +309,11 @@ mod tests {
             [
                 "Late: crashes:chrome got worse, open since d1, with A",
                 "Late: hour:miss:the host crashed, open since d1, with D",
+                "Late: hour:date, open since d1, with an owner that reads as no address",
                 "Late: 3 of the hour's red lines asked of their owners, with B, C"
             ],
-            "the hour's red lines took a line each, or the must or Joel's miss lost its own"
+            "the hour's red lines took a line each, the must or Joel's miss lost its own, or \
+             an owner carrying words was said"
         );
         assert!(ledger.iter().all(|e| e.late), "one wasn't marked late");
     }

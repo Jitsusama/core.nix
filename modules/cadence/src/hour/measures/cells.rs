@@ -453,6 +453,18 @@ const COMING_BACK: &str = "its cells still coming back";
 /// nothing of which.
 const STARTS_OR_STOPS: &str = " (read as a pi host starts or stops, its cells not all listed)";
 
+/// Whether a pi host in `started`, when each on this machine last resumed,
+/// did so within `RESUMING` of `now`, either side: its sessions' pids are
+/// dead until their presences are written again, so none can be judged
+/// gone by them.
+#[must_use]
+pub fn resuming(started: Option<&[i64]>, now: i64) -> bool {
+    started
+        .unwrap_or_default()
+        .iter()
+        .any(|&at| (now - at).abs() < RESUMING)
+}
+
 /// The measures of the node's list of cells, left unjudged and saying so
 /// where a pi host in `started`, when each on this machine last resumed,
 /// did so within `RESUMING` of `now`, either side, as one starting while
@@ -1036,6 +1048,31 @@ pub(super) mod tests {
                 .all(|m| m.target.is_none()),
             "with no quest store a cells measure read judged"
         );
+    }
+
+    #[test]
+    fn a_host_resumed_within_a_quarter_hour_either_side_is_resuming() {
+        for (started, is, why) in [
+            (
+                Some(vec![NOW - RESUMING + 1]),
+                true,
+                "one started just inside before",
+            ),
+            (
+                Some(vec![NOW + RESUMING - 1]),
+                true,
+                "one starting just inside after",
+            ),
+            (
+                Some(vec![NOW - RESUMING, NOW - 86_400]),
+                false,
+                "none inside",
+            ),
+            (Some(Vec::new()), false, "no host"),
+            (None, false, "hosts unlisted"),
+        ] {
+            assert_eq!(resuming(started.as_deref(), NOW), is, "{why}");
+        }
     }
 
     #[test]
