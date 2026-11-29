@@ -648,18 +648,20 @@ hearing the other end is said at the next look:
   starting with a dot that no end shares. A scratch folder's copy is
   kept when the node takes the rest of an ended quest's scratch away,
   though a session concluding the quest on that machine takes the whole
-  scratch, the copy with it; a record's copy lies beside the record in
-  the mesh's quests folder, which no sweep goes through, so it stays,
-  as copies in `before-share` do. A quest whose scratch folder's copy
-  can't move aside is refused, logged with its id, and the rest are
-  still taken up; what of it crossed before stays. The quests refused,
-  a scratch refused as a Holds brings an ended quest back included, are
-  taken up again a minute on, with what the other end last said it
-  holds of them, and while any is refused again the next try waits
-  twice as long as the last, to half an hour; each Shares the other
-  end says tries them all again, and the wait starts over at a minute.
-  What is asked of one taken up again is said with the next look that
-  stands, so a look that fails loses none of it.
+  scratch, the copy with it, and where the scratch is a filesystem of
+  its own, that copy is the only one. A record's copy lies beside the
+  record in the mesh's quests folder, which no sweep goes through, so
+  it is never swept, as copies in `before-share` aren't. A quest whose
+  own copy, of its record or of a scratch folder, can't move aside is
+  refused, logged with its id, and the rest are still taken up; what of
+  it crossed before stays. The quests refused, a scratch refused as
+  a Holds brings an ended quest back included, are taken up again
+  a minute on, with what the other end last said it holds of them,
+  and while any is refused again the next try waits twice as long as
+  the last, to half an hour; each Shares the other end says tries
+  them all again, and the wait starts over at a minute. What is
+  asked of one taken up again is said with the next look that stands,
+  so a look that fails loses none of it.
   A quest's own record moves only once the first of the sharing end's
   files comes to be written in its place; until then it stays where it
   was, neither read nor said, so a link that drops first leaves it
