@@ -62,8 +62,8 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let (home, state_home, folder) = folders().map_err(failed)?;
     let now = now_ms() / 1000;
     // Read, never written: the hour alone keeps what it saw.
-    let kept = folder.join("hour.json");
-    let list = state_home.join("mission/asks.jsonl");
+    let kept = folder.join(crate::hour::KEPT);
+    let list = super::asks::list(&state_home);
     if !kept.exists() && list.exists() {
         unread(&words, "the hour has kept no record to read it against");
         return Ok(());

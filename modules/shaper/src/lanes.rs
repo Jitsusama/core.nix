@@ -205,6 +205,10 @@ pub struct Seen {
     /// The least lane the VPN needs for the model relay, in kbit/s
     /// (`relay_lane`): nothing while no relay is seen.
     pub relay_lane: f64,
+    /// What agents' own units sent straight as best effort, in kbit/s,
+    /// such as a node's tunnels: out of `joel_straight`, but queued in
+    /// Joel's class, so it's given room there from agents' part.
+    pub agents_best: f64,
 }
 
 /// What the controller's hold on agents straight says to the lanes: the
@@ -539,7 +543,16 @@ impl Lanes {
         // it goes unsent, and the queue past us the VPN's flow waits in
         // drains. A hold climbing back while they don't wait caps nothing,
         // or an upload starting then would get the least a class has.
-        let agents = rate - joel - vpn;
+        // Agents' own best effort queues in Joel's class but isn't his, so
+        // it has room there after the VPN's due and his own lane, from
+        // agents' part and never past their floor. Sized from his lane
+        // alone, it took a share of his apps' room by CAKE's fairness; in
+        // his lane, the relay's due never took it (round 1's F22).
+        let tunnels = (seen.agents_best.max(0.0) * HEADROOM)
+            .min(rate - joel - vpn - held_floor)
+            .max(0.0);
+        let joel_class = joel + tunnels;
+        let agents = rate - joel_class - vpn;
         // The share is of what they'd get unheld, not of what the VPN gave
         // up for the quarter, or a hold would give them more than none. What
         // it gave is only what it has fallen by, so a VPN still falling to
@@ -552,7 +565,7 @@ impl Lanes {
             .filter(|_| beside)
             .map(|share| (unheld * share).max(held_floor).min(agents));
         Split {
-            joel,
+            joel: joel_class,
             vpn,
             agents: agents_most.unwrap_or(agents),
             agents_most,
@@ -626,15 +639,26 @@ pub const RELAY_COUNTER: &str = "relayvpn";
 /// VPNs, in bytes: the calls it sends direct after one fails inside.
 pub const RELAY_DIRECT_COUNTER: &str = "relaydirect";
 
+/// The counter shaper.nft keeps of what agents' own units sent outside
+/// the VPNs as best effort, in bytes, such as a node's tunnels.
+pub const AGENTS_BEST_COUNTER: &str = "agentsbest";
+
 /// What Joel carried straight, for the split, in kbit/s: what the
-/// connection's tins ahead of bulk carried, `ahead`, less what the model
-/// relay sent outside the VPN, `direct`, which leaves by those tins too.
-/// Counted as his, each call the relay sent direct after a failure grew
-/// his straight lane and shrank the VPN's, and more of its calls failed:
-/// on 28 November at 15:04 the best tin carried 2,103 kbit/s straight
-/// with nobody at the machine.
-pub fn joel_straight(ahead: f64, direct: f64) -> f64 {
-    (ahead - direct.max(0.0)).max(0.0)
+/// connection's best effort tin carried, `best`, less what the model relay
+/// sent outside the VPN, `direct`, and what agents' own units sent
+/// straight, `agents`, which leave by that tin too; with what its video
+/// and voice tins carried, `calls`, which are his. Counted as his, each
+/// call the relay sent direct after a failure grew his straight lane and
+/// shrank the VPN's, and more of its calls failed: on 28 November at 15:04
+/// the best tin carried 2,103 kbit/s straight with nobody at the machine.
+/// On 29 November a node's tunnels made his lane 3,446 kbit/s with him
+/// asleep, which the relay's due never takes (`relay_due`), and the relay
+/// stayed held in a pressed VPN. Both are counted as they're offered,
+/// before the tin drops any, so they're taken out of best alone: taken
+/// from all three, an offer past what best sent took his call's room
+/// (round 2's F24).
+pub fn joel_straight((best, calls): (f64, f64), direct: f64, agents: f64) -> f64 {
+    (best - direct.max(0.0) - agents.max(0.0)).max(0.0) + calls.max(0.0)
 }
 
 /// The least lane the VPN needs for the model relay, in kbit/s: its part
@@ -1226,7 +1250,7 @@ mod tests {
                 let kept = relay_kept(sent.read.0, was, sent.read.1);
                 let direct = (asked - sent.relay).max(0.0);
                 let joel = (
-                    joel_straight(direct, direct),
+                    joel_straight((direct, 0.0), direct, 0.0),
                     joel_inside(sent.best, sent.relay),
                 );
                 let seen = Seen {
@@ -1437,7 +1461,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(2_103.0, 2_103.0), 1_500.0),
+                (joel_straight((2_103.0, 0.0), 2_103.0, 0.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1467,7 +1491,7 @@ mod tests {
             rate,
             relay_lane: 5_000.0,
             ..seen(
-                (joel_straight(6_103.0, 2_103.0), 1_500.0),
+                (joel_straight((6_103.0, 0.0), 2_103.0, 0.0), 1_500.0),
                 (waiting(2), waiting(30)),
             )
         };
@@ -1482,6 +1506,72 @@ mod tests {
             near(split.joel, scaled),
             "Joel's 4,000 straight beside the relay was given {:.0}, not {scaled:.0}",
             split.joel
+        );
+    }
+
+    // Agents' tunnels offering 5,000 beside a best tin that sent 3,000,
+    // the rest dropped, with Joel on a call sending 2,000 as video: what
+    // they offered comes out of best alone, so his call stays his.
+    #[test]
+    fn agents_offer_never_takes_joel_s_call() {
+        let joel = joel_straight((3_000.0, 2_000.0), 0.0, 5_000.0);
+        assert!(
+            near(joel, 2_000.0),
+            "Joel's 2,000 call beside tunnels offering 5,000 read as {joel:.0}"
+        );
+        let joel = joel_straight((3_000.0, 2_000.0), 500.0, 1_000.0);
+        assert!(
+            near(joel, 3_500.0),
+            "Joel's 1,500 best and 2,000 call beside 1,500 not his read as {joel:.0}"
+        );
+    }
+
+    // On 29 November at 02:34, with Joel asleep, a node's tunnels sent
+    // 3,446 kbit/s straight as best effort beside the relay's pressed tin
+    // asking 4,536. Counted as Joel's, they held his straight lane, which
+    // the relay's due never takes, and the VPN got 3,081 of 7,460 with a
+    // due of none. Counted as agents', the due comes first again, and the
+    // tunnels, which still queue in Joel's class, have room there beside
+    // his own lane rather than out of it.
+    #[test]
+    fn agents_own_best_effort_straight_is_not_joels_to_guard() {
+        let rate = 7_460.0;
+        let tunnels = |(carried, agents)| Seen {
+            rate,
+            relay_lane: 4_536.0,
+            agents_best: agents,
+            ..seen(
+                (joel_straight((carried, 0.0), 0.0, agents), 0.0),
+                (waiting(2), waiting(30)),
+            )
+        };
+        let held = Lanes::default().split(&tunnels((3_446.0, 0.0)), 1.0);
+        assert!(
+            held.vpn < 4_536.0 - 1.0,
+            "counted as Joel's, the tunnels should hold the relay's lane: {held:?}"
+        );
+        let alone = Lanes::default().split(&tunnels((0.0, 0.0)), 1.0);
+        let split = Lanes::default().split(&tunnels((3_446.0, 3_446.0)), 1.0);
+        let room =
+            (3_446.0 * HEADROOM).min(rate - alone.joel - split.vpn - rate * AGENTS_FLOOR / 2.0);
+        assert!(
+            split.joel >= alone.joel + room - 1.0,
+            "Joel's class held {:.0}, not his own {:.0} and the tunnels' {room:.0}: {split:?}",
+            split.joel,
+            alone.joel
+        );
+        assert!(
+            adds_up(split, rate),
+            "the classes don't add up to the rate: {split:?}"
+        );
+        assert!(
+            split.vpn >= 4_536.0 - 1.0,
+            "a relay needing 4,536 beside agents' own tunnels was given {:.0}: {split:?}",
+            split.vpn
+        );
+        assert!(
+            split.agents >= rate * AGENTS_FLOOR / 2.0 - 1.0,
+            "agents straight were left under their part of the quarter: {split:?}"
         );
     }
 
@@ -1576,6 +1666,7 @@ mod tests {
             agents_vpn: agents.1,
             agents_held: None,
             relay_lane: 0.0,
+            agents_best: 0.0,
         }
     }
 

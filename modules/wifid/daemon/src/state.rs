@@ -1904,6 +1904,39 @@ mod tests {
     }
 
     #[test]
+    fn a_keep_off_timed_again_as_the_machine_wakes_lasts_to_its_new_end_alone() {
+        let mut state = at_the_inn();
+        let warned = state.point_of("wlan2").expect("on a point");
+        let now = Instant::now();
+        let ten = now + Duration::from_secs(600);
+        state.kept_off("wlan2", &warned, ten);
+        state.at("wlan2", Some("/Interfaces/0/BSSs/2".into()));
+        let last = |end: Instant| end - Duration::from_millis(1);
+
+        let twenty = now + Duration::from_mins(20);
+        state.retimed("wlan2", &warned, twenty);
+        assert_eq!(
+            (
+                state.warned_from("wlan2", last(twenty)),
+                state.warned_from("wlan2", twenty)
+            ),
+            (Some(&*warned), None),
+            "a keep-off timed again to end later didn't last to its new end, or outlasted it"
+        );
+        let minute = now + Duration::from_secs(60);
+        state.retimed("wlan2", &warned, minute);
+
+        assert_eq!(
+            (
+                state.warned_from("wlan2", last(minute)),
+                state.warned_from("wlan2", minute)
+            ),
+            (Some(&*warned), None),
+            "a keep-off timed again to end sooner didn't last to its new end, or outlasted it"
+        );
+    }
+
+    #[test]
     fn a_join_found_partway_as_wifid_starts_keeps_the_kept_warning_should_it_fail() {
         let mut state = at_the_inn();
         let warned = state.point_of("wlan2").expect("on a point");

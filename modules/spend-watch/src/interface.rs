@@ -85,6 +85,13 @@ pub enum Ask {
         id: Value,
         report: String,
     },
+    /// A period's spend under a cut, summed as the last pass summed it,
+    /// by the report's id, "<period>/<cut>", for the command line to lay
+    /// out rather than read the whole history again (`report::Tally`).
+    Tally {
+        id: Value,
+        report: String,
+    },
     /// An ask this doesn't know, or a line that isn't one.
     Unknown {
         id: Value,
@@ -140,6 +147,10 @@ pub fn ask(line: &str) -> Ask {
             line: said["line"].as_str().unwrap_or_default().to_owned(),
         },
         "copy" => Ask::Copy {
+            id,
+            report: said["report"].as_str().unwrap_or_default().to_owned(),
+        },
+        "tally" => Ask::Tally {
             id,
             report: said["report"].as_str().unwrap_or_default().to_owned(),
         },
@@ -201,6 +212,10 @@ struct Held {
     offered: BTreeMap<String, Value>,
     /// The launcher's rows as they were last served ready (`ready.rs`).
     served: Served,
+    /// Each period's spend under each cut as the last pass summed it, by
+    /// the report's id. None until a pass, since what was written holds
+    /// none.
+    tallies: BTreeMap<String, crate::report::Tally>,
     /// Whether a pass has said the collection yet: until it has, the
     /// state is "starting".
     passed: bool,
@@ -350,6 +365,7 @@ impl Hub {
     pub fn publish(&self, collection: &Collection, budgets: Option<&Standing>) {
         let whole = serde_json::to_value(collection).unwrap_or_default();
         self.tell(whole, budgets.map(budget_records).unwrap_or_default());
+        self.lock().tallies.clone_from(&collection.tallies);
     }
 
     /// Takes the files as they were written again, `collection.json`'s
@@ -539,6 +555,10 @@ impl Hub {
                     None => self.refused(&id, "no-line", &format!("no report {report} here")),
                 }
             }
+            Ask::Tally { id, report } => match held.tallies.get(&report) {
+                Some(tally) => json!({"id": id, "tally": tally}),
+                None => self.refused(&id, "no-line", &format!("no tally {report} here")),
+            },
             // Answered above, off the lock.
             Ask::Act { .. } => return None,
         })
@@ -913,6 +933,52 @@ mod tests {
             json!({"code": "not-answering", "message": "spend-watch can't act yet",
                 "said": "the watch can't act yet"}),
             "a refusal should say the vocabulary's words, its message kept for the journal"
+        );
+    }
+
+    // The command line asks for a period's tally under a cut, which only
+    // a pass sums: one published is told whole, and one not held, as
+    // before any pass or from a hub serving only what was written, is
+    // refused, so the command line reads the history instead.
+    #[test]
+    fn a_tally_is_told_once_a_pass_summed_it() {
+        let hub = Arc::new(Hub::new(1));
+        let mut made = collection();
+        hub.seed(&serde_json::to_string(&made).expect("the collection, written"));
+        let mut client = Client::to(&hub, r#"{"id":1,"ask":"tally","report":"today/budget"}"#);
+        assert_eq!(
+            client.next()["error"]["code"],
+            "no-line",
+            "a tally was told before a pass summed one"
+        );
+        let tally = crate::report::Tally {
+            at: 1_791_988_200.0,
+            from: 20_740,
+            to: 20_740,
+            total: 3.0,
+            estimated: false,
+            source: "billed".into(),
+            names: vec![
+                ("proxy".into(), 2.0, false, 497_774),
+                ("orchard".into(), 1.0, false, 497_775),
+            ],
+        };
+        made.tallies.insert("today/budget".into(), tally.clone());
+        hub.publish(&made, None);
+        client.say(r#"{"id":2,"ask":"tally","report":"today/budget"}"#);
+        let told = client.next();
+        assert_eq!(told["id"], 2, "{told}");
+        let heard: crate::report::Tally =
+            serde_json::from_value(told["tally"].clone()).expect("a tally");
+        assert_eq!(
+            heard, tally,
+            "the tally told wasn't the one the pass summed"
+        );
+        client.say(r#"{"id":3,"ask":"tally","report":"today/nothing"}"#);
+        assert_eq!(
+            client.next()["error"]["code"],
+            "no-line",
+            "a tally no pass summed was told"
         );
     }
 
