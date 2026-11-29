@@ -24,7 +24,7 @@ use tokio::sync::{mpsc, watch};
 use super::runs::RunSaid;
 use crate::client::Client;
 use crate::lend::Hands;
-use crate::lend::lender::Lender;
+use crate::lend::lender::{Lender, Unhanded};
 use crate::wire::{Request, Response};
 
 /// How often a lend is handed again over a link that stays up: soon
@@ -100,7 +100,15 @@ impl Handing {
                         said_why = None;
                         taken_back(&mut said_last, every)
                     }
-                    Err(why) => {
+                    // A lend file that can't be read says nothing about
+                    // this machine, so what was handed stands until it
+                    // lapses: a bad edit on the maker mustn't stop every
+                    // room's model calls at once.
+                    Err(Unhanded::Unread(why)) => {
+                        note(&machine, &mut said_why, why);
+                        None
+                    }
+                    Err(Unhanded::Refused(why)) => {
                         note(&machine, &mut said_why, why);
                         taken_back(&mut said_last, every)
                     }

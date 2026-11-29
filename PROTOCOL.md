@@ -3514,9 +3514,13 @@ budget names a `spend_watch` that the lender's own spend-watch won't
 let be spent, it sends a `"Hands"` whose `lend` names no vm and whose
 `key` is empty, which takes back what was handed, and sends it again
 every ten minutes while it hands nothing. A link that comes up with
-nothing to hand sends one too, and so does a file that can't be read,
-which says why in the lender's log, once for each reason; a key that
-can't be had says so too, and leaves what was handed standing.
+nothing to hand sends one too. A cut is read before the file, so it
+takes back what was handed whatever the file says. A file that can't
+be read, or that names two lends for the machine, says nothing of
+whether it is handed, so it leaves what was handed standing until it
+lapses, and a bad edit on the lender never stops every borrower at
+once; a key that can't be had does the same. Each says why in the
+lender's log, once for each reason.
 
 Spend-watch is weighed as for the lender's own lends (see What a
 Model's Lend May Spend): one past an allowance takes the budget back,

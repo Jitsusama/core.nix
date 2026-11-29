@@ -197,6 +197,29 @@ pub enum Cut {
     All,
 }
 
+/// Why a machine this one lends to isn't handed its budget now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unhanded {
+    /// The lend file can't be read, or names two lends for the machine,
+    /// so it says nothing of whether the machine is handed one: what was
+    /// handed stands until it lapses, so a bad edit here never stops every
+    /// room's model calls at once.
+    Unread(String),
+    /// The lend reads and hands the machine nothing it can spend, so what
+    /// was handed is taken back.
+    Refused(String),
+}
+
+impl Unhanded {
+    /// Why, as the node's log says it.
+    #[must_use]
+    pub fn into_why(self) -> String {
+        match self {
+            Self::Unread(why) | Self::Refused(why) => why,
+        }
+    }
+}
+
 /// A refusal, as it is said to the borrower.
 #[derive(Debug)]
 struct Refusal {
@@ -548,12 +571,12 @@ impl Lender {
     ///
     /// # Errors
     ///
-    /// When the file can't be read, names no one lend for `machine`, or
+    /// When the file can't be read, names two lends for `machine`, or
     /// the budget it hands is missing or its key can't be had, or the
     /// spend-watch budget it names isn't let be spent here, being silent
     /// or past an allowance, so what was handed is taken back.
     pub async fn handing(&self, machine: &str) -> Result<Option<Hands>, String> {
-        let Some((command, lend)) = self.to_hand(machine)? else {
+        let Some((command, lend)) = self.to_hand(machine).map_err(Unhanded::into_why)? else {
             return Ok(None);
         };
         let key = key(&command).await.map_err(|refusal| refusal.why)?;
@@ -568,50 +591,60 @@ impl Lender {
     ///
     /// # Errors
     ///
-    /// As [`Self::handing`], but for the key.
-    pub fn hands_to(&self, machine: &str) -> Result<bool, String> {
+    /// As [`Self::handing`], but for the key, saying apart a lend file
+    /// that can't be read from one that reads and refuses ([`Unhanded`]).
+    pub fn hands_to(&self, machine: &str) -> Result<bool, Unhanded> {
         self.to_hand(machine).map(|to_hand| to_hand.is_some())
     }
 
     /// The key command and the lend [`Self::handing`] hands `machine`,
     /// before the key is had; none where it hands it nothing.
-    fn to_hand(&self, machine: &str) -> Result<Option<(Vec<String>, serde_json::Value)>, String> {
+    fn to_hand(&self, machine: &str) -> Result<Option<(Vec<String>, serde_json::Value)>, Unhanded> {
         let Source::File(file, declarers) = &self.source else {
             return Ok(None);
         };
-        let raw = raw(file, declarers)?;
-        let written: Written =
-            serde_json::from_value(raw.clone()).map_err(|error| unparsed(&error))?;
+        // A machine cut off here is handed nothing, so what it was handed
+        // before is taken back, whatever the lend file says or fails to:
+        // looked at first, a cut holds even while the file can't be read.
+        if self.cut_off_why(machine).is_some() {
+            return Ok(None);
+        }
+        let raw = raw(file, declarers).map_err(Unhanded::Unread)?;
+        let written: Written = serde_json::from_value(raw.clone())
+            .map_err(|error| Unhanded::Unread(unparsed(&error)))?;
         let mut matching = written
             .vms
             .iter()
             .filter(|vm| machine.starts_with(vm.prefix.as_str()));
-        let (Some(vm), None) = (matching.next(), matching.next()) else {
-            return Err(format!("no one lend here names {machine}"));
+        // A lend that reads and names no lend for the machine hands it
+        // nothing; one naming two can't say which, so it says why.
+        let vm = match (matching.next(), matching.next()) {
+            (None, _) => return Ok(None),
+            (Some(vm), None) => vm,
+            (Some(_), Some(_)) => {
+                return Err(Unhanded::Unread(format!("two lends here name {machine}")));
+            }
         };
         let Some(name) = &vm.hands else {
             return Ok(None);
         };
-        // A machine cut off here is handed nothing, so what it was handed
-        // before is taken back.
-        if self.cut_off_why(machine).is_some() {
-            return Ok(None);
-        }
-        let handed = written
-            .budgets
-            .get(name)
-            .ok_or_else(|| format!("the budget {name} isn't in this machine's lend"))?;
+        let handed = written.budgets.get(name).ok_or_else(|| {
+            Unhanded::Refused(format!("the budget {name} isn't in this machine's lend"))
+        })?;
         // The machine handed the budget has no spend-watch of its own, so
         // it is handed only while this one's would let it be spent here.
         if let Some(watched) = &handed.spend_watch {
             spend_watch_allows(self.runtime.as_deref(), watched).map_err(|refusal| {
-                format!("spend-watch won't let {name} be spent: {}", refusal.why)
+                Unhanded::Refused(format!(
+                    "spend-watch won't let {name} be spent: {}",
+                    refusal.why
+                ))
             })?;
         }
         let command = handed
             .key
             .clone()
-            .ok_or_else(|| format!("the budget {name} names no key to hand"))?;
+            .ok_or_else(|| Unhanded::Refused(format!("the budget {name} names no key to hand")))?;
         let mut budget = raw["budgets"][name].clone();
         if let Some(budget) = budget.as_object_mut() {
             budget.remove("key");

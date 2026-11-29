@@ -7993,15 +7993,19 @@ mod tests {
         );
         let file = dir.path().join("lends.json");
         let written = std::fs::read_to_string(&file).expect("the lend reads");
+        // A lend that can't be read leaves what was handed standing, so
+        // the cut is what this next frame says.
         rewritten(&file, "{");
+        cut(&cuts, &tern).expect("cut");
         assert!(
             handed_next(&mut said).await.is_taken_back(),
-            "a lend that can't be read takes it back"
+            "a cut takes it back though the lend can't be read"
         );
+        uncut(&cuts, &tern).expect("let back");
         rewritten(&file, &written);
         assert!(
             !handed_next(&mut said).await.is_taken_back(),
-            "taken back once, and read again, it is handed again"
+            "let back, and read again, it is handed again"
         );
         let mut lend: Value = serde_json::from_str(&written).expect("a lend");
         lend["vms"][0]

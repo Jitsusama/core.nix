@@ -1207,9 +1207,7 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
     lending.spend_watch_says(&proxy(100.0));
     let spent = lending.lender.hands_to("skiff-1");
     assert!(
-        spent
-            .as_ref()
-            .is_err_and(|why| why.contains("past its Week allowance")),
+        matches!(&spent, Err(Unhanded::Refused(why)) if why.contains("past its Week allowance")),
         "a budget spent is handed no one, so what was handed is taken back: {spent:?}"
     );
     assert!(
@@ -1220,9 +1218,7 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
     lending.spend_watch_said(stale, &proxy(1.0));
     let silent = lending.lender.hands_to("skiff-1");
     assert!(
-        silent
-            .as_ref()
-            .is_err_and(|why| why.contains("spend-watch is silent")),
+        matches!(&silent, Err(Unhanded::Refused(why)) if why.contains("spend-watch is silent")),
         "nor while spend-watch is silent: {silent:?}"
     );
     lending.spend_watch_says(&proxy(1.0));
@@ -1233,6 +1229,48 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
         .expect("the lend reads")
         .expect("within its week again, it is handed again");
     assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
+}
+
+#[test]
+fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_takes_it_back() {
+    let lend = json!({
+        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room"},
+                 {"prefix": "kestrel-", "budget": "room"},
+                 {"prefix": "kestrel-1", "budget": "room"}],
+        "budgets": {"room": {
+            "upstream": "relay/room.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+        }},
+    });
+    let lending = Lending::with(&lend);
+    assert_eq!(lending.lender.hands_to("skiff-1"), Ok(true), "it is handed");
+    assert_eq!(
+        lending.lender.hands_to("wren-1"),
+        Ok(false),
+        "a lend that reads and names no lend for a machine hands it nothing"
+    );
+    assert!(
+        matches!(
+            lending.lender.hands_to("kestrel-1"),
+            Err(Unhanded::Unread(_))
+        ),
+        "two lends naming a machine can't say which it is handed"
+    );
+    let file = lending.folder.path().join("lend.json");
+    fs::write(&file, "{").expect("the lend broken");
+    assert!(
+        matches!(lending.lender.hands_to("skiff-1"), Err(Unhanded::Unread(_))),
+        "a lend that can't be read says nothing of whether it is handed, so it stands"
+    );
+    cut(&lending.state(), &Cut::Machine("skiff-1".to_owned())).expect("cut");
+    assert_eq!(
+        lending.lender.hands_to("skiff-1"),
+        Ok(false),
+        "a cut takes it back though the lend can't be read"
+    );
 }
 
 #[tokio::test]
