@@ -21,8 +21,28 @@ it("gathers a cell in no network with its repository's cells, named by the repos
   const tree = [{ key: "oars", repo: "github:jitsusama/oars", branch: "jsama/tides" }];
   assert.equal(
     gatheringOf({ trees: tree, machine: "kestrel" }, "lent").key,
-    "#repository.oars",
-    "a cell naming no repository should gather by its tree's",
+    "#repository.github:jitsusama/oars",
+    "a cell naming no repository should gather by its tree's, whole",
+  );
+});
+
+it("keeps two repositories of one name apart, each named by its last part", () => {
+  const ours = { key: "o", repo: "github:harbour/oars", branch: null };
+  const theirs = { key: "t", repo: "github:shore/oars", branch: null };
+  const [harbour, shore] = [ours, theirs].map((tree) => gatheringOf({ trees: [tree] }, "shut"));
+  assert.notEqual(harbour?.key, shore?.key, "two repositories named oars share a group");
+  assert.deepEqual(
+    [harbour?.name, shore?.name],
+    ["oars", "oars"],
+    "a repository's group is named by its last part",
+  );
+  assert.notEqual(harbour?.carries, shore?.carries, "the two groups say the same of their cells");
+  // A cell naming its repository by its last part alone is gathered with
+  // the tree it holds of that name, its whole repository.
+  assert.equal(
+    gatheringOf({ repo: "oars", trees: [theirs] }, "shut").key,
+    shore?.key,
+    "a cell naming oars left the shore's oars it holds a tree of",
   );
 });
 
