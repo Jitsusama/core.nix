@@ -167,13 +167,17 @@ impl System {
     /// One machine's record, as `system.machine/1`: its record as the
     /// daemon holds it (`records`), with where and when it was read; none
     /// when no part lists a machine the node named so. A name is as the node
-    /// gave it, hidden characters and all, since that is what keys it.
+    /// gave it, hidden characters and all, since that is what keys it, or
+    /// the machine's key past its kind, `kite#2` for the second given one
+    /// name, as `keys::asked` tries them.
     pub fn machine(&self, name: &str) -> Option<Value> {
-        let key = crate::keys::of("machine", name)?;
-        let mut said = self
-            .records()
-            .into_iter()
-            .find(|record| record["key"] == key.as_str())?;
+        let records = self.records();
+        let mut said = crate::keys::asked("machine", name).find_map(|key| {
+            records
+                .iter()
+                .find(|record| record["key"] == key.as_str())
+                .cloned()
+        })?;
         said["schema"] = json!("system.machine/1");
         said["machine"] = json!(self.machine);
         said["read_at"] = json!(self.read_at);

@@ -314,9 +314,9 @@ fn ended(step: Option<&str>, ago: Option<String>) -> Option<String> {
     })
 }
 
-/// What kind of machine it is: its model and its system, and whether it's
-/// the one `here` names.
-pub fn kind(ties: &Value, name: &str, here: &str) -> Option<String> {
+/// What kind of machine it is: its model and its system, and whether it is
+/// the one it was read on, `here`.
+pub fn kind(ties: &Value, here: bool) -> Option<String> {
     let figures = ties.get("figures")?;
     let model = figures.get("model").and_then(Value::as_str);
     let system = figures.get("system").and_then(Value::as_str).map(|system| {
@@ -329,7 +329,7 @@ pub fn kind(ties: &Value, name: &str, here: &str) -> Option<String> {
     if words.is_empty() {
         return None;
     }
-    let this = (name == here).then_some("this machine");
+    let this = here.then_some("this machine");
     Some(words.into_iter().chain(this).collect::<Vec<_>>().join(", "))
 }
 
@@ -713,16 +713,13 @@ mod tests {
     #[test]
     fn a_machine_is_its_model_and_system_and_says_when_its_this_one() {
         let ties = json!({"figures": {"model": "Example 14", "system": "macos"}});
+        assert_eq!(kind(&ties, false).as_deref(), Some("Example 14, macOS"));
         assert_eq!(
-            kind(&ties, "osprey", "kestrel").as_deref(),
-            Some("Example 14, macOS")
-        );
-        assert_eq!(
-            kind(&ties, "kestrel", "kestrel").as_deref(),
+            kind(&ties, true).as_deref(),
             Some("Example 14, macOS, this machine")
         );
         let odd = json!({"figures": {"model": null, "system": "plan9"}});
-        assert_eq!(kind(&odd, "tern", "kestrel").as_deref(), Some("plan9"));
-        assert_eq!(kind(&json!({"figures": {}}), "tern", "tern"), None);
+        assert_eq!(kind(&odd, false).as_deref(), Some("plan9"));
+        assert_eq!(kind(&json!({"figures": {}}), true), None);
     }
 }

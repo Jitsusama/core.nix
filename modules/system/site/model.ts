@@ -321,7 +321,9 @@ function keyName(thing: Pick<Thing, "key">): string {
  * where it is shown by another, its shown one where the two agree. None for
  * a thing the node named none, keyed by its place (`machine:#1`), which has
  * no place on the map to open, while the unnamed it is shown as may open
- * the one the node named so.
+ * the one the node named so. Two the node gave one name share it, and the
+ * map, which finds a machine by the node's name, can't tell them apart, so
+ * the second's link opens the map where it finds the first (`kite#2`).
  */
 function mapName(thing: Pick<Thing, "key" | "name" | "called">): string | undefined {
   return keyName(thing).startsWith("#") ? undefined : (thing.called ?? thing.name);

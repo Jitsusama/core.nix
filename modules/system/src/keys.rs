@@ -11,7 +11,9 @@
 //! have none, in the node's order, `machine:#1`, so one the node named
 //! "unnamed" keeps `machine:unnamed`. A name the node gives twice is keyed
 //! by its showing from the second on, `machine:kite#2`. No encoded name
-//! holds a `#`, so no name can make another thing's key.
+//! holds a `#`, so no name can make another thing's key. A machine is asked
+//! for by the node's own name or by its key past its kind (`asked`), so
+//! each of two given one name can be asked for.
 
 use std::collections::HashMap;
 
@@ -23,6 +25,35 @@ use crate::record::Thing;
 /// known only by its place.
 pub fn of(kind: &str, own: &str) -> Option<String> {
     (!own.is_empty()).then(|| format!("{kind}:{}", encoded(own)))
+}
+
+/// The keys a thing of `kind` asked for as `name` may hold, in the order
+/// they are tried: the key of the name the node gave it, then `name` as its
+/// key past its kind, `kite#2` or `#1`, so one given a name another was
+/// given first, or given none, can be asked for too. The node's own name
+/// comes first, so a machine it named `kite#2` is still found by it.
+pub fn asked(kind: &str, name: &str) -> impl Iterator<Item = String> {
+    let key = (!name.is_empty()).then(|| format!("{kind}:{name}"));
+    of(kind, name).into_iter().chain(key)
+}
+
+/// The name `thing` is asked for by, as `asked` finds it and a home's
+/// address names it: the node's own where it keys the thing, else its key
+/// past its kind, `kite#2` for the second given a name; none for one the
+/// node gave none, which is known only by its place.
+pub fn name(thing: &Thing) -> Option<String> {
+    let own = thing.own.as_deref()?;
+    if of(thing.kind, own).as_deref() == Some(thing.key.as_str()) {
+        return Some(own.to_owned());
+    }
+    let past = thing.key.strip_prefix(thing.kind)?.strip_prefix(':')?;
+    Some(past.to_owned())
+}
+
+/// Whether `thing` is the machine `here` names, the one the system was read
+/// on, by its key: a second given its name, or one given none, is not.
+pub fn here(thing: &Thing, here: &str) -> bool {
+    of("machine", here).as_deref() == Some(thing.key.as_str())
 }
 
 /// Gives each of `things` a key no other of them holds. They are taken in

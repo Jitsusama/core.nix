@@ -168,11 +168,14 @@ impl Homes {
 
     /// Gives each thing in `system` the address of its home, where it has
     /// one. A home finds a thing by the name its node gave it, as the map
-    /// draws it, not the plain one it is shown by, which another may share;
-    /// one the node gave no name has no home that could find it.
+    /// draws it, not the plain one it is shown by, which another may share,
+    /// or by its key past its kind where another was given its name first
+    /// (`keys::name`); one the node gave no name has no home that could find
+    /// it.
     pub fn place(&self, system: &mut System) {
         for thing in system.parts.iter_mut().flat_map(|part| &mut part.things) {
-            thing.address = (thing.own.as_deref()).and_then(|own| self.address(thing.kind, own));
+            thing.address =
+                crate::keys::name(thing).and_then(|name| self.address(thing.kind, &name));
         }
     }
 }

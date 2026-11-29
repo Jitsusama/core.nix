@@ -51,7 +51,10 @@ node gives twice is `machine:kite#2` from its second. A builder's is
 `system machine` exits 66 (not found) for a name no part lists, and 69
 (unavailable) when the machines couldn't be read at all, so a node that
 isn't answering is never taken for a machine that isn't there; a name is
-as the node says it, case and all.
+as the node says it, case and all. A machine may be asked for by its key
+past `machine:` too, so `system machine kite#2` is the second given that
+name, and `system machine '#1'` the first given none; the node's own name
+is tried first.
 
 The object has `schema` (system.view/1), `machine` (where it was read),
 `read_at` (RFC 3339, UTC), `health`, `side` (every part's, in order) and

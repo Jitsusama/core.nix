@@ -87,6 +87,8 @@ function askedOf(hash: string): string | undefined {
  * the `records` that may name it stand. The name is the node's own, as the
  * map and the launcher link by, so it finds the machine by its key: one
  * shown alike, by the same plain name or unnamed, is never taken for it.
+ * Failing that, the name is taken as a key past its kind, as the home of
+ * the second given one name names it (`kite#2`, the daemon's keys.rs).
  */
 function landingOf(
   machines: readonly Keyed[],
@@ -94,7 +96,9 @@ function landingOf(
   records: Records,
   away: readonly Keyed[] = [],
 ): Landing {
-  const key = keyOf("machine", name);
+  const keys = [keyOf("machine", name), `machine:${name}`];
+  const known = (each: string) => [...away, ...machines].some((thing) => thing.key === each);
+  const key = keys.find(known) ?? keyOf("machine", name);
   const gone = away.findIndex((thing) => thing.key === key);
   if (gone >= AWAY_NAMED) {
     return {

@@ -12,6 +12,7 @@ use serde_json::Value;
 use terminal_kit::Pen;
 use terminal_kit::layout::{self, Align, GAP, ITEMS, MARK, Room};
 
+use system::keys;
 use system::record::{Health, System, Thing};
 
 use crate::said::{self, Said};
@@ -164,7 +165,7 @@ fn tied(thing: &Thing, here: &str) -> Vec<Record> {
         ("network", said::network(&thing.ties)),
         (
             "code",
-            said::code(&thing.ties, &thing.name, thing.own.as_deref() == Some(here)),
+            said::code(&thing.ties, &thing.name, keys::here(thing, here)),
         ),
     ]
     .into_iter()
@@ -184,11 +185,15 @@ fn told(said: &Said) -> String {
 /// One machine, whole: how it stands, its kind, its ties to the other
 /// parts, and what can be done with it; none when no part lists one the
 /// node named so. It is asked for by the node's own name, as it is keyed,
-/// but said by its plain one, so no hidden character the node wrote reaches
-/// the terminal. `now` is the moment it's read at, in seconds since 1970.
+/// or by its key past its kind, `kite#2` for the second given one name
+/// (`keys::asked`), but said by its plain one, so no hidden character the
+/// node wrote reaches the terminal. `now` is the moment it's read at, in
+/// seconds since 1970.
 pub fn machine(system: &System, name: &str, pen: &Pen, room: Room, now: i64) -> Option<String> {
-    let thing = machines(system).find(|thing| thing.own.as_deref() == Some(name))?;
+    let thing = keys::asked("machine", name)
+        .find_map(|key| machines(system).find(|thing| thing.key == key))?;
     let shown = thing.name.as_str();
+    let here = keys::here(thing, &system.machine);
     let head = vec![format!(
         "{}{}",
         pen.title(&format!("machine {shown}")),
@@ -212,13 +217,10 @@ pub fn machine(system: &System, name: &str, pen: &Pen, room: Room, now: i64) -> 
                 .join(ITEMS)
         });
     let facts = [
-        ("kind", said::kind(ties, name, &system.machine)),
+        ("kind", said::kind(ties, here)),
         ("cells", Some(told(&said::cells(ties)))),
         ("network", Some(told(&said::network(ties)))),
-        (
-            "code",
-            Some(told(&said::code(ties, shown, name == system.machine))),
-        ),
+        ("code", Some(told(&said::code(ties, shown, here)))),
         ("itself", Some(told(&said::itself(ties, now)))),
         ("home", home(thing)),
         (
