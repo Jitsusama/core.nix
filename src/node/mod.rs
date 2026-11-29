@@ -11896,7 +11896,7 @@ mod tests {
             .expect("its logs disagree");
         assert_eq!(
             *said.borrow(),
-            [why.clone()],
+            std::slice::from_ref(&why),
             "the first look says which logs disagree"
         );
         assert!(

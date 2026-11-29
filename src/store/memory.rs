@@ -229,7 +229,10 @@ impl Held {
     /// machine that names none, is taken as this boot's.
     fn parked_here(&self, session: &str) -> bool {
         self.presences.get(session).is_some_and(|presence| {
-            let began = presence.body.pointer("/owner/bootId").and_then(Value::as_str);
+            let began = presence
+                .body
+                .pointer("/owner/bootId")
+                .and_then(Value::as_str);
             presence.elsewhere.is_none()
                 && presence.body.get("state").and_then(Value::as_str) == Some("parked")
                 && match (super::folders::boot_id(), began) {

@@ -141,11 +141,8 @@ mod tests {
             let skiff = skiff.clone();
             async move { claimed(&skiff, "kestrel").await }
         });
-        let asked = tokio::time::timeout(
-            PATIENCE,
-            superseded(&skiff, "kestrel", Asked::Stood(None)),
-        )
-        .await;
+        let asked =
+            tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", Asked::Stood(None))).await;
         assert!(
             asked.is_ok(),
             "the newer link didn't ask within {PATIENCE:?}"

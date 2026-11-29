@@ -1678,6 +1678,11 @@ mod tests {
     /// A realm as a carry sees it: its machines, its sessions, and what
     /// each step did, kept to be looked at after.
     #[derive(Default)]
+    #[expect(
+        clippy::struct_excessive_bools,
+        reason = "each is one switch of the fake realm a test sets apart from the rest, or \
+                  what the carry has told it, so none stands for another"
+    )]
     struct Realm {
         machines: Vec<String>,
         sessions: Vec<Session>,
@@ -3125,7 +3130,10 @@ mod tests {
             ..realm()
         };
         let (done, lines) = carried(&mut slow, "tern");
-        assert!(done.is_ok(), "carried, the third look seeing both run: {lines:?}");
+        assert!(
+            done.is_ok(),
+            "carried, the third look seeing both run: {lines:?}"
+        );
 
         let mut unanswering = Realm {
             unread: 10,
@@ -3136,9 +3144,8 @@ mod tests {
         let said = last_said(&lines);
         assert!(
             said.contains("NAPS02 started on tern but isn't running there yet")
-                && said.contains(
-                    "the last look at what runs failed: the node didn't answer in time"
-                ),
+                && said
+                    .contains("the last look at what runs failed: the node didn't answer in time"),
             "each start named, and why the looks saw none: {said}"
         );
     }
@@ -3172,7 +3179,10 @@ mod tests {
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
-        assert!(done.is_ok(), "a look that would fail is never taken: {lines:?}");
+        assert!(
+            done.is_ok(),
+            "a look that would fail is never taken: {lines:?}"
+        );
         assert_eq!(last_said(&lines), "no session started there");
     }
 

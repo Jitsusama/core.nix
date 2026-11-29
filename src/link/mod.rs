@@ -4296,8 +4296,7 @@ mod tests {
 
     #[test]
     fn a_presence_refused_as_not_the_other_ends_is_told_once_until_kept_or_ended() {
-        let denied =
-            || -> io::Result<()> { Err(io::Error::from(io::ErrorKind::PermissionDenied)) };
+        let denied = || -> io::Result<()> { Err(io::Error::from(io::ErrorKind::PermissionDenied)) };
         let invalid = || -> io::Result<()> { Err(io::Error::from(io::ErrorKind::InvalidData)) };
         let mut refusals = Refusals::default();
         assert!(refusals.first("moved", &denied()), "told the first time");
@@ -7166,7 +7165,11 @@ mod tests {
             "its holder starts it again here"
         );
 
-        skiff.start_here("dozing", json!({"session": "dozing", "state": "idle"}), false);
+        skiff.start_here(
+            "dozing",
+            json!({"session": "dozing", "state": "idle"}),
+            false,
+        );
         until(&skiff, |store| lives_on(store, "dozing", "tern")).await;
     }
 
@@ -7185,10 +7188,8 @@ mod tests {
             worker: true,
             ..connection
         };
-        let (_wren_end, _wren_reading, mut wren_writing) =
-            skiff_over(skiff.clone(), worker, None);
-        let (_tern_end, _tern_reading, mut tern_writing) =
-            skiff_over(skiff.clone(), worker, None);
+        let (_wren_end, _wren_reading, mut wren_writing) = skiff_over(skiff.clone(), worker, None);
+        let (_tern_end, _tern_reading, mut tern_writing) = skiff_over(skiff.clone(), worker, None);
         let said = |id: &str, address: &str| Frame::Presence {
             session: id.to_owned(),
             body: session(id, address),

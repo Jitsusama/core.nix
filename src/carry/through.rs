@@ -1799,7 +1799,7 @@ mod tests {
     fn pi_carry_failing_quotes_the_start_and_end_of_its_errors() {
         // A trace says what ran first and the cause it failed on last.
         let errors = format!(
-            "node: starting\n{}\nError: ENOENT, no pi-carry\n",
+            "node: starting\n{}Error: ENOENT, no pi-carry\n",
             "    at frame\n".repeat(400)
         );
         let why = failed_why(b"", errors.as_bytes(), ExitStatus::from_raw(1 << 8));
@@ -1840,15 +1840,17 @@ mod tests {
     fn pi_carry_failing_escapes_the_marks_that_reorder_a_line() {
         // Each turns or isolates the direction text runs in, so a why
         // holding one could show the node's own words in another order.
+        use std::fmt::Write as _;
+
         let marks = [
             '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
             '\u{2068}', '\u{2069}', '\u{200e}', '\u{200f}', '\u{61c}',
         ];
         let said: String = marks.iter().collect();
-        let escaped: String = marks
-            .iter()
-            .map(|mark| format!("\\u{{{:x}}}", u32::from(*mark)))
-            .collect();
+        let escaped = marks.iter().fold(String::new(), |mut escaped, mark| {
+            write!(escaped, "\\u{{{:x}}}", u32::from(*mark)).expect("a string takes any write");
+            escaped
+        });
         let failed = ExitStatus::from_raw(1 << 8);
         let line = json!({"kind": "failed", "why": format!("harbour{said}")}).to_string();
         assert_eq!(
