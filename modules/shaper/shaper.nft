@@ -2,7 +2,7 @@
 # the socket that opened it, and kept in its conntrack mark, bits 0x07000000,
 # as CAKE numbers them: 1 bulk, 2 best effort, 3 video, 4 voice. Bit
 # 0x08000000 marks what a link reaches without the router, which isn't
-# slowed at all. The shaper fills the sets every few seconds (src/classes.rs
+# slowed at all. The shaper fills the sets every few seconds (src/classes/
 # says why) and its tc filters copy the mark to what arrives.
 #
 # Every packet this machine sends is looked at, not only a connection's
@@ -18,6 +18,9 @@ set voice2 { typeof socket cgroupv2 level 2; }
 set bulk4 { typeof socket cgroupv2 level 4; }
 set app4 { typeof socket cgroupv2 level 4; }
 set node5 { typeof socket cgroupv2 level 5; }
+# Each account's agents.slice, whose units no set names are counted
+# (agentsleft, below).
+set agents4 { typeof socket cgroupv2 level 4; }
 set video5 { typeof socket cgroupv2 level 5; }
 set awaited5 { typeof socket cgroupv2 level 5; }
 set models5 { typeof socket cgroupv2 level 5; }
@@ -70,6 +73,13 @@ counter relayvpn { }
 # `relay_lane`): counted as his, each call sent direct grew his lane and
 # shrank the VPN's, and more calls failed.
 counter relaydirect { }
+# What the mycelium nodes sent straight as bulk, and what the rest of
+# agents.slice sent that no set sorted, which goes as best effort beside
+# Joel's own. The shaper says both in its status, so a node its set left
+# out, or a new unit there sending much, shows rather than going unseen
+# (shaper node tunnels round 3's F32 and F35).
+counter nodesent { }
+counter agentsleft { }
 # Each VPN flow leaving by an uplink in the last five minutes, by where it
 # goes and the port its socket sends from, which the shaper reads to probe
 # the way to the VPN's server and to see a new socket (src/pin.rs).
@@ -91,12 +101,16 @@ chain local {
 }
 
 # Sends what the mycelium nodes send straight as bulk, which goes by
-# agents' class, and returns to classify; a connection classed video or voice
-# keeps its class, and inside a VPN the VPN's class carries it.
+# agents' class; a connection classed video or voice keeps its class, and
+# inside a VPN the VPN's class carries it, best effort unless it has one.
+# classify goes here rather than jumping, so nothing after the nodes' rule
+# there meets a node's packet, and agentsleft counts no node.
 chain agents {
   ct mark and 0x07000000 == 0x03000000 return
   ct mark and 0x07000000 == 0x04000000 return
-  oifname != @vpnlinks oifname @uplinks goto bulk
+  oifname != @vpnlinks oifname @uplinks counter name "nodesent" goto bulk
+  ct mark and 0x07000000 != 0 return
+  goto best
 }
 
 chain bulk {
@@ -169,7 +183,7 @@ chain classify {
   # A pi window or host running a turn Joel typed, while no call may be on,
   # sends its model calls as video, ahead of agents' model calls in best
   # effort, which reach the same origin and, as one host there to CAKE,
-  # would leave a typed turn about one flow's part of it (src/classes.rs's
+  # would leave a typed turn about one flow's part of it (src/classes/'s
   # place_typed says why). It's read after the CS1 rule, where a pi host's
   # turns nobody typed go as bulk though the host holds a typed one, and
   # after the work put first and awaited, which keep their classes (model
@@ -215,7 +229,12 @@ chain classify {
   # over the links, now queue behind agents' uploads too, and their
   # downloads take bulk's tin. The home network went local above. One
   # line, as the build's check leaves it out.
-  socket cgroupv2 level 5 @node5 jump agents
+  socket cgroupv2 level 5 @node5 goto agents
+
+  # What else agents.slice sends that no rule above sorted: a key agent's
+  # link, a scope systemd-run made there. It goes as best effort, as
+  # anything unnamed does, and is counted, so what it costs Joel shows.
+  socket cgroupv2 level 4 @agents4 counter name "agentsleft"
 
   # A unit that ends with bytes still to send leaves them in a socket whose
   # cgroup has gone from its set, so they match nothing; its connection
