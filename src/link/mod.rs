@@ -94,7 +94,7 @@ use crate::mesh;
 use crate::own_health;
 use crate::share::exchange::{Exchange, Places, Say};
 use crate::stimuli;
-use crate::store::{self, Change, Claim, Store};
+use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Ran, Reply, Response, Run, Start, Started};
 use dial::Connection;
 use membership::{Hello, Membership};
@@ -2820,8 +2820,15 @@ impl<S: Store> End<S> {
         if !self.handover.releases {
             return Ok(());
         }
-        let held_as: Vec<Option<String>> = self.living().into_values().map(|(_, id)| id).collect();
-        let held = self.held.as_deref().map(hold::held).unwrap_or_default();
+        // The holds of the same reading as the sessions held, so a hold
+        // taken between the two reads isn't counted twice.
+        let reading = self.store.reading();
+        let held_as: Vec<Option<String>> = self
+            .living_in(&reading)
+            .into_values()
+            .map(|(_, id)| id)
+            .collect();
+        let held = self.holds_in(&reading);
         let running = handover::running(&held_as, &held);
         self.handover.ran |= running > 0;
         let Handover { leaves, ran, .. } = self.handover;
@@ -3030,12 +3037,13 @@ impl<S: Store> End<S> {
     fn living(&self) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
         // One reading of presence, and of holds, shared by every link told
         // of the same change.
-        let reading = self.store.reading();
-        let held = self
-            .held
-            .as_deref()
-            .map(|dir| held_once::held(dir, &reading))
-            .unwrap_or_default();
+        self.living_in(&self.store.reading())
+    }
+
+    /// This machine's living sessions as `reading` says them, as
+    /// [`Self::living`] says, with the holds read for that reading.
+    fn living_in(&self, reading: &Reading) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
+        let held = self.holds_in(reading);
         let boot = self.said.parks.then(store::folders::boot_id);
         reading
             .presences
@@ -3052,6 +3060,15 @@ impl<S: Store> End<S> {
                 (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
+    }
+
+    /// The holds taken here, read once for `reading` by whichever link asks
+    /// first; none where this end keeps no holder.
+    fn holds_in(&self, reading: &Reading) -> Arc<Vec<hold::Held>> {
+        self.held
+            .as_deref()
+            .map(|dir| held_once::held(dir, reading))
+            .unwrap_or_default()
     }
 
     /// Says again that every session this link carried here still stands,

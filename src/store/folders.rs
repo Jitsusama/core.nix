@@ -152,6 +152,15 @@ struct Counted {
     listed: AtomicU64,
     /// Each presence's facts read from its body.
     parsed: AtomicU64,
+    /// Whether the next presence read is refused, as for a while.
+    refusing: std::sync::atomic::AtomicBool,
+}
+
+/// Each presence in the folder, with what it says of its session where
+/// that reads, and whether every file in it was read or found gone.
+struct Records {
+    read: Vec<(Arc<Value>, Option<Arc<Facts>>)>,
+    whole: bool,
 }
 
 #[cfg(test)]
@@ -263,6 +272,7 @@ impl Folders {
     #[cfg(test)]
     fn presence_bodies(&self) -> Vec<Arc<Value>> {
         self.presence_records()
+            .read
             .into_iter()
             .map(|(body, _)| body)
             .collect()
@@ -272,15 +282,19 @@ impl Folders {
     /// that reads, read again only where its file changed since it was last
     /// read, and none kept of one gone; each shared, not copied, with what
     /// reads it.
-    fn presence_records(&self) -> Vec<(Arc<Value>, Option<Arc<Facts>>)> {
+    fn presence_records(&self) -> Records {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
-        // holds no presence.
+        // holds no presence, though one that can't for a while may.
         let Ok(folder) = self.folder("presence") else {
             kept.clear();
-            return Vec::new();
+            return Records {
+                read: Vec::new(),
+                whole: false,
+            };
         };
+        let mut whole = true;
         #[cfg(test)]
         self.counted.listed.fetch_add(1, Ordering::Relaxed);
         // Each file is only looked at, never opened, unless its stamp moved:
@@ -288,28 +302,55 @@ impl Folders {
         // opening every file each time opened the whole folder several
         // times a second.
         for name in records_in(&folder) {
-            let Ok(Some(stamp)) = folder.stamp(&name) else {
-                continue;
+            let stamp = match folder.stamp(&name) {
+                Ok(Some(stamp)) => stamp,
+                // Gone since it was listed, or not a plain file.
+                Ok(None) => continue,
+                Err(_) => {
+                    whole = false;
+                    continue;
+                }
             };
             let one = match kept.remove(&name).filter(|one| one.stamp == stamp) {
                 Some(same) => same,
-                None => match kept_from(stamp, folder.read(&name)) {
-                    Some(read) => {
-                        #[cfg(test)]
-                        if read.body.is_some() {
-                            self.counted.parsed.fetch_add(1, Ordering::Relaxed);
-                        }
+                None => match kept_from(stamp, self.read_presence(&folder, &name)) {
+                    Some(mut read) => {
+                        read.facts = read.body.as_deref().and_then(|body| self.facts_of(body));
                         read
                     }
-                    None => continue,
+                    None => {
+                        // Gone since it was stamped, or refused for a while.
+                        whole &= matches!(folder.stamp(&name), Ok(None));
+                        continue;
+                    }
                 },
             };
             seen.insert(name, one);
         }
         *kept = seen;
-        kept.values()
+        let read = kept
+            .values()
             .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
-            .collect()
+            .collect();
+        Records { read, whole }
+    }
+
+    /// What `body`, a presence, says of its session, where that reads: read
+    /// once as its file changes, and kept beside it.
+    fn facts_of(&self, body: &Value) -> Option<Arc<Facts>> {
+        #[cfg(test)]
+        self.counted.parsed.fetch_add(1, Ordering::Relaxed);
+        Facts::deserialize(body).ok().map(Arc::new)
+    }
+
+    /// The presence file `name` in `folder`, as [`Folder::read`] reads it,
+    /// or refused for a while where a test has asked that the next be.
+    fn read_presence(&self, folder: &Folder, name: &str) -> io::Result<Option<Vec<u8>>> {
+        #[cfg(test)]
+        if self.counted.refusing.swap(false, Ordering::AcqRel) {
+            return Err(io::Error::from(io::ErrorKind::Interrupted));
+        }
+        folder.read(name)
     }
 
     /// Every presence as it stands now, read from the folder, its owners
@@ -317,15 +358,18 @@ impl Folders {
     fn read_presences(&self) -> Made {
         let boot = boot_id();
         let ended = self.ended_processes().clone();
-        let read: Vec<(Arc<Facts>, Arc<Value>)> = self
-            .presence_records()
+        let Records { read, whole } = self.presence_records();
+        let read: Vec<(Arc<Facts>, Arc<Value>)> = read
             .into_iter()
             .filter_map(|(body, facts)| Some((facts?, body)))
             .collect();
+        // A process said ended is never judged again, so a verdict kept on
+        // it would only age, and hold every reading to its age.
         let owners = read
             .iter()
             .filter(|(facts, _)| facts.machine.is_none())
             .filter_map(|(facts, _)| facts.owner.as_ref())
+            .filter(|owner| !ended.contains(&owner.pid))
             .collect();
         self.forget_judged(&owners);
         let presences = read
@@ -344,7 +388,14 @@ impl Folders {
             .collect();
         Made {
             reading: Reading::new(presences),
-            until: self.judged_until(),
+            // A presence refused for a while is read again by the next to
+            // ask: a session parked never writes its own again, so no
+            // change would bring it back.
+            until: if whole {
+                self.judged_until()
+            } else {
+                Instant::now()
+            },
         }
     }
 
@@ -1189,7 +1240,9 @@ impl Store for Folders {
         let watch = self.reading.watch();
         Ok(Changes {
             changes,
-            keep: Box::new((watcher, ends, watch)),
+            // In this order, as a tuple drops: the watch stops standing
+            // before its watcher goes, so nothing it would see is missed.
+            keep: Box::new((watch, watcher, ends)),
         })
     }
 }
@@ -1306,15 +1359,12 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
 /// open.
 fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     match read {
-        Ok(Some(bytes)) => {
-            let body: Option<Value> = serde_json::from_slice(&bytes).ok();
-            let facts = body.as_ref().and_then(|body| Facts::deserialize(body).ok());
-            Some(Kept {
-                stamp,
-                body: body.map(Arc::new),
-                facts: facts.map(Arc::new),
-            })
-        }
+        Ok(Some(bytes)) => Some(Kept {
+            stamp,
+            body: serde_json::from_slice(&bytes).ok().map(Arc::new),
+            // Read by the store that keeps it, which counts each read.
+            facts: None,
+        }),
         Err(error) if fails_for_the_file(&error) => Some(Kept {
             stamp,
             body: None,
@@ -2176,6 +2226,98 @@ mod tests {
         store.judged.ends.fetch_add(1, Ordering::AcqRel);
         assert!(!lives(&other), "an end told is judged on another clone");
         assert!(!lives(&store), "and on the one it was told to");
+    }
+
+    #[tokio::test]
+    async fn a_presence_there_before_every_watch_is_gone_from_every_clone_once_removed() {
+        // Proves a presence that stood before any watch began, removed by
+        // its session unchanged, leaves the reading every clone shares:
+        // once both links' watches tell it gone, neither serves it.
+        let (_dir, store) = store();
+        let session = json!({"session": "s-old"});
+        write_whole(&store.presence(), "s-old.json", &session).expect("written");
+        let mut watches = [
+            store.changes().expect("the store tells its changes"),
+            store.changes().expect("the store tells its changes"),
+        ];
+        let other = store.clone();
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-old");
+        assert!(has(&store) && has(&other), "read while it stands");
+        for watch in &mut watches {
+            while watch.changes.try_recv().is_ok() {}
+        }
+
+        fs::remove_file(store.presence().join("s-old.json")).expect("removed");
+        for watch in &mut watches {
+            tokio::time::timeout(PATIENCE, async {
+                while watch.changes.recv().await.expect("still told") != Change::Presence {}
+            })
+            .await
+            .expect("its going is told");
+        }
+        assert!(!has(&other), "gone from one clone's reading");
+        assert!(!has(&store), "and from the other's");
+    }
+
+    #[tokio::test]
+    async fn a_presence_refused_for_a_while_is_read_again_by_the_next_to_ask() {
+        // Proves a presence whose read fails for a cause that may pass is
+        // read again by the next reading, though nothing about it changed
+        // and a reading is shared: a session parked never writes its own
+        // again, so no change would bring it back.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let far = json!({"session": "s-far"});
+        store.put_presence("s-far", "tern", &far).expect("kept");
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-far");
+        store.counted.refusing.store(true, Ordering::Release);
+        assert!(!has(&store), "missing while its read is refused");
+        assert!(has(&store), "read again by the next to ask");
+    }
+
+    #[tokio::test]
+    async fn a_process_said_ended_holds_no_reading_to_its_verdict() {
+        // Proves a session whose process was said ended, its presence still
+        // standing, doesn't hold the shared reading to the age of its last
+        // verdict: past JUDGED_FOR, two readings still share one listing.
+        let (_dir, store) = store();
+        let owner = me();
+        let mine = json!({
+            "session": "s-mine",
+            "owner": {"pid": owner.pid, "bootId": owner.boot_id, "startTicks": owner.start_ticks},
+        });
+        write_whole(&store.presence(), "s-mine.json", &mine).expect("written");
+        let _changes = store.changes().expect("the store tells its changes");
+        assert!(
+            store.presences().iter().any(|one| one.lives),
+            "judged living first"
+        );
+        store.ended(owner.pid);
+        // As a verdict stands once JUDGED_FOR has passed.
+        let aged = Instant::now()
+            .checked_sub(JUDGED_FOR + Duration::from_secs(1))
+            .expect("a time that long ago");
+        for verdict in store
+            .judged
+            .verdicts
+            .lock()
+            .expect("unpoisoned")
+            .values_mut()
+        {
+            verdict.at = aged;
+        }
+        assert!(
+            !store.presences().iter().any(|one| one.lives),
+            "ended once said so"
+        );
+        let listed = store.presence_listings();
+        store.presences();
+        store.presences();
+        assert_eq!(
+            store.presence_listings() - listed,
+            0,
+            "both served the reading made once it was said ended"
+        );
     }
 
     #[test]

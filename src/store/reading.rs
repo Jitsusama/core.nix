@@ -29,7 +29,12 @@ pub(super) struct Shared {
     watching: AtomicUsize,
     /// The stamp each watch last saw each presence file with, by its name,
     /// so only the first watch to see a file change moves the generation.
-    seen: Mutex<HashMap<String, Stamp>>,
+    /// One gone is kept as none, so its going moves the generation once,
+    /// whether or not any watch saw it before: one that stood before every
+    /// watch began, gone unchanged, was otherwise never moved for. The
+    /// names kept grow only with the sessions ended here, a few hundred
+    /// a week.
+    seen: Mutex<HashMap<String, Option<Stamp>>>,
     /// The reading kept, held locked while one is made, so callers that
     /// come meanwhile wait for it rather than each reading the folder.
     kept: Mutex<Option<Kept>>,
@@ -89,11 +94,7 @@ impl Shared {
     /// seen only once the move it waits on is made.
     pub(super) fn saw(&self, name: &str, stamp: Option<Stamp>) {
         let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
-        let new = match stamp {
-            Some(stamp) => seen.insert(name.to_owned(), stamp) != Some(stamp),
-            None => seen.remove(name).is_some(),
-        };
-        if new {
+        if seen.insert(name.to_owned(), stamp) != Some(stamp) {
             self.moved();
         }
     }
