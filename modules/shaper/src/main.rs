@@ -406,6 +406,10 @@ struct Shaped {
     /// What the model relay sent and was kept at the last split of the
     /// VPN riding the link, for its status; nothing while none rides it.
     relayed: lanes::Relayed,
+    /// What agents' own units sent straight on the link as best effort,
+    /// which isn't Joel's to be guarded; read only on the link the default
+    /// route leaves by (`read_vpns`).
+    agents_best: rate::Counted,
 }
 
 impl Shaped {
@@ -426,9 +430,11 @@ impl Shaped {
         self.straight_tins
             .take(tins.iter().map(|tin| tin.bytes).collect(), t);
         // The relay's calls sent direct leave by these tins, but they're
-        // the VPN's to carry, not Joel's.
+        // the VPN's to carry, not Joel's, and agents' own best effort is
+        // agents'.
+        let agents = self.agents_best.kbit().map_or(0.0, float);
         let joel = self.straight_tins.kbit().map_or(0.0, |k| {
-            lanes::joel_straight(float(k.best + k.video + k.voice), relay.1)
+            lanes::joel_straight((float(k.best), float(k.video + k.voice)), relay.1, agents)
         });
         let bulk = tins
             .first()
@@ -446,6 +452,7 @@ impl Shaped {
             agents_vpn: inside.1,
             agents_held: lanes::held_to(self.agents_share),
             relay_lane: relay.0,
+            agents_best: agents,
         };
         let dt = self.split_at.replace(t).map_or(1.0, |at| t - at);
         let split = self.lanes.split(&seen, dt);
@@ -772,6 +779,7 @@ fn start(
         split_at: None,
         straight_tins: qdisc::TinRates::default(),
         relayed: lanes::Relayed::default(),
+        agents_best: rate::Counted::default(),
     };
     shaped.read_upload();
     Some(shaped)
@@ -1520,6 +1528,7 @@ fn run(options: &Options) -> Result<(), Failure> {
 fn unshare_all_but(shaped: &mut BTreeMap<String, Shaped>, primary: Option<&String>, t: f64) {
     for (name, s) in shaped {
         if primary != Some(name) {
+            s.agents_best = rate::Counted::default();
             s.share_lanes((0.0, lanes::Agents::default()), (0.0, 0.0), t);
             s.vpn_least = 0.0;
             s.relayed = lanes::Relayed::default();
@@ -1649,8 +1658,10 @@ fn since(before: Option<u64>, now: u64) -> u64 {
 /// a queue, and what they dropped, are counted to the primary uplink they
 /// ride, whose queue it is, and what each of their tins sent to `tins`,
 /// with what the model relay sent inside them and outside them to
-/// `relay`. The VPN's tins are read rather than the uplink's, where the
-/// tunnel's packets all wait in best effort, whatever class they carry.
+/// `relay`, and what agents' own units sent straight to the primary's
+/// `agents_best`, with or without a VPN. The VPN's tins are read rather
+/// than the uplink's, where the tunnel's packets all wait in best effort,
+/// whatever class they carry.
 fn read_vpns(
     vpns: &BTreeMap<String, Vpn>,
     (heard, tins, (relay, direct)): (
@@ -1699,6 +1710,16 @@ fn read_vpns(
     relay.take(counted(lanes::RELAY_COUNTER), t);
     direct.take(counted(lanes::RELAY_DIRECT_COUNTER), t);
     if let Some(s) = primary {
+        // Agents' best effort goes by the default route, VPN or none. A
+        // failed read starts the count afresh, so for two reads the split
+        // guards it as Joel's, as it did before it was counted.
+        let listing = format!(
+            "nft -j list counter inet {TABLE} {}",
+            lanes::AGENTS_BEST_COUNTER
+        );
+        let agents = sh(&words(&listing)).ok();
+        s.agents_best
+            .take(agents.as_deref().and_then(cost::counter_bytes), t);
         s.vpn_reads.0 += read.0;
         s.vpn_reads.1 += read.1;
         s.dropped += dropped;
