@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 // Read off the module, so a part it lacks fails its own case alone.
-const { gatheringOf, homeOf } = await import("../names.ts");
+const { gatheredOn, gatheringOf, homeOf } = await import("../names.ts");
 
 /** What a group may never say of its cells. */
 const ALONE = /alone/iu;
@@ -111,4 +111,24 @@ it("draws a cell in no network in the network of the cell that started it", () =
     homeOf(cell, startedBy, networkOf),
   );
   assert.deepEqual(homes, ["orchestration.skiff1", "orchestration.skiff1", null, null, null, null]);
+});
+
+it("counts a group's cells on one machine as that machine's own, in its glance and its rows", () => {
+  // A repository's group gathers cells from every machine they run on, and
+  // a machine's drawer says how many of its own are in no network: the
+  // rows under it count the same cells, or the two disagree.
+  const oars = {
+    key: "#repository.oars",
+    gathered: true,
+    cells: [{ machine: "kestrel" }, { machine: "osprey" }, { machine: "kestrel" }],
+  };
+  const far = { key: "#repository.keel", gathered: true, cells: [{ machine: "osprey" }] };
+  const fed = { key: "orchestration.kestrl", cells: [{ machine: "kestrel" }] };
+  const here = gatheredOn([oars, far, fed], "kestrel");
+  assert.deepEqual(
+    here.map((h) => [h.key, h.cells.length]),
+    [["#repository.oars", 2]],
+    "a machine's drawer counts another's cells, or a network's, as its own in no network",
+  );
+  assert.equal(here[0]?.gathered, true, "a group keeps what else it is when counted on a machine");
 });
