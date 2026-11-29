@@ -174,9 +174,18 @@ pub struct Line {
 /// skipped as cadence skips it, or a closed copy written after an open
 /// ask would stand in its place (#7558's round, F1, F2). A line this
 /// listener wrote of a pain it sent carries nothing, or its own pains
-/// would read as carried and leave the count.
+/// would read as carried and leave the count. An ask is its moment, read
+/// to the second, and its words, as cadence's `tracking::asked` keys it,
+/// so one moment written two ways is one ask here too (#7558's whole
+/// round, F30).
 pub fn ledger(text: &str) -> Vec<Line> {
-    let asked = |line: &serde_json::Value| (line["at"].to_string(), line["words"].to_string());
+    let asked = |line: &serde_json::Value| {
+        let at = line["at"]
+            .as_str()
+            .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+            .map_or_else(|| line["at"].to_string(), |at| at.as_second().to_string());
+        (at, line["words"].to_string())
+    };
     let twin = |line: &serde_json::Value| line["id"].as_str().is_some_and(|id| id.contains('~'));
     let lines: Vec<serde_json::Value> = text
         .lines()
@@ -383,11 +392,17 @@ mod tests {
         let text = [
             r#"{"id":"a1","at":"a","words":"open still","owner":"X"}"#,
             r#"{"id":"a1~1","at":"a","words":"open still","owner":"X","closed":"c"}"#,
-            r#"{"id":"b1~1","at":"b","words":"a twin alone","owner":"X","closed":"c"}"#,
+            // Open, so a reader dropping every twin drops it (#7558's
+            // whole round, F31).
+            r#"{"id":"b1~1","at":"b","words":"a twin alone","owner":"X"}"#,
             r#"{"at":"d","words":"closed by nothing","owner":"X","closed":""}"#,
             r#"{"at":"e","words":"one moment","owner":"X"}"#,
             r#"{"at":"e","words":"two words","owner":"X","closed":"c"}"#,
             r#"{"at":"f","words":"one moment","owner":"X","closed":"c"}"#,
+            // One moment written two ways is one ask, closed by its later
+            // line (#7558's whole round, F30).
+            r#"{"at":"2026-11-13T17:00:00Z","words":"moved","owner":"X"}"#,
+            r#"{"at":"2026-11-13T12:00:00-05:00","words":"moved","owner":"X","closed":"c"}"#,
         ]
         .join("\n");
         assert_eq!(
@@ -395,9 +410,15 @@ mod tests {
                 .iter()
                 .map(|l| l.words.as_str())
                 .collect::<Vec<_>>(),
-            ["open still", "closed by nothing", "one moment"],
-            "a twin stood in for its open ask, a twin with no ask carried, an empty close \
-             closed an ask, or two asks sharing a moment or words were read as one"
+            [
+                "open still",
+                "a twin alone",
+                "closed by nothing",
+                "one moment"
+            ],
+            "a twin stood in for its open ask, a twin with no ask in the list was dropped, an \
+             empty close closed an ask, two asks sharing a moment or words were read as one, \
+             or one moment written two ways was two asks"
         );
     }
 

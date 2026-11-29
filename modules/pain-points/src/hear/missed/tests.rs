@@ -366,13 +366,14 @@ fn a_ledger_written_whole_ends_each_line_once_and_holds_no_pain_sent_before_it()
     );
 }
 
-/// A ledger is read for its keys only where it's whole: one not yet
-/// written holds none, and one whose folder is gone, that can't be read,
-/// that reads empty or that holds a line cut short gives no answer, as a
-/// writer may be part way through it, so nothing is let go for a line
-/// unseen (#6842's round, F165, F168, F172).
+/// A ledger gives its keys only where no line unseen could hold a miss:
+/// one not yet written holds none, and one whose folder is gone, that
+/// can't be read, that reads empty or whose last line is cut short gives
+/// no answer, as a writer may be part way through it (#6842's round,
+/// F165, F168, F172); so does one with a line torn before it naming no
+/// pain whole (#7588's round, F10, F13).
 #[test]
-fn a_ledger_gives_its_keys_only_when_read_whole() {
+fn a_ledger_gives_its_keys_only_where_no_line_unseen_could_hold_a_miss() {
     let dir = folder("ledgered");
     let ledger = dir.join("misses.jsonl");
     assert_eq!(
@@ -406,4 +407,47 @@ fn a_ledger_gives_its_keys_only_when_read_whole() {
         fs::write(&ledger, text).expect("a ledger");
         assert_eq!(ledgered(&ledger), None, "a ledger {what} gave an answer");
     }
+    // A line torn with others after it was torn for good. Written as the
+    // keeper writes one, its keys in order, so the pain comes second to
+    // last: torn past it, its key is kept and the rest are read (#7558's
+    // whole round, F32); torn before it, there's no answer, as its miss
+    // may be any kept apart. Either is a trouble to mend (#7588's round,
+    // F11, F12, F16).
+    let written = |pain: &str| {
+        serde_json::json!({
+            "at": "2026-11-29T10:00:00-05:00",
+            "heard_by": "pain-points",
+            "owner": "X",
+            PAIN: pain,
+            "words": "the notice stalled",
+        })
+        .to_string()
+    };
+    let b = written("b");
+    let (before_pain, _) = b.split_once(PAIN).expect("its pain");
+    let (past_pain, _) = b.split_once("words").expect("its words");
+    let ledger_of = |torn: &str| format!("{}\n{torn}\n{}\n", written("a"), written("c"));
+    fs::write(&ledger, ledger_of(past_pain)).expect("a ledger");
+    assert_eq!(
+        ledgered(&ledger),
+        Some(BTreeSet::from(["a", "b", "c"].map(str::to_owned))),
+        "a ledger torn past a line's pain gave no answer, or lost the key it names"
+    );
+    assert_eq!(
+        torn_trouble(&ledger).as_deref(),
+        Some("the misses ledger's line 2 won't read, so it wants mending"),
+        "a line torn for good wasn't said to be mended"
+    );
+    fs::write(&ledger, ledger_of(before_pain)).expect("a ledger");
+    assert_eq!(
+        ledgered(&ledger),
+        None,
+        "a ledger torn before a line's pain gave an answer, letting its miss go"
+    );
+    assert!(
+        torn_trouble(&ledger).is_some_and(|said| said.ends_with("no miss kept apart is let go")),
+        "a torn line naming no pain didn't say it holds every kept-apart miss"
+    );
+    fs::write(&ledger, ledger_of(&written("b"))).expect("a ledger");
+    assert_eq!(torn_trouble(&ledger), None, "a whole ledger was said torn");
 }

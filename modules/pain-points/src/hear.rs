@@ -749,17 +749,18 @@ fn unplaced(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes, now: 
 }
 
 /// Writes each of `kept` owed to an owner into the misses ledger, but
-/// those `apart` keeps from the keeper, and says why it couldn't. A
-/// listener nobody set up writes nothing of his.
+/// those `apart` keeps from the keeper, and says why it couldn't, and
+/// which of its lines are torn for good, to be mended (#7588's round,
+/// F12). A listener nobody set up writes nothing of his.
 fn ledger_misses(
     ears: &Ears,
     routes: &Routes,
     ledgers: &[heard::Line],
     kept: &[Heard],
     apart: &dyn Fn(&Heard) -> bool,
-) -> Option<String> {
+) -> Vec<String> {
     if !routes.sends() {
-        return None;
+        return Vec::new();
     }
     let mut owning = missed::owning(ledgers, routes);
     owning.apart = kept
@@ -767,7 +768,12 @@ fn ledger_misses(
         .filter(|h| apart(h))
         .map(|h| h.key.clone())
         .collect();
-    missed::write(&ears.misses, kept, &owning, ears.offset_s, ears.misses_from).err()
+    let unwritten = missed::write(&ears.misses, kept, &owning, ears.offset_s, ears.misses_from);
+    unwritten
+        .err()
+        .into_iter()
+        .chain(missed::torn_trouble(&ears.misses))
+        .collect()
 }
 
 /// Hears what's new in each session log written since `since`, keeping
