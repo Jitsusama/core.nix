@@ -724,9 +724,8 @@ fn a_name_a_quest_gave_and_that_is_held_back_says_why_it_reaches_no_team() {
     assert_eq!(
         team(&held, "tide;plan", &look()),
         Err(
-            "no team is named tide;plan: Harbour's quest gives it that name, held back as, \
-             typed or drawn, it reads as more than one name or as other than a name; ask for it \
-             by its address, HARBOR"
+            "no team is named tide;plan: Harbour's quest gives it that name, held back as it \
+             can't be typed as it's drawn; ask for it by its address, HARBOR"
                 .to_owned()
         ),
         "a held-back name said nothing of why"
@@ -744,9 +743,13 @@ fn a_name_a_quest_gave_and_that_is_held_back_says_why_it_reaches_no_team() {
     );
 }
 
-/// Why a held-back name reaches no team, as a refusal words it.
-const HELD_BACK: &str =
-    "held back as, typed or drawn, it reads as more than one name or as other than a name";
+/// Why a name that can't be typed as it's drawn reaches no team, as a
+/// refusal words it.
+const UNTYPABLE: &str = "held back as it can't be typed as it's drawn";
+
+/// Why a name every check keeps but drawn as another team's reaches no
+/// team, as a refusal words it after the teams it holds back.
+const DRAWN_ALIKE: &str = "as it's drawn as another team's name too";
 
 #[test]
 fn a_held_back_team_whose_title_holds_its_name_is_reached_by_its_address() {
@@ -758,7 +761,7 @@ fn a_held_back_team_whose_title_holds_its_name_is_reached_by_its_address() {
     assert_eq!(
         team(&held, "tide;plan", &look()),
         Err(format!(
-            "no team is named tide;plan: Tide;plan's quest gives it that name, {HELD_BACK}; \
+            "no team is named tide;plan: Tide;plan's quest gives it that name, {UNTYPABLE}; \
              ask for it by its address, HARBOR"
         )),
         "a held-back name named no way to reach its team"
@@ -778,10 +781,18 @@ fn a_name_a_quest_gave_and_that_is_refused_keeps_any_drawn_alike_from_another() 
     // it. A name refused as untypable is drawn alike with the keyboard's
     // spelling too, as a Cyrillic i is with `tide` and a hyphen bullet is
     // with `tide-plan`, and one retyping it by eye types that.
-    for (refused, alike) in [
-        ("kelp --names", "kelp---names"),
-        ("t\u{456}de", "tide"),
-        ("tide\u{2043}plan", "tide-plan"),
+    for (refused, alike, why) in [
+        (
+            "kelp --names",
+            "kelp---names",
+            "as it hands swarm a flag when typed as it's drawn",
+        ),
+        ("t\u{456}de", "tide", "as it can't be typed as it's drawn"),
+        (
+            "tide\u{2043}plan",
+            "tide-plan",
+            "as it can't be typed as it's drawn",
+        ),
     ] {
         let mut twins = swarm();
         twins.teams[1]["swarm"] = json!(refused);
@@ -796,7 +807,8 @@ fn a_name_a_quest_gave_and_that_is_refused_keeps_any_drawn_alike_from_another() 
                 team(&twins, asked, &look()),
                 Err(format!(
                     "no team is named {asked}: the quests of Reef and Harbour each give their \
-                     team that name, {HELD_BACK}; ask for one by its address, REEF01 or HARBOR"
+                     team that name, held back for Reef {DRAWN_ALIKE}, and for Harbour {why}; \
+                     ask for one by its address, REEF01 or HARBOR"
                 )),
                 "{asked} reached a team, or named only one, beside {refused}"
             );
@@ -814,7 +826,7 @@ fn a_name_a_quest_gave_and_that_is_refused_keeps_any_drawn_alike_from_another() 
     assert_eq!(
         team(&drawn, "kelp", &look()),
         Err(format!(
-            "no team is named kelp: Harbour's quest gives it that name, {HELD_BACK}; ask for \
+            "no team is named kelp: Harbour's quest gives it that name, {UNTYPABLE}; ask for \
              it by its address, HARBOR"
         )),
         "kelp reached Kelp beside ke\u{1C0}p"

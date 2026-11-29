@@ -684,8 +684,8 @@ mod tests {
             aim(&swarm, Act::Pause, "reef-pause").map(|aimed| addresses(&aimed).len()),
             Err(
                 "nothing in the swarm is named reef-pause: Harbour's quest gives it that name, \
-                 held back as, typed or drawn, it reads as more than one name or as other than \
-                 a name; ask for it by its address, HARBOR"
+                 held back as it's drawn as one of swarm's acts; ask for it by its address, \
+                 HARBOR"
                     .to_owned()
             ),
             "a held-back name steered a session, or said nothing of why"
@@ -700,8 +700,7 @@ mod tests {
         let mut swarm = swarm();
         swarm.teams[1]["title"] = json!("Tide;plan");
         swarm.teams[1]["swarm"] = json!("tide;plan");
-        let why = "held back as, typed or drawn, it reads as more than one name or as other \
-                   than a name";
+        let why = "held back as it can't be typed as it's drawn";
         assert_eq!(
             aim(&swarm, Act::Pause, "tide;plan").map(|aimed| addresses(&aimed).len()),
             Err(format!(
@@ -739,8 +738,7 @@ mod tests {
         let mut swarm = swarm();
         swarm.teams[1]["swarm"] = json!("reef pause");
         swarm.teams[2]["title"] = json!("Kelp reef-pause drills");
-        let why = "held back as, typed or drawn, it reads as more than one name or as other \
-                   than a name";
+        let why = "held back as it's drawn as one of swarm's acts";
         assert_eq!(
             aim(&swarm, Act::Pause, "reef-pause").map(|aimed| addresses(&aimed).len()),
             Err(format!(
@@ -749,7 +747,8 @@ mod tests {
             )),
             "a held-back name steered a team found by its title"
         );
-        // Given by two quests, it names both, not the first alone.
+        // Given by two quests, it names both, not the first alone, and
+        // the reason they share once.
         swarm.teams[0]["swarm"] = json!("reef pause");
         assert_eq!(
             aim(&swarm, Act::Pause, "reef-pause").map(|aimed| addresses(&aimed).len()),

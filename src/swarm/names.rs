@@ -16,6 +16,10 @@
 //! teams would share, or that reads as one of the swarm's acts or as
 //! `team` once cleaned as a page draws it, goes to neither, and one
 //! worked out goes to none where a quest gives it to its own.
+//!
+//! Long because every rule a short is held to, from what a keyboard types
+//! to why a name is held back, judges the same name, and its cases sit
+//! beside the rules they pin, which a split would set apart.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -363,6 +367,63 @@ fn given(team: &Value) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
+/// Why a team's name is held back, so a person told of it knows what to
+/// change in its quest: each check [`short_names`] makes, in its order,
+/// and last, kept by every check but drawn alike with another's.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Held {
+    /// Typed as it's drawn, it hands `swarm` a flag, as [`flags`] says.
+    Flag,
+    /// It's drawn as one of the swarm's acts, as [`acts_for`] says.
+    Act,
+    /// It can't be typed as it's drawn, as [`typable`] says, or it's
+    /// drawn blank.
+    Untypable,
+    /// Kept by every check, but drawn alike with another team's name.
+    DrawnAlike,
+}
+
+impl Held {
+    /// The reason as a refusal says it, after "held back".
+    const fn why(self) -> &'static str {
+        match self {
+            Self::Flag => "as it hands swarm a flag when typed as it's drawn",
+            Self::Act => "as it's drawn as one of swarm's acts",
+            Self::Untypable => "as it can't be typed as it's drawn",
+            Self::DrawnAlike => "as it's drawn as another team's name too",
+        }
+    }
+}
+
+/// Why `name`, in its [`typed_form`] and spelt as `spelt`, is held back
+/// by its own words, the first check that refuses it, or none where each
+/// keeps it. The one judgement [`short_names`] keeps a name by and
+/// [`unnamed`] tells a person of, so the two can't drift apart.
+fn refused(name: &str, spelt: &str) -> Option<Held> {
+    if flags(spelt) {
+        Some(Held::Flag)
+    } else if acts_for(name) {
+        Some(Held::Act)
+    } else if name.is_empty() || !typable(name) {
+        Some(Held::Untypable)
+    } else {
+        None
+    }
+}
+
+/// Why the name `team`'s quest gives it is held back: refused by its own
+/// words, else drawn alike with another team's, which is all that holds
+/// back a name every check keeps.
+fn held_as(team: &Value) -> Held {
+    let spelt = team
+        .get("swarm")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    given(team)
+        .and_then(|name| refused(&name, spelt))
+        .unwrap_or(Held::DrawnAlike)
+}
+
 /// Each team's short name, by its address, for those that have one that's
 /// theirs alone.
 #[must_use]
@@ -379,9 +440,6 @@ pub fn short_names(teams: &[Value]) -> BTreeMap<String, String> {
             (address(team), typed.collect())
         })
         .collect();
-    // One that cleans to nothing would be drawn blank, and offered to a
-    // shell as an empty word.
-    let fit = |name: &str| !acts_for(name) && typable(name) && !name.is_empty();
     // Each team's name, and whether it may be kept. A name a quest gave
     // and that's refused stays, to be counted as a twin: its quest's
     // person still calls the team by it, and one typing it as it's drawn
@@ -402,14 +460,16 @@ pub fn short_names(teams: &[Value]) -> BTreeMap<String, String> {
                     .get("swarm")
                     .and_then(Value::as_str)
                     .unwrap_or_default();
-                let kept = !flags(spelt) && fit(&name);
+                let kept = refused(&name, spelt).is_none();
                 return Some((me, name, kept));
             }
             // A worked-out name is held in its typed form too, as a
             // title's word may hold a braille blank or a control. One
             // refused is no name anyone calls the team by, so it's let go.
+            // A typed form holds no blank to part a flag from the word
+            // before it, so it's judged as it's spelt.
             Some((me, typed_form(&short(title(team), &shared)?)))
-                .filter(|(_, name)| !chosen.contains(name) && fit(name))
+                .filter(|(_, name)| !chosen.contains(name) && refused(name, name).is_none())
                 .map(|(me, name)| (me, name, true))
         })
         .collect();
@@ -458,7 +518,8 @@ pub(crate) fn held_back<'a>(
 }
 
 /// Why nothing answers `asked`, naming each of `held` whose quest gives
-/// it that name, held back, and how to reach it instead: by its address,
+/// it that name, held back, why its own name was, each reason once, and
+/// how to reach it instead: by its address,
 /// where `typeable` says typing it reaches that team, else by its title.
 /// A held-back name finds nothing by a title holding it, so a team whose
 /// own title holds its name, as `Tide;plan` holds `tide;plan`, is
@@ -469,8 +530,6 @@ pub(crate) fn unnamed(
     nothing: &str,
     typeable: &dyn Fn(&str) -> bool,
 ) -> String {
-    let why = "held back as, typed or drawn, it reads as more than one name or as other than \
-               a name";
     let typed: Vec<Option<&str>> = held
         .iter()
         .map(|team| Some(address(team)).filter(|address| typeable(address)))
@@ -498,6 +557,7 @@ pub(crate) fn unnamed(
             format!("ask {}", each.join(", or "))
         }
     };
+    let why = reasons(held, &titles);
     match titles.as_slice() {
         [] => format!("{nothing} {asked}"),
         [title] => format!("{nothing} {asked}: {title}'s quest gives it that name, {why}; {ask}"),
@@ -507,6 +567,28 @@ pub(crate) fn unnamed(
             many.join(", ")
         ),
     }
+}
+
+/// Why each of `held`, titled as `titles` say, was held back: one reason
+/// once, where they share it, else each reason with the teams it holds
+/// back, in the order they're named.
+fn reasons(held: &[&Value], titles: &[String]) -> String {
+    let mut each: Vec<(Held, Vec<&str>)> = Vec::new();
+    for (team, title) in held.iter().zip(titles) {
+        let reason = held_as(team);
+        match each.iter_mut().find(|(said, _)| *said == reason) {
+            Some((_, teams)) => teams.push(title),
+            None => each.push((reason, vec![title])),
+        }
+    }
+    if let [(reason, _)] = each.as_slice() {
+        return format!("held back {}", reason.why());
+    }
+    let said: Vec<String> = each
+        .iter()
+        .map(|(reason, teams)| format!("for {} {}", super::joined(teams, "and"), reason.why()))
+        .collect();
+    format!("held back {}", said.join(", and "))
 }
 
 /// What a person types to reach `team`: its short name, else its title.
@@ -537,7 +619,7 @@ pub(crate) fn says_again(title: &str, short: &str) -> bool {
 mod tests {
     use serde_json::json;
 
-    use super::{acts_for, says_again, short_names, typable, typed_form, unnamed};
+    use super::{acts_for, held_back, says_again, short_names, typable, typed_form, unnamed};
 
     #[test]
     fn every_dash_is_typed_as_the_keyboard_s_hyphen_and_nothing_beside_one() {
@@ -722,6 +804,72 @@ mod tests {
         assert!(
             said.ends_with("ask for it by its title"),
             "a team whose address can't be typed was offered it: {said}"
+        );
+    }
+
+    /// Why nothing is named `asked` among `teams`, as a refusal says it.
+    fn refusal(teams: &[serde_json::Value], asked: &str) -> String {
+        let shorts = short_names(teams);
+        let held = held_back(teams, &shorts, asked);
+        unnamed(asked, &held, "no team is named", &|_| true)
+    }
+
+    #[test]
+    fn each_held_back_team_is_told_why_its_own_name_was() {
+        let teams = [
+            json!({"key": "team:KESTRL", "title": "Kestrel", "swarm": "kestrel --names"}),
+            json!({"key": "team:OSPREY", "title": "Osprey", "swarm": "osprey pause"}),
+            json!({"key": "team:SKIFFS", "title": "Skiff", "swarm": "skiff;plan"}),
+            json!({"key": "team:HERONS", "title": "Heron", "swarm": "wren"}),
+            json!({"key": "team:WRENS1", "title": "Wren", "swarm": "wren"}),
+        ];
+        for (asked, why) in [
+            (
+                "kestrel --names",
+                "Kestrel's quest gives it that name, held back as it hands swarm a flag when \
+                 typed as it's drawn; ask for it by its address, KESTRL",
+            ),
+            (
+                "osprey pause",
+                "Osprey's quest gives it that name, held back as it's drawn as one of swarm's \
+                 acts; ask for it by its address, OSPREY",
+            ),
+            (
+                "skiff;plan",
+                "Skiff's quest gives it that name, held back as it can't be typed as it's \
+                 drawn; ask for it by its address, SKIFFS",
+            ),
+            (
+                "wren",
+                "the quests of Heron and Wren each give their team that name, held back as \
+                 it's drawn as another team's name too; ask for one by its address, HERONS or \
+                 WRENS1",
+            ),
+        ] {
+            let said = refusal(&teams, asked);
+            assert_eq!(
+                said,
+                format!("no team is named {asked}: {why}"),
+                "{asked} was held back for another reason, or said it more than once"
+            );
+        }
+    }
+
+    #[test]
+    fn two_teams_held_back_for_different_reasons_are_each_told_their_own() {
+        // Cyrillic's ie draws Tern's name, mixed with Latin letters, so
+        // it can't be typed, and the name it's drawn as is held back too.
+        let teams = [
+            json!({"key": "team:TERNS1", "title": "Tern", "swarm": "tern"}),
+            json!({"key": "team:TERNS2", "title": "Tern Watch", "swarm": "t\u{435}rn"}),
+        ];
+        assert_eq!(
+            refusal(&teams, "tern"),
+            "no team is named tern: the quests of Tern and Tern Watch each give their team \
+             that name, held back for Tern as it's drawn as another team's name too, and for \
+             Tern Watch as it can't be typed as it's drawn; ask for one by its address, TERNS1 \
+             or TERNS2",
+            "two teams held back for different reasons were given one"
         );
     }
 
