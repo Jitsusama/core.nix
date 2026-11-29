@@ -26,6 +26,7 @@ const WAITING: &[(&str, &[&str])] = &[
             "axes/counted.rs",
             "axes/open.rs",
             "axes/readings.rs",
+            "axes/review.rs",
             "daily.rs",
             "hour.rs",
             "owe.rs",
