@@ -123,6 +123,7 @@ fn shared(waiting_vpn: u32, waiting_direct: u32) -> lanes::Said {
         agents: 1_460,
         waiting_vpn,
         waiting_direct,
+        ..lanes::Said::default()
     }
 }
 
@@ -176,6 +177,7 @@ fn held() -> LinkStatus {
         ],
         follows: Some("enp0s13f0u1u4".to_owned()),
         live: true,
+        live_typed: false,
         straight: false,
         heard: Some(crate::live::Heard {
             why: Some(

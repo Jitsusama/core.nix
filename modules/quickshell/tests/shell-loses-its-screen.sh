@@ -52,13 +52,9 @@ qs -p "$shell" ipc call notices front || true
 sleep 1
 
 # The line is drawn again once there's a screen to stand on.
-before=$(grep -c -F "report[drawn notifications]" "$said")
+drawn=$(grep -c -F "report[drawn notifications]" "$said")
 swaymsg create_output
-for _ in $(seq "$saying"); do
-  drawn=$(grep -c -F "report[drawn notifications]" "$said")
-  [[ $drawn -gt $before ]] && break
-  sleep 0.1
-done
+says_again "report[drawn notifications]" "$drawn"
 qs -p "$shell" ipc call notices front
 
 # Only a dangling screen and what throws are looked for: on sway the shell

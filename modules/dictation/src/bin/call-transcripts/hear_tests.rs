@@ -531,6 +531,122 @@ fn a_take_that_isnt_heard_says_why() {
     );
 }
 
+/// Hears `takes` takes as the daemon does, through its own steps: a model
+/// loaded when none is kept and no failed load is being waited out, the
+/// next of `models` each time, none being a load that fails, and let go
+/// by how its take went. Which takes were heard, and those a load was
+/// tried for.
+fn heard_through(takes: usize, models: Vec<Option<Scripted>>) -> (Vec<bool>, Vec<usize>) {
+    let (mut speech, mut loads, mut tried) = (None, Loads::default(), Vec::new());
+    let mut models = models.into_iter();
+    let heard = (0..takes)
+        .map(|take| {
+            let load = || {
+                tried.push(take);
+                let why = "The speech model didn't load: the device was lost";
+                models.next().flatten().ok_or_else(|| why.to_owned())
+            };
+            let Ok(hears) = loads.model(&mut speech, load) else {
+                return false;
+            };
+            let (_, failed) = heard_or_left_out(transcribe_take(hears, 0, &[]));
+            loads.after(&mut speech, failed.as_deref());
+            failed.is_none()
+        })
+        .collect();
+    (heard, tried)
+}
+
+/// A model that loads, hears its first take and fails every one after,
+/// as on a device lost once it's heard.
+fn lost() -> Scripted {
+    Scripted {
+        words: Some(vec![word("Yes.", 0)]),
+    }
+}
+
+/// A model that loads broken, failing every take.
+fn broken() -> Scripted {
+    Scripted { words: None }
+}
+
+/// A model that doesn't load.
+const REFUSED: Option<Scripted> = None;
+
+#[test]
+fn a_model_that_heard_and_then_fails_is_loaded_afresh() {
+    // A lost device fails every take its model is given until it's let
+    // go, so a model that heard a take and then failed is loaded again
+    // for the next, which hears; it's loaded once more, not on every take.
+    assert_eq!(
+        heard_through(3, vec![Some(lost()), Some(lost())]),
+        (vec![true, false, true], vec![0, 2]),
+        "a model that failed after hearing wasn't loaded afresh once"
+    );
+}
+
+#[test]
+fn a_model_loaded_afresh_that_fails_is_waited_out_then_loaded_again() {
+    // Kept, a model loaded afresh that fails its first take would be
+    // given every take after it, to fail each: it's let go, and loaded
+    // again a take later, which hears.
+    assert_eq!(
+        heard_through(5, vec![Some(lost()), Some(broken()), Some(lost())]),
+        (vec![true, false, false, false, true], vec![0, 2, 4]),
+        "a model loaded afresh that failed its first take was kept, or loaded again at once"
+    );
+}
+
+#[test]
+fn a_load_that_fails_is_tried_again_only_after_a_wait() {
+    // With no model kept, every take of either side would load it again
+    // on the hear thread, the takes backing up behind each load: once a
+    // load fails, the next take is waited out, and the one after loads.
+    assert_eq!(
+        heard_through(5, vec![Some(lost()), REFUSED, Some(lost())]),
+        (vec![true, false, false, false, true], vec![0, 2, 4]),
+        "a load that failed was tried again at once, or never"
+    );
+}
+
+#[test]
+fn a_load_that_keeps_failing_is_waited_out_longer_to_a_bound() {
+    // Each load in a row that fails is waited out twice as long as the
+    // one before, to at most 16 takes, so a device that comes back is
+    // heard again within the call; a model broken from its load is
+    // waited out as one that doesn't load is.
+    let broken_from_load = (0..60).map(|_| Some(broken())).collect();
+    let refused = (0..60).map(|_| REFUSED).collect();
+    for (models, kind) in [(broken_from_load, "broken"), (refused, "refused")] {
+        let (heard, tried) = heard_through(60, models);
+        assert_eq!(
+            tried,
+            [0, 2, 5, 10, 19, 36, 53],
+            "a load that kept failing, {kind}, wasn't waited out by 1, 2, 4, 8, then 16 takes"
+        );
+        assert!(heard.iter().all(|&heard| !heard), "a {kind} model heard");
+    }
+}
+
+#[test]
+fn a_model_that_hears_again_is_waited_out_as_little_as_ever() {
+    // A take heard ends the run of loads that failed, so the next that
+    // fails is waited out for one take, not longer than the last.
+    let models = vec![REFUSED, REFUSED, Some(lost()), REFUSED, Some(lost())];
+    let (heard, tried) = heard_through(10, models);
+    assert_eq!(
+        tried,
+        [0, 2, 5, 7, 9],
+        "a load that failed after a take was heard was waited out as long as before it"
+    );
+    let heard: Vec<usize> = (0..heard.len()).filter(|&take| heard[take]).collect();
+    assert_eq!(
+        heard,
+        [5, 9],
+        "a take other than those of a model loaded once a load's wait was out was heard"
+    );
+}
+
 #[test]
 fn the_daemon_leaves_out_a_take_that_isnt_heard() {
     // One take not heard mustn't end the call or stop its thread: the
@@ -578,6 +694,30 @@ fn a_call_is_told_once_whichever_failure_comes_first() {
         heading(told_once(&mut told, "another", load)),
         None,
         "a call told part wasn't heard was told again its model didn't load"
+    );
+}
+
+#[test]
+fn a_model_not_loading_once_a_call_has_lines_says_part_wasnt_heard() {
+    // A call with lines written was transcribed in part, so its model not
+    // loading, as after a lost device, leaves only part of it unheard;
+    // a call with no line yet is the one that couldn't be transcribed.
+    let why = "The speech model didn't load: the device was lost";
+    let none = not_loaded("Standup", why, false);
+    assert_eq!(
+        none.heading, "Standup Couldn't Be Transcribed",
+        "a call with no line yet wasn't said to be not transcribed"
+    );
+    let some = not_loaded("Standup", why, true);
+    assert_eq!(
+        some.heading, "Part of Standup Wasn't Heard",
+        "a call with lines written was said to be not transcribed at all"
+    );
+    // The reason already says the speech model didn't load, so it's
+    // said once, not after a line that it failed on part of it.
+    assert_eq!(
+        some.body, why,
+        "the notice didn't say once that the model didn't load"
     );
 }
 
@@ -641,7 +781,18 @@ fn a_take_not_heard_is_written_down_at_once_and_read_back_after_a_restart() {
     };
     let mut told = HashSet::new();
     let part = || notices::not_all_heard("Planning", "the encoder failed");
-    let mut lose = |at| not_heard(&book, "call:e1", &mut writing, "Joel", at, &mut told, part);
+    let mut lose = |at: usize| {
+        let take = at..at + SECOND;
+        not_heard(
+            &book,
+            "call:e1",
+            &mut writing,
+            "Joel",
+            take,
+            &mut told,
+            part,
+        )
+    };
     let first = lose(80 * SECOND).map(|notice| notice.heading);
     let read_back = || resumed(&book, "call:e1", "Joel").unheard;
     let unheard = |stretches| {
@@ -672,6 +823,73 @@ fn a_take_not_heard_is_written_down_at_once_and_read_back_after_a_restart() {
 }
 
 #[test]
+fn takes_of_both_sides_not_heard_over_one_stretch_count_once() {
+    // Both sides are recorded at once, so when the model fails on a take
+    // of Joel's and one of theirs said over it, one stretch of the call
+    // wasn't heard, not two, however the takes overlap or come late; a
+    // take past them is another.
+    let folder = tempfile::tempdir().unwrap();
+    let book = Shared::new(Book::default());
+    book.lock().put(Record {
+        folder: folder.path().to_path_buf(),
+        ..record(&[], None)
+    });
+    let mut writing = Writing::default();
+    let mut told = HashSet::new();
+    let part = || notices::not_all_heard("Planning", "the encoder failed");
+    // What's counted not heard of the call once `take` isn't heard too.
+    let mut lose = |take: Range<usize>| {
+        let _ = not_heard(
+            &book,
+            "call:e1",
+            &mut writing,
+            "Joel",
+            take,
+            &mut told,
+            part,
+        );
+        writing.unheard
+    };
+    let one = Some(Unheard {
+        stretches: 1,
+        first: 40 * SECOND,
+    });
+    assert_eq!(
+        lose(40 * SECOND..50 * SECOND),
+        one,
+        "a take not heard wasn't counted"
+    );
+    assert_eq!(
+        lose(45 * SECOND..55 * SECOND),
+        one,
+        "a take of each side over one stretch was counted as two stretches"
+    );
+    assert_eq!(
+        lose(51 * SECOND..54 * SECOND),
+        one,
+        "a take within what a later take stretched the stretch by was counted as another"
+    );
+    assert_eq!(
+        lose(38 * SECOND..50 * SECOND),
+        Some(Unheard {
+            stretches: 1,
+            first: 38 * SECOND,
+        }),
+        "a take of the other side starting before the stretch didn't move its start back"
+    );
+    assert_eq!(
+        lose(20 * SECOND..30 * SECOND).map(|unheard| unheard.stretches),
+        Some(1),
+        "a take given late, wholly before the stretch, was counted"
+    );
+    assert_eq!(
+        lose(55 * SECOND..60 * SECOND).map(|unheard| unheard.stretches),
+        Some(2),
+        "a take past the stretch counted wasn't counted"
+    );
+}
+
+#[test]
 fn a_call_none_of_which_was_heard_has_a_file_saying_so() {
     // A call whose every take failed from its start, or whose model
     // never loaded, had no file, so a restart before a line was heard
@@ -685,7 +903,19 @@ fn a_call_none_of_which_was_heard_has_a_file_saying_so() {
     let mut writing = Writing::default();
     let mut told = HashSet::new();
     let load = || notices::not_transcribed("Planning", "The speech model didn't load: x");
-    not_heard(&book, "call:e1", &mut writing, "Joel", 0, &mut told, load);
+    let told_of = not_heard(
+        &book,
+        "call:e1",
+        &mut writing,
+        "Joel",
+        0..SECOND,
+        &mut told,
+        load,
+    );
+    assert!(
+        told_of.is_some(),
+        "a call none of which was heard wasn't told"
+    );
     let unheard = Some(Unheard {
         stretches: 1,
         first: 0,
@@ -715,12 +945,16 @@ fn a_call_taken_up_again_is_told_anew_after_a_restart_or_a_rejoin() {
     });
     let part = || notices::not_all_heard("Planning", "the encoder failed");
     let lose = |key: &str, at: usize, writing: &mut Writing, told: &mut HashSet<String>| {
-        not_heard(&book, key, writing, "Joel", at, told, part)
+        not_heard(&book, key, writing, "Joel", at..at + SECOND, told, part)
     };
     let before = lose("call:e1", 0, &mut Writing::default(), &mut HashSet::new());
     assert!(before.is_some(), "the call's first failure wasn't told");
     let mut told = HashSet::new();
     let mut writing = taken_up(&mut Vec::new(), &book, "call:e1", "Joel");
+    assert!(
+        writing.unheard.is_some(),
+        "a call taken up after a restart lost what its file said wasn't heard"
+    );
     assert!(
         lose("call:e1", SECOND, &mut writing, &mut told).is_some(),
         "a call its file said wasn't heard in part wasn't told anew after a restart"
@@ -737,8 +971,60 @@ fn a_call_taken_up_again_is_told_anew_after_a_restart_or_a_rejoin() {
     let mut told = HashSet::new();
     let mut writing = taken_up(&mut ended, &book, "call:e1", "Joel");
     assert!(
+        writing.unheard.is_some(),
+        "a call rejoined after it ended lost what this run held wasn't heard"
+    );
+    assert!(
         lose("call:e1", 2 * SECOND, &mut writing, &mut told).is_some(),
         "a call rejoined after it ended wasn't told anew"
+    );
+}
+
+#[test]
+fn a_call_put_away_is_told_anew_through_the_same_told_calls() {
+    // The calls told of a failure are held as long as the daemon runs,
+    // so a call written down whole must leave them, or a failure once
+    // it's rejoined goes untold.
+    let folder = tempfile::tempdir().unwrap();
+    let book = Shared::new(Book::default());
+    book.lock().put(Record {
+        folder: folder.path().to_path_buf(),
+        ..record(&[], None)
+    });
+    let part = || notices::not_all_heard("Planning", "the encoder failed");
+    let lose = |writing: &mut Writing, at: usize, told: &mut HashSet<String>| {
+        not_heard(
+            &book,
+            "call:e1",
+            writing,
+            "Joel",
+            at..at + SECOND,
+            told,
+            part,
+        )
+    };
+    let mut calls: HashMap<String, Writing> = HashMap::new();
+    let (mut ended, mut told, mut unsummed) = (Vec::new(), HashSet::new(), Vec::new());
+    let writing = calls.entry("call:e1".to_owned()).or_default();
+    assert!(
+        lose(writing, 0, &mut told).is_some(),
+        "the call's first failure wasn't told"
+    );
+    let key = "call:e1".to_owned();
+    put_away(&mut calls, &mut ended, &mut told, &mut unsummed, key);
+    assert_eq!(
+        unsummed,
+        ["call:e1"],
+        "a call put away wasn't given to be summed up"
+    );
+    let mut writing = taken_up(&mut ended, &book, "call:e1", "Joel");
+    assert!(
+        writing.unheard.is_some(),
+        "a call put away wasn't kept as it was heard"
+    );
+    assert!(
+        lose(&mut writing, SECOND, &mut told).is_some(),
+        "a call put away and rejoined wasn't told anew of a failure"
     );
 }
 

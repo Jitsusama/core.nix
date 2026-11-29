@@ -59,6 +59,30 @@ fn now() -> f64 {
         .as_secs_f64()
 }
 
+std::thread_local! {
+    /// When this thread's case first asked for a moment, from which its
+    /// later moments are told.
+    static BEGUN: std::cell::Cell<Option<f64>> = const { std::cell::Cell::new(None) };
+}
+
+/// The moment `seconds` after the case first asked for one, once its
+/// store was laid out. Told from the present instead, a moment floated
+/// with whatever the builder spent before it was asked for, and a failed
+/// listing rests nine times its length: a listing heard 7 s late on a
+/// loaded builder, at a moment 7 s later, rested 63 s longer, past the 60 s
+/// a case looked beyond its rest. Told from before the store was laid out,
+/// a listing at the first moment came before its paths were written, and
+/// the guard keeps a path written since its listing.
+fn later(seconds: f64) -> f64 {
+    BEGUN.with(|begun| {
+        begun.get().unwrap_or_else(|| {
+            let now = now();
+            begun.set(Some(now));
+            now
+        })
+    }) + seconds
+}
+
 fn tick() -> Tick {
     Tick {
         wall: now(),
@@ -83,6 +107,7 @@ impl Store {
     /// it deleted and leaves, as what an evaluation registers again; while `listing-slow` is
     /// there, every listing after the first waits on it.
     fn new() -> Store {
+        BEGUN.with(|begun| begun.set(None));
         let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
         for sub in [
@@ -379,9 +404,14 @@ impl Store {
     /// Steps `guard` until `done` holds, as the listing runs apart: for
     /// as long as a loaded machine takes to run its few shell stand-ins.
     fn step_until(&self, guard: &mut Guard, done: impl Fn(&Store) -> bool) {
-        let started = Instant::now();
+        let started = test_pace::Timed::start();
         while !done(self) {
-            assert!(started.elapsed() < AT_IDLE, "{:?}", self.log());
+            assert!(
+                started.within(AT_IDLE),
+                "{}: {:?}",
+                started.said(AT_IDLE),
+                self.log()
+            );
             guard.step(&tick(), &CALM).unwrap();
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -750,7 +780,7 @@ fn kept(store: &Store) -> Option<f64> {
     serde_json::from_str::<serde_json::Value>(&text).ok()?["listed_at"].as_f64()
 }
 
-/// Steps `guard` at `seconds` past now until `done` holds of the store and
+/// Steps `guard` at [`later`]`(seconds)` until `done` holds of the store and
 /// that moment, as the listing runs apart. A machine busy with other
 /// builds can take a while to start one, so this waits on what it sees.
 fn step_later_until(
@@ -761,17 +791,18 @@ fn step_later_until(
     done: impl Fn(&Store, f64) -> bool,
 ) {
     let at = Tick {
-        wall: now() + seconds,
+        wall: later(seconds),
         ..tick()
     };
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     while !done(store, at.wall) {
         // What the guard kept and said, since this has given up seven
         // times on a loaded builder with no word of why no listing began.
         let read = |path: &str| fs::read_to_string(store.root.join(path)).unwrap_or_default();
         assert!(
-            started.elapsed() < AT_IDLE,
-            "{seconds} s on: {:?}\nkept: {}\nstatus: {}",
+            started.within(AT_IDLE),
+            "{seconds} s on, {}: {:?}\nkept: {}\nstatus: {}",
+            started.said(AT_IDLE),
             store.log(),
             read("state/garbage.json"),
             read("status.json")
@@ -781,7 +812,7 @@ fn step_later_until(
     }
 }
 
-/// Steps `guard` at `seconds` past now until it keeps a listing begun then.
+/// Steps `guard` at [`later`]`(seconds)` until it keeps a listing begun then.
 /// JSON can bring a moment back a hair off, so near enough is the same.
 fn listed_later(store: &Store, guard: &mut Guard, seconds: f64, senses: &Senses) {
     step_later_until(store, guard, seconds, senses, |store, at| {
@@ -789,17 +820,43 @@ fn listed_later(store: &Store, guard: &mut Guard, seconds: f64, senses: &Senses)
     });
 }
 
-/// Steps `guard` at `seconds` past now long enough for a listing begun to
+/// Steps `guard` at [`later`]`(seconds)` long enough for a listing begun to
 /// say so. That it said nothing is borne out by the next `listed_later`,
 /// which waits for a listing begun at its own moment rather than this one.
 fn step_later(guard: &mut Guard, seconds: f64, senses: &Senses) {
     let at = Tick {
-        wall: now() + seconds,
+        wall: later(seconds),
         ..tick()
     };
     for _ in 0..10 {
         guard.step(&at, senses).unwrap();
         std::thread::sleep(Duration::from_millis(30));
+    }
+}
+
+/// Steps `guard` at [`later`]`(seconds)` until it hears the listing it has
+/// out, which counts as ending then. A listing let go ends once the fake
+/// Nix next looks and exits, which a loaded builder can take past the
+/// moment [`step_later`] gives it: heard a step later, at a later moment,
+/// it seemed to take that much longer, and one let go before it read that
+/// it was to fail could even succeed.
+fn heard_later(guard: &mut Guard, seconds: f64, senses: &Senses) {
+    let at = Tick {
+        wall: later(seconds),
+        ..tick()
+    };
+    let started = test_pace::Timed::start();
+    loop {
+        guard.step(&at, senses).unwrap();
+        if !guard.lists_garbage() {
+            return;
+        }
+        assert!(
+            started.within(AT_IDLE),
+            "the listing let go was still unheard {seconds} s on, {}",
+            started.said(AT_IDLE)
+        );
+        std::thread::sleep(Duration::from_millis(20));
     }
 }
 
@@ -1064,8 +1121,10 @@ fn a_listing_that_failed_on_a_filling_disk_is_tried_again_within_minutes() {
     fs::write(store.root.join("listing-broken"), "").unwrap();
     let mut guard = store.guard(store.config("100%", "0%"));
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| lists(store) == 1);
-    // Heard failing at once, so it took a moment and rests no longer.
-    step_later(&mut guard, 0.0, &CALM);
+    // Heard failing at once, so it took a moment and rests no longer. Heard
+    // only a step later, at 60 s, it seemed a minute long and rested nine,
+    // past the six below: three of four runs on a loaded room on 27 November.
+    heard_later(&mut guard, 0.0, &CALM);
     fs::remove_file(store.root.join("listing-broken")).unwrap();
     step_later(&mut guard, 60.0, &CALM);
     assert_eq!(lists(&store), 1, "not at once: a listing costs the disk");
@@ -1088,7 +1147,7 @@ fn a_listing_that_failed_slowly_rests_before_it_is_tried_again() {
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| lists(store) == 1);
     // It fails five minutes after it began.
     fs::remove_file(store.root.join("listing-slow")).unwrap();
-    step_later(&mut guard, 300.0, &CALM);
+    heard_later(&mut guard, 300.0, &CALM);
     fs::remove_file(store.root.join("listing-broken")).unwrap();
     step_later(&mut guard, 300.0 + 6.0 * 60.0, &CALM);
     assert_eq!(
@@ -1115,7 +1174,7 @@ fn a_listing_that_failed_slowly_rests_however_full_the_store() {
     let mut guard = store.guard(store.config("100%", "100%"));
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| lists(store) == 1);
     fs::remove_file(store.root.join("listing-slow")).unwrap();
-    step_later(&mut guard, 300.0, &CALM);
+    heard_later(&mut guard, 300.0, &CALM);
     fs::remove_file(store.root.join("listing-broken")).unwrap();
     step_later(&mut guard, 300.0 + 6.0 * 60.0, &CALM);
     assert_eq!(
@@ -1141,7 +1200,7 @@ fn a_failed_listing_heard_after_a_long_pass_rests_no_longer_than_a_listing_runs(
     let mut guard = store.guard(store.config("100%", "100%"));
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| lists(store) == 1);
     fs::remove_file(store.root.join("listing-slow")).unwrap();
-    step_later(&mut guard, 3.0 * 3600.0, &CALM);
+    heard_later(&mut guard, 3.0 * 3600.0, &CALM);
     fs::remove_file(store.root.join("listing-broken")).unwrap();
     step_later(&mut guard, 3.0 * 3600.0 + 9.0 * 1800.0 - 60.0, &CALM);
     assert_eq!(
@@ -1176,7 +1235,7 @@ fn a_kept_listing_heard_after_a_long_pass_rests_no_longer_than_a_listing_runs() 
     let mut guard = store.guard(store.config("100%", "0%"));
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| lists(store) == 1);
     fs::remove_file(store.root.join("listing-slow")).unwrap();
-    step_later(&mut guard, 3.0 * 3600.0, &CALM);
+    heard_later(&mut guard, 3.0 * 3600.0, &CALM);
     listed_later(
         &store,
         &mut guard,
@@ -1349,7 +1408,7 @@ fn a_nearly_full_store_s_listing_that_was_kept_is_not_rested() {
     let mut guard = store.guard(store.config("100%", "100%"));
     step_later_until(&store, &mut guard, 0.0, &CALM, |store, _| lists(store) == 1);
     fs::remove_file(store.root.join("listing-slow")).unwrap();
-    step_later(&mut guard, 1800.0, &CALM);
+    heard_later(&mut guard, 1800.0, &CALM);
     listed_later(&store, &mut guard, 3600.0 + 60.0, &CALM);
     assert_eq!(
         lists(&store),
@@ -1702,15 +1761,25 @@ fn a_run_stops_when_the_moment_ends_and_isnt_counted_done() {
     fs::write(store.root.join("slow"), "").unwrap();
     let mut guard = store.guard(store.config("0%", "0%"));
     store.step_until(&mut guard, |store| !store.linked().is_empty());
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     while !store.linked().contains(&"stopped".to_owned()) {
-        assert!(started.elapsed() < AT_IDLE, "{:?}", store.linked());
+        assert!(
+            started.within(AT_IDLE),
+            "{}: {:?}",
+            started.said(AT_IDLE),
+            store.linked()
+        );
         steps(&mut guard, &SAVING);
     }
     // The run is at idle priority, so on a busy machine it can be a while
     // between saying it stopped and exiting, which is when it's journaled.
     while store.deduped().is_empty() {
-        assert!(started.elapsed() < AT_IDLE, "{:?}", store.linked());
+        assert!(
+            started.within(AT_IDLE),
+            "{}: {:?}",
+            started.said(AT_IDLE),
+            store.linked()
+        );
         steps(&mut guard, &SAVING);
     }
     let stopped = store.deduped();
@@ -1757,9 +1826,14 @@ fn a_run_stops_when_its_hours_end_and_isnt_counted_done() {
         wall: now() + 3.0 * 3600.0,
         ..tick()
     };
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     while store.deduped().is_empty() {
-        assert!(started.elapsed() < AT_IDLE, "{:?}", store.linked());
+        assert!(
+            started.within(AT_IDLE),
+            "{}: {:?}",
+            started.said(AT_IDLE),
+            store.linked()
+        );
         guard.step(&past, &CALM).unwrap();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -1818,6 +1892,38 @@ fn garbage_goes_once_the_process_holding_it_ends() {
     fs::remove_file(&holding).unwrap();
     // Long before the next upkeep, six hours on.
     step_later_until(&store, &mut guard, 10.0, &BUSY, |_, _| !built.exists());
+}
+
+#[test]
+fn garbage_alone_leaves_the_next_upkeep_due_when_it_was() {
+    // Garbage alone judges no build, so it isn't upkeep: one counted as
+    // upkeep put off a survey's spaced upkeep by six hours more.
+    let store = Store::new();
+    let built = store.dead("aaa-built", 2.0 * 3600.0, 4096);
+    let holding = store.root.join("temproots/4242");
+    fs::write(&holding, format!("{}\0", built.display())).unwrap();
+    let mut guard = store.guard(store.config_as_given("0%", "0%"));
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later(&mut guard, 1.0, &CALM);
+    let upkept = || {
+        let path = store.root.join("state/memory.json");
+        let memory: disk_guard::state::Memory = disk_guard::state::load(&path).unwrap().unwrap();
+        memory.upkept
+    };
+    let before = upkept();
+    assert!(before.is_some(), "the first start did no upkeep");
+    fs::remove_file(&holding).unwrap();
+    step_later_until(&store, &mut guard, 10.0, &BUSY, |_, _| !built.exists());
+    assert!(
+        store.passes().iter().any(|pass| pass["why"] == "garbage"),
+        "no pass collected the garbage alone: {:?}",
+        store.passes()
+    );
+    assert_eq!(
+        upkept(),
+        before,
+        "a pass of garbage alone counted as the disk's upkeep"
+    );
 }
 
 // From 21:59 to 22:07 on 16 November a machine's guard ran 16 passes on a
@@ -2326,7 +2432,7 @@ fn a_listings_rest_holds_for_the_next_guard() {
 /// too, so a pass that fell short has rested for as long.
 fn step_awake_later(guard: &mut Guard, seconds: f64) {
     let at = Tick {
-        wall: now() + seconds,
+        wall: later(seconds),
         monotonic: tick().monotonic + seconds,
         ..tick()
     };

@@ -106,6 +106,7 @@ fn render(page: &Page, band: Frame, fill: Smart<Option<Paint>>, scale: f32) -> t
 #[cfg(test)]
 mod tests {
     use crate::page::Setter;
+    use crate::test_folder::TestFolder;
 
     /// The device rows of a tile that hold ink: a pixel standing well off
     /// the ground at its row's left edge, where no words reach.
@@ -131,14 +132,12 @@ mod tests {
         // A paragraph's frame ends at its last baseline, and its g, p and
         // comma hang below that. The reader's own shots cut them where a
         // band started a pixel under the page's last baseline.
-        let dir = std::env::temp_dir().join(format!("reader-tiles-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
+        let dir = TestFolder::new("tiles");
         let file = dir.join("page.md");
         std::fs::write(&file, "Another, and another, a paragraph of its own.\n").expect("the file");
         let (page, _) = Setter::new(file.to_str().expect("a path"))
             .set()
             .expect("set");
-        std::fs::remove_dir_all(&dir).expect("cleaned");
         let runs = crate::text::runs(&page.frame);
         let last = runs
             .iter()
@@ -163,15 +162,13 @@ mod tests {
         // The glow is the reader's to paint, under the words, so each band
         // it crosses must come out as Typst alone would draw it: the head,
         // one across the glow's foot at 720 pt, at two zooms.
-        let dir = std::env::temp_dir().join(format!("reader-tiles-glow-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
+        let dir = TestFolder::new("tiles-glow");
         let file = dir.join("page.md");
         let words = "A paragraph of words, and `code`, set over the glow.\n\n".repeat(40);
         std::fs::write(&file, format!("# A Title Over the Glow\n\n{words}")).expect("the file");
         let (page, _) = Setter::new(file.to_str().expect("a path"))
             .set()
             .expect("set");
-        std::fs::remove_dir_all(&dir).expect("cleaned");
         for (top, height, scale) in [
             (0.0, 192.0, 8.0 / 3.0),
             (600.0, 192.0, 8.0 / 3.0),

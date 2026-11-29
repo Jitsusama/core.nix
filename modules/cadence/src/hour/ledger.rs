@@ -36,8 +36,10 @@ pub struct Seen {
 
 /// The measures read from the asks list, by key, each of Joel's and the
 /// list's own, its `-derived` twin: each reads an unread list's empty text
-/// as none of his dates slipped, at risk or told late.
-const FROM_ASKS: [&str; 6] = [
+/// as none of his dates slipped, at risk or told late, or none of his asks
+/// landed unproven.
+const FROM_ASKS: [&str; 7] = [
+    "asks-unproven",
     "slips",
     "slips-parked",
     "ask-to-first-slice",
@@ -64,18 +66,10 @@ const FROM_ASKS: [&str; 6] = [
 /// one cut short, the last included, is a tear its keeper must mend. No
 /// hour the list is unread counts toward pruning it, as none saw it short,
 /// and each says why in the journal.
-pub(super) fn whole(path: &Path, seen: &mut Seen, now: i64) -> (String, Option<String>) {
-    let why = match fs::read(path).map(|bytes| text_lines(&bytes)) {
-        Ok((text, None)) => match torn(&text) {
-            None => return short(text, seen, now),
-            Some(line) => format!("its line {line} isn't a record"),
-        },
-        // The lines before the first that isn't text are numbered as
-        // written, so one of them that isn't a record is named first.
-        Ok((text, Some(line))) => match torn(&text).filter(|torn| *torn < line) {
-            Some(torn) => format!("its line {torn} isn't a record"),
-            None => format!("its line {line} isn't text"),
-        },
+pub(crate) fn whole(path: &Path, seen: &mut Seen, now: i64) -> (String, Option<String>) {
+    let why = match fs::read(path).map(|bytes| records(&bytes)) {
+        Ok(Ok(text)) => return short(text, seen, now),
+        Ok(Err(why)) => why,
         Err(err) if seen.most == 0 && err.kind() == io::ErrorKind::NotFound => {
             return (String::new(), None);
         }
@@ -86,11 +80,27 @@ pub(super) fn whole(path: &Path, seen: &mut Seen, now: i64) -> (String, Option<S
     (String::new(), Some(why))
 }
 
+/// The asks list's `bytes` as text, or why it can't be read whole: the
+/// first line that isn't text or isn't a record, by its number. The lines
+/// before the first that isn't text are numbered as written, so one of
+/// them that isn't a record is named first. The hour and the axes both
+/// read the list through this, so they name the same line.
+pub(crate) fn records(bytes: &[u8]) -> Result<String, String> {
+    let (text, not_text) = text_lines(bytes);
+    match (torn(&text), not_text) {
+        (None, None) => Ok(text),
+        (Some(torn), line) if line.is_none_or(|line| torn < line) => {
+            Err(format!("its line {torn} isn't a record"))
+        }
+        (_, line) => Err(format!("its line {} isn't text", line.unwrap_or_default())),
+    }
+}
+
 /// The number of the first line of `text` that isn't a record, counted
 /// from one, so a write torn within its text, and any record written on
 /// after it, isn't passed over unsaid. Every record is an object; blank
 /// lines, as after the last newline, are none of his asks.
-fn torn(text: &str) -> Option<usize> {
+pub(crate) fn torn(text: &str) -> Option<usize> {
     let record = |line: &str| serde_json::from_str::<Value>(line).is_ok_and(|v| v.is_object());
     text.split('\n')
         .position(|line| !line.trim().is_empty() && !record(line))

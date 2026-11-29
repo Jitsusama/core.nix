@@ -5,6 +5,7 @@
   account,
   copied,
   graphical,
+  lib,
   noFonts,
   pkgs,
   shellFolderLint,
@@ -103,6 +104,8 @@
   # search matches; and launcher/Headings.js to how the rows' moves count past a
   # list's headings, and to which lists rest on a whole row; and KeyActs.js to
   # which keys act, the rest leaving the launcher's clock at the key before.
+  # Launcher.qml comes as text, which the folder's lint passes by, for its Ctrl+Y
+  # switch's case labels, held to KeyActs.completions.
   the-query-field-takes-vi-modes =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -126,6 +129,7 @@
         "launcher/Headings.js"
       ]}
       cp ${(import ../launcher/words.nix).file} words.json
+      cp ${../Launcher.qml} Launcher.qml.txt
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts} QML_XHR_ALLOW_FILE_READ=1
       ${shellFolderLint}
@@ -203,4 +207,22 @@
     ${timedQml "drawer-search-pace.qml"}
     touch $out
   '';
+
+  # Every Prompt whose linked() its file calls is given keyNow in its own
+  # block, so its link's quiet is timed on KeyTimes' monotonic clock rather
+  # than a wall clock that can step back
+  # (every-linked-prompt-keeps-key-time.py), its cases shown failing first
+  # (tests/every-linked-prompt-keeps-key-time-cases.sh).
+  every-linked-prompt-keeps-key-time =
+    let
+      shells = lib.fileset.toSource {
+        root = ../.;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "qml") ../.;
+      };
+    in
+    pkgs.runCommandLocal "every-linked-prompt-keeps-key-time" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/every-linked-prompt-keeps-key-time-cases.sh} \
+        ${lib.getExe pkgs.python3} ${../every-linked-prompt-keeps-key-time.py} ${shells}
+      touch $out
+    '';
 }
