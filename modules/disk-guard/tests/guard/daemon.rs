@@ -593,6 +593,16 @@ fn what_a_guard_left_moved_aside_is_emptied_when_the_next_starts() {
     );
 }
 
+/// A producer's command that adds a line to `marker` each time it runs,
+/// so a test counts the runs by counting the lines.
+fn echo_ran(marker: &Path) -> Vec<String> {
+    vec![
+        "/bin/sh".to_owned(),
+        "-c".to_owned(),
+        format!("echo ran >> {}", marker.display()),
+    ]
+}
+
 #[test]
 fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard() {
     use disk_guard::config::Source;
@@ -606,11 +616,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     config.sources.insert(
         "gc".to_owned(),
         Source::Producer {
-            command: vec![
-                "/bin/sh".to_owned(),
-                "-c".to_owned(),
-                format!("echo ran >> {}", marker.display()),
-            ],
+            command: echo_ran(&marker),
             path: home.root.clone(),
             every: None,
             from: Some(Band::Filling),
@@ -675,11 +681,7 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     config.sources.insert(
         "gc".to_owned(),
         Source::Producer {
-            command: vec![
-                "/bin/sh".to_owned(),
-                "-c".to_owned(),
-                format!("echo ran >> {}", marker.display()),
-            ],
+            command: echo_ran(&marker),
             path: home.root.clone(),
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
@@ -963,30 +965,38 @@ fn a_filling_disk_whose_passes_twice_running_leave_nothing_to_clear_rests_an_hou
     );
 }
 
+/// Has a first guard pass twice on a filling disk with nothing to clear,
+/// so the disk is emptied and its hour's rest kept, as the restart tests
+/// all start. Answers when the clock began and the clock those passes
+/// stepped on, which takes seconds from that start and a monotonic time,
+/// for the guard after the restart to step on.
+fn emptied_by_a_first_guard(home: &Home) -> (f64, impl Fn(f64, f64) -> Tick) {
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let begun = wall();
+    let at = move |wall: f64, monotonic: f64| Tick {
+        wall: begun + wall,
+        monotonic,
+        ..tick()
+    };
+    let mut first = home.guard(home.config("100%", "100%"));
+    first.step(&at(0.0, 3600.0), &CALM).unwrap();
+    first.step(&at(70.0, 3670.0), &CALM).unwrap();
+    (begun, at)
+}
+
 #[test]
 fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     // On 27 November a switch restarted the guard minutes after a pass
     // found nothing left on a filling disk, and the new guard walked every
     // source again, reading 40 GB in ten minutes to find the same.
     let home = Home::new();
-    fs::create_dir_all(home.root.join("scratch")).unwrap();
     let passes = || {
         home.journal()
             .iter()
             .filter(|line| line["event"] == "pass")
             .count()
     };
-    let begun = wall();
-    let at = |wall: f64, monotonic: f64| Tick {
-        wall: begun + wall,
-        monotonic,
-        ..tick()
-    };
-    {
-        let mut first = home.guard(home.config("100%", "100%"));
-        first.step(&at(0.0, 3600.0), &CALM).unwrap();
-        first.step(&at(70.0, 3670.0), &CALM).unwrap();
-    }
+    let (_, at) = emptied_by_a_first_guard(&home);
     assert_eq!(passes(), 2, "the first guard didn't pass twice");
     let mut next = home.guard(home.config("100%", "100%"));
     next.step(&at(130.0, 3730.0), &CALM).unwrap();
@@ -1016,24 +1026,13 @@ fn a_disk_that_read_healthy_since_it_emptied_rests_no_more_after_a_restart() {
     // A running guard ends an emptied disk's rest once it reads healthy,
     // so a restart mustn't bring that rest back once the disk fills again.
     let home = Home::new();
-    fs::create_dir_all(home.root.join("scratch")).unwrap();
     let reaches = || {
         home.journal()
             .iter()
             .filter(|line| line["event"] == "pass" && line["why"] != "upkeep")
             .count()
     };
-    let begun = wall();
-    let at = |wall: f64, monotonic: f64| Tick {
-        wall: begun + wall,
-        monotonic,
-        ..tick()
-    };
-    {
-        let mut first = home.guard(home.config("100%", "100%"));
-        first.step(&at(0.0, 3600.0), &CALM).unwrap();
-        first.step(&at(70.0, 3670.0), &CALM).unwrap();
-    }
+    let (_, at) = emptied_by_a_first_guard(&home);
     assert_eq!(reaches(), 2, "the first guard didn't pass twice");
     {
         let mut healthy = home.guard(home.config("0%", "0%"));
@@ -1054,24 +1053,13 @@ fn a_kept_hour_or_spacing_dated_ahead_of_the_clock_holds_nothing() {
     // A wall clock set back leaves what was kept ahead of it, and neither
     // may hold a filling disk past what it would have held.
     let home = Home::new();
-    fs::create_dir_all(home.root.join("scratch")).unwrap();
     let passes = || {
         home.journal()
             .iter()
             .filter(|line| line["event"] == "pass")
             .count()
     };
-    let begun = wall();
-    let at = |wall: f64, monotonic: f64| Tick {
-        wall: begun + wall,
-        monotonic,
-        ..tick()
-    };
-    {
-        let mut first = home.guard(home.config("100%", "100%"));
-        first.step(&at(0.0, 3600.0), &CALM).unwrap();
-        first.step(&at(70.0, 3670.0), &CALM).unwrap();
-    }
+    let (begun, at) = emptied_by_a_first_guard(&home);
     assert_eq!(passes(), 2, "the first guard didn't pass twice");
     let mut kept = home.memory();
     let emptied = kept["emptied"].as_object_mut().unwrap();
@@ -3640,10 +3628,7 @@ fn a_daemon_that_cant_hear_keeps_replaced_builds_and_forgets_what_was_watched() 
 
 #[test]
 fn the_opens_a_watch_hears_are_kept_and_its_own_marks_heard() {
-    let Ok(watch) = disk_guard::opens::Watch::new() else {
-        eprintln!("no fanotify here, so nothing to check");
-        return;
-    };
+    let watch = crate::opens::watch();
     let home = Home::new();
     let (config, deps) = home.replaced_build("0%");
     let mut guard = home.guard(config);
@@ -3716,15 +3701,11 @@ struct Listening {
 }
 
 /// Starts a guard on a real watch whose reads, after its first step has
-/// marked the build, go as `reads` says; nothing when there's no
-/// fanotify here.
-fn listening(reads: &'static [Read]) -> Option<Listening> {
+/// marked the build, go as `reads` says.
+fn listening(reads: &'static [Read]) -> Listening {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    let Ok(watch) = disk_guard::opens::Watch::new() else {
-        eprintln!("no fanotify here, so nothing to check");
-        return None;
-    };
+    let watch = crate::opens::watch();
     let home = Home::new();
     let (config, deps) = home.replaced_build("0%");
     let mut guard = home.guard(config);
@@ -3750,12 +3731,12 @@ fn listening(reads: &'static [Read]) -> Option<Listening> {
         "the guard didn't hear the deps it marked, before anything went wrong"
     );
     turned.store(true, Ordering::SeqCst);
-    Some(Listening {
+    Listening {
         home,
         guard,
         deps,
         read,
-    })
+    }
 }
 
 /// Waits up to `seconds` for `done`.
@@ -3776,9 +3757,7 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
         Fails, Fails, Fails, Fails, Passes, Fails, Fails, Fails, Fails, Passes, Passes,
     ];
     let started = wall();
-    let Some(listening) = listening(&READS) else {
-        return;
-    };
+    let listening = listening(&READS);
     within(20, || listening.read.load(Ordering::SeqCst) >= READS.len());
     assert!(
         listening.read.load(Ordering::SeqCst) >= READS.len(),
@@ -3799,8 +3778,8 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
 /// Checks a guard whose listener ended hears nothing, saves no watched
 /// dates for the next guard, and marks nothing an hour on; answers how
 /// many reads it made once they turned.
-fn ends_deaf(reads: &'static [Read]) -> Option<usize> {
-    let mut listening = listening(reads)?;
+fn ends_deaf(reads: &'static [Read]) -> usize {
+    let mut listening = listening(reads);
     let tries = u64::from(disk_guard::daemon::LISTEN_TRIES);
     within(tries + 3, || listening.guard.hears().is_empty());
     let hears = listening.guard.hears();
@@ -3826,17 +3805,16 @@ fn ends_deaf(reads: &'static [Read]) -> Option<usize> {
         hears.is_empty(),
         "a deaf guard marked its builds again an hour on: {hears:?}"
     );
-    Some(listening.read.load(std::sync::atomic::Ordering::SeqCst))
+    listening.read.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 #[test]
 fn a_guard_whose_reads_keep_failing_hears_nothing() {
-    if let Some(reads) = ends_deaf(&[Read::Fails]) {
-        assert_eq!(
-            reads, 5,
-            "the listener didn't stop at its fifth failed read"
-        );
-    }
+    let reads = ends_deaf(&[Read::Fails]);
+    assert_eq!(
+        reads, 5,
+        "the listener didn't stop at its fifth failed read"
+    );
 }
 
 #[test]
@@ -3846,10 +3824,7 @@ fn a_guard_whose_listener_panicked_hears_nothing() {
 
 #[test]
 fn a_deps_made_anew_is_marked_again_within_the_hour() {
-    let Ok(watch) = disk_guard::opens::Watch::new() else {
-        eprintln!("no fanotify here, so nothing to check");
-        return;
-    };
+    let watch = crate::opens::watch();
     let home = Home::new();
     let (config, deps) = home.replaced_build("0%");
     let mut guard = home.guard(config);
@@ -3887,10 +3862,7 @@ fn a_deps_made_anew_is_marked_again_within_the_hour() {
 
 #[test]
 fn marking_the_builds_journals_what_its_walk_read() {
-    let Ok(watch) = disk_guard::opens::Watch::new() else {
-        eprintln!("no fanotify here, so nothing to check");
-        return;
-    };
+    let watch = crate::opens::watch();
     let home = Home::new();
     let (config, _deps) = home.replaced_build("0%");
     let mut guard = home.guard(config);
