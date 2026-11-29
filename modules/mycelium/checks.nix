@@ -2280,7 +2280,7 @@ in
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch restarts a Linux node or has no follower to restart it without waiting, a lowered cap leaves the follower's triggers as they were, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch restarts a Linux node or has no follower to restart it without waiting only while it runs, a unit is ordered after a node, a lowered cap leaves the follower's triggers as they were, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -2369,23 +2369,35 @@ in
               compares = "&& [ \"$(cat \"${said}\" 2> /dev/null)\" != ${value} ]; then";
               systemctl = "/systemctl --user";
               running = "${systemctl} is-active --quiet ${name}.service \\";
-              # The gate's own two lines, in order, so a gate turned round
-              # or a value that gates nothing fails.
+              # The gate's own two lines, in order, and the one restart
+              # inside it, so a gate turned round, a value that gates
+              # nothing, or a restart outside the gate fails.
               asksIfRunning = line: lib.hasPrefix "if /" line && lib.hasSuffix running line;
-              gating = pair: asksIfRunning pair.fst && pair.snd == compares;
-              gated = lib.any gating (lib.zipLists lines (lib.drop 1 lines));
+              # Where it first holds, or past the end where it never does.
+              firstOf = holds: list: lib.lists.findFirstIndex holds (lib.length list) list;
+              gate = lib.drop (firstOf asksIfRunning lines) lines;
+              body = lib.drop 2 gate;
+              inGate = lib.take (firstOf (line: line == "fi") body) body;
               restarts = lib.hasSuffix "${systemctl} --no-block try-restart ${name}.service";
+              restart = line: lib.hasPrefix "exec /" line && restarts line;
+              gated =
+                lib.length gate > 2
+                && lib.elemAt gate 1 == compares
+                && lib.any restart inGate
+                && lib.count restarts lines == 1;
             in
             services.${name}.Unit.X-SwitchMethod or null == "keep-old"
             && services.${name}.Unit.X-Restart-Triggers or [ ] == [ ]
             && follower.Unit.X-Restart-Triggers or [ ] != [ ]
             && !(lib.elem "${name}.service" (follower.Unit.After or [ ]))
             && gated
-            && lib.any restarts lines
             && lib.hasPrefix "-" writes
             && lib.hasInfix "${name}-writes-how-it-starts" writes;
           # No unit waits on a node's start: one ordered after a node that
-          # is restarting waits for its drain, past sd-switch's 120 s.
+          # is restarting waits for its drain, past sd-switch's 120 s. The
+          # state folder's mover is ordered before the nodes, as it must
+          # be, so a switch changing the mover while the follower restarts
+          # a node may still wait on that drain as the mover stops.
           unordered = services: lib.all waitsOnNoNode (lib.attrValues services);
           waitsOnNoNode = unit: lib.intersectLists nodes (unit.Unit.After or [ ]) == [ ];
           nodes = [

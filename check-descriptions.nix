@@ -2832,11 +2832,13 @@
     the worker machines it made as that file in the Nix store, rather than one in the account's
     config folder; every Linux node, of either realm and lending or not, is kept running by a
     switch, which would otherwise wait on a drain past sd-switch's 120 s, and has a follower the
-    switch restarts instead, ordered after nothing, whose script's own two lines in order ask
-    whether the node is running and then whether how it last started, which each start writes
-    down, isn't what the switch installed, and only then ask for its restart without waiting,
-    and whose triggers a lowered cap changes and the same lend given again doesn't; no unit of
-    either account, the balance reader's included, is ordered after a node; the lending node
+    switch restarts instead, not ordered after the node, whose script's own two lines in order
+    ask whether the node is running and then whether how it last started, which each start
+    writes down, isn't what the switch installed, and only inside that gate ask, once in the
+    script, for its restart without waiting, and whose triggers a lowered cap changes and the
+    same lend given again doesn't; no unit of either account, the balance reader's included,
+    has After= on a node, which leaves the state folder's mover, ordered before them; the
+    lending node
     is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
     seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
     into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over

@@ -709,7 +709,8 @@ in
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
             # Not ordered after the node: a switch restarting both would
             # wait on the node's drain, which outlasts sd-switch's 120 s.
-            # Started first, it reads again once the node answers.
+            # Where no node answers yet, it ends and is started again
+            # below, every 30 s, until one does.
           };
           Service = {
             ExecStart = lib.escapeShellArgs balance;
