@@ -688,7 +688,8 @@ fn rest<F: FnMut(&Value)>(
 /// holds the arrival, which may still fail before pi takes the session
 /// up, so until then the session runs nowhere. Those that never run
 /// are named, each with where to see why: its start, joined by words
-/// quoted for a shell, while it may still be held, and the node log
+/// quoted for a shell, then escaped for the log as the far node chose
+/// them, while it may still be held, and the node log
 /// there, which alone says once the hold went, as it does with a pi
 /// that ended there or an arrival that exited. One seen running on any
 /// look has run there, so a link to `to` that drops between looks, which
@@ -731,7 +732,11 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
             let each: Vec<String> = silent
                 .iter()
                 .map(|one| {
-                    let attach: Vec<String> = one.attach.iter().map(|word| quoted(word)).collect();
+                    let attach: Vec<String> = one
+                        .attach
+                        .iter()
+                        .map(|word| crate::declared::controls_escaped(&quoted(word)))
+                        .collect();
                     match record(one).map(|there| there.state) {
                         Some(State::Ended) => format!(
                             "{} started on {to} but its pi there has ended, its start with \
@@ -3050,6 +3055,28 @@ mod tests {
             said.contains("tern's node log"),
             "and where to look once its start has gone, as an arrival that exits takes it: \
              {said}"
+        );
+    }
+
+    #[test]
+    fn a_start_that_never_runs_is_joined_by_words_escaped_for_the_log() {
+        // The words are the far node's to choose, and the line goes to
+        // this node's log, so none can pass as its own words there.
+        let mut realm = Realm {
+            silent: ["s-naps02"].map(str::to_owned).into(),
+            attach_also: ["\u{1b}[2J", "\u{202e}x"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        let said = last_said(&lines);
+        assert!(
+            !said.contains(['\u{1b}', '\u{202e}']),
+            "neither a control nor a mark turning the line shows as itself: {said:?}"
+        );
+        assert!(
+            said.contains(r"`mycelium attach h1 '\u{1b}[2J' '\u{202e}x'`"),
+            "each quoted for a shell, then escaped, not dropped: {said}"
         );
     }
 
