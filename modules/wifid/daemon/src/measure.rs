@@ -170,6 +170,14 @@ impl Measures {
         self.echoed_as(Class::BestEffort, point, at, echo);
     }
 
+    /// Takes in that the machine woke: all that was measured is dropped.
+    /// It's timed on tokio's clock, which stops while the machine sleeps,
+    /// so the span before the sleep would read as the span up to now,
+    /// chosen and learned by as this hour's, wherever the machine woke.
+    pub fn slept(&mut self) {
+        self.points.clear();
+    }
+
     /// Takes in an echo of the gateway sent in the class given.
     pub fn echoed_as(&mut self, class: Class, point: &str, at: Instant, echo: Echo) {
         let kept = self.points.entry(point.to_owned()).or_default();
@@ -370,6 +378,7 @@ const TOLD: Duration = Duration::from_secs(60);
 pub async fn follow(
     state: watch::Receiver<State>,
     calling: watch::Receiver<Calling>,
+    mut woke: mpsc::UnboundedReceiver<()>,
     asks: mpsc::Sender<Ask>,
     mut learned: Learned,
 ) {
@@ -426,6 +435,14 @@ pub async fn follow(
                         (&asks, &state, &back),
                         call,
                     );
+                }
+            }
+            // What was measured, and give-ways not yet judged, are
+            // forgotten on waking (`Measures::slept`, `Chooser::slept`).
+            Some(()) = woke.recv() => {
+                measures.slept();
+                for chooser in choosers.values_mut() {
+                    chooser.slept();
                 }
             }
             Some(answer) = came.recv() => {
@@ -1414,6 +1431,33 @@ pub(crate) mod tests {
             (span.echoes, span.p95),
             (2, Some(ms(500))),
             "the span holds both, video's too"
+        );
+    }
+
+    #[test]
+    fn nothing_measured_before_the_machine_slept_is_read_once_it_woke() {
+        let start = Instant::now();
+        let mut kept = Measures::default();
+        echoed(&mut kept, DESK, start, &[None, None, Some(500)]);
+        echoed_in_video(&mut kept, DESK, start, &[Some(500)]);
+        kept.unsent(DESK, start);
+        // tokio's clock stops while the machine sleeps, so the echoes
+        // before it are a moment old on waking.
+        kept.slept();
+        let woke = start + Duration::from_secs(3);
+
+        assert!(
+            kept.of(DESK, woke).is_none(),
+            "the span before the sleep was read as the span up to waking"
+        );
+        assert!(
+            kept.video_of(DESK, woke).is_none(),
+            "video sent before the sleep was read as sent since waking"
+        );
+        assert_eq!(
+            kept.lately(DESK, woke, fading::WINDOW),
+            (0, None),
+            "echoes lost before the sleep were read as a call's link fading since waking"
         );
     }
 

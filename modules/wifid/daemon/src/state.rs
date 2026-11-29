@@ -9,11 +9,10 @@ use std::net::Ipv4Addr;
 
 use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
-
-use crate::boot;
 use zlink::introspect::{CustomType, Type};
 
 use crate::air::Heard;
+use crate::boot;
 use crate::check::Verdict;
 use crate::detail::{self, Detail, Polled};
 use crate::link::Link;
@@ -1662,8 +1661,8 @@ mod tests {
         );
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn a_card_s_chooser_hears_each_point_s_age_as_of_when_it_chooses() {
+    #[test]
+    fn a_card_s_chooser_hears_each_point_s_age_as_of_when_it_chooses() {
         let mut state = at_the_inn();
         let mut aged = heard("Roadside Inn", -60);
         aged.bssid = "02:00:00:00:02:00".into();
@@ -1688,6 +1687,30 @@ mod tests {
             seconds_ago,
             [45, 43],
             "a point's age didn't grow from when it was taken in"
+        );
+    }
+
+    #[test]
+    fn a_card_s_chooser_asking_before_a_point_was_taken_in_hears_the_age_it_was_said() {
+        let mut state = at_the_inn();
+        let mut aged = heard("Roadside Inn", -60);
+        aged.bssid = "02:00:00:00:02:00".into();
+        aged.age = 3;
+        let booted = boot::Instant::now();
+        let taken = booted + Duration::from_secs(5);
+        state.heard("/Interfaces/0/BSSs/2", Some(aged), taken);
+
+        let read: Vec<u32> = state
+            .around_to_choose("wlan2", (Instant::now(), booted))
+            .into_iter()
+            .filter(|heard| heard.bssid == "02:00:00:00:02:00")
+            .map(|heard| heard.age)
+            .collect();
+
+        assert_eq!(
+            read,
+            [3],
+            "a point asked of before it was taken in didn't read the age it was said"
         );
     }
 
