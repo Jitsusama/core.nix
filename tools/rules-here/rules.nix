@@ -18,13 +18,18 @@
   root,
   # The checks file holding the rules.
   rules ? root + "/tests/rules/checks.nix",
-  # nixpkgs at the pin the checks build with, from the tree's flake.lock.
+  # nixpkgs at the pin the checks build with, from the tree's flake.lock,
+  # with none of the caller's own config or overlays, as a check's has none.
   pkgs ?
     let
       lock = builtins.fromJSON (builtins.readFile (root + "/flake.lock"));
       nixpkgs = builtins.fetchTree lock.nodes.${lock.nodes.${lock.root}.inputs.nixpkgs}.locked;
     in
-    import nixpkgs { system = builtins.currentSystem; },
+    import nixpkgs {
+      system = builtins.currentSystem;
+      config = { };
+      overlays = [ ];
+    },
   # core's own outputs, whose `lib` holds each rule's check, from the tree's
   # flake.nix. Only `lib` is read, so its inputs are never needed.
   self ?

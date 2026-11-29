@@ -29,7 +29,8 @@ EXAMPLES
 
 EXIT
   0 every rule run passed · 1 a rule failed · 64 asked wrongly
-  66 not in a git checkout · 69 the rules or their programs couldn't be read
+  66 not in a git checkout · 69 the rules or their programs couldn't be read,
+  or none could run here
 EOF
   exit 0
   ;;
@@ -43,6 +44,9 @@ esac
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/rules-here.XXXXXX")
 trap 'rm -rf "$work"' EXIT
+# Nix won't read a tree through a symlink, and a Mac's temporary folders sit
+# under one (/var, /tmp), so the folder is named by where it really is.
+work=$(cd "$work" && pwd -P)
 
 # The tracked files, as they are in the working tree, are what a check's
 # flake reads; what git ignores or doesn't track, a build's output among it,
@@ -125,4 +129,10 @@ done
 echo
 echo "$((${#run_names[@]} - ${#failed[@]})) passed, ${#failed[@]} failed," \
   "$((${#not_run[@]} / 2)) not run here, as their checks build"
+# Running nothing passes nothing, so it isn't said as every rule passing.
+if [ ${#run_names[@]} = 0 ]; then
+  printf '%s\n' "✕ rules-here ran no rule here, so nothing passed" \
+    "  try  nix flake check, which builds every rule's check" >&2
+  exit 69
+fi
 [ ${#failed[@]} = 0 ]

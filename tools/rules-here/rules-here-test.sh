@@ -43,3 +43,11 @@ grep -qxF '✕ every-assert-says-what-was-wrong failed' said ||
 grep -qF 'held.rs:5' said || fail "rules-here didn't print what the failing rule found"
 grep -qxF '0 passed, 1 failed, 1 not run here, as their checks build' said ||
   fail "rules-here didn't count the failure"
+
+# A plan whose every rule is one it can't run passes nothing, so it fails.
+printf '%s\n' ". '$plan'" 'run_names=() run_commands=() run_paths=()' > none-run.sh
+plan=$PWD/none-run.sh
+run kept
+[ "$status" = 69 ] || fail "rules-here exited $status, not 69, when it ran no rule"
+grep -qxF '✕ rules-here ran no rule here, so nothing passed' said ||
+  fail "rules-here didn't say it ran no rule"
