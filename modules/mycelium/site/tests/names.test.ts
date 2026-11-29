@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { nameOf } from "../names.ts";
+import { foundBy, nameOf } from "../names.ts";
 
 /** A World lane as the node lists one today: pi's window, and nothing else of its own. */
 const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
@@ -102,4 +102,15 @@ it("names a cell nothing is known of by where it runs, never as unnamed", () => 
       { short: "tester on no machine", from: "place" },
     ],
   );
+});
+
+it("a shared network is found by its title and its whole name, as the map labels it", () => {
+  const ties = { key: "ties.osprey", shape: "ties", title: "the harbour repository" };
+  const found = (typed: string, n: Parameters<typeof foundBy>[0]): boolean =>
+    foundBy(n).toLowerCase().includes(typed.toLowerCase());
+  assert.ok(found("ties.osprey", ties), "by its whole name");
+  assert.ok(found("Harbour", ties), "by its title");
+  assert.ok(found("ties.osprey", { ...ties, title: null }), "untitled, by its whole name");
+  const titled = { key: "repo.backwater", shape: "repository", title: "Chart the Harbour" };
+  assert.ok(found("harbour", titled), "any shared network by its title, which its knot draws");
 });

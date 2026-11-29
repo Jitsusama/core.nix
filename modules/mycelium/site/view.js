@@ -77,7 +77,7 @@ import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 // The page keeps its own homeOf, a drawn cell's group's key, so the starter's
 // network is read under a name of its own.
-import { cut, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
+import { cut, foundBy, gatheringOf, homeOf as startersNetwork, nameOf, SHARED_WORD, SMALL } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -94,7 +94,6 @@ import {
   NUMBER,
   offWords,
   plural,
-  SHARED_WORD,
   STANDING_WORD,
   STANDINGS,
   spends,
@@ -659,9 +658,20 @@ import {
     const byId = new Map(cells.map((s) => [s.id, s]));
     owing(now, cells, byAddress);
     for (const h of hubs.values()) h.owes = h.cells.flatMap((s) => s.owes);
-    const shared = now.networks
+    // A network of ties is read from the node's woven records (model.ts),
+    // which say its bridges and the ties drawn between its cells, and never
+    // from its network record, which says neither, so it is drawn once.
+    const woven = (now.woven || []).map((w) => ({ name: w.name, shape: "ties", short: w.name, title: w.title, cells: w.cells, bridges: w.bridges, ties: w.ties }));
+    const shared = [...now.networks.filter((n) => n.shape !== "ties"), ...woven]
       .filter((n) => SHARED_WORD[n.shape])
-      .map((n) => ({ key: n.name, shape: n.shape, short: n.short || n.name, title: n.title, cells: n.cells.map((a) => byAddress.get(a)).filter(Boolean) }))
+      .map((n) => ({
+        key: n.name,
+        shape: n.shape,
+        short: n.short || n.name,
+        title: n.title,
+        cells: n.cells.map((a) => byAddress.get(a)).filter(Boolean),
+        ...(n.shape === "ties" ? { bridges: n.bridges.map((a) => byAddress.get(a)).filter(Boolean), ties: n.ties && n.ties.filter((ends) => ends.every((a) => byAddress.has(a))) } : {}),
+      }))
       .filter((n) => n.cells.length >= 2);
     const repositories = new Set(cells.map((s) => s.repo).filter(Boolean)).size || shared.filter((n) => n.shape === "repository").length;
     // A feeding is drawn only where both its ends are, as a tie is.
@@ -918,13 +928,16 @@ import {
   // Where a line is knocked out round a name, it is said as two, ending
   // either side, since nothing is drawn there.
   // How many lines the canvas paints, by kind, said for the site's own
-  // checks: the lines across networks, the talk arcs, the talk held, the
+  // checks: the lines across networks, of them the ties and the lines hung
+  // from a network of ties' knot, the talk arcs, the talk held, the
   // talk with two ends to draw (talk inside one folded network has one),
   // the feedings, how many networks are folded into their grounds, and the
   // widest line the last frame stroked and the widest mark of a cell, each
   // as drawn and as wide as it carries.
   groundEl.painted = () => ({
     across: (groundLayers[1] || []).length,
+    ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties") && !l.cls.includes("hung")).length,
+    hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1417,6 +1430,56 @@ import {
     // shortest tree, from its knot where it has one, and a cell on a
     // second orchestration joined to its hub.
     for (const n of m.shared) {
+      // A network of ties is joined by its own ties, each cell's strongest
+      // as model.ts chose them, so its lines say who works with whom, and
+      // its knot hangs from its strongest cell, which it is named for. A
+      // folded cell's ties run to its ground's edge, toward the other end.
+      if (n.ties) {
+        const endOf = (s, toward) => {
+          if (!pos.has(s.id)) return [];
+          if (!isFolded(s)) return [`c:${s.address}`, pos.get(s.id)];
+          const home = homeOf(s);
+          const [hx, hy] = L.at.get(home);
+          const [tx, ty] = toward;
+          const d = Math.hypot(tx - hx, ty - hy) || 1;
+          const r = Math.min(d, colonyRadius(m.hubs.get(home)));
+          return [`h:${home}`, [hx + ((tx - hx) * r) / d, hy + ((ty - hy) * r) / d]];
+        };
+        // Which ends the lines drawn so far join into one part, each part
+        // known by one of its ends.
+        const partOf = new Map();
+        const part = (k) => {
+          while (partOf.has(k)) k = partOf.get(k);
+          return k;
+        };
+        const joins = new Set();
+        const join = (ka, pa, kb, pb, hung = false) => {
+          const pair = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+          if (!pa || !pb || ka === kb || joins.has(pair)) return;
+          joins.add(pair);
+          if (part(ka) !== part(kb)) partOf.set(part(ka), part(kb));
+          link(crossAdj, ka, kb);
+          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), hung ? " hung" : "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
+        };
+        for (const [a, b] of n.ties) {
+          const [one, other] = [m.byAddress.get(a), m.byAddress.get(b)];
+          if (!pos.has(one.id) || !pos.has(other.id)) continue;
+          const [ka, pa] = endOf(one, pos.get(other.id));
+          const [kb, pb] = endOf(other, pos.get(one.id));
+          join(ka, pa, kb, pb);
+        }
+        // Any part its ties leave apart from the knot, its ties lapsed or
+        // cut by the cap, hangs from the knot by its first cell, so no cell
+        // of the network ever reads as outside it. With no knot drawn, the
+        // first cell stands in for it.
+        const knot = knotsAt.get(n.key);
+        const [kk, pk] = knot ? [`n:${n.key}`, knot] : endOf(n.cells[0], pos.get(n.cells[1].id) || [0, 0]);
+        for (const s of n.cells) {
+          const [ks, ps] = endOf(s, pk || [0, 0]);
+          if (ks && kk && part(ks) !== part(kk)) join(kk, pk, ks, ps, true);
+        }
+        continue;
+      }
       const knot = knotsAt.get(n.key);
       // A folded network's cells share through its ground: the line runs to
       // the ground's edge nearest the knot, once for all its cells, so a
@@ -2436,6 +2499,10 @@ import {
   const PEEK_GAP = 18; // px between the pointer and the peek
   const PEEK_PURPOSE = 90; // characters of purpose a peek carries
   let peeking = null; // the key or line it is about
+  // What an untitled shared network is, in a line: what its cells share,
+  // or for a network of ties, which shares nothing but its work, that.
+  const sharingWords = (n) =>
+    n.shape === "ties" ? `A network of ${plural(n.cells.length, "cell")} working together now.` : `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`;
   const peekOf = (c) => {
     const m = current;
     if (!m || !c) return null;
@@ -2465,7 +2532,7 @@ import {
     const n = m.shared.find((x) => x.key === c.id);
     if (!n) return null;
     const { v, words } = groupHealth(n.cells);
-    return [n.short, n.title || `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`, v, words];
+    return [n.short, n.title || sharingWords(n), v, words];
   };
   const hidePeek = () => {
     if (!peeking) return;
@@ -3272,6 +3339,7 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Hyphae: a hub's cells, branching out from it</dd></div>` +
       (WARMS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm3" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>${current?.ties ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet; talk between two networks is one arc between their hubs until you open it or one of its cells" : "Talk: an arc between two that messaged in the last ten minutes, thicker the more they said; talk between two networks is one arc between their hubs until you open it or one of its cells"}</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-repository" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Dotted cross-hyphae: cells sharing a repository, group or quest</dd></div>` +
+      (m.shared.some((n) => n.shape === "ties") ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-ties" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>A network of ties: dotted lines joining cells that work together now, as the node weaves them from who talks with whom, each cell to its eight strongest ties in it, and a part they leave apart to the network's knot</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-changed" r="13"/><circle class="m-membrane" r="11"/><circle class="m-quiet" r="5.5"/></svg></dt><dd>A faint outer ring: changed since you last looked</dd></div>` +
       `</dl></details>`
     );
@@ -3644,18 +3712,26 @@ import {
     }
     const n = m.shared.find((x) => x.key === key);
     if (!n) return overview();
+    const tied = n.shape === "ties";
+    // A network of ties shares nothing but its work, so it says what wove
+    // it, and which of its cells bridge it to others.
+    const carries = tied
+      ? `A network of ${plural(n.cells.length, "cell")} woven by who works with whom, on ${machinesOf(n.cells)}; the dotted lines on the map join each cell to its strongest ties in it.`
+      : `A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`;
+    const bridges = tied && n.bridges.length ? `<h3>Its Bridges</h3><p class="hint">${esc("Tied as much to cells outside it.")}</p><ul class="rows">${n.bridges.map(cellRow).join("")}</ul>` : "";
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(n.short)}</h2>` +
-      `<p class="carries">${esc(`A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`)}</p>` +
+      `<p class="carries">${esc(carries)}</p>` +
       glance(
-        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
+        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : tied ? "Cells working together now, from whichever networks they belong to." : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
         esc(groupDoing(n.cells)),
         `<ul class="rows health">${healthRow(`Its ${plural(n.cells.length, "cell")}`, n.cells)}</ul>`,
       ) +
       launcherLink("network", n.key, "Open It in the Launcher") +
       spendBlock(n.cells) +
-      `<h3>Its Cells</h3><ul class="rows">${[...n.cells].sort(worstFirst).map(cellRow).join("")}</ul>`
+      `<h3>Its Cells</h3><ul class="rows">${[...n.cells].sort(worstFirst).map(cellRow).join("")}</ul>` +
+      bridges
     );
   };
 
@@ -3669,7 +3745,7 @@ import {
     if (!m || !words.length) return [];
     const hits = (text) => words.every((w) => text.toLowerCase().includes(w));
     const nets = [...m.hubs.values()].filter((h) => hits(`${h.name} ${h.carries} ${h.key}`)).map((h) => ({ key: `h:${h.key}`, go: { kind: "net", id: h.key } }));
-    const shared = m.shared.filter((n) => hits(n.key)).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
+    const shared = m.shared.filter((n) => hits(foundBy(n))).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
     const cells = m.cells
       .filter((s) => hits(`${s.short} ${s.purpose || ""} ${s.address} ${s.repo || ""}`))
       .sort(worstFirst)

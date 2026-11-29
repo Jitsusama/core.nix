@@ -5,7 +5,8 @@
 
 import { dayClock, minutesWord } from "./when.ts";
 import type { Cell, Hold, Network, Owed } from "./words.ts";
-import { SHARED_WORD, waitingWords } from "./words.ts";
+import { SHARED_WORD } from "./names.ts";
+import { waitingWords } from "./words.ts";
 
 /** A network the node shares rather than draws: a quest, a repository or a group. */
 export interface Shared {

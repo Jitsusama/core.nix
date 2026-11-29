@@ -33,11 +33,15 @@ export interface ShapedCell {
   readonly also?: readonly { readonly key: string }[];
 }
 
-/** A network several cells share, drawn as a knot. */
+/**
+ * A network several cells share, drawn as a knot, and for a network of
+ * ties the ties its lines draw, each a pair of addresses.
+ */
 export interface ShapedKnot {
   readonly key: string;
   readonly shape?: string;
   readonly cells: readonly { readonly id: string }[];
+  readonly ties?: readonly (readonly [string, string])[] | null;
 }
 
 /** A reading, as far as its shape goes. */
@@ -67,10 +71,13 @@ export interface ShapeReads {
 
 const flag = (on: boolean | undefined): number => (on ? 1 : 0);
 
+/** Two addresses in a fixed order, one for every reading. */
+const byText = (one: string, other: string): number => (one < other ? -1 : Number(one > other));
+
 /**
  * The shape of `reading`: each hub's place in the tree, cells, liveness,
  * feeds, seeds and how far its waits ring has grown; each cell's home,
- * network, extra networks and place; each knot's cells; and the machines
+ * network, extra networks and place; each knot's cells and ties; and the machines
  * drawn. Each record is a JSON list, so a name holding a separator can't
  * make two shapes read as one.
  */
@@ -94,7 +101,10 @@ export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
     parts.push(JSON.stringify(["c", s.id, s.address, reads.home(s), net, asks, also, where]));
   }
   for (const n of reading.shared) {
-    parts.push(JSON.stringify(["n", n.key, n.shape, n.cells.map((s) => s.id)]));
+    // Ties in their own order, never by strength, so a tie growing past
+    // another redraws nothing.
+    const ties = n.ties?.map((ends) => [...ends].sort(byText).join(" ")).sort(byText) ?? null;
+    parts.push(JSON.stringify(["n", n.key, n.shape, n.cells.map((s) => s.id), ties]));
   }
   parts.push(JSON.stringify(["m", reads.machines]));
   return parts.join("\n");
