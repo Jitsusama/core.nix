@@ -4767,14 +4767,18 @@ mod tests {
     // orchestrator ends one only saying how its tree stands.
     #[test]
     fn an_end_says_how_its_tree_stands_and_nothing_else_does() {
-        assert_eq!(
-            asked("holds h0 end --tree handed-back"),
-            Ok(Tree::End(
-                "h0".to_owned(),
-                Some(super::hold::end::Tree::HandedBack)
-            )),
-            "one held, ended saying how its tree stands"
-        );
+        for (word, standing) in [
+            ("handed-back", super::hold::end::Tree::HandedBack),
+            ("pushed", super::hold::end::Tree::Pushed),
+            ("clean", super::hold::end::Tree::Clean),
+            ("drop", super::hold::end::Tree::Drop),
+        ] {
+            assert_eq!(
+                asked(&format!("holds h0 end --tree {word}")),
+                Ok(Tree::End("h0".to_owned(), Some(standing))),
+                "one held, ended saying its tree is {word}"
+            );
+        }
         assert_eq!(
             asked("holds h0 attach --tree clean"),
             Err("--tree is for holds ID end".to_owned()),

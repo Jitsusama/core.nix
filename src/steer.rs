@@ -223,8 +223,15 @@ impl Steer {
 /// # Errors
 ///
 /// When the inbox, or an entry in it, can't be read, since then what
-/// waits there can't be told.
+/// waits there can't be told; or when `address` isn't one a steer is
+/// delivered to, as [`Steer::new`] holds it, so it names no inbox.
 pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
+    if address.is_empty() || !address.bytes().all(|byte| byte.is_ascii_alphanumeric()) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{address:?} isn't an address a steer reaches"),
+        ));
+    }
     let entries = match fs::read_dir(inboxes.join(address.to_ascii_uppercase())) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),

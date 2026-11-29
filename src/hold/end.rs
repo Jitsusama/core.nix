@@ -61,9 +61,11 @@ impl std::fmt::Display for Asker {
 
 impl std::fmt::Display for Orphaned {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Each word but the tree's came over a link, so it is quoted and
+        // escaped, never let break the log line it is written in.
         write!(
             f,
-            "{}, for {} that started it and has ended, its tree {}",
+            "{:?}, for {:?} that started it and has ended, its tree {}",
             self.ender, self.starter, self.tree
         )
     }
@@ -341,6 +343,38 @@ mod tests {
 
     fn runs(pid: u32) -> bool {
         self::pid(pid).is_some_and(|it| rustix::process::test_kill_process(it).is_ok())
+    }
+
+    // Council F42 and F53 on #609: how a tree stands crosses spelled as
+    // PROTOCOL.md says, and an orphan's words from a link never break
+    // the log line they're written in.
+    #[test]
+    fn an_orphans_end_crosses_spelled_as_the_protocol_says_and_logs_escaped() {
+        let spelled = [
+            (Tree::HandedBack, "handed_back"),
+            (Tree::Pushed, "pushed"),
+            (Tree::Clean, "clean"),
+            (Tree::Drop, "drop"),
+        ];
+        for (tree, word) in spelled {
+            assert_eq!(
+                serde_json::to_value(tree).expect("it is JSON"),
+                serde_json::json!(word),
+                "{tree} crosses as {word}"
+            );
+        }
+        let orphaned = Orphaned {
+            starter: "KESTRL\nended HARBOR".to_owned(),
+            ender: "OSPHT4".to_owned(),
+            hypha: "QEST-20261120-KESTRL".to_owned(),
+            tree: Tree::Pushed,
+        };
+        assert_eq!(
+            orphaned.to_string(),
+            "\"OSPHT4\", for \"KESTRL\\nended HARBOR\" that started it and has ended, its \
+             tree pushed",
+            "a line break from a link stays escaped"
+        );
     }
 
     #[test]
