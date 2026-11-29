@@ -789,13 +789,29 @@ fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&st
     let rosters = mesh.rostered(now);
     let here = terminal_kit::environment::machine();
     move |address: &str| {
-        resuming
-            || put::reaches(address, presences, &here, now, |p| {
-                reached_here(p, boot.as_deref(), &rosters, |pid| {
-                    Path::new(&format!("/proc/{pid}")).exists()
-                })
+        reached(address, presences, &here, now, resuming, |p| {
+            reached_here(p, boot.as_deref(), &rosters, |pid| {
+                Path::new(&format!("/proc/{pid}")).exists()
             })
+        })
     }
+}
+
+/// Whether `address` is reached, as `put::reaches` says with `local`
+/// judging this machine's sessions: while a host here is `resuming`, each
+/// of this machine's is, since their pids are dead until their presences
+/// are written again. Another machine's session, and an address no session
+/// goes by, are judged as ever, so a gone owner's lines are still passed on
+/// (#7498's third round, F56).
+fn reached(
+    address: &str,
+    presences: &[Presence],
+    here: &str,
+    now: i64,
+    resuming: bool,
+    local: impl Fn(&Presence) -> bool,
+) -> bool {
+    put::reaches(address, presences, here, now, |p| resuming || local(p))
 }
 
 /// Whether a session of this machine's is reached, as `reachable` says in
@@ -950,6 +966,32 @@ mod tests {
                 "with no boot read, a {state} session here was judged gone"
             );
         }
+    }
+
+    #[test]
+    fn a_host_resuming_here_reaches_this_machines_sessions_alone() {
+        let presences: Vec<Presence> = [
+            serde_json::json!({"addresses": ["HERE01"], "state": "busy", "machine": "here"}),
+            serde_json::json!({
+                "addresses": ["THERE1"], "state": "ended", "machine": "there",
+                "at": "2026-11-27T05:00:00Z",
+            }),
+        ]
+        .into_iter()
+        .map(|said| serde_json::from_value(said).expect("a presence the test writes"))
+        .collect();
+        let now = 1_795_000_000;
+        let dead = |_: &Presence| false;
+        let reached_now = |address: &str| reached(address, &presences, "here", now, true, dead);
+        assert!(
+            reached_now("HERE01"),
+            "a session here, its pid dead while its host resumes, wasn't reached"
+        );
+        assert!(
+            !reached_now("THERE1") && !reached_now("NOBODY"),
+            "a host resuming here reached another machine's ended session, or an address no \
+             session goes by"
+        );
     }
 
     #[test]

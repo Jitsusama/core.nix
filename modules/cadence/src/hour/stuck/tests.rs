@@ -1,3 +1,4 @@
+use super::super::falling::Hour;
 use super::super::measure;
 use super::super::measures::Class;
 use super::*;
@@ -276,6 +277,68 @@ fn after_a_day_with_no_hour_the_runs_are_kept_anew() {
         (next.out_from, week.target),
         (Some(NOW), None),
         "after two days with no hour, runs hours old were judged a week's: {week:?}"
+    );
+}
+
+/// When the last hour ran says whether a day went by with none, not the
+/// runs: a lone run whose measure went unread for most of a day while
+/// hours ran every hour keeps the week, a gap with no run kept starts it
+/// anew, and a week begun ahead of a clock set back begins now (#7498's
+/// third round, F42, F48, F54, F58).
+#[test]
+fn the_last_hour_kept_says_whether_a_day_went_by_with_none() {
+    let measures = [measure("a", Class::Ship, 9.0, Some(2.0))];
+    let ran = |at: i64| Hour {
+        at,
+        red: 0,
+        unjudged: 0,
+        seen: 0,
+    };
+    let mut card = String::new();
+    let mut unread = Kept {
+        out: [(
+            "a".to_owned(),
+            Out {
+                since: NOW - 9 * DAY,
+                seen: NOW - DAY - HOUR / 2,
+            },
+        )]
+        .into_iter()
+        .collect(),
+        out_from: Some(NOW - 9 * DAY),
+        red: vec![ran(NOW - 2 * HOUR), ran(NOW - HOUR)],
+        ..Kept::default()
+    };
+    let week = a_week(&unread, &measures, NOW, &TimeZone::UTC);
+    daily(&mut card, &mut unread, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        (week.target, unread.out_from),
+        (Some(A_WEEK_AT_MOST), Some(NOW - 9 * DAY)),
+        "one measure unread for most of a day, while hours ran every hour, reset the week: \
+         {week:?}"
+    );
+    let mut gap = Kept {
+        out_from: Some(NOW - 9 * DAY),
+        red: vec![ran(NOW - 2 * DAY)],
+        ..Kept::default()
+    };
+    let week = a_week(&gap, &measures, NOW, &TimeZone::UTC);
+    daily(&mut card, &mut gap, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        (week.target, gap.out_from),
+        (None, Some(NOW)),
+        "two days with no hour and no run kept judged the week: {week:?}"
+    );
+    let mut ahead = Kept {
+        out_from: Some(NOW + DAY),
+        red: vec![ran(NOW - HOUR)],
+        ..Kept::default()
+    };
+    daily(&mut card, &mut ahead, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        ahead.out_from,
+        Some(NOW),
+        "a week begun after now, by a clock set back, wasn't begun now"
     );
 }
 
