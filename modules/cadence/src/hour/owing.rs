@@ -57,6 +57,16 @@ pub(super) const RULED_HOURLY: usize = 6;
 /// send up to its cap again.
 const RULED_SPELL: i64 = 50 * 60;
 
+/// How many owners of slipped dates, dates at risk and holds one hour
+/// newly asks, across those measures, the oldest line's owner first, the
+/// rest left to the hours after. Split by owner, the first hour after
+/// the split went live would wake every owner of a day's backlog at once,
+/// and pass each ended one's ask to the same orchestrator, one question
+/// each (#7532's whole round, F61, F86 and F87). Counted from the asks
+/// the ledger holds over a [`RULED_SPELL`], as [`RULED_HOURLY`] is, so a
+/// second run in the hour asks only what is left of the cap.
+pub(super) const OWNERS_HOURLY: usize = 6;
+
 /// The kind of what the hour files for its owner by name, red lines among
 /// them, marked `red`: those go late as one count, and which keep a late
 /// line of their own is listed once, at `red`.
@@ -346,7 +356,21 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
     if let Some(what) = on_the_way(&m.key) {
         return vec![on_the_way_asked(m, &what, says)];
     }
-    let owners = by_owner(m);
+    let mut owners: Vec<(String, Vec<String>)> = by_owner(m).into_iter().collect();
+    // A slip's, a date at risk's or a hold's lines come oldest first, so
+    // their owners are asked in that order under [`OWNERS_HOURLY`].
+    if by_line(m) {
+        let first = |lines: &[String]| {
+            m.behind
+                .iter()
+                .position(|line| {
+                    line.rsplit_once(" · ")
+                        .is_some_and(|(own, _)| lines.iter().any(|l| l == own))
+                })
+                .unwrap_or(usize::MAX)
+        };
+        owners.sort_by_key(|(_, lines)| first(lines));
+    }
     let (is, yours) = told_as(rank);
     if !owners.is_empty() {
         return owners
@@ -1304,6 +1328,13 @@ pub fn file(
         .iter()
         .any(|e| e.key.starts_with(&format!("hour:{QUEUE}")) && e.first == date);
     dragging.extend(queues::worst(measures).filter(|_| !asked_today));
+    let owned = |m: &Measure, key: &str| by_line(m) && key.starts_with(&format!("hour:{}:", m.key));
+    let spent = ledger
+        .iter()
+        .filter(|e| is_asked(e) && e.last_to > now - RULED_SPELL)
+        .filter(|e| measures.iter().any(|m| owned(m, &e.key)))
+        .count();
+    let mut left = OWNERS_HOURLY.saturating_sub(spent);
     let mut told = Vec::new();
     for (m, one) in dragging
         .into_iter()
@@ -1312,6 +1343,12 @@ pub fn file(
         let Some(heard) = unheard(ledger, &one, now) else {
             continue;
         };
+        if owned(m, &one.key) {
+            if left == 0 {
+                continue;
+            }
+            left -= 1;
+        }
         let key = one.key.clone();
         owe::owe(
             ledger,
@@ -2446,16 +2483,16 @@ mod tests {
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(
             owners,
-            ["LATER1", "OLDEST", "HOLDER"],
+            ["OLDEST", "LATER1", "HOLDER"],
             "each slipped date's and hold's owner wasn't told, or the oldest's owner took all"
         );
         assert!(
-            told[0]
+            told[1]
                 .1
                 .contains("these of its dates are yours: \"merge the fix\", \"answer the round\"")
-                && !told[0].1.contains("land the guard"),
+                && !told[1].1.contains("land the guard"),
             "an owner heard of another's dates: {}",
-            told[0].1
+            told[1].1
         );
         // A holder hears of its holds, not dates (#7532's whole round, F83).
         assert!(
@@ -2504,13 +2541,13 @@ mod tests {
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(
             owners,
-            ["LATER1", "OLDEST"],
+            ["OLDEST", "LATER1"],
             "a date naming no owner wasn't told to the measure's owner: {told:?}"
         );
         assert!(
-            told[1].1.contains("\"land the guard\""),
+            told[0].1.contains("\"land the guard\""),
             "the measure's owner wasn't told of the date naming none: {}",
-            told[1].1
+            told[0].1
         );
         file(&mut ledger, &[slips], "2026-11-29", 4600);
         assert!(
@@ -2588,6 +2625,40 @@ mod tests {
     }
 
     #[test]
+    fn an_hour_newly_asks_at_most_six_owners_of_dates_and_holds_the_oldest_first() {
+        let mut slips = measure("slips", Class::Slip, 8.0, Some(0.0));
+        // Named so the oldest date's owner comes last by name.
+        slips.owner = "OWNER8".to_owned();
+        slips.behind = (1..=8)
+            .map(|n| format!("date {n} · OWNER{}", 9 - n))
+            .collect();
+        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
+        holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
+        let both = [slips, holds];
+        let mut ledger = Vec::new();
+        let asked = |told: &[(String, String)]| -> Vec<String> {
+            told.iter().map(|(to, _)| to.clone()).collect()
+        };
+        let first = asked(&file(&mut ledger, &both, "2026-11-29", 1000));
+        assert_eq!(
+            first,
+            ["OWNER8", "OWNER7", "OWNER6", "OWNER5", "OWNER4", "OWNER3"],
+            "the first hour didn't ask the six oldest dates' owners alone, oldest first"
+        );
+        let again = asked(&file(&mut ledger, &both, "2026-11-29", 1600));
+        assert!(
+            again.is_empty(),
+            "a second run in the hour asked past the cap: {again:?}"
+        );
+        let next = asked(&file(&mut ledger, &both, "2026-11-29", 4600));
+        assert_eq!(
+            next,
+            ["OWNER2", "OWNER1", "HOLDER"],
+            "the next hour didn't ask the owners the cap left"
+        );
+    }
+
+    #[test]
     fn a_whole_lists_slips_ask_closes_once_its_dates_go_to_their_owners() {
         // Filed whole, as before the dates were routed, or as an hour
         // whose lines named no owner files it.
@@ -2624,7 +2695,7 @@ mod tests {
             .collect();
         assert_eq!(
             open,
-            ["hour:slips-derived:LATER1", "hour:slips-derived:OLDEST"],
+            ["hour:slips-derived:OLDEST", "hour:slips-derived:LATER1"],
             "the whole list's ask stayed open beside each owner's, or an owner's wasn't filed"
         );
     }
