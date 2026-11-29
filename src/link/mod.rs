@@ -1771,21 +1771,7 @@ impl<S: Store> End<S> {
                 self.catch_up_asked(writing).await?;
             }
             Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
-            Frame::Presence {
-                session,
-                body,
-                leases,
-                held,
-                started_by,
-            } => {
-                let routed = paced::routed(&body);
-                let moved = self.routes.get(&session) != Some(&routed);
-                if moved {
-                    self.routes.insert(session.clone(), routed);
-                }
-                self.hear_presence(&session, body, leases, held, started_by);
-                self.send_held_back(moved, writing).await?;
-            }
+            presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
@@ -3115,6 +3101,34 @@ impl<S: Store> End<S> {
         }
         let held: Vec<String> = self.held_back.iter().cloned().collect();
         self.send_messages(held, writing, true).await
+    }
+
+    /// Takes `presence`, a session's the other end sent, and sends the
+    /// messages held back that it now reaches when it moved what messages
+    /// reach that session by. Anything but a presence it leaves alone.
+    async fn take_presence(
+        &mut self,
+        presence: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        let Frame::Presence {
+            session,
+            body,
+            leases,
+            held,
+            started_by,
+        } = presence
+        else {
+            return Ok(());
+        };
+        let session = session.as_str();
+        let routed = paced::routed(&body);
+        let moved = self.routes.get(session) != Some(&routed);
+        if moved {
+            self.routes.insert(session.to_owned(), routed);
+        }
+        self.hear_presence(session, body, leases, held, started_by);
+        self.send_held_back(moved, writing).await
     }
 
     /// Takes a message from the other end, and sends it what it answers
