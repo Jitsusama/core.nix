@@ -649,6 +649,11 @@ fn a_short_a_keyboard_types_is_kept_and_one_it_cannot_is_not() {
             "\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}",
             "\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}",
         ),
+        // A joiner after a virama, as Hindi spells ka's half form.
+        (
+            "\u{915}\u{94D}\u{200D}\u{937}",
+            "\u{915}\u{94D}\u{200D}\u{937}",
+        ),
         ("Kelp \u{2013} Beds", "kelp---beds"),
     ] {
         let mut swarm = swarm();
@@ -699,6 +704,12 @@ fn a_short_a_keyboard_types_is_kept_and_one_it_cannot_is_not() {
         "\u{93E}\u{915}",
         // A non-joiner after a digit joins nothing a word spells.
         "\u{663}\u{200C}\u{628}",
+        // Nor between letters that don't join, nor a joiner before a
+        // virama: each draws as the name without it, which reaches no
+        // team.
+        "tid\u{E9}\u{200C}\u{E9}",
+        "\u{43C}\u{438}\u{200C}\u{440}",
+        "\u{915}\u{200D}\u{94D}",
         // Drawn like a hyphen by many fonts, and no dash: a hyphen
         // bullet, a heavy minus, a box line and a modifier minus.
         "reef\u{2043}pause",

@@ -18,6 +18,7 @@ use unicode_width::UnicodeWidthStr as _;
 use crate::forage::BRAILLE_BLANK;
 
 mod asks;
+mod joining;
 mod names;
 mod shapes;
 pub mod steers;

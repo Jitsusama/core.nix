@@ -63,7 +63,10 @@ unicode-normalization = "=0.1.26"
 # drawn as another team's or as an act is refused. Pinned exactly, as
 # each release moves its tables (this one's are Unicode 18's). A short is
 # worked out on the node that reads it and isn't sent, so nodes either
-# side of a bump only shorten a team's name differently.
+# side of a bump only shorten a team's name differently. No crate here
+# says an Arabic letter's joining type, so the swarm's joining.rs writes
+# out those ArabicShaping-18.0.0.txt gives; check them against the same
+# version's ArabicShaping.txt whenever this moves.
 unicode-security = "=0.1.3"
 # How many of a terminal's cells a name or line takes, as Unicode's East
 # Asian Width and emoji presentation say: two for a wide character or an

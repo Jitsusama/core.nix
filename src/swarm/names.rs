@@ -28,7 +28,7 @@ use unicode_normalization::UnicodeNormalization;
 use unicode_security::mixed_script::AugmentedScriptSet;
 use unicode_security::{RestrictionLevel, RestrictionLevelDetection, skeleton};
 
-use super::{address, title, unmarked};
+use super::{address, joining, title, unmarked};
 use crate::forage::BRAILLE_BLANK;
 
 /// The small words that name nothing, which a short name never holds.
@@ -112,12 +112,13 @@ fn flags(given: &str) -> bool {
 /// allows, so no fullwidth, mathematical, circled or superscript form of
 /// ASCII, no Roman numeral and no script kept only for scholars; a mark
 /// only on a letter past ASCII, as a word's accents, viramas and tone
-/// marks are, [`MOST_MARKS`] at most in a row; a joiner only after a
-/// letter or mark; and its scripts no more mixed than Highly Restrictive
-/// allows, one script, or ASCII beside Han, kana or Hangul, so a Latin
-/// name with a Cyrillic or Greek letter drawn like its own, or a name
-/// mixing two such scripts, isn't kept; nor is one wholly of letters
-/// drawn as ASCII, as [`drawn_as_ascii`] says.
+/// marks are, [`MOST_MARKS`] at most in a row; a joiner only where it
+/// changes how its neighbours are drawn, as [`joining::kept`] says; and
+/// its scripts no more mixed than Highly Restrictive allows, one script,
+/// or ASCII beside Han, kana or Hangul, so a Latin name with a Cyrillic
+/// or Greek letter drawn like its own, or a name mixing two such scripts,
+/// isn't kept; nor is one wholly of letters drawn as ASCII, as
+/// [`drawn_as_ascii`] says.
 ///
 /// A hyphen bullet, as U+2043 is, a heavy minus or a box line, drawn as a
 /// hyphen by many fonts, would join `reef` to `pause` unseen, and two
@@ -139,7 +140,7 @@ fn typable(name: &str) -> bool {
         let kept = if now.is_ascii() {
             now.is_ascii_alphanumeric() || matches!(now, '-' | '_' | '.')
         } else if joiner(now) {
-            on_a_letter
+            joining::kept(&each, at)
         } else if mark(now) {
             // A mark Unicode counts a letter, as Thai's vowels above and
             // Hindi's below are, still draws on the letter before it, and
@@ -187,7 +188,7 @@ const MOST_MARKS: usize = 3;
 
 /// Whether `each` is a joiner or non-joiner, which Persian and Indic
 /// words are spelt with, and which Unicode's profile allows only in
-/// context, as after a letter.
+/// context, as after a virama.
 const fn joiner(each: char) -> bool {
     matches!(each, '\u{200C}' | '\u{200D}')
 }
@@ -214,7 +215,7 @@ fn cjk(each: char) -> bool {
 /// any marks are. Width is for drawing, not for what belongs to a letter.
 /// The one test both [`typable`] and [`acts_for`] use, so a mark
 /// `typable` keeps on a letter can't keep an act from being found.
-fn mark(each: char) -> bool {
+pub(super) fn mark(each: char) -> bool {
     unicode_normalization::char::is_combining_mark(each)
 }
 
