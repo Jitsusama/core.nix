@@ -257,6 +257,12 @@ interface Gathering {
   readonly carries: string;
 }
 
+/** A network or group as the page holds it, of whether it is gathered and its cells. */
+interface Gathered<Cell> {
+  readonly gathered?: boolean;
+  readonly cells: readonly Cell[];
+}
+
 /** A cell as the drawing holds it, of what its group is read from. */
 interface Gatherable {
   readonly repo?: unknown;
@@ -315,5 +321,20 @@ const homeOf = <Home>(
   return null;
 };
 
+/**
+ * The groups in no network with cells on one machine, each holding only that
+ * machine's: a repository's group gathers cells from every machine they run
+ * on, and a machine's drawer counts its own in each, in its glance and in
+ * its rows alike.
+ */
+const gatheredOn = <Cell extends { machine?: string | null }, Hub extends Gathered<Cell>>(
+  hubs: Iterable<Hub>,
+  machine: string,
+): Hub[] =>
+  [...hubs]
+    .filter((hub) => hub.gathered === true)
+    .map((hub) => ({ ...hub, cells: hub.cells.filter((cell) => cell.machine === machine) }))
+    .filter((hub) => hub.cells.length > 0);
+
 export type { Form, Gathering, Name, NamedFrom };
-export { cut, gatheringOf, homeOf, nameOf, SMALL };
+export { cut, gatheredOn, gatheringOf, homeOf, nameOf, SMALL };

@@ -77,7 +77,7 @@ import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 // The page keeps its own homeOf, a drawn cell's group's key, so the starter's
 // network is read under a name of its own.
-import { cut, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
+import { cut, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -3321,9 +3321,9 @@ import {
       ["Power", power],
     ].filter(([, v]) => v);
     // A repository's group gathers its cells from every machine they run on
-    // and is placed by only one, so each machine counts its own cells in each.
-    const here = (h) => h.cells.filter((s) => s.machine === name).length;
-    const gathered = [...m.hubs.values()].filter((h) => h.gathered && here(h));
+    // and is placed by only one, so each machine counts its own cells in each,
+    // in its glance and its rows alike.
+    const gathered = gatheredOn(m.hubs.values(), name);
     // Every network it feeds, most of its cells first: its cord runs to
     // each, weighted by what it runs there, and none of them is its own.
     const feeds = [...m.hubs.values()]
@@ -3336,7 +3336,7 @@ import {
       const fact = rest.length ? `${plural(n, "cell")} here, ${NUMBER.format(rest.length)} on ${machinesOf(rest)}` : `${plural(n, "cell")}, all here`;
       return `<li><button type="button" class="row" data-go="net=${esc(h.key)}">${glyph(h.shape, 10)}<span class="what"><span class="name">${esc(h.name)}</span><span class="fact">${esc(fact)}</span></span></button></li>`;
     };
-    const lone = gathered.reduce((sum, h) => sum + here(h), 0);
+    const lone = gathered.reduce((sum, h) => sum + h.cells.length, 0);
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(name)}</h2>` +
