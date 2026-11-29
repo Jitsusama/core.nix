@@ -2214,8 +2214,9 @@ Singleton {
         // One asked of moments ago, by Go To or viewKept, is opening it:
         // that window is the one niri lists, so the walk doesn't wait on it.
         if (!asked) {
-            console.info(`sessions: ${id}'s viewer not opened, since niri lists it open `
-                + "or one asked for is opening");
+            console.info(`sessions: ${id}'s viewer not opened, since `
+                + (root.stillHeld(named) ? root.unaskedSaid(named)
+                    : "niri lists it open or one asked for is opening"));
             reopenNext();
             return;
         }
@@ -3020,6 +3021,12 @@ Singleton {
                 + "taking the focus");
             goingTo = { app: named, at: Date.now(), from: Niri.focused };
             disownedSaid = Object.assign({}, disownedSaid, { [named]: said });
+            // Where the kitty didn't answer for it, the press is the one held
+            // too, as heldBack's is, so a kitty started since or the window
+            // come late tells it rather than the press before or none.
+            if (named in stillSaid)
+                stillSaid = Object.assign({}, stillSaid,
+                    { [named]: Object.assign({}, stillSaid[named], { said }) });
         }
         return true;
     }
@@ -3097,6 +3104,7 @@ Singleton {
             // closes, a press would ask the quiet kitty again.
             refusalKeptAt = Object.assign({}, refusalKeptAt, { [named]: Date.now() });
             const told = disownedSaid[named] ?? null;
+            readKittyPid();
             stillSaid = Object.assign({}, stillSaid,
                 { [named]: { said: told, at: Date.now(), under: sessionsKittyPid } });
             // A place viewKept let go for the ask is kept again under the
@@ -3222,6 +3230,10 @@ Singleton {
         else if (unanswered) {
             if (said !== null)
                 unhosted(said, said.startedInHost ? "startedStillComing" : "stillComing");
+            // Held under the kitty up as the give-up is heard, its pid read
+            // now, as the shell may have missed its word it started: under
+            // the one before, a press would ask the quiet one again.
+            readKittyPid();
             stillSaid = Object.assign({}, stillSaid,
                 { [named]: { said, at: Date.now(), under: sessionsKittyPid } });
         }
@@ -3443,7 +3455,7 @@ Singleton {
                 const on = root.spaceSaid(one.into.workspace);
                 console.info(`sessions: ${one.id}'s kept viewer `
                     + (asked ? `opened to wait for its host, on ${on}`
-                        : "kept, since one asked for is opening"));
+                        : `kept, since ${root.unaskedSaid(one.place.named)}`));
             } else if (one.session.held && !one.session.presence?.hosted) {
                 attach(one.session.held, one.into);
             } else if (root.refusedOwn(viewerOf(one.session.presence))) {
@@ -3455,7 +3467,8 @@ Singleton {
                 // viewer that never opens still leaves its place to open by.
                 const id = String(one.session.presence?.session ?? "");
                 kept[id] = keptPlaces[id];
-                console.info(`sessions: ${id}'s kept viewer kept, since one asked for is opening`);
+                console.info(`sessions: ${id}'s kept viewer kept, since `
+                    + root.unaskedSaid(viewerOf(one.session.presence)));
             }
         }
         // Each viewer asked for now, its place let go, is remembered with
@@ -3622,10 +3635,21 @@ Singleton {
     // `named`, within answerPatience of that give-up (stillSaid): long
     // enough for a kitty caught up to draw it, short enough that a kitty
     // gone quiet for good costs Joel only a minute and a half.
+    // Nor while the pid file says none, as the kitty's unit makes its
+    // folder anew: the kitty that didn't answer is gone, and the script
+    // waits for the one coming.
     function stillHeld(named) {
         const still = stillSaid[named];
         return still !== undefined && (still.under ?? "") !== ""
-            && still.under === sessionsKittyPid && Date.now() - still.at < answerPatience;
+            && still.under === sessionsKittyPid && Date.now() - still.at < answerPatience
+            && kittyPidNow() !== "";
+    }
+    // Why viewWith asked none for viewer `named`, open or refused aside,
+    // for the journal: a held one is said so, as viewWith's own line is,
+    // so whoever reads it after isn't sent after an ask still opening.
+    function unaskedSaid(named) {
+        return stillHeld(named) ? "the kitty that didn't answer for it may yet draw it"
+            : "one asked for is opening";
     }
     // Whether a viewer `named` was asked for within viewPatience and niri
     // hasn't listed it since (viewerCame).
@@ -4156,8 +4180,10 @@ Singleton {
     // Each list's copies as relive last made them, beside the entries they
     // were made from (Pi.keptBy), so only a session the node's change named
     // is copied again, and alike passes the rest at once. In plain objects,
-    // so keeping them notifies nothing.
-    readonly property var copied: ({ live: {}, resting: {}, ending: {} })
+    // so keeping them notifies nothing, with no prototype, so a session
+    // keyed "__proto__" is kept as any other.
+    readonly property var copied: ({ live: Object.create(null), resting: Object.create(null),
+        ending: Object.create(null) })
     function relive() {
         // It reads nothing but its record, which Pi.keptBy relies on.
         const kitted = record => {
@@ -4216,7 +4242,7 @@ Singleton {
     // moves, rather than for every change to a session and looked through
     // for every session, which with a hundred sessions made a hundred lists
     // a change; a retitle, or the focus moving, makes nothing again.
-    property var niriWindows: ({ pids: {}, opened: {} })
+    property var niriWindows: SessionWindows.indexed([])
     // The records `niriWindows` was made from, by key, with no prototype,
     // as the daemon holds them, so a key "constructor" is a record's.
     property var windowsKept: Object.create(null)
