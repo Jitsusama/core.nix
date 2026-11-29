@@ -1087,7 +1087,7 @@ pub fn file(
         let back = |e: &Entry| back_in(&e.key, measures);
         match e.key.strip_prefix("hour:") {
             Some(key) if key.starts_with(QUEUE) => e.open = !queues::answered(key, measures),
-            _ if shown::named_and_gone(e, measures) => shown::close_fixed(e, now),
+            _ if shown::named_and_gone(e, measures, now) => shown::close_fixed(e, now),
             Some(key) if vanished(key, e.owner.as_deref(), measures) && now >= e.last_to + DAY => {
                 e.open = false;
             }

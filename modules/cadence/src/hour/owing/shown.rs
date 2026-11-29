@@ -121,8 +121,11 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
 /// running here. One whose owner said it needs no fix closes too, and one
 /// back `UNEXPLAINED_DAYS` with no word, each counted apart. Until then it
 /// is marked back, so it goes late to nobody, and as it is open it is
-/// asked nothing more; a fall again forgets when it came back, while an
-/// hour that couldn't read its figure leaves it as it was. A line back
+/// asked nothing more. A fall while marked back ends its run, so the same
+/// hour reopens it, counted, due afresh and asked as a fall after closing
+/// is, since what was said of its fix didn't hold; a fall before it came
+/// back changes nothing. An hour that couldn't read its figure leaves it
+/// as it was. A line back
 /// its week, though, closes through such hours as it would back in, by
 /// its word or unexplained, since no hour has read it falling: a figure
 /// no longer carried would otherwise hold it open for good, late to
@@ -130,7 +133,9 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
 pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
     match back {
         Back::Fallen => {
-            entry.back = None;
+            if entry.back.take().is_some() {
+                entry.open = false;
+            }
             return;
         }
         Back::Unread if entry.back.is_none() => return,
@@ -159,15 +164,16 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
 }
 
 /// Whether `entry`, open and held to a fix shown, has its fix named with
-/// `--done` while no measure this hour carries it. Its figure can't come
-/// back in to show the fix, so it would stay open for good, or close a day
-/// on as gone with the fix its owner named left uncounted. Only an hour
-/// that read its source shows that: one whose rule says what it measures
-/// is gone, or whose source made other lines but not it. A measure that
-/// came back unread still carries its key, and a source that couldn't
-/// read may make nothing, or say so under a key of its own, as his apps
-/// do while a call is on, so such an hour leaves the line as it is.
-pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure]) -> bool {
+/// `--done` while no measure this hour, at `now`, carries it. Its figure
+/// can't come back in to show the fix, so it would stay open for good, or
+/// close a day on as gone with the fix its owner named left uncounted. An
+/// hour that read its source shows that at once: one whose rule says what
+/// it measures is gone, or whose source made other lines but not it. A
+/// source that couldn't read may make nothing, or say so under a key of
+/// its own, as his apps do while a call is on, so such an hour shows it
+/// only once a day has passed since the line was last found red: no call
+/// lasts that long, and a measure no longer made never tells.
+pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> bool {
     let key = entry.key.strip_prefix("hour:").unwrap_or(&entry.key);
     // A line filed for each of its measure's owners carries the owner
     // after the measure's key.
@@ -187,7 +193,8 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure]) -> bool {
         )
         && !measures.iter().any(carried)
         && (super::gone(key, measures)
-            || super::left_by_its_source(key, entry.owner.as_deref(), measures))
+            || super::left_by_its_source(key, entry.owner.as_deref(), measures)
+            || now >= entry.last_to + DAY)
 }
 
 /// Closes `entry` at `now`, counted fixed by the fix its owner named.

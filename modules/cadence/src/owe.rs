@@ -205,7 +205,8 @@ fn drags(kind: &str) -> bool {
 /// lands after its class dips under the bar, and its old cases still
 /// count. A line the hour holds to a fix shown keeps the fix named and
 /// stays open until an hour finds it back in, since the fix is shown only
-/// by its figure then, or carries it no more; one the hour closed back
+/// by its figure then, or carries it no more, as soon as it has read the
+/// line's source or a day after it last found it red; one the hour closed back
 /// unexplained takes a fix named after. An ask unproven its cell closed is
 /// its cell's to restate, and one the hour closed holds nothing, as it
 /// says; another drag the hour closed holds nothing, so it is unfiled.
@@ -226,8 +227,8 @@ pub(crate) fn done(
                 at: now,
             });
             return Ok(format!(
-                "cadence: {key} is fixed by {fix}, closing at the next hour that finds it back in \
-                 or carries it no more"
+                "cadence: {key} is fixed by {fix}, closing once an hour finds it back in, or \
+                 carries it no more once it reads its source or a day after it was last red"
             ));
         }
         entry.open = false;
@@ -708,8 +709,9 @@ mod tests {
             (said, ledger[0].open, ledger[0].shown.word.clone()),
             (
                 Ok(format!(
-                    "cadence: {key} is fixed by core #6000, closing at the next hour that \
-                     finds it back in or carries it no more"
+                    "cadence: {key} is fixed by core #6000, closing once an hour finds it \
+                     back in, or carries it no more once it reads its source or a day after \
+                     it was last red"
                 )),
                 true,
                 Some(Word {

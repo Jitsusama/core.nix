@@ -6,6 +6,8 @@ use super::*;
 use crate::findings::hubs::put_late;
 use crate::findings::shown::LIVE_WITHIN;
 
+mod hearing;
+
 const NOW: i64 = 1_800_000_000;
 
 fn red(key: &str) -> Measure {
@@ -330,6 +332,37 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
     );
 }
 
+/// A fall while a line is marked back ends its run, as a fall after it
+/// closed does: the line reopens, counted, due afresh and asked again, and
+/// the word said of its fix, which didn't hold, is gone with the run.
+#[test]
+fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
+    let mut ledger = Vec::new();
+    file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    ledger[0].shown.word = Some(Word {
+        said: Said::Change {
+            text: "core #7196".to_owned(),
+            live: Live::Merged,
+        },
+        at: NOW + 7200,
+    });
+    let asked = file_and_ask(&mut ledger, &[red("slips")], "2026-11-16", NOW + 2 * DAY);
+    assert_eq!(
+        (
+            ledger.len(),
+            ledger[0].open,
+            ledger[0].reopened,
+            ledger[0].back.is_none(),
+            ledger[0].shown.is_empty(),
+            ledger[0].due > NOW + 2 * DAY,
+            asked.len(),
+        ),
+        (1, true, 1, true, true, true, 1),
+        "a fall while back didn't reopen its own line, counted, due afresh and asked"
+    );
+}
+
 /// An hour whose measure went unread, or that carried none, says nothing
 /// of a fall, so a line back in keeps the day it came back and stays open;
 /// only a fall read as one forgets it.
@@ -539,8 +572,9 @@ fn a_held_line_s_question_says_only_how_it_closes() {
 /// open for good or closing as gone, its fix uncounted. An hour whose
 /// measure came back unread tells nothing, and nor does one whose source
 /// made nothing or said it couldn't read under a key of its own, as his
-/// apps do while a call is on, so each leaves it open; one whose fix
-/// wasn't named closes no such way.
+/// apps do while a call is on, so each leaves it open, until a day has
+/// passed since it was last found red, as for a measure no longer made.
+/// One whose word names no fix is left to close as gone, uncounted.
 #[test]
 fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     let mut ledger = Vec::new();
@@ -550,15 +584,24 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         &[
             red("slips:a"),
             red("relay:x"),
-            red("unnamed"),
+            red("slips:c"),
             red(&launcher),
+            red("lone"),
         ],
         "2026-11-14",
         NOW,
     );
-    for e in ledger.iter_mut().filter(|e| e.key != "hour:unnamed") {
+    for e in &mut ledger {
+        let said = if e.key == "hour:slips:c" {
+            Said::Change {
+                text: "core #7196".to_owned(),
+                live: Live::No,
+            }
+        } else {
+            Said::Fix("core #7196".to_owned())
+        };
         e.shown.word = Some(Word {
-            said: Said::Fix("core #7196".to_owned()),
+            said,
             at: NOW + 100,
         });
     }
@@ -567,13 +610,14 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     file(
         &mut ledger,
         &[unread, red("relay:y"), apps_unread],
-        "2026-11-15",
-        NOW + 2 * DAY,
+        "2026-11-14",
+        NOW + 3600,
     );
-    file(&mut ledger, &[], "2026-11-16", NOW + 3 * DAY);
-    for key in ["hour:slips:a".to_owned(), format!("hour:{launcher}")] {
+    file(&mut ledger, &[], "2026-11-14", NOW + 7200);
+    let open = |ledger: &[Entry], key: &str| ledger.iter().any(|e| e.open && e.key == key);
+    for key in ["hour:slips:a", &format!("hour:{launcher}"), "hour:lone"] {
         assert!(
-            ledger.iter().any(|e| e.open && e.key == key),
+            open(&ledger, key),
             "{key}, its fix named, closed in an hour that couldn't read its source"
         );
     }
@@ -581,16 +625,26 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     file(
         &mut ledger,
         &[back("slips:b"), back(&chrome)],
-        "2026-11-17",
-        NOW + 4 * DAY,
+        "2026-11-14",
+        NOW + 3 * 3600,
     );
+    assert!(
+        open(&ledger, "hour:lone"),
+        "a line whose source can't be told read closed before a day had passed"
+    );
+    file(&mut ledger, &[back("slips:b")], "2026-11-15", NOW + DAY);
     let how = |key: &str| {
         ledger
             .iter()
             .find(|e| e.key == key)
             .map(|e| (e.open, e.shown.ended.map(|ended| ended.how)))
     };
-    for key in ["hour:slips:a", "hour:relay:x", &format!("hour:{launcher}")] {
+    for key in [
+        "hour:slips:a",
+        "hour:relay:x",
+        &format!("hour:{launcher}"),
+        "hour:lone",
+    ] {
         assert_eq!(
             how(key),
             Some((false, Some(How::Fixed))),
@@ -598,160 +652,8 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         );
     }
     assert_eq!(
-        how("hour:unnamed"),
-        Some((true, None)),
-        "a line carried no more with its fix unnamed closed"
+        how("hour:slips:c"),
+        Some((false, None)),
+        "a line gone whose word named no fix wasn't closed uncounted"
     );
-}
-
-/// A stranger's answer is said in the hour it came, its id rid of control
-/// characters, since a stranger wrote it and it reaches the terminal; each
-/// hour after hears it again, and says nothing of it.
-#[test]
-fn a_stranger_s_answer_is_said_once_rid_of_control_characters() {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-    let mut reply = message(
-        NOW + 600,
-        "STRANGER",
-        "CADENCE",
-        Some(&questions[0].id),
-        "None: it fixed itself.",
-    );
-    reply.id.push_str("\u{1b}[2J");
-    let replies = std::slice::from_ref(&reply);
-    let said = hear(&mut ledger, &questions, replies, NOW + 3600);
-    assert!(
-        said.len() == 1 && !said[0].contains(char::is_control),
-        "a stranger's answer wasn't said once, rid of control characters: {said:?}"
-    );
-    let said = hear(&mut ledger, &questions, replies, NOW + 2 * 3600);
-    assert!(
-        said.is_empty(),
-        "a stranger's answer from an hour before was said again: {said:?}"
-    );
-}
-
-/// A word stamped ahead of the hour, as by a sender's clock running fast,
-/// is heard only once an hour reaches its stamp, so the owner's word after
-/// it still stands through every hour that hears both again.
-#[test]
-fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-    let ahead = message(
-        NOW + 10 * DAY,
-        "OWNER",
-        "CADENCE",
-        Some(&questions[0].id),
-        "None: a holiday.",
-    );
-    let _ = hear(
-        &mut ledger,
-        &questions,
-        std::slice::from_ref(&ahead),
-        NOW + 3600,
-    );
-    let after = message(
-        NOW + 7200,
-        "OWNER",
-        "CADENCE",
-        Some(&questions[0].id),
-        "Fixed: core #7196.",
-    );
-    let replies = [ahead, after];
-    for hour in [NOW + 7200, NOW + 3 * 3600, NOW + DAY] {
-        let _ = hear(&mut ledger, &questions, &replies, hour);
-        assert_eq!(
-            ledger[0]
-                .shown
-                .word
-                .as_ref()
-                .map(|w| (w.said.clone(), w.at)),
-            Some((
-                Said::Change {
-                    text: "Fixed: core #7196.".to_owned(),
-                    live: Live::No
-                },
-                NOW + 7200
-            )),
-            "a word stamped ahead of the hour outstood the owner's word after it at {hour}"
-        );
-    }
-}
-
-/// An owner often quotes a change as code, and may number the one answer
-/// to a question of one line; neither hides the word it says.
-#[test]
-fn a_quoted_or_numbered_answer_still_names_its_fix() {
-    let change = |text: &str| {
-        Some(Said::Change {
-            text: text.to_owned(),
-            live: Live::No,
-        })
-    };
-    for (fix, said) in [
-        ("`core #7196` stops it.", "core #7196 stops it."),
-        ("Fixed: `core #7196`.", "Fixed: core #7196."),
-    ] {
-        assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
-    }
-    assert_eq!(
-        word_of("`None:` a holiday."),
-        Some(Said::Unneeded("a holiday.".to_owned())),
-        "a quoted None: wasn't read as needing no fix"
-    );
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-    for (n, numbered) in [
-        "1. None: a holiday.",
-        "1) None: a holiday.",
-        "1: None: a holiday.",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let at = NOW + 600 * (i64::try_from(n).expect("a few") + 1);
-        let reply = message(at, "OWNER", "CADENCE", Some(&questions[0].id), numbered);
-        let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
-        assert_eq!(
-            ledger[0]
-                .shown
-                .word
-                .as_ref()
-                .map(|w| (w.said.clone(), w.at)),
-            Some((Said::Unneeded("a holiday.".to_owned()), at)),
-            "{numbered:?}, the answer to a question of one line, wasn't heard"
-        );
-    }
-}
-
-/// Whoever a line was put to may name its fix, and so may whoever its
-/// question went to beside its owner; a stranger to both may not.
-#[test]
-fn a_word_counts_from_whoever_the_line_was_put_to_or_its_question_went_to() {
-    for (sender, put, went) in [
-        ("HELPER", true, false),
-        ("DELEGATE", false, true),
-        ("STRANGER", false, false),
-    ] {
-        let mut ledger = Vec::new();
-        let mut questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-        ledger[0].put_to.push("HELPER".to_owned());
-        questions[0].to.push("@DELEGATE".to_owned());
-        let reply = message(
-            NOW + 600,
-            sender,
-            "CADENCE",
-            Some(&questions[0].id),
-            "None: a holiday.",
-        );
-        let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
-        assert_eq!(
-            ledger[0].shown.word.is_some(),
-            put || went,
-            "{sender}'s word counted where it shouldn't, or not where it should (put to it: \
-             {put}, its question went to it: {went})"
-        );
-    }
 }
