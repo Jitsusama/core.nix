@@ -30,11 +30,12 @@ const QUOTES: &str = "Words in double quotes outside backticks are others', repo
 /// that one came (#7498's round, F62), so the words say what does move or
 /// close a line, rather than offering a reply that would be dropped; most
 /// lines name no `cadence owe` command, so none is promised them (#7498's
-/// fifth round, F93, F105, F116).
+/// fifth round, F93, F105, F116), and a miss's names `pain-points test`,
+/// so no one command is (#7498's whole round, F120).
 const ANSWER: &str = "land it by a date, move it with its cause and a new date, or close it \
                       with a reason. A reply is counted as given but moves nothing: a line \
-                      closes once its figure is back in, or, where it names a `cadence owe` \
-                      command, with that command";
+                      closes once its figure is back in, or, where it names a command, with \
+                      that command";
 
 /// The questions to put, one per owner, from the `(owner, text)` pairs
 /// the hour filed; a line with no owner is put to nobody.
@@ -272,9 +273,11 @@ mod tests {
         // moves the line fail here (#7498's round, F62).
         assert!(
             one.contains("A reply is counted as given but moves nothing")
-                && one.contains("where it names a `cadence owe` command, with that command"),
+                && one.contains("where it names a command, with that command")
+                && !one.contains("`cadence owe`"),
             "a question offered to move or close a line by reply, which nothing reads, or \
-             promised a `cadence owe` command its line may not name: {one}"
+             promised a `cadence owe` command its line may not name, as a miss's names \
+             `pain-points test`: {one}"
         );
     }
 
@@ -416,9 +419,11 @@ mod tests {
     fn a_presence_stamped_far_ahead_neither_hides_the_real_one_nor_names_its_orchestrator() {
         // A peer's forged presence, or a clock once fast, stamped years on
         // beside the owner's own current one (#7498's round, F85, F65).
+        // Ended, so it reaches nobody: were it ranked, the owner wouldn't be
+        // reached (#7498's whole round, F127).
         let mut forged = presence_at(
             "OWNER1",
-            "parked",
+            "ended",
             Some("laptop"),
             &serde_json::json!("2030-01-01T00:00:00Z"),
         );
