@@ -153,11 +153,17 @@ fn told_tally(config: &Config, id: &str, now: f64, within: Duration) -> Option<r
     // connect, which waits on a watch that has stopped accepting once its
     // queue is full; a watch answering a byte at a time would hold the
     // command as long as it liked too. So the whole exchange is waited on
-    // from here, and an exchange past it is left to its timeouts.
+    // from here. An exchange past it is left behind, and it ends when a
+    // read or the write outlasts its timeout, at the cap, or when the
+    // command exits, whichever comes first. A host that can't make the
+    // thread reads the history, as it would for a watch that's down.
     let (said, heard) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = said.send(asked_of(&socket, &ask, within));
-    });
+    std::thread::Builder::new()
+        .name("tally ask".to_owned())
+        .spawn(move || {
+            let _ = said.send(asked_of(&socket, &ask, within));
+        })
+        .ok()?;
     let line = heard.recv_timeout(within).ok()??;
     let told: Value = serde_json::from_slice(&line).ok()?;
     let tally: report::Tally = serde_json::from_value(told.get("tally")?.clone()).ok()?;
@@ -175,7 +181,10 @@ fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<V
     stream.set_write_timeout(Some(within)).ok()?;
     writeln!(stream, "{ask}").ok()?;
     // Said in full, so the watch ends the connection once it's answered.
-    stream.shutdown(std::net::Shutdown::Write).ok()?;
+    // macOS refuses this once the watch has answered and closed, which
+    // leaves that answer still waiting to be read, so a refusal is no
+    // reason to drop it.
+    let _ = stream.shutdown(std::net::Shutdown::Write);
     let mut answer = Vec::new();
     let mut chunk = [0_u8; 8 << 10];
     loop {

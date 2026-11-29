@@ -105,11 +105,11 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     );
 }
 
-// A watch that answers and closes its end before the command has read
-// it all is still heard. A timeout set again once the peer had gone left
-// a whole answer unread on macOS, which refuses one then; Linux takes it,
-// so there this holds without biting. An answer without its line break
-// is read to the close, so it's always read past that point.
+// A watch that answers without a line break and closes its end before
+// the command has read it all is still heard: the answer is read to the
+// close. macOS refuses a socket call made once the peer has gone, as a
+// timeout set between reads once was and the half-close still is, so
+// this bites there; on Linux it checks only that the close ends it.
 #[test]
 fn a_tally_told_and_closed_is_heard() {
     let dir = tempfile::tempdir().expect("a folder");
@@ -167,6 +167,16 @@ fn a_tally_told_slowly_or_at_length_is_passed_over() {
     let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
     let _ = asked.join();
     assert!(told.is_none(), "an answer past the cap was laid out");
+    // Nor does one that never breaks its line, which is otherwise read
+    // to the close.
+    let unbroken = format!("{}{}", " ".repeat(TOLD_AT_MOST), tally_at(now));
+    let asked = telling_as(dir.path(), unbroken);
+    let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
+    let _ = asked.join();
+    assert!(
+        told.is_none(),
+        "an answer past the cap with no line break was laid out"
+    );
     let within = format!("{}{}\n", " ".repeat(1 << 20), tally_at(now));
     let asked = telling_as(dir.path(), within);
     let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
