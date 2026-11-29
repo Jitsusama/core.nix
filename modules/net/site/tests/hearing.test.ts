@@ -51,6 +51,30 @@ it("holds records told on joining current once the watch stands live", () => {
   assert.equal(hearing.now().fresh, true);
 });
 
+// A page whose socket dropped stands stale until it joins again, and the
+// server tells a page joining a live watch what it holds before saying live
+// (local-sites/src/upstream.rs), so those records are as current as any.
+it("holds records told on joining again current once the watch stands live", () => {
+  const hearing = heardLive();
+  hearing.stands("concern", "stale");
+  assert.equal(hearing.now().fresh, false);
+  hearing.moved("concern", true);
+  assert.equal(hearing.now().fresh, false, "records told before the state were current");
+  hearing.stands("concern", "live");
+  assert.equal(hearing.now().fresh, true, "records told on joining again never counted");
+});
+
+// Joining again a watch the server holds as broken tells what it held from
+// before, then broken, so those records never count once it's live again.
+it("holds records told on joining a broken watch again stale once it goes live", () => {
+  const hearing = heardLive();
+  hearing.stands("concern", "stale");
+  hearing.moved("concern", true);
+  hearing.stands("concern", "broken");
+  hearing.stands("concern", "live");
+  assert.equal(hearing.now().fresh, false, "records from a broken watch were current");
+});
+
 it("counts a concern watch's unread answer until a whole one comes", async () => {
   const hearing = heardLive();
   hearing.problem("concern", "the feed sent a line that isn't JSON");

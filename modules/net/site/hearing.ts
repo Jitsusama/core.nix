@@ -25,7 +25,13 @@ class Hearing {
   // The watches whose unread lines may have held a record, until a whole answer comes.
   readonly #hiding = new Set<string>();
   readonly #raising = new Set<string>();
+  // How each watch last stood, as its feed said.
+  readonly #standing = new Map<string, string>();
   readonly #stopped = new Set<string>();
+  // The watches told records while the page stood stale, its socket made
+  // again: the server tells a page joining what it holds before the state,
+  // so they're current if the state it says next is live.
+  readonly #rejoining = new Set<string>();
   readonly #fresh = new Set<string>();
 
   constructor(kinds: readonly string[]) {
@@ -35,12 +41,15 @@ class Hearing {
   /**
    * The watch of `kind` handed over records, all of them when `whole`. A
    * page joining is told them before the state, so they count as current
-   * unless told while the watch stood stale or broken, when they're only
-   * what it held from before.
+   * unless told while the watch stood broken, when they're only what it
+   * held from before. Told while it stood stale, they're what a page
+   * joining again is told, current only once the server says live.
    */
   moved(kind: string, whole: boolean): void {
     if (!this.#stopped.has(kind)) {
       this.#fresh.add(kind);
+    } else if (this.#standing.get(kind) === "stale") {
+      this.#rejoining.add(kind);
     }
     if (whole && !this.#raising.has(kind)) {
       this.#problems.delete(kind);
@@ -50,14 +59,18 @@ class Hearing {
 
   /** The watch of `kind` now stands as `state`. */
   stands(kind: string, state: string): void {
+    this.#standing.set(kind, state);
     if (state === "stale" || state === "broken") {
       this.#stopped.add(kind);
     } else {
       this.#stopped.delete(kind);
     }
-    if (state !== "live") {
+    if (state === "live" && this.#rejoining.has(kind)) {
+      this.#fresh.add(kind);
+    } else if (state !== "live") {
       this.#fresh.delete(kind);
     }
+    this.#rejoining.delete(kind);
   }
 
   /** The watch of `kind` couldn't read `what`. */
