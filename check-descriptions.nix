@@ -5056,6 +5056,12 @@
     the shell finds the keyboard's light among the kernel's and hears each change its firmware
     makes, once, with its level, off as dark
   '';
+  the-keys-lab-reads-its-traces = ''
+    the keys lab, reading Qt's profiler traces written by hand, splits an opening's time where
+    its work was done and counts a range across that point once, says a kept opening kept and a
+    toggle that shut the launcher no opening, adds traces merged place by place, numbers each
+    search apart across them, and names an unreadable trace while reading the rest
+  '';
   the-launcher-acts-only-on-what-it-can = ''
     a program's act on a copy shows only while the clipboard holds what it takes, a picture, one
     web address, or an existing file's path, markdown for the reader and a document for zathura,
