@@ -38,9 +38,14 @@ const hubs = new Map([
 
 /**
  * A map that drew each of `cells` in the hub of its key, each named by the
- * rung `named` gives it, else by a title of its own.
+ * rung `named` gives it, else by a title of its own, and that holds who
+ * started each cell as `startedBy` says, as the page feeds it from a forage.
  */
-function drew(cells: Record<string, string>, named: Record<string, string> = {}): Model {
+function drew(
+  cells: Record<string, string>,
+  named: Record<string, string> = {},
+  startedBy: Record<string, string> = {},
+): Model {
   const byAddress = new Map(
     Object.entries(cells).map(([address, key]) => {
       const hub = hubs.get(key) ?? null;
@@ -53,7 +58,7 @@ function drew(cells: Record<string, string>, named: Record<string, string> = {})
       ];
     }),
   );
-  return { hubs, byAddress };
+  return { hubs, byAddress, startedBy: new Map(Object.entries(startedBy)) };
 }
 
 function reading(cells: Reading["cells"]): Reading {
@@ -105,6 +110,61 @@ it("a session in no network is named, with its starter or else nobody to tell", 
   assert.deepEqual(reach.failures, [
     { cell: "TERN07", orchestration: null, owner: "KESTRL", why: "ungrouped" },
     { cell: "TERN08", orchestration: null, why: "ungrouped" },
+  ]);
+});
+
+it("a session in no network is told of by the starter the page holds, as it feeds it", () => {
+  // The record names no starter: only the page's own map of who started
+  // whom, read from a forage, does.
+  const now = reading([{ name: "TERN12", machine: "skiff", type: "session", networks: [] }]);
+  const model = drew({ TERN12: "#machine.skiff" }, {}, { TERN12: "KESTRL" });
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "TERN12", orchestration: null, owner: "KESTRL", why: "ungrouped" },
+  ]);
+});
+
+it("a session said to have started itself has no starter to tell", () => {
+  const now = reading([
+    { name: "TERN13", machine: "skiff", type: "session", started_by: "TERN13", networks: [] },
+    { name: "TERN14", machine: "skiff", type: "session", networks: [] },
+  ]);
+  const model = drew(
+    { TERN13: "#machine.skiff", TERN14: "#machine.skiff" },
+    {},
+    { TERN14: "TERN14" },
+  );
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "TERN13", orchestration: null, why: "ungrouped" },
+    { cell: "TERN14", orchestration: null, why: "ungrouped" },
+  ]);
+});
+
+it("a session named by its place in a led orchestration is told of to its lead, its starter first", () => {
+  const now = reading([
+    { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
+    { name: "TERN15", type: "session", networks: ["orchestration.kestrl"] },
+    { name: "TERN16", type: "session", started_by: "TERN15", networks: ["orchestration.kestrl"] },
+  ]);
+  const named = { TERN15: "place", TERN16: "place" };
+  const model = drew(
+    {
+      KESTRL: "orchestration.kestrl",
+      TERN15: "orchestration.kestrl",
+      TERN16: "orchestration.kestrl",
+    },
+    named,
+  );
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "TERN15", orchestration: "kestrl", owner: "KESTRL", why: "unnamed" },
+    { cell: "TERN16", orchestration: "kestrl", owner: "TERN15", why: "unnamed" },
+  ]);
+});
+
+it("a lead named by its place, with no starter, has nobody to tell but itself, so nobody", () => {
+  const now = reading([{ name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] }]);
+  const model = drew({ KESTRL: "orchestration.kestrl" }, { KESTRL: "place" });
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "KESTRL", orchestration: "kestrl", why: "unnamed" },
   ]);
 });
 
