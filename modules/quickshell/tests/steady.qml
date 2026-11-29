@@ -476,12 +476,12 @@ QtObject {
         if (listings !== 2 || listedRows.some(rows => rows[0] !== "agents"))
             failures.push(`a refresh listed its place ${listings} times, not once a listing`);
         listings = 0;
-        const peopleWhole = { source: peoplePlace, kind: "everything" };
-        const agentsWhole = { source: agentsPlace, kind: "everything" };
-        Steady.listedOnce(refresh, peopleWhole, lister(peoplePlace), inAgents);
-        Steady.listedOnce(refresh, peopleWhole, lister(peoplePlace), inAgents);
-        Steady.listedOnce(null, agentsWhole, lister(agentsPlace), inAgents);
-        Steady.listedOnce(null, agentsWhole, lister(agentsPlace), inAgents);
+        const peopleEverything = { source: peoplePlace, kind: "everything" };
+        const agentsEverything = { source: agentsPlace, kind: "everything" };
+        Steady.listedOnce(refresh, peopleEverything, lister(peoplePlace), inAgents);
+        Steady.listedOnce(refresh, peopleEverything, lister(peoplePlace), inAgents);
+        Steady.listedOnce(null, agentsEverything, lister(agentsPlace), inAgents);
+        Steady.listedOnce(null, agentsEverything, lister(agentsPlace), inAgents);
         if (listings !== 4)
             failures.push(`a place not said again was listed ${listings} times, not 4`);
 
@@ -493,12 +493,29 @@ QtObject {
         listings = 0;
         const relisted = { due: [agentsPlace], listed: [] };
         const madeAgain = [{ row: { from: agentsPlace, key: "again" } }];
-        Steady.listedOnce(relisted, agentsWhole, lister(agentsPlace), inAgents);
-        Steady.listedOnce(relisted, agentsWhole, lister(agentsPlace), madeAgain);
-        Steady.listedOnce(relisted, agentsWhole, lister(agentsPlace), []);
-        Steady.listedOnce(relisted, agentsWhole, lister(agentsPlace), []);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), inAgents);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), madeAgain);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), []);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), []);
         if (listings !== 2 || relisted.listed.length !== 1)
             failures.push(`a step left listed its place ${listings} times, not twice`);
+
+        // A place's whole lists its everything as it lists, as Launcher.qml's
+        // listedWhole does, so a step left lists both again and keeps each
+        // once: the whole, put back, never drops the everything listed
+        // inside it.
+        listings = 0;
+        const relistedWhole = { due: [agentsPlace], listed: [] };
+        const agentsWholeOf = { source: agentsPlace, kind: "whole" };
+        const wholeLister = steps => () => Steady.listedOnce(relistedWhole, agentsEverything,
+            lister(agentsPlace), steps).concat(["parts"]);
+        Steady.listedOnce(relistedWhole, agentsWholeOf, wholeLister(inAgents), inAgents);
+        Steady.listedOnce(relistedWhole, agentsWholeOf, wholeLister([]), []);
+        Steady.listedOnce(relistedWhole, agentsEverything, lister(agentsPlace), []);
+        const keptKinds = relistedWhole.listed.map(one => one.kind).sort().join(" ");
+        if (listings !== 2 || keptKinds !== "everything whole")
+            failures.push(`a whole listed again kept ${keptKinds} after ${listings} listings,`
+                + " not each once after 2");
 
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);

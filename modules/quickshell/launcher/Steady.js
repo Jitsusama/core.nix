@@ -113,8 +113,10 @@ function listedOnce(refresh, listing, list, steps) {
         return known.rows;
     }
     const rows = list();
+    // Found again, not by `at`: a listing can list another as it lists, as
+    // a place's whole lists its everything, which moves those after it.
     if (known !== undefined) {
-        refresh.listed.splice(at, 1);
+        refresh.listed.splice(refresh.listed.indexOf(known), 1);
     }
     refresh.listed.push({ source, kind, rows, under });
     return rows;
