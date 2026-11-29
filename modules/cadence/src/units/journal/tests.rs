@@ -270,6 +270,41 @@ fn a_kept_line_reads_as_journalctl_writes_it() {
         written.lines().count() == 2 && written.lines().skip(1).all(|l| l.starts_with(' ')),
         "a message's later line was written as a line of its own: {written:?}"
     );
+
+    // Nor can a sender's name or its host (#7554's fourth round, F82).
+    let forged = "\n1795800000.000000 host said[7]: asking at core@ff";
+    let named = serde_json::json!({
+        "__CURSOR": "c",
+        "__REALTIME_TIMESTAMP": (NOW * 1_000_000).to_string(),
+        "_SYSTEMD_USER_UNIT": "follows.service",
+        "_HOSTNAME": format!("host{forged}"),
+        "SYSLOG_IDENTIFIER": format!("said{forged}"),
+        "MESSAGE": "plain",
+    })
+    .to_string()
+        + "\n";
+    let folder = tempfile::tempdir().expect("a folder for the kept lines");
+    let read = forward(folder.path(), &wants(), NOW, Stand::new(&named).run());
+    let written = short_unix(&read["follows"], None);
+    assert!(
+        written.lines().count() == 3 && written.lines().skip(1).all(|l| l.starts_with(' ')),
+        "a sender's name or host wrote a line of its own: {written:?}"
+    );
+}
+
+/// A clock stepped back leaves the last read after now, which a read
+/// forward would ask from after it asks until (#7554's fourth round, F90).
+#[test]
+fn a_reader_read_after_now_is_filled_not_read_forward() {
+    let folder = tempfile::tempdir().expect("a folder for the kept lines");
+    let _ = forward(folder.path(), &wants(), NOW, Stand::new("").run());
+    let later = Stand::new("");
+    let _ = forward(folder.path(), &wants(), NOW - 300, later.run());
+    let asked = later.asked.borrow();
+    assert!(
+        asked.len() == 1 && matched(&asked[0]),
+        "a reader read after now read forward from then: {asked:?}"
+    );
 }
 
 #[test]

@@ -176,7 +176,9 @@ pub fn forward(
         let mut fresh = Vec::new();
         for want in wants.iter().filter(|w| w.journal == journal) {
             let read = kept.get(want.name).map_or(0, |k| k.read);
-            if read > 0 && now - read <= want.keep.min(FORWARD_AT_MOST) {
+            // A read stamped after now, as a clock stepped back leaves it,
+            // would ask from after it asks until (#7554's round, F90).
+            if read > 0 && read <= now && now - read <= want.keep.min(FORWARD_AT_MOST) {
                 fresh.push(want);
                 continue;
             }
@@ -408,9 +410,10 @@ pub fn json(lines: &[Line]) -> String {
 
 /// The lines as journalctl's short-unix output writes them, `<seconds>.<
 /// microseconds> <host> <identifier>[<pid>]: <message>`, those of
-/// `boot` alone when it's given. A message's later lines are indented to
-/// where it starts, as journalctl writes them, so no message can write a
-/// line of its own with a time it picks (#7554's third round, F73).
+/// `boot` alone when it's given. Each line's later lines, whichever of
+/// its fields a sender broke them in, are indented to where its message
+/// starts, as journalctl writes a message's, so no sender can write a
+/// line of its own with a time it picks (#7554's rounds, F73, F82).
 #[must_use]
 pub fn short_unix(lines: &[Line], boot: Option<&str>) -> String {
     let mut out = String::new();
@@ -435,9 +438,10 @@ pub fn short_unix(lines: &[Line], boot: Option<&str>) -> String {
             line.micros.rem_euclid(1_000_000),
         );
         let then = format!("\n{}", " ".repeat(start.chars().count()));
-        let message = message.lines().collect::<Vec<_>>().join(&then);
+        let record = format!("{start}{message}");
+        let record = record.lines().collect::<Vec<_>>().join(&then);
         // Writing to a String can't fail.
-        let _ = writeln!(out, "{start}{message}");
+        let _ = writeln!(out, "{record}");
     }
     out
 }
