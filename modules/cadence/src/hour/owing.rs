@@ -819,6 +819,15 @@ fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
         "miss:",
         "miss-held:",
     ];
+    !own_rule.iter().any(|rule| key.starts_with(rule)) && left_by_its_source(key, owner, measures)
+}
+
+/// Whether no measure this hour carries `key`, filed without its `hour:`,
+/// itself or as the measure whose owner follows it, while its source made
+/// others: the one sign that its source was read and left it out, since a
+/// source that couldn't read may say so under a key of its own, as his
+/// apps' one unread line, or make nothing.
+fn left_by_its_source(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
     let carried = |m: &Measure| {
         key == m.key
             || key
@@ -834,8 +843,7 @@ fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
     let source = filed
         .rsplit_once(':')
         .map(|(source, _)| format!("{source}:"));
-    !own_rule.iter().any(|rule| key.starts_with(rule))
-        && !measures.iter().any(carried)
+    !measures.iter().any(carried)
         && source.is_some_and(|source| measures.iter().any(|m| m.key.starts_with(&source)))
 }
 

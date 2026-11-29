@@ -1,4 +1,5 @@
 use super::super::super::measure;
+use super::super::super::measures::apps;
 use super::super::super::put::asks;
 use super::super::{Class, Measure, file};
 use super::*;
@@ -354,6 +355,38 @@ fn a_line_back_in_keeps_its_day_back_through_an_hour_that_cant_read_it() {
     );
 }
 
+/// A line back in whose figure then goes uncarried, or unread, is never
+/// read falling, so its week back still runs out: it closes unexplained,
+/// or by its word, rather than staying open for good, late to nobody.
+#[test]
+fn a_line_back_whose_figure_goes_unseen_still_closes_once_its_week_is_out() {
+    for (word, how) in [
+        (None, How::Unexplained),
+        (Some(Said::Unneeded("a holiday".to_owned())), How::Unneeded),
+    ] {
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+        file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+        ledger[0].shown.word = word.map(|said| Word {
+            said,
+            at: NOW + 3600,
+        });
+        let unread = measure("slips", Class::Slip, 0.0, None);
+        file(&mut ledger, &[unread], "2026-11-17", NOW + 3 * DAY);
+        file(&mut ledger, &[], "2026-11-20", NOW + 6 * DAY);
+        assert!(
+            ledger[0].open,
+            "a line unseen closed before its week back was out"
+        );
+        file(&mut ledger, &[], "2026-11-21", NOW + 7 * DAY);
+        assert_eq!(
+            (ledger[0].open, ledger[0].shown.ended.map(|e| e.how)),
+            (false, Some(how)),
+            "a line back a week, its figure unseen since, didn't close {how:?}"
+        );
+    }
+}
+
 /// A line reopened by a fall is a new run, so the reply that closed its
 /// last run names no fix of this one.
 #[test]
@@ -502,16 +535,24 @@ fn a_held_line_s_question_says_only_how_it_closes() {
 }
 
 /// A line whose fix its owner named closes fixed once a read finds no
-/// measure carrying it, whether its source made nothing this hour or made
-/// others but it, rather than staying open for good or closing as gone,
-/// its fix uncounted. An hour whose measure came back unread tells nothing,
-/// so leaves it open, and one whose fix wasn't named closes no such way.
+/// measure carrying it while its source made others, rather than staying
+/// open for good or closing as gone, its fix uncounted. An hour whose
+/// measure came back unread tells nothing, and nor does one whose source
+/// made nothing or said it couldn't read under a key of its own, as his
+/// apps do while a call is on, so each leaves it open; one whose fix
+/// wasn't named closes no such way.
 #[test]
 fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     let mut ledger = Vec::new();
+    let launcher = format!("{}launcher", apps::FIGURE);
     file_and_ask(
         &mut ledger,
-        &[red("slips"), red("relay:x"), red("unnamed")],
+        &[
+            red("slips:a"),
+            red("relay:x"),
+            red("unnamed"),
+            red(&launcher),
+        ],
         "2026-11-14",
         NOW,
     );
@@ -521,25 +562,35 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
             at: NOW + 100,
         });
     }
-    let unread = measure("slips", Class::Slip, 0.0, None);
+    let unread = measure("slips:a", Class::Slip, 0.0, None);
+    let apps_unread = measure(apps::UNREAD, Class::Apps, 0.0, None);
     file(
         &mut ledger,
-        &[unread, red("relay:y")],
+        &[unread, red("relay:y"), apps_unread],
         "2026-11-15",
         NOW + 2 * DAY,
     );
-    assert!(
-        ledger.iter().any(|e| e.open && e.key == "hour:slips"),
-        "a line whose fix was named closed in an hour that couldn't read its measure"
-    );
     file(&mut ledger, &[], "2026-11-16", NOW + 3 * DAY);
+    for key in ["hour:slips:a".to_owned(), format!("hour:{launcher}")] {
+        assert!(
+            ledger.iter().any(|e| e.open && e.key == key),
+            "{key}, its fix named, closed in an hour that couldn't read its source"
+        );
+    }
+    let chrome = format!("{}chrome", apps::FIGURE);
+    file(
+        &mut ledger,
+        &[back("slips:b"), back(&chrome)],
+        "2026-11-17",
+        NOW + 4 * DAY,
+    );
     let how = |key: &str| {
         ledger
             .iter()
             .find(|e| e.key == key)
             .map(|e| (e.open, e.shown.ended.map(|ended| ended.how)))
     };
-    for key in ["hour:slips", "hour:relay:x"] {
+    for key in ["hour:slips:a", "hour:relay:x", &format!("hour:{launcher}")] {
         assert_eq!(
             how(key),
             Some((false, Some(How::Fixed))),
@@ -582,7 +633,8 @@ fn a_stranger_s_answer_is_said_once_rid_of_control_characters() {
 }
 
 /// A word stamped ahead of the hour, as by a sender's clock running fast,
-/// is taken as said then, so the owner's word after it still stands.
+/// is heard only once an hour reaches its stamp, so the owner's word after
+/// it still stands through every hour that hears both again.
 #[test]
 fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
     let mut ledger = Vec::new();
@@ -594,7 +646,12 @@ fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
         Some(&questions[0].id),
         "None: a holiday.",
     );
-    let _ = hear(&mut ledger, &questions, &[ahead], NOW + 3600);
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&ahead),
+        NOW + 3600,
+    );
     let after = message(
         NOW + 7200,
         "OWNER",
@@ -602,22 +659,25 @@ fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
         Some(&questions[0].id),
         "Fixed: core #7196.",
     );
-    let _ = hear(&mut ledger, &questions, &[after], NOW + 7200);
-    assert_eq!(
-        ledger[0]
-            .shown
-            .word
-            .as_ref()
-            .map(|w| (w.said.clone(), w.at)),
-        Some((
-            Said::Change {
-                text: "Fixed: core #7196.".to_owned(),
-                live: Live::No
-            },
-            NOW + 7200
-        )),
-        "a word stamped ahead of the hour outstood the owner's word after it"
-    );
+    let replies = [ahead, after];
+    for hour in [NOW + 7200, NOW + 3 * 3600, NOW + DAY] {
+        let _ = hear(&mut ledger, &questions, &replies, hour);
+        assert_eq!(
+            ledger[0]
+                .shown
+                .word
+                .as_ref()
+                .map(|w| (w.said.clone(), w.at)),
+            Some((
+                Said::Change {
+                    text: "Fixed: core #7196.".to_owned(),
+                    live: Live::No
+                },
+                NOW + 7200
+            )),
+            "a word stamped ahead of the hour outstood the owner's word after it at {hour}"
+        );
+    }
 }
 
 /// An owner often quotes a change as code, and may number the one answer

@@ -122,19 +122,23 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
 /// back `UNEXPLAINED_DAYS` with no word, each counted apart. Until then it
 /// is marked back, so it goes late to nobody, and as it is open it is
 /// asked nothing more; a fall again forgets when it came back, while an
-/// hour that couldn't read its figure leaves it as it was.
+/// hour that couldn't read its figure leaves it as it was. A line back
+/// its week, though, closes through such hours as it would back in, by
+/// its word or unexplained, since no hour has read it falling: a figure
+/// no longer carried would otherwise hold it open for good, late to
+/// nobody and asked nothing.
 pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
     match back {
-        Back::In => {}
         Back::Fallen => {
             entry.back = None;
             return;
         }
-        Back::Unread => return,
+        Back::Unread if entry.back.is_none() => return,
+        Back::In | Back::Unread => {}
     }
     let since = entry.back.get_or_insert_with(|| date.to_owned());
     let unexplained = days_between(since, date).is_some_and(|days| days >= UNEXPLAINED_DAYS);
-    let how = match entry.shown.word.as_ref().map(|word| &word.said) {
+    let worded = match entry.shown.word.as_ref().map(|word| &word.said) {
         Some(
             Said::Fix(_)
             | Said::Change {
@@ -142,7 +146,11 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
             },
         ) => Some(How::Fixed),
         Some(Said::Unneeded(_)) => Some(How::Unneeded),
-        _ => unexplained.then_some(How::Unexplained),
+        _ => None,
+    };
+    let how = match back {
+        Back::In => worded.or(unexplained.then_some(How::Unexplained)),
+        _ => unexplained.then(|| worded.unwrap_or(How::Unexplained)),
     };
     if let Some(how) = how {
         entry.open = false;
@@ -153,10 +161,12 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
 /// Whether `entry`, open and held to a fix shown, has its fix named with
 /// `--done` while no measure this hour carries it. Its figure can't come
 /// back in to show the fix, so it would stay open for good, or close a day
-/// on as gone with the fix its owner named left uncounted. A measure that
-/// came back unread still carries its key, so that hour, which tells
-/// nothing, leaves the line as it is; a read that makes no lines at all
-/// shows the line isn't carried.
+/// on as gone with the fix its owner named left uncounted. Only an hour
+/// that read its source shows that: one whose rule says what it measures
+/// is gone, or whose source made other lines but not it. A measure that
+/// came back unread still carries its key, and a source that couldn't
+/// read may make nothing, or say so under a key of its own, as his apps
+/// do while a call is on, so such an hour leaves the line as it is.
 pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure]) -> bool {
     let key = entry.key.strip_prefix("hour:").unwrap_or(&entry.key);
     // A line filed for each of its measure's owners carries the owner
@@ -176,6 +186,8 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure]) -> bool {
             })
         )
         && !measures.iter().any(carried)
+        && (super::gone(key, measures)
+            || super::left_by_its_source(key, entry.owner.as_deref(), measures))
 }
 
 /// Closes `entry` at `now`, counted fixed by the fix its owner named.
@@ -254,9 +266,10 @@ fn to_whom(question: &Message) -> impl Iterator<Item = String> + '_ {
 /// whoever it was put to, or whoever its question went to; anyone else's
 /// is left out, and said in the warnings returned for the hour run at
 /// `now`, in seconds, only where the reply came within its last hour, since
-/// each hour hears again the days of replies before. A word is taken as
-/// said no later than `now`, so a sender's clock running ahead can't keep
-/// it standing past the words after it.
+/// each hour hears again the days of replies before. A reply stamped after
+/// `now`, as by a sender's clock running ahead, is heard only once an hour
+/// reaches its stamp: taken as said at `now`, each hour would say it again
+/// later, and it would outstand every word after it, `--done` included.
 #[must_use]
 pub fn hear(
     ledger: &mut [Entry],
@@ -272,8 +285,10 @@ pub fn hear(
         let Some(question) = reply.re.as_deref().and_then(|re| by_id.get(re)) else {
             continue;
         };
-        let stamped = stamped_at(&reply.id).unwrap_or_default() / 1000;
-        let at = stamped.min(now);
+        let at = stamped_at(&reply.id).unwrap_or_default() / 1000;
+        if at > now {
+            continue;
+        }
         for entry in ledger.iter_mut().filter(|e| {
             e.open
                 && super::is_asked(e)
@@ -291,7 +306,7 @@ pub fn hear(
             if !may {
                 // Each is a stranger's text, so none of it reaches the
                 // terminal as a control character.
-                if stamped >= now - 3600 {
+                if at >= now - 3600 {
                     warnings.push(format!(
                         "cadence: {} answered {} of {}, whose owner it isn't, so its word is \
                          left out",
