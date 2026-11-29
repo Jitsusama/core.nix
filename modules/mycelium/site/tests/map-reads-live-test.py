@@ -102,17 +102,31 @@ TWIN_RECEPTORS = 4
 # How long the checks wait for a twin of ten thousand cells to be read and judged, which is
 # patience, not a budget: a busy builder takes what it takes.
 TWIN_MS = 60_000
+# A builder's load moves a time by as much as twice between runs (docs/testing.md).
+LOAD_SPREAD = 2
+# The slowest the twin was seen to take in a build's sandbox, in milliseconds. A builder stood it
+# drawn at 2.2 s, answered Return in 210 ms (its longest task 157 ms), j and Return in 113 and .
+# in 105, read by an earlier stopwatch that also counted the driver's round trips and ended at
+# the map's script. Timed by the page itself, a World node painted it at 751 ms from the page
+# opening, 242 ms of it the take, answered Return in 67 ms, the slowest key, and was held by no
+# long task (28 November); the builder that took 2.2 s was about three times as slow, so its take
+# would be about 730 ms. Each run prints what the page timed
+# (test_the_map_answers_its_keys_at_ten_thousand).
+TWIN_DRAWN_SEEN_MS = 2200
+TWIN_TOOK_SEEN_MS = 730
+TWIN_KEY_SEEN_MS = 210
+TWIN_TASK_SEEN_MS = 157
 # The budgets the twin is held to, in milliseconds: its whole realm painted, from the page
-# opening; a key answered and painted, from the key going down; and the longest the page is held
-# by one task meanwhile. In the build's sandbox it stood drawn at 2.2 s, answered Return in 210 ms
-# (its longest task 157 ms), j and Return in 113 and . in 105, read by an earlier stopwatch
-# that also counted the driver's round trips and ended at the map's script; each run now prints
-# what the page itself timed (test_the_map_answers_its_keys_at_ten_thousand), the realm to its
-# paint, as the reader sees it. A builder's load moves a time by as much as twice between runs
-# (docs/testing.md), so each is set past that, where a regression a reader would feel still
-# fails: half a second is past which a key reads as lag, and a task past 400 ms drops frames he
-# would see.
+# opening; the take itself, from the reading being taken to its paint, which the page's load
+# leaves out; a key answered and painted, from the key going down; and the longest the page is
+# held by one task meanwhile. Each stands past the spread of the slowest seen, so a loaded
+# builder can't fail it alone (test_the_twin_budgets_stand_past_the_load_spread), and within
+# what a reader would feel: the realm's paint waits on the page's load too, which a busy builder
+# slows as well; a take past 1.5 s leaves the page under half a second free of each 2 s between
+# readings (site.ts's FLOOR_MS), as long as a key may wait; half a second is past which a key
+# reads as lag; and a task past 400 ms drops frames he would see.
 TWIN_DRAWN_MS = 6000
+TWIN_TOOK_MS = 1500
 TWIN_KEY_MS = 500
 TWIN_TASK_MS = 400
 # A crowd of networks, past the seven names a screen holds, around one cell
@@ -689,7 +703,7 @@ def test_the_map_draws_before_the_node_says_what_passed(
 # A node that serves no waits leaves who owes an answer to be guessed from
 # its messages (view.js), so before they answer Now says it doesn't know yet
 # rather than that nobody owes one.
-OWED_UNKNOWN = "Not known until the node's latest messages are read"
+OWED_UNKNOWN = "Not known: Still reading the node's latest messages."
 
 
 def test_now_says_who_owes_an_answer_is_unknown_until_messages_answer(
@@ -710,6 +724,34 @@ def test_now_says_who_owes_an_answer_is_unknown_until_messages_answer(
         OWED_UNKNOWN, timeout=PACE_MS
     )
     expect(drawer, "Now said owed answers where none are owed").not_to_contain_text("Answers Owed")
+    opened.close()
+
+
+# Who owes an answer is unknown for as long as the messages are unread, said as the line and
+# every drawer say how they stand: waited on past the patience, unreadable once the map isn't
+# live.
+OWED_WAITING = "Not known: Still waiting on the node's latest messages."
+OWED_BROKEN = "Not known: Couldn't read the node's latest messages."
+
+
+def test_who_owes_an_answer_is_unknown_as_the_messages_stand(
+    browser: Browser, slow_talk_served: Served
+) -> None:
+    root, server = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    page = opened.page
+    the_map_stands(page, "live")
+    page.keyboard.press(".")
+    expect(page.locator("#panel-title"), ". didn't open Now").to_have_text("Now")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "Now said who owes was unknown as reading past its patience").to_contain_text(
+        OWED_WAITING, timeout=TALK_PATIENCE_MS + PACE_MS
+    )
+    opened.loses(server)
+    the_map_stands(page, "stale")
+    expect(drawer, "Now said who owes was unknown as reading on a stale map").to_contain_text(
+        OWED_BROKEN, timeout=PACE_MS
+    )
     opened.close()
 
 
@@ -838,6 +880,54 @@ def test_a_line_saying_the_map_couldnt_draw_outlasts_its_patience_with_messages(
         COULDNT_DRAW, timeout=PACE_MS
     )
     expect(asof, "a reading that drew didn't say the map live again").to_contain_text("Live from")
+    opened.close()
+
+
+# A tab's timers can run late, as Chrome throttles a hidden one's, so the map's patience with
+# its messages can pass before its own timer (site.ts's, at TALK_PATIENCE_MS + 1) says so; this
+# holds that timer back by PATIENCE_LATE_MS, from before the page's first script.
+PATIENCE_LATE_MS = 6000
+PATIENCE_RUNS_LATE = f"""(() => {{
+  const set = globalThis.setTimeout;
+  globalThis.setTimeout = (run, wait, ...rest) =>
+    set(run, wait === {TALK_PATIENCE_MS + 1} ? wait + {PATIENCE_LATE_MS} : wait, ...rest);
+}})();"""
+# The next reading handed to the drawing fails to draw, as a broken one would, once site.ts
+# has handed it over: what the drawing first reads of it throws.
+BREAK_NEXT_READING = """() => {
+  const broken = { get() { throw new Error("a broken reading"); } };
+  const breaks = (e) => Object.defineProperty(e.detail, "machines", broken);
+  addEventListener("mycelium:now", breaks, { capture: true, once: true });
+}"""
+
+
+def test_a_drawer_hears_its_messages_waited_on_after_a_reading_that_couldnt_draw(
+    browser: Browser, slow_talk_served: Served, slow_talk_node: StandIn
+) -> None:
+    root, _ = slow_talk_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    opened.expecting("a reading failed to draw")
+    page = opened.page
+    page.add_init_script(PATIENCE_RUNS_LATE)
+    page.reload()
+    the_map_stands(page, "live")
+    cell_opens(page, "TERN01")
+    drawer = page.locator("#panel-body")
+    expect(drawer, "a cell's drawer didn't say it was reading").to_contain_text(DRAWER_READING)
+    # Past the patience, with its timer yet to say so, a reading handed over says the messages
+    # are waited on, and fails to draw, so the drawer still says they are read.
+    page.wait_for_timeout(TALK_PATIENCE_MS + 500)
+    page.evaluate(BREAK_NEXT_READING)
+    slow_talk_node.tell("cell", changed=[{"key": f"cell:{HEARD}", "standing": "moving"}])
+    asof = page.locator("#asof")
+    expect(asof, "a reading that failed to draw wasn't said").to_contain_text(
+        COULDNT_DRAW, timeout=PACE_MS
+    )
+    # Once the timer says the patience has passed, the drawer is told, as the reading that
+    # would have told it never drew.
+    expect(drawer, "a drawer kept reading what a reading that never drew waits on").to_contain_text(
+        DRAWER_WAITING, timeout=PATIENCE_LATE_MS + PACE_MS
+    )
     opened.close()
 
 
@@ -2555,11 +2645,14 @@ ARM = """({ selector, has, is, unlike, within }) => {
 # When the answer's frame was painted, from the last key, and the longest task from the first
 # key to then, taken from the observer's records rather than waiting on its delivery. The
 # check before it saw the answer read, so one never painted within `pace` ms fails the case;
-# evaluate has no clock of its own, and a wait on it would hold the build to its limit.
+# evaluate has no clock of its own, and a wait on it would hold the build to its limit. The
+# clock is stopped once the race settles, so no timer outlives the answer it timed.
 KEY_PAINTED = """async (pace) => {
-  const late = new Promise((_, missed) =>
-    setTimeout(() => missed(new Error(`no answer painted within ${pace} ms`)), pace));
-  const painted = await Promise.race([window.answered, late]);
+  let clock;
+  const late = new Promise((_, missed) => {
+    clock = setTimeout(() => missed(new Error(`no answer painted within ${pace} ms`)), pace);
+  });
+  const painted = await Promise.race([window.answered, late]).finally(() => clearTimeout(clock));
   window.longTasks.push(...window.longWatch.takeRecords());
   const within = window.longTasks.filter(
     (task) => task.startTime + task.duration > window.firstKey && task.startTime < painted,
@@ -2647,11 +2740,22 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         with capsys.disabled():
             print(f"drawn at {drawn} ms, in {took}; Return {first}; j Return {step}; . {now}")
         assert drawn <= TWIN_DRAWN_MS, f"ten thousand cells were painted only at {drawn} ms"
+        assert took <= TWIN_TOOK_MS, f"taking ten thousand cells cost {took} ms to its paint"
         for keys, answered in (("Return", first), ("j and Return", step), (".", now)):
             assert answered["took"] <= TWIN_KEY_MS, f"{keys} was answered in {answered}"
             assert answered["longest"] <= TWIN_TASK_MS, f"{keys} held the page: {answered}"
     finally:
         opened.close()
+
+
+def test_the_twin_budgets_stand_past_the_load_spread() -> None:
+    for budget, seen in (
+        (TWIN_DRAWN_MS, TWIN_DRAWN_SEEN_MS),
+        (TWIN_TOOK_MS, TWIN_TOOK_SEEN_MS),
+        (TWIN_KEY_MS, TWIN_KEY_SEEN_MS),
+        (TWIN_TASK_MS, TWIN_TASK_SEEN_MS),
+    ):
+        assert seen * LOAD_SPREAD <= budget, f"{seen} ms twice over passes its budget of {budget}"
 
 
 def test_a_cell_that_needs_you_takes_a_name_before_the_networks(
