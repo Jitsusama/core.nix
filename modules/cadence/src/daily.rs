@@ -678,12 +678,23 @@ mod tests {
         let mut ledger = Vec::new();
         let both = [finding("crashes:tec"), finding("failed:a.service")];
         findings::update(&mut ledger, &day, &both, &owners, &known);
-        let worse = found_since(&both, &ledger, DAY + 3600, |from| Day {
-            date: "d1".to_owned(),
-            from,
-            to: DAY + 3600,
-            ..Day::default()
+        // The hours since were read, once, from the day's end, so it's the
+        // kinds they couldn't read that keep each finding (F170).
+        let mut read = Vec::new();
+        let worse = found_since(&both, &ledger, DAY + 3600, |from| {
+            read.push(from);
+            Day {
+                date: "d1".to_owned(),
+                from,
+                to: DAY + 3600,
+                ..Day::default()
+            }
         });
+        assert_eq!(
+            read,
+            [DAY],
+            "the hours since the last read weren't read once from it"
+        );
         let left: Vec<&str> = worse.iter().map(|f| f.key.as_str()).collect();
         assert_eq!(
             left,
