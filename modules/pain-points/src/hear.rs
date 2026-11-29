@@ -568,10 +568,7 @@ pub fn hear_putting(
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
-    // A node silent is counted only when nothing says why it named no
-    // sessions; one that couldn't be started is said below by its error.
-    let silent = cells.is_empty() && waiting && ears.unnamed.is_none();
-    hour.cellless_since = cellless_since(&ears.state, ears.at, silent);
+    hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
     hour.troubles = troubles(
         &ears.state,
         &routes,
@@ -586,17 +583,8 @@ pub fn hear_putting(
         .flatten();
     hour.troubles
         .extend(hour.hubless.as_ref().map(Hubless::trouble));
-    // A mycelium that couldn't be started names no sessions for a reason
-    // known now, so it's a trouble at once, by its error, rather than a
-    // node silent a quarter hour, and whether or not pains wait, as a
-    // listener that can't reach a cell is broken either way; one nobody
-    // set up to send is no listener.
-    if let Some(why) = ears.unnamed.as_ref().filter(|_| routes.sends()) {
-        hour.troubles.push(format!(
-            "the mycelium couldn't be started to name its sessions, so none were routed: {why}"
-        ));
-    }
-    hour.troubles.extend(ledgered);
+    hour.troubles
+        .extend(unnamed(ears, &routes).into_iter().chain(ledgered));
     hour.unkept = troubles::unkept(&ears.state, ears.at, unkept);
     hour.troubles
         .extend(hour.unkept.as_ref().map(Unkept::trouble));
@@ -605,6 +593,27 @@ pub fn hear_putting(
         &serde_json::to_string(&hour).map_err(|e| e.to_string())?,
     )?;
     Ok(hour)
+}
+
+/// Since when the node has named no cells while pains waited, as
+/// `cellless_since` keeps it, `none` saying whether it named none this run
+/// with pains waiting. A node silent is counted only when nothing says why
+/// it named no sessions; one that couldn't be started is said by its error,
+/// as [`unnamed`] says it.
+fn cellless(ears: &Ears, none: bool) -> Option<i64> {
+    cellless_since(&ears.state, ears.at, none && ears.unnamed.is_none())
+}
+
+/// The trouble of a mycelium that couldn't be started: it names no
+/// sessions for a reason known now, so it's said at once, by its error,
+/// rather than as a node silent a quarter hour, and whether or not pains
+/// wait, as a listener that can't reach a cell is broken either way; one
+/// nobody set up to send is no listener.
+fn unnamed(ears: &Ears, routes: &Routes) -> Option<String> {
+    let why = ears.unnamed.as_ref().filter(|_| routes.sends())?;
+    Some(format!(
+        "the mycelium couldn't be started to name its sessions, so none were routed: {why}"
+    ))
 }
 
 /// The pains `heard_at` keeps that are still kept as `ears` hear: those heard
