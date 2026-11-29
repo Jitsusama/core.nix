@@ -3521,7 +3521,7 @@ mod tests {
     }
 
     /// Starts `script` in a shell, as a stand-in for a-call-is-on.
-    fn sh(script: &str) -> io::Result<Child> {
+    fn stand_in(script: &str) -> io::Result<Child> {
         Command::new("sh")
             .args(["-c", script])
             .stdin(Stdio::null())
@@ -3551,7 +3551,7 @@ mod tests {
         let start = Instant::now();
         let mut asking = Asking::default();
         let began = Instant::now();
-        assert_eq!(asking.poll(start, || sh("exec sleep 30")), None);
+        assert_eq!(asking.poll(start, || stand_in("exec sleep 30")), None);
         assert_eq!(
             asking.poll(start + CALL_EVERY, || unreachable!("started again")),
             None,
@@ -3577,7 +3577,7 @@ mod tests {
     fn asking_takes_each_answer_once_it_comes() {
         let start = Instant::now();
         let mut asking = Asking::default();
-        assert_eq!(asking.poll(start, || sh("exit 0")), None);
+        assert_eq!(asking.poll(start, || stand_in("exit 0")), None);
         assert_eq!(
             answer(&mut asking, start),
             Some(Some(true)),
@@ -3588,7 +3588,7 @@ mod tests {
             None,
             "a-call-is-on was asked again before CALL_EVERY"
         );
-        assert_eq!(asking.poll(start + CALL_EVERY, || sh("exit 1")), None);
+        assert_eq!(asking.poll(start + CALL_EVERY, || stand_in("exit 1")), None);
         assert_eq!(
             answer(&mut asking, start + CALL_EVERY),
             Some(Some(false)),
@@ -3606,7 +3606,7 @@ mod tests {
         let start = Instant::now();
         let mut asking = Asking::default();
         let script = "echo reading >&2; echo pw-dump as 1000: not permitted >&2; exit 69";
-        assert_eq!(asking.poll(start, || sh(script)), None);
+        assert_eq!(asking.poll(start, || stand_in(script)), None);
         assert_eq!(answer(&mut asking, start), Some(None));
         assert_eq!(
             asking.why.as_deref(),
