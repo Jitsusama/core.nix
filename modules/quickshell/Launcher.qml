@@ -6142,7 +6142,7 @@ Scope {
     property var refreshListed: null
     // A place's rows, all it holds, listed once a refresh (refreshListed).
     function everythingOf(source) {
-        return Steady.listedOnce(refreshListed, source, "everything",
+        return Steady.listedOnce(refreshListed, { source, kind: "everything" },
             () => source.everything(), held);
     }
     // The source `enter` steps into, only while it puts the step in
@@ -11499,7 +11499,7 @@ Scope {
     // so the Keyboard's keyboards aren't below a hundred keys; a part it
     // lists itself is listed once, where it lists it (Parts.js).
     function listedWhole(from) {
-        return Steady.listedOnce(refreshListed, from, "whole",
+        return Steady.listedOnce(refreshListed, { source: from, kind: "whole" },
             () => Parts.withParts(everythingOf(from), partsOf(from),
                 Words.of(from.settings.name).lead === "parts"), held);
     }

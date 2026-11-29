@@ -86,24 +86,27 @@ function onOfferIn(rows) {
         : rows.find(row => row.key === key && !row.gone);
 }
 
-// A place's rows, as `list` lists them, `kind` saying which listing it is,
-// listed once for as long as the list is said again: `refresh` holds the
-// places it says again (`due`) and those listed since it began (`listed`),
-// or is null outside one, when each is listed every time it's asked. A
-// change in Agents held open listed its sessions three times, for the step
-// it made again, the rows the step offers and the search over them, each
-// time every session (the keys lab, 135 held, 2026-11-29). A place it
-// doesn't say again is listed afresh, since another's refresh can change
-// what it would list, as a step made again changes whether it's wanted.
-// A listing holds only while the places `held` steps into stay those it
-// was listed under: what a place lists can turn on whether it's wanted,
-// which turns on them (Wanted.js), as Agents lists its own rows only while
-// they're read, so a step one place's refresh leaves lists the rest again.
-function listedOnce(refresh, source, kind, list, held) {
+// A place's rows, as `list` lists them, `listing` saying whose ({ source,
+// kind }, the place and which listing it is), listed once for as long as
+// the list is said again: `refresh` holds the places it says again
+// (`due`) and those listed since it began (`listed`), or is null outside
+// one, when each is listed every time it's asked. A change in Agents
+// held open listed its sessions three times, for the step it made again,
+// the rows the step offers and the search over them, each time every
+// session (the keys lab, 135 held, 2026-11-29). A place it doesn't say
+// again is listed afresh, since another's refresh can change what it
+// would list, as a step made again changes whether it's wanted. A
+// listing holds only while the places the held `steps` go into stay
+// those it was listed under: what a place lists can turn on whether it's
+// wanted, which turns on them (Wanted.js), as Agents lists its own rows
+// only while they're read, so a step one place's refresh leaves lists the
+// rest again.
+function listedOnce(refresh, listing, list, steps) {
+    const { source, kind } = listing;
     if (refresh === null || !refresh.due.includes(source)) {
         return list();
     }
-    const under = held.map(step => step.row?.from ?? null);
+    const under = steps.map(step => step.row?.from ?? null);
     const at = refresh.listed.findIndex(one => one.source === source && one.kind === kind);
     const known = refresh.listed[at];
     if (known !== undefined && sameAll(known.under, under)) {
