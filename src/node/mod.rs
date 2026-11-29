@@ -11895,7 +11895,11 @@ mod tests {
     }
 
     /// Session `id` once the node at `socket` lists it as `holds` says.
-    async fn listed_as(socket: PathBuf, id: &'static str, holds: fn(&Session) -> bool) -> Session {
+    pub(super) async fn listed_as(
+        socket: PathBuf,
+        id: &'static str,
+        holds: fn(&Session) -> bool,
+    ) -> Session {
         let listed = tokio::task::spawn_blocking(move || {
             let mut client = Client::connect(&socket).expect("the client connects");
             // Nothing tells a client when the link has carried a session,

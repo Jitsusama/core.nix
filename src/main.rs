@@ -4628,6 +4628,30 @@ mod tests {
         assert!(asked("holds h0 juggle").is_err(), "an act it doesn't know");
     }
 
+    #[test]
+    fn a_session_ends_its_own_hold_by_naming_itself_and_a_title_is_bounded() {
+        assert_eq!(
+            asked("holds self end"),
+            Ok(Tree::EndOwn),
+            "a session ends the hold it runs in"
+        );
+        let titled = |title: &str| {
+            Command::try_parse_from(["mycelium", "start", "--title", title, "--", "pi"]).map(
+                |line| match line.action {
+                    Some(Action::Start(starting)) => starting.title,
+                    _ => panic!("{title:?} is a start"),
+                },
+            )
+        };
+        assert_eq!(
+            titled("Draws the lane").ok().flatten().as_deref(),
+            Some("Draws the lane")
+        );
+        for refused in ["two\nlines", "", &"x".repeat(121)] {
+            assert!(titled(refused).is_err(), "{refused:?}");
+        }
+    }
+
     /// What the words after `mycelium --realm work swarm` ask, and whether
     /// they ask for JSON, as the command line parses them.
     fn swarm(words: &[&str]) -> (Result<SwarmAsked, String>, bool) {
