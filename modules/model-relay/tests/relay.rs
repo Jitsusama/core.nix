@@ -584,6 +584,19 @@ fn resets(path: &str, heard: usize, connection: usize) -> Option<h2::Reason> {
     resets.then_some(h2::Reason::PROTOCOL_ERROR)
 }
 
+/// Waits for a socket of the relay's at `path`, said as `what`, which it
+/// binds after pi's, to take a connection.
+fn listened_at(path: &Path, what: &str) {
+    let started = Instant::now();
+    while std::os::unix::net::UnixStream::connect(path).is_err() {
+        assert!(
+            started.elapsed() < LISTENS_WITHIN,
+            "the relay never listened at {what}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// The relay, run as its program, and where it listens.
 struct Relay {
     child: Child,
@@ -616,14 +629,7 @@ impl Relay {
         flags.extend_from_slice(more);
         let relay = Relay::start_at(folder, socket, origin, roots, connections, &flags);
         // The lend's socket is bound after pi's, so it's waited on too.
-        let started = Instant::now();
-        while std::os::unix::net::UnixStream::connect(&lend).is_err() {
-            assert!(
-                started.elapsed() < LISTENS_WITHIN,
-                "the relay never listened at the lend's socket"
-            );
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        listened_at(&lend, "the lend's socket");
         (relay, lend)
     }
 
@@ -643,14 +649,7 @@ impl Relay {
             &["--control-socket", control_flag.as_str()],
         );
         // The control socket is bound after pi's, so it's waited on too.
-        let started = Instant::now();
-        while std::os::unix::net::UnixStream::connect(&control).is_err() {
-            assert!(
-                started.elapsed() < LISTENS_WITHIN,
-                "the relay never listened at its control socket"
-            );
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        listened_at(&control, "its control socket");
         (relay, control)
     }
 
