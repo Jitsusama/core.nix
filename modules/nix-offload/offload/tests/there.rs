@@ -908,8 +908,8 @@ fn a_send_that_falls_behind_stops_and_the_builder_builds_the_rest() {
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     assert!(
         began.within(std::time::Duration::from_secs(20)),
-        "the send ran to its end: {:?}",
-        began.elapsed()
+        "the send ran to its end: it {}",
+        began.said(std::time::Duration::from_secs(20))
     );
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
@@ -4151,8 +4151,8 @@ fn changed_checks_go_to_a_vm_builder_that_stands_while_no_lent_builder_answers()
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     assert!(
         began.within(std::time::Duration::from_secs(60)),
-        "sent on at once, not after waiting for a lent builder: {:?}",
-        began.elapsed()
+        "sent on at once, not after waiting for a lent builder: it {}",
+        began.said(std::time::Duration::from_secs(60))
     );
     let hosts = fs::read_to_string(changed.bin.join("ssh-hosts")).unwrap();
     assert_eq!(hosts.lines().last(), Some("nix-offload-vm"), "{hosts}");
@@ -4668,8 +4668,8 @@ fn a_mac_that_stalls_is_ended_and_kept_as_skipped() {
     let (ran, _) = changed.run_bounded(3, &GATE);
     assert!(
         asked.within(std::time::Duration::from_secs(45)),
-        "the stalled Mac held the gate {:?}",
-        asked.elapsed()
+        "the stalled Mac held the gate: it {}",
+        asked.said(std::time::Duration::from_secs(45))
     );
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let skipped = skipped_at(&changed, &head);
@@ -4838,8 +4838,8 @@ fn an_evaluator_that_names_nothing_is_left_on_its_clock() {
     let (ran, sent) = changed.run(&["--no-vm"]);
     assert!(
         asked.within(std::time::Duration::from_secs(60)),
-        "it waited {:?}",
-        asked.elapsed()
+        "it waited out the evaluator: it {}",
+        asked.said(std::time::Duration::from_secs(60))
     );
     assert!(
         sent.is_some_and(|sent| sent.contains("--name-only")),
@@ -5782,8 +5782,8 @@ fn asked_to_build_here_when_idle_it_builds_here_only_while_this_machine_is_idle(
     );
     assert!(
         began.within(std::time::Duration::from_secs(20)),
-        "it waited {:?} to give way",
-        began.elapsed()
+        "it waited to give way: it {}",
+        began.said(std::time::Duration::from_secs(20))
     );
 }
 
