@@ -701,7 +701,7 @@ def test_the_map_draws_before_the_node_says_what_passed(
 # A node that serves no waits leaves who owes an answer to be guessed from
 # its messages (view.js), so before they answer Now says it doesn't know yet
 # rather than that nobody owes one.
-OWED_UNKNOWN = "Not known until the node's latest messages are read"
+OWED_UNKNOWN = "Not known: Still reading the node's latest messages."
 
 
 def test_now_says_who_owes_an_answer_is_unknown_until_messages_answer(
