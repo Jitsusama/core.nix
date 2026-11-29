@@ -239,6 +239,20 @@ pub const STOP_PATIENCE: Duration = Duration::from_millis(500);
 #[cfg(target_os = "linux")]
 const STOP_LOOK: Duration = Duration::from_millis(50);
 
+/// How long the account's unit gives a stop before systemd kills the
+/// guard (home.nix's TimeoutStopSec).
+#[cfg(target_os = "linux")]
+const ACCOUNT_STOP_TIMEOUT: Duration = Duration::from_secs(1);
+
+// The patience, a look to see the stop and a look to let it through fit
+// under the account's unit's timeout, said where they're set rather than
+// timed, since a busy host can't time a margin this small.
+#[cfg(target_os = "linux")]
+const _: () = assert!(
+    STOP_PATIENCE.as_millis() + 2 * STOP_LOOK.as_millis() < ACCOUNT_STOP_TIMEOUT.as_millis(),
+    "the stop's patience leaves no room under the account's unit's timeout"
+);
+
 /// Lets one of `signals` end the guard once it has waited `STOP_PATIENCE`
 /// on a step. Most steps ask after a stop as they go, but a walk that
 /// doesn't (a footprint, a listing of caches or holders) held one until
