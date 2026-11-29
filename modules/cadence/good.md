@@ -54,6 +54,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing judged. The count shows him how much runs on the machine he works
   at, which slows everything he uses while the cloud isn't ready.
 
+## World Cells Here
+
+- Measures: `world-here`
+- Target: 0 busy World cells on this machine while a World node is live; with none live the
+  count is shown and not judged.
+- Joel, 23 Nov 17:52: "i want to distribute load until we have the cloud ready"
+- Over costs him: World work loading the machine he works at while a node made for it sits
+  idle, as 30 cells did here and none on the node on the evening of 27 November.
+
 ## Ask to First Slice
 
 - Measures: `ask-to-first-slice`
@@ -360,6 +369,17 @@ holding a space, as one broken across two lines does, is counted too.
   this should."
 - Over costs him: a time nobody running the work gave, or a decision nobody who owns it put to
   him, which he acts on as if they had.
+
+## Questions Already Answered
+
+- Measures: `questions-answered`
+- Target: 0 lines to him in the last day ending in a question that a cell other than the writer
+  had answered on the mesh in the 6 hours before, by a message, not itself a question, naming
+  two of the names the question names, or its one. A name holds a letter and a digit, or is a
+  number after a hash.
+- Joel, 27 Nov 23:51: "... meaningless qusitions you should be able to answer. we have a
+  mycelium, use it to figure that out"
+- Over costs him: a question the mesh already answered, which he stops to answer again.
 
 ## Budgets Billed Under Logged
 

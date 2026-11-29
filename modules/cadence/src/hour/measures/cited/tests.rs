@@ -1,8 +1,9 @@
 //! The uncited-lines measure's cases: times, asks and the morning note's
 //! items, each backed or not, and the hour's reading of the writer's day.
 //!
-//! Long because each case builds its lines, citations and messages in
-//! the few helpers at the top, which every case shares.
+//! Long because each way an ask, a time or a citation is misread is a
+//! case of its own, most replayed from the line that misled, built in the
+//! few helpers at the top, which every case shares.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -172,6 +173,59 @@ fn a_clock_time_is_matched_whole_and_each_in_a_line_needs_citing() {
     assert!(
         judged(&line, "", &both, &by).behind.is_empty(),
         "a line whose every time was cited counted"
+    );
+}
+
+#[test]
+fn a_clock_time_is_the_same_on_twelve_or_twenty_four_hours_and_with_a_leading_naught() {
+    // WCJQSG's 19:11 line gave 6:18 as 16V6F4 said 18:18, cited both ways.
+    let ago = NOW - 300;
+    for (line, item, told) in [
+        (
+            "The update is live, since 6:18.",
+            "since 6:18 (18:18)",
+            "live at 18:18",
+        ),
+        (
+            "- 05:08: it was live on your laptop",
+            "live 5:08",
+            "live since 5:08",
+        ),
+    ] {
+        let cites = cited(&[(ago, "16V6F4", "aa11bb22", item)]);
+        let m = judged(
+            &said(line),
+            "",
+            &cites,
+            &sent(&[("aa11bb22", "16V6F4", told)]),
+        );
+        assert!(
+            m.behind.is_empty(),
+            "{line:?} cited as {item:?} from {told:?} counted: {:?}",
+            m.behind
+        );
+    }
+    let other = cited(&[(ago, "16V6F4", "aa11bb22", "6:19")]);
+    let m = judged(
+        &said("The update is live, since 6:18."),
+        "",
+        &other,
+        &sent(&[("aa11bb22", "16V6F4", "live at 18:19")]),
+    );
+    assert!(
+        (m.now - 1.0).abs() < f64::EPSILON,
+        "a time a minute off was read as cited"
+    );
+    let morning = cited(&[(ago, "16V6F4", "aa11bb22", "05:08")]);
+    let m = judged(
+        &said("It went live at 5:08."),
+        "",
+        &morning,
+        &sent(&[("aa11bb22", "16V6F4", "live at 17:08")]),
+    );
+    assert!(
+        (m.now - 1.0).abs() < f64::EPSILON,
+        "a cite of the morning's 05:08 backed an owner's 17:08"
     );
 }
 
@@ -426,6 +480,202 @@ fn each_ask_of_joel_counts_unless_a_citation_s_words_are_all_in_it() {
 }
 
 #[test]
+fn labelled_descriptions_nested_points_and_a_need_denied_are_no_asks() {
+    // On 28 November a backlog answer's labelled points ("**Scale:** the
+    // views handle thousands of machines") counted as five asks citing no
+    // owner, which hid the real misses among them (WCJQSG, e6766596).
+    let text = "Nothing here needs you; the backlog by value:\n\
+                - **Scale:** the views handle thousands of machines.\n\
+                - **Why:** it's your biggest daily frustration.\n\n\
+                These need you:\n\
+                - Approve the Chrome flag.\n  - **Value:** less hunting.\n  - with a note under it\n\
+                - **Small fixes:** no stuck text in the footer.\n\
+                - **The flag:** could you turn it on?\n\
+                - **Decision:** keep the dock or drop it.\n\
+                - Your call: the old bar or the new.\n\
+                - Say which slot suits.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    // A label naming a decision asks one, whatever follows it (#7485's
+    // fourth round, F109, F116).
+    let asks = [
+        "Approve the Chrome flag",
+        "The flag:** could you turn it on",
+        "Decision:** keep the dock or drop it",
+        "Your call: the old bar or the new",
+        "Say which slot suits",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a labelled description, a nested point or a list under a need denied was read \
+         as an ask, or an ask under a need was missed"
+    );
+}
+
+#[test]
+fn a_need_after_a_comma_heads_its_list_and_a_labelled_question_asks() {
+    // A denial before a comma, as "No rush, but", isn't the need's; and a
+    // point asking a question past its label asks (#7485's round, F2, F3).
+    let text = "No rush, but these need you:\n\
+                - Approve the Chrome flag.\n\
+                - Pick a slot: 12:00 or 14:00?\n\
+                - Scale: the views handle thousands of machines.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = ["Approve the Chrome flag", "Pick a slot: 12:00 or 14:00"];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a need after a comma headed nothing, or a labelled question wasn't an ask"
+    );
+}
+
+#[test]
+fn a_need_is_denied_only_by_a_word_denying_it() {
+    // A "can't" about something else, or a denial before a dash, is no
+    // denial of the need; a denial just before it, or a "nothing" or a
+    // "none" in its clause, is (#7485's second round, F37, F43, F44).
+    let text = "These can't wait and need you:\n\
+                - Approve the flag.\n\n\
+                Two I can't settle alone need you:\n\
+                - Pick the slot.\n\n\
+                No rush - these need you:\n\
+                - Sign the form.\n\n\
+                There's nothing here that needs you:\n\
+                - The views moved left.\n\n\
+                This doesn't really need you:\n\
+                - The footer text is fixed.\n\n\
+                None of these need you:\n\
+                - The lock moved.\n\n\
+                These have no owner and need you:\n\
+                - Merge the fix.\n\n\
+                These do not need you:\n\
+                - The bar moved.\n\n\
+                I'll never need you for these:\n\
+                - The logs rotated.\n\n\
+                Fixes with no owner need you:\n\
+                - Merge the patch.\n\n\
+                Nothing yet needs you:\n\
+                - The bar moved again.\n\n\
+                None of the fixes and docs need you:\n\
+                - The docs moved.\n\n\
+                This doesn\u{2019}t need you:\n\
+                - The cache cleared.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    // A "no" past the clause's opening is about something else, an "and"
+    // or a "yet" after a denial opening it joins no other clause, and a
+    // curly apostrophe denies as a straight one does (#7485's third and
+    // fourth rounds, F64, F97, F102, F108, F115).
+    let asks = [
+        "Approve the flag",
+        "Pick the slot",
+        "Sign the form",
+        "Merge the fix",
+        "Merge the patch",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a need was taken as denied by a word about something else, or a denied one \
+         headed its list"
+    );
+}
+
+#[test]
+fn asks_past_a_dash_a_so_a_label_or_a_nested_point_are_read() {
+    // A dash of any kind ends a denial's clause, as a "so" does; an n't
+    // word denies only just before the need or across a word like
+    // "really", never a verb such as "apply"; a label naming an ask, or
+    // one an order follows, asks; and an ask in a point not taken whole is
+    // read as anywhere else (#7485's fifth round, F131 to F135, F143,
+    // F145, F158, F160; sixth, F166).
+    let text = "No rush \u{2014} these need you:\n\
+                - Approve the flag.\n\n\
+                Nothing else is urgent \u{2013} these need you:\n\
+                - Pick the slot.\n\n\
+                Things I couldn't fix need you:\n\
+                - Sign the form.\n\n\
+                Two that can't wait need you:\n\
+                - Merge the fix.\n\n\
+                Patches I couldn't apply need you:\n\
+                - Take the hotfix.\n\n\
+                No other cell can merge these so they need you:\n\
+                - Merge the patch.\n\n\
+                These need you:\n\
+                - **Ask:** turn the flag on.\n\
+                - Next step: approve the Chrome flag.\n\
+                - Merge: #7367 into main.\n\
+                - **Scale:** the views moved. Please say which slot suits.\n\
+                - Tasks: the logs rotated.\n\
+                - Value: could you merge it.\n\
+                - Two fixes:\n  - Please merge #7367.\n  - the docs moved";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = [
+        "Approve the flag",
+        "Pick the slot",
+        "Sign the form",
+        "Merge the fix",
+        "Take the hotfix",
+        "Merge the patch",
+        "Ask:** turn the flag on",
+        "Next step: approve the Chrome flag",
+        "Merge: #7367 into main",
+        "Please say which slot suits",
+        "Value: could you merge it",
+        "Two fixes",
+        "Please merge #7367",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a need was read as denied across a dash, a so or a word about something else, \
+         or an ask past a label or in a nested point was missed"
+    );
+}
+
+#[test]
+fn plain_labelled_descriptions_are_no_asks_but_one_asking_after_its_label_is() {
+    // WCJQSG's own backlog lines of 28 November, its labels unbolded
+    // (d564e06d): asks restated, not asks or dates.
+    let text = "These need you:\n\
+                - Scale: the views handle thousands of machines, not about a hundred.\n\
+                - The local web pages: they're useful and fast instead of messy and slow. \
+                You called one useless.\n\
+                - Small fixes: no stuck text in the footer, and old trees and quests are \
+                cleaned up.\n\
+                - Value: less hunting, and you act wherever you already are.\n\
+                - Value: your own work stays smooth however many agents run.\n\
+                - Why: it's your biggest daily frustration, and it decides the rest.\n\
+                - The flag: could you turn it on?\n\
+                - 12:00 suits, or say another.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = [
+        "The flag: could you turn it on",
+        "12:00 suits, or say another",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a plain labelled description was read as an ask, or one asking after its label or \
+         a point opening with a time was missed"
+    );
+}
+
+#[test]
 fn a_line_both_timing_and_asking_counts_once() {
     let line = said("Can you check it goes live at 12:00?");
     let m = judged(&line, "", "", &BTreeMap::new());
@@ -604,6 +854,7 @@ fn read_at(root: &Path) -> Result<Measure, String> {
         "2026-11-25",
         "WCJQSG",
     )
+    .and_then(|(cited, _)| cited)
 }
 
 fn read_machine(root: &Path) -> Measure {
@@ -755,28 +1006,48 @@ fn a_message_whose_name_and_body_name_different_senders_backs_nothing() {
 }
 
 #[test]
-fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
+fn a_citation_line_that_can_t_be_read_is_said_by_its_line_and_what_it_lacks() {
     let root = tempfile::tempdir().expect("a scratch folder");
-    let unread = |root: &Path| read_at(root).err().unwrap_or_default();
-    assert_eq!(
-        unread(root.path()),
-        "no mesh messages folder here",
-        "a machine with no mesh wasn't said unread"
-    );
     machine(root.path(), NOW - 600);
-    let mission = root.path().join("state/mission");
     let good = cited(&[(NOW - 300, "16V6F4", "aa11bb22", "12:00")]);
     let bad = "{\"ts\": \"not a time\"}";
-    for (text, line) in [
-        (format!("{bad}\n{good}\n"), 1),
-        (format!("{good}\n\n{bad}\n"), 3),
+    let zoneless = good.replace('Z', "");
+    let ownerless = good.replace("\"owner\"", "\"who\"");
+    for (text, line, why) in [
+        (
+            format!("{bad}\n{good}\n"),
+            1,
+            "its ts not a time with its zone",
+        ),
+        (
+            format!("{good}\n\n{bad}\n"),
+            3,
+            "its ts not a time with its zone",
+        ),
+        (
+            format!("{zoneless}\n{good}\n"),
+            1,
+            "its ts not a time with its zone",
+        ),
+        // As WCJQSG's cited.jsonl gave lines 316 to 318 on 28 November.
+        (
+            format!(
+                "{{\"ts\": \"2026-11-28T00:01\", \"owner\": \"16V6F4\", \"msgid\": \
+                 \"aa11bb22\", \"item\": \"12:00\"}}\n{good}\n"
+            ),
+            1,
+            "its ts not a time with its zone",
+        ),
+        (format!("{ownerless}\n{good}\n"), 1, "its owner not text"),
+        (format!("{{\n{good}\n"), 1, "not JSON"),
     ] {
         write_mission(root.path(), "cited.jsonl", &text);
         let m =
             read_at(root.path()).unwrap_or_else(|why| panic!("a bad citation read unread: {why}"));
         assert!(
             m.says.ends_with(&format!(
-                "(1 line of cited.jsonl can't be read, backing nothing; the first, line {line})"
+                "(1 line of cited.jsonl can't be read, backing nothing; the first, line {line}, \
+                 {why})"
             )),
             "a citation that can't be read went unsaid, or not by its line: {}",
             m.says
@@ -787,6 +1058,20 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
             m.behind
         );
     }
+}
+
+#[test]
+fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let unread = |root: &Path| read_at(root).err().unwrap_or_default();
+    assert_eq!(
+        unread(root.path()),
+        "no mesh messages folder here",
+        "a machine with no mesh wasn't said unread"
+    );
+    machine(root.path(), NOW - 600);
+    let mission = root.path().join("state/mission");
+    write_mission(root.path(), "cited.jsonl", "");
     write_mission(
         root.path(),
         "morning-2026-11-25.md",
@@ -796,6 +1081,21 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
         unread(root.path()),
         "the morning note has no line opening \"For you\"",
         "a morning note in another shape was read as putting nothing to Joel"
+    );
+    // Questions-answered reads none of the citations, so stays judged
+    // (#7485's fourth round, F98).
+    let questions = gathered(
+        &root.path().join("state"),
+        &root.path().join("logs"),
+        NOW,
+        "2026-11-25",
+        "WCJQSG",
+    )
+    .map(|(_, questions)| questions.target);
+    assert_eq!(
+        questions,
+        Ok(Some(0.0)),
+        "questions-answered went unread with the morning note"
     );
     fs::remove_file(mission.join("morning-2026-11-25.md")).expect("the note is removed");
     fs::remove_file(mission.join("cited.jsonl")).expect("the citations are removed");
@@ -835,12 +1135,25 @@ fn what_can_t_be_read_leaves_the_measure_unjudged_saying_why() {
         "no session here goes by WCJQSG",
         "a writer with no session wasn't said unread"
     );
-    let measure = super::read(&root.path().join("state"), NOW, "2026-11-25", None);
-    assert_eq!(measure.target, None, "an unread hour was judged");
-    assert_eq!(measure.owner, KEEPER, "another answers for an unread hour");
+    let both = super::read(&root.path().join("state"), NOW, "2026-11-25", None);
+    let keys: Vec<&str> = both.iter().map(|m| m.key.as_str()).collect();
+    assert_eq!(
+        keys,
+        [super::KEY, super::answered::KEY],
+        "an unread hour didn't give both its measures, in order"
+    );
+    for measure in &both {
+        assert_eq!(measure.target, None, "an unread hour was judged");
+        assert_eq!(measure.owner, KEEPER, "another answers for an unread hour");
+        assert!(
+            measure.says.contains("(unread: "),
+            "an unread hour didn't say why: {}",
+            measure.says
+        );
+    }
     assert!(
-        measure.says.starts_with(SAYS) && measure.says.contains("(unread: "),
-        "an unread hour didn't say why: {}",
-        measure.says
+        both[0].says.starts_with(SAYS),
+        "the unread citations measure lost its words: {}",
+        both[0].says
     );
 }
