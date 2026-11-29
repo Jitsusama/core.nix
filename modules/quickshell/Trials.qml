@@ -142,9 +142,11 @@ Scope {
     // at once, said even when none, so a slow key it didn't hold says so.
     // Said of the key's whole time, which the collector's may fall in any
     // part of.
+    // A key pressed into an idle collection says how far into it, since it
+    // may have waited for a slice before it was heard (Collector.idleInto).
     function collecting(frame, drawn) {
         return frame.collecting === undefined ? ""
-            : `, the collector ${frame.collecting} ms of the ${drawn}`;
+            : `, the collector ${frame.collecting} ms of the ${drawn}${frame.idleInto ?? ""}`;
     }
 
     // The frames begun before a key's own, read only for a key slow enough

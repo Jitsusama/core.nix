@@ -3,7 +3,9 @@
 //! something happened: a point kept off an hour, a give-way held a
 //! settle, an access point last heard so long ago. A point's warnings
 //! and the echoes a minute is measured from are still timed on tokio's
-//! clock. tokio's `Instant` is of the
+//! clock: the echoes are dropped as the machine wakes
+//! (`measure::Measures::slept`), so a span before a sleep is never read as
+//! the span up to now. tokio's `Instant` is of the
 //! monotonic clock, which stops while the machine sleeps, so a night
 //! asleep would read as no time at all, and a point kept off an hour
 //! before a suspend would still be kept off for most of that hour after
@@ -97,13 +99,19 @@ impl AddAssign<Duration> for Instant {
 
 /// Panics where the result would be further before boot than `REACH`, as
 /// tokio's `Instant` panics before its clock's start: nothing wifid takes
-/// back is that long.
+/// back is that long. The panic says how far before boot it would have
+/// been, as an instant exactly `REACH` before boot is still one.
 impl Sub<Duration> for Instant {
     type Output = Instant;
 
     fn sub(self, back: Duration) -> Instant {
-        self.checked_sub(back)
-            .unwrap_or_else(|| panic!("{back:?} before {self:?} is a day or more before boot"))
+        self.checked_sub(back).unwrap_or_else(|| {
+            panic!(
+                "{back:?} before {self:?} would be {:?} before boot, further than the {REACH:?} \
+                 an instant reaches",
+                back.saturating_sub(self.0) + REACH
+            )
+        })
     }
 }
 
@@ -114,6 +122,111 @@ impl Sub<Instant> for Instant {
 
     fn sub(self, earlier: Instant) -> Duration {
         self.duration_since(earlier)
+    }
+}
+
+/// A case run again where the boot clock is a day ahead of the monotonic
+/// one, as a machine's are once it has slept a day: nothing short of a
+/// suspend parts the two otherwise, so a case that reads the monotonic
+/// clock in the boot clock's place would pass anywhere else.
+#[cfg(test)]
+pub mod asleep {
+    use std::ffi::CString;
+    use std::io;
+    use std::os::unix::process::CommandExt;
+    use std::process::Command;
+
+    use tokio::time::Duration;
+
+    /// How far ahead of the monotonic clock the boot clock is there.
+    pub const SLEPT: Duration = Duration::from_hours(24);
+
+    /// Set in the case run again, so it reads the clocks rather than run
+    /// itself again.
+    const THERE: &str = "WIFID_TEST_A_DAY_ASLEEP";
+
+    /// Whether this is the case run again, a day asleep.
+    pub fn there() -> bool {
+        std::env::var_os(THERE).is_some()
+    }
+
+    /// Runs `case`, by the name the test harness gives it, again in a time
+    /// namespace whose boot clock is `SLEPT` ahead, and fails unless it
+    /// passes there. A machine that can't make the namespace fails it too,
+    /// saying so, rather than leave the clock untold.
+    pub fn after_a_day(case: &str) {
+        let offsets = format!("{} {} 0\n", libc::CLOCK_BOOTTIME, SLEPT.as_secs()).into_bytes();
+        let file = CString::new("/proc/self/timens_offsets").expect("a path with no nul");
+        let binary = std::env::current_exe().expect("the test's own binary");
+        let mut command = Command::new(binary);
+        command
+            .args([case, "--exact", "--test-threads=1"])
+            .env(THERE, "1");
+        // SAFETY: between the fork and the exec the hook calls only
+        // unshare, open, write, close, fork, waitpid and _exit, each safe
+        // after a fork in a process of many threads, on what was made
+        // before the fork.
+        unsafe {
+            command.pre_exec(move || {
+                // The user namespace gives the hold on time that the time
+                // namespace's offsets are set with. Unsharing moves only
+                // the children made after it into the time namespace, not
+                // the caller, so the hook forks once more and the fork's
+                // child runs the case there. Left to the exec, some
+                // kernels keep the case outside, where it can make no
+                // thread: a lent builder refused the harness's with
+                // EINVAL (29 Nov).
+                if libc::unshare(libc::CLONE_NEWUSER | libc::CLONE_NEWTIME) != 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                let fd = libc::open(file.as_ptr(), libc::O_WRONLY | libc::O_CLOEXEC);
+                if fd < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                let wrote = libc::write(fd, offsets.as_ptr().cast(), offsets.len());
+                let error = io::Error::last_os_error();
+                libc::close(fd);
+                if usize::try_from(wrote).ok() != Some(offsets.len()) {
+                    return Err(error);
+                }
+                let case = libc::fork();
+                if case < 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                if case > 0 {
+                    // The output pipes are the case's too, so this waits
+                    // and ends as it did, for `output` to read.
+                    let mut status = 0;
+                    while libc::waitpid(case, &raw mut status, 0) < 0 {
+                        if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
+                            libc::_exit(127);
+                        }
+                    }
+                    libc::_exit(if libc::WIFEXITED(status) {
+                        libc::WEXITSTATUS(status)
+                    } else {
+                        128_i32.saturating_add(libc::WTERMSIG(status))
+                    });
+                }
+                Ok(())
+            });
+        }
+        let ran = command.output().unwrap_or_else(|error| {
+            panic!(
+                "no time namespace a day asleep could be made, so {case} can't tell the boot \
+                 clock from the monotonic: {error}"
+            )
+        });
+        let said = format!(
+            "{}{}",
+            String::from_utf8_lossy(&ran.stdout),
+            String::from_utf8_lossy(&ran.stderr)
+        );
+        assert!(
+            ran.status.success() && said.contains(" 1 passed"),
+            "{case} failed a day asleep, or never ran there ({}): {said}",
+            ran.status
+        );
     }
 }
 
@@ -130,6 +243,30 @@ mod tests {
             "now read {now:?}, not the boot clock between {before:?} and after"
         );
         assert!(Instant::now() >= now, "the boot clock went back");
+    }
+
+    #[test]
+    fn an_instant_counts_a_day_asleep() {
+        if !asleep::there() {
+            asleep::after_a_day("boot::tests::an_instant_counts_a_day_asleep");
+            return;
+        }
+        let monotonic = learn::read_clock(libc::CLOCK_MONOTONIC);
+        let now = Instant::now();
+        assert!(
+            now.since_boot() >= monotonic + asleep::SLEPT,
+            "a day asleep, now read {now:?}, {monotonic:?} on the monotonic clock: the day \
+             wasn't counted"
+        );
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "would be 86401s before boot, further than the 86400s an instant reaches"
+    )]
+    fn an_instant_further_before_boot_than_it_reaches_says_how_far() {
+        let boot = Instant(REACH);
+        let _ = boot - (REACH + Duration::from_secs(1));
     }
 
     #[test]
@@ -170,8 +307,14 @@ mod tests {
             now.checked_sub(now.since_boot()),
             "eight minutes before boot and back didn't reach boot"
         );
+        let reached = now.checked_sub(now.since_boot() + REACH);
         assert_eq!(
-            now.checked_sub(now.since_boot() + REACH + Duration::from_secs(1)),
+            reached.map(|reached| format!("{reached:?}")),
+            Some("Instant(86400s before boot)".to_owned()),
+            "an instant as far before boot as it reaches wasn't made"
+        );
+        assert_eq!(
+            now.checked_sub(now.since_boot() + REACH + Duration::from_nanos(1)),
             None,
             "an instant further before boot than it reaches was made"
         );

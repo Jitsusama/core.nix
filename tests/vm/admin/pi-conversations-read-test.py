@@ -6,7 +6,7 @@ whole and readable.
 
 from __future__ import annotations
 
-from pi_conversations_read import failure_read, read_for_failure
+from pi_conversations_read import failure_read, never_did, read_for_failure
 
 # What coreutils' timeout exits with when its command runs out of time, written out here rather
 # than read from the module, so a wrong constant there fails these cases. That the driver gives
@@ -41,10 +41,34 @@ def test_a_read_that_raised_says_so() -> None:
     assert said == "nothing, as reading it failed: OSError('the shell went away')", (
         f"what was raised, not {said!r}"
     )
-    read = read_for_failure(lambda: (0, "ActiveState=active\n"), 30)
-    assert read == "ActiveState=active", (
-        f"a read that ran is said as failure_read says it, not {read!r}"
+
+
+def test_a_read_that_ran_is_said_as_failure_read_says_it() -> None:
+    said = read_for_failure(lambda: (0, "ActiveState=active\n\x1b[0m\n"), 30)
+    assert said == "ActiveState=active | \\x1b[0m", f"failure_read's own words, not {said!r}"
+    failed = read_for_failure(lambda: (TIMEOUT_EXIT, "partway\n"), 7)
+    assert failed == "nothing whole, as it ran out of its 7 seconds: partway", (
+        f"failure_read's own words for its exit too, not {failed!r}"
     )
+
+
+def test_a_failed_wait_splits_back_one_way_whatever_the_host_wrote() -> None:
+    # A host writing the very words between a failed wait's reads, backticks and all.
+    forged = "x`; its own ends `y"
+    said = never_did(
+        "started",
+        failure_read(0, f"StatusText={forged}\n", 30),
+        failure_read(0, "systemd[1]: Started.\n", 30),
+        failure_read(0, f"node[7]: {forged}\n", 30),
+    )
+    starts = said.count("`; its own ends `")
+    assert starts == 1, f"one place the host's own tail starts, not {starts}: {said}"
+    own = said.partition("`; its own ends `")[2]
+    assert own == "node[7]: x\\`; its own ends \\`y`", f"the host's tail whole: {said}"
+    standing = said.partition("`; its manager's journal ends `")[0]
+    assert (
+        standing == "the host never started; the unit says `StatusText=x\\`; its own ends \\`y"
+    ), f"the unit's standing whole: {said}"
 
 
 def test_a_read_that_printed_nothing_says_so() -> None:
@@ -70,7 +94,21 @@ def test_a_read_that_ran_out_of_time_says_so_with_its_own_seconds() -> None:
     )
 
 
-def test_a_read_escapes_only_what_a_terminal_would_act_on() -> None:
+def test_a_read_escapes_invisible_characters_a_terminal_ignores() -> None:
+    said = failure_read(0, "no\u00a0break, zero\u200bwidth, soft\u00adhyphen\n", 30)
+    assert said == "no\\xa0break, zero\\u200bwidth, soft\\xadhyphen", (
+        f"a no-break space, a zero-width space and a soft hyphen escaped, not {said!r}"
+    )
+
+
+def test_a_read_keeps_a_byte_the_driver_replaced_and_the_rest_of_its_line() -> None:
+    # The driver decodes what a command printed with errors="replace", so a byte that isn't
+    # UTF-8 reaches failure_read as U+FFFD.
+    said = failure_read(0, b"before \xff after\nnext\n".decode(errors="replace"), 30)
+    assert said == "before \ufffd after | next", f"only the bad byte replaced, not {said!r}"
+
+
+def test_a_read_escapes_what_isnt_printable_and_keeps_readable_words() -> None:
     said = failure_read(0, "\x1b[31mred\x1b[0m\tdone, café · ok\n", 30)
     assert said == "\\x1b[31mred\\x1b[0m\\tdone, café · ok", (
         f"control codes escaped and readable words kept as they are, not {said!r}"

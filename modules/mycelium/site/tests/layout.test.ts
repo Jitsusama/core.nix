@@ -43,7 +43,7 @@ const hubOf = (key: string, fields: Partial<Hub> = {}): Hub => ({
 /** A cell on `hub`, come at `since`. */
 const cellOn = (id: string, hub: string, since = ""): Seeded => ({ id, since, hub: { key: hub } });
 
-/** A cell working alone or a receptor, loose on `hub`, come at `since`. */
+/** A cell in no network or a receptor, loose on `hub`, come at `since`. */
 const looseOn = (id: string, hub: string, since = ""): Seeded => ({
   id,
   since,
@@ -85,7 +85,7 @@ it("keeps each cell's seed, giving a newcomer the seed an ended cell left", () =
   assert.deepEqual(seeds.get("h"), ["c", "b", "d"], "with no seed free, one past the last");
 });
 
-it("keeps a loose cell's seed, as a receptor's or a cell's working alone", () => {
+it("keeps a loose cell's seed, as a receptor's or a cell's in no network", () => {
   const seeds: Seeds = new Map();
   sow(seeds, realmOf([hubOf("h", { cells: [looseOn("a", "h", "1"), looseOn("b", "h", "2")] })]));
   sow(seeds, realmOf([hubOf("h", { cells: [looseOn("b", "h", "2")] })]));
@@ -210,7 +210,7 @@ it("puts the receptors above everything and the builders below", () => {
 it("turns the top machine's arc to the top, the next machines' after, and lone ones last", () => {
   const hubs = [
     hubOf("kestrel-net", { machine: "kestrel" }),
-    hubOf("alone", { machine: "kestrel", alone: true }),
+    hubOf("gathered", { machine: "kestrel", gathered: true }),
     hubOf("osprey-net", { machine: "osprey" }),
   ];
   const seeds: Seeds = new Map();
@@ -221,7 +221,10 @@ it("turns the top machine's arc to the top, the next machines' after, and lone o
   const top = angle("kestrel-net");
   assert.ok(Math.abs(top + Math.PI / 2) < 1e-9, `the top machine's arc sat at ${top}, not the top`);
   assert.ok(angle("osprey-net") > top, "the next machine's arc should come round after");
-  assert.ok(angle("alone") > angle("osprey-net"), "a network working alone should come last");
+  assert.ok(
+    angle("gathered") > angle("osprey-net"),
+    "a group of cells in no network should come last",
+  );
 });
 
 it("moves each machine out to its own arc once its cords bundle", () => {
