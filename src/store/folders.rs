@@ -306,6 +306,13 @@ impl Folders {
                 whole: false,
             };
         };
+        // The one place what a presence says of its session is read from
+        // it: once as its file changes, and kept beside it.
+        let facts_of = |body: &Value| {
+            #[cfg(test)]
+            self.counted.parsed.fetch_add(1, Ordering::Relaxed);
+            Facts::deserialize(body).ok().map(Arc::new)
+        };
         // Each file is only looked at, never opened, unless its stamp moved:
         // the node reads presence on every change any session makes, so
         // opening every file each time opened the whole folder several
@@ -320,45 +327,33 @@ impl Folders {
                     continue;
                 }
             };
-            let one = match kept.remove(&name).filter(|one| one.stamp == stamp) {
-                Some(same) => same,
-                None => match kept_from(stamp, self.read_presence(&folder, &name)) {
-                    Some(mut read) => {
-                        read.facts = read.body.as_deref().and_then(|body| self.facts_of(body));
-                        read
-                    }
-                    None => {
-                        // Gone since it was stamped, or refused for a while.
-                        whole &= matches!(folder.stamp(&name), Ok(None));
-                        continue;
-                    }
-                },
+            if let Some(same) = kept.remove(&name).filter(|one| one.stamp == stamp) {
+                seen.insert(name, same);
+                continue;
+            }
+            // As a test asks, the next read refused for a while.
+            #[cfg(test)]
+            let refused = self.counted.refusing.swap(false, Ordering::AcqRel);
+            #[cfg(not(test))]
+            let refused = false;
+            let read = if refused {
+                Err(io::Error::from(io::ErrorKind::Interrupted))
+            } else {
+                folder.read(&name)
             };
-            seen.insert(name, one);
+            let Some(mut read) = kept_from(stamp, read) else {
+                // Gone since it was stamped, or refused for a while.
+                whole &= matches!(folder.stamp(&name), Ok(None));
+                continue;
+            };
+            read.facts = read.body.as_deref().and_then(facts_of);
+            seen.insert(name, read);
         }
         *kept = seen;
         Records {
             read: read_of(&kept),
             whole,
         }
-    }
-
-    /// What `body`, a presence, says of its session, where that reads: read
-    /// once as its file changes, and kept beside it.
-    fn facts_of(&self, body: &Value) -> Option<Arc<Facts>> {
-        #[cfg(test)]
-        self.counted.parsed.fetch_add(1, Ordering::Relaxed);
-        Facts::deserialize(body).ok().map(Arc::new)
-    }
-
-    /// The presence file `name` in `folder`, as [`Folder::read`] reads it,
-    /// or refused for a while where a test has asked that the next be.
-    fn read_presence(&self, folder: &Folder, name: &str) -> io::Result<Option<Vec<u8>>> {
-        #[cfg(test)]
-        if self.counted.refusing.swap(false, Ordering::AcqRel) {
-            return Err(io::Error::from(io::ErrorKind::Interrupted));
-        }
-        folder.read(name)
     }
 
     /// Every presence as it stands now, read from the folder, its owners
