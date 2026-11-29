@@ -126,8 +126,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // none's why for a day, and the asks track a carried one's fix.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
-    let asking = rulings_asked(&home);
-    measures::ruled::unasked(&mut measures, asking);
+    let asking = rulings_asked(&home, &mut measures);
     if !whole {
         unread_misses(&mut measures);
     }
@@ -260,9 +259,12 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 
 /// Whether the hour asks senders about their claims of his rule, as the
 /// account's config folder under `home` says, so the timer's run and one
-/// by hand read the same switch.
-fn rulings_asked(home: &Path) -> bool {
-    measures::ruled::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")))
+/// by hand read the same switch; off, the count among `measures` says no
+/// sender is asked, so the card and the asks read the switch once.
+fn rulings_asked(home: &Path, measures: &mut [Measure]) -> bool {
+    let asking = measures::ruled::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
+    measures::ruled::unasked(measures, asking);
+    asking
 }
 
 /// The account's config folder: `xdg`, the value of `XDG_CONFIG_HOME`,
