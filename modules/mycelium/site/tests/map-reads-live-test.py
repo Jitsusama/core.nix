@@ -18,7 +18,8 @@ line until it or a cell it touches opens,
 draw a receptor's feeding of a cell while the node says it and not after,
 grow one network out of another while a forage says a cell of the one
 started a cell of the other, and across machines while the cell's own
-record says so,
+record says so, draw itself in shapes alone, with no raster picture fetched,
+shown, styled, decoded or painted onto its canvases, whatever its address,
 answer a key of each kind keys.ts decides (the keys dialog, find and its
 field, stepping through what was found, Escape's order, the walk, the
 machines, Now and Escape closing it, the view zoomed about its middle,
@@ -53,7 +54,9 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from stand_in_daemon import StandIn, standing_in
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterator, Mapping
+
+    from playwright.sync_api import Request, Response
 
 HERE = Path(__file__).parent
 # The map redraws at most every 2 seconds, so a change must show well inside this.
@@ -70,12 +73,13 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What a first visit to the map may cost, drawn from the stand-in's cells:
-# 33 files since the balance, who started each cell, the tree beside the map,
+# 34 files since the balance, who started each cell, the tree beside the map,
 # what each thing is in words, how a time is said, how each thing stands, what
 # each is doing, what each spent, what waits, how wide each line is drawn, how
 # a cell is named, how the map's motion is timed, where everything stands,
 # what the ground layer's canvas touches, a reading's shape, what new work
-# hands the Launcher and what a cell's drawer offers were read in modules of
+# hands the Launcher, what a cell's drawer offers and what each cell is called
+# and where one in no network gathers were read in modules of
 # their own; about 668 KB since the builders, the legend's moving samples and
 # new work's line, and since no comment is sent, view.js's and the styles'
 # included, a little more with the drawer's acts and its whole question, and
@@ -89,9 +93,10 @@ CELLS = 8
 # a lone blank name takes its id, a little more once the drawers say unread
 # messages as the line does, and 690.1 KB once Now says who owes an answer is
 # unknown until they're read, and 691.6 KB once the offer of new work moved
-# into sprout.ts beside these, under the 692 KB allowed; new work's line and
+# into sprout.ts beside these, and 696.6 KB once each cell is named by its
+# work and gathered with it, under the 698 KB allowed; new work's line and
 # its hidden controls draw about 20 elements of the 611.
-BUDGET = Budget(files=33, kilobytes=692, elements=620)
+BUDGET = Budget(files=34, kilobytes=698, elements=620)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -403,12 +408,13 @@ def namesakes() -> dict[str, list[dict[str, object]]]:
 
 # A network titled as one of the page's own groups, and what tells the two
 # apart: its id after its title. The groups are the receptors at the realm's
-# edge, and the cells working alone on a machine, which node.json's osprey
-# runs cells on, so the page tells a network from each it could draw.
+# edge, and the sessions in no network gathered by a machine, which
+# node.json's osprey runs cells on, so the page tells a network from each it
+# could draw.
 OWN_TITLED = "orchestration.tern01"
 OWN_GROUPS = {
     "Receptors": "Receptors (TERN01)",
-    "Working alone on osprey": "Working alone on osprey (TERN01)",
+    "Sessions on osprey": "Sessions on osprey (TERN01)",
 }
 
 
@@ -420,6 +426,54 @@ def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
         if network["name"] == OWN_TITLED:
             network["title"] = group
     return {**reading, "network": networks}
+
+
+# Sessions in no network that say nothing of themselves but one thing each,
+# as a node said them before it said titles: a plan's next step, a subject,
+# a quest, a tree in the harbour repository, who started it, and nothing
+# but its folder, with pi's own window title. Each one the map can name by
+# its one thing but gather only by its machine, the map's check names
+# ungrouped; the one it can name only by its place, unnamed; and none for
+# the one its repository gathers, nor the one its starter's network holds.
+# None has a starter, so each is said with no owner: the hour then asks its
+# own owner once for them all, rather than each cell for itself.
+STARTER = "TERN03"
+SAID: dict[str, dict[str, object]] = {
+    "PLAN01": {"plan": {"plan": "PLAN-20261116-HULL", "item": 3, "next": "Caulk the Hull"}},
+    "SUBJ01": {"subjects": ["Tide tables for the bay"]},
+    "QUES01": {"quest": "QEST-20261116-QUES01"},
+    "TREE01": {"trees": [{"key": "t", "repo": "github:shore/harbour", "branch": "jsama/tides"}]},
+    "STRT01": {"started_by": STARTER},
+    "WORLD1": {"cwd": "/home/tester/world", "window": "π - world", "machine": "osprey"},
+}
+UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
+UNSAID_FAILURES = {
+    "PLAN01": "ungrouped",
+    "SUBJ01": "ungrouped",
+    "QUES01": "ungrouped",
+    "WORLD1": "unnamed",
+}
+
+
+def unsaid() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with each of SAID a session in no network, saying only its one thing."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    session = next(cell for cell in reading["cell"] if cell["name"] == STARTER)
+    cells = [
+        {
+            **copy.deepcopy(session),
+            **UNSAID,
+            "key": f"cell:{name}",
+            "id": f"01a1a877-0000-7000-8000-1000000000{n:02d}",
+            "name": name,
+            "cwd": "/home/tester",
+            "networks": [],
+            "leads": [],
+            **said,
+        }
+        for n, (name, said) in enumerate(SAID.items())
+    ]
+    return {**reading, "cell": reading["cell"] + cells}
 
 
 def foraging() -> dict[str, list[dict[str, object]]]:
@@ -548,6 +602,13 @@ def forage_served(tmp_path: Path, forage_node: StandIn) -> Iterator[Served]:
 
 
 @pytest.fixture
+def unsaid_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "unsaid.sock", "node", unsaid()).start()
+    yield from serve(tmp_path, stand_in)
+    stand_in.leave()
+
+
+@pytest.fixture
 def talking_served(tmp_path: Path) -> Iterator[Served]:
     stand_in = StandIn(tmp_path / "talking.sock", "node", talking()).start()
     yield from serve(tmp_path, stand_in)
@@ -664,9 +725,8 @@ def test_the_map_draws_before_the_node_says_what_passed(
     expect(page.locator("#asof"), "the map didn't say it was reading what passed").to_contain_text(
         READING_TALK
     )
-    box = page.locator('#world circle.cell[data-key="c:TERN01"]').bounding_box()
-    assert box, "the map drew no TERN01 to open"
-    page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    x, y = aimed(page, '#world circle.cell[data-key="c:TERN01"]', "c:TERN01", "TERN01's click")
+    clicked_open(page, x, y, "TERN01")
     the_drawer_is(page, HEADED["TERN01"], why="a click on TERN01 didn't open its drawer")
     drawer = page.locator("#panel-body")
     expect(drawer, "a cell's drawer said nothing passed before it was heard").to_contain_text(
@@ -1205,9 +1265,8 @@ def test_the_map_draws_how_cells_connect_and_answers_a_click_in_one_window(
     )
     assert window[1] <= window[0], f"the map's page scrolls: {window[1]} px in {window[0]}"
     assert window[2] <= window[0], f"the map runs {window[2]} px down a {window[0]} px window"
-    left, top, right, bottom = drawn_boxes(page, ["TERN03"], "the map drew no TERN03 to click")[2]
-    page.mouse.click((left + right) / 2, (top + bottom) / 2)
-    expect(page, "a click on a cell didn't open it").to_have_url(re.compile("#cell=TERN03$"))
+    x, y = aimed(page, '#world circle.cell[data-key="c:TERN03"]', "c:TERN03", "TERN03's click")
+    clicked_open(page, x, y, "TERN03")
     expect(
         page.locator('#panel-body a[href^="mycelium:cell/TERN03"][href$="/go"]'),
         "a click on a cell left its drawer shut",
@@ -1240,50 +1299,96 @@ BOXES = """(keys) => [document.getElementById('map-view'), document.getElementBy
 DRAWN = f"(keys) => ({BOXES})(keys).every((box) => box !== null && box[2] > box[0])"
 # A health said for one thing: its verdict, then why.
 HEALTH_SAID = re.compile(r"^(Well|Watch|Tend): \S")
-# A mark on the map, found and measured in one go: a reading's redraw
-# between finding a mark and measuring it measures one no longer drawn, at 0.
-MARK_BOX = """(selector) => {
-  const r = document.querySelector(selector)?.getBoundingClientRect();
-  return r ? [r.left, r.top, r.right, r.bottom] : null;
-}"""
+# The middle of a mark and what a pointer let go there opens, read in one
+# task as the map's own release reads it: under elementFromPoint, the
+# nearest data-key, else data-mark, copied from view.js's keyUnder. The two
+# must agree, or the aim waits on a key the map's release never opens, or
+# passes one it doesn't. A mark taken out, drawn with no width or covered
+# by another mark is aimed at nowhere. This narrows the gap between reading
+# and clicking but doesn't close it: the click is a task of its own, so a
+# redraw between the two can still put another mark under the point, and
+# clicked_open checks what the click opened.
+AIM = """([selector, key]) => { const e = document.querySelector(selector);
+  const r = e && e.isConnected ? e.getBoundingClientRect() : null;
+  if (!r || !(r.right > r.left && r.bottom > r.top)) return { at: null, under: null };
+  const x = (r.left + r.right) / 2; const y = (r.top + r.bottom) / 2;
+  const hit = document.elementFromPoint(x, y);
+  const under = hit?.closest('[data-key]')?.dataset.key
+    || hit?.closest('[data-mark]')?.dataset.mark;
+  return { at: [x, y], under: under || null }; }"""
+# The wait keeps the last reading it judged, so a wait that times out says
+# what it saw rather than what a later read of AIM finds once the map moved.
+AIMED = f"""(aim) => {{ const seen = ({AIM})(aim); window.lastAimed = seen;
+  return seen.under === aim[1] ? seen.at : null; }}"""
+
+
+def is_drawn(box: list[float] | None) -> bool:
+    """Say whether a box read from the page holds a mark as drawn, with width."""
+    return box is not None and box[2] > box[0]
 
 
 def drawn_boxes(page: Page, cells: list[str], why: str) -> list[list[float]]:
     """Give the view's box, the drawer's and each cell's, once every cell is drawn.
 
-    A cell that never draws, or one redrawn away between the wait and the read,
-    fails by name.
+    A cell that never draws, or one redrawn away or to no width between the
+    wait and the read, fails by name.
     """
     try:
         page.wait_for_function(DRAWN, arg=cells, timeout=PACE_MS)
     except PlaywrightTimeoutError as undrawn:
         boxes = page.evaluate(BOXES, cells)[2:]
-        missing = [cell for cell, box in zip(cells, boxes, strict=True) if not box]
+        missing = [cell for cell, box in zip(cells, boxes, strict=True) if not is_drawn(box)]
         message = f"{why}: {missing or cells} undrawn"
         raise AssertionError(message) from undrawn
     view, drawer, *boxes = page.evaluate(BOXES, cells)
     assert view, f"{why}: the map's view went from the page"
     assert drawer, f"{why}: the drawer went from the page"
-    gone = [cell for cell, box in zip(cells, boxes, strict=True) if not box]
+    gone = [cell for cell, box in zip(cells, boxes, strict=True) if not is_drawn(box)]
     assert not gone, f"{why}: {gone} redrawn away once drawn"
     return [view, drawer, *boxes]
+
+
+def aimed(page: Page, selector: str, key: str, why: str) -> tuple[float, float]:
+    """Give the point a pointer opens the mark keyed key at, once the map opens it there.
+
+    A mark never drawn there fails saying what its middle opened when the wait
+    last read it.
+    """
+    page.evaluate("window.lastAimed = { at: null, under: null }")
+    try:
+        at = page.wait_for_function(AIMED, arg=[selector, key], timeout=PACE_MS).json_value()
+    except PlaywrightTimeoutError as missed:
+        seen = page.evaluate("window.lastAimed")
+        message = f"{why}: the middle of {selector}, at {seen['at']}, opens {seen['under']}"
+        raise AssertionError(message) from missed
+    return at[0], at[1]
+
+
+# The drawer a click opened, by the cell its hash names, kept as the wait
+# last read it, as AIMED keeps its aim.
+CLICK_OPENED = "(want) => { window.lastOpened = location.hash; return location.hash === want; }"
+
+
+def clicked_open(page: Page, x: float, y: float, cell: str) -> None:
+    """Click at x, y and wait until the drawer it opened is `cell`'s own.
+
+    The aim and the click run as tasks of their own, so a redraw between the
+    two can put another mark under the point. A click that opens another
+    cell's drawer, or none, fails saying what it opened.
+    """
+    page.evaluate("window.lastOpened = null")
+    page.mouse.click(x, y)
+    try:
+        page.wait_for_function(CLICK_OPENED, arg=f"#cell={cell}", timeout=PACE_MS)
+    except PlaywrightTimeoutError as missed:
+        opened = page.evaluate("window.lastOpened") or "nothing"
+        message = f"a click aimed at {cell} opened {opened}, not #cell={cell}"
+        raise AssertionError(message) from missed
 
 
 def strongest(page: Page, cell: str) -> float:
     """Say the alpha of the strongest mark a cell is drawn with."""
     return max(float(mark["alpha"] or 0) for mark in marks_of(page, f"c:{cell}"))
-
-
-def drawn_at(page: Page, selector: str, what: str) -> list[float]:
-    """Where a mark on the map is drawn on the page, failing when it isn't."""
-    box: list[float] | None = page.evaluate(MARK_BOX, selector)
-    assert box, f"the map drew no {what}"
-    return box
-
-
-def middle(box: list[float]) -> tuple[float, float]:
-    """Find the middle of a box measured as left, top, right and bottom."""
-    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
 
 
 def inside(view: list[float], box: list[float]) -> bool:
@@ -1361,7 +1466,8 @@ def test_a_network_pointed_at_says_what_it_is_for_and_how_it_stands_unopened(
     )
     before = page.url
     ring = f'#world .hub[data-key="h:{HERONS}"] .m-hub'
-    page.mouse.move(*middle(drawn_at(page, ring, "ring for the heron's network")))
+    x, y = aimed(page, ring, f"h:{HERONS}", "the heron's network to point at")
+    page.mouse.move(x, y)
     expect(said.first, "pointing at the heron's network never peeked at it").to_have_text(
         HERONS_TITLE
     )
@@ -2547,6 +2653,20 @@ def test_the_map_reaches_every_cell_of_ten_thousand(browser: Browser, twin_serve
     judged = TWIN_CELLS + TWIN_RECEPTORS
     assert said["cells"] == judged, f"the map judged {said['cells']} of {judged} cells"
     assert said["failures"] == [], f"the map misses {said['failures'][:5]} of {said['count']}"
+
+
+def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    said = reach(browser, root)
+    assert said["cells"] == CELLS + len(SAID), f"the map judged {said['cells']} cells"
+    failures = {each["cell"]: each for each in said["failures"]}
+    expected = {
+        cell: {"cell": cell, "orchestration": None, "why": why}
+        for cell, why in UNSAID_FAILURES.items()
+    }
+    assert failures == expected, f"the map misses {said['failures']}"
 
 
 # The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
@@ -3908,23 +4028,195 @@ def test_the_map_keeps_to_its_budget(browser: Browser, mycelium_served: Served) 
         opened.close()
 
 
-# Every raster the page fetched, shows as an image or paints from a style, by
-# its address: a file of a raster kind, or a raster's data written inline.
+# A watch set before the page's own scripts run, since what they paint onto
+# a canvas or load off the document leaves nothing to read afterwards. It
+# notes each picture painted onto a canvas, by drawImage or as a pattern:
+# an image, a bitmap, a video, or a canvas that holds one, though a canvas
+# of paths, text and gradients alone draws freely. It notes each bitmap
+# decoded, each address an image is given, in the document or not, and
+# what each blob address made holds, which is all a blob's address says.
+WATCHING_RASTERS = r"""(() => {
+  const watch = { painted: [], decoded: [], given: [], blobs: {} };
+  watch.absolute = (address) => {
+    try {
+      return new URL(address, document.baseURI).href;
+    } catch {
+      return address;
+    }
+  };
+  // A srcset's candidates are split by commas after an address, never in
+  // one, since a data address holds commas of its own.
+  watch.candidates = (srcset) => {
+    const found = [];
+    let wanted = true;
+    for (const token of srcset.match(/\S+/gu) ?? []) {
+      if (wanted) {
+        found.push(token.replace(/,+$/u, ""));
+        wanted = token.endsWith(",");
+      } else if (token.endsWith(",")) {
+        wanted = true;
+      }
+    }
+    return found.filter(Boolean);
+  };
+  Object.defineProperty(window, "rasterWatch", { value: watch });
+  const named = (source) =>
+    `${source?.constructor?.name ?? source} ${source?.currentSrc || source?.src || ""}`.trim();
+  const holding = new WeakSet();
+  const canvases = [globalThis.HTMLCanvasElement, globalThis.OffscreenCanvas].filter(Boolean);
+  const picture = (source) =>
+    canvases.some((kind) => source instanceof kind) ? holding.has(source) : source != null;
+  const contexts = [
+    globalThis.CanvasRenderingContext2D,
+    globalThis.OffscreenCanvasRenderingContext2D,
+  ].filter(Boolean);
+  for (const context of contexts) {
+    for (const method of ["drawImage", "createPattern"]) {
+      const own = context.prototype[method];
+      context.prototype[method] = function (source, ...rest) {
+        if (picture(source)) {
+          watch.painted.push(`${method} of ${named(source)}`);
+          holding.add(this.canvas);
+        }
+        return own.call(this, source, ...rest);
+      };
+    }
+  }
+  const decode = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = function (source, ...rest) {
+    watch.decoded.push(source instanceof Blob ? `Blob ${source.type}` : named(source));
+    return decode.call(this, source, ...rest);
+  };
+  const objectURL = URL.createObjectURL;
+  URL.createObjectURL = function (made) {
+    const address = objectURL.call(this, made);
+    watch.blobs[address] = made instanceof Blob ? made.type.toLowerCase() : "media";
+    return address;
+  };
+  const give = (name, value) => {
+    const said = String(value);
+    const addresses = /srcset/iu.test(name) ? watch.candidates(said) : [said];
+    watch.given.push(...addresses.filter(Boolean).map(watch.absolute));
+  };
+  for (const name of ["src", "srcset"]) {
+    const own = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, name);
+    Object.defineProperty(HTMLImageElement.prototype, name, {
+      ...own,
+      set(value) {
+        give(name, value);
+        own.set.call(this, value);
+      },
+    });
+  }
+  const setAttribute = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (name, value) {
+    if (this instanceof HTMLImageElement && /^src(set)?$/iu.test(name)) {
+      give(name, value);
+    }
+    return setAttribute.call(this, name, value);
+  };
+})();"""
+# What the watch saw, with every picture the document shows as an image and
+# every address a style paints from, on an element or its ::before and
+# ::after, in each property that takes a picture; or null when no watch was
+# set. Which of them is a raster is judged by what each address holds.
 RASTERS = r"""() => {
-  const raster = /\.(png|jpe?g|gif|webp|avif|bmp|ico)([?#]|$)|^data:image\/(?!svg)/iu;
-  const fetched = performance.getEntriesByType("resource").map((each) => each.name);
+  const watch = window.rasterWatch;
+  if (watch === undefined) {
+    return null;
+  }
   const shown = [...document.querySelectorAll("img, picture source, image, input[type=image]")]
-    .map((each) => each.currentSrc || each.src || each.getAttribute("href") || each.srcset || "");
+    .flatMap((each) => [
+      each.currentSrc,
+      each.getAttribute("src"),
+      each.getAttribute("href") ?? each.getAttribute("xlink:href"),
+      ...watch.candidates(each.getAttribute("srcset") ?? ""),
+    ])
+    .filter(Boolean)
+    .map((address) => ["shown", watch.absolute(address)]);
+  const given = watch.given.map((address) => ["given", address]);
   const url = /url\("?([^")]*)"?\)/gu;
-  const painted = [...document.querySelectorAll("*")].flatMap((each) =>
-    [...getComputedStyle(each).backgroundImage.matchAll(url)].map((found) => found[1])
+  const properties = [
+    "background-image",
+    "content",
+    "list-style-image",
+    "border-image-source",
+    "mask-image",
+    "cursor",
+  ];
+  const styled = [...document.querySelectorAll("*")].flatMap((each) =>
+    [null, "::before", "::after"].flatMap((pseudo) => {
+      const style = getComputedStyle(each, pseudo);
+      return properties.flatMap((property) =>
+        [...style.getPropertyValue(property).matchAll(url)].map((found) => [
+          `${each.localName}${pseudo ?? ""} ${property}`,
+          found[1],
+        ])
+      );
+    })
   );
   return {
-    fetched: fetched.filter((each) => raster.test(each)),
-    shown: shown.filter((each) => raster.test(each)),
-    painted: painted.filter((each) => raster.test(each)),
+    painted: watch.painted,
+    decoded: watch.decoded,
+    blobs: watch.blobs,
+    shown: [...shown, ...given],
+    styled,
   };
 }"""
+# What an SVG says it is, in its answer or its data address; every other
+# picture is a raster, and one with no answer yet can't show it isn't one.
+VECTOR = "image/svg+xml"
+UNANSWERED = "unanswered"
+
+
+class Fetched:
+    """Every file a tab asks for from when this is made, and what kind each answer says it is."""
+
+    def __init__(self, page: Page) -> None:
+        """Listen on `page` for what it asks for and what it's answered."""
+        self.asked: list[tuple[str, str]] = []
+        self.kinds: dict[str, str] = {}
+        page.on("request", self._asked)
+        page.on("response", self._answered)
+
+    def _asked(self, request: Request) -> None:
+        self.asked.append((request.url, request.resource_type))
+
+    def _answered(self, response: Response) -> None:
+        said = response.headers.get("content-type", "")
+        self.kinds[response.url] = said.split(";", 1)[0].strip().lower()
+
+
+def kind_of(address: str, kinds: Mapping[str, str]) -> str:
+    """Say what `address` holds: what its data says, else what its blob or its answer said."""
+    if address.startswith("data:"):
+        return address.removeprefix("data:").split(",", 1)[0].split(";", 1)[0].strip().lower()
+    return kinds.get(address.split("#", 1)[0], UNANSWERED)
+
+
+def rasters(page: Page, fetched: Fetched) -> dict[str, list[str]]:
+    """Say each raster the page fetched, showed, styled, decoded or painted on a canvas."""
+    seen = page.evaluate(RASTERS)
+    assert seen is not None, "no raster watch was set before the page loaded, so none was seen"
+    kinds = fetched.kinds | seen["blobs"]
+
+    def raster(address: str) -> bool:
+        return kind_of(address, kinds) != VECTOR
+
+    # A file is a picture when the browser fetched it as one, from an image
+    # or a style, or when its answer says it is, whatever its name.
+    pictures = [
+        address
+        for address, fetched_as in fetched.asked
+        if fetched_as == "image" or kinds.get(address, "").startswith("image/")
+    ]
+    return {
+        "fetched": [address for address in pictures if raster(address)],
+        "shown": [f"{how} {address}" for how, address in seen["shown"] if raster(address)],
+        "styled": [f"{where} {address}" for where, address in seen["styled"] if raster(address)],
+        "decoded": seen["decoded"],
+        "painted": seen["painted"],
+    }
 
 
 def test_the_map_is_drawn_as_vectors_with_no_raster_picture(
@@ -3934,12 +4226,17 @@ def test_the_map_is_drawn_as_vectors_with_no_raster_picture(
     root, _ = mycelium_served
     opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
     try:
-        the_map_stands(opened.page, "live")
-        the_map_counts(opened.page, COUNTED, "the map didn't draw")
-        found = opened.page.evaluate(RASTERS)
-        assert found == {"fetched": [], "shown": [], "painted": []}, (
-            f"the map fetched, showed or painted a raster picture: {found}"
-        )
+        page = opened.page
+        # Opened loads the page as it opens, before a script can be set to
+        # run ahead of the page's own, so the page is loaded once more with
+        # the watch in place, and heard from then on.
+        fetched = Fetched(page)
+        page.add_init_script(WATCHING_RASTERS)
+        page.reload()
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "the map didn't draw")
+        found = rasters(page, fetched)
+        assert not any(found.values()), f"the map fetched, showed or painted a raster: {found}"
     finally:
         opened.close()
 

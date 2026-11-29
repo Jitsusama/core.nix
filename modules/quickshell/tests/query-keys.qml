@@ -409,12 +409,12 @@ QtObject {
             [Confirm.answer(timeless, "", 1400, 300), Confirm.answer(ask, "", 1400, NaN)],
             ["early", "early"]);
         // Return before its ask was early before the rule too, as its gap is
-        // under the guard; this holds it against a looser rule, one reading
-        // the gap whole (Math.abs), which would answer it yes. The Escape
-        // case after it is the one the rule turns from early to no.
+        // under the guard, so only one more than a guard back pins anything:
+        // it holds against a looser rule, one reading the gap whole
+        // (Math.abs), which would answer it yes. The Escape case after it is
+        // the one the rule turns from early to no.
         holds("a key timed before its ask, as a clock gone back gives, holds its Return",
-            [Confirm.answer(ask, "Return", 999, 300), Confirm.answer(ask, "Return", -5000, 300)],
-            ["early", "early"]);
+            Confirm.answer(ask, "Return", -5000, 300), "early");
         holds("while any other key still lets that ask go, Escape among them",
             ["Escape", "y", "n"].map(key => Confirm.answer(ask, key, 999, 300)),
             ["no", "no", "no"]);
@@ -655,6 +655,16 @@ QtObject {
         holds("a view rests on the top of the row it cut", Headings.rested(142, view), 160);
         holds("and stays where a row's top already is", Headings.rested(160, view), 160);
         holds("past the last row's top it stays", Headings.rested(340, view), 340);
+        // The wheel or a flick rests the way it went, so a turn up of less
+        // than a row moves the view rather than resting back where it began
+        // (XY9H5C [3ac04a1c]).
+        holds("a turn up of less than a row rests on the row above",
+            Headings.rested(142, view, 160), 112);
+        holds("a turn down rests on the row below, as a step does",
+            Headings.rested(142, view, 112), 160);
+        holds("a turn up ending on a row's top stays there", Headings.rested(112, view, 160),
+            112);
+        holds("a turn up from near the top rests at the top", Headings.rested(10, view, 16), 0);
         const span = (each, inset = 0) => each >= tops.length ? null
             : { from: tops[each] + inset, to: tops[each] + talls[each] - inset };
         const drawn = (each, from, inset = 0) => Headings.drawn({
@@ -2179,6 +2189,27 @@ QtObject {
                 KeyActs.reselectHere(mode, rows, chosen), has);
     }
 
+    // The case labels of Launcher.qml's Ctrl+Y switch (its onCompleted, from
+    // what completingNow says up to the default), sorted, as its source
+    // holds them (Launcher.qml.txt, named so the lint passes it by); null where
+    // the switch isn't found, so a moved switch fails rather than passes.
+    function completedCases() {
+        const request = new XMLHttpRequest();
+        request.open("GET", Qt.resolvedUrl("Launcher.qml.txt"), false);
+        request.send();
+        const source = request.responseText;
+        const from = source.indexOf("const does = root.completingNow();");
+        const until = from < 0 ? -1 : source.indexOf("default:", from);
+        if (until < 0)
+            return null;
+        const labels = [];
+        const label = /case "([^"]*)":/g;
+        const switched = source.slice(from, until);
+        for (let found = label.exec(switched); found !== null; found = label.exec(switched))
+            labels.push(found[1]);
+        return labels.sort();
+    }
+
     // What Ctrl+Y's completion does (KeyActs.completing), which the
     // launcher both does and says first, to time it as leaving a place.
     function completings(holds) {
@@ -2190,11 +2221,6 @@ QtObject {
             ["nothing with no completion shown, a command's row or not",
                 { completion: "", fills: true }, ""],
             ["a command's row puts its start in the field", { fills: true }, "start"],
-            // No row is both a command's and an answer's, so the two never
-            // meet in the launcher; this only holds that the start is
-            // asked first, as completing says.
-            ["a start is asked before a question only started",
-                { fills: true, question: "2+", answered: true, answer: sum }, "start"],
             ["a question only started is finished, with no row selected",
                 { question: "2+2", selected: false, answer: sum }, "question"],
             ["or on the answer's own row",
@@ -2212,18 +2238,36 @@ QtObject {
                 { selected: false, answer: { headline: "4", copy: "" } }, ""],
             ["never one that does something",
                 { selected: false, answer: { headline: "Lock", run: true } }, ""],
-            ["nor one that says nothing", { selected: false, answer: { headline: "" } }, ""]
+            ["nor one that says nothing", { selected: false, answer: { headline: "" } }, ""],
+            // The launcher shows no completion with neither, so never asks;
+            // completing still answers rather than reading a missing answer.
+            ["with no row selected and no answer, what's typed is finished, as a guard",
+                { selected: false }, "rest"]
         ];
+        // A case completing throws on fails by its name, not the whole test.
+        const completes = more => {
+            try {
+                return KeyActs.completing(field(more));
+            } catch (error) {
+                return `threw ${error}`;
+            }
+        };
         for (const [what, more, does] of cases)
-            holds(`Ctrl+Y: ${what}`, KeyActs.completing(field(more)), does);
+            holds(`Ctrl+Y: ${what}`, completes(more), does);
         // The launcher's onCompleted has a case for each of completions, so
         // a case here answering something else names an outcome it never
         // does, and one never answered goes unproven.
-        const answered = cases.map(([, more]) => KeyActs.completing(field(more)));
+        const answered = cases.map(([, more]) => completes(more));
         holds("Ctrl+Y's cases answer only what the launcher does",
             answered.filter(does => !KeyActs.completions().includes(does)), []);
         holds("Ctrl+Y's cases reach everything the launcher does",
             KeyActs.completions().filter(does => !answered.includes(does)), []);
+        // And the launcher does each of them, and no other: its onCompleted's
+        // case labels, read from its source, are completions, so an outcome
+        // renamed or missing there fails here, before it merges, rather than
+        // warning only once Ctrl+Y meets it.
+        holds("Launcher.qml's Ctrl+Y cases are KeyActs.completions",
+            completedCases(), KeyActs.completions().slice().sort());
         // [what, the answer, what Ctrl+Y puts in the question's place]
         const put = [
             ["its copy", { headline: "4", copy: "four" }, "four"],

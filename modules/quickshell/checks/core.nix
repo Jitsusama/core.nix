@@ -271,17 +271,21 @@ in
   # modules/quickshell/tests/ranking.qml holds launcher/Rank.js to it in Qt's
   # own engine, with launcher/Member.js making what a search found,
   # launcher/Fading.js what picks still count and launcher/Parts.js a
-  # collection's parts listed once each.
+  # collection's parts listed once each, and tests/lib/Expect.js saying a
+  # case that threw.
   the-launcher-lands-where-it-did =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Qt's engine runs them with.
     pkgs.runCommandLocal "the-launcher-lands-where-it-did" { } ''
       cp ${../tests/ranking.qml} ranking.qml
       cp ${../launcher/Rank.js} Rank.js
       cp ${../launcher/Member.js} Member.js
       cp ${../launcher/Parts.js} Parts.js
       cp ${../launcher/Fading.js} Fading.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
@@ -840,6 +844,26 @@ in
       touch $out
     '';
 
+  # The foot keeps room after Return for the widest verb the words file
+  # names, a state's included, measuring each distinct verb once, keeping
+  # the earlier of two as wide, never less than "connect" and leaving out a
+  # verb that isn't a string, as modules/quickshell/tests/widest-verb.qml
+  # holds launcher/WidestVerb.js to it in Qt's own engine.
+  the-foot-weighs-each-action-once =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-foot-weighs-each-action-once" { } ''
+      cp ${../tests/widest-verb.qml} widest-verb.qml
+      cp ${../launcher/WidestVerb.js} WidestVerb.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml widest-verb.qml
+      touch $out
+    '';
+
   # A row an act asked a daemon to change is drawn as it will be until its
   # source agrees, as modules/quickshell/tests/becoming.qml holds
   # launcher/Becoming.js to it in Qt's own engine.
@@ -857,6 +881,25 @@ in
       touch $out
     '';
 
+  # What an act came to, told while the launcher is shut, waits beside what
+  # others' acts came to and lapses a quarter hour on, as
+  # modules/quickshell/tests/told-shut.qml holds launcher/ToldShut.js to it in
+  # Qt's own engine.
+  a-word-told-shut-waits-beside-the-others =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "a-word-told-shut-waits-beside-the-others" { } ''
+      cp ${../tests/told-shut.qml} told-shut.qml
+      cp ${../launcher/ToldShut.js} ToldShut.js
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml told-shut.qml
+      touch $out
+    '';
+
   # An open launcher takes a burst of its sources' changes a pace apart, and
   # never two refreshes closer than that however the first was asked for, and
   # a source's rows are wanted only where they're shown or searched, and a
@@ -867,7 +910,8 @@ in
   # with where their time went, and a closing makes again only the spots of
   # things whose stamp moved, and only the newest yank's frame starts its
   # flash, and an opening the collector stalled says where the heap stood
-  # as it was asked, as modules/quickshell/tests/pacing.qml holds in Qt's own
+  # as it was asked, and an open launcher collects only once it's been quiet
+  # and grown, as modules/quickshell/tests/pacing.qml holds in Qt's own
   # engine. The copy lines below are the list of launcher files its cases
   # read, kept nowhere else: one left out fails the run, in the folder's lint
   # or in qml, while a list in a comment would drift unseen. Only that way is

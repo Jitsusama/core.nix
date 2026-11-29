@@ -17,7 +17,7 @@ export const SWELL_STEP = 0.5;
 export interface ShapedHub {
   readonly key: string;
   readonly edge?: boolean;
-  readonly alone?: boolean;
+  readonly gathered?: boolean;
   readonly within?: string | null;
   readonly machine?: string | null;
   readonly cells: readonly unknown[];
@@ -77,7 +77,7 @@ const flag = (on: boolean | undefined): number => (on ? 1 : 0);
 export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
   const parts: string[] = [];
   for (const h of reading.hubs) {
-    const flags = `${flag(h.edge)}${flag(h.alone)}${flag(reads.live(h))}`;
+    const flags = `${flag(h.edge)}${flag(h.gathered)}${flag(reads.live(h))}`;
     const grown = Math.round(reads.swollen(h) / SWELL_STEP);
     const tree = [h.within || "", h.machine || ""];
     const fed = [...(h.feeds || [])];

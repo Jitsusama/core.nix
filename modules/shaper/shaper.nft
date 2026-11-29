@@ -17,11 +17,23 @@ set bulk2 { typeof socket cgroupv2 level 2; }
 set voice2 { typeof socket cgroupv2 level 2; }
 set bulk4 { typeof socket cgroupv2 level 4; }
 set app4 { typeof socket cgroupv2 level 4; }
+set agents4 { typeof socket cgroupv2 level 4; }
 set video5 { typeof socket cgroupv2 level 5; }
 set awaited5 { typeof socket cgroupv2 level 5; }
 set models5 { typeof socket cgroupv2 level 5; }
 set bulk5 { typeof socket cgroupv2 level 5; }
 set typed5 { typeof socket cgroupv2 level 5; }
+set typed_video5 { typeof socket cgroupv2 level 5; }
+# What each of a typed turn's connections may still send as video, and
+# those held out of it a while for having sent past that (chain typed).
+set typed_calls {
+  typeof ct id; size 4096;
+  flags dynamic, timeout; timeout 1m;
+}
+set typed_held {
+  typeof ct id; size 4096;
+  flags dynamic, timeout; timeout 4s;
+}
 set first5 { typeof socket cgroupv2 level 5; }
 set first6 { typeof socket cgroupv2 level 6; }
 set first7 { typeof socket cgroupv2 level 7; }
@@ -46,6 +58,24 @@ set uplinks { type ifname; }
 # the shaper holds its VPNs by (src/cost.rs says why).
 set vpns { type mark; }
 counter vpnout { }
+# Every VPN's device, and what the model relay sent inside one as best
+# effort, which the shaper tells apart from Joel's own there, as the
+# VPN's CAKE can't (src/lanes.rs's `joel_inside`).
+set vpnlinks { type ifname; }
+counter relayvpn { }
+# What the model relay sent outside the VPNs: the calls it sends direct
+# after one fails inside, which leave by the connection's tins ahead of
+# bulk. The shaper takes them out of what Joel carried straight, and
+# gives the VPN's lane room for them (src/lanes.rs's `joel_straight` and
+# `relay_lane`): counted as his, each call sent direct grew his lane and
+# shrank the VPN's, and more calls failed.
+counter relaydirect { }
+# What agents' own units sent outside the VPNs as best effort, such as a
+# node's tunnels, which the shaper also takes out of what Joel carried
+# straight (src/lanes.rs's `joel_straight`). Counted as his, on 29 November
+# a node's 3 Mbit/s with Joel asleep filled his lane, which the relay's due
+# never takes, and the relay stayed held in a pressed VPN.
+counter agentsbest { }
 # Each VPN flow leaving by an uplink in the last five minutes, by where it
 # goes and the port its socket sends from, which the shaper reads to probe
 # the way to the VPN's server and to see a new socket (src/pin.rs).
@@ -64,6 +94,16 @@ counter pinretried { }
 
 chain local {
   ct mark set ct mark and 0xf0ffffff or 0x0a000000
+}
+
+# Counts what agents' units send straight as best effort, or on a
+# connection not classed yet, which classify sends there, and returns to
+# classify; what kept another class, such as a gone unit's bulk, isn't.
+chain agents {
+  ct mark and 0x07000000 == 0x01000000 return
+  ct mark and 0x07000000 == 0x03000000 return
+  ct mark and 0x07000000 == 0x04000000 return
+  oifname != @vpnlinks oifname @uplinks counter name "agentsbest"
 }
 
 chain bulk {
@@ -96,7 +136,9 @@ chain classify {
 
   # Calls: Tuple's daemon, an app's UDP to anything but 443, which is how
   # WebRTC sends a call's sound and pictures, and anything an app sends
-  # Meet's media servers; other UDP to 443 is QUIC, a page.
+  # Meet's media servers; other UDP to 443 is QUIC, a page. A turn Joel
+  # typed goes as video too, while no call may be on, but from its own set,
+  # below, read after what marks itself bulk.
   socket cgroupv2 level 5 @video5 goto video
   udp dport != 443 socket cgroupv2 level 4 @app4 goto video
   ip daddr @meet4 socket cgroupv2 level 4 @app4 goto video
@@ -131,14 +173,29 @@ chain classify {
   # so it goes as an app's would; the rest of jobs he isn't waiting on.
   socket cgroupv2 level 5 @awaited5 goto best
 
+  # A pi window or host running a turn Joel typed, while no call may be on,
+  # sends its model calls as video, ahead of agents' model calls in best
+  # effort, which reach the same origin and, as one host there to CAKE,
+  # would leave a typed turn about one flow's part of it (src/classes.rs's
+  # place_typed says why). It's read after the CS1 rule, where a pi host's
+  # turns nobody typed go as bulk though the host holds a typed one, and
+  # after the work put first and awaited, which keep their classes (model
+  # calls ahead round 2's F20 and F28). While a call may be on, the same
+  # windows and hosts are in typed5 alone, below, and the call goes first.
+  # Only what its model calls send goes as video (chain typed says how);
+  # the rest falls through to typed5's best effort.
+  socket cgroupv2 level 5 @typed_video5 jump typed
+
   # Agents' model calls leave from one relay in background, but an agent
   # waits on each, so they go as best effort, ahead of the uploads beside
   # them, inside the VPN too. As bulk there, on 27 November from 14:10, a
   # held VPN left them behind the agents' uploads, and about one in five
   # failed for four minutes. Inside best effort CAKE shares by host, so
   # the relay's many connections to one origin count as one beside the
-  # hosts Joel's apps reach.
-  socket cgroupv2 level 5 @models5 goto best
+  # hosts Joel's apps reach. What leaves outside the VPN is counted too:
+  # those are its calls sent direct, which the VPN should carry.
+  socket cgroupv2 level 5 @models5 oifname @vpnlinks counter name "relayvpn" goto best
+  socket cgroupv2 level 5 @models5 counter name "relaydirect" goto best
 
   # The work Joel started rather than the programs he's using, and a pi
   # window running a turn nobody typed, which sends its whole conversation
@@ -153,8 +210,16 @@ chain classify {
   # to the model's server open between turns, and the next rule keeps a
   # connection's class, so on 14 November a turn he typed after one nobody
   # typed went as bulk on the connection that one opened, behind every
-  # agent's. Each of its packets goes as best effort instead.
+  # agent's. Each of its packets goes as best effort instead: while a call
+  # may be on, and for what chain typed holds out of video.
   socket cgroupv2 level 5 @typed5 goto best
+
+  # What else agents' units send keeps its class, best effort for a
+  # node's tunnels, which carry Joel's own typing into the sessions it
+  # hosts, but it is counted, so the split doesn't guard it as his. The
+  # rules above sort the sessions and the relay first, and the home
+  # network went local. One line, as the build's check leaves it out.
+  socket cgroupv2 level 4 @agents4 jump agents
 
   # A unit that ends with bytes still to send leaves them in a socket whose
   # cgroup has gone from its set, so they match nothing; its connection
@@ -162,6 +227,41 @@ chain classify {
   # upload sent as best effort.
   ct mark and 0x07000000 != 0 return
   goto best
+}
+
+# A typed turn's connection goes as video for its model calls, not for all
+# a window's tools send in the turn, which would go ahead of Joel's own
+# apps; what this doesn't send as video returns to typed5's best effort.
+# pi sends the whole conversation with each call, about a megabyte for a
+# long context and a few for a turn with its images, on a connection it
+# keeps open between calls, a turn of 15 steps sending about 6 MB on it.
+# So each connection may send 4 MiB as video at once, one such call, and
+# that refills at 256 KB/s while the call waits on its answer, a megabyte
+# in 4 s. A tool's upload empties it within seconds, and is then held out
+# of video while it sends full packets and for 4 s after; let back each
+# time the meter refilled, it would move between tins every few packets,
+# out of order. A download sends only acks, which the meter never fills
+# on, so a connection that has received 16 MiB stays out of video, though
+# a model call's streamed answer is tens of KB: pi's own connection gets
+# there only after hundreds of calls. nft turns on conntrack's accounting
+# for a rule that reads it, but a connection opened before that reads 0,
+# so one already open when the shaper first loads keeps a download in
+# video. A set full sends a new connection as best effort, and one whose
+# element timed out, idle, starts again as if just opened.
+chain typed {
+  ct id @typed_held meta length > 1000 update @typed_held { ct id } return
+  ct id @typed_held return
+  ct reply bytes >= 16777216 return
+  update @typed_calls { ct id limit rate 256 kbytes/second burst 4194304 bytes } goto typed_video
+  add @typed_held { ct id }
+}
+
+# A goto from a chain classify jumped to returns to classify once it ends,
+# where typed5 would send the packet as best effort after all, so this one
+# ends classify itself; nothing comes after it in chain output.
+chain typed_video {
+  jump video
+  accept
 }
 
 chain output {

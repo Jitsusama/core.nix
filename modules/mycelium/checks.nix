@@ -1260,21 +1260,45 @@ in
   # 2026-11-26 a node held 1.43 GB in swap, 25 KB of it in zswap, the kernel
   # having reclaimed it past its floor 3,986,771 times; while the disk was
   # busiest, 12 of 41 calls to it took 1.8 to 44 s. With writeback off, 38
-  # of 40 calls took under 0.7 s through the same load, and none hung.
+  # of 40 calls took under 0.7 s through the same load, and none hung. The
+  # machine's own node keeps a hard floor there, which agents.slice's own
+  # hard floor covers, or the kernel would keep none of it: on 2026-11-28
+  # the sessions filled their ceiling and the node was reclaimed with them.
+  # A further realm's node keeps none.
   mycelium-runs-among-the-sessions =
+    let
+      machine =
+        (bareNixos [
+          self.nixosModules.workstation
+          self.nixosModules.slices
+          { home-manager.users.someone.jitsusama.mycelium = both; }
+        ]).config;
+      agents = machine.systemd.user.slices.agents.sliceConfig;
+      mib =
+        size:
+        if lib.hasSuffix "G" size then
+          lib.toInt (lib.removeSuffix "G" size) * 1024
+        else
+          lib.toInt (lib.removeSuffix "M" size);
+    in
     holds "mycelium-runs-among-the-sessions"
-      "A mycelium node runs outside agents.slice, where its wakeups preempt Joel's programs, or writes its swapped memory out to disk, where a wake waits to read it back."
+      "A mycelium node runs outside agents.slice, where its wakeups preempt Joel's programs, or writes its swapped memory out to disk, where a wake waits to read it back, or the machine's own node keeps no hard floor agents.slice covers."
       (
-        lib.all
-          (
-            node:
-            (node.Service.Slice or null) == "agents.slice"
-            && (node.Service.MemoryZSwapWriteback or true) == false
-          )
-          [
-            bothLinux.mycelium
-            bothLinux.mycelium-other
-          ]
+        (bothLinux.mycelium.Service.MemoryMin or null) == "2560M"
+        && (bothLinux.mycelium.Service.MemoryLow or null) == "3G"
+        && !(bothLinux.mycelium-other.Service ? MemoryMin)
+        && mib agents.MemoryMin >= mib bothLinux.mycelium.Service.MemoryMin + 3 * 512
+        &&
+          lib.all
+            (
+              node:
+              (node.Service.Slice or null) == "agents.slice"
+              && (node.Service.MemoryZSwapWriteback or true) == false
+            )
+            [
+              bothLinux.mycelium
+              bothLinux.mycelium-other
+            ]
       );
 
   mycelium-serves-the-harness-files =
@@ -2304,7 +2328,7 @@ in
           # place::login_runtime finds, refusing the request where there is
           # none, which is all that keeps the type's relative upstream in
           # the account's own folder; and it parses the file as Written,
-          # the struct the scan reads.
+          # the struct the scan reads, in read, which written takes it from.
           joins =
             reads 14 [
               "    let upstream = if budget.upstream.is_absolute() {"
@@ -2315,10 +2339,15 @@ in
             ]
             && lib.hasInfix "crate::place::login_runtime())" source;
           parsing = ".map_err(|error| unparsed(&error)))";
-          parses = reads 3 [
-            "    fn written(&self) -> Result<Written, Refusal> {"
-            ("            .and_then(|text| serde_json::from_slice(&text)" + parsing)
-          ];
+          parses =
+            reads 3 [
+              "    fn read(&self) -> Result<Written, String> {"
+              ("            .and_then(|text| serde_json::from_slice(&text)" + parsing)
+            ]
+            && reads 1 [
+              "    fn written(&self) -> Result<Written, Refusal> {"
+              "        self.read().map_err(|why| {"
+            ];
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
           # Deserialize with nothing but deny_unknown_fields over it, and no

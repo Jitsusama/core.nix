@@ -35,9 +35,13 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         failed: vec!["edit".into()],
         hits,
         carried: false,
+        apart_at: None,
+        apart_in: None,
+        given_up_at: None,
         to: None,
         routed_at: None,
         tries: 0,
+        tried_at: None,
         sends_failed_at: Vec::new(),
         sent_late_at: None,
         unnoted_since: None,
@@ -48,6 +52,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         thread: Vec::new(),
         shared: false,
         landed: Vec::new(),
+        none: None,
     }
 }
 
@@ -58,6 +63,7 @@ fn routes() -> Routes {
         ledgers: Some("ORCH01".into()),
         never: vec!["VOID01".into()],
         told: Vec::new(),
+        apart: Vec::new(),
     }
 }
 
@@ -153,16 +159,22 @@ fn a_pains_subject_is_its_sessions_purpose_else_his_words() {
             "{why} pain didn't go by his words"
         );
     }
-    let stall = |why: &str| {
+    let stall_in = |session: &str, why: &str| {
         let words = format!("a turn of 90 s lost him 80 s, {why}");
-        let mut p = pain("s-blank", "turn-1", &words, 1);
+        let mut p = pain(session, "turn-1", &words, 1);
         p.kinds = vec![stalled::KIND.into()];
         super::said(&p, &cells, &routes)
     };
+    let stall = |why: &str| stall_in("s-blank", why);
     assert_eq!(
         stall(stalled::PROVIDER_FAILING),
         ["the", "provider", "failing"],
         "the provider failing him named no subject"
+    );
+    assert_eq!(
+        stall_in("s-ended", stalled::PROVIDER_FAILING),
+        ["the", "provider", "failing"],
+        "the provider failing him went by the session's purpose, which can't fix it"
     );
     assert!(
         stall("he stopped it").is_empty(),
@@ -350,6 +362,59 @@ fn the_keeper_is_never_only_told_of_what_went_to_the_fallback() {
         "the fallback, though named told"
     );
     assert!(!routes.only_tells("GHI789"), "a cell not named told");
+}
+
+#[test]
+fn the_keeper_still_hears_of_what_went_to_the_fallback_though_named_apart() {
+    let routes = Routes {
+        apart: vec!["abc123".into(), "orch01".into()],
+        ..routes()
+    };
+    assert!(
+        routes.keeps_apart("ABC123"),
+        "a cell named apart, in any case"
+    );
+    assert!(
+        !routes.keeps_apart("ORCH01"),
+        "the fallback, though named apart"
+    );
+    assert!(!routes.keeps_apart("GHI789"), "a cell not named apart");
+}
+
+#[test]
+fn a_pain_in_a_cell_kept_apart_goes_to_it_alone_and_once_it_ends_to_no_one() {
+    let cells = cells(SESSIONS);
+    let routes = Routes {
+        apart: vec!["abc123".into(), "def456".into()],
+        ..routes()
+    };
+    assert_eq!(
+        owner("s-live", false, &cells, &routes),
+        Some("ABC123".into()),
+        "a live cell kept apart isn't sent its own pain"
+    );
+    assert_eq!(
+        owner("s-ended", false, &cells, &routes),
+        None,
+        "an ended cell kept apart had its pain sent to the fallback"
+    );
+    assert!(
+        apart("s-ended", false, &cells, &routes),
+        "an ended cell's pain is no longer kept apart"
+    );
+    assert!(
+        !apart("s-live", true, &cells, &routes),
+        "a pain in the void was kept apart"
+    );
+    assert!(
+        !apart("s-idle", false, &cells, &routes),
+        "a cell not named apart is kept apart"
+    );
+    assert_eq!(
+        owner("s-live", true, &cells, &routes),
+        Some("ORCH01".into()),
+        "the void's pains go to the fallback, though said in a cell kept apart"
+    );
 }
 
 #[test]

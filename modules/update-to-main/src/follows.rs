@@ -155,26 +155,80 @@ pub fn built(config: &Config, head: &str, followed: &Followed) -> Result<Followe
 /// an input followed, the nearest such input's own lock at the commit
 /// followed, since that's the lock the build reads it from; core's, for
 /// core/mycelium/kit with only core followed. None where that lock has no
-/// such input. Where main's lock points an input on the way at another of
-/// its own, as a machine's flake setting `core.inputs.mycelium.follows`
-/// does, the build reads that one whatever the parent's lock pins, so it
-/// is main's lock that pins it.
+/// such input.
+///
+/// A follows that loops, runs past `FOLLOWS_AT_MOST`, names no path of
+/// inputs or leads to an input no lock has says nothing of what the build
+/// reads, so it fails, naming the input and why, as a lock that can't be
+/// read does: read as an input the build doesn't read, the holds would
+/// pass over it, though a hold is only asked for to keep a change off
+/// the machine.
+///
+/// An input on the way that follows another, as a machine's flake setting
+/// `core.inputs.mycelium.follows` does, is read as the input it follows,
+/// wherever that one is pinned. So is a follows Nix copied into main's
+/// lock from core's own: main's lock keeps the node it came to when it
+/// was written, but with core followed the build follows it anew, through
+/// core's lock at the commit followed.
 fn pinned(
     config: &Config,
     lock: &Value,
     name: &str,
     followed: &Followed,
 ) -> Result<Option<(String, String)>, Failure> {
+    pinned_through(config, lock, name, name, followed, 0)
+}
+
+/// How many follows a lock's input may pass through before it names a node:
+/// a lock Nix wrote is never deeper, so one deeper, or one that loops, is
+/// one whose pin can't be told.
+const FOLLOWS_AT_MOST: usize = 32;
+
+/// `pinned` of `input`, for the input `name` it is reached as through
+/// `depth` follows already.
+fn pinned_through(
+    config: &Config,
+    lock: &Value,
+    input: &str,
+    name: &str,
+    followed: &Followed,
+    depth: usize,
+) -> Result<Option<(String, String)>, Failure> {
+    let untold = |how: String| {
+        Failure::new(format!(
+            "what the build reads of {input} can't be told: its follows {how}"
+        ))
+    };
+    // Only an input asked for by its own name may be one a lock dropped:
+    // one a follows leads to is one the lock says the build reads.
+    let none_at = |at: &str| {
+        if depth == 0 {
+            Ok(None)
+        } else {
+            Err(untold(format!("lead to {at}, which no lock has")))
+        }
+    };
     let rev = |locked: &Value| {
         locked["rev"]
             .as_str()
             .map(str::to_owned)
             .ok_or_else(|| Failure::new(format!("the flake's lock pins {name} to no commit")))
     };
-    match pointed(lock, name) {
-        Pointed::To(locked) => return Ok(Some((rev(locked)?, "the flake's lock pins".to_owned()))),
-        Pointed::Nowhere => return Ok(None),
-        Pointed::Unpointed => {}
+    let again = |name: &str| {
+        if depth < FOLLOWS_AT_MOST {
+            pinned_through(config, lock, input, name, followed, depth + 1)
+        } else {
+            Err(untold(format!(
+                "pass through more than {FOLLOWS_AT_MOST} inputs, as only a loop does"
+            )))
+        }
+    };
+    let unnamed = || untold("name a path that isn't input names".to_owned());
+    match followed_through(lock, name) {
+        Through::Own => {}
+        Through::Input(name) => return again(&name),
+        Through::Root => return Ok(None),
+        Through::Unnamed => return Err(unnamed()),
     }
     let nearest = name.rmatch_indices('/').find_map(|(cut, _)| {
         let parent = &name[..cut];
@@ -194,7 +248,7 @@ fn pinned(
             return Err(Failure::new(format!("{parent} at {at} can't be read")));
         }
         if !git::holds_file(&repo, commit, "flake.lock") {
-            return Ok(None);
+            return none_at(name);
         }
         let Some(text) = git::show(&repo, commit, "flake.lock") else {
             return Err(Failure::new(format!(
@@ -203,82 +257,70 @@ fn pinned(
         };
         let theirs: Value = serde_json::from_str(&text)
             .map_err(|e| Failure::new(format!("reading {parent}'s flake.lock at {at}: {e}")))?;
-        return hosted::found(&theirs, own)
-            .map(|locked| Ok((rev(locked)?, format!("{parent}'s lock at {at} pins"))))
-            .transpose();
-    }
-    hosted::found(lock, name)
-        .map(|locked| Ok((rev(locked)?, "the flake's lock pins".to_owned())))
-        .transpose()
-}
-
-/// How many follows a lock's input may pass through before it names a node:
-/// a lock Nix wrote is never deeper, and one that loops ends here.
-const FOLLOWS_AT_MOST: usize = 32;
-
-/// Where main's lock points an input, told apart from one it leaves to its
-/// parent's lock.
-enum Pointed<'a> {
-    /// No input on the path is a follows, so the build reads it where its
-    /// parent's lock says.
-    Unpointed,
-    /// A follows on the path comes to this node's locked source.
-    To(&'a Value),
-    /// A follows on the path names nothing locked.
-    Nowhere,
-}
-
-/// Where main's `lock` points the input `name`, when an input on its path is
-/// a follows, a path of inputs from the lock's root, rather than a node of
-/// its own.
-fn pointed<'a>(lock: &'a Value, name: &str) -> Pointed<'a> {
-    let Some(mut node) = lock["root"].as_str() else {
-        return Pointed::Unpointed;
-    };
-    let mut follows = false;
-    let met = |follows: bool| {
-        if follows {
-            Pointed::Nowhere
-        } else {
-            Pointed::Unpointed
+        // A follows in the parent's lock names a path from the parent's
+        // own root, which main's lock reaches through the parent.
+        match followed_through(&theirs, own) {
+            Through::Own => {}
+            Through::Input(name) => return again(&format!("{parent}/{name}")),
+            Through::Root => return Ok(None),
+            Through::Unnamed => return Err(unnamed()),
         }
-    };
-    for own in name.split('/') {
-        match &lock["nodes"][node]["inputs"][own] {
-            Value::String(next) => node = next.as_str(),
-            Value::Array(path) => {
-                follows = true;
-                match followed_to(lock, path, 0) {
-                    Some(next) => node = next,
-                    None => return Pointed::Nowhere,
-                }
-            }
-            _ => return met(follows),
-        }
-    }
-    let locked = &lock["nodes"][node]["locked"];
-    if follows && locked.is_object() {
-        Pointed::To(locked)
-    } else {
-        met(follows)
-    }
-}
-
-/// The node a follows `path` comes to in `lock`, from its root, each input
-/// on it a node's or a follows of its own; none when it names nothing.
-fn followed_to<'a>(lock: &'a Value, path: &'a [Value], depth: usize) -> Option<&'a str> {
-    if depth > FOLLOWS_AT_MOST {
-        return None;
-    }
-    let mut node = lock["root"].as_str()?;
-    for own in path {
-        node = match &lock["nodes"][node]["inputs"][own.as_str()?] {
-            Value::String(next) => next.as_str(),
-            Value::Array(inner) => followed_to(lock, inner, depth + 1)?,
-            _ => return None,
+        return match hosted::found(&theirs, own) {
+            Some(locked) => Ok(Some((
+                rev(locked)?,
+                format!("{parent}'s lock at {at} pins"),
+            ))),
+            None => none_at(name),
         };
     }
-    Some(node)
+    match hosted::found(lock, name) {
+        Some(locked) => Ok(Some((rev(locked)?, "the flake's lock pins".to_owned()))),
+        None => none_at(name),
+    }
+}
+
+/// Where a lock sends an input whose path may pass through a follows.
+enum Through {
+    /// No input on the path is a follows, so it is read where it stands.
+    Own,
+    /// An input on the path follows another, so it is this input, a path
+    /// from the lock's root.
+    Input(String),
+    /// An input on the path follows the root flake itself, so no input of
+    /// the lock is it.
+    Root,
+    /// An input on the path follows something that isn't a path of input
+    /// names, which no lock Nix wrote holds.
+    Unnamed,
+}
+
+/// Where `lock` sends the input `name` when an input on its path is a
+/// follows, a path of inputs from the lock's root, rather than a node of
+/// its own: to the input it follows, with the rest of the path after it.
+fn followed_through(lock: &Value, name: &str) -> Through {
+    let Some(mut node) = lock["root"].as_str() else {
+        return Through::Own;
+    };
+    let mut owns = name.split('/');
+    while let Some(own) = owns.next() {
+        match &lock["nodes"][node]["inputs"][own] {
+            Value::String(next) => node = next,
+            Value::Array(path) => {
+                let path: Option<Vec<&str>> = path.iter().map(Value::as_str).collect();
+                let Some(path) = path else {
+                    return Through::Unnamed;
+                };
+                let through: Vec<&str> = path.into_iter().chain(owns).collect();
+                return if through.is_empty() {
+                    Through::Root
+                } else {
+                    Through::Input(through.join("/"))
+                };
+            }
+            _ => return Through::Own,
+        }
+    }
+    Through::Own
 }
 
 /// What the build is given so each followed input is its followed commit.

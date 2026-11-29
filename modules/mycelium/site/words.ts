@@ -33,7 +33,7 @@ export interface Cell {
   readonly holds: readonly Hold[];
   readonly usage?: Usage | null | undefined;
   readonly machine?: string | null | undefined;
-  /** The network it is drawn in, or the one it works alone in where it is in none. */
+  /** The network it is drawn in, or the group it gathers in where it is in none. */
   readonly hub?: Network | null | undefined;
   readonly loose?: Network | null | undefined;
 }
@@ -420,8 +420,10 @@ type Clip = (text: string, room: number) => string;
  * told apart from it as from another network's. Those names are counted
  * beside the networks' and given beside them, never among them, so a
  * network keeps its own name whatever it is keyed, and labelsApart tells
- * labels from them as well. Keys are unique, and stay so written out, so
- * each pass of the last tell leaves fewer alike, and one pass per network
+ * labels from them as well. The page holds its groups by keys no network
+ * takes (#outside, #repository. with a repository, #machine and #machine.
+ * with a machine). Keys are unique, and stay so written out, so each pass
+ * of the last tell leaves fewer alike, and one pass per network
  * bounds it.
  */
 export const toldApart = (networks: readonly Named[], own: readonly string[] = []) => {

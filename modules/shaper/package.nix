@@ -13,6 +13,8 @@ rustPlatform.buildRustPackage rec {
       ./Cargo.toml
       ./Cargo.lock
       ./src
+      # Its tests read the rules the sets are matched by.
+      ./shaper.nft
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
     ];

@@ -1,0 +1,105 @@
+// What each cell is called on the map. Joel, 15 Nov: "how do we have tons
+// of unnamed cells on the mycelium site?" Half the node's cells were World
+// lanes whose only title was pi's window, drawn as "Unnamed cell on" their
+// machine. A cell is named by the best it has, in order, and only one with
+// nothing at all is named by where it runs.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+import { nameOf } from "../names.ts";
+
+/** A World lane as the node lists one today: pi's window, and nothing else of its own. */
+const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
+
+/** Everything a lane may come to say, each a rung below the one before. */
+const SAYS = {
+  plan: { plan: "PLAN-20261115-HARBR1", item: 3, next: "Caulk the seams along the keel", at: "" },
+  subjects: ["Tide tables", "Charts"],
+  quest: "QEST-20261115-TIDES1",
+  repo: "harbour",
+  trees: [{ key: "harbour-tides", repo: "github:jitsusama/harbour", branch: "jsama/tides" }],
+  starter: "SKIFF1",
+};
+
+it("names a cell by its window, else its title cut short, as before", () => {
+  const titled = { window: "π - Rig The Skiff - harbour", purpose: "Rig the Skiff for the Season" };
+  assert.deepEqual(nameOf(titled), { short: "Rig The Skiff", from: "window" });
+  assert.deepEqual(nameOf({ window: null, purpose: "Count the Cleats on the Port Side Rail" }), {
+    short: "Count the Cleats",
+    from: "purpose",
+  });
+  assert.deepEqual(
+    nameOf({ window: "π - Rig The Skiff for the... - harbour", purpose: null }),
+    { short: "Rig The Skiff for the", from: "window" },
+    "a window cut short, with no title, should still name it",
+  );
+});
+
+it("never names a cell by pi's window title", () => {
+  for (const window of ["π - world", "π - work", "π - trees"]) {
+    const { short } = nameOf({ ...LANE, window });
+    assert.ok(!short.startsWith("π"), `${window} named a cell ${short}`);
+  }
+});
+
+it("names a cell with no window or title of its own by the best it has, in order", () => {
+  const rungs: [Partial<typeof SAYS>, string, string][] = [
+    [SAYS, "Caulk the seams along", "plan"],
+    [{ ...SAYS, plan: undefined }, "Tide tables", "subject"],
+    [{ ...SAYS, plan: undefined, subjects: [] }, "QEST-20261115-TIDES1", "quest"],
+    [{ repo: "harbour", trees: SAYS.trees, starter: "SKIFF1" }, "tides in harbour", "repository"],
+    [{ starter: "SKIFF1" }, "started by SKIFF1", "starter"],
+    [{}, "world on node 2", "place"],
+  ];
+  for (const [says, short, from] of rungs) {
+    assert.deepEqual(nameOf({ ...LANE, ...says }), { short, from }, `named from ${from}`);
+  }
+});
+
+it("reads a repository from a tree where the cell names none, and names it alone without a branch", () => {
+  assert.equal(nameOf({ ...LANE, trees: SAYS.trees }).short, "tides in harbour");
+  assert.equal(nameOf({ ...LANE, repo: "harbour" }).short, "harbour");
+  assert.equal(
+    nameOf({
+      ...LANE,
+      repo: "github:jitsusama/harbour",
+      trees: [{ key: "h", repo: "local:oars", commit: "ab12" }],
+    }).short,
+    "harbour",
+    "a tree of another repository says nothing of this one",
+  );
+});
+
+it("passes over what says nothing: a blank, pi's window, or a field of another kind", () => {
+  const empty = {
+    plan: { next: "  " },
+    subjects: ["", "π - world", 7],
+    quest: "",
+    repo: "",
+    trees: "harbour",
+    starter: "",
+  };
+  assert.deepEqual(nameOf({ ...LANE, ...empty }), { short: "world on node 2", from: "place" });
+  assert.deepEqual(nameOf({ ...LANE, plan: "Caulk", subjects: [7, "Charts"] }), {
+    short: "Charts",
+    from: "subject",
+  });
+});
+
+it("names a cell nothing is known of by where it runs, never as unnamed", () => {
+  const nowhere = [
+    { window: null, purpose: null },
+    { window: null, purpose: null, machine: "kestrel" },
+    { window: "π - world", purpose: null, machine: "kestrel", cwd: "/" },
+    { window: "π - world", purpose: null, cwd: "/home/tester/" },
+  ];
+  assert.deepEqual(
+    nowhere.map((cell) => nameOf(cell)),
+    [
+      { short: "a cell on no machine", from: "place" },
+      { short: "a cell on kestrel", from: "place" },
+      { short: "a cell on kestrel", from: "place" },
+      { short: "tester on no machine", from: "place" },
+    ],
+  );
+});
