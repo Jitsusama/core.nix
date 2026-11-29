@@ -215,10 +215,10 @@ pub struct Network {
 impl Network {
     /// The names a person may type to reach it.
     fn naming(&self) -> swarm::Naming<'_> {
-        // A network of ties takes its title from a project's, and its
-        // short name from its strongest cell, as an orchestration does
-        // from its orchestrator, so it is found by its name alone, never
-        // as a second answer to what reaches another.
+        // A network of ties takes its title from a project's and its
+        // name from its strongest cell, as an orchestration does from its
+        // orchestrator, so it is found by its whole name alone, which its
+        // short is too, never as a second answer to what reaches another.
         match self.shape {
             Shape::Ties => swarm::Naming {
                 address: &self.name,

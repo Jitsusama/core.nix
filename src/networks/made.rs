@@ -785,6 +785,9 @@ fn network_of(name: &str, shape: Shape, cells: &[&Cell]) -> Network {
         .collect();
     let short = match shape {
         Shape::Group => name.replace('.', "/"),
+        // A network of ties is found by its name alone, so that is what
+        // every place it is drawn gives to find it by.
+        Shape::Ties => name.to_owned(),
         _ => name.rsplit('.').next().unwrap_or(name).to_owned(),
     };
     Network {

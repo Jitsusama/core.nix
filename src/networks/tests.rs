@@ -2676,6 +2676,30 @@ fn a_network_of_ties_holds_its_sessions_strongest_first_titled_by_the_quest_most
 }
 
 #[test]
+fn the_name_a_network_of_ties_is_drawn_by_finds_it() {
+    let mycelium = tied_sessions().with_ties(&[woven("kite01", &["KITE01", "WREN01"], &[])]);
+    let shown = overview(&mycelium, &look(), false, false);
+    let example = shown
+        .lines()
+        .last()
+        .and_then(|line| line.rsplit(' ').next())
+        .expect("the hint's example");
+    assert_eq!(
+        example, "ties.kite01",
+        "the network of ties, drawn first, is the example:\n{shown}"
+    );
+    assert_eq!(
+        mycelium.named_network(example).map(|network| &network.name),
+        Ok(&"ties.kite01".to_owned()),
+        "and what the overview gives finds it"
+    );
+    assert!(
+        mycelium.named_network("kite01").is_err(),
+        "never its strongest cell's name alone, which a session goes by"
+    );
+}
+
+#[test]
 fn a_network_of_ties_holds_only_live_sessions_and_two_of_them() {
     let mycelium = tied_sessions().with_ties(&[
         // A machine and a cell gone leave Tern alone, so no network.

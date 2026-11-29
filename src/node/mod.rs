@@ -5143,15 +5143,25 @@ impl<S: Store> Shared<S> {
     /// locked and folded once it is let go, since a fold of a busy day
     /// takes milliseconds that every other reader would wait out.
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
+        self.ties_named(&self.who())
+    }
+
+    /// Each name a cell goes by, by that name, as its ties name it: each
+    /// session's addresses its own, and a session that arrived as the
+    /// cell it brought.
+    fn who(&self) -> woven::Who {
+        let inner = self.lock();
+        let mut aliases = tie::aliases(inner.state.each_session());
+        self.arrivals
+            .alias(inner.state.each_session(), &mut aliases);
+        aliases
+    }
+
+    /// [`Self::tie_records`], each cell named as `aliases` says.
+    fn ties_named(&self, aliases: &woven::Who) -> BTreeMap<String, daemon::Record> {
         let now = jiff::Timestamp::now().as_millisecond();
-        let (aliases, messages) = {
-            let inner = self.lock();
-            let mut aliases = tie::aliases(inner.state.each_session());
-            self.arrivals
-                .alias(inner.state.each_session(), &mut aliases);
-            (aliases, inner.state.shared_messages())
-        };
-        let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), &aliases, now));
+        let messages = self.lock().state.shared_messages();
+        let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), aliases, now));
         self.arrivals.ties(&mut made, now);
         made
     }
@@ -5180,14 +5190,15 @@ impl<S: Store> Shared<S> {
     }
 
     /// The realm's networks of ties, as its ties weave them now, or as
-    /// they were woven a moment ago where no cell came, went or arrived
-    /// since.
+    /// they were woven a moment ago where every cell goes by the names
+    /// it did then. The names are read once the weaving is taken, then
+    /// the node, then its arrivals, as every reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
-        let told = *self.said.cells.borrow();
-        self.weaving
-            .woven(jiff::Timestamp::now().as_millisecond(), told, || {
-                self.tie_records()
-            })
+        self.weaving.woven(
+            jiff::Timestamp::now().as_millisecond(),
+            || self.who(),
+            |who| self.ties_named(who),
+        )
     }
 
     /// The records `making` makes of what the node holds, as the networks

@@ -210,15 +210,15 @@ struct Listed<'a, R> {
 /// their `fields` if it names them, answered under `id` as begun at
 /// `begun`, serialized. The records are written from the bytes they are
 /// held as: whole, or cut down to their `fields`, splitting only the
-/// objects a field's path runs through.
+/// objects a field's path runs through. A kind not held is refused.
 fn list_answer(
     holds: &impl Holds,
     id: &Value,
     (kind, limit, fields): (String, Option<usize>, Option<&[String]>),
     begun: std::time::Instant,
-) -> Result<String, Refusal> {
+) -> String {
     let Some(records) = holds.records(&kind) else {
-        return Err(Refusal::UnknownKind(kind));
+        return refused(id, &Refusal::UnknownKind(kind)).to_string();
     };
     let records = listed(holds, &kind, records, limit);
     let said = match fields {
@@ -237,13 +237,13 @@ fn list_answer(
         }),
     };
     // Records always serialize, being serialized already.
-    Ok(said.unwrap_or_default())
+    said.unwrap_or_default()
 }
 
 /// The answer to `ask`, now and serialized, or none for a watch, which
-/// answers through `answering` for as long as it lasts, a steer, which
-/// answers through it once its session's machine has it, or an unwatch,
-/// which answers not at all.
+/// answers through `answering` for as long as it lasts, a get, a list, or
+/// a steer, which answer through it once made or once its session's
+/// machine has it, or an unwatch, which answers not at all.
 fn answer<H: Holds + Steers>(
     holds: &Arc<H>,
     ask: Ask,
@@ -259,15 +259,12 @@ fn answer<H: Holds + Steers>(
             health.insert("id".to_owned(), id.clone());
             Ok(Value::Object(health))
         }
-        What::Get(keys) => Ok(json!({"id": id, "records": got(holds.as_ref(), &keys)})),
-        What::List {
-            kind,
-            limit,
-            fields,
-        } => match list_answer(holds.as_ref(), &id, (kind, limit, fields.as_deref()), begun) {
-            Ok(said) => return Some(said),
-            Err(refusal) => Err(refusal),
-        },
+        what @ (What::Get(_) | What::List { .. }) => {
+            off_thread(holds, answering, move |holds| {
+                read_answer(holds, &id, what, begun)
+            });
+            return None;
+        }
         What::Watch {
             kind,
             keys,
@@ -354,6 +351,40 @@ fn answer<H: Holds + Steers>(
         fields.insert("took".to_owned(), took(begun));
     }
     Some(answer.to_string())
+}
+
+/// The answer to a get or a list, `what`, under `id`, serialized.
+fn read_answer(holds: &impl Holds, id: &Value, what: What, begun: std::time::Instant) -> String {
+    match what {
+        What::Get(keys) => {
+            json!({"id": id, "records": got(holds, &keys), "took": took(begun)}).to_string()
+        }
+        What::List {
+            kind,
+            limit,
+            fields,
+        } => list_answer(holds, id, (kind, limit, fields.as_deref()), begun),
+        _ => refused(id, &Refusal::Refused("neither a get nor a list".to_owned())).to_string(),
+    }
+}
+
+/// Answers through `answering` with what `making` makes of `holds`, made
+/// off the node's one async thread as a watch's records are, since a
+/// kind's records may take every session, team and machine, or the
+/// realm's ties woven, to make, and every link, watch and ask would wait
+/// behind it. Nothing is said where the runtime stops first.
+fn off_thread<H: Holds>(
+    holds: &Arc<H>,
+    answering: &mpsc::Sender<String>,
+    making: impl FnOnce(&H) -> String + Send + 'static,
+) {
+    let holds = Arc::clone(holds);
+    let answering = answering.clone();
+    tokio::spawn(async move {
+        if let Ok(said) = tokio::task::spawn_blocking(move || making(holds.as_ref())).await {
+            let _ = answering.send(said).await;
+        }
+    });
 }
 
 /// Answers `id` through `answering` once `answered` ends, under the field

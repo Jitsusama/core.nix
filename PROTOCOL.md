@@ -4178,13 +4178,16 @@ it is `within`, its `cells` and the `machines` they run on, the
 machines' own network's `builders` beside its machines, a network of
 ties' `bridges`, and `counts` of its sessions as `needs-you`, `stuck`,
 `moving`, `quiet` and `dormant`. A network of ties is each `woven`
-record two living sessions or more of it are in, named
+record two sessions or more of the realm's, dormant ones among them,
+are in, named
 `ties.<name>` where no other network has that name, holding only
 those sessions, each once, in the order woven, and its bridges among
 them; a mesh group named `ties.<name>` is a group. A network of ties
-is found by its name alone, never by its short name, which is its
-strongest cell's as an orchestration's is its orchestrator's, nor by
-its title, which is a project's or a repository's; its title is the
+is found by its name alone, which is its short name too, so every
+place it is drawn gives what finds it; the name after `ties.` is its
+strongest cell's, as an orchestration's is its orchestrator's. It is
+never found by that alone, nor by its title, which is a project's or
+a repository's; its title is the
 project holding at least
 half its cells, else the repository holding at least half, else the
 project holding most where that is two cells or more. It is drawn
@@ -4428,7 +4431,8 @@ the latest of its cells' ties was. The kind is made with the
 `network` and `cell` records, off the node's main thread, and told as
 cells come, go, change or arrive from another machine, not a message
 at a time; one weaving serves the `network`, `cell` and `woven`
-records made within five seconds of it while no cell has. The
+records made within five seconds of it while every cell goes by the
+names it did, so a session's beat weaves nothing anew. The
 `formed` records and the minute's making weave nothing, since no tie
 forms a tree's or a folder's network. Each node weaves the ties it
 holds, so two nodes may weave a realm differently for a while.
