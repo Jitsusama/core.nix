@@ -180,6 +180,28 @@ pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
     Ok(ledger)
 }
 
+/// The ledger's entries as it stands, read without its lock and setting
+/// nothing aside, for a caller choosing what to read before it takes the
+/// lock: a line that isn't an entry is left out, and a ledger that can't
+/// be read reads as none, said on stderr. Only a `read` under the lock may
+/// be kept or judged by.
+pub fn peek(path: &Path) -> Vec<Entry> {
+    match fs::read(path) {
+        Ok(bytes) => lines(&bytes)
+            .filter_map(|line| serde_json::from_slice(line).ok())
+            .collect(),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Vec::new(),
+        Err(err) => {
+            eprintln!(
+                "cadence: {} couldn't be read ahead of its lock, so no hours since a last \
+                 read are read ahead: {err}",
+                path.display()
+            );
+            Vec::new()
+        }
+    }
+}
+
 /// `err`, saying it was at `path`, so the journal names the file to fix.
 fn naming(path: &Path, err: &io::Error) -> io::Error {
     io::Error::new(err.kind(), format!("{}: {err}", path.display()))
@@ -534,6 +556,34 @@ pub(crate) mod tests {
         assert!(
             !unread_at(&path).exists(),
             "a missing or empty ledger set a line aside as unread"
+        );
+    }
+
+    #[test]
+    fn a_peek_reads_the_entries_and_sets_nothing_aside() {
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = ledger_in(&folder);
+        assert!(
+            peek(&path).is_empty(),
+            "a ledger not yet kept held findings"
+        );
+        let mut ledger = Vec::new();
+        update(
+            &mut ledger,
+            &day("d1", DAY),
+            &[found("crashes:tec")],
+            &owners(),
+        );
+        let line = serde_json::to_string(&ledger[0]).expect("an entry as a line");
+        fs::write(&path, format!("{line}\n{{\"key\":\n")).expect("a torn ledger");
+        assert_eq!(
+            peek(&path),
+            ledger,
+            "a peek didn't read the entry beside a torn line"
+        );
+        assert!(
+            !unread_at(&path).exists(),
+            "a peek, taken without the lock, set a line aside"
         );
     }
 

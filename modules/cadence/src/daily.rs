@@ -56,13 +56,22 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     let host = terminal_kit::environment::machine();
     on_machine(&mut judged.worse, &host, today.to);
     let kept_at = folder.join("findings.jsonl");
+    // The hours since each last read are read before the ledger is held,
+    // so a slow journal holds back only the day, never the hour or an
+    // owner's `cadence owe` (#6959's round, F178). A last read the ledger
+    // no longer holds once it's held has no hours read, so its finding is
+    // found.
+    let mut ahead: BTreeMap<i64, Day> = last_reads(&judged.worse, &findings::peek(&kept_at), now)
+        .into_iter()
+        .map(|from| (from, found_again(from, now, &held)))
+        .collect();
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
     // The note and the day's record keep every finding found; only the
     // ledger's lines are held to the hours since (#6959's sixth round,
     // F137).
     let refreshed = found_since(&judged.worse, &ledger, now, |from| {
-        found_again(from, now, &held)
+        ahead.remove(&from).unwrap_or_default()
     });
     // An owner with no session to answer leaves its findings with the
     // watcher, and the orchestrator hears which flags to change.
@@ -265,8 +274,8 @@ fn failed(
 }
 
 /// The crashes and failed units from `from` to `to`, the two kinds a
-/// finding read again is judged by, and nothing else, as the ledger is
-/// held while they're read. A kind that couldn't be read is left out and
+/// finding read again is judged by, and nothing else, as they're read
+/// before the ledger is held. A kind that couldn't be read is left out and
 /// said why, so its findings stay found rather than read as none.
 fn found_again(from: i64, to: i64, held: &dyn Fn(&str) -> bool) -> Day {
     let since = format!("--since=@{from}");
@@ -466,33 +475,15 @@ fn found_since(
     now: i64,
     mut since: impl FnMut(i64) -> Day,
 ) -> Vec<judge::Finding> {
-    fn named(key: &str) -> Option<(&str, &str)> {
-        key.split_once(':')
-            .filter(|(kind, _)| matches!(*kind, "failed" | "crashes"))
-    }
-    let last_read = |key: &str| {
-        ledger
-            .iter()
-            .rev()
-            // Only a line of cadence's own was dated by a read; a must's
-            // time is its filing, and a read ahead of now never happened.
-            .find(|e| e.key == key && e.kind.is_none())
-            .filter(|e| e.open && e.last_to <= now && now - e.last_to < DAY / 2)
-            .map(|e| e.last_to)
-    };
-    let gaps: BTreeMap<i64, Day> = worse
-        .iter()
-        .filter(|f| named(&f.key).is_some())
-        .filter_map(|f| last_read(&f.key))
-        .collect::<std::collections::BTreeSet<i64>>()
+    let gaps: BTreeMap<i64, Day> = last_reads(worse, ledger, now)
         .into_iter()
         .map(|from| (from, since(from)))
         .collect();
     let found = |f: &judge::Finding| {
-        let Some((kind, name)) = named(&f.key) else {
+        let Some((kind, name)) = rereadable(&f.key) else {
             return true;
         };
-        let Some(gap) = last_read(&f.key).and_then(|read| gaps.get(&read)) else {
+        let Some(gap) = last_read(ledger, &f.key, now).and_then(|read| gaps.get(&read)) else {
             return true;
         };
         // A kind the hours since couldn't read leaves its finding found.
@@ -502,6 +493,41 @@ fn found_since(
         names.get(name).is_some_and(|&times| times > 0)
     };
     worse.iter().filter(|f| found(f)).cloned().collect()
+}
+
+/// The kind and name of a finding a run read again may leave out: a
+/// unit's failure or a program's crash.
+fn rereadable(key: &str) -> Option<(&str, &str)> {
+    key.split_once(':')
+        .filter(|(kind, _)| matches!(*kind, "failed" | "crashes"))
+}
+
+/// When the read that last found `key` in `ledger` ended, where the hours
+/// since may be read from it: an open line of cadence's own, read within
+/// half a day before `now`.
+fn last_read(ledger: &[findings::Entry], key: &str, now: i64) -> Option<i64> {
+    ledger
+        .iter()
+        .rev()
+        // Only a line of cadence's own was dated by a read; a must's time
+        // is its filing, and a read ahead of now never happened.
+        .find(|e| e.key == key && e.kind.is_none())
+        .filter(|e| e.open && e.last_to <= now && now - e.last_to < DAY / 2)
+        .map(|e| e.last_to)
+}
+
+/// Each moment the hours since are read from to judge `worse` against
+/// `ledger`, once each.
+fn last_reads(
+    worse: &[judge::Finding],
+    ledger: &[findings::Entry],
+    now: i64,
+) -> std::collections::BTreeSet<i64> {
+    worse
+        .iter()
+        .filter(|f| rereadable(&f.key).is_some())
+        .filter_map(|f| last_read(ledger, &f.key, now))
+        .collect()
 }
 
 /// When a day that ended at `to` ended, to the minute, with its zone.
