@@ -297,11 +297,20 @@ impl Folders {
         let mut whole = true;
         #[cfg(test)]
         self.counted.listed.fetch_add(1, Ordering::Relaxed);
+        // A listing that fails says nothing of what the folder holds, so it
+        // is never read as empty: the presences last read stand, and the
+        // reading only until the next call, as one that missed a file does.
+        let Ok(names) = folder.names() else {
+            return Records {
+                read: read_of(&kept),
+                whole: false,
+            };
+        };
         // Each file is only looked at, never opened, unless its stamp moved:
         // the node reads presence on every change any session makes, so
         // opening every file each time opened the whole folder several
         // times a second.
-        for name in records_in(&folder) {
+        for name in record_names(names) {
             let stamp = match folder.stamp(&name) {
                 Ok(Some(stamp)) => stamp,
                 // Gone since it was listed, or not a plain file.
@@ -328,11 +337,10 @@ impl Folders {
             seen.insert(name, one);
         }
         *kept = seen;
-        let read = kept
-            .values()
-            .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
-            .collect();
-        Records { read, whole }
+        Records {
+            read: read_of(&kept),
+            whole,
+        }
     }
 
     /// What `body`, a presence, says of its session, where that reads: read
@@ -1420,12 +1428,24 @@ fn moved(messages: &Folder, id: &str) -> Option<Folder> {
 
 /// The name of each plain file in the mesh's `folder` that is a record.
 fn records_in(folder: &Folder) -> impl Iterator<Item = String> {
-    folder
-        .names()
-        .unwrap_or_default()
+    record_names(folder.names().unwrap_or_default())
+}
+
+/// The name of each plain file of `names`, a folder's listing, that is a
+/// record.
+fn record_names(names: Vec<(String, Kind)>) -> impl Iterator<Item = String> {
+    names
         .into_iter()
         .filter(|(name, kind)| *kind == Kind::File && is_record_name(name))
         .map(|(name, _)| name)
+}
+
+/// Each presence of `kept` with what it says of its session, shared, not
+/// copied, with what reads it.
+fn read_of(kept: &BTreeMap<String, Kept>) -> Vec<(Arc<Value>, Option<Arc<Facts>>)> {
+    kept.values()
+        .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
+        .collect()
 }
 
 /// A session another machine ran, as kept once let go here.
