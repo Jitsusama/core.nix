@@ -77,7 +77,7 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
         command("git", &all).unwrap_or_default()
     };
     let (main, reverts, journal) = side_by_side(
-        || first_parent(&core, now),
+        || core_main(folder, now),
         || {
             git(&[
                 "log",
@@ -111,38 +111,6 @@ pub fn gather(folder: &Path, runtime: &Path, now: i64) -> Sources {
     }
 }
 
-/// Core's main as `gather` reads it, from cadence's mirror, with no
-/// journal read, for the hour, which counts landings from the logs alone.
-#[must_use]
-pub fn core_main(folder: &Path, now: i64) -> String {
-    first_parent(&folder.join("core.git").to_string_lossy(), now)
-}
-
-/// The harness's main as `gather_harness` reads it, with no journal read.
-#[must_use]
-pub fn harness_main(now: i64) -> String {
-    first_parent(&harness_mirror().to_string_lossy(), now)
-}
-
-/// The first-parent log of `main` in the repository at `at` over the
-/// window, newest first as `%H %ct %s` lines, or nothing when git fails.
-fn first_parent(at: &str, now: i64) -> String {
-    let since = format!("--since=@{}", now - DAYS * DAY);
-    command(
-        "git",
-        &[
-            "-C",
-            at,
-            "log",
-            "--first-parent",
-            &since,
-            "--format=%H %ct %s",
-            "main",
-        ],
-    )
-    .unwrap_or_default()
-}
-
 /// Runs a source's three commands at once, since each waits on the disk
 /// and in a row they took over a second on a busy machine.
 pub(super) fn side_by_side<A: Send, B: Send, C>(
@@ -162,6 +130,37 @@ pub(super) fn side_by_side<A: Send, B: Send, C>(
             .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
         (a, b, c)
     })
+}
+
+/// Main's first parents in the repository at `dir` over the days read to
+/// `now`, newest first as `%H %ct %s` lines, or none where git can't say.
+fn main_of(dir: &Path, now: i64) -> String {
+    let dir = dir.to_string_lossy();
+    let since = format!("--since=@{}", now - DAYS * DAY);
+    let args = [
+        "-C",
+        &dir,
+        "log",
+        "--first-parent",
+        &since,
+        "--format=%H %ct %s",
+        "main",
+    ];
+    command("git", &args).unwrap_or_default()
+}
+
+/// Core's main as [`gather`] reads it, its mirror alone, for the hour,
+/// which counts only what main landed and so reads no journal for it.
+#[must_use]
+pub fn core_main(folder: &Path, now: i64) -> String {
+    main_of(&folder.join("core.git"), now)
+}
+
+/// The harness's main as [`gather_harness`] reads it, its mirror alone,
+/// for the hour, as [`core_main`] is core's.
+#[must_use]
+pub fn harness_main(now: i64) -> String {
+    main_of(&harness_mirror(), now)
 }
 
 /// The harness's mirror, as pi-packages keeps it to install from.
@@ -190,7 +189,7 @@ pub fn gather_harness(now: i64) -> Sources {
         command("git", &all).unwrap_or_default()
     };
     let (main, reverts, journal) = side_by_side(
-        || first_parent(&mirror, now),
+        || harness_main(now),
         || {
             git(&[
                 "log",

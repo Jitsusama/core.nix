@@ -63,18 +63,16 @@ fn hosted(config: &str) -> Option<Hosted> {
 /// The first-parent logs of core's, the harness's and the machine
 /// repository's mains, newest first as `%H %ct %s` lines, for `cadence
 /// hour`, which counts what each landed; read side by side, as the axes
-/// read them, from the same mirrors and the same kept log.
-///
-/// Only the logs are read: the looks at each main come from ten days of
-/// journal, and the hour counts what landed from the logs alone, so
-/// reading the journals too only charged their file pages to the hour's
-/// memory limit, where it was throttled for minutes.
+/// read them, from the same mirrors and the same kept log. No journal is
+/// read, since no main comes from one: the ten days of update-to-main's
+/// journal, read twice at once, and of pi-packages's filled the hour's
+/// 512 MB with page cache in its first five seconds on 28 November.
 pub fn mains(folder: &Path, now: i64) -> [String; 3] {
     let kept = super::readings::cache_home().join("cadence/repository.json");
     std::thread::scope(|s| {
         let core = s.spawn(|| landings::core_main(folder, now));
         let harness = s.spawn(|| landings::harness_main(now));
-        let machine = main(now, &kept);
+        let machine = machine_main(now, &kept);
         [
             core.join().unwrap_or_default(),
             harness.join().unwrap_or_default(),
@@ -91,7 +89,7 @@ pub fn gather(now: i64, kept: &Path) -> Sources {
         return Sources::default();
     };
     let since = format!("--since=@{}", now - DAYS * DAY);
-    let tried = git_in(&at.checkout);
+    let tried = |args: &[&str]| tried(&at, args);
     let git = |args: &[&str]| tried(args).unwrap_or_default();
     let (log, journal) = std::thread::scope(|s| {
         let journal = s.spawn(|| {
@@ -135,23 +133,20 @@ pub fn gather(now: i64, kept: &Path) -> Sources {
     }
 }
 
-/// The machine repository's main, lock moves and reverts left out, as
-/// `gather` reads it, with no journal read; nothing when update-to-main
-/// follows no hosted checkout.
-#[must_use]
-pub fn main(now: i64, kept: &Path) -> String {
+/// The machine repository's main as [`gather`] reads it, walked alone,
+/// for the hour, which counts only what main landed and so reads no
+/// journal for it.
+fn machine_main(now: i64, kept: &Path) -> String {
     let Some((at, main)) = located() else {
         return String::new();
     };
-    log_of(
-        &walked(&git_in(&at.checkout), kept, &main, &at.folder, now),
-        &at.folder,
-    )
-    .main
+    let tried = |args: &[&str]| tried(&at, args);
+    log_of(&walked(&tried, kept, &main, &at.folder, now), &at.folder).main
 }
 
-/// Where update-to-main's config says the machine repository is, and
-/// its main as last fetched there.
+/// Where the machine repository is and what its main was last fetched
+/// as, or none on a machine whose update-to-main follows no hosted
+/// checkout.
 fn located() -> Option<(Hosted, String)> {
     let at = fs::read_to_string(CONFIG)
         .ok()
@@ -161,15 +156,13 @@ fn located() -> Option<(Hosted, String)> {
     Some((at, main))
 }
 
-/// git in `checkout`, its failures said, so a walk that fails every hour,
-/// and the kept walk shown in its place, can be seen in the journal
-/// rather than only as an old landing count.
-fn git_in(checkout: &str) -> impl Fn(&[&str]) -> Option<String> + Sync + '_ {
-    move |args: &[&str]| {
-        let mut all = vec!["-C", checkout];
-        all.extend_from_slice(args);
-        command("git", &all).inspect_err(said).ok()
-    }
+/// git's answer in the machine repository's checkout, or none, said, so
+/// a walk that fails every hour, and the kept walk shown in its place,
+/// can be seen in the journal rather than only as an old landing count.
+fn tried(at: &Hosted, args: &[&str]) -> Option<String> {
+    let mut all = vec!["-C", &at.checkout];
+    all.extend_from_slice(args);
+    command("git", &all).inspect_err(said).ok()
 }
 
 /// The folder's merges on main, lock moves and reverts left out, and
