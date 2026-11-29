@@ -70,9 +70,11 @@ const PI_WINDOW = "\u03c0 - ";
  * A lane's window as start-world titles it, "π - <quest> <owner> <title>":
  * pi's letter, the quest's id and its owner's mesh address, then the title
  * whole, which may itself hold " - ", so it is never split as a window of
- * the program, the name and the folder is.
+ * the program, the name and the folder is. The title is taken whole and
+ * trimmed after, since a pattern asking it to hold a word somewhere inside
+ * would try each place for it in turn, on a window a peer writes.
  */
-const START_WORLD = /^\u03c0 - QEST-\d{8}-[0-9A-Z]+ [0-9A-Z]+ (?<title>.*\S.*)$/u;
+const START_WORLD = /^\u03c0 - QEST-\d{8}-[0-9A-Z]+ [0-9A-Z]+ (?<title>.+)$/u;
 
 /** What splits a repository's key into its parts, and a branch into its. */
 const REPO_PARTS = /[:/]/u;
@@ -184,7 +186,7 @@ const placeWords = (cell: Nameable): string => {
 
 /** The title a window in start-world's form holds, or nothing for another window. */
 const startedTitle = (window: string | null | undefined): string | null =>
-  START_WORLD.exec(window ?? "")?.groups?.["title"]?.trim() ?? null;
+  START_WORLD.exec(window ?? "")?.groups?.["title"]?.trim() || null;
 
 /** The words in a window's title between the program and the folder ("name" of "π - name - dir"). */
 const windowMiddle = (window: string | null | undefined): string => {
@@ -277,10 +279,17 @@ interface Gatherable {
  * one lent or borrowed from a basin, sessions on bare metal or one the
  * node doesn't list. Each kind's keys begin apart (#repository., #machine),
  * and no network's key begins with #, so no two groups share one, and a
- * cell keeps its group's key from one reading to the next.
+ * cell keeps its group's key from one reading to the next. A cell naming
+ * its repository by its last part alone gathers with the one repository of
+ * that name `wholes` holds, so one repository is never drawn as two.
  */
-const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
-  const whole = wholeRepositoryOf(cell);
+const gatheringOf = (
+  cell: Gatherable,
+  form: Form,
+  wholes: ReadonlyMap<string, string> = new Map(),
+): Gathering => {
+  const named = wholeRepositoryOf(cell);
+  const whole = named && named === repoName(named) ? (wholes.get(named) ?? named) : named;
   if (whole) {
     const repo = repoName(whole);
     const at = whole === repo ? "" : ` at ${whole}`;
@@ -297,6 +306,28 @@ const gatheringOf = (cell: Gatherable, form: Form): Gathering => {
     name: `${kind} on ${on || "no machine"}`,
     carries: on ? `cells on ${on} in no network` : "cells on no known machine, in no network",
   };
+};
+
+/**
+ * The whole repository each last part names among `cells`' trees, where
+ * only one does: what a cell naming its repository by that part alone
+ * works in. A part two repositories share names neither.
+ */
+const wholesOf = (cells: Iterable<Pick<Nameable, "trees">>): Map<string, string> => {
+  const seen = new Map<string, Set<string>>();
+  for (const cell of cells) {
+    for (const { repo } of treesOf(cell.trees)) {
+      const part = repoName(repo);
+      if (part !== repo) {
+        seen.set(part, (seen.get(part) ?? new Set()).add(repo));
+      }
+    }
+  }
+  return new Map(
+    [...seen].flatMap(([part, repos]): [string, string][] =>
+      repos.size === 1 ? [[part, [...repos][0] ?? part]] : [],
+    ),
+  );
 };
 
 /**
@@ -337,4 +368,4 @@ const gatheredOn = <Cell extends { machine?: string | null }, Hub extends Gather
     .filter((hub) => hub.cells.length > 0);
 
 export type { Form, Gathering, Name, NamedFrom };
-export { cut, gatheredOn, gatheringOf, homeOf, nameOf, SMALL };
+export { cut, gatheredOn, gatheringOf, homeOf, nameOf, SMALL, wholesOf };

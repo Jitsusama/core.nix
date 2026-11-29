@@ -2681,6 +2681,10 @@ TREE_GROUP_SAYS = (
     "1 cell on kestrel, in no network: cells working in the harbour repository at "
     "github:shore/harbour."
 )
+# The group WORLD1 and WORLD2 gather in, on their machine, whose drawer says
+# the same once, its own words ending without saying so again.
+MACHINE_GROUP = "#machine.osprey"
+MACHINE_GROUP_SAYS = re.compile(r"^\d+ cells on .+, in no network: cells on osprey\.$")
 
 
 def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Served) -> None:
@@ -2693,6 +2697,12 @@ def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Ser
         expect(
             page.locator("#panel-body .carries").first, "a group's drawer said what it is twice"
         ).to_have_text(TREE_GROUP_SAYS)
+        page.evaluate(
+            "(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", MACHINE_GROUP
+        )
+        expect(
+            page.locator("#panel-body .carries").first, "a machine's drawer said what it is twice"
+        ).to_have_text(MACHINE_GROUP_SAYS)
     finally:
         opened.close()
 

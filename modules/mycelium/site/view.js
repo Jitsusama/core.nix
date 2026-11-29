@@ -77,7 +77,7 @@ import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 // The page keeps its own homeOf, a drawn cell's group's key, so the starter's
 // network is read under a name of its own.
-import { cut, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
+import { cut, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -572,6 +572,7 @@ import {
         .map((s) => [s, startersNetwork(s.address, startedBy, networkOf)]),
     );
     const forms = new Map(machines.map((x) => [x.name, machineForm(x)]));
+    const wholes = wholesOf(cells);
     const loose = new Map();
     const outside = { key: OUTSIDE, name: RECEPTORS, carries: "", shape: "circle", within: null, children: [], cells: [], edge: true };
     for (const s of cells) {
@@ -589,7 +590,7 @@ import {
         s.hub.cells.push(s);
         continue;
       }
-      const group = gatheringOf(s, forms.get(s.machine));
+      const group = gatheringOf(s, forms.get(s.machine), wholes);
       if (!loose.has(group.key)) loose.set(group.key, { ...group, shape: "circle", within: null, children: [], cells: [], gathered: true });
       s.loose = loose.get(group.key);
       s.loose.cells.push(s);
@@ -3579,7 +3580,7 @@ import {
     // The drawer's first words say what the group is, as every network's
     // do (site-checks.js), so what it carries, which ends by saying so on the
     // map, is said here without it.
-    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries.replace(/, in no network$/u, "")}.`;
+    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries.replace(/,? in no network$/u, "")}.`;
     if (h.edge) return `${plural(all.length, "receptor")} at the network's edge, on ${machinesOf(all)}: cells that hear the outside and work in no network.`;
     // Fed by, never on: a network belongs to no machine, and its drawer
     // lists every one that feeds it.

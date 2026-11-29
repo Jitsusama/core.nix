@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 // Read off the module, so a part it lacks fails its own case alone.
-const { gatheredOn, gatheringOf, homeOf } = await import("../names.ts");
+const { gatheredOn, gatheringOf, homeOf, wholesOf } = await import("../names.ts");
 
 /** What a group may never say of its cells. */
 const ALONE = /alone/iu;
@@ -131,4 +131,21 @@ it("counts a group's cells on one machine as its own, in its glance and rows", (
     "a machine's drawer counts another's cells, or a network's, as its own in no network",
   );
   assert.equal(here[0]?.gathered, true, "a group keeps what else it is when counted on a machine");
+});
+
+it("gathers a cell naming its repository by its last part with the one whole of that name", () => {
+  const ours = { key: "o", repo: "github:harbour/oars", branch: null };
+  const theirs = { key: "t", repo: "github:shore/oars", branch: null };
+  const bare = { repo: "oars", machine: "kestrel" };
+  const held = gatheringOf({ trees: [ours] }, "shut");
+  assert.equal(
+    gatheringOf(bare, "shut", wholesOf([{ trees: [ours] }, bare])).key,
+    held.key,
+    "one repository was drawn as two groups, by its whole name and by its last part",
+  );
+  assert.equal(
+    gatheringOf(bare, "shut", wholesOf([{ trees: [ours] }, { trees: [theirs] }])).key,
+    "#repository.oars",
+    "a last part two repositories share joined one of them",
+  );
 });
