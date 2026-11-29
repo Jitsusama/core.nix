@@ -113,7 +113,7 @@ pub fn write(
 
 /// The pains `ledger` holds a line of, by key: none when there is no
 /// ledger in its folder, and no answer when it can't be read, its folder
-/// isn't there, or it isn't whole, so a caller letting go of what has no
+/// isn't there, or its last line is cut short, so a caller letting go of what has no
 /// line lets go of nothing then (#6842's round, F153, F168, F172).
 #[must_use]
 pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
@@ -127,20 +127,36 @@ pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
         }
         Err(_) => return None,
     };
-    // One that reads empty, or holds a line that won't parse, may be part
-    // way through another writer's rewrite or a hand edit, which this read
-    // takes no lock against, so it gives no answer either.
+    // One that reads empty, or whose last line won't parse, may be part
+    // way through another writer's rewrite, which this read takes no lock
+    // against, so it gives no answer either. A line that won't parse with
+    // others after it was torn for good, by a hand edit or a writer
+    // stopped, so it gives the key it still names, if any, and the rest
+    // are read: no answer for good would let no kept-apart miss go ever
+    // again, and say nothing (#7558's whole round, F32).
     let mut keys = BTreeSet::new();
-    let mut lines = text
+    let lines: Vec<&str> = text
         .lines()
         .filter(|line| !line.trim().is_empty())
-        .peekable();
-    lines.peek()?;
-    for line in lines {
-        let read = serde_json::from_str::<Value>(line).ok()?;
-        keys.extend(read.get(PAIN).and_then(Value::as_str).map(str::to_owned));
+        .collect();
+    let (last, before) = lines.split_last()?;
+    for line in before {
+        match serde_json::from_str::<Value>(line) {
+            Ok(read) => keys.extend(read.get(PAIN).and_then(Value::as_str).map(str::to_owned)),
+            Err(_) => keys.extend(torn_key(line)),
+        }
     }
+    let read = serde_json::from_str::<Value>(last).ok()?;
+    keys.extend(read.get(PAIN).and_then(Value::as_str).map(str::to_owned));
     Some(keys)
+}
+
+/// The key a torn ledger line still names whole, its `PAIN` field's
+/// quoted text, so its miss is kept as one with a line.
+fn torn_key(line: &str) -> Option<String> {
+    let (_, after) = line.split_once(&format!("\"{PAIN}\":\""))?;
+    let (key, _) = after.split_once('"')?;
+    Some(key.to_owned())
 }
 
 /// Whom a pain carried unsent may be owed to: the ledger lines naming an

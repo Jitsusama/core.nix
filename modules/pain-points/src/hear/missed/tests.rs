@@ -368,7 +368,7 @@ fn a_ledger_written_whole_ends_each_line_once_and_holds_no_pain_sent_before_it()
 
 /// A ledger is read for its keys only where it's whole: one not yet
 /// written holds none, and one whose folder is gone, that can't be read,
-/// that reads empty or that holds a line cut short gives no answer, as a
+/// that reads empty or whose last line is cut short gives no answer, as a
 /// writer may be part way through it, so nothing is let go for a line
 /// unseen (#6842's round, F165, F168, F172).
 #[test]
@@ -406,4 +406,15 @@ fn a_ledger_gives_its_keys_only_when_read_whole() {
         fs::write(&ledger, text).expect("a ledger");
         assert_eq!(ledgered(&ledger), None, "a ledger {what} gave an answer");
     }
+    // A line torn with others after it was torn for good: the rest are
+    // read, and its key too where it still names one whole (#7558's whole
+    // round, F32).
+    let torn =
+        format!("{{\"{PAIN}\":\"a\"}}\n{{\"{PAIN}\":\"b\",\"wor\n{{\"wh\n{{\"{PAIN}\":\"c\"}}\n");
+    fs::write(&ledger, torn).expect("a ledger");
+    assert_eq!(
+        ledgered(&ledger),
+        Some(BTreeSet::from(["a", "b", "c"].map(str::to_owned))),
+        "a ledger torn for good gave no answer, or lost a key a torn line names"
+    );
 }
