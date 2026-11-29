@@ -28,6 +28,8 @@ mod built;
 pub mod fields;
 mod records;
 mod split;
+#[cfg(test)]
+mod tests;
 mod watching;
 
 pub use ask::{Ask, Refusal, What, read, refused};
@@ -38,6 +40,14 @@ use watching::{Watching, keep_watching};
 /// How many answers wait for a slow reader before a watch waits too; a
 /// waiting watch then sends the latest, never what it missed.
 const WAITING_ANSWERS: usize = 16;
+
+/// How many gets and lists are made at once across every connection, so
+/// a burst of clients each asking for every session or the realm's ties
+/// woven takes turns rather than holding as many answers as it asks.
+const MAKING_AT_ONCE: usize = 4;
+
+/// The turns [`MAKING_AT_ONCE`] gives out.
+static MAKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAKING_AT_ONCE);
 
 /// What a daemon holds, by kind, which the interface serves.
 pub trait Holds: Send + Sync + 'static {
@@ -149,7 +159,23 @@ where
     let mut asked = Some(Ok(first));
     loop {
         let now = match asked.take() {
-            Some(Ok(ask)) => answer(&holds, ask, &answering, &mut watches),
+            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches) {
+                Some(Answer::Said(said)) => Some(said),
+                // Made off the node's one async thread, but awaited here,
+                // so the connection asks one at a time as it always did,
+                // each answered in turn before a hang-up is read, and a
+                // making that panics hangs up as an inline one did.
+                Some(Answer::Made(making)) => {
+                    let Ok(_turn) = MAKING.acquire().await else {
+                        break;
+                    };
+                    match tokio::task::spawn_blocking(making).await {
+                        Ok(said) => Some(said),
+                        Err(_) => break,
+                    }
+                }
+                None => None,
+            },
             Some(Err((id, refusal))) => Some(refused(&id, &refusal).to_string()),
             None => None,
         };
@@ -210,15 +236,19 @@ struct Listed<'a, R> {
 /// their `fields` if it names them, answered under `id` as begun at
 /// `begun`, serialized. The records are written from the bytes they are
 /// held as: whole, or cut down to their `fields`, splitting only the
-/// objects a field's path runs through.
+/// objects a field's path runs through. A kind not held is refused.
 fn list_answer(
     holds: &impl Holds,
     id: &Value,
     (kind, limit, fields): (String, Option<usize>, Option<&[String]>),
     begun: std::time::Instant,
-) -> Result<String, Refusal> {
+) -> String {
     let Some(records) = holds.records(&kind) else {
-        return Err(Refusal::UnknownKind(kind));
+        let mut refusal = refused(id, &Refusal::UnknownKind(kind));
+        if let Some(fields) = refusal.as_object_mut() {
+            fields.insert("took".to_owned(), took(begun));
+        }
+        return refusal.to_string();
     };
     let records = listed(holds, &kind, records, limit);
     let said = match fields {
@@ -237,19 +267,29 @@ fn list_answer(
         }),
     };
     // Records always serialize, being serialized already.
-    Ok(said.unwrap_or_default())
+    said.unwrap_or_default()
 }
 
-/// The answer to `ask`, now and serialized, or none for a watch, which
-/// answers through `answering` for as long as it lasts, a steer, which
-/// answers through it once its session's machine has it, or an unwatch,
-/// which answers not at all.
+/// What a connection answers an ask with in its turn.
+enum Answer {
+    /// The answer, serialized.
+    Said(String),
+    /// What makes the answer, serialized, from records that may take
+    /// every session, team and machine, or the realm's ties woven, to
+    /// make, so it is made off the node's one async thread.
+    Made(Box<dyn FnOnce() -> String + Send>),
+}
+
+/// The answer to `ask`, said now or made in its turn, or none for a
+/// watch, which answers through `answering` for as long as it lasts, a
+/// steer, which answers through it once its session's machine has it,
+/// or an unwatch, which answers not at all.
 fn answer<H: Holds + Steers>(
     holds: &Arc<H>,
     ask: Ask,
     answering: &mpsc::Sender<String>,
     watches: &mut HashMap<String, Watching>,
-) -> Option<String> {
+) -> Option<Answer> {
     let begun = std::time::Instant::now();
     let Ask { id, what } = ask;
     let answered = match what {
@@ -259,15 +299,12 @@ fn answer<H: Holds + Steers>(
             health.insert("id".to_owned(), id.clone());
             Ok(Value::Object(health))
         }
-        What::Get(keys) => Ok(json!({"id": id, "records": got(holds.as_ref(), &keys)})),
-        What::List {
-            kind,
-            limit,
-            fields,
-        } => match list_answer(holds.as_ref(), &id, (kind, limit, fields.as_deref()), begun) {
-            Ok(said) => return Some(said),
-            Err(refusal) => Err(refusal),
-        },
+        what @ (What::Get(_) | What::List { .. }) => {
+            let holds = Arc::clone(holds);
+            return Some(Answer::Made(Box::new(move || {
+                read_answer(holds.as_ref(), &id, what, begun)
+            })));
+        }
         What::Watch {
             kind,
             keys,
@@ -353,7 +390,22 @@ fn answer<H: Holds + Steers>(
     if let Some(fields) = answer.as_object_mut() {
         fields.insert("took".to_owned(), took(begun));
     }
-    Some(answer.to_string())
+    Some(Answer::Said(answer.to_string()))
+}
+
+/// The answer to a get or a list, `what`, under `id`, serialized.
+fn read_answer(holds: &impl Holds, id: &Value, what: What, begun: std::time::Instant) -> String {
+    match what {
+        What::Get(keys) => {
+            json!({"id": id, "records": got(holds, &keys), "took": took(begun)}).to_string()
+        }
+        What::List {
+            kind,
+            limit,
+            fields,
+        } => list_answer(holds, id, (kind, limit, fields.as_deref()), begun),
+        _ => refused(id, &Refusal::Refused("neither a get nor a list".to_owned())).to_string(),
+    }
 }
 
 /// Answers `id` through `answering` once `answered` ends, under the field

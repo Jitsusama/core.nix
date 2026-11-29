@@ -280,6 +280,23 @@ impl Arrivals {
         }
     }
 
+    /// The address each of `sessions` that arrived under another cell
+    /// goes by, by that cell in upper case, as its ties name it.
+    pub(super) fn own<'a>(
+        &self,
+        sessions: impl IntoIterator<Item = &'a Session>,
+    ) -> HashMap<String, String> {
+        let cells = self.cells();
+        sessions
+            .into_iter()
+            .filter_map(|session| {
+                let cell = cells.get(&session.id)?;
+                (!session.address.eq_ignore_ascii_case(cell))
+                    .then(|| (cell.to_ascii_uppercase(), session.address.clone()))
+            })
+            .collect()
+    }
+
     /// `aliases`, as the tie kind names cells, with each session's
     /// address, and every alias of it, naming the cell it arrived with
     /// instead, as `sessions` say each session's address.
@@ -852,6 +869,36 @@ mod tests {
     }
 
     #[test]
+    fn only_a_session_that_arrived_as_another_cell_is_named_back() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let mut gull = harbour();
+        gull["session"] = json!("s-gull");
+        gull["cell"] = json!("GULL01");
+        left(scratch.path(), "tern", "s-gull", &gull);
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        arrivals.carried("s-gull", from("tern"));
+        let sessions = vec![
+            session("s-harbour", "stand1", "skiff"),
+            // Arrived as the cell its address names.
+            session("s-gull", "GULL01", "skiff"),
+            // Never carried.
+            session("s-kelp", "kelp01", "skiff"),
+        ];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert!(
+            arrivals.cells().contains_key("s-gull"),
+            "gull arrived as its cell"
+        );
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
+            "neither a session named as its cell nor one that never arrived"
+        );
+    }
+
+    #[test]
     fn an_arrived_session_stands_as_its_cell_and_its_address_names_it() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
         left(scratch.path(), "tern", "s-harbour", &harbour());
@@ -876,6 +923,11 @@ mod tests {
                 ("KELP01".to_owned(), "KELP01".to_owned()),
             ]),
             "its address and every alias of it name its cell"
+        );
+        assert_eq!(
+            arrivals.own(&sessions),
+            HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
+            "and its cell names its own address back"
         );
 
         arrivals.named(&mut sessions);
