@@ -861,8 +861,8 @@ fn shown(said: &str) -> String {
 /// stop ending one only before a space or the line's end, so a name such
 /// as `core.nix` stays whole. The stop after a half of the day, as in
 /// "p.m." or "pm.", closes the half alone before a word in lower case
-/// or a digit, and ends its sentence before anything else: a capital, a
-/// quote, a bracket or a dash.
+/// or a digit, and ends its sentence before anything else: a capital, or
+/// the bold, quote or bracket an ask may open with.
 fn sentences(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     for line in text.lines() {

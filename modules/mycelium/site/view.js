@@ -3105,13 +3105,13 @@ import {
   const unreadHint = () => `<p class="hint" data-unread>${unreadWords()}</p>`;
   // Where the node serves no waits, who owes an answer is guessed from the
   // messages (owing), so until they are read nobody owing one is unknown,
-  // not all clear.
-  const owedUnknown = `<h3>Answers Owed</h3><p class="hint">Not known until the node's latest messages are read: the page guesses who owes an answer from them.</p>`;
+  // not all clear, said as the messages stand, and moved with them.
+  const owedUnknown = () => `<h3>Answers Owed</h3><p class="hint">Not known: <span data-unread>${unreadWords()}</span> The page guesses who owes an answer from them.</p>`;
   const heldUp = (cells) => {
     const held = heldFirst(cells);
     const holding = holdingFirst(cells);
     return (
-      (held.length ? `<h3>Answers Owed</h3><ul class="rows">${held.map(heldRow).join("")}</ul>` : !current.judged && !current.messagesHeard ? owedUnknown : "") +
+      (held.length ? `<h3>Answers Owed</h3><ul class="rows">${held.map(heldRow).join("")}</ul>` : !current.judged && !current.messagesHeard ? owedUnknown() : "") +
       (holding.length ? `<h3>Holds Standing</h3><ul class="rows">${holding.map(holdRow).join("")}</ul>` : "")
     );
   };
