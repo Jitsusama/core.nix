@@ -108,11 +108,6 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
 /// What the hour kept, in its folder; the axes read it there too.
 pub(crate) const KEPT: &str = "hour.json";
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "main's measures and this branch's hearing of fixes meet here; the next commit reads \
-              the realms apart"
-)]
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
@@ -135,55 +130,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     if !whole {
         unread_misses(&mut measures);
     }
-    // A realm whose node doesn't answer says nothing of its machines.
     if !realms.is_empty() {
-        let answers: Vec<String> = realms
-            .iter()
-            .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
-            .collect();
-        measures.push(measures::crowded(&answers, NET_RULES));
-        // The cells are the orchestrator's to move where no orchestration
-        // or parent owns one; a look by hand names no orchestrator.
-        // A realm whose node doesn't answer is kept, unread, so the cells
-        // aren't judged from the others alone.
-        let sessions: Vec<(String, String)> = realms
-            .iter()
-            .map(|realm| {
-                let answer =
-                    command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default();
-                (realm.clone(), answer)
-            })
-            .collect();
-        let fallback = to.unwrap_or_default();
-        let quests = quests();
-        // The kit's reader, which every tool matching mycelium's names shares.
-        let here = terminal_kit::environment::machine();
-        measures.push(measures::carried(&sessions, &answers, &here));
-        measures.push(measures::world_here(&sessions, &answers, &here));
-        measures.extend(measures::cells(
-            &sessions,
-            quests.as_deref(),
-            &here,
-            &TimeZone::system(),
-            now,
-            fallback,
-        ));
-        // A host just started still has cells the node hasn't listed again.
-        measures::mid_resume(&mut measures, measures::hosts_started(now).as_deref(), now);
-        let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
-        measures.push(measures::mapped(exit, &out, fallback));
-        let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
-        measures.push(measures::unasked(
-            // The measure judges the last 3 days alone, so older files
-            // aren't opened.
-            &reports(now - measures::REPORTS_SINCE),
-            looks.as_deref(),
-            quests.as_deref(),
-            now,
-            fallback,
-        ));
-        measures.push(spent_beside_landed(&state_home, now));
-        measures.extend(spend_watch_measures(now));
+        read_realms(&mut measures, realms, to, &state_home, now);
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -262,6 +210,65 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // kept, and hour.json is kept after, whether they went or not.
     let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
     send_claims_and_keep(&mesh, claims, &kept_at, &serde_json::to_string(&next)?)
+}
+
+/// Reads what the nodes of `realms` say into `measures`: how crowded their
+/// machines are, their cells and where each runs, the map, the looks and
+/// the spend, with `to` the owner where no cell is named. A realm whose
+/// node doesn't answer says nothing of its machines.
+fn read_realms(
+    measures: &mut Vec<Measure>,
+    realms: &[String],
+    to: Option<&str>,
+    state_home: &Path,
+    now: i64,
+) {
+    let answers: Vec<String> = realms
+        .iter()
+        .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
+        .collect();
+    measures.push(measures::crowded(&answers, NET_RULES));
+    // The cells are the orchestrator's to move where no orchestration
+    // or parent owns one; a look by hand names no orchestrator.
+    // A realm whose node doesn't answer is kept, unread, so the cells
+    // aren't judged from the others alone.
+    let sessions: Vec<(String, String)> = realms
+        .iter()
+        .map(|realm| {
+            let answer = command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default();
+            (realm.clone(), answer)
+        })
+        .collect();
+    let fallback = to.unwrap_or_default();
+    let quests = quests();
+    // The kit's reader, which every tool matching mycelium's names shares.
+    let here = terminal_kit::environment::machine();
+    measures.push(measures::carried(&sessions, &answers, &here));
+    measures.push(measures::world_here(&sessions, &answers, &here));
+    measures.extend(measures::cells(
+        &sessions,
+        quests.as_deref(),
+        &here,
+        &TimeZone::system(),
+        now,
+        fallback,
+    ));
+    // A host just started still has cells the node hasn't listed again.
+    measures::mid_resume(measures, measures::hosts_started(now).as_deref(), now);
+    let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
+    measures.push(measures::mapped(exit, &out, fallback));
+    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
+    measures.push(measures::unasked(
+        // The measure judges the last 3 days alone, so older files
+        // aren't opened.
+        &reports(now - measures::REPORTS_SINCE),
+        looks.as_deref(),
+        quests.as_deref(),
+        now,
+        fallback,
+    ));
+    measures.push(spent_beside_landed(state_home, now));
+    measures.extend(spend_watch_measures(now));
 }
 
 /// Whether the hour asks senders about their claims of his rule, as the
