@@ -24,13 +24,26 @@ pub struct Shown {
     /// How the hour closed it, and when, so the card counts the week's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended: Option<Ended>,
+    /// When an hour last found it red while open, in seconds, so a fix
+    /// named for it is judged from then: the day it was filed says nothing
+    /// of how lately it was red, since an open line isn't filed again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub red_at: Option<i64>,
 }
 
 impl Shown {
     /// Whether nothing has been said or closed, so the ledger keeps nothing.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.word.is_none() && self.ended.is_none()
+        self.word.is_none() && self.ended.is_none() && self.red_at.is_none()
+    }
+
+    /// Whether the hour ended its run on a fall while it was back, so the
+    /// hour filing it again reopens it at once rather than holding it by
+    /// the day it was filed.
+    #[must_use]
+    pub fn fell(&self) -> bool {
+        self.ended.is_some_and(|ended| ended.how == How::Fell)
     }
 
     /// Whether the line waits only on a change its owner named going live
@@ -101,4 +114,7 @@ pub enum How {
     Unneeded,
     /// No word in the week it was back.
     Unexplained,
+    /// Red again while marked back: what its owner said of its fix didn't
+    /// hold, so its run ends and the same hour files it again, counted.
+    Fell,
 }

@@ -334,7 +334,9 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
 
 /// A fall while a line is marked back ends its run, as a fall after it
 /// closed does: the line reopens, counted, due afresh and asked again, and
-/// the word said of its fix, which didn't hold, is gone with the run.
+/// the word said of its fix, which didn't hold, is gone with the run. So
+/// it does within the day it was filed, which holds other lines asked
+/// that day from being asked again.
 #[test]
 fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     let mut ledger = Vec::new();
@@ -345,9 +347,9 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
             text: "core #7196".to_owned(),
             live: Live::Merged,
         },
-        at: NOW + 7200,
+        at: NOW + 5400,
     });
-    let asked = file_and_ask(&mut ledger, &[red("slips")], "2026-11-16", NOW + 2 * DAY);
+    let asked = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW + 7200);
     assert_eq!(
         (
             ledger.len(),
@@ -355,11 +357,37 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
             ledger[0].reopened,
             ledger[0].back.is_none(),
             ledger[0].shown.is_empty(),
-            ledger[0].due > NOW + 2 * DAY,
+            ledger[0].due > NOW + 7200,
             asked.len(),
         ),
         (1, true, 1, true, true, true, 1),
         "a fall while back didn't reopen its own line, counted, due afresh and asked"
+    );
+}
+
+/// A line whose fix was named is judged from when an hour last found it
+/// red, not from when it was filed, so an hour that can't read it a day
+/// after its filing but an hour after its last red closes nothing.
+#[test]
+fn a_named_fix_is_judged_a_day_from_the_last_red_not_the_filing() {
+    let mut ledger = Vec::new();
+    file_and_ask(&mut ledger, &[red("lone")], "2026-11-14", NOW);
+    ledger[0].shown.word = Some(Word {
+        said: Said::Fix("core #7196".to_owned()),
+        at: NOW + 100,
+    });
+    let last_red = NOW + 2 * DAY - 3600;
+    file(&mut ledger, &[red("lone")], "2026-11-15", last_red);
+    file(&mut ledger, &[], "2026-11-16", NOW + 2 * DAY);
+    assert!(
+        ledger[0].open,
+        "a line red an hour before closed fixed in an hour that couldn't read it"
+    );
+    file(&mut ledger, &[], "2026-11-16", last_red + DAY);
+    assert_eq!(
+        (ledger[0].open, ledger[0].shown.ended.map(|ended| ended.how)),
+        (false, Some(How::Fixed)),
+        "a line its fix named, unseen a day since its last red, didn't close fixed"
     );
 }
 

@@ -1143,7 +1143,8 @@ fn blinded(ledger: &mut [Entry], measures: &[Measure], now: i64) {
 /// Each is named by what stays while it's red, as a cell's address, never
 /// by its line, which says for how long, and each keeps when it was last
 /// asked, so a new one asking again holds none past its own day. A line
-/// its owner closed with `cadence owe --done` isn't held by the day: a
+/// its owner closed with `cadence owe --done` isn't held by the day, nor
+/// one the hour ended on a fall while back (`shown::close`): a
 /// bare close holds nothing, and a cause whose fix its owner named this
 /// week is held by that. An ask unproven keeps its open line's state as
 /// it moves, so the late ask the hubs show reads as it stands, and is held
@@ -1160,10 +1161,14 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
         return None;
     }
     let under: Vec<&Entry> = ledger.iter().filter(|e| e.key == one.key).collect();
+    // A run its owner closed holds nothing by the day, and nor does one
+    // the hour ended on a fall while back, since what was said of its fix
+    // didn't hold and the line is owed again at once.
+    let holds = |e: &&&Entry| e.closed.is_none() && !e.shown.fell();
     let mut heard: BTreeMap<String, i64> = BTreeMap::new();
     for (name, &at) in under
         .iter()
-        .filter(|e| e.closed.is_none())
+        .filter(holds)
         .flat_map(|e| &e.names)
         .filter(|&(_, &at)| now < at + DAY)
     {
@@ -1172,9 +1177,7 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
     }
     // A line naming nothing is held by its key's own ask within the day.
     let held_by_day = if one.names.is_empty() {
-        under
-            .iter()
-            .any(|e| e.closed.is_none() && now < e.last_to + DAY)
+        under.iter().filter(holds).any(|e| now < e.last_to + DAY)
     } else {
         one.names.iter().all(|n| heard.contains_key(n))
     };
