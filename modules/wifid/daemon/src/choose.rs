@@ -140,6 +140,14 @@ const TAIL: Duration = Duration::from_secs(90);
 /// (`holds_still`).
 const FAILING: f64 = 10.0;
 
+/// Past this loss the card's access point has all but stopped carrying,
+/// so another heard however much fainter may be tried, down to where a
+/// link gives way for faintness (`fading::FADED`). From 15:58 to 16:01 on
+/// 29 Nov 2026 a card heard its access point at -39 to -44 dBm while it
+/// lost 21, 55 and 36% of its echoes, and kept to it, as every other
+/// point of its network was heard more than `FAINTER` below.
+const CUT_OFF: f64 = 20.0;
+
 /// How much fainter than the one it's on another access point may be
 /// heard and still be tried: about a quarter of the power. It holds for
 /// one known to carry quickly too, since an echo's figure says nothing of
@@ -679,7 +687,7 @@ impl Chooser {
         let crowded = crowding((point, frequency), others).filter(|_| !carried_badly);
         let quieter =
             crowded.and_then(|busy| for_quiet(untried.clone(), (signal, frequency, busy)));
-        let reached = untried.filter(|other| within_reach(other, signal, frequency));
+        let reached = untried.filter(|other| reaches(other, (signal, frequency), measured.lost));
         let ours = weighed_by(measured, usual, queued_lately && measured.lost <= LOSSY);
         let faster = reached.clone().filter_map(|other| {
             let theirs = other.measured.as_ref()?;
@@ -693,7 +701,7 @@ impl Chooser {
                 .min_by_key(|(slowness, _)| *slowness)
                 .map(|(_, other)| other)
                 .or(quieter)
-                .or_else(|| near.max_by_key(|other| (wide(other.frequency), other.signal)))
+                .or_else(|| nearest(near, point, measured.lost))
         });
         let once = (bad && !queued, resting || may_narrow);
         let kept = holds_wide && chosen.is_none();
@@ -1679,6 +1687,34 @@ fn within_reach(other: &Other, signal: i16, frequency: u32) -> bool {
     other.signal >= signal - FAINTER
         || (wider(other.frequency, frequency)
             && other.signal >= (signal - FAINTER - ACROSS).clamp(FAINTEST, STRONG))
+}
+
+/// Whether another access point may be tried from one heard this loud on
+/// this channel, losing this much: within reach, or, cut off
+/// (`CUT_OFF`), heard louder than a link gives way at.
+fn reaches(other: &Other, (signal, frequency): (i16, u32), lost: f64) -> bool {
+    within_reach(other, signal, frequency)
+        || (lost >= CUT_OFF && i32::from(other.signal) > fading::FADED)
+}
+
+/// The one not yet measured to try from `point`, losing this much: the
+/// loudest, on a wider band first. Cut off (`CUT_OFF`), one of another
+/// access point comes first, as a fault that stops one of an access
+/// point's radios carrying may be its own, or its link to the others.
+fn nearest<'a>(near: impl Iterator<Item = &'a Other>, point: &str, lost: f64) -> Option<&'a Other> {
+    let cut_off = lost >= CUT_OFF;
+    near.max_by_key(|other| {
+        let apart = cut_off && !siblings(point, &other.point);
+        (apart, wide(other.frequency), other.signal)
+    })
+}
+
+/// Whether two radios are one access point's, as their addresses share
+/// all but the last octet: an eero's three radios are numbered in a row.
+fn siblings(one: &str, other: &str) -> bool {
+    let (one, other) = (one.rsplit_once(':'), other.rsplit_once(':'));
+    one.zip(other)
+        .is_some_and(|((one, _), (other, _))| one == other)
 }
 
 /// Whether a channel is on 5 or 6 GHz.
@@ -5898,6 +5934,75 @@ pub(crate) mod tests {
 
         assert_eq!(looks, Choice::Look, "it hears no other");
         assert_eq!(again, Choice::Try(HALL.into()), "tries what it heard");
+    }
+
+    /// Another radio of the desk's access point, on its own 5 GHz channel.
+    const BESIDE: &str = "02:00:00:00:a4:01";
+
+    fn beside_at(signal: i16) -> Other {
+        Other {
+            point: BESIDE.into(),
+            signal,
+            busy: Some(20),
+            frequency: CH149,
+            measured: None,
+        }
+    }
+
+    #[test]
+    fn a_card_cut_off_tries_a_point_heard_far_fainter() {
+        let now = Instant::now();
+        let faint = [hall(-65, Some(20), None)];
+        let cut_off = carried(55, 55.0);
+        let failing = carried(55, 15.0);
+
+        let tried = Chooser::default().choose(now, (DESK, &cut_off, -39, CH6), &faint, false);
+        let kept = Chooser::default().choose(now, (DESK, &failing, -39, CH6), &faint, false);
+        let too_faint = [hall(-72, Some(20), None)];
+        let faded = Chooser::default().choose(now, (DESK, &cut_off, -39, CH6), &too_faint, false);
+
+        assert_eq!(
+            tried,
+            Choice::Try(HALL.into()),
+            "a card losing 55% at -39 dBm kept off the hall at -65"
+        );
+        assert_eq!(
+            kept,
+            Choice::Stay,
+            "a card losing 15% tried a point 26 dB fainter"
+        );
+        assert_eq!(
+            faded,
+            Choice::Stay,
+            "a card cut off tried a point as faint as a link gives way at"
+        );
+    }
+
+    #[test]
+    fn a_card_cut_off_tries_another_access_point_before_its_own_other_radio() {
+        let now = Instant::now();
+        let heard = [beside_at(-40), hall(-60, Some(20), None)];
+        let cut_off = carried(55, 55.0);
+        let failing = carried(55, 15.0);
+
+        let apart = Chooser::default().choose(now, (DESK, &cut_off, -39, CH52), &heard, false);
+        let beside = Chooser::default().choose(now, (DESK, &failing, -39, CH52), &heard, false);
+
+        assert_eq!(
+            apart,
+            Choice::Try(HALL.into()),
+            "a card cut off tried its own access point's other radio first"
+        );
+        assert_eq!(
+            beside,
+            Choice::Try(BESIDE.into()),
+            "a card failing but not cut off passed over the loudest in reach"
+        );
+        assert!(
+            siblings(DESK, BESIDE),
+            "one access point's radios read apart"
+        );
+        assert!(!siblings(DESK, HALL), "two access points read as one");
     }
 
     #[test]
