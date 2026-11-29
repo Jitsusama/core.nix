@@ -67,6 +67,36 @@ fn the_host_says_how_many_tasks_were_ready() {
 }
 
 #[test]
+fn the_host_is_counted_whole_as_vm_helpers_counts_it() {
+    let processors = processors();
+    let ours = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+
+    assert!(
+        usize::try_from(processors).is_ok_and(|processors| processors >= ours),
+        "{processors} processors counted, fewer than the {ours} this test may run on"
+    );
+    // Linux lists each processor online in /proc/stat, which a build
+    // sandbox leaves where it hides /sys, and from which glibc counts them
+    // for os.cpu_count() there.
+    #[cfg(not(target_os = "macos"))]
+    {
+        let stat = std::fs::read_to_string("/proc/stat").expect("the host's processors");
+        let listed = stat
+            .lines()
+            .filter(|line| {
+                line.strip_prefix("cpu")
+                    .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_digit()))
+            })
+            .count();
+        assert_eq!(
+            usize::try_from(processors).ok(),
+            Some(listed),
+            "{listed} processors listed in /proc/stat"
+        );
+    }
+}
+
+#[test]
 fn a_step_shorter_than_its_bound_is_within_it() {
     let timed = Timed::start();
 

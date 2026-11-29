@@ -34,7 +34,6 @@
 
 use std::cell::Cell;
 use std::sync::Once;
-use std::thread;
 use std::time::{Duration, Instant};
 
 /// The most times longer than its idle bound a step may take on a busy
@@ -197,12 +196,8 @@ pub fn pace(busy: f64) -> f64 {
 /// the first time.
 #[must_use]
 pub fn busyness() -> f64 {
-    let processors = thread::available_parallelism()
-        .ok()
-        .and_then(|count| u32::try_from(count.get()).ok())
-        .unwrap_or(1);
     match ready_last_minute() {
-        Ok(ready) => ready / f64::from(processors),
+        Ok(ready) => ready / f64::from(processors()),
         Err(why) => {
             UNREAD_SAID.call_once(|| {
                 eprintln!("test-pace: {why}, so each bound is paced as on an idle host");
@@ -210,6 +205,30 @@ pub fn busyness() -> f64 {
             0.0
         }
     }
+}
+
+/// How many processors the host has online, as Python's `os.cpu_count()`
+/// says to `vm_helpers`, so a Rust step and a VM test's wait on one host
+/// share a pace. It's the host's count rather than those this process may
+/// run on, as `available_parallelism` says, since the load it divides
+/// counts every task on the host, not only those of a build held to a few
+/// processors.
+fn processors() -> u32 {
+    unsafe extern "C" {
+        fn sysconf(name: std::ffi::c_int) -> std::ffi::c_long;
+    }
+    // `_SC_NPROCESSORS_ONLN`, which each names by its own number.
+    #[cfg(target_os = "macos")]
+    const ONLINE: std::ffi::c_int = 58;
+    #[cfg(not(target_os = "macos"))]
+    const ONLINE: std::ffi::c_int = 84;
+    // SAFETY: sysconf reads a setting by its number, touching no memory of
+    // ours, and says -1 for one it doesn't know.
+    let online = unsafe { sysconf(ONLINE) };
+    u32::try_from(online)
+        .ok()
+        .filter(|&count| count > 0)
+        .unwrap_or(1)
 }
 
 /// How many tasks were ready to run over the last minute, or why the
