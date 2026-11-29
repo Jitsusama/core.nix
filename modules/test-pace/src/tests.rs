@@ -167,17 +167,21 @@ fn an_idle_bound_inside_the_slack_of_the_wrong_time_panics_too() {
 
 #[test]
 fn what_a_failure_says_names_both_bounds() {
+    // Begun at the most pace, so the bound on this machine is the most
+    // whatever the host's load now.
     let timed = Timed {
         began: Instant::now(),
-        busy: 0.0,
+        busy: MOST_PACE,
         wrong: None,
         judged: Cell::new(None),
     };
 
     let said = timed.said(Duration::from_secs(2));
 
-    assert!(said.contains("where 2s is allowed at idle"), "{said}");
-    assert!(said.contains("on this machine"), "{said}");
+    assert!(
+        said.ends_with("where 2s is allowed at idle and 8.25s on this machine"),
+        "{said}"
+    );
 }
 
 #[test]
