@@ -211,6 +211,17 @@ fn mount_type(mountinfo: &[u8], id: u64) -> Option<&[u8]> {
     })
 }
 
+/// Whether a link names a file the kernel made for itself on a mount no
+/// process shows: a memfd or shared memory segment, which the kernel says
+/// is deleted, or a dma-buf. Its inode is counted apart from devtmpfs's,
+/// so it may match the node's while being nothing like it, and a long-lived
+/// one would name a compositor or a browser the camera's holder for good.
+/// A camera's node is never deleted short of root, who could hide a reader
+/// anyway, so no bound node is taken for one.
+fn kernels_own(link: &[u8]) -> bool {
+    link.ends_with(b" (deleted)") || link.starts_with(b"/dmabuf:")
+}
+
 /// What a link outside /dev may be, by what the kernel says of its
 /// descriptor and of the process's mounts, never by the file.
 enum Outside {
@@ -277,30 +288,36 @@ fn outside_dev(
 /// process doesn't show counts by its inode, as `outside_dev` says. A
 /// socket, pipe or other link that isn't a path can't be a bound node, so
 /// it's never asked, which keeps a process holding thousands of them as
-/// cheap to walk as before. A descriptor whose fdinfo can't be read is
+/// cheap to walk as before; nor is a file the kernel made for itself, as
+/// `kernels_own` says. A link too long for the kernel to say is still a
+/// path, so a reader binding the node deeper than that is judged by its
+/// mount as any other is. A descriptor whose fdinfo can't be read is
 /// skipped, as one that's closed is.
 fn holds(proc: &Path, device: u64, inode: u64) -> io::Result<bool> {
     let mountinfo = OnceCell::new();
     for fd in fs::read_dir(proc.join("fd"))? {
         let fd = fd?;
         let path = fd.path();
-        let Ok(link) = fs::read_link(&path) else {
-            continue;
-        };
-        let link = link.as_os_str().as_bytes();
-        let maybe_a_node = if link.starts_with(b"/dev/") {
-            true
-        } else if link.starts_with(b"/") {
-            match outside_dev(proc, &fd.file_name(), inode, &mountinfo) {
-                Outside::Devtmpfs => true,
-                Outside::Unshown => return Ok(true),
-                Outside::Not => false,
+        let by_mount = match fs::read_link(&path) {
+            Ok(link) => {
+                let link = link.as_os_str().as_bytes();
+                if link.starts_with(b"/dev/") {
+                    false
+                } else if link.starts_with(b"/") && !kernels_own(link) {
+                    true
+                } else {
+                    continue;
+                }
             }
-        } else {
-            false
+            Err(error) if error.kind() == io::ErrorKind::InvalidFilename => true,
+            Err(_) => continue,
         };
-        if !maybe_a_node {
-            continue;
+        if by_mount {
+            match outside_dev(proc, &fd.file_name(), inode, &mountinfo) {
+                Outside::Devtmpfs => {}
+                Outside::Unshown => return Ok(true),
+                Outside::Not => continue,
+            }
         }
         if fs::metadata(&path).is_ok_and(|status| status.rdev() == device) {
             return Ok(true);
@@ -778,6 +795,32 @@ mod tests {
             pids,
             HashSet::from([4_000_001]),
             "only the process whose descriptor has the node's inode is seen"
+        );
+    }
+
+    #[test]
+    fn a_file_the_kernel_made_for_itself_isnt_taken_for_the_node() {
+        // A memfd, a shared memory segment and a dma-buf each sit on a
+        // mount no process shows, with inodes counted apart from
+        // devtmpfs's, so each here carries the node's. Their links say what
+        // they are, so none is taken for the camera.
+        let root = fake_proc("kernels-own");
+        let cgroup = b"0::/user.slice/user-1000.slice\n";
+        let mounts = "421 1 0:5 / /dev rw,nosuid shared:2 - devtmpfs udev rw,mode=755\n";
+        let links = [
+            "/memfd:wayland-shm (deleted)",
+            "/SYSV00000000 (deleted)",
+            "/dmabuf:",
+        ];
+        for (pid, link) in (4_000_011..).zip(links) {
+            fake_process(&root, pid, Path::new(link), Some(cgroup));
+            fake_fdinfo(&root, pid, 7, nodes_inode());
+            fs::write(root.join(pid.to_string()).join("mountinfo"), mounts).unwrap();
+        }
+        let (names, _) = walked(&root);
+        assert!(
+            names.is_empty(),
+            "a file the kernel made for itself was taken for the camera: {names:?}"
         );
     }
 
