@@ -2678,8 +2678,7 @@
   '';
   mycelium-runs-among-the-sessions = ''
     on Linux, every realm's node runs in the agents' slice, beside Joel's programs rather than among
-    them, and keeps what it swaps out compressed in memory, never writing it to disk; the machine's
-    own node keeps a hard memory floor, which the agents' slice's own hard floor covers
+    them, and keeps what it swaps out compressed in memory, never writing it to disk
   '';
   mycelium-site-holds = ''
     the mycelium map typechecks on the kit at its strictest and builds, its tests passing: the
@@ -4856,11 +4855,6 @@
   terminal-kit-passes-clippy = ''
     clippy finds nothing in terminal-kit, the library every command takes its shape from
   '';
-  the-account-covers-its-hard-floors = ''
-    the account's hard memory floor covers app.slice's, session.slice's and agents.slice's hard
-    floors on the 62 GiB machine they were measured on, by under a point more, so a floor added
-    inside them is kept rather than shared away
-  '';
   the-apple-silicon-stick-evaluates = ''
     the stick for an Apple silicon Mac, aarch64-linux on Asahi's kernel and booted as BOOTAA64.EFI,
     evaluates
@@ -5198,9 +5192,8 @@
   '';
   the-sessions-kitty-comes-before-its-sessions = ''
     the kitty every session's window is drawn by sits in agents.slice above its sessions' weight,
-    with a hard memory floor agents.slice keeps beside the mycelium node's and the 1.5 GiB
-    jobs-sorter holds for the windows Joel is at, so a session opening never starves the window
-    Joel types in
+    with a hard memory floor agents.slice keeps beside the 1.5 GiB jobs-sorter holds for the
+    windows Joel is at, so a session opening never starves the window Joel types in
   '';
   a-paste-lands-while-the-shell-is-busy-on-niri = ''
     on niri, Return on a copy in the launcher pastes it into the terminal under, though the
