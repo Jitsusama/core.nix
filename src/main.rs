@@ -487,6 +487,16 @@ enum Action {
     /// dash.
     #[command(after_help = "Example:\n  mycelium sprout --in ~/src/repo make the launcher faster")]
     Sprout(Sprouting),
+    /// Forks a session of this machine into a new one.
+    ///
+    /// The new session begins with the session's log up to its last
+    /// finished turn, in the folder it ran in and loading its quest, in a
+    /// fence no looser than its own, and runs held, in no window. Only
+    /// the person, or an agent that could reopen the session, forks it.
+    /// Words after -- are the new session's first prompt. It answers once
+    /// the new session is present, and says how to join it.
+    #[command(after_help = "Example:\n  mycelium fork HARBOR -- try the other way")]
+    Fork(Forking),
     /// Lists the places work can begin in here.
     ///
     /// Each checkout under ~/src, the trunk's tree of each bare
@@ -1326,6 +1336,21 @@ struct Sprouting {
 }
 
 #[derive(clap::Args)]
+struct Forking {
+    /// The session, by its id or address.
+    session: String,
+    /// Joins it from this terminal once it is present, rather than
+    /// leaving it running in no window.
+    #[arg(long)]
+    join: bool,
+    #[command(flatten)]
+    output: Output,
+    /// The new session's first prompt, after `--`.
+    #[arg(last = true)]
+    words: Vec<String>,
+}
+
+#[derive(clap::Args)]
 struct Running {
     /// What the machine must be, as for `place`.
     #[command(flatten)]
@@ -1894,6 +1919,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Start(asked) => start(&socket, asked),
         Action::Sprout(asked) => sprout(&socket, asked),
+        Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, asked),
         Action::Lend {
@@ -3306,6 +3332,42 @@ fn places(socket: &Path, output: &Output) -> io::Result<()> {
     Ok(())
 }
 
+/// Asks the node to fork the session `asked` names, and says the new
+/// session and how to join it.
+fn fork(socket: &Path, asked: Forking) -> io::Result<()> {
+    use std::io::IsTerminal as _;
+    let words = (!asked.words.is_empty()).then(|| asked.words.join(" "));
+    let forking = Request::Fork(mycelium::wire::Fork {
+        session: asked.session,
+        words,
+    });
+    let answer = Client::connect(socket)?.answer(&forking)?;
+    if asked.output.json() {
+        return print_line(&answer);
+    }
+    let forked = match answer {
+        Answer::Ok(Response::Forked(forked)) => forked,
+        Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
+        Answer::Err(why) | Answer::Refused(mycelium::flow::Refusal { why, .. }) => {
+            return Err(io::Error::other(why));
+        }
+    };
+    tell!(
+        "mycelium fork: {} forked {} as {} in {}; join it with: {}",
+        forked.started.machine,
+        forked.from,
+        forked.address,
+        forked.started.folder.display(),
+        forked.started.attach.join(" ")
+    );
+    if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        join_started(&forked.started.attach)
+            .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
+    } else {
+        Ok(())
+    }
+}
+
 /// Becomes the words that join a session just started, so this terminal
 /// is that session's from here on; it returns only when it can't.
 fn join_started(words: &[String]) -> io::Result<()> {
@@ -4488,6 +4550,35 @@ mod tests {
             none.err().map(|error| error.kind()),
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "it asks for the work"
+        );
+    }
+
+    #[test]
+    fn a_fork_names_its_session_and_takes_its_prompt_after_two_dashes() {
+        let forking = |words: &str| {
+            let parsed = Command::try_parse_from(
+                ["mycelium", "--realm", "work", "fork"]
+                    .into_iter()
+                    .chain(words.split(' ')),
+            )
+            .expect("it parses");
+            let Some(Action::Fork(asked)) = parsed.action else {
+                panic!("{words} is a fork");
+            };
+            asked
+        };
+        let bare = forking("HARBOR");
+        assert_eq!((bare.session.as_str(), bare.words.len()), ("HARBOR", 0));
+        assert!(!bare.join, "it starts in no window unless asked");
+        // A prompt the node takes, its flag-like words its own.
+        let prompted = forking("HARBOR --join -- carry on --quietly");
+        assert_eq!(prompted.words, ["carry", "on", "--quietly"]);
+        assert!(prompted.join);
+        let none = Command::try_parse_from(["mycelium", "--realm", "work", "fork"]);
+        assert_eq!(
+            none.err().map(|error| error.kind()),
+            Some(clap::error::ErrorKind::MissingRequiredArgument),
+            "it asks for the session"
         );
     }
 
