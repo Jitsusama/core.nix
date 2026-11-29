@@ -31,6 +31,8 @@ rustPlatform.buildRustPackage rec {
       ../ready-rows/src
       ../terminal-kit/Cargo.toml
       ../terminal-kit/src
+      ../test-pace/Cargo.toml
+      ../test-pace/src
     ];
   };
   sourceRoot = "${src.name}/pineapple";

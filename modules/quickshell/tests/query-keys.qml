@@ -409,12 +409,12 @@ QtObject {
             [Confirm.answer(timeless, "", 1400, 300), Confirm.answer(ask, "", 1400, NaN)],
             ["early", "early"]);
         // Return before its ask was early before the rule too, as its gap is
-        // under the guard; this holds it against a looser rule, one reading
-        // the gap whole (Math.abs), which would answer it yes. The Escape
-        // case after it is the one the rule turns from early to no.
+        // under the guard, so only one more than a guard back pins anything:
+        // it holds against a looser rule, one reading the gap whole
+        // (Math.abs), which would answer it yes. The Escape case after it is
+        // the one the rule turns from early to no.
         holds("a key timed before its ask, as a clock gone back gives, holds its Return",
-            [Confirm.answer(ask, "Return", 999, 300), Confirm.answer(ask, "Return", -5000, 300)],
-            ["early", "early"]);
+            Confirm.answer(ask, "Return", -5000, 300), "early");
         holds("while any other key still lets that ask go, Escape among them",
             ["Escape", "y", "n"].map(key => Confirm.answer(ask, key, 999, 300)),
             ["no", "no", "no"]);
@@ -655,6 +655,16 @@ QtObject {
         holds("a view rests on the top of the row it cut", Headings.rested(142, view), 160);
         holds("and stays where a row's top already is", Headings.rested(160, view), 160);
         holds("past the last row's top it stays", Headings.rested(340, view), 340);
+        // The wheel or a flick rests the way it went, so a turn up of less
+        // than a row moves the view rather than resting back where it began
+        // (XY9H5C [3ac04a1c]).
+        holds("a turn up of less than a row rests on the row above",
+            Headings.rested(142, view, 160), 112);
+        holds("a turn down rests on the row below, as a step does",
+            Headings.rested(142, view, 112), 160);
+        holds("a turn up ending on a row's top stays there", Headings.rested(112, view, 160),
+            112);
+        holds("a turn up from near the top rests at the top", Headings.rested(10, view, 16), 0);
         const span = (each, inset = 0) => each >= tops.length ? null
             : { from: tops[each] + inset, to: tops[each] + talls[each] - inset };
         const drawn = (each, from, inset = 0) => Headings.drawn({

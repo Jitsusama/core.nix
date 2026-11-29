@@ -4687,10 +4687,11 @@ def test_the_home_network_rests_whole_where_the_wheel_leaves_it(shell: Shell) ->
     """The wheel leaves the Home Network's list on a row's top, no row drawn cut at its foot.
 
     The wheel moves the view by pixels, so it can stop inside a row; once it stops, the list
-    rests on the top of the first row at or below where it stopped (Launcher.qml's
-    onMovementEnded, Headings.rested). The selection stays on the first row, which the wheel
-    can take out of view, and where the turn back up rests depends on the rows' heights, so
-    whether the selection is in view isn't asked here.
+    rests on a row's top the way the wheel went: down on the first row at or below where it
+    stopped, up on the last at or above it (Launcher.qml's onMovementEnded, Headings.rested).
+    The selection stays on the first row, which the wheel can take out of view, and where the
+    turn back up rests depends on the rows' heights, so whether the selection is in view isn't
+    asked here.
 
     It rests at every place a small turn reaches, down to the list's end and back up to its
     top, then by larger turns: two turns, at one place in thirty, once left an eero whose mark
@@ -6605,6 +6606,198 @@ def on_charge(shell: Shell, machine: StandIn) -> None:
         drawers = [report for report in said if "drawer" in report][-12:]
         message = f"{failed}\nwatched of the stand-in: {watches}\nsaid of drawers: {drawers}"
         raise AssertionError(message) from failed
+
+
+# The stops a settable Charge Limit offers inside, and the keys they go by once it isn't.
+STOPS = (80, 100)
+LIMIT_STOPS = [f"row:power:limit:{stop}" for stop in STOPS]
+
+
+def charge_limit(name: str, *, settable: bool) -> list[Json]:
+    """Give Power's Charge Limit row named `name`, a holder or a figure as power_rows.rs's is.
+
+    Where Joel's account may set it, it's a holder with a row inside for each stop, stepped into
+    by its more; otherwise it's a figure with no acts and nothing inside, so a step held into it
+    offers nothing once it's served so. That much is chosen to force the step's leave, and is no
+    copy of the daemon's: its stops are choices keyed row:power:limit:stop:N, 60% to 100% in
+    fives, and its firmware figure carries a copy act and a note.
+    """
+    key = "row:power:limit"
+    row: Json = {
+        "key": key,
+        "thing": "power:limit",
+        "place": "power",
+        "kind": "holder" if settable else "figure",
+        "order": 4,
+        "depth": 0,
+        "name": name,
+        "side": [{"said": "stops at 80%"}],
+        "acts": [{"key": "verb:more", "step": "rows"}] if settable else [],
+    }
+    if not settable:
+        return [{"key": key, "kind": "row", "row": row}]
+    stops = [
+        {
+            "key": f"{key}:{stop}",
+            "kind": "row",
+            "row": {
+                "key": f"{key}:{stop}",
+                "thing": f"power:limit:{stop}",
+                "place": "power",
+                "kind": "figure",
+                "parent": key,
+                "order": 5 + nth,
+                "depth": 1,
+                "name": f"{stop}%",
+                "side": [],
+                "acts": [{"key": "verb:copy", "copy": f"{stop}%"}],
+            },
+        }
+        for nth, stop in enumerate(STOPS)
+    ]
+    return [{"key": key, "kind": "row", "row": row}, *stops]
+
+
+def into_the_limit(shell: Shell, machine: StandIn, *, found: str = "") -> None:
+    """Serve a settable Charge Limit and step through Machine into it, holding its stops.
+
+    Into Battery by moving; then to the Charge Limit by moving too, or, `found` given, by typing
+    that into Battery's find and moving to it there, so the step is one entered from a find
+    that may hold other rows beside it.
+    """
+    machine.told(charge_limit("Charge Limit", settable=True), [])
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("machine", selecting="Machine")
+    # Battery's place is where Power's rows are served, its Charge Limit among them.
+    walk = (("Machine", "Power"), ("Power", "Battery"), ("Battery", "Charge Limit"))
+    for step, holding in walk:
+        shell.down_to(step)
+        shell.step_in()
+        shell.launcher_until(holds(holding))
+    if found:
+        shell.type_in(found)
+    shell.down_to("Charge Limit")
+    shell.step_in()
+    shell.launcher_until(holds("80%"))
+
+
+def launcher_said(shell: Shell, since: int) -> list[str]:
+    """Give the launcher's own log lines since the mark, as a held step's are said."""
+    logged = launcher_on_niri.logged_since(shell, since)
+    return [line.rstrip() for line in logged.splitlines() if "launcher: " in line]
+
+
+# What the launcher's journal says of a step that closed under Joel by itself (Launcher.qml's
+# heldAgain), and of a Return it held for it (Launcher.qml's heldUnder).
+LEFT_BY_ITSELF = "by itself, as what "
+RETURN_HELD = "launcher: Return held, as the step closed by itself under it"
+
+# What the foot says of a Return held so (launcher/words/frame.json's closedUnder, as heldUnder
+# says it), looked for in the foot alone.
+CLOSED_UNDER = "again acts here, as the step closed by itself"
+
+
+def told_past_the_last_key(machine: StandIn, changed: list[Json], gone: list[str]) -> None:
+    """Tell the launcher a change only once it can't be taken for the last key's act.
+
+    A change heard within Launcher.qml's keyedWithin (50 ms) of an acting key is that key's act
+    (Held.changeDoes), whoever made it, so its leave holds nothing whatever it lands on. The
+    last such key here is the Return that stepped in, and what's between is only a few looks at
+    the launcher, so the gap is made sure of rather than left to how quick they are.
+    """
+    # Twice keyedWithin past the stepping Return, so the change is the machine's alone.
+    time.sleep(0.1)
+    machine.told(changed, gone)
+
+
+def pressed_return(shell: Shell) -> Json:
+    """Press Return and give what the launcher says it did (`returned`), once it's said anew."""
+    before = shell.showing()["returned"].get("done")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["returned"].get("done") != before)
+    return cast("Json", shell.showing()["returned"])
+
+
+def test_a_step_whose_row_offers_nothing_now_closes_onto_its_row_holding_nothing(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A step whose row now offers nothing closes by itself, onto that row, holding no Return.
+
+    The Charge Limit served again as the firmware's offers no stops, so the step into it is left
+    as a session's verbs are once it ends, rather than kept showing what it offered (Held.js's
+    remade). Entered by moving, it lands back on its own row, which Joel chose, so nothing is
+    guessed (Held.landedAfter), the journal says it closed and that nothing holds, and the next
+    Return goes on through the field's own path rather than being held.
+    """
+    into_the_limit(shell, machine)
+    depth = len(shell.showing()["held"])
+    since = shell.mark()
+    told_past_the_last_key(machine, charge_limit("Charge Limit", settable=False), LIMIT_STOPS)
+    try:
+        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Charge Limit")
+        guessed = shell.showing()["guessed"]
+        returned = pressed_return(shell)
+    except AssertionError as failed:
+        message = f"{failed}\nthe launcher said: {launcher_said(shell, since)}"
+        raise AssertionError(message) from failed
+    said = launcher_said(shell, since)
+    shell.close_launcher()
+    left = [line for line in said if LEFT_BY_ITSELF in line]
+    assert len(left) == 1, f"the step never said once it closed by itself: {said}"
+    assert left[0].endswith("; nothing holds"), left[0]
+    assert guessed["keys"] == -1, f"landing on its own row guessed one: {guessed}"
+    assert returned["act"] != "waited", f"the Return after was held: {returned}"
+    assert not any(RETURN_HELD in line for line in said), f"a Return was held: {said}"
+
+
+def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A step entered from a find that closes by itself off its row holds the next Return once.
+
+    Entered from Battery's find for "charge", which holds the Charge row beside it, and served
+    again renamed Cap with no stops, the Charge Limit's step is left back to that find, which
+    no longer finds it, so the selection stands on Charge, a row Joel never chose. The Return he
+    pressed meaning the step that went holds, its foot saying why, rather than acting on Charge
+    (Held.returnUnder). A Return past the key language's wait (300 ms) is no doubled press, so
+    it acts there, as the hold is for one Return only.
+    """
+    into_the_limit(shell, machine, found="charge")
+    depth = len(shell.showing()["held"])
+    since = shell.mark()
+    # Cap, as the row must leave the find while Charge stays: renamed Limit, it still answers
+    # "charge limit", so the find settled on [Charge, Limit] with Limit selected, its own row,
+    # and nothing held; renamed Charge Stop, the find for "limit" settled on no rows at all. For
+    # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
+    told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
+    try:
+        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        landed = shell.showing()
+        returned = pressed_return(shell)
+        held = shell.showing()
+        # Past language.toml's wait of 300 ms, so the next Return is no doubled press.
+        time.sleep(1)
+        again = pressed_return(shell)
+    except AssertionError as failed:
+        message = f"{failed}\nthe launcher said: {launcher_said(shell, since)}"
+        raise AssertionError(message) from failed
+    said = launcher_said(shell, since)
+    shell.close_launcher()
+    left = [line for line in said if LEFT_BY_ITSELF in line]
+    assert len(left) == 1, f"the step never said once it closed by itself: {said}"
+    rows = landed["rows"]
+    assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
+    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
+    chose = (landed["selected"] or {}).get("name")
+    assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
+    assert returned["act"] == "waited", f"the Return wasn't held: {returned}"
+    assert any(CLOSED_UNDER in key for key in held["saying"]), held["saying"]
+    assert sum(RETURN_HELD in line for line in said) == 1, f"the Return wasn't held once: {said}"
+    assert held["open"], "the held Return closed the launcher"
+    assert len(held["held"]) == depth - 1, f"the held Return moved the launcher: {held}"
+    assert again["act"] != "waited", f"the Return after the held one was held too: {again}"
 
 
 def agent_window(address: str, window: Json, title: str) -> Json:
