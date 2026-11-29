@@ -370,6 +370,55 @@ const EACH: Duration = Duration::from_secs(1);
 /// How often what's measured is logged.
 const TOLD: Duration = Duration::from_secs(60);
 
+/// How much further the boot clock may move than tokio's between two
+/// readings before the machine is taken to have slept between them.
+/// tokio's clock stops while the machine sleeps and the boot clock
+/// doesn't; busy or idle, the two move together, read a moment apart.
+const SLEPT: Duration = Duration::from_secs(2);
+
+/// The two clocks as last read, so a sleep between readings is told by
+/// the boot clock having moved further than tokio's. It's told from the
+/// clocks themselves, not logind's word that the machine woke, which
+/// comes on the bus some time after it does, while the first tick after
+/// waking may already be judging (`forget_if_slept`).
+struct Clocks {
+    now: Instant,
+    booted: boot::Instant,
+}
+
+impl Clocks {
+    fn read(now: Instant, booted: boot::Instant) -> Clocks {
+        Clocks { now, booted }
+    }
+
+    /// Takes in the clocks read again, saying whether the machine slept
+    /// since they were last read.
+    fn slept(&mut self, now: Instant, booted: boot::Instant) -> bool {
+        let awake = now.saturating_duration_since(self.now);
+        let passed = booted.saturating_duration_since(self.booted);
+        *self = Clocks { now, booted };
+        passed.saturating_sub(awake) > SLEPT
+    }
+}
+
+/// Forgets what was measured, and each chooser's give-way not yet judged
+/// (`Measures::slept`, `Chooser::slept`), where the machine slept since
+/// the clocks were last read. It's read at the head of every arm that
+/// measures or judges, so none judges across a sleep before it's
+/// forgotten.
+fn forget_if_slept(
+    clocks: &mut Clocks,
+    measures: &mut Measures,
+    choosers: &mut HashMap<String, Chooser>,
+) {
+    if clocks.slept(Instant::now(), boot::Instant::now()) {
+        measures.slept();
+        for chooser in choosers.values_mut() {
+            chooser.slept();
+        }
+    }
+}
+
 /// Measures the access point each card is on, for as long as wifid runs,
 /// and logs each one's figures every minute, saying when a call was on,
 /// learning from them what each carries at each hour. A card is chosen for
@@ -378,7 +427,6 @@ const TOLD: Duration = Duration::from_secs(60);
 pub async fn follow(
     state: watch::Receiver<State>,
     calling: watch::Receiver<Calling>,
-    mut woke: mpsc::UnboundedReceiver<()>,
     asks: mpsc::Sender<Ask>,
     mut learned: Learned,
 ) {
@@ -392,9 +440,11 @@ pub async fn follow(
     let mut told = interval(TOLD);
     told.set_missed_tick_behavior(MissedTickBehavior::Skip);
     told.tick().await;
+    let mut clocks = Clocks::read(Instant::now(), boot::Instant::now());
     loop {
         tokio::select! {
             _ = each.tick() => {
+                forget_if_slept(&mut clocks, &mut measures, &mut choosers);
                 let joined = state.borrow().joined();
                 echoers.retain(|card, _| joined.iter().any(|on| on.card == *card));
                 measure(&joined, &mut echoers, &mut kernel, &mut measures, &state).await;
@@ -408,6 +458,7 @@ pub async fn follow(
                 }
             }
             _ = told.tick() => {
+                forget_if_slept(&mut clocks, &mut measures, &mut choosers);
                 let (now, booted, hour) = (Instant::now(), boot::Instant::now(), learn::hour_here());
                 let joined = state.borrow().joined();
                 let call = calling.borrow().on(now);
@@ -437,15 +488,8 @@ pub async fn follow(
                     );
                 }
             }
-            // What was measured, and give-ways not yet judged, are
-            // forgotten on waking (`Measures::slept`, `Chooser::slept`).
-            Some(()) = woke.recv() => {
-                measures.slept();
-                for chooser in choosers.values_mut() {
-                    chooser.slept();
-                }
-            }
             Some(answer) = came.recv() => {
+                forget_if_slept(&mut clocks, &mut measures, &mut choosers);
                 let Some(card) = took_back(&mut choosers, answer, boot::Instant::now()) else {
                     continue;
                 };
@@ -1458,6 +1502,41 @@ pub(crate) mod tests {
             kept.lately(DESK, woke, fading::WINDOW),
             (0, None),
             "echoes lost before the sleep were read as a call's link fading since waking"
+        );
+    }
+
+    #[test]
+    fn a_sleep_is_told_by_the_boot_clock_moving_further_than_tokios() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        // tokio's clock stops for the twenty minutes asleep; the boot
+        // clock counts them.
+        let woke = (start + EACH, booted + EACH + Duration::from_mins(20));
+
+        assert!(
+            clocks.slept(woke.0, woke.1),
+            "twenty minutes asleep went untold"
+        );
+        assert!(
+            !clocks.slept(woke.0 + EACH, woke.1 + EACH),
+            "the sleep was told again at the reading after waking"
+        );
+    }
+
+    #[test]
+    fn clocks_moving_together_tell_no_sleep_however_long_between_readings() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+
+        assert!(
+            !clocks.slept(start + TOLD, booted + TOLD),
+            "a minute awake between readings was told as a sleep"
+        );
+        // Read a moment apart, the two may differ by as much.
+        let later = (start + TOLD + EACH, booted + TOLD + EACH + SLEPT);
+        assert!(
+            !clocks.slept(later.0, later.1),
+            "the clocks read a moment apart were told as a sleep"
         );
     }
 

@@ -208,18 +208,6 @@ where
     drained
 }
 
-/// Each time the machine wakes, as logind says, drained. The measuring runs
-/// on a task of its own, so it hears each wake on a stream of its own, to
-/// forget what it timed before the sleep (`measure::follow`).
-async fn woken(login: &LoginProxy<'_>) -> zbus::Result<mpsc::UnboundedReceiver<()>> {
-    let sleeps = login.receive_prepare_for_sleep().await?;
-    Ok(drained(
-        sleeps
-            .filter(|sleep| std::future::ready(wakes(sleep)))
-            .map(|_| ()),
-    ))
-}
-
 async fn run() -> Result<(), Box<dyn Error>> {
     let store = Store {
         declared: PathBuf::from("/etc/systemd/network"),
@@ -343,9 +331,12 @@ async fn serve(
         .path_namespace("/org/freedesktop/network1/link")?
         .build();
     let links = drained(MessageStream::for_match_rule(rule, &bus, None).await?);
-    let login = LoginProxy::new(&bus).await?;
-    let sleeps = drained(login.receive_prepare_for_sleep().await?);
-    let woke = woken(&login).await?;
+    let sleeps = drained(
+        LoginProxy::new(&bus)
+            .await?
+            .receive_prepare_for_sleep()
+            .await?,
+    );
     let mut networks = Networks::new(state.clone());
     let (asks, taken) = mpsc::channel(1);
     if let Err(error) = learn::let_go_of_before(Path::new(STATE)) {
@@ -357,7 +348,6 @@ async fn serve(
     let measuring = tokio::spawn(measure::follow(
         state.subscribe(),
         calling.subscribe(),
-        woke,
         asks.clone(),
         Learned::kept_in(&Path::new(STATE).join(learn::FILE)),
     ));
