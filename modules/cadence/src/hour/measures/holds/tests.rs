@@ -222,35 +222,51 @@ fn a_stops_hold_is_parked_only_while_kept_for_a_standing_stop() {
          owner: {:?}",
         alone.behind
     );
+    // The harness renews a stop's hold by replacing it, as `PINEAPPLE`, and
+    // keeps only the new one (#7531's rounds, F3, F33).
+    let mut renewal = sent("0000000d", 100, "PINEAPPLE", "hold");
+    renewal.supersedes = Some(all[0].id.clone());
+    let renewed: BTreeSet<String> = ["0000000d".to_owned()].into();
+    let m = holds_while(&[all[0].clone(), renewal], "", NOW, &renewed);
+    assert!(
+        m.now < 0.5,
+        "a renewed stop's replaced hold counted as undated: {:?}",
+        m.behind
+    );
 }
+
+/// A real stop's record names it by its source, and its file by that
+/// name made safe, as pineapple's own on 24 November: the notes key on
+/// the record's (#7531's whole round, F32, F37, F46).
+const FIRST: &str = "github:o/r#1:comment:7";
+
+/// The file `FIRST`'s record is kept in.
+const FIRST_FILE: &str = "github-o-r-1-comment-7.json";
 
 /// A scratch state folder holding, as the harness writes them, the
 /// `PINEAPPLE` holds `0000000a` and `0000000b` on the mesh, the notes
-/// keeping each for stops `s1` and `s2`, and pineapple's `.new` sibling of
-/// an unresumed stop `s3` beside them.
+/// keeping each for stops `FIRST` and `s2`, and pineapple's `.new` sibling
+/// of `FIRST`'s record, unresumed, beside them.
 fn stopped_home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("a folder");
     let mesh = home.path().join("pi/agentic-harness.pi/mesh-workflow");
     for folder in ["messages", "pineapple"] {
         fs::create_dir_all(mesh.join(folder)).expect("a mesh folder");
     }
-    for (short, stop, ago) in [("0000000a", "s1", 120), ("0000000b", "s2", 60)] {
+    for (short, stop, ago) in [("0000000a", FIRST, 120), ("0000000b", "s2", 60)] {
         let on = sent(short, ago, "PINEAPPLE", "hold");
         let file = mesh.join(format!("messages/{}.json", on.id));
         fs::write(file, serde_json::to_string(&on).expect("it writes")).expect("it lands");
         let note = serde_json::json!({
             "stop": stop, "hold": on.id, "to": ["#machine"], "at": 1, "shadow": false,
         });
-        fs::write(
-            mesh.join(format!("pineapple/{stop}.json")),
-            note.to_string(),
-        )
-        .expect("a note");
+        let file = format!("pineapple/{}.json", stop.replace([':', '/', '#'], "_"));
+        fs::write(mesh.join(file), note.to_string()).expect("a note");
     }
     let stops = home.path().join("pineapple/stops");
     fs::create_dir_all(&stops).expect("the stops folder");
-    let s3 = r#"{"id": "s1", "shadow": false, "resumed": null}"#;
-    fs::write(stops.join("s3.json.new"), s3).expect("a sibling");
+    let sibling = format!(r#"{{"id": "{FIRST}", "shadow": false, "resumed": null}}"#);
+    fs::write(stops.join(format!("{FIRST_FILE}.new")), sibling).expect("a sibling");
     home
 }
 
@@ -262,29 +278,35 @@ fn stopped_home() -> tempfile::TempDir {
 fn only_a_stop_standing_on_disk_parks_the_hold_kept_for_it() {
     let home = stopped_home();
     let stops = home.path().join("pineapple/stops");
-    let held = |s1: &str, s2: &str| {
-        fs::write(stops.join("s1.json"), s1).expect("a stop");
+    let held = |first: &str, s2: &str| {
+        fs::write(stops.join(FIRST_FILE), first).expect("a stop");
         fs::write(stops.join("s2.json"), s2).expect("a stop");
         named(&read(home.path(), "", NOW))
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
     };
-    let stands = r#"{"id": "s1", "shadow": false, "resumed": null}"#;
+    let stands = format!(r#"{{"id": "{FIRST}", "shadow": false, "resumed": null}}"#);
+    let stands = stands.as_str();
     let named_by_file = r#"{"shadow": false}"#;
     assert!(
         held(stands, named_by_file).is_empty(),
-        "a stop's hold counted while its stop stood, named by its record or its file"
+        "a stop's hold counted while its stop stood, named by its record's id unlike its \
+         file's name, or by its file alone"
     );
-    let resumed = r#"{"id": "s1", "shadow": false, "resumed": "2026-11-29T06:00:00Z"}"#;
+    let resumed =
+        format!(r#"{{"id": "{FIRST}", "shadow": false, "resumed": "2026-11-29T06:00:00Z"}}"#);
     assert_eq!(
-        held(resumed, named_by_file),
+        held(&resumed, named_by_file),
         ["0000000a"],
         "a resumed stop's hold left live went unseen while another stop stood, or \
          pineapple's .new sibling of a stop read as one standing"
     );
     assert_eq!(
-        held(r#"{"id": "s1", "shadow": true}"#, r#"{"id": "s2"}"#),
+        held(
+            &format!(r#"{{"id": "{FIRST}", "shadow": true}}"#),
+            r#"{"id": "s2"}"#
+        ),
         ["0000000a", "0000000b"],
         "a shadow stop, which sends no hold, parked one"
     );
