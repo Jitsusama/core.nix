@@ -13,7 +13,7 @@ use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ureq::Agent;
 
@@ -33,8 +33,9 @@ const PAGE: Duration = Duration::from_secs(5);
 /// needn't end the round either, since the next read is what tells.
 const SIGN_IN: Duration = Duration::from_secs(20);
 
-/// How many times each request is made before the switch reads as
-/// unreachable, and the pause between them. The switch's web server closes
+/// How many times a request that fails other than by a hang-up is made
+/// before the switch reads as unreachable, and the first pause between
+/// tries. The switch's web server closes
 /// about one connection in four without a reply, at times twice running
 /// (5 of 20 asks on 15 Nov), so a round of nine requests asked twice each
 /// mostly lost one; five tries leave each about a 1 in 1000 chance. The
@@ -44,16 +45,28 @@ const SIGN_IN: Duration = Duration::from_secs(20);
 const TRIES: usize = 5;
 const PAUSE: Duration = Duration::from_millis(300);
 
-/// How many times a request the switch hung up on is made, and the longest
-/// pause between two. A hang-up means its web server took the connection,
-/// so the switch is up: on 29 Nov it answered every ping while its pages
-/// read as unreachable 107 times on the Saturday, each five hang-ups
-/// running over 4.5 s, and each answered the next minute. Its bursts last
-/// longer than five tries and less than a minute, so a hang-up is asked
-/// again for about 24 s; a refusal or a request that took too long keeps
-/// `TRIES`, so a switch that's off isn't waited on longer.
-const HUNG_UP_TRIES: usize = 9;
-const LONGEST_PAUSE: Duration = Duration::from_millis(4800);
+/// How long a round asks the switch again, and how its pauses grow. A
+/// hang-up means its web server took the connection, so the switch is up:
+/// from 00:00 on 28 Nov to 10:40 on 29 Nov its pages read as unreachable
+/// 144 times while it answered every ping, each time five hang-ups running
+/// over 4.5 s, and each time the next round answered, 61 to 66 s later. So
+/// a request it hangs up on is asked again until the round's 45 s are
+/// spent, the pause doubling from 300 ms and stopping at 4.8 s, which asks
+/// about once each 5 s through a burst. A request that fails any other way
+/// keeps `TRIES`, so a switch that's off isn't waited on longer. The round's
+/// time bounds every page's tries together, so a round takes at most about
+/// its 45 s, a last try's 5 s and the sign-ins', rather than 45 s a page.
+struct Patience {
+    pause: Duration,
+    longest: Duration,
+    round: Duration,
+}
+
+const PATIENCE: Patience = Patience {
+    pause: PAUSE,
+    longest: Duration::from_millis(4800),
+    round: Duration::from_secs(45),
+};
 
 /// What a connection the switch closed without a reply is called.
 const HUNG_UP: &str = "it closed the connection without a reply";
@@ -75,7 +88,13 @@ pub fn run(address: &str) -> Result<(), String> {
     let agent = agent();
     let mut told = None;
     loop {
-        let said = round(&agent, address, password().as_deref(), time::now());
+        let said = round(
+            &agent,
+            address,
+            password().as_deref(),
+            time::now(),
+            &PATIENCE,
+        );
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
         // holds the password: `kind` keeps only the failure's kind.
@@ -127,7 +146,14 @@ fn password() -> Option<String> {
 /// still hold no status was refused, so the password isn't sent again; one
 /// it didn't answer may still have started the session, so only the read
 /// after it says whether to send it again.
-fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
+fn round(
+    agent: &Agent,
+    address: &str,
+    password: Option<&str>,
+    now: u64,
+    patience: &Patience,
+) -> Report {
+    let until = Instant::now() + patience.round;
     let report = |state, reason: Option<String>, status| Report {
         schema: switch::SCHEMA.into(),
         read_at: now,
@@ -135,7 +161,7 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
         reason,
         status,
     };
-    let first = match pages(agent, address) {
+    let first = match pages(agent, address, patience, until) {
         Ok(first) => first,
         Err(why) => return report(SourceState::Unreachable, Some(why), None),
     };
@@ -152,7 +178,7 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
     let mut unanswered = "";
     for _ in 0..TRIES {
         let answered = sign_in(address, password);
-        match pages(agent, address).map(|pages| switch::parse(&pages)) {
+        match pages(agent, address, patience, until).map(|pages| switch::parse(&pages)) {
             Ok(Ok(status)) => return report(SourceState::Answering, None, Some(status)),
             Ok(Err(why)) if answered.is_ok() => {
                 return report(
@@ -164,7 +190,7 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
             Ok(Err(_)) => unanswered = answered.err().unwrap_or_default(),
             Err(why) => return report(SourceState::Unreachable, Some(why), None),
         }
-        thread::sleep(PAUSE);
+        thread::sleep(patience.pause);
     }
     report(
         SourceState::Unreachable,
@@ -178,11 +204,16 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
 /// read there: signed out, the switch may hang up on every other page
 /// rather than serve its sign-in form, as it did for 16 rounds on 17 Nov,
 /// and a read that waited on them would never reach the sign-in.
-fn pages(agent: &Agent, address: &str) -> Result<Pages, String> {
+fn pages(
+    agent: &Agent,
+    address: &str,
+    patience: &Patience,
+    until: Instant,
+) -> Result<Pages, String> {
     let mut pages = Pages::new();
     for page in switch::PAGES {
         let url = format!("http://{address}/{page}.htm");
-        let text = again(pauses(), || {
+        let text = again(patience, until, || {
             let text = agent
                 .get(&url)
                 .call()
@@ -291,35 +322,36 @@ fn io_kind(error: &io::Error) -> &'static str {
     }
 }
 
-/// Makes one request until the switch answers it, with the given pauses
-/// between tries: at most `HUNG_UP_TRIES` times while it hangs up, and no
-/// more than `TRIES` once it fails any other way.
+/// Makes one request until the switch answers it, the pause between tries
+/// growing as `longer` says. While it only hangs up, it's asked again until a pause
+/// would end past `until`; once it has failed any other way, it's made
+/// `TRIES` times in all, or not again if it has been made that often.
 fn again<T>(
-    pauses: impl IntoIterator<Item = Duration>,
+    patience: &Patience,
+    until: Instant,
     mut ask: impl FnMut() -> Result<T, &'static str>,
 ) -> Result<T, &'static str> {
-    let mut pauses = pauses.into_iter();
-    let mut tries = 1;
+    let mut tries = 0;
+    let mut only_hung_up = true;
+    let mut pause = patience.pause;
     loop {
         let why = match ask() {
             Ok(answer) => return Ok(answer),
             Err(why) => why,
         };
-        let most = if why == HUNG_UP { HUNG_UP_TRIES } else { TRIES };
-        match pauses.next() {
-            Some(pause) if tries < most => thread::sleep(pause),
-            _ => return Err(why),
-        }
         tries += 1;
+        only_hung_up &= why == HUNG_UP;
+        if (!only_hung_up && tries >= TRIES) || Instant::now() + pause > until {
+            return Err(why);
+        }
+        thread::sleep(pause);
+        pause = longer(pause, patience);
     }
 }
 
-/// The pauses between one request's tries, one fewer than the most tries,
-/// each twice the one before until `LONGEST_PAUSE`.
-fn pauses() -> impl Iterator<Item = Duration> {
-    (0..)
-        .take(HUNG_UP_TRIES - 1)
-        .map(|nth: u32| (PAUSE * 2_u32.pow(nth)).min(LONGEST_PAUSE))
+/// The pause after `pause`: twice it, up to the longest.
+fn longer(pause: Duration, patience: &Patience) -> Duration {
+    (pause * 2).min(patience.longest)
 }
 
 /// Writes a file whole, so net's daemon never reads half of one.
@@ -373,7 +405,7 @@ mod tests {
         HangsUpOnPortStatistics,
         /// It closes its first this many connections without a reply, then
         /// answers, as the real switch's bursts of hang-ups ran past five
-        /// tries 107 times on 28 Nov and ended within the minute.
+        /// tries 144 times from 28 Nov to 29 Nov and ended within the minute.
         HangsUpAtFirst(usize),
     }
 
@@ -472,6 +504,40 @@ mod tests {
             .iter()
             .filter(|request| request.starts_with("POST /logon.cgi"))
             .count()
+    }
+
+    /// A round with the reader's own patience, as most tests read one.
+    fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
+        super::round(agent, address, password, now, &PATIENCE)
+    }
+
+    /// Patience a test can sit through: a round of a second, its pauses a
+    /// few milliseconds, so a switch that keeps hanging up is given up on
+    /// quickly.
+    const QUICK: Patience = Patience {
+        pause: Duration::from_millis(1),
+        longest: Duration::from_millis(4),
+        round: Duration::from_secs(1),
+    };
+
+    /// No pauses and a round of a minute, so only the count of tries can
+    /// end a request's asking.
+    const UNHURRIED: Patience = Patience {
+        pause: Duration::ZERO,
+        longest: Duration::ZERO,
+        round: Duration::from_secs(60),
+    };
+
+    /// How many times `again` asks before giving up, the request failing in
+    /// turn as `fails` says, its last failure repeating.
+    fn asked(patience: &Patience, until: Instant, fails: &[&'static str]) -> usize {
+        let mut asked = 0;
+        let said: Result<(), _> = again(patience, until, || {
+            asked += 1;
+            Err(fails[(asked - 1).min(fails.len() - 1)])
+        });
+        assert!(said.is_err(), "a request that always fails answered");
+        asked
     }
 
     #[test]
@@ -577,7 +643,13 @@ mod tests {
     #[test]
     fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
         let (address, heard) = stand_in(true, Behaves::HangsUpOnPortStatistics);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
+        let started = Instant::now();
+        let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK);
+        assert!(
+            started.elapsed() < QUICK.round + PAGE,
+            "a round that kept being hung up on took {:?}",
+            started.elapsed()
+        );
         assert_eq!(
             report.state,
             SourceState::Unreachable,
@@ -596,61 +668,68 @@ mod tests {
 
     #[test]
     fn a_switch_that_hangs_up_past_five_tries_is_asked_until_it_answers() {
-        let (address, heard) = stand_in(true, Behaves::HangsUpAtFirst(TRIES));
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
+        let (address, heard) = stand_in(true, Behaves::HangsUpAtFirst(TRIES * 2));
+        let report = super::round(&agent(), &address, Some(PASSWORD), 10, &QUICK);
         assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
         assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-        let hung_up = heard
-            .lock()
-            .expect("the log")
-            .iter()
-            .filter(|request| request.starts_with("hung up GET /SystemInfoRpm.htm"))
-            .count();
-        assert_eq!(hung_up, TRIES, "the stand-in hung up on {hung_up} asks");
         assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
     }
 
     #[test]
-    fn a_request_hung_up_on_is_made_at_most_nine_times() {
-        let mut asked = 0;
-        let said: Result<(), _> = again(std::iter::repeat(Duration::ZERO), || {
-            asked += 1;
-            Err(HUNG_UP)
-        });
-        assert_eq!(said, Err(HUNG_UP));
-        assert_eq!(asked, HUNG_UP_TRIES);
+    fn a_request_hung_up_on_is_asked_again_until_the_round_is_spent() {
+        let patience = Patience {
+            pause: Duration::from_millis(1),
+            longest: Duration::from_millis(1),
+            round: Duration::from_millis(50),
+        };
+        let until = Instant::now() + patience.round;
+        let started = Instant::now();
+        let asked = asked(&patience, until, &[HUNG_UP]);
+        assert!(asked > TRIES, "a hang-up was asked only {asked} times");
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "it went on asking past the round, for {:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn a_request_hung_up_on_once_the_round_is_spent_isnt_asked_again() {
+        assert_eq!(asked(&QUICK, Instant::now(), &[HUNG_UP]), 1);
     }
 
     #[test]
     fn a_request_that_fails_otherwise_is_made_at_most_five_times() {
+        let until = Instant::now() + UNHURRIED.round;
         for why in ["it refused the connection", "it took too long"] {
-            let mut asked = 0;
-            let said: Result<(), _> = again(std::iter::repeat(Duration::ZERO), || {
-                asked += 1;
-                Err(why)
-            });
-            assert_eq!(said, Err(why));
-            assert_eq!(asked, TRIES, "{why}");
+            assert_eq!(asked(&UNHURRIED, until, &[why]), TRIES, "{why}");
         }
     }
 
     #[test]
-    fn a_request_is_made_no_more_than_its_pauses_allow() {
-        let mut asked = 0;
-        let said: Result<(), _> = again([Duration::ZERO; 2], || {
-            asked += 1;
-            Err(HUNG_UP)
-        });
-        assert_eq!(said, Err(HUNG_UP));
-        assert_eq!(asked, 3);
+    fn a_request_that_took_too_long_before_hanging_up_is_made_five_times() {
+        let until = Instant::now() + UNHURRIED.round;
+        let fails = ["it took too long", HUNG_UP];
+        assert_eq!(asked(&UNHURRIED, until, &fails), TRIES);
+    }
+
+    #[test]
+    fn a_request_hung_up_on_past_five_tries_stops_at_its_first_other_failure() {
+        let until = Instant::now() + UNHURRIED.round;
+        let mut fails = vec![HUNG_UP; TRIES + 2];
+        fails.push("it refused the connection");
+        assert_eq!(asked(&UNHURRIED, until, &fails), TRIES + 3);
     }
 
     #[test]
     fn each_pause_between_tries_doubles_from_the_first_up_to_the_longest() {
-        let pauses: Vec<u128> = pauses().map(|pause| pause.as_millis()).collect();
-        assert_eq!(pauses, [300, 600, 1200, 2400, 4800, 4800, 4800, 4800]);
-        let waited: u128 = pauses.iter().sum();
-        assert!(waited < 30_000, "a hang-up is waited on {waited} ms");
+        let pauses: Vec<u128> = std::iter::successors(Some(PATIENCE.pause), |pause| {
+            Some(longer(*pause, &PATIENCE))
+        })
+        .take(7)
+        .map(|pause| pause.as_millis())
+        .collect();
+        assert_eq!(pauses, [300, 600, 1200, 2400, 4800, 4800, 4800]);
     }
 
     #[test]
