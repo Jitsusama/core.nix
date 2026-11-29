@@ -360,11 +360,28 @@ fn a_cut_off_report_gives_what_the_watch_last_wrote() {
             "0",
             &Environment::of([false; 3], &[]),
             vec!["report".to_owned()],
-            |context| cut_off(context, &config, "today/budget", Period::Today, Cut::Budget),
+            |context| {
+                cut_off(
+                    context,
+                    &config,
+                    "today/budget",
+                    Period::Today,
+                    Cut::Budget,
+                    "no thread could be made",
+                )
+            },
         )
     };
     let nothing = cut_short();
     assert_eq!(nothing.exit, Exit::TryAgain, "{}", nothing.stderr);
+    // It says why it was cut off as it's told, not as a slow read, which
+    // a host with no thread to read with never tried.
+    assert!(
+        nothing.stderr.contains("no thread could be made")
+            && !nothing.stderr.contains("longer than"),
+        "cut off for the wrong reason: {}",
+        nothing.stderr
+    );
     assert_eq!(last_written(&config, "today/budget"), None);
     assert!(nothing.stderr.contains("nothing"), "{}", nothing.stderr);
     // A name the watch wrote as a log gave it may hold the terminal's
@@ -407,7 +424,7 @@ fn a_cut_off_report_tries_again_with_words_it_takes() {
             "0",
             &Environment::of([false; 3], &[]),
             vec!["report".to_owned()],
-            |context| cut_off(context, &config, "x", period, Cut::Machine),
+            |context| cut_off(context, &config, "x", period, Cut::Machine, &slow()),
         );
         let tried = ending
             .stderr
