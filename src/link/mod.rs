@@ -1295,11 +1295,11 @@ struct End<S> {
     held: Option<PathBuf>,
     carried: HashSet<String>,
     /// The presences the other end sent that the store refused, each
-    /// with its leases, by session: only one of this machine's own that
-    /// still lives here, carried there before it ended here, never a
-    /// third machine's, which the store refuses for good. The other end says a presence only
-    /// as it changes, so each is put again as this machine's sessions
-    /// move, and stands once the one here has ended.
+    /// with its leases, by session: one that still lives here, carried
+    /// there before it ended here, or one a third machine's record still
+    /// holds, carried from there. The other end says a presence only as
+    /// it changes, so each is put again as the sessions the store holds
+    /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
     /// The presences the other end sent that the store refused as not
     /// its to say, and that the log was told of.
@@ -2226,7 +2226,7 @@ impl<S: Store> End<S> {
                 fields.insert(mesh::STARTED_BY_AS.to_owned(), Value::String(started_by));
             }
         }
-        let put = self.keep_presence(session, body, leases, None);
+        let put = self.keep_presence(session, body, leases);
         if self.refusals.first(session, &put) {
             self.kept(session, put);
         }
@@ -2234,17 +2234,17 @@ impl<S: Store> End<S> {
 
     /// Keeps `body`, the presence the other end sent of `session`, with
     /// `leases`, or holds it among the unkept to put again when the store
-    /// refuses it for a session of this machine's own, carried there
-    /// while it still lives here. One refused as a third machine's is
-    /// dropped, as no change here makes it the other end's to say. Whose
-    /// it is, is judged by `standing`, the presences the store holds,
-    /// where a pass over many has read them once, or else read here.
+    /// refuses it for a session another record stands for: this
+    /// machine's own, carried there while it still lives here, or a third
+    /// machine's, carried from there before that machine's word of its
+    /// end came. Either goes once its record does, and the other end
+    /// won't say it again unless it changes, so dropping it would leave
+    /// the session unseen here.
     fn keep_presence(
         &mut self,
         session: &str,
         body: Value,
         leases: Option<Vec<Value>>,
-        standing: Option<&[store::Presence]>,
     ) -> io::Result<()> {
         let put = self.store.put_presence(session, &self.other, &body);
         match &put {
@@ -2260,15 +2260,7 @@ impl<S: Store> End<S> {
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-                let ours = match standing {
-                    Some(standing) => is_ours(standing, session),
-                    None => is_ours(&self.store.presences(), session),
-                };
-                if ours {
-                    self.unkept.insert(session.to_owned(), (body, leases));
-                } else {
-                    self.unkept.remove(session);
-                }
+                self.unkept.insert(session.to_owned(), (body, leases));
             }
             Err(_) => {
                 self.unkept.remove(session);
@@ -2277,8 +2269,8 @@ impl<S: Store> End<S> {
         put
     }
 
-    /// Puts each unkept presence again, since this machine's sessions
-    /// moved and one of them may have ended here. One still refused was
+    /// Puts each unkept presence again, since the sessions the store
+    /// holds moved and the record refusing one may have gone. One still refused was
     /// said in the log when it first came, so it isn't said again.
     ///
     /// A worker's is judged again first, as one it said while its session
@@ -2301,7 +2293,7 @@ impl<S: Store> End<S> {
                 );
                 continue;
             }
-            if let Err(error) = self.keep_presence(&session, body, leases, Some(&standing))
+            if let Err(error) = self.keep_presence(&session, body, leases)
                 && error.kind() != io::ErrorKind::PermissionDenied
             {
                 self.kept(&session, Err(error));
@@ -3060,14 +3052,6 @@ impl<S: Store> End<S> {
         self.store
             .mark_linked(&self.other, self.hearing.linked_until())
     }
-}
-
-/// Whether `session` is this machine's own, as `standing`, the presences
-/// the store holds, says.
-fn is_ours(standing: &[store::Presence], session: &str) -> bool {
-    standing
-        .iter()
-        .any(|presence| presence.session == session && presence.elsewhere.is_none())
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
@@ -4387,7 +4371,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_third_machines_session_refused_is_never_kept_to_put_again() {
+    async fn a_third_machines_session_refused_stands_once_its_record_goes() {
         let skiff = Memory::default();
         let kestrel = Memory::default();
         skiff
@@ -4398,18 +4382,19 @@ mod tests {
 
         let _link = linked(&skiff, &kestrel, 1 << 16);
         until(&skiff, |store| holds(store, "zz-after")).await;
-        // Tern's record goes, as one let go does, which would let the
-        // Mac's stand were it kept.
+        assert!(
+            !lives_on(&skiff, "roamer", "kestrel"),
+            "tern's record still stands for it: {:?}",
+            skiff.presences()
+        );
+        // Tern's record goes, as tern's word of a session carried from
+        // there to kestrel does; kestrel says roamer no more, as it
+        // hasn't changed, so only the word kept here can stand for it.
         skiff
             .remove_presence("roamer", "tern")
             .expect("tern's record goes");
         skiff.start_here("zz-here", json!({"session": "zz-here"}), true);
-        until(&kestrel, |store| holds(store, "zz-here")).await;
-        assert!(
-            !lives_on(&skiff, "roamer", "kestrel"),
-            "a session of a third machine's is refused for good: {:?}",
-            skiff.presences()
-        );
+        until(&skiff, |store| lives_on(store, "roamer", "kestrel")).await;
     }
 
     #[tokio::test]
