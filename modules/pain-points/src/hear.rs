@@ -560,7 +560,9 @@ pub fn hear_putting(
     );
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
-    let (waiting, given_up) = unsent(&mut kept, ears.at, &apart);
+    // Routes that send nothing keep a mark only from the ledgers; no send
+    // could reach its cell, so it's never given up on then (F159).
+    let (waiting, given_up) = unsent(&mut kept, ears.at, &|h| routes.sends() && apart(h));
     keep(&heard_at, &kept)?;
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
