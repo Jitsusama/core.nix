@@ -1,11 +1,13 @@
 // Whether the map reaches every cell the node holds, judged from what the
 // drawing made of a reading (view.js's model) beside the reading itself.
-// Joel found cells the map drew as working alone after their audit was
+// Joel found cells the map drew in no network after their audit was
 // reported done, so this says each such miss by name: a cell in an
-// orchestration, or a receptor, drawn as working alone; a network drawn
+// orchestration, or a receptor, drawn in no network; a network drawn
 // with no name but its address, judged by the name the drawing gives it;
-// and a cell the map holds in no network it draws, or under one whose
-// parents it doesn't, which no step-in, fold or find can then reach. Every
+// a cell the map holds in no network it draws, or under one whose parents
+// it doesn't, which no step-in, fold or find can then reach; a session
+// named by nothing but where it runs; and a session drawn in no network
+// of the node's, gathered by its repository or its machine. Every
 // cell the map holds in a drawn network can be found by its address and
 // opened, so holding it there is reaching it.
 //
@@ -15,12 +17,18 @@
 
 import { oneCopyEach } from "./lineage.ts";
 
-/** Why a cell fails: drawn alone, in an unnamed network, or held nowhere. */
-type Why = "alone" | "unnamed network" | "unreachable";
+/**
+ * Why a cell fails: of an orchestration or the edge yet in no network, in
+ * an unnamed network, held nowhere, named by its place, or a session in
+ * no network.
+ */
+type Why = "alone" | "unnamed network" | "unreachable" | "unnamed" | "ungrouped";
 
 /**
  * One cell the map misses, with whom to tell: the lead of its
- * orchestration, else the cell itself, and nobody for a cell with no name.
+ * orchestration, else the cell itself, and nobody for a cell with no name;
+ * for a session named by its place or in no network, its starter, else
+ * its machine.
  */
 type Failure = {
   readonly cell: string;
@@ -50,6 +58,7 @@ type Cell = {
   readonly type?: string;
   readonly networks?: readonly string[];
   readonly since?: unknown;
+  readonly started_by?: unknown;
 };
 
 /** A reading as site.ts hands it to the drawing. */
@@ -73,12 +82,16 @@ type Drawn = {
   readonly address: string;
   readonly hub: Hub | null;
   readonly loose?: Hub;
+  /** The rung of names.ts's ladder its name came from. */
+  readonly named?: string;
 };
 
 /** What the drawing made of a reading, of what this reads. */
 type Model = {
   readonly hubs: ReadonlyMap<string, Hub>;
   readonly byAddress: ReadonlyMap<string, Drawn>;
+  /** Who started each cell, by address, where the node says. */
+  readonly startedBy?: ReadonlyMap<string, string>;
 };
 
 const ORCHESTRATION = "orchestration.";
@@ -139,7 +152,37 @@ function missed(
   if (alone && (orchestration !== null || cell.type === "receptor")) {
     return "alone";
   }
-  return drawn.hub && unnamed(drawn.hub) ? "unnamed network" : null;
+  if (drawn.hub && unnamed(drawn.hub)) {
+    return "unnamed network";
+  }
+  if (cell.type === "session" && drawn.named === "place") {
+    return "unnamed";
+  }
+  return cell.type === "session" && alone ? "ungrouped" : null;
+}
+
+/** Words of `value`, or nothing where it is blank or not words. */
+function words(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/**
+ * Whom to tell of `cell` failing for `why`: its starter or else its
+ * machine for a session the map can't name or group, else the lead of
+ * `orchestration`, else the cell itself.
+ */
+function ownerOf(
+  cell: Cell,
+  why: Why,
+  orchestration: string | null,
+  model: Model,
+): string | undefined {
+  const address = addressOfCell(cell);
+  if (why === "unnamed" || why === "ungrouped") {
+    const starter = address === undefined ? undefined : model.startedBy?.get(address);
+    return words(starter) ?? words(cell.started_by) ?? words(cell.machine) ?? address;
+  }
+  return (orchestration && model.hubs.get(orchestration)?.lead?.address) || address;
 }
 
 /** The orchestration `drawn` sits in on the map, else the one `cell` belongs to. */
@@ -192,7 +235,7 @@ function reachOf(reading: Reading, model: Model): Reach {
     const orchestration = orchestrationOf(cell, drawn, orchestrations);
     const why = missed(cell, orchestration, drawn, model);
     if (why !== null) {
-      const owner = (orchestration && model.hubs.get(orchestration)?.lead?.address) || address;
+      const owner = ownerOf(cell, why, orchestration, model);
       failures.push({
         cell: address ?? namelessOn(cell),
         orchestration: orchestration ? addressOf(orchestration) : null,

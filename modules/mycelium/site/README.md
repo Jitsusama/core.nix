@@ -59,8 +59,9 @@ it in headless Chromium, through the real server beside a stand-in node holding
 kind keys.ts decides answering, and passing the web-design skill's page checks
 (`mycelium-site-reads-live`). It also opens the map with `?reach`, on that
 realm and on a twin of 10,000 cells, and holds it to missing none: no cell
-of an orchestration or receptor drawn alone, no network named only by its
-address, none the map holds nowhere. `live-reach-test.py` asks the same of
-the page this machine serves, for `mycelium-map-check`.
+of an orchestration or receptor drawn in no network, no network named only
+by its address, none the map holds nowhere, no session named only by where
+it runs, and none drawn in no network of the node's. `live-reach-test.py`
+asks the same of the page this machine serves, for `mycelium-map-check`.
 
 [site]: ../../local-sites/site.nix
