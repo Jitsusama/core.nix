@@ -125,7 +125,9 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
 /// from the last. A fall while marked back ends its run as fallen, which
 /// the day's hold on asking again passes over, so the same hour reopens
 /// it, counted, due afresh and asked, since what was said of its fix
-/// didn't hold; a fall before it came back changes nothing more. An hour
+/// didn't hold; one that hour doesn't file again stays open as it was
+/// before it came back ([`keep_the_unfiled_fallen`]), and a fall before
+/// it came back changes nothing more. An hour
 /// that couldn't read its figure leaves it as it was. A line back
 /// its week, though, closes through such hours as it would back in, by
 /// its word or unexplained, since no hour has read it falling: a figure
@@ -202,6 +204,21 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
         && (super::gone(key, measures)
             || super::left_by_its_source(key, entry.owner.as_deref(), measures)
             || now >= entry.shown.red_at.unwrap_or(entry.last_to) + DAY)
+}
+
+/// Keeps open each line of `ledger` that [`close`] ended on a fall at
+/// `now`, in seconds, which the same hour didn't file again, as it doesn't
+/// a pain while another measure leads. Such a line goes on as it was
+/// before it came back: open, red and owed, rather than closed and
+/// uncounted while its figure is still past its target.
+pub(super) fn keep_the_unfiled_fallen(ledger: &mut [Entry], now: i64) {
+    for e in ledger
+        .iter_mut()
+        .filter(|e| !e.open && e.shown.fell() && e.shown.ended.is_some_and(|end| end.at == now))
+    {
+        e.open = true;
+        e.shown.ended = None;
+    }
 }
 
 /// Closes `entry` at `now`, counted fixed by the fix its owner named.

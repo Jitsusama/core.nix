@@ -1305,6 +1305,7 @@ pub fn file(
         };
         told.push((one.owner, text));
     }
+    shown::keep_the_unfiled_fallen(ledger, now);
     told
 }
 

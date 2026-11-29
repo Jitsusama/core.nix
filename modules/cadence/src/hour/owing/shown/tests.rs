@@ -365,6 +365,42 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     );
 }
 
+/// A pain is filed only while it leads, so one that falls while back in
+/// an hour another measure leads isn't filed again: it stays open and red
+/// as before it came back, rather than closed and uncounted.
+#[test]
+fn a_fall_the_hour_files_not_again_keeps_its_line_open() {
+    let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
+    let mut ledger = Vec::new();
+    file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
+    file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
+    assert!(
+        ledger[0].back.is_some(),
+        "the pain back in wasn't marked back"
+    );
+    let asked = file_and_ask(
+        &mut ledger,
+        &[pains(2.0), red("slips")],
+        "2026-11-14",
+        NOW + 7200,
+    );
+    let pain = ledger
+        .iter()
+        .find(|e| e.key.starts_with("hour:pains-open"))
+        .expect("the pain's line");
+    assert_eq!(
+        (
+            pain.open,
+            pain.back.is_none(),
+            pain.shown.ended,
+            pain.shown.red_at,
+            asked.len(),
+        ),
+        (true, true, None, Some(NOW + 7200), 1),
+        "a pain fallen while the slip led didn't stay open and red, with only the slip asked"
+    );
+}
+
 /// A line whose fix was named is judged from when an hour last found it
 /// red, not from when it was filed, so an hour that can't read it a day
 /// after its filing but an hour after its last red closes nothing.
