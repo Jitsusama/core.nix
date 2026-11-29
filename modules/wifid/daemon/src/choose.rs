@@ -384,6 +384,14 @@ pub struct Chooser {
     /// The keep-off the last choice lifted, as the point gone back to lost
     /// alike, for the journal to say so.
     lifted: Option<Lifted>,
+    /// When each access point's keep-off was last lifted, so it's lifted
+    /// once a `SPURNED` at most: a lift restores the count of backs and
+    /// leaves no hold, so through a spell where the point gone back to
+    /// loses as much as the trial did, each lift would let the card try
+    /// the point again, go back, and lift again, a move every few minutes
+    /// with nothing climbing. The second back in the hour stands, and
+    /// counts. Named by address, as `spurned` is.
+    lifted_at: HashMap<String, Instant>,
     /// When a move judged last never stood. Another within `SPURNED` of it
     /// holds a whole settle, not a span: a stranger in radio range sending
     /// the network's name from point after point, none of which answers,
@@ -863,6 +871,7 @@ impl Chooser {
                     struck: std::mem::take(&mut self.struck),
                     keeping: std::mem::take(&mut self.keeping),
                     usually: std::mem::take(&mut self.usually),
+                    lifted_at: std::mem::take(&mut self.lifted_at),
                     network: Some(network.to_owned()),
                     ..Self::default()
                 };
@@ -1048,7 +1057,8 @@ impl Chooser {
     /// An hour's keep-off would instead hold the card off it long after a
     /// spell of 25 minutes ended. A card found elsewhere, or with no whole
     /// span back by the second span after the back, as after a drop or a
-    /// sleep, has nothing to weigh by, and the keep-off stands.
+    /// sleep, has nothing to weigh by, and the keep-off stands. So does
+    /// one whose point was lifted within `SPURNED` (`lifted_at`).
     fn weigh_back(&mut self, now: Instant, (point, measured): (&str, &Measured), young: bool) {
         let Some(weighing) = self.weighing.take() else {
             return;
@@ -1062,9 +1072,12 @@ impl Chooser {
             return;
         }
         let alike = measured.lost > LOSSY && measured.lost >= weighing.lost * ALIKE;
-        if !alike {
+        self.lifted_at
+            .retain(|_, at| now.saturating_duration_since(*at) < SPURNED);
+        if !alike || self.lifted_at.contains_key(&weighing.to) {
             return;
         }
+        self.lifted_at.insert(weighing.to.clone(), now);
         match weighing.kept {
             Some(kept) => self.spurned.insert(weighing.to.clone(), kept),
             None => self.spurned.remove(&weighing.to),
@@ -1773,8 +1786,14 @@ impl Chooser {
             let struck = self.struck.get(point).copied();
             self.spurn(point, &trial.from, again, now);
             // A trial that lost may have lost what the point it left
-            // loses too, which only that point's span back can say.
-            self.weighing = (measured.lost > LOSSY).then(|| Weighing {
+            // loses too, which only that point's span back can say. Only
+            // one gone back from for its loss is weighed: carrying worse
+            // than the point left by loss alone. One slower, or slower to
+            // bring a download down, losing a little on the way, was gone
+            // back from for what the span back can't speak to.
+            let for_loss =
+                matches!(why, Against::Worse(_)) && measured.lost > trial.before.lost + WORSE_LOSS;
+            self.weighing = for_loss.then(|| Weighing {
                 from: trial.from.clone(),
                 to: point.to_owned(),
                 lost: measured.lost,
@@ -5960,6 +5979,81 @@ pub(crate) mod tests {
         assert!(
             !chooser.struck.contains_key(HALL),
             "a trial that said nothing of the hall counted toward its next keep-off"
+        );
+    }
+
+    #[test]
+    fn a_keep_off_is_lifted_once_an_hour_so_a_shared_spell_cant_swing_the_card() {
+        let start = Instant::now();
+        let shared = carried(400, 18.0);
+        let (mut chooser, _) = tried_the_hall_losing(&shared, start);
+        assert!(chooser.lifted().is_some(), "the first back wasn't lifted");
+        let near = [hall(-53, Some(20), None)];
+        let again = start + Duration::from_secs(60) + SPAN + Duration::from_secs(10);
+        let back = again + Duration::from_secs(60);
+
+        let tried = chooser.choose(again, (DESK, &shared, -50, CH52), &near, false);
+        let lost = carried(400, 25.0);
+        let judged = chooser.choose(back, (HALL, &lost, -53, CH52), &[], false);
+        chooser.choose(back + SPAN / 2, (DESK, &shared, -50, CH52), &[], false);
+        chooser.held();
+        chooser.choose(back + SPAN, (DESK, &shared, -50, CH52), &[], false);
+
+        assert_eq!(
+            tried,
+            Choice::Try(HALL.into()),
+            "the lifted hall wasn't tried again"
+        );
+        assert_eq!(
+            judged,
+            Choice::Back(DESK.into()),
+            "the hall's second 25% wasn't gone back from"
+        );
+        assert!(
+            chooser.keeps_off(HALL, back + SPAN),
+            "a second back alike within the hour was lifted, so the card could swing all spell"
+        );
+        assert_eq!(
+            chooser.lifted(),
+            None,
+            "a keep-off that stands was said lifted"
+        );
+        assert!(
+            chooser.struck.contains_key(HALL),
+            "the second back didn't count toward the hall's next keep-off"
+        );
+    }
+
+    #[test]
+    fn a_trial_gone_back_from_for_its_slowness_is_never_weighed_by_loss() {
+        let start = Instant::now();
+        let minute = start + Duration::from_secs(60);
+        let mut chooser = after_a_bad_minute(DESK);
+        let near = [hall(-53, Some(20), None)];
+        let left = carried(119, 3.0);
+        let tried = chooser.choose(start, (DESK, &left, -50, CH52), &near, false);
+        // Slower by far, and losing only a point more than the desk did.
+        let slower = carried(400, 4.0);
+        let judged = chooser.choose(minute, (HALL, &slower, -53, CH52), &[], false);
+        let shared = carried(400, 18.0);
+        chooser.choose(minute + SPAN / 2, (DESK, &shared, -50, CH52), &[], false);
+        chooser.held();
+        chooser.choose(minute + SPAN, (DESK, &shared, -50, CH52), &[], false);
+
+        assert_eq!(tried, Choice::Try(HALL.into()), "the slow desk wasn't left");
+        assert_eq!(
+            judged,
+            Choice::Back(DESK.into()),
+            "the hall's 400 ms wasn't gone back from"
+        );
+        assert!(
+            chooser.keeps_off(HALL, minute + SPAN),
+            "a back for slowness was lifted by the desk's loss after it"
+        );
+        assert_eq!(
+            chooser.lifted(),
+            None,
+            "a back for slowness was said lifted"
         );
     }
 
