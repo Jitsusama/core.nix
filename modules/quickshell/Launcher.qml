@@ -13716,8 +13716,11 @@ Scope {
     // it waited after its swap (Presented.shownSaid).
     property int presentedShown: -1
     property bool presentedTimed: false
-    // Whether a frame dropped with none after it asked for one more
-    // (Presented.asksAgain).
+    // The frames begun before the opening was asked up, the newest of its
+    // own niri dropped, and whether one dropped with none after it asked
+    // for one more (Presented.asksAgain).
+    property int presentedBegun: -1
+    property int presentedDropped: -1
     property bool presentedAskedAgain: false
     // Niri's answers before the opening's frame is known, each
     // `{frame, at}`, which may hold that frame's (Presented.answersWith).
@@ -13745,6 +13748,8 @@ Scope {
         presentedAt = -1;
         presentedShown = -1;
         presentedTimed = false;
+        presentedBegun = surface.FramePresentation.framesBegun;
+        presentedDropped = -1;
         presentedAskedAgain = false;
         presentedAnswers = [];
         surface.FramePresentation.ask();
@@ -13761,8 +13766,10 @@ Scope {
         presentedFrame = frame;
         const shown = Presented.shownFirst(presentedAnswers, frame);
         presentedAnswers = [];
-        if (shown === null)
+        if (shown === null) {
+            presentedAsksAgain();
             return;
+        }
         presentedAt = shown.at;
         presentedShown = shown.frame;
     }
@@ -13814,11 +13821,17 @@ Scope {
             presentedSaid(-1);
             return;
         }
-        if (Presented.asksAgain(frame, surface.FramePresentation.framesBegun,
-                presentedAskedAgain)) {
-            presentedAskedAgain = true;
-            surface.FramePresentation.ask();
-        }
+        presentedDropped = Math.max(presentedDropped, frame);
+        presentedAsksAgain();
+    }
+    function presentedAsksAgain() {
+        const opening = { from: presentedBegun, frame: presentedFrame,
+            asked: presentedAskedAgain };
+        if (!Presented.asksAgain(presentedDropped, surface.FramePresentation.framesBegun,
+                opening))
+            return;
+        presentedAskedAgain = true;
+        surface.FramePresentation.ask();
     }
     function presentedSaid(ms) {
         const from = presentedFromChord ? "the chord" : "the ask";

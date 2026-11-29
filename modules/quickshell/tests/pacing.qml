@@ -106,27 +106,37 @@ QtObject {
     }
 
     // A frame dropped while an opening waits asks for one more only when
-    // none was begun after it, and once an opening (Presented.asksAgain).
+    // it was the opening's own or after it, none was begun after it, and
+    // once an opening (Presented.asksAgain).
     function openingDroppedAsks(failures) {
+        const waits = { from: 39, frame: 41, asked: false };
         check(failures, "dropped as a later frame replaced it, nothing is asked",
-            Presented.asksAgain(41, 42, false), false);
-        check(failures, "dropped with none begun after it, one more is asked",
-            Presented.asksAgain(41, 41, false), true);
+            Presented.asksAgain(41, 42, waits), false);
+        check(failures, "its own dropped with none begun after it, one more is asked",
+            Presented.asksAgain(41, 41, waits), true);
+        check(failures, "one after its own dropped with none after it, one more is asked",
+            Presented.asksAgain(43, 43, waits), true);
         check(failures, "asked once, a second such drop asks nothing",
-            Presented.asksAgain(42, 42, true), false);
+            Presented.asksAgain(43, 43, Object.assign({}, waits, { asked: true })), false);
+        check(failures, "a frame begun before the opening was asked up is never its own",
+            Presented.asksAgain(39, 39, Object.assign({}, waits, { frame: -1 })), false);
+        check(failures, "with its own frame not yet known, the drop waits to be weighed",
+            Presented.asksAgain(40, 40, Object.assign({}, waits, { frame: -1 })), false);
     }
 
     // An opening's figure goes onto its own record, and one shut before it
     // was timed leaves the record before it as it was
     // (Presented.openingsPresented).
     function openingPresentedOwn(failures) {
-        const before = [{ took: 30 }, { took: 40, presented: 52 }];
+        const records = [{ took: 30 }, { took: 40, presented: 52 }];
         check(failures, "a timed opening's figure goes onto its own record",
-            Presented.openingsPresented(before, true, 61)[1].presented, 61);
+            Presented.openingsPresented(records, true, 61)[1].presented, 61);
         check(failures, "a timed opening leaves the records before it",
-            Presented.openingsPresented(before, true, 61)[0].presented, undefined);
+            Presented.openingsPresented(records, true, 61)[0].presented, undefined);
         check(failures, "one shut before it was timed leaves the last record's figure",
-            Presented.openingsPresented(before, false, -1)[1].presented, 52);
+            Presented.openingsPresented(records, false, -1)[1].presented, 52);
+        check(failures, "timed, then shut before niri showed it, its own record says so",
+            Presented.openingsPresented(records, true, -1)[1].presented, -1);
         check(failures, "with no records, a figure makes none",
             Presented.openingsPresented([], true, 61).length, 0);
     }

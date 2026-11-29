@@ -167,10 +167,14 @@ function answersWith(answers, answer) {
 // Whether a frame niri dropped while an opening waits to be shown asks for one more. Most are
 // dropped as a later commit replaced them, which following is told of, and asking would only draw
 // a frame more, each of which could be dropped in turn while Qt commits faster than niri presents.
-// One dropped with no frame begun after it would leave the opening timed by whatever the card next
-// drew, so it asks, once an opening (`asked`). Frames count as framesBegun does.
-function asksAgain(frame, begun, asked) {
-    return !asked && begun <= frame;
+// Only the opening's own frame or one after it, dropped with no frame begun since, leaves the
+// opening timed by whatever the card next draws, so only that asks, once an opening (`asked`). A
+// frame begun before the opening was asked up (`from`), as a key's, is never its own; with its
+// own frame not yet known (`frame` -1), the drop is weighed again once it is. Frames count as
+// framesBegun does.
+function asksAgain(dropped, begun, opening) {
+    return !opening.asked && dropped > opening.from && opening.frame >= 0
+        && dropped >= opening.frame && begun <= dropped;
 }
 
 // `openings` with the newest one presented `ms` after its chord or ask, where the opening shown
