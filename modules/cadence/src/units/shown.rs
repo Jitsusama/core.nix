@@ -36,9 +36,11 @@ pub fn shown_from(unit: &str, said: &str) -> (Option<i64>, bool) {
 /// same. A second 1Password did the first at 05:56 on 29 November, seeing
 /// one already running and closing, so the watch said its scope had
 /// failed and stayed down while 1Password ran. Either way a scope never
-/// restarts, so there's nothing in one to stay down; an app that crashed
-/// as it started is told by its crash instead (#7545's round, F1, F8,
-/// F10, F14).
+/// restarts, so there's nothing in one to stay down. An app that crashed
+/// as it started counts among the day's crashes the readings hold to
+/// their bar, and the day's judge names it only once a day ends, and
+/// only when it didn't crash in the week before, not within a tick
+/// (#7545's round, F1, F3, F8, F10, F14).
 pub fn emptied(unit: &str, said: &str) -> bool {
     scope(unit) && once(said, "Result") == Some("resources")
 }
@@ -207,6 +209,19 @@ mod tests {
                 "camera.service",
                 said("resources"),
                 "a service out of resources",
+            ),
+            // A socket or a mount out of resources failed to bind or mount
+            // and stays down, so only a scope's kind leaves it out, not any
+            // kind but a service's (#7545's round, F9).
+            (
+                "camera.socket",
+                said("resources"),
+                "a socket that couldn't bind",
+            ),
+            (
+                "x.scope.service",
+                said("resources"),
+                "a service named as though a scope",
             ),
             (
                 scope,
