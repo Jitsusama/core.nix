@@ -11,7 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::{Change, Changes, Claim, Presence, Store};
+use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
@@ -265,7 +265,7 @@ impl Store for Memory {
         Ok(true)
     }
 
-    fn presences(&self) -> Vec<Presence> {
+    fn reading(&self) -> Arc<Reading> {
         // Waited on with the store let go, so only reads wait.
         let gate = self.held().presences_gate.clone();
         if let Some((gate, begun)) = gate {
@@ -278,8 +278,11 @@ impl Store for Memory {
                     .unwrap_or_else(PoisonError::into_inner),
             );
         }
+        // Read afresh each time, as the folders read while no watch stands,
+        // so a fake's reading is never one older than its last change.
         let held = self.held();
-        held.presences
+        let presences = held
+            .presences
             .values()
             .cloned()
             .map(|mut presence| {
@@ -291,7 +294,8 @@ impl Store for Memory {
                 }
                 presence
             })
-            .collect()
+            .collect();
+        Arc::new(Reading::new(presences))
     }
 
     fn ended(&self, pid: i32) {

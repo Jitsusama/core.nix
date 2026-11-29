@@ -1,0 +1,243 @@
+//! One reading of the presence folder, shared by every clone of a folders
+//! store, so the links told of one change read the folder once between
+//! them rather than once each.
+//!
+//! A reading stands for one generation of the folder: a count moved by
+//! each change a watch of the folder sees, and by each write the node
+//! makes to presence itself, once that write has landed and before its
+//! change is told. Each link's changes have a watch of their own, so each
+//! file changed is seen as often as there are links; the count moves only
+//! for the first, which finds the file's stamp new, so the others read
+//! what it read. Nothing moves the count while no watch stands, so a
+//! reading is then never kept.
+
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
+
+use super::Reading;
+use super::folder::Stamp;
+
+/// What every clone of a folders store shares of its reading of presence.
+#[derive(Debug, Default)]
+pub(super) struct Shared {
+    /// The folder's generation: moved by each change a watch sees first,
+    /// and by each write the node makes to presence.
+    generation: AtomicU64,
+    /// How many watches of the folder stand.
+    watching: AtomicUsize,
+    /// The stamp each watch last saw each presence file with, by its name,
+    /// so only the first watch to see a file change moves the generation.
+    /// One gone is kept as none, so its going moves the generation once,
+    /// whether or not any watch saw it before: one that stood before every
+    /// watch began, gone unchanged, was otherwise never moved for. The
+    /// names kept grow only with the sessions ended here, a few hundred
+    /// a week.
+    seen: Mutex<HashMap<String, Option<Stamp>>>,
+    /// The reading kept, locked only to look at it or put one in its
+    /// place, never while one is made: the node's links ask on its one
+    /// thread, so they never make two at once, and a judgement made off
+    /// that thread, as long as a contended disk takes, would otherwise
+    /// hold the thread for all of it.
+    kept: Mutex<Option<Kept>>,
+}
+
+/// A reading kept, and what it was made at.
+#[derive(Debug)]
+struct Kept {
+    /// The generation it was made at.
+    generation: u64,
+    /// The count of ends told it was last judged at.
+    ends: u64,
+    /// When some verdict it holds is no longer kept, and so it isn't.
+    until: Instant,
+    reading: Arc<Reading>,
+}
+
+/// A reading made: the reading, and when the first verdict it holds on a
+/// process is due to be judged again.
+pub(super) struct Made {
+    pub(super) reading: Reading,
+    pub(super) until: Instant,
+}
+
+/// Each watch of the folder, counted while it stands.
+pub(super) struct Watching(Arc<Shared>);
+
+impl Drop for Watching {
+    fn drop(&mut self) {
+        self.0.watching.fetch_sub(1, Ordering::AcqRel);
+        // Changes no other watch sees go unseen from here, so a reading
+        // kept now is never served again.
+        self.0.moved();
+    }
+}
+
+impl Shared {
+    /// Moves the generation, so no reading made before is served again:
+    /// called once the change it follows has landed.
+    pub(super) fn moved(&self) {
+        self.generation.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// Counts a watch of the folder from now until what this answers is
+    /// dropped. Whatever changed before it began went unseen, so the
+    /// generation moves as it does.
+    pub(super) fn watch(self: &Arc<Self>) -> Watching {
+        self.watching.fetch_add(1, Ordering::AcqRel);
+        self.moved();
+        Watching(Arc::clone(self))
+    }
+
+    /// Says a watch saw the presence file `name` change, now of `stamp`,
+    /// none once it is gone or isn't a plain file, moving the generation
+    /// only where no watch had seen it so. The stamp is kept before the
+    /// generation moves, so a watch that sees the same change finds it
+    /// seen only once the move it waits on is made.
+    pub(super) fn saw(&self, name: &str, stamp: Option<Stamp>) {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        if seen.insert(name.to_owned(), stamp) != Some(stamp) {
+            self.moved();
+        }
+    }
+
+    /// The reading of this generation, made by `read` where none is kept,
+    /// or the one kept is of an earlier generation, of fewer ends told
+    /// than `ends` says, or holds a verdict past its time. One made of
+    /// fewer ends told is kept still where `still` finds what it holds
+    /// unmoved by them, as when another clone's end, or the same end told
+    /// to another clone's watch, has already been judged. While no watch
+    /// stands, nothing is kept.
+    pub(super) fn reading(
+        &self,
+        ends: &AtomicU64,
+        read: impl FnOnce() -> Made,
+        still: impl FnOnce(&Reading) -> Option<Instant>,
+    ) -> Arc<Reading> {
+        // The watches are counted before the generation is taken, so a
+        // watch that begins after can't vouch for a reading made before.
+        let watched = self.watching.load(Ordering::Acquire) > 0;
+        let generation = self.generation.load(Ordering::Acquire);
+        let ends = ends.load(Ordering::Acquire);
+        {
+            let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(one) = kept
+                .as_mut()
+                .filter(|one| watched && one.generation == generation && Instant::now() < one.until)
+            {
+                if one.ends == ends {
+                    return Arc::clone(&one.reading);
+                }
+                if let Some(until) = still(&one.reading) {
+                    one.ends = ends;
+                    one.until = one.until.min(until);
+                    return Arc::clone(&one.reading);
+                }
+            }
+        }
+        let Made { reading, until } = read();
+        let reading = Arc::new(reading);
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        // Of two made at once, one of a later generation stands.
+        if kept.as_ref().is_none_or(|one| one.generation <= generation) {
+            *kept = watched.then(|| Kept {
+                generation,
+                ends,
+                until,
+                reading: Arc::clone(&reading),
+            });
+        }
+        reading
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+    use std::time::Duration;
+
+    use super::*;
+
+    /// A reading made, numbered by how many have been, standing until
+    /// `until`.
+    fn made(count: &Cell<u32>, until: Instant) -> Made {
+        count.set(count.get() + 1);
+        Made {
+            reading: Reading::new(Vec::new()),
+            until,
+        }
+    }
+
+    #[test]
+    fn a_reading_is_kept_only_while_a_watch_stands_and_nothing_moved() {
+        // Proves the rules a shared reading is kept by: only while a watch
+        // stands, until the generation moves, an end is told that moves a
+        // verdict, or a verdict it holds passes its time.
+        let shared = Arc::new(Shared::default());
+        let ends = AtomicU64::new(0);
+        let count = Cell::new(0);
+        let later = || Instant::now() + Duration::from_secs(60);
+        let unmoved = |_: &Reading| Some(Instant::now() + Duration::from_secs(60));
+        let read = |shared: &Arc<Shared>| shared.reading(&ends, || made(&count, later()), unmoved);
+
+        read(&shared);
+        read(&shared);
+        assert_eq!(count.get(), 2, "nothing kept while no watch stands");
+
+        let watching = shared.watch();
+        let first = read(&shared);
+        let again = read(&shared);
+        assert_eq!(count.get(), 3, "kept while a watch stands");
+        assert!(Arc::ptr_eq(&first, &again), "the one reading shared");
+
+        shared.moved();
+        read(&shared);
+        assert_eq!(count.get(), 4, "read again once the generation moves");
+
+        ends.fetch_add(1, Ordering::AcqRel);
+        read(&shared);
+        assert_eq!(count.get(), 4, "kept through an end that moved no verdict");
+        ends.fetch_add(1, Ordering::AcqRel);
+        shared.reading(&ends, || made(&count, later()), |_| None);
+        assert_eq!(count.get(), 5, "read again once an end moved a verdict");
+
+        // A verdict whose time has passed, as JUDGED_FOR passing leaves it.
+        shared.moved();
+        shared.reading(&ends, || made(&count, Instant::now()), unmoved);
+        assert_eq!(count.get(), 6, "read again once the generation moves");
+        read(&shared);
+        assert_eq!(count.get(), 7, "read again once a verdict's time passed");
+
+        drop(watching);
+        read(&shared);
+        read(&shared);
+        assert_eq!(count.get(), 9, "nothing kept once no watch stands");
+    }
+
+    #[test]
+    fn a_change_seen_by_many_watches_moves_the_generation_once() {
+        // Proves that each link's watch seeing the same change moves the
+        // generation once between them, and a further change again.
+        let shared = Shared::default();
+        let at = |generation: u64| shared.generation.load(Ordering::Acquire) == generation;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("s-one.json");
+        std::fs::write(&file, "{}").expect("written");
+        let stamp = super::super::folder::stamp_at(&file).expect("stamped");
+        for _ in 0..22 {
+            shared.saw("s-one.json", stamp);
+        }
+        assert!(at(1), "one move for 22 watches");
+        std::fs::write(&file, "{\"a\":1}").expect("written again");
+        let again = super::super::folder::stamp_at(&file).expect("stamped");
+        for _ in 0..22 {
+            shared.saw("s-one.json", again);
+        }
+        assert!(at(2), "one more for the next change");
+        for _ in 0..22 {
+            shared.saw("s-one.json", None);
+        }
+        assert!(at(3), "and one once it is gone");
+    }
+}
