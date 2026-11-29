@@ -414,7 +414,7 @@ def own_titled() -> dict[str, list[dict[str, object]]]:
 # ungrouped; the one it can name only by its place, unnamed; and none for
 # the one its repository gathers, nor the one its starter's network holds.
 STARTER = "TERN03"
-SAID = {
+SAID: dict[str, dict[str, object]] = {
     "PLAN01": {"plan": {"plan": "PLAN-20261116-HULL", "item": 3, "next": "Caulk the Hull"}},
     "SUBJ01": {"subjects": ["Tide tables for the bay"]},
     "QUES01": {"quest": "QEST-20261116-QUES01"},
