@@ -90,11 +90,16 @@ pub trait Holds: Send + Sync + 'static {
     fn newest_first(&self, _kind: &str) -> bool {
         false
     }
-    /// Makes ready what `kind`'s records share and may wait their turn
-    /// on, such as the realm's ties woven, before a get or a list of it
-    /// takes one of the [`MAKING_AT_ONCE`] turns: those waiting on it
-    /// then hold no turn, which a get or a list of any other kind takes
-    /// meanwhile. Nothing, unless it says.
+    /// Whether `kind`'s records share something they may wait on, such
+    /// as the realm's ties woven, which [`Holds::ready`] makes ready
+    /// before a get or a list of it takes its turn; not, unless it says.
+    fn readies(&self, _kind: &str) -> bool {
+        false
+    }
+    /// Makes ready what `kind`'s records share, for a kind it
+    /// [`readies`](Holds::readies), before a get or a list of it takes
+    /// one of the [`MAKING_AT_ONCE`] turns: those waiting on it then hold
+    /// no turn, which a get or a list of any other kind takes meanwhile.
     fn ready(&self, _kind: &str) {}
 }
 
@@ -186,16 +191,22 @@ where
                 // A making that waits longer for its turn than a weaving
                 // stands weaves once more within it, which the next
                 // readers then share.
-                Some(Answer::Made { kinds, making }) => {
-                    let Ok(readying) = READYING.acquire().await else {
-                        break;
-                    };
-                    let readier = Arc::clone(&holds);
-                    let ready = move || kinds.iter().for_each(|kind| readier.ready(kind));
-                    if tokio::task::spawn_blocking(ready).await.is_err() {
-                        break;
+                // Only those with something to make ready wait for that
+                // or hold a thread meanwhile, so readers of one slow
+                // weaving keep no other kind's read waiting.
+                Some(Answer::Made { mut kinds, making }) => {
+                    kinds.retain(|kind| holds.readies(kind));
+                    if !kinds.is_empty() {
+                        let Ok(readying) = READYING.acquire().await else {
+                            break;
+                        };
+                        let readier = Arc::clone(&holds);
+                        let ready = move || kinds.iter().for_each(|kind| readier.ready(kind));
+                        if tokio::task::spawn_blocking(ready).await.is_err() {
+                            break;
+                        }
+                        drop(readying);
                     }
-                    drop(readying);
                     let Ok(_turn) = MAKING.acquire().await else {
                         break;
                     };
