@@ -1256,12 +1256,13 @@ has one, `why`, as kept,
 `settle` once it settled, and `state`, judged from what the node sees
 itself, never from what a session or its orchestrator says: `refused`,
 with `refused` saying why, once the session wrote a refusal
-since; `arrived` once it runs on `to`, or, running nowhere, once it
-is seen ended on `to`, though it is seen ended here too, or a session
-of its quest runs or is parked there,
-since a session carried may come back to life under an id of its own;
+since; `arrived` once it runs on `to` as itself, and only then, as the
+carry's answer judges it: seen ended on `to`, or with a session of its
+quest running there under another id, the answer fails, so the carry
+stands `carrying`, and `stuck` in time, saying which;
 `back` once it runs here again after its done file was written since,
-or, running nowhere, once a session of its quest runs here; `carrying`
+or, running nowhere, once a session of its quest runs here and none
+runs on `to`; `carrying`
 once it is gone from here, by its presence ending or running somewhere
 else; and `ordered` until then. A session of its quest counts only
 when it was begun since the carry was kept, as its pi session's id, a
@@ -1276,7 +1277,8 @@ carry that settled stands `arrived` while its session runs nowhere,
 as settling took it, until it is seen back. An `ordered` or `carrying`
 carry kept half an hour ago or more stands `stuck` instead, with
 `stuck` saying why: still running here, running on a machine other
-than `to`, or neither it nor its quest seen on `to`. Stuck is for the person
+than `to`, ended on `to`, its quest running on `to` under another
+session, or neither it nor its quest seen on `to`. Stuck is for the person
 alone: settling, and a session's end, judge a carry as it stands
 however long it has taken. Its `state`, `refused` and `stuck` are
 live. The chain and asker
