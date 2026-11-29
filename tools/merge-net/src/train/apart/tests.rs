@@ -262,9 +262,10 @@ fn a_red_the_base_has_is_left_to_the_halving() {
 fn a_rider_is_blamed_only_when_its_build_fails_twice() {
     let riding = [rider("a1"), rider("b2"), rider("c3")];
     let checkout = Checkout::new(&[]);
+    let said = site_red();
     let case = Case {
         flaking: &["b2"],
-        ..Case::new("flaking", &site_red(), &riding, &[])
+        ..Case::new("flaking", &said, &riding, &[])
     };
     let (found, _) = found_in(&case, &checkout);
     assert!(
@@ -280,6 +281,7 @@ fn a_rider_is_blamed_only_when_its_build_fails_twice() {
 fn a_red_in_a_quarantined_check_or_an_unread_list_is_left_to_the_halving_unbuilt() {
     let riding = [rider("a1"), rider("b2"), rider("c3")];
     let listed = BTreeSet::from(["the-site-reads-live".to_owned()]);
+    let said = site_red();
     for (name, listed) in [
         ("quarantined", Ok(listed)),
         (
@@ -290,7 +292,7 @@ fn a_red_in_a_quarantined_check_or_an_unread_list_is_left_to_the_halving_unbuilt
         let checkout = Checkout::new(&[]);
         let case = Case {
             listed,
-            ..Case::new(name, &site_red(), &riding, &["b2"])
+            ..Case::new(name, &said, &riding, &["b2"])
         };
         let (found, asked) = found_in(&case, &checkout);
         assert!(
