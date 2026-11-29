@@ -517,7 +517,7 @@ mod tests {
     fn fake_fdinfo(root: &Path, pid: u32, mount: u64) {
         let proc = root.join(pid.to_string());
         fs::create_dir_all(proc.join("fdinfo")).unwrap();
-        let fdinfo = format!("pos:\t0\nflags:\t0100000\nmnt_id:\t{mount}\nino:\t1\n");
+        let fdinfo = format!("pos:\t0\nflags:\t0100000\nmnt_id:\t{mount}\n");
         fs::write(proc.join("fdinfo/3"), fdinfo).unwrap();
     }
 

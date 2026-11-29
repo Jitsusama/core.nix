@@ -53,7 +53,7 @@ class Camera:
         self.doze: str = values["doze"]
         # Takes the name it's given, then holds the camera it's given open.
         self.renamed: str = values["renamed"]
-        # Make a mount namespace of a person's own, and bind and unbind in it.
+        # Make a mount namespace of a person's own, and bind the node in it.
         self.unshare: str = values["unshare"]
         self.mount: str = values["mount"]
 
