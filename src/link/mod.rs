@@ -1717,12 +1717,7 @@ impl<S: Store> End<S> {
                 held,
                 started_by,
             } => self.hear_presence(&session, body, leases, held, started_by),
-            Frame::Ended { session } => {
-                self.carried.remove(&session);
-                self.unkept.remove(&session);
-                self.refusals.forget(&session);
-                self.store.remove_presence(&session, &self.other)?;
-            }
+            Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
                     .await?;
@@ -2197,6 +2192,16 @@ impl<S: Store> End<S> {
             wrote.wrote();
         }
         sent
+    }
+
+    /// Lets go of `session`, which the other end said has ended there: its
+    /// presence, any word of it held back to put again, and its refusal,
+    /// so one said of it later is said again.
+    fn hear_ended(&mut self, session: &str) -> io::Result<()> {
+        self.carried.remove(session);
+        self.unkept.remove(session);
+        self.refusals.forget(session);
+        self.store.remove_presence(session, &self.other)
     }
 
     /// Keeps the presence the other end sent of `session`, with the leases

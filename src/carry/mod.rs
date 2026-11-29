@@ -1684,6 +1684,14 @@ mod tests {
         ForAnswer,
     }
 
+    /// What this machine's node does once the starts there are waited for.
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    enum Node {
+        #[default]
+        Stays,
+        Stops,
+    }
+
     /// A realm as a carry sees it: its machines, its sessions, and what
     /// each step did, kept to be looked at after.
     #[derive(Default)]
@@ -1761,9 +1769,9 @@ mod tests {
         /// What the carry waits for, its answer once told to wait afresh,
         /// as the answer step is.
         waiting: Waiting,
-        /// Whether this machine's node stops once the starts there are
-        /// waited for.
-        stopping: bool,
+        /// What this machine's node does once the starts there are waited
+        /// for.
+        node: Node,
         /// Who the node proves ordered an `ordered-carry`.
         by: Option<String>,
         /// Who it proves ordered one session's instead, by its address.
@@ -2147,7 +2155,7 @@ mod tests {
             self.waiting = Waiting::ForAnswer;
         }
         fn stopped(&self) -> bool {
-            self.stopping && self.waiting == Waiting::ForAnswer
+            self.node == Node::Stops && self.waiting == Waiting::ForAnswer
         }
         fn clock(&self) -> Clock {
             let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
@@ -3159,7 +3167,7 @@ mod tests {
     fn a_node_stopping_while_the_starts_are_waited_for_says_it_stopped() {
         let mut realm = Realm {
             silent: ["s-naps02"].map(str::to_owned).into(),
-            stopping: true,
+            node: Node::Stops,
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
