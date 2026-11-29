@@ -30,6 +30,7 @@ impl Holds for Held {
     }
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+        assert_ne!(kind, "broken", "a kind whose making fails");
         if kind != "session" {
             return None;
         }
@@ -130,6 +131,24 @@ async fn reads_asked_before_the_client_hangs_up_are_each_answered_in_turn() {
         answers[2]["error"].is_object() && answers[2]["took"].is_number(),
         "a kind not held is refused, saying how long it took: {}",
         answers[2]
+    );
+}
+
+#[tokio::test]
+async fn a_read_whose_making_fails_hangs_up_rather_than_leave_it_unanswered() {
+    let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
+    let mut lines = BufReader::new(reading).lines();
+    next(&mut lines).await;
+    writing
+        .write_all(b"{\"id\":1,\"ask\":\"list\",\"kind\":\"broken\"}\n")
+        .await
+        .expect("asked");
+    let after = tokio::time::timeout(PATIENCE, lines.next_line())
+        .await
+        .expect("the connection ends in time");
+    assert!(
+        matches!(after, Ok(None)),
+        "hung up, as an inline making's failure did: {after:?}"
     );
 }
 

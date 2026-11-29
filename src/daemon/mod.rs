@@ -41,6 +41,14 @@ use watching::{Watching, keep_watching};
 /// waiting watch then sends the latest, never what it missed.
 const WAITING_ANSWERS: usize = 16;
 
+/// How many gets and lists are made at once across every connection, so
+/// a burst of clients each asking for every session or the realm's ties
+/// woven takes turns rather than holding as many answers as it asks.
+const MAKING_AT_ONCE: usize = 4;
+
+/// The turns [`MAKING_AT_ONCE`] gives out.
+static MAKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAKING_AT_ONCE);
+
 /// What a daemon holds, by kind, which the interface serves.
 pub trait Holds: Send + Sync + 'static {
     /// Each kind it holds, with the fields of its records that are live.
@@ -157,10 +165,15 @@ where
                 // so the connection asks one at a time as it always did,
                 // each answered in turn before a hang-up is read, and a
                 // making that panics hangs up as an inline one did.
-                Some(Answer::Made(making)) => match tokio::task::spawn_blocking(making).await {
-                    Ok(said) => Some(said),
-                    Err(_) => break,
-                },
+                Some(Answer::Made(making)) => {
+                    let Ok(_turn) = MAKING.acquire().await else {
+                        break;
+                    };
+                    match tokio::task::spawn_blocking(making).await {
+                        Ok(said) => Some(said),
+                        Err(_) => break,
+                    }
+                }
                 None => None,
             },
             Some(Err((id, refusal))) => Some(refused(&id, &refusal).to_string()),

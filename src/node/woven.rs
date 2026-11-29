@@ -64,6 +64,9 @@ struct Last {
 pub struct Weave {
     /// When it was woven.
     at: i64,
+    /// Until when it stands: [`FRESH`] after it was done, so a weaving
+    /// that took a while still serves the readers who waited on it.
+    until: i64,
     /// The names each cell went by when it was woven.
     who: Who,
     /// The networks of ties, the largest first.
@@ -86,16 +89,18 @@ impl Weaving {
     /// at once take turns, so the second takes the first's.
     pub fn woven(
         &self,
-        clock: impl FnOnce() -> i64,
+        clock: impl Fn() -> i64,
         who: impl FnOnce() -> Who,
         ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
     ) -> Arc<Weave> {
         let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let now = clock();
         let who = who();
-        if let Some(weave) = last.weave.as_ref().filter(|weave| {
-            weave.who == who && (weave.at..weave.at.saturating_add(FRESH)).contains(&now)
-        }) {
+        if let Some(weave) = last
+            .weave
+            .as_ref()
+            .filter(|weave| weave.who == who && (weave.at..weave.until).contains(&now))
+        {
             return weave.clone();
         }
         let ties = ties(&who, now);
@@ -107,6 +112,7 @@ impl Weaving {
         last.kept = left;
         let weave = Arc::new(Weave {
             at: now,
+            until: clock().max(now).saturating_add(FRESH),
             who,
             networks,
             heard: heard(&ties),
@@ -318,6 +324,29 @@ mod tests {
     }
 
     #[test]
+    fn a_slow_weaving_stands_a_few_seconds_from_when_it_was_done() {
+        let now = 10 * HOUR;
+        let weaving = Weaving::default();
+        // The weaving takes twice as long as one stands.
+        let done = now + 2 * FRESH;
+        let read = std::cell::Cell::new(0);
+        let clock = || {
+            read.set(read.get() + 1);
+            if read.get() == 1 { now } else { done }
+        };
+        let slow = weaving.woven(clock, Who::new, |_, _| two_threes(now));
+        let waited = weaving.woven(
+            || done + FRESH - 1,
+            Who::new,
+            |_, _| unreachable!("the ties read again"),
+        );
+        assert!(
+            Arc::ptr_eq(&slow, &waited),
+            "those who waited on it take it, rather than each weaving again"
+        );
+    }
+
+    #[test]
     fn a_weaving_stands_a_few_seconds_before_the_ties_are_read_again() {
         let now = 10 * HOUR;
         let weaving = Weaving::default();
@@ -350,7 +379,7 @@ mod tests {
         );
         let earlier = weaving.woven(|| now - 1, arrived, |_, _| BTreeMap::new());
         assert!(
-            earlier.networks.is_empty(),
+            !Arc::ptr_eq(&moved, &earlier),
             "a weaving asked for at an earlier time is woven anew"
         );
         let past = weaving.woven(|| now + FRESH, arrived, |_, _| BTreeMap::new());
