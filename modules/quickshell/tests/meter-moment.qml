@@ -17,14 +17,14 @@ Item {
     // is stepped by the animation driver's ticks, about 16 ms apart
     // offscreen, and starts from the last one, so it ends up to a tick
     // either side of the wall clock this reads. A hold too short to be
-    // counted as one (under `held`) just before a step moves that tick
+    // counted as one (up to `held`) just before a step moves that tick
     // back by the hold, so `early` covers both, as `late` does a hold
     // between a step and its spending. Each wrong rule the cases guard
     // against (timed from showing or the change, never restarted, kept
     // seen once hidden) spends 100 ms or more earlier than right, or at the
     // 1 s cap, and a meter lasting twice its moment 150 ms late, past
     // either bound even with such a hold.
-    readonly property int early: 45
+    readonly property int early: 50
     readonly property int late: 70
     // A busy builder holds this thread for as long as it likes, as one
     // fired the first case's spending 68 ms late (2026-11-27). Held where a
@@ -36,11 +36,13 @@ Item {
     // so a case is judged first. Only one judged wrong is asked what moved
     // it: a step that ran more than `stepLate` late (past a driver's tick
     // and the cases' own 5 ms tick), a time past the case's span, or the
-    // thread held more than `held` before the spending. One judged right is
-    // asked only whether a hold set its spending's time (see `unsure`).
-    // Either is then tried again, and fails, naming both, only when that
-    // was so on every try. A wrong one that nothing moved fails at once.
-    readonly property int held: 25
+    // thread held more than `held` (two of the driver's ticks, so one it
+    // missed isn't a hold) before the spending. One judged right is asked
+    // whether its steps ran on time and no hold set its spending's time
+    // (see `unsure`). Either is then tried again, and fails, naming both,
+    // only when that was so on every try. A wrong one that nothing moved
+    // fails at once.
+    readonly property int held: 34
     readonly property int stepLate: 25
     readonly property int tries: 5
 
@@ -75,6 +77,9 @@ Item {
     property var did: []
     property double ticked: 0
     property var holds: []
+    // The last hold the ticks saw, `[from, to]` on the wall clock, which
+    // the next case takes as its own when its last tick ended it.
+    property var lastHold: null
 
     function fail(why) {
         console.warn(`FAIL ${why}`);
@@ -89,9 +94,17 @@ Item {
         heard = null;
         done = 0;
         did = [];
-        holds = [];
+        // The meter's Timer counts from the driver's last tick, so a hold
+        // the last tick ended, or one since it, is this case's own: from
+        // before it began, it can move a spending timed from showing.
+        const now = Date.now();
+        holds = [lastHold, [ticked, now]]
+            .filter(hold => hold !== null && hold[0] > 0 && hold[1] >= ticked
+                && hold[1] - hold[0] > held)
+            .map(([from, to]) => [from - now, to - now]);
+        lastHold = null;
         moment.showing = false;
-        began = Date.now();
+        began = now;
         ticked = began;
         moment.showing = true;
         tick.start();
@@ -121,13 +134,22 @@ Item {
         Expect.same(`${one.name}, seen`, heard.seen, one.seen);
     }
 
-    // What moved the case's time, or "" when nothing did.
-    function moved(one) {
+    // The first of the case's steps that ran more than `stepLate` late, or
+    // "" when each ran on time.
+    function lateStep(one) {
         for (let step = 0; step < did.length; step++) {
             const behind = did[step] - one.does[step][0];
             if (behind > stepLate)
                 return `its step ${step} ran ${behind} ms late`;
         }
+        return "";
+    }
+
+    // What moved the case's time, or "" when nothing did.
+    function moved(one) {
+        const step = lateStep(one);
+        if (step !== "")
+            return step;
         if (one.after !== null) {
             const due = (one.from < 0 ? 0 : did[one.from]) + one.after;
             if (due + late > one.span)
@@ -140,17 +162,22 @@ Item {
     }
 
     // What set the time of a spending in its bounds, other than the meter,
-    // or "" when nothing did: a hold it came as the thread was let go from,
-    // or one just before the step it lasts from, which has the meter's
-    // Timer count from the driver's tick before the hold. Either can carry
-    // a wrong meter's spending into its bounds, so such a pass says nothing.
+    // or "" when nothing did: a step run late, which moves a wrong rule's
+    // time as well as the right one's; a hold it came as the thread was let
+    // go from; or one just before the step it lasts from (showing, at 0,
+    // for a case timed from it), which has the meter's Timer count from the
+    // driver's tick before the hold. Each can carry a wrong meter's
+    // spending into its bounds, so such a pass says nothing.
     function unsure(one) {
         if (heard === null)
             return "";
-        const step = one.from < 0 ? null : did[one.from];
+        const ranLate = lateStep(one);
+        if (ranLate !== "")
+            return ranLate;
+        const step = one.from < 0 ? 0 : did[one.from];
         const hold = holds.find(([from, to]) =>
             (from < heard.after && heard.after <= to + stepLate)
-                || (step !== null && from < step && step <= to + stepLate));
+                || (from < step && step <= to + stepLate));
         return hold === undefined ? ""
             : `its spending was timed by the thread held ${hold[1] - hold[0]} ms `
                 + `from ${hold[0]} ms`;
@@ -205,8 +232,10 @@ Item {
         onTriggered: {
             const one = root.cases[root.at];
             const wall = Date.now();
-            if (wall - root.ticked > root.held)
+            if (wall - root.ticked > root.held) {
+                root.lastHold = [root.ticked, wall];
                 root.holds = root.holds.concat([[root.ticked - root.began, wall - root.began]]);
+            }
             root.ticked = wall;
             const now = wall - root.began;
             while (root.done < one.does.length && one.does[root.done][0] <= now) {
