@@ -767,7 +767,7 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
         f"the column's move cut a visit the keys going before it should have ended: {carried}"
     )
     rested = first_off_its_seat(shell, first, seat, since, resting=True)
-    if walked_home(shell, first, since):
+    if walked_on(shell, first, seat["x"] + move, since):
         took_the_way = walked_or_dated(rested, sent, COLUMN)
     else:
         took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
@@ -782,16 +782,22 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     warnings.warn(f"the column moved past {took_the_way}", stacklevel=1)
 
 
-def walked_home(shell: Shell, window: Json, since: int) -> bool:
-    """Say whether the cat walked on `window` since the mark other than in the puppy's visit.
+def walked_on(shell: Shell, window: Json, moved: float, since: int) -> bool:
+    """Say whether the cat walked on `window` to `moved`, its moved seat, since the mark.
 
     The visit ended mid-hop, the cat walks back to its seat (MarginCatScreen.qml's visitEnds),
     and a column's move catching that walk walks it on to the seat where niri moved it
-    (Carried.caught), which no ride or seat at once says.
+    (Carried.caught), which no ride or seat at once says. Only a walk bound for the moved
+    seat counts: a walk home over before the move, which a ride follows, is bound for the
+    seat it left, and the walk the keys' rest sends to the second column, said on `window`
+    until it ends, is bound for that column, so neither passes a ride off as a walk.
     """
     found, _ = reports(shell, since)
     return any(
-        walking(at) and at.get("window") == window["id"] and at["walk"].get("play") != "puppy"
+        walking(at)
+        and at.get("window") == window["id"]
+        and at["walk"].get("play") != "puppy"
+        and abs(at["walk"]["to"] - moved) <= 1
         for at in found
     )
 
@@ -861,9 +867,13 @@ def rode_or_sat(
         short = (carried["x"] - carried["drawn"]["x"]) / (carried["x"] - seat["x"])
         assert 0 < short <= 1, f"drawn {short:.2f} of the way from its seat short of its place"
         return f"rode {called}, heard as it slid"
-    heard_late = carried[ago] is not None and carried[ago] >= carried["slides"]
-    assert heard_late, (
+    # How far into the motion dated at rest the cat was put there, from when the report as it
+    # was carried was said: a report said before the shell read the motion's word dates none,
+    # or an older motion, so its own age of the motion would judge the wrong one.
+    said = None if carried[began] is None else carried[began] + carried[ago]
+    into = None if said is None else said - dated
+    assert into is not None and into >= carried["slides"], (
         f"{called} carried its window and the cat was put on its seat at once,"
-        f" {carried[ago]} ms into a motion of {carried['slides']}"
+        f" {into} ms into a motion of {carried['slides']}: {carried}"
     )
     return f"sat at once, {called} heard once its spring was done"
