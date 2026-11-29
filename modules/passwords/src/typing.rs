@@ -465,8 +465,10 @@ pub const UNHELD: &str = "that kitty's address isn't held by kitty";
 /// kernel's `sock_diag` says of every unix socket listening in this
 /// network namespace: none where nothing listens there, or where the
 /// kernel can't be asked or answers what can't be read, so a doubt
-/// refuses kitty rather than letting another in. Only one socket can be
-/// bound at an abstract name, and `sock_diag` gives each name as its bytes
+/// refuses kitty rather than letting another in. Only one stream socket can
+/// be bound at an abstract name, though a socket of another type may share
+/// it, so only stream sockets are matched, as kitten connects to (findings
+/// 3, 18 and 22 on #6643's round of 29 Nov), and `sock_diag` gives each name as its bytes
 /// and their length, so no table of names written as text is read, which
 /// a name holding a newline could forge a row of (findings 26, 28 and 31
 /// on #6643). Nothing connects to the listener, so one that never
@@ -581,10 +583,13 @@ fn answered(mut messages: &[u8], wanted: &[u8]) -> Answered {
 }
 
 /// The inode of the one socket `sock_diag` says of in `socket`, its
-/// `unix_diag_msg` and then its attributes, where one of them gives its
-/// name as `wanted`.
+/// `unix_diag_msg` and then its attributes, where it's a stream socket and
+/// one of its attributes gives its name as `wanted`.
 fn named(socket: &[u8], wanted: &[u8]) -> Option<u32> {
     const UNIX_DIAG_NAME: u16 = 0;
+    if libc::c_int::from(*socket.get(1)?) != libc::SOCK_STREAM {
+        return None;
+    }
     let inode = word(socket, 4)?;
     let mut attributes = socket.get(16..)?;
     while !attributes.is_empty() {
@@ -628,23 +633,98 @@ fn holds(pid: u32, inode: u32) -> bool {
     })
 }
 
-/// Whether kitty at `pid` itself holds the socket listening at its
-/// abstract `address`. An abstract name can be bound first by any program
-/// of Joel's, as kitty's is foretold by its pid, or be free since that
-/// kitty listens nowhere, and whoever answers kitten there picks the window
-/// and what runs in it; none can listen at it while kitty does (finding 23
-/// on #6643). The process that called listen isn't asked for: the kernel
-/// goes on naming it after it has ended and its pid has gone to another,
-/// so a squatter could listen from a child that ends while it keeps the
-/// socket, and wait for kitty to be given the child's pid (findings 38,
-/// 40, 44 and 45). Asking which processes hold the socket names only the
-/// living, as a pidfd would, on any kernel rather than only on 6.5 and
-/// later.
+/// The live process that made the socket listening at the abstract `name`
+/// listen, as the kernel says of a connection to it: none where nothing
+/// listens there, none is let in at once, as while its queue is full, or
+/// the kernel can't name it. The kernel goes on naming that process's pid
+/// after it has ended and its pid has gone to another, so it's asked for
+/// as a pidfd, which names that one process alone, and its pid is read
+/// from the kernel's own fdinfo of it, where an ended one's is -1
+/// (findings 38, 40, 44 and 45 on #6643). Kernels before 6.5 don't give a
+/// pidfd, so there kitty is refused. The connection is closed once it's
+/// answered, before anything is sent.
+fn made_listen(name: &[u8]) -> Option<u32> {
+    // SAFETY: socket only makes a descriptor, owned by `socket` below.
+    let made = unsafe {
+        libc::socket(
+            libc::AF_UNIX,
+            libc::SOCK_STREAM | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
+            0,
+        )
+    };
+    if made == -1 {
+        return None;
+    }
+    // SAFETY: `made` is the socket just made, which nothing else owns.
+    let socket = unsafe { OwnedFd::from_raw_fd(made) };
+    let (at, length) = abstract_address(name)?;
+    // SAFETY: connect reads `length` bytes of `at`, all within it.
+    let connected = unsafe { libc::connect(socket.as_raw_fd(), (&raw const at).cast(), length) };
+    if connected != 0 {
+        return None;
+    }
+    let mut peer: libc::c_int = -1;
+    let whole = std::mem::size_of::<libc::c_int>();
+    let mut size = libc::socklen_t::try_from(whole).ok()?;
+    // SAFETY: getsockopt writes at most `size` bytes into `peer`, its own
+    // size, and says how many it wrote in `size`.
+    let asked = unsafe {
+        libc::getsockopt(
+            socket.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERPIDFD,
+            (&raw mut peer).cast(),
+            &raw mut size,
+        )
+    };
+    if asked != 0 || usize::try_from(size).ok() != Some(whole) || peer < 0 {
+        return None;
+    }
+    // SAFETY: `peer` is the pidfd the kernel just made, which nothing
+    // else owns.
+    let peer = unsafe { OwnedFd::from_raw_fd(peer) };
+    // A pidfd whose fdinfo can't be read names no one, so kitty is
+    // refused, as at every doubt here.
+    let info = std::fs::read_to_string(format!("/proc/self/fdinfo/{}", peer.as_raw_fd())).ok()?;
+    // An ended listener's pid is said as -1, which no u32 reads as, and
+    // one outside the daemon's pid namespace as 0.
+    info.lines()
+        .find_map(|line| line.strip_prefix("Pid:"))
+        .and_then(|pid| pid.trim().parse::<u32>().ok())
+        .filter(|pid| *pid != 0)
+}
+
+/// The socket address of the abstract `name`, and its length: a nul, then
+/// the name, which nothing ends. None for a name too long for it.
+fn abstract_address(name: &[u8]) -> Option<(libc::sockaddr_un, libc::socklen_t)> {
+    let mut at = libc::sockaddr_un {
+        sun_family: libc::sa_family_t::try_from(libc::AF_UNIX).ok()?,
+        sun_path: [0; 108],
+    };
+    let path = at.sun_path.get_mut(1..=name.len())?;
+    for (slot, byte) in path.iter_mut().zip(name) {
+        *slot = libc::c_char::from_ne_bytes([*byte]);
+    }
+    let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + 1 + name.len();
+    Some((at, libc::socklen_t::try_from(length).ok()?))
+}
+
+/// Whether kitty at `pid` itself made the socket listening at its abstract
+/// `address` listen, and holds it still. An abstract name can be bound
+/// first by any program of Joel's, as kitty's is foretold by its pid, or
+/// be free since that kitty listens nowhere, and whoever answers kitten
+/// there picks the window and what runs in it; none can listen at it while
+/// kitty does (finding 23 on #6643). Holding the socket alone isn't
+/// enough: a socket's inode is a 32-bit number the kernel gives again, so
+/// a squatter making sockets could have its listener's equal one kitty
+/// holds (findings 8 and 21 on #6643's round of 29 Nov). Only kitty can
+/// have made its own socket listen.
 fn kitty_holds(pid: u32, address: &str) -> bool {
-    address
-        .strip_prefix("unix:@")
-        .and_then(|name| listening(name.as_bytes()))
-        .is_some_and(|inode| holds(pid, inode))
+    let Some(name) = address.strip_prefix("unix:@") else {
+        return false;
+    };
+    made_listen(name.as_bytes()) == Some(pid)
+        && listening(name.as_bytes()).is_some_and(|inode| holds(pid, inode))
 }
 
 /// What kitty's `ls` says runs in the window that has its keys: each

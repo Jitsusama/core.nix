@@ -114,10 +114,17 @@ fn only_the_process_listening_at_kittys_address_holds_it() {
         !kittys,
         "a forged row of the socket table was taken for kitty's listener"
     );
-    assert!(
-        squatters,
-        "the process listening at the address wasn't found to hold it"
-    );
+    if peer_pidfds() {
+        assert!(
+            squatters,
+            "the process listening at the address wasn't found to hold it"
+        );
+    } else {
+        assert!(
+            !squatters,
+            "an address was taken to be held where the kernel can't name its listener"
+        );
+    }
     assert!(
         !kitty_holds(std::process::id(), &format!("unix:@{name}-free")),
         "an address nothing listens at was taken to be held"
@@ -135,7 +142,8 @@ fn a_listener_whose_caller_has_ended_holds_no_address() {
     // until kitty is given the child's: the kernel still names the ended
     // child as the listener (findings 38, 40, 44 and 45 on #6643). Here
     // the test binds the name and keeps it, and a child listens and ends,
-    // so the socket still listens, held by the test alone.
+    // so the socket still listens, held by the test alone, which never made
+    // it listen, as kitty makes its own.
     let name = format!("ended-{}", std::process::id());
     let (at, length) = abstract_address(name.as_bytes()).expect("the name fits an address");
     // SAFETY: socket only makes a descriptor, owned by `kept` below.
@@ -174,25 +182,61 @@ fn a_listener_whose_caller_has_ended_holds_no_address() {
         "a kitty given an ended listener's pid was taken to hold its address"
     );
     assert!(
-        kitty_holds(std::process::id(), &format!("unix:@{name}")),
-        "the process keeping the listening socket wasn't found to hold it"
+        !kitty_holds(std::process::id(), &format!("unix:@{name}")),
+        "a process keeping a socket another made listen was taken to hold its address"
     );
     drop(kept);
 }
 
-/// The socket address of the abstract `name`, and its length: a nul, then
-/// the name, which nothing ends. None for a name too long for it.
-fn abstract_address(name: &[u8]) -> Option<(libc::sockaddr_un, libc::socklen_t)> {
-    let mut at = libc::sockaddr_un {
-        sun_family: libc::sa_family_t::try_from(libc::AF_UNIX).ok()?,
-        sun_path: [0; 108],
+#[test]
+fn a_socket_of_another_type_at_kittys_name_isnt_its_listener() {
+    // A socket of another type can be bound at the very name kitty's
+    // stream socket listens at, and sock_diag lists it too (findings 3, 18
+    // and 22 on #6643's round of 29 Nov). Here the test makes a
+    // sequenced-packet socket listen there, and no stream socket, so
+    // nothing kitten could reach is listening.
+    let name = format!("typed-{}", std::process::id());
+    let (at, length) = abstract_address(name.as_bytes()).expect("the name fits an address");
+    // SAFETY: socket only makes a descriptor, owned by `kept` below.
+    let made = unsafe { libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0) };
+    assert!(made >= 0, "the test couldn't make a socket");
+    // SAFETY: `made` is the socket just made, which nothing else owns.
+    let kept = unsafe { OwnedFd::from_raw_fd(made) };
+    // SAFETY: bind reads `length` bytes of `at`, all within it.
+    let bound = unsafe { libc::bind(kept.as_raw_fd(), (&raw const at).cast(), length) };
+    assert_eq!(bound, 0, "the test couldn't bind {name}");
+    // SAFETY: listen acts only on the socket `kept` owns.
+    let listened = unsafe { libc::listen(kept.as_raw_fd(), 1) };
+    assert_eq!(listened, 0, "the test couldn't listen at {name}");
+    assert!(
+        listening(name.as_bytes()).is_none(),
+        "a sequenced-packet socket was taken for the stream socket listening at {name}"
+    );
+    drop(kept);
+}
+
+/// Whether this kernel names a connection's peer as a pidfd, as 6.5 and
+/// later do, which a socket pair's own ends show.
+fn peer_pidfds() -> bool {
+    let (one, _other) = UnixStream::pair().expect("the test makes a socket pair");
+    let mut peer: libc::c_int = -1;
+    let mut size = libc::socklen_t::try_from(std::mem::size_of::<libc::c_int>())
+        .expect("an int's size fits a socklen_t");
+    // SAFETY: getsockopt writes at most `size` bytes into `peer`.
+    let asked = unsafe {
+        libc::getsockopt(
+            one.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERPIDFD,
+            (&raw mut peer).cast(),
+            &raw mut size,
+        )
     };
-    let path = at.sun_path.get_mut(1..=name.len())?;
-    for (slot, byte) in path.iter_mut().zip(name) {
-        *slot = libc::c_char::from_ne_bytes([*byte]);
+    if asked == 0 && peer >= 0 {
+        // SAFETY: `peer` is the pidfd the kernel just made, closed here.
+        drop(unsafe { OwnedFd::from_raw_fd(peer) });
     }
-    let length = std::mem::offset_of!(libc::sockaddr_un, sun_path) + 1 + name.len();
-    Some((at, libc::socklen_t::try_from(length).ok()?))
+    asked == 0
 }
 
 #[test]
