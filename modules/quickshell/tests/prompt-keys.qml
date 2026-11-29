@@ -532,6 +532,23 @@ Item {
             compare(line.mode, "normal");
         }
 
+        // Once the quiet is over, its clock is read no more, so a clock
+        // going back after it can't bring the quiet back: a wall clock
+        // stepped back an hour past the quiet's end would otherwise drop
+        // every key, Escape among them, for that hour.
+        function test_aLinksQuietStaysOverThoughItsClockGoesBack() {
+            let now = 5000;
+            line.keyNow = () => now;
+            line.linked(false);
+            now = 5800;
+            keyClick(Qt.Key_Left);
+            compare(line.quietDropped, 0, "a key past the quiet, taken");
+            now = 5100;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 0, "Escape once the clock went back, taken");
+            compare(line.mode, "normal");
+        }
+
         // A line put away (unlinked) lets go of the clock its quiet was
         // set on, so no key after reads it: the clock given since is the
         // only one a key is timed on, and a stale one can't drop a key.
