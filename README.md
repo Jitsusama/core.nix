@@ -113,6 +113,12 @@ The harness mesh's messages and presence, carried between machines:
   peer or a worker that takes carries and that `--eases-onto` names,
   each choice a line in the state folder's `eases`, one file a day. It
   does none of it yet; PROTOCOL.md says how it chooses.
+- `mycelium timings` says how long the carries, resumes and forks this
+  machine kept over the last day took (`--hours` for more), as one JSON
+  line: for each act, how many there were and how many failed, the
+  middle, the ninetieth and the worst of the whole and of each step, and
+  the slowest step. PROTOCOL.md says what each line in its `timings`
+  folder holds.
 - `mycelium placements` judges in hindsight how well this node placed
   work over the last hour (`--hours` for more), from the placements it
   kept and the balance kept beside them, as one JSON line: each start
