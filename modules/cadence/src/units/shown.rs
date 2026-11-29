@@ -12,7 +12,7 @@ pub const SHOW: [&str; 7] = [
     "-p",
     "StateChangeTimestamp",
     "-p",
-    "Transient,Description",
+    "Transient,Description,Result",
 ];
 
 /// From what `systemctl show` says of `unit`: when it last changed state,
@@ -22,18 +22,35 @@ pub const SHOW: [&str; 7] = [
 /// Each key is read only when it's said once, so a description can't
 /// carry a second.
 pub fn shown_from(unit: &str, said: &str) -> (Option<i64>, bool) {
-    let value = |key: &str| {
-        let mut values = said
-            .lines()
-            .filter_map(|line| line.strip_prefix(key)?.strip_prefix('='));
-        let first = values.next();
-        first.filter(|_| values.next().is_none())
-    };
+    let value = |key: &str| once(said, key);
     let since =
         value("StateChangeTimestamp").and_then(|at| at.trim().strip_prefix('@')?.parse().ok());
     let run = value("Transient") == Some("yes")
         && value("Description").is_some_and(|d| started_by_systemd_run(unit, d));
     (since, run)
+}
+
+/// Whether `unit` is a scope systemd failed because its processes were
+/// gone before it could take them in, as it says by a result of
+/// `resources`. A second 1Password did so at 05:56 on 29 November, seeing
+/// one already running and closing, so the watch said its scope had
+/// failed and stayed down while 1Password ran. A scope never restarts, so
+/// there's nothing in one to stay down; an app that crashed as it
+/// started is told by its crash instead.
+pub fn emptied(unit: &str, said: &str) -> bool {
+    let scope = unit
+        .rsplit_once('.')
+        .is_some_and(|(_, kind)| kind == "scope");
+    scope && once(said, "Result") == Some("resources")
+}
+
+/// The value `said` gives `key`, only when it gives it once.
+fn once<'a>(said: &'a str, key: &str) -> Option<&'a str> {
+    let mut values = said
+        .lines()
+        .filter_map(|line| line.strip_prefix(key)?.strip_prefix('='));
+    let first = values.next();
+    first.filter(|_| values.next().is_none())
 }
 
 /// Leaves out of `failed` each run systemd-run started that nobody
@@ -86,6 +103,32 @@ mod tests {
             "a moment said twice, one of them maybe in a description, was believed"
         );
         assert_eq!(shown(&[]), (None, false), "nothing said was a run");
+    }
+
+    #[test]
+    fn a_scope_emptied_before_it_started_is_no_failure_but_any_other_is() {
+        let scope = "app-com.onepassword.OnePassword-1425038.scope";
+        let said = |result: &str| format!("Transient=yes\nResult={result}\nDescription=1Password");
+        assert!(
+            emptied(scope, &said("resources")),
+            "a scope whose processes were gone before it started was told as down"
+        );
+        for (unit, shown, why) in [
+            (scope, said("oom-kill"), "a scope the kernel killed"),
+            (
+                "camera.service",
+                said("resources"),
+                "a service out of resources",
+            ),
+            (
+                scope,
+                "Result=resources\nResult=success".to_owned(),
+                "a result said twice",
+            ),
+            (scope, String::new(), "a scope systemd said nothing of"),
+        ] {
+            assert!(!emptied(unit, &shown), "{why} was left out as emptied");
+        }
     }
 
     #[test]
