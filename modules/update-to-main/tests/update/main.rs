@@ -5120,6 +5120,45 @@ fn an_input_s_copy_looks_for_held_commits_once_however_many_it_lacks() {
     );
 }
 
+/// The holds are judged again before the switch, for one asked while it
+/// built, but a copy already looked in for every hold standing isn't
+/// fetched again: a repository out of reach would otherwise cost the
+/// update its fetch twice.
+#[test]
+fn an_input_s_copy_looks_for_held_commits_once_an_update() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let tried = world.read("fetches");
+    let of_mycelium = tried
+        .lines()
+        .filter(|line| line.contains("mycelium"))
+        .count();
+    assert_eq!(
+        of_mycelium, 1,
+        "mycelium's copy wasn't fetched once in an update for one hold it lacks: {tried}"
+    );
+}
+
 /// A copy made at an earlier judgement and behind what main's lock now
 /// pins is fetched before a hold is judged in it: judged as it was, it
 /// would lack what the build reads and leave the hold untold.
