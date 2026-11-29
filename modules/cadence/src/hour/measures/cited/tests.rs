@@ -431,9 +431,14 @@ fn a_sentence_ending_at_a_half_of_the_day_ends_before_a_capital() {
     // Before a digit the half's stop closes the half alone, so the time
     // before it is judged with the live one after.
     let line = said("The fix merged at 9:00 a.m. 2 hours on, it goes live at 22:45.");
-    assert!(
-        !judged(&line, "", &cites, &by).behind.is_empty(),
-        "a half's stop before a digit ended its sentence"
+    assert_eq!(
+        judged(&line, "", &cites, &by).behind,
+        [
+            "The fix merged at 9:00 a.m. 2 hours on, ..., a time with no word cited from its owner \
+          · WCJQSG"
+        ],
+        "a half's stop before a digit ended its sentence, or its times weren't judged as one \
+         (#6959's round, F177)"
     );
 }
 
