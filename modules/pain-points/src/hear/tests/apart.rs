@@ -252,6 +252,13 @@ fn a_pain_in_a_cell_kept_apart_that_ended_goes_to_no_one_and_is_given_up_once_ol
         "a pain said in a cell kept apart went elsewhere once its session ended: {sent:?}"
     );
     assert!(!given_up(&hour), "a fresh pain was given up: {hour:?}");
+    // Past a stall's time, inside its own: not given up yet, as its cell
+    // may come back within `APART_MS` (#6842's round, F71).
+    let (hour, _) = run_at(&place, ended, true, AT + 3 * HOUR_MS);
+    assert!(
+        !given_up(&hour),
+        "an ended cell's pain was given up three hours on, inside its time: {hour:?}"
+    );
     let later = Ears {
         at: AT + APART_MS,
         ..place.ears()
@@ -551,7 +558,7 @@ const UNPLACED: [(&str, &str); 2] = [
 ];
 
 #[test]
-fn a_session_never_named_past_a_blink_is_carried_as_before_cells_were_kept_apart() {
+fn a_session_never_named_is_held_while_no_cells_are_named_then_carried_once_others_are() {
     let (none, _) = UNPLACED[0];
     let (others, _) = UNPLACED[1];
     // Half an hour before the run, past the wait for a blink.
@@ -626,6 +633,43 @@ fn a_run_not_naming_its_session_writes_no_pain_sent_to_a_cell_kept_apart() {
              ledger"
         );
     }
+}
+
+/// A pain marked apart and never sent, its session named no more past a
+/// blink, is kept apart by its mark alone: no ledger carries it and the
+/// misses ledger gains no line of it (#6842's round, F61, F67).
+#[test]
+fn a_pain_marked_apart_unsent_is_kept_apart_by_its_mark_once_its_session_goes_unnamed() {
+    let words = "the budget sheet is broken again";
+    let place = apart_place(
+        "marked-unsent-unnamed",
+        &[user("e1", "2026-11-16T19:50:00.000Z", words)],
+    );
+    run(&place, CELLS, false);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1
+            && heard[0].apart_in.as_deref() == Some("ABC123")
+            && heard[0].routed_at.is_none(),
+        "the pain wasn't marked apart and left unsent, so this case proves nothing: {heard:?}"
+    );
+    fs::write(
+        place.root.join("asks.jsonl"),
+        format!(r#"{{"at":"x","words":"{words}","owner":"Y"}}"#),
+    )
+    .expect("a ledger");
+    let (others, _) = UNPLACED[1];
+    run_at(&place, others, true, AT + 30 * 60_000);
+    let heard = place.heard();
+    assert!(
+        heard.len() == 1 && !heard[0].carried,
+        "a ledger carried a pain kept apart by its mark alone: {heard:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+        "",
+        "a pain kept apart by its mark alone was written into the misses ledger"
+    );
 }
 
 #[test]
