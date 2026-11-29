@@ -1253,7 +1253,7 @@ pub fn file(
             continue;
         };
         let key = one.key.clone();
-        owe::owe(
+        owe::file(
             ledger,
             Owed {
                 key: one.key,
@@ -1269,6 +1269,7 @@ pub fn file(
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
+            by_the_hour(m),
             date,
             now,
         );
@@ -1283,6 +1284,13 @@ pub fn file(
         told.push((one.owner, one.text));
     }
     told
+}
+
+/// What an ask the hour files from `m` says of who filed it: the hour,
+/// from the measure, rather than its owner with `cadence owe`, which its
+/// owner never typed.
+fn by_the_hour(m: &Measure) -> String {
+    format!("filed by cadence's hour from its {} measure", m.key)
 }
 
 /// Files the asks about claims of his rule, once [`file`] has closed
@@ -1337,7 +1345,7 @@ pub fn ask_claims(
             continue;
         }
         left -= 1;
-        owe::owe(
+        owe::file(
             ledger,
             Owed {
                 key: one.key,
@@ -1350,6 +1358,7 @@ pub fn ask_claims(
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
+            by_the_hour(m),
             date,
             now,
         );
@@ -3042,6 +3051,11 @@ mod tests {
         let mut ledger = Vec::new();
         let first = ask_claims(&mut ledger, read, "2026-11-26", 1000, true);
         assert_eq!(first.len(), 1, "the claim's sender wasn't asked: {first:?}");
+        assert_eq!(
+            ledger[0].evidence,
+            "filed by cadence's hour from its rulings-unsourced measure",
+            "an ask the hour filed reads as its owner's own"
+        );
         let later = 1000 + DAY + 1;
         assert!(
             !asked_lately(&ledger, "T6E7X6", later) && ledger.iter().all(|e| e.open),

@@ -86,12 +86,19 @@ fn due_at(when: &str, zone: &TimeZone) -> Result<i64, String> {
         .map_err(|_| format!("--due {when} isn't a time such as 2026-11-14T18:00"))
 }
 
-/// Files `owed` in `ledger` on `date`, at `now`: a must already open under
-/// its key takes the new date and words, so filing again moves it, and is
-/// said late again should its new date pass.
+/// Files `owed` in `ledger` on `date`, at `now`, as its owner filed it
+/// with `cadence owe`, as [`file`] does.
 pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
-    let fell_when = format!("its owner's `cadence owe --done {}`", owed.key);
     let evidence = format!("filed by {} with `cadence owe`", owed.owner);
+    file(ledger, owed, evidence, date, now);
+}
+
+/// Files `owed` in `ledger` on `date`, at `now`, with `evidence` saying who
+/// filed it, since the hour files asks its owners never typed: a must
+/// already open under its key takes the new date and words, so filing
+/// again moves it, and is said late again should its new date pass.
+pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, now: i64) {
+    let fell_when = format!("its owner's `cadence owe --done {}`", owed.key);
     // A finding of cadence's own under the key stays as it is, so a must
     // filed over it can't close it without its owner's word of the fix.
     if let Some(entry) = ledger
