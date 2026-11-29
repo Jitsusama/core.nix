@@ -166,10 +166,12 @@ let
     )}"
     # A stop waits this long for the calls in flight, and ends sooner once
     # none is. The default minute cut 174 of 201 at a restart on
-    # 2026-11-29, each charged and asked again, since an opus call runs
-    # past 150 s; units.nix sizes the stop timeout past this.
+    # 2026-11-29, each charged and asked again; the calls it cut had run
+    # 70 to 151 s. It is no longer, since a switch's activation waits for
+    # the stop within its own five minutes; units.nix sizes the stop
+    # timeout past this.
     "--lends-drain-within"
-    "240"
+    "150"
   ];
   # The person's table of which receptors' climbs the node says, from the
   # store as the declaration is: the node refuses one any other account
