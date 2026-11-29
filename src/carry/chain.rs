@@ -530,9 +530,11 @@ impl Logs {
         continued
     }
 
-    /// The sentence naming each log of `session`, by its path, where they
-    /// don't all say what it continues ([`Self::follows`]), so the copy
-    /// that isn't its own can be found; none where they agree. It says
+    /// The sentence naming the logs of `session`, by their paths, where
+    /// they don't all say what it continues ([`Self::follows`]), so the
+    /// copy that isn't its own can be found; none where they agree. Past
+    /// [`LOGS_NAMED`] it counts the rest rather than naming them, so a
+    /// folder of planted copies can't swamp the node's log. It says
     /// nothing of a claim, as it's said wherever a lapse's walk meets
     /// the session, a claim held behind it ([`Lapsed::Held`]) or none.
     #[must_use]
@@ -541,11 +543,16 @@ impl Logs {
         let found = self.found.get(session)?;
         let paths: Vec<String> = found
             .iter()
+            .take(LOGS_NAMED)
             .map(|log| shown(&log.display().to_string()))
             .collect();
+        let rest = match found.len().saturating_sub(LOGS_NAMED) {
+            0 => String::new(),
+            more => format!(" and {more} more"),
+        };
         Some(format!(
             "the {} logs named for {} don't all say what it continues, so it can't be told \
-             until the one that isn't its own is moved: {}",
+             until the one that isn't its own is moved: {}{rest}",
             found.len(),
             shown(session),
             paths.join(", ")
@@ -655,6 +662,12 @@ impl std::fmt::Display for Lapsed {
         }
     }
 }
+
+/// The most logs of one session [`Logs::disagreeing`] names by their
+/// paths: a stray copy is most often one beside the session's own, so
+/// room for a few, short of a folder of planted copies swamping the
+/// node's log, while the count of the rest says how many more to find.
+const LOGS_NAMED: usize = 4;
 
 /// The most of a log's first line read: pi's header is a few hundred
 /// bytes, so one longer is cut here, and isn't read on; cut, it is
@@ -1831,11 +1844,44 @@ mod tests {
                 .disagreeing("s-weigh"),
             Some(format!(
                 "the 8 logs named for s-weigh don't all say what it continues, so it can't \
-                 be told until the one that isn't its own is moved: {}",
-                paths.join(", ")
+                 be told until the one that isn't its own is moved: {} and 4 more",
+                paths[..4].join(", ")
             )),
             "in their paths' order, so the sentence a node says once is the same at every \
              lapse's scan, never said again as a folder reads in another order"
+        );
+    }
+
+    #[test]
+    fn logs_that_disagree_past_a_few_are_counted_rather_than_named() {
+        let logs = tempfile::tempdir().expect("a temporary folder");
+        let log = "2026-11-23T11-31-00-000Z_s-weigh.jsonl";
+        let folder = |at: usize| logs.path().join(format!("--home-kestrel-{at:03}--"));
+        // A session's log planted in many folders, each naming another.
+        for at in 0..60 {
+            fs::create_dir_all(folder(at)).expect("made");
+            fs::write(
+                folder(at).join(log),
+                format!("{{\"id\":\"s-weigh\",\"parentSession\":\"s-elder-{at}\"}}\n"),
+            )
+            .expect("written");
+        }
+        let said = Logs::scan(logs.path())
+            .expect("scanned")
+            .disagreeing("s-weigh")
+            .expect("its logs disagree");
+        let named = |at: usize| said.contains(&folder(at).join(log).display().to_string());
+        assert!(
+            said.starts_with("the 60 logs named for s-weigh"),
+            "counting them all: {said}"
+        );
+        assert!(
+            (0..4).all(named) && !(4..60).any(named),
+            "naming the first few by their paths, never the rest: {said}"
+        );
+        assert!(
+            said.ends_with(" and 56 more"),
+            "and how many more there are to find: {said}"
         );
     }
 
