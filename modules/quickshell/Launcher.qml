@@ -13831,10 +13831,12 @@ Scope {
     // first frame niri presented that was the opening's first frame or
     // after it, as frame-presentation.patch says (Joel, 2026-11-10: "we
     // need 50ms launch ... that is time from trigger to visible on the
-    // screen"). Each frame from the ask asks again, so the frame the
-    // opening drew is told even when the thread is busy after it; the
-    // answer is niri's own time, however late the thread reads it. It asks
-    // only while an opening waits to be shown, never while shut.
+    // screen"). Every frame from the ask is followed (the surface's
+    // FramePresentation.following), so the frame the opening drew is told
+    // even when the thread is busy after it, as asking again on each
+    // answer missed it (Presented.shownFirst); the answer is niri's own
+    // time, however late the thread reads it. It follows only while an
+    // opening waits to be shown, never while shut.
     property real presentedFrom: -1
     property bool presentedFromChord: false
     property int presentedFrame: -1
@@ -13846,6 +13848,18 @@ Scope {
     // it waited after its swap (Presented.shownSaid).
     property int presentedShown: -1
     property bool presentedTimed: false
+    // The frames begun before the opening was asked up, the newest of its
+    // own niri dropped, and the frames begun when one dropped with none
+    // after it last asked for one more, -1 before any (Presented.asksAgain).
+    property int presentedBegun: -1
+    property int presentedDropped: -1
+    property int presentedAskedAgain: -1
+    // When the opening was asked up, kept apart from presentedFrom, which
+    // its chord can move earlier, so asking stops a set time after the ask.
+    property real presentedAskedAt: -1
+    // Niri's answers before the opening's frame is known, each
+    // `{frame, at}`, which may hold that frame's (Presented.answersWith).
+    property var presentedAnswers: []
     // Whether the journal has said niri gives no presentation times, said
     // once a shell: without them no opening, key or change says when niri
     // showed it, and nothing fails silently (Y2YBTS, 2026-11-11).
@@ -13869,13 +13883,31 @@ Scope {
         presentedAt = -1;
         presentedShown = -1;
         presentedTimed = false;
+        presentedBegun = surface.FramePresentation.framesBegun;
+        presentedDropped = -1;
+        presentedAskedAgain = -1;
+        presentedAskedAt = from;
+        presentedAnswers = [];
         surface.FramePresentation.ask();
     }
     // The frame begun with the card first drawn at its size, numbered as
     // the window counts them.
     function presentedSized(frame) {
         if (presentedFrom >= 0 && presentedFrame < 0 && typeof frame === "number")
-            presentedFrame = frame;
+            presentedFrameIs(frame);
+    }
+    // The opening's frame known, niri's answer for it, or for the first
+    // after it, is taken if it came first.
+    function presentedFrameIs(frame) {
+        presentedFrame = frame;
+        const shown = Presented.shownFirst(presentedAnswers, frame);
+        presentedAnswers = [];
+        if (shown === null) {
+            presentedAsksAgain();
+            return;
+        }
+        presentedAt = shown.at;
+        presentedShown = shown.frame;
     }
     function presentedDrawn(from, fromChord, frame) {
         if (presentedFrom < 0)
@@ -13884,8 +13916,8 @@ Scope {
         presentedFromChord = fromChord;
         presentedTimed = true;
         if (presentedFrame < 0)
-            presentedFrame = typeof frame === "number" ? frame
-                : surface.FramePresentation.framesBegun;
+            presentedFrameIs(typeof frame === "number" ? frame
+                : surface.FramePresentation.framesBegun);
         if (presentedAt >= 0)
             presentedSaid(Math.round(presentedAt - presentedFrom));
     }
@@ -13899,10 +13931,13 @@ Scope {
             presentedSaid(-1);
             return;
         }
-        if (presentedFrame < 0 || frame < presentedFrame) {
-            surface.FramePresentation.ask();
+        if (presentedFrame < 0) {
+            presentedAnswers = Presented.answersWith(presentedAnswers, { frame, at });
             return;
         }
+        // Taken once, by the first at or after the opening's frame.
+        if (frame < presentedFrame || presentedAt >= 0)
+            return;
         presentedAt = at;
         presentedShown = frame;
         if (!presentedTimed)
@@ -13910,31 +13945,43 @@ Scope {
         presentedSaid(Math.round(at - presentedFrom));
     }
     function frameDiscarded(frame) {
-        if (presentedWaiting.length > 0) {
-            if (cardUp)
-                surface.FramePresentation.ask();
-            else
-                presentedWaiting = [];
-        }
+        if (!cardUp)
+            presentedWaiting = [];
+        else if (Presented.stillAsks(presentedWaiting, KeyTimes.now()))
+            surface.FramePresentation.ask();
         if (presentedFrom < 0)
             return;
-        if (cardUp)
-            surface.FramePresentation.ask();
-        else
+        if (!cardUp) {
             presentedSaid(-1);
+            return;
+        }
+        presentedDropped = Math.max(presentedDropped, frame);
+        presentedAsksAgain();
+    }
+    function presentedAsksAgain() {
+        const begun = surface.FramePresentation.framesBegun;
+        const opening = { from: presentedBegun, frame: presentedFrame,
+            asked: presentedAskedAgain, shown: presentedAt >= 0,
+            waited: KeyTimes.now() - presentedAskedAt };
+        if (!Presented.asksAgain(presentedDropped, begun, opening))
+            return;
+        presentedAskedAgain = begun;
+        surface.FramePresentation.ask();
     }
     function presentedSaid(ms) {
         const from = presentedFromChord ? "the chord" : "the ask";
         presentedFrom = -1;
-        const last = openingsTimed[openingsTimed.length - 1];
-        if (last)
-            openingsTimed = openingsTimed.slice(0, -1)
-                .concat([Object.assign({}, last, { presented: ms })]);
+        presentedAnswers = [];
+        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms);
         const shown = ms >= 0 && presentedShown > 0
             ? Presented.shownSaid(surface.FramePresentation.timesOf(presentedShown), presentedAt)
             : "";
+        // Followed past its presenting, an opening shut before it was timed
+        // was presented all the same, and is said so.
         console.info(ms >= 0
             ? `launcher: opening presented ${ms} ms from ${from}${shown}`
+            : presentedAt >= 0
+            ? "launcher: opening closed before it was timed, though niri presented it"
             : "launcher: opening closed before niri presented it");
         presentedFill("presented");
     }
@@ -13946,12 +13993,16 @@ Scope {
     // presented at or after it, a frame niri dropped being shown by the
     // next. Asked for only while a key's frame waits, never while shut.
     // Each is told the frame niri answered too, the one whose refresh it
-    // timed, which needn't be the frame it waited on.
+    // timed, which needn't be the frame it waited on. A frame dropped asks
+    // for one more while one waits within a second of its ask
+    // (Presented.stillAsks), so a screen that presents nothing, as a locked
+    // one with the card up, isn't asked forever; past it, each is told by
+    // whatever frame next reaches the screen.
     property var presentedWaiting: []
     function presentedAwait(from, said) {
         if (!presentedAvailable())
             return;
-        presentedWaiting = presentedWaiting.concat([{ from, said,
+        presentedWaiting = presentedWaiting.concat([{ from, said, asked: KeyTimes.now(),
             frame: surface.FramePresentation.framesBegun + 1 }]);
         surface.FramePresentation.ask();
     }
@@ -13976,7 +14027,7 @@ Scope {
         presentedWaiting = presentedWaiting.filter(one => frame < one.frame);
         for (const one of due)
             one.said(at, frame);
-        if (presentedWaiting.length > 0)
+        if (Presented.stillAsks(presentedWaiting, KeyTimes.now()))
             surface.FramePresentation.ask();
     }
 
@@ -14658,6 +14709,7 @@ Scope {
             : WlrKeyboardFocus.None
         WlrLayershell.namespace: "launcher"
         // When niri showed an opening's frames (presentedBegin).
+        FramePresentation.following: root.presentedFrom >= 0
         FramePresentation.onPresented: (frame, at) => root.framePresented(frame, at)
         FramePresentation.onDiscarded: frame => root.frameDiscarded(frame)
 

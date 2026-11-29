@@ -709,7 +709,7 @@ impl State {
 
     /// Keeps the point that warned a card off its chooser until `until`
     /// instead, if it's still the one kept off, as the machine wakes and
-    /// the warning's end is timed again (`Wifid::retime_warnings`).
+    /// the warning's end is timed again (`retime_warnings`).
     pub fn retimed(&mut self, card: &str, point: &str, until: Instant) {
         if let Some(warning) = self.warned_off.get_mut(card)
             && warning.point.eq_ignore_ascii_case(point)
@@ -1920,9 +1920,13 @@ mod tests {
         state.retimed("wlan2", &warned.to_uppercase(), minute);
 
         assert_eq!(
-            state.warned_from("wlan2", minute),
-            None,
-            "a keep-off timed again to end at the minute still kept its point off then"
+            (
+                state.warned_from("wlan2", now + Duration::from_millis(59_999)),
+                state.warned_from("wlan2", minute)
+            ),
+            (Some(&*warned), None),
+            "a keep-off timed again to end sooner, at the minute, didn't last to then, or still \
+             kept its point off then"
         );
     }
 
@@ -1945,17 +1949,6 @@ mod tests {
             ),
             (Some(&*warned), None),
             "a keep-off timed again to end later didn't last to its new end, or outlasted it"
-        );
-        let minute = now + Duration::from_secs(60);
-        state.retimed("wlan2", &warned, minute);
-
-        assert_eq!(
-            (
-                state.warned_from("wlan2", last(minute)),
-                state.warned_from("wlan2", minute)
-            ),
-            (Some(&*warned), None),
-            "a keep-off timed again to end sooner didn't last to its new end, or outlasted it"
         );
     }
 

@@ -511,10 +511,8 @@ async fn follow(
                 }
             }
             Some(sleep) = sleeps.recv() => {
-                if wakes(&sleep) {
-                    wifid.retime_warnings();
-                    networks.asked.send_modify(|asked| *asked += 1);
-                }
+                let keep_offs = (wifid.warned, wifid.arrivals, wifid.state);
+                take_sleep(&sleep, keep_offs, &networks.asked);
             }
             else => return Ok(()),
         }
@@ -525,6 +523,55 @@ async fn follow(
 /// `start` as the machine goes to sleep, and its end as it wakes.
 fn wakes(sleep: &PrepareForSleep) -> bool {
     sleep.args().is_ok_and(|args| !args.start)
+}
+
+/// Where a keep-off is timed again as the machine wakes: the warnings
+/// kept, what the moves keep off and what the chooser keeps off.
+type KeepOffs<'a> = (
+    &'a RefCell<Warned>,
+    &'a RefCell<Arrivals>,
+    &'a watch::Sender<State>,
+);
+
+/// Takes in logind's word that the machine goes to sleep or wakes: as it
+/// wakes, each keep-off is timed again by its warning and every network
+/// is checked again (`asked`); as it goes to sleep, nothing is done. Over
+/// the parts it touches rather than `Wifid`, which holds the buses, so a
+/// test can drive it.
+fn take_sleep(sleep: &PrepareForSleep, keep_offs: KeepOffs<'_>, asked: &watch::Sender<u64>) {
+    if wakes(sleep) {
+        retime_warnings(keep_offs, clocks_now());
+        asked.send_modify(|asked| *asked += 1);
+    }
+}
+
+/// Times each keep-off again by the warning kept of it, as the machine
+/// wakes, `clocks` being now on both clocks as `clocks_now` reads them. A
+/// point's warning runs by the point's own clock, which went on as the
+/// laptop slept, but an `Instant` stops then, so a keep-off timed by one
+/// outlasted the point's word by the sleep, and ended later than the same
+/// warning read back after a restart (warned.rs). A keep-off whose warning
+/// couldn't be kept stays as it was.
+fn retime_warnings((warned, arrivals, state): KeepOffs<'_>, clocks: io::Result<(Instant, Boot)>) {
+    let (now, boot) = match clocks {
+        Ok(clocks) => clocks,
+        Err(error) => {
+            eprintln!(
+                "<4>can't time the keep-offs again as wifid wakes, as it can't read the boot \
+                 clock: {error}"
+            );
+            return;
+        }
+    };
+    for (card, point, until) in warned.borrow().ends(now, boot) {
+        arrivals.borrow_mut().retimed(&card, &point, until);
+        change(state, |state| state.retimed(&card, &point, until));
+        let left = until.saturating_duration_since(now);
+        if !left.is_zero() {
+            let left = minutes_more(left);
+            println!("<7>{card} keeps off {point} for {left}, timed as it woke");
+        }
+    }
 }
 
 /// Takes in every signal of wpa_supplicant's queued now, once the tasks
@@ -1658,8 +1705,11 @@ fn landed_from(
 /// before then says so in no signal wifid hears, and would stay joining,
 /// its warnings never settled, until it next moved. `landing_of` reads
 /// whether a card has landed and the point it's at, as `landing` does, or
-/// says why it couldn't; each card it couldn't read is said, once, for
-/// the journal, as it's left joining.
+/// says why it couldn't; each card it couldn't read is said once, as it's
+/// left joining, by a journal line, its priority with it, so the caller
+/// only writes each out. Unused, the lines would be lost without a word,
+/// so the compiler refuses a caller that drops them.
+#[must_use]
 async fn settle_joins_by(
     state: &watch::Sender<State>,
     landing_of: impl AsyncFn(&str) -> Result<(bool, Option<String>), String>,
@@ -1670,7 +1720,9 @@ async fn settle_joins_by(
         match landing_of(&card).await {
             Ok((true, point)) => change(state, |state| state.landed_at(&card, point)),
             Ok((false, _)) => {}
-            Err(error) => said.push(format!("can't read how far {card} has joined: {error}")),
+            Err(error) => said.push(format!(
+                "<4>can't read how far {card} has joined, so it's left joining: {error}"
+            )),
         }
     }
     said
@@ -1940,6 +1992,17 @@ fn take_in_warnings(
 /// warning's end is carried from one to the other by the gap between them.
 fn clocks_now() -> io::Result<(Instant, Boot)> {
     Boot::now().map(|boot| (Instant::now(), boot))
+}
+
+/// Now, by an `Instant` and on the boot clock, read together as
+/// `clocks_now` reads them, but the `Instant` read all the same where the
+/// boot clock can't be, as a point is kept off by the moves and the
+/// chooser without it.
+fn now_on_either_clock() -> (Instant, io::Result<Boot>) {
+    match clocks_now() {
+        Ok((now, boot)) => (now, Ok(boot)),
+        Err(error) => (Instant::now(), Err(error)),
+    }
 }
 
 /// Keeps the moves and the chooser off each point whose warning a wifid
@@ -2357,9 +2420,11 @@ impl Wifid<'_> {
     /// are first followed, as `settle_joins_by` says, through wpa_supplicant.
     async fn settle_joins(&self) {
         let landing_of = async |card: &str| {
-            let path = self.supplicant.get_interface(card).await.map_err(|error| {
-                format!("wpa_supplicant can't find it, so it's left joining: {error}")
-            })?;
+            let path = self
+                .supplicant
+                .get_interface(card)
+                .await
+                .map_err(|error| format!("wpa_supplicant can't find it: {error}"))?;
             let read = match interface(self.bus, path).await {
                 Ok(interface) => landing(&interface).await,
                 Err(error) => Err(error),
@@ -2368,35 +2433,7 @@ impl Wifid<'_> {
             Ok((landed, point.as_ref().map(ToString::to_string)))
         };
         for said in settle_joins_by(self.state, landing_of).await {
-            eprintln!("<4>{said}");
-        }
-    }
-
-    /// Times each keep-off again by the warning kept of it, as the machine
-    /// wakes. A point's warning runs by the point's own clock, which went
-    /// on as the laptop slept, but an `Instant` stops then, so a keep-off
-    /// timed by one outlasted the point's word by the sleep, and ended
-    /// later than the same warning read back after a restart (warned.rs).
-    /// A keep-off whose warning couldn't be kept stays as it was.
-    fn retime_warnings(&self) {
-        let (now, boot) = match Boot::now() {
-            Ok(boot) => (Instant::now(), boot),
-            Err(error) => {
-                eprintln!(
-                    "<4>can't time the keep-offs again as wifid wakes, as it can't read the boot \
-                     clock: {error}"
-                );
-                return;
-            }
-        };
-        for (card, point, until) in self.warned.borrow().ends(now, boot) {
-            self.arrivals.borrow_mut().retimed(&card, &point, until);
-            change(self.state, |state| state.retimed(&card, &point, until));
-            let left = until.saturating_duration_since(now);
-            if !left.is_zero() {
-                let left = minutes_more(left);
-                println!("<7>{card} keeps off {point} for {left}, timed as it woke");
-            }
+            eprintln!("{said}");
         }
     }
 
@@ -4122,8 +4159,7 @@ impl Wifid<'_> {
             let lasts = request.keeps_off(&followed);
             // The boot clock is read with `now`, as the kept copy of the
             // warning's end is carried between them by their gap.
-            let now = Instant::now();
-            let boot = Boot::now();
+            let (now, boot) = now_on_either_clock();
             let until = lasts.map(|lasts| now + lasts);
             self.arrivals
                 .borrow_mut()
@@ -4721,8 +4757,19 @@ mod tests {
     #[tokio::test]
     async fn a_card_found_joining_as_wifid_starts_is_settled_once_landed_or_said_unread() {
         const DESK: &str = "/fi/w1/wpa_supplicant1/Interfaces/1/BSSs/3";
+        const DESK_ADDRESS: &str = "02:00:00:00:03:00";
         let state = watch::Sender::new(State::default());
         change(&state, |state| {
+            let desk = air::Heard {
+                name: "Lantern".to_owned(),
+                security: state::Security::Personal,
+                signal: -50,
+                bssid: DESK_ADDRESS.to_owned(),
+                frequency: 2437,
+                age: 0,
+                radio: radio::Radio::default(),
+            };
+            state.heard(DESK, Some(desk), boot::Instant::now());
             for card in ["wlan2", "wlan3", "wlan4"] {
                 state.joining(card);
             }
@@ -4742,9 +4789,18 @@ mod tests {
              unread was taken as landed"
         );
         assert_eq!(
+            state.borrow().point_of("wlan2").as_deref(),
+            Some(DESK_ADDRESS),
+            "a card found landed as wifid started wasn't put at the point it landed on"
+        );
+        assert_eq!(
             said,
-            vec!["can't read how far wlan4 has joined: wpa_supplicant can't find it".to_owned()],
-            "a card whose join couldn't be read wasn't said once"
+            vec![
+                "<4>can't read how far wlan4 has joined, so it's left joining: wpa_supplicant \
+                 can't find it"
+                    .to_owned()
+            ],
+            "a card whose join couldn't be read wasn't said once, as left joining"
         );
     }
 
@@ -4773,6 +4829,7 @@ mod tests {
 
     #[test]
     fn the_keep_offs_are_timed_again_as_the_machine_wakes_not_as_it_sleeps() {
+        const DESK: &str = "02:00:00:00:01:00";
         let said = |start: bool| {
             let message = zbus::Message::signal(
                 "/org/freedesktop/login1",
@@ -4783,14 +4840,43 @@ mod tests {
             .expect("logind's word of sleep couldn't be built");
             PrepareForSleep::from_message(message).expect("not logind's word of sleep")
         };
+        let folder = tempfile::tempdir().expect("a folder");
+        let (now, boot) = clocks_now().expect("the boot clock");
+        let mut warned = Warned::none(&folder.path().join("warned"));
+        warned
+            .warned("wlan2", DESK, now + Duration::from_secs(600), (now, boot))
+            .expect("kept");
+        let warned = RefCell::new(warned);
+        // Kept off a minute, sooner than the warning ends, as a keep-off
+        // timed before a sleep differs from its warning once it wakes.
+        let minute = now + Duration::from_secs(60);
+        let arrivals = RefCell::new(Arrivals::default());
+        arrivals.borrow_mut().warned("wlan2", DESK, minute);
+        let state = watch::Sender::new(State::default());
+        change(&state, |state| state.kept_off("wlan2", DESK, minute));
+        let asked = watch::Sender::new(0);
+        let later = now + Duration::from_secs(120);
+        let kept_off_later = || {
+            (
+                arrivals.borrow().drops("wlan2", DESK, later),
+                state.borrow().warned_from("wlan2", later).is_some(),
+                *asked.borrow(),
+            )
+        };
 
-        assert!(
-            wakes(&said(false)),
-            "logind's word that the machine wakes wasn't taken as waking"
+        take_sleep(&said(true), (&warned, &arrivals, &state), &asked);
+        assert_eq!(
+            kept_off_later(),
+            (false, false, 0),
+            "going to sleep timed a keep-off again by its warning, or checked the networks again"
         );
-        assert!(
-            !wakes(&said(true)),
-            "logind's word that the machine sleeps was taken as waking"
+        take_sleep(&said(false), (&warned, &arrivals, &state), &asked);
+
+        assert_eq!(
+            kept_off_later(),
+            (true, true, 1),
+            "waking didn't time the moves' or the chooser's keep-off again by its warning, or \
+             check the networks again"
         );
     }
 
