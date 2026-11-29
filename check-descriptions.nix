@@ -2768,9 +2768,9 @@
     from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and
     queue, the queue's jobs and the queue whole from the login's runtime folder, the void's
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
-    the launcher reads it, a wait with no id by its title; and each node lending nothing on Linux,
-    and each on a Mac, restarts when what it serves changes, since it reads that only as it
-    starts
+    the launcher reads it, a wait with no id by its title; and each node on Linux, through its
+    follower, and each on a Mac, restarts when what it serves changes, since it reads that only
+    as it starts
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2830,9 +2830,11 @@
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
     the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder, is kept running by a switch, which would otherwise wait on a drain past
-    sd-switch's 120 s, while a node lending nothing isn't, and is given a stop timeout at least a
-    minute past its drain, its fields exactly those the locked mycelium's lender parses the file
+    config folder; every Linux node, of either realm and lending or not, is kept running by a
+    switch, which would otherwise wait on a drain past sd-switch's 120 s, and has a follower the
+    switch restarts instead, which asks for the node's restart without waiting, and whose
+    triggers a lowered cap changes; the lending node is given a stop timeout at least a minute
+    past its drain, which the locked mycelium reads in seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
     into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
     them and no field attribute but default, which a scan shown to refuse eleven other layouts
     reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend

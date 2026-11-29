@@ -167,9 +167,9 @@ let
     # A stop waits this long for the calls in flight, and ends sooner once
     # none is. The default minute cut 174 of 201 at a restart on
     # 2026-11-29, each charged and asked again, since an opus call runs
-    # past 150 s. No switch waits on the stop, since a switch keeps a
-    # lending node running (units.nix), which sizes the stop timeout past
-    # this.
+    # past 150 s. No switch waits on the stop, since a switch asks for the
+    # node's restart without waiting on it (units.nix), which sizes the
+    # stop timeout past this.
     "--lends-drain-within"
     "240"
   ];
@@ -346,7 +346,15 @@ let
           "ForwardAgent=no"
         ]
     );
-  inherit (import ./units.nix { inherit config lib servesIn; }) linuxNode macNode;
+  units = import ./units.nix {
+    inherit
+      config
+      lib
+      pkgs
+      servesIn
+      ;
+  };
+  inherit (units) linuxNode macNode;
   describe = realm: "Carries the harness mesh between the machines of the ${realm} realm";
   # Each machine reads, each minute, how evenly the home realm's machines
   # carry its work, and keeps each reading a file a day in mycelium's state,
@@ -696,24 +704,6 @@ in
     })
     (lib.mkIf (isLinux && serving) {
       systemd.user.services = {
-        # Every session's socket goes through the machine's own node, so it
-        # keeps a hard floor among the sessions it serves, which agents.slice
-        # backs (modules/slices). On 2026-11-28 the sessions sat at their
-        # slice's 28.1 GB ceiling with 22.7 GB more in swap, reclaimed with
-        # the node among them: 2.63 million of its pages faulted back in its
-        # first two and a half hours. With these floors set at 14:56 it held
-        # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
-        # giving way 696 times while the hard one held. A further realm's
-        # node keeps none, since that day's held 6 MB.
-        mycelium =
-          lib.recursiveUpdate
-            (linuxNode (describe cfg.realm) node cfg.signsInWith cfg.realm (lendArgs != [ ]))
-            {
-              Service = {
-                MemoryMin = "2560M";
-                MemoryLow = "3G";
-              };
-            };
         mycelium-balance = {
           Unit = {
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
@@ -731,11 +721,27 @@ in
           Install.WantedBy = [ "default.target" ];
         };
       }
-      // lib.mapAttrs' (
+      # Every session's socket goes through the machine's own node, so it
+      # keeps a hard floor among the sessions it serves, which agents.slice
+      # backs (modules/slices). On 2026-11-28 the sessions sat at their
+      # slice's 28.1 GB ceiling with 22.7 GB more in swap, reclaimed with
+      # the node among them: 2.63 million of its pages faulted back in its
+      # first two and a half hours. With these floors set at 14:56 it held
+      # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
+      # giving way 696 times while the hard one held. A further realm's
+      # node keeps none, since that day's held 6 MB.
+      // lib.recursiveUpdate (linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith cfg.realm) {
+        mycelium.Service = {
+          MemoryMin = "2560M";
+          MemoryLow = "3G";
+        };
+      }
+      // lib.concatMapAttrs (
         realm: words:
-        lib.nameValuePair "mycelium-${realm}" (
-          linuxNode (describe realm) words cfg.alsoJoins.${realm}.signsInWith realm false
-        )
+        let
+          inherit (cfg.alsoJoins.${realm}) signsInWith;
+        in
+        linuxNode "mycelium-${realm}" (describe realm) words signsInWith realm
       ) furtherNodes;
     })
     (lib.mkIf (isDarwin && serving) {
