@@ -23,6 +23,16 @@ use serde_json::{Map, Value};
 /// twice is kept once, by its cursor.
 const OVERLAP: i64 = 60;
 
+/// How long since a reader was last read the unmatched read goes back
+/// for it, three ticks: past that, it's filled by its own matched read.
+/// Bounded only by how far back the reader looks, a gap of days would
+/// read days of the whole journal into memory in one tick, and each read
+/// failing would make the next bigger (#7554's round, F19).
+const FORWARD_AT_MOST: i64 = 15 * 60;
+
+/// What journalctl writes once a read that worked found nothing.
+const NO_ENTRIES: &str = "-- No entries --";
+
 /// The fields kept of a line: those `units::restarts` reads, those
 /// journalctl's short-unix output writes, and the boot it was written in.
 const KEPT: [&str; 14] = [
@@ -101,9 +111,12 @@ pub const UPDATES: Want = Want {
     takes: the_updates,
 };
 
+/// A line naming the unit in `UNIT` is systemd's about it only from PID
+/// 1, as `journalctl -u` trusts it; any process can write that field
+/// (#7554's round, F27).
 fn the_updates(fields: &Map<String, Value>) -> bool {
     let unit = "update-to-main.service";
-    is(fields, "_SYSTEMD_UNIT", unit) || is(fields, "UNIT", unit)
+    is(fields, "_SYSTEMD_UNIT", unit) || (is(fields, "UNIT", unit) && is(fields, "_PID", "1"))
 }
 
 /// The kernel's out-of-memory kills over a week, which the card reads the
@@ -142,7 +155,8 @@ struct Kept {
 /// Each reader's lines in the `keep` before `now`, reading each journal
 /// with no matches once, from the oldest of its readers' last reads on.
 /// A reader with nothing kept, or none read for longer than it looks
-/// back, is filled by its own matched read instead. `run` runs journalctl
+/// back or for longer than [`FORWARD_AT_MOST`], is filled by its own
+/// matched read instead. `run` runs journalctl
 /// with the arguments given, answering what it wrote or why it failed. A
 /// read that fails leaves what its readers kept as it was, and says so on
 /// stderr, so the next tick reads again from the same place.
@@ -162,7 +176,7 @@ pub fn forward(
         let mut fresh = Vec::new();
         for want in wants.iter().filter(|w| w.journal == journal) {
             let read = kept.get(want.name).map_or(0, |k| k.read);
-            if read > 0 && now - read <= want.keep {
+            if read > 0 && now - read <= want.keep.min(FORWARD_AT_MOST) {
                 fresh.push(want);
                 continue;
             }
@@ -259,6 +273,31 @@ pub fn tick(
         updates: short_unix(&kept[UPDATES.name], None),
         kernel: short_unix(&kept[KERNEL.name], boot.as_deref()),
     }
+}
+
+/// What journalctl answered to `asked`, by the `code` it exited with and
+/// what it wrote to `out` and `err`. One asked with `--grep` exits 1 when
+/// nothing matched, as grep does, having written [`NO_ENTRIES`] once its
+/// read worked (systemd's journalctl-show.c), which is no lines rather
+/// than a failed read: failed, the kernel's reader would never keep and
+/// would read its week by its match every tick (#7554's round, F21). A
+/// read that failed exits 1 before writing it.
+pub fn answered(
+    asked: &[String],
+    code: Option<i32>,
+    out: &[u8],
+    err: &[u8],
+) -> Result<String, String> {
+    let out = String::from_utf8_lossy(out);
+    let grepped = asked.iter().any(|a| a.starts_with("--grep"));
+    if code == Some(0) || (code == Some(1) && grepped && out.trim() == NO_ENTRIES) {
+        return Ok(out.into_owned());
+    }
+    let why = String::from_utf8_lossy(err)
+        .trim()
+        .replace(char::is_control, " ");
+    let how = code.map_or_else(|| "was stopped".to_owned(), |code| format!("exited {code}"));
+    Err(format!("journalctl {how}: {why}"))
 }
 
 /// journalctl's arguments for `journal`'s lines from `since` to `until`,

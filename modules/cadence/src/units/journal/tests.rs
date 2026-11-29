@@ -170,6 +170,63 @@ fn a_reader_not_read_for_longer_than_it_looks_back_is_filled_again() {
     );
 }
 
+/// Read forward from a gap of days, one tick would read days of the
+/// whole journal into memory (#7554's round, F19).
+#[test]
+fn a_reader_not_read_for_three_ticks_is_filled_not_read_forward() {
+    let folder = tempfile::tempdir().expect("a folder for the kept lines");
+    let _ = forward(folder.path(), &wants(), NOW, Stand::new("").run());
+    let later = Stand::new("");
+    let _ = forward(
+        folder.path(),
+        &wants(),
+        NOW + FORWARD_AT_MOST + 1,
+        later.run(),
+    );
+    let asked = later.asked.borrow();
+    assert!(
+        asked.len() == 1 && matched(&asked[0]),
+        "a reader idle past three ticks, within its hour, read everything since: {asked:?}"
+    );
+}
+
+/// journalctl exits 1 when a `--grep` matches nothing (#7554's round, F21).
+#[test]
+fn a_grep_matching_nothing_is_no_lines_and_any_other_failure_fails() {
+    let grep = ["-k".to_owned(), "--grep=oom-kill:".to_owned()];
+    assert_eq!(
+        answered(&grep, Some(1), b"-- No entries --\n", b"").map(|out| taken(&out, KERNEL.takes)),
+        Ok(Vec::new()),
+        "a grep matching nothing read as a failed read"
+    );
+    assert!(
+        answered(&["-u".to_owned()], Some(1), b"", b"no such unit").is_err()
+            && answered(&grep, Some(1), b"", b"Failed to open journal").is_err()
+            && answered(&grep, Some(1), b"half a line", b"").is_err()
+            && answered(&grep, None, b"", b"").is_err(),
+        "a failed read, or a stopped one, read as no lines"
+    );
+    assert_eq!(
+        answered(&grep, Some(0), b"a line\n", b""),
+        Ok("a line\n".to_owned()),
+        "a read that worked wasn't answered whole"
+    );
+}
+
+/// Any process can write `UNIT`; only systemd, PID 1, says it of a unit
+/// (#7554's round, F27).
+#[test]
+fn the_updates_take_a_unit_named_in_unit_only_from_systemd() {
+    let line = |pid: &str| -> Map<String, Value> {
+        serde_json::from_value(serde_json::json!({"UNIT": "update-to-main.service", "_PID": pid}))
+            .expect("fields")
+    };
+    assert!(
+        (UPDATES.takes)(&line("1")) && !(UPDATES.takes)(&line("4242")),
+        "systemd's line about the update unit was left out, or a forged one taken"
+    );
+}
+
 #[test]
 fn a_kept_line_reads_as_journalctl_writes_it() {
     let folder = tempfile::tempdir().expect("a folder for the kept lines");

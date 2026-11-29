@@ -310,8 +310,11 @@ fn run(args: &Args) -> io::Result<()> {
         }
     }
     let journals = units::journal::tick(&folder, now, |asked| {
-        let asked: Vec<&str> = asked.iter().map(String::as_str).collect();
-        command("journalctl", &asked).map_err(|err| err.to_string())
+        let out = Command::new("journalctl")
+            .args(asked)
+            .output()
+            .map_err(|err| format!("journalctl couldn't be run: {err}"))?;
+        units::journal::answered(asked, out.status.code(), &out.stdout, &out.stderr)
     });
     if let Some(orchestrator) = &args.orchestrator
         && let Err(err) = tell_units(&mesh, &folder, orchestrator, args, &journals.restarts, now)
