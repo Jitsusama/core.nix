@@ -2820,15 +2820,17 @@ impl<S: Store> End<S> {
         if !self.handover.releases {
             return Ok(());
         }
-        // The holds of the same reading as the sessions held, so a hold
-        // taken between the two reads isn't counted twice.
-        let reading = self.store.reading();
+        // The holds as they stand now, not as a reading of presence kept:
+        // a held build writes no presence, so its hold moves no reading,
+        // and one kept from before it would let this machine go while it
+        // runs. Its sessions are matched to these same holds, so none is
+        // counted twice; a hold newer than the reading counts on its own.
+        let held = self.held.as_deref().map(hold::held).unwrap_or_default();
         let held_as: Vec<Option<String>> = self
-            .living_in(&reading)
+            .living_in(&self.store.reading(), &held)
             .into_values()
             .map(|(_, id)| id)
             .collect();
-        let held = self.holds_in(&reading);
         let running = handover::running(&held_as, &held);
         self.handover.ran |= running > 0;
         let Handover { leaves, ran, .. } = self.handover;
@@ -3037,13 +3039,17 @@ impl<S: Store> End<S> {
     fn living(&self) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
         // One reading of presence, and of holds, shared by every link told
         // of the same change.
-        self.living_in(&self.store.reading())
+        let reading = self.store.reading();
+        self.living_in(&reading, &self.holds_in(&reading))
     }
 
     /// This machine's living sessions as `reading` says them, as
-    /// [`Self::living`] says, with the holds read for that reading.
-    fn living_in(&self, reading: &Reading) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
-        let held = self.holds_in(reading);
+    /// [`Self::living`] says, each with the id one of `held` keeps it by.
+    fn living_in(
+        &self,
+        reading: &Reading,
+        held: &[hold::Held],
+    ) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
         let boot = self.said.parks.then(store::folders::boot_id);
         reading
             .presences
@@ -3056,7 +3062,7 @@ impl<S: Store> End<S> {
                             .is_some_and(|boot| parked_in(&presence.body, boot.as_deref())))
             })
             .map(|presence| {
-                let id = mesh::held_by(presence, &held).map(|one| one.id.clone());
+                let id = mesh::held_by(presence, held).map(|one| one.id.clone());
                 (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
