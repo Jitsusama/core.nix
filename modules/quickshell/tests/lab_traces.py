@@ -17,6 +17,22 @@ from pathlib import Path
 # frames, which the profiler times apart.
 SCRIPTED = frozenset(("Binding", "HandlingSignal", "Javascript"))
 
+# The launcher's functions read by name, which the lab holds Launcher.qml to before profiling,
+# since one renamed would empty every span it marks without a word: an opening's (Openings) and a
+# search's (Parts).
+FUNCTIONS = (
+    "toggled",
+    "wakeOpen",
+    "beginOpening",
+    "openWorkDone",
+    "openDrawn",
+    "openShown",
+    "search",
+    "gathering",
+    "compose",
+    "live",
+)
+
 # What an opening's line says of its frame's time from its sync until the shell heard it swapped,
 # as launcher/Thread.js says it.
 SWAPPED = re.compile(r"(\d+) before the shell heard it swapped")
@@ -40,18 +56,19 @@ def spans_made() -> Spans:
     return defaultdict(lambda: defaultdict(Spent))
 
 
-def profiled(trace: Path, asked: set[str]) -> Spans:
+def profiled(trace: Path, asked: set[str], searched: int = 0) -> Spans:
     """Give what each place took inside each span of the profiler's trace, by the span's name.
 
     A place is a binding, handler or function by its kind, file and line. Its own time leaves out
     what it called that the profiler recorded too, so a handler holding the whole search is not
     named for it; its whole is all of it. The launcher's functions `asked` for are spans of
     their own, `within-<name>`, each call holding itself and what ran inside it, so the
-    function's own place in its span says what its calls took.
+    function's own place in its span says what its calls took. Its searches are numbered on from
+    the `searched` in traces read before it.
     """
     root = ET.parse(trace).getroot()  # noqa: S314, the trace this run wrote
     places: dict[str, str] = {}
-    parts = Parts()
+    parts = Parts(searched)
     within: dict[str, str] = {}
     kinds: dict[str, str] = {}
     for event in root.iter("event"):
@@ -233,12 +250,16 @@ def settled(trace: Path, *, fresh: bool) -> tuple[Spans, list[str]]:
     """Split each opening's toggled() at its own work's end, and say what its frame waited on.
 
     Root's open handler (whole) or beginOpening (kept) ends the opening's own work by calling
-    openWorkDone, and what toggled() runs after that is its settling: the other handlers and
-    bindings hearing `open` or `opening` turn. So each place a toggled() call runs is spanned
-    `<how>-working` before that call and `<how>-settling` after it, its own time split at it
-    where it straddles it, by how it opened (Opening). Each place the shell's thread ran from the
-    opening's frame's sync until it heard the frame swapped, as long as its line says that was,
-    is spanned `<how>-unheard`. Each opening is said too, its spans as the trace times them.
+    openWorkDone, and what toggled() runs after that is its settling. Whole, that's the other
+    handlers and bindings hearing `open` turn, as wakeOpen turned it before root's handler ran.
+    Kept, beginOpening turns `opening` before it calls openWorkDone, so what hears that runs in
+    its working, and its settling is little more than what follows the call: only the whole
+    halves name what settling spends, and kept-settling isn't theirs to compare. So each place a
+    toggled() call runs is spanned `<how>-working` before that call and `<how>-settling` after
+    it, its own time split at it where it straddles it, by how it opened (Opening). Each place the
+    shell's thread ran from the opening's frame's sync until it heard the frame swapped, as long
+    as its line says that was, is spanned `<how>-unheard`. Each opening is said too, its spans as
+    the trace times them.
     """
     root = ET.parse(trace).getroot()  # noqa: S314, the trace this run wrote
     places: dict[str, str] = {}
@@ -284,8 +305,11 @@ def tallied_in(spans: Spans, one: Held) -> None:
     if done is None:
         spent.own += one.before / 1e6
         return
-    spans[f"{name}-working"][one.place].own += one.before / 1e6
-    spans[f"{name}-settling"][one.place].own += one.after / 1e6
+    # The other half is given its part only where it ran some, since a place it never ran would
+    # stand among its costliest as nothing over 0.
+    for half, portion in (("working", one.before), ("settling", one.after)):
+        if portion > 0 or first == f"{name}-{half}":
+            spans[f"{name}-{half}"][one.place].own += portion / 1e6
 
 
 def settled_spans(
@@ -320,8 +344,8 @@ class Parts:
     is its showing as the step's line says it.
     """
 
-    def __init__(self) -> None:
-        """Begin outside any search, knowing none of its functions yet."""
+    def __init__(self, searched: int = 0) -> None:
+        """Begin outside any search, knowing none of its functions yet, after `searched` others."""
         self.functions: dict[str, set[str]] = {
             "search": set(),
             "gathering": set(),
@@ -331,7 +355,7 @@ class Parts:
         self.ends = 0
         self.part = ""
         self.gathered = 0
-        self.count = 0
+        self.count = searched
 
     def at(self, index: str, start: int, ends: int) -> list[str]:
         """Give the spans a range of this event, starting and ending so, falls in."""
@@ -383,15 +407,41 @@ def merged(into: Spans, spans: Spans) -> None:
             tally.whole += spent.whole
 
 
+def readable(traces: list[tuple[Path, bool]]) -> tuple[list[tuple[Path, bool]], list[str]]:
+    """Give the traces that parse, and for each that doesn't, its name and why.
+
+    A profiler asked to quit before its trace stopped growing may leave one cut short, and it
+    alone is left out, so the rest are still read and said.
+    """
+    read: list[tuple[Path, bool]] = []
+    unread: list[str] = []
+    for trace, fresh in traces:
+        try:
+            ET.parse(trace)  # noqa: S314, the trace this run wrote
+        except ET.ParseError as error:
+            unread.append(f"{trace.name}: {error}")
+        else:
+            read.append((trace, fresh))
+    return read, unread
+
+
 def gathered(traces: list[tuple[Path, bool]], asked: set[str]) -> tuple[Spans, list[str]]:
     """Give every trace's spans added together, and each of their openings said.
 
-    Each trace is a life of the shell's, and whether its profiler began with the shell.
+    Each trace is a life of the shell's, and whether its profiler began with the shell. Each
+    numbers its searches from the last trace's on, so `before#<n>` is one search, not the nth of
+    every trace added together.
     """
     spans = spans_made()
     opened: list[str] = []
+    searched = 0
     for trace, fresh in traces:
-        merged(spans, profiled(trace, asked))
+        each = profiled(trace, asked, searched)
+        searched = max(
+            (int(name.split("#", 1)[1]) for name in each if name.startswith("before#")),
+            default=searched,
+        )
+        merged(spans, each)
         split, lines = settled(trace, fresh=fresh)
         merged(spans, split)
         opened.extend(f"{trace.name} {line}" for line in lines)

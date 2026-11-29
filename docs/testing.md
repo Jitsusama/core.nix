@@ -625,16 +625,29 @@ waited and slept of its working among it, and the step out as
 `lab-chord`. `LAB_CHORD = "home"` opens home by the shell's toggle and
 closes it, as Super does. Each of those openings opens on what home kept,
 since the lab waits for home to be kept before its first, so
-`LAB_WHOLE = "first"` restarts the shell before each round, its first
-opening whole until home is first kept. Profiled, each opening's
-`toggled()` call is split where `openWorkDone` returned, as
-`whole-first-working`, `whole-working` or `kept-working` and the matching
-`-settling`, so what settling spends is named by place. The wait its line
-names before the shell heard its frame swapped is `-unheard`, but only
-where the trace holds the line's text, which these traces didn't, and the
-lab's openings waited 0 ms there anyway (2026-11-28). `LAB_TRACES` prints
-each trace too, packed as `lab-trace` lines, so it can be read again once
-the run is gone.
+`LAB_WHOLE = "first"` restarts the shell for each round's opening of
+home, after its words, so that opening is whole until home is first kept.
+One that opened kept fails the run, and the first word is then typed
+untimed again, so the next round's keys run on a warmed shell, as
+without it. It refuses to run without `LAB_CHORD = "home"`. Profiled,
+each opening's `toggled()` call is split where `openWorkDone` returned,
+as `whole-first-working`, `whole-working` or `kept-working` and the
+matching `-settling`, so what settling spends is named by place. Only the
+whole halves name it: a kept opening turns `opening` before its work is
+done, so what hears that counts as working, and `kept-settling` holds
+little more than what follows the call. The wait its line names before
+the shell heard its frame swapped is `-unheard`, but only where the trace
+holds the line's text, which these traces didn't, and the lab's openings
+waited 0 ms there anyway (2026-11-28). `LAB_TRACES` prints each trace
+too, packed as `lab-trace` lines before any is read, so it can be read
+again once the run is gone; it refuses to run without `LAB_PROFILE`. A
+trace that won't parse is said as `lab-profile unread` with why, and the
+rest are still read. Each search's time before it gathers is numbered on
+across the traces, so `before#<n>` is one search. The profiler records no
+scene-graph frames, which nothing read. The trace reader's arithmetic is
+checked off any niri by `the-keys-lab-reads-its-traces`, and the lab
+refuses to profile once a function of the launcher's it reads by name is
+gone.
 `LAB_WINDOWS` opens that many windows first, so Windows holds some. Those
 windows join home's rows too, so the typed keys' medians change with them.
 Out of Windows over 10, holding fell from 7.5 to 5 ms once the foot was

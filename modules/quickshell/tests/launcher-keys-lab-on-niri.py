@@ -22,18 +22,22 @@ of them moving before each step as his do between his looks. Given
 LAB_CHORD, a place's name as its chord asks for it, it opens that place from shut each round
 and steps out of it to home with nothing typed, as Joel's Super+Tab then - does; given home, it
 opens home by the shell's toggle and closes it again, as his Super does. Every such opening here
-opens on what home kept, unless LAB_WHOLE=first asks for it whole: it restarts the shell before
-each round, its first opening being whole until home is first kept. Profiled, each opening's
-toggled() call is then split where openWorkDone returned, into its working and its settling, and
-the wait before the shell heard its frame swapped is a span of its own, as lab_traces.py reads
-the traces; given LAB_TRACES, each trace is printed too, packed, so it can be read again later.
+opens on what home kept, unless LAB_WHOLE=first asks for it whole: it restarts the shell for each
+round's opening of home, which is whole until home is first kept, fails where one opened kept,
+then types the first word untimed again, so the next round's keys run on a warmed shell.
+Profiled, each opening's toggled() call is then split where openWorkDone returned, into its
+working and its settling, and the wait before the shell heard its frame swapped is a span of its
+own, as lab_traces.py reads the traces; given LAB_TRACES, each trace is printed too, packed, so
+it can be read again later.
 Given LAB_WITHIN too, names of the launcher's functions, it says what their calls took and what
 ran inside them. Given LAB_CHANGES, it
 leaves the first word typed at home each round while a window holding it in its title takes that
 many new titles, and prints what the shell says of those changes, as Joel's daemons change rows
 under his typed words at 17 to 35 ms in the shell (2026-11-15). It fails when a key is never
 shown, and at once when LAB_WITHIN names no function of the launcher's or comes without
-LAB_PROFILE, LAB_PROFILE without QS_GIVEN's `--debug 3768`, or LAB_BACK without LAB_STEP.
+LAB_PROFILE, LAB_PROFILE without QS_GIVEN's `--debug 3768` or with a function lab_traces.py reads
+gone from the launcher, LAB_WHOLE without LAB_CHORD=home, LAB_TRACES without LAB_PROFILE, or
+LAB_BACK without LAB_STEP.
 """
 
 from __future__ import annotations
@@ -74,6 +78,10 @@ PORT = "3768"
 # A key's line, as Trials.qml says it, and each part of it the lab reads by name.
 KEY = re.compile(r'launcher: "(?P<typed>[^"]*)" took (?P<took>\d+) ms to its frame, (?P<rest>.*)')
 PARTS = ("searching", "rows", "answers", "before", "counting", "typed", "words", "readying")
+
+# What an opening's line says when it opened on what home kept, and when it was the shell's first.
+KEPT = "drawn from what was kept"
+FIRST = "the first since the shell started"
 
 # How many characters of a trace, packed, each of its lines LAB_TRACES asks for holds.
 PACKED = 4000
@@ -116,6 +124,11 @@ def part(line: str, name: str) -> int | None:
     pattern = r"(\d+) ms searching" if name == "searching" else rf"(?:^|[ (]){name} (\d+)"
     found = re.search(pattern, line)
     return int(found.group(1)) if found else None
+
+
+def words_typed() -> list[str]:
+    """Give the words typed from home, LAB_WORDS's split by spaces, or Joel's."""
+    return os.environ.get("LAB_WORDS", " ".join(WORDS)).split()
 
 
 def keys_said(shell: Shell, since: int) -> dict[str, str]:
@@ -254,7 +267,9 @@ def opened_home(shell: Shell, whole: str, profiling: Profiling | None) -> str | 
     Home is no place a chord steps into, so nothing is stepped out of. Kept, it opens from what
     was kept, as every opening but a shell's first does. Given LAB_WHOLE=first, the shell starts
     again first and home opens at once, before warming keeps it, so each is whole and the first
-    since the shell started, as two of Joel's three whole openings were (2026-11-27).
+    since the shell started, as two of Joel's three whole openings were (2026-11-27). One that
+    warming kept first fails, rather than being timed as kept among the whole; and the first word
+    is typed untimed again after it, as the restart threw away the shell that was warmed.
     """
     if whole == "first":
         restarted(shell, profiling)
@@ -266,6 +281,11 @@ def opened_home(shell: Shell, whole: str, profiling: Profiling | None) -> str | 
     opening = into_said(shell, since)
     shell.close_launcher()
     shell.launcher_until(lambda shown: not shown["open"])
+    if whole == "first":
+        if opening is None or KEPT in opening or FIRST not in opening:
+            refused = f"LAB_WHOLE's opening of home wasn't whole and first: {opening!r}"
+            raise AssertionError(refused)
+        typed_from_home(shell, words_typed()[0])
     return opening
 
 
@@ -417,12 +437,10 @@ def say_packed(trace: Path) -> None:
 
 
 def say_held(traces: list[tuple[Path, bool]], opened: list[str]) -> None:
-    """Print what each trace holds, the trace itself given LAB_TRACES, and each opening."""
+    """Print what each trace holds, and each opening."""
     for trace, _ in traces:
         for line in lab_traces.census(trace):
             print(f"lab-profile held {trace.name} {line}", flush=True)
-        if os.environ.get("LAB_TRACES"):
-            say_packed(trace)
     for line in opened:
         print(f"lab-opening {line}", flush=True)
 
@@ -434,19 +452,26 @@ def say_profiled(
 
     Each trace is a life of the shell's, and their spans are added together. With no span, what
     the profiler and the shell said of the debugger is printed too, as what's said leaves the
-    run with it. Given LAB_TRACES, each trace is printed too, packed.
+    run with it. Given LAB_TRACES, each trace is printed too, packed, before any is read, so one
+    that won't parse is printed with the rest; it's said by name and why, and left out.
     """
     written = [(trace, fresh) for trace, fresh in traces if trace.exists()]
-    spans, opened = lab_traces.gathered(written, set(within_asked()))
     with capsys.disabled():
+        for trace, _ in written if os.environ.get("LAB_TRACES") else []:
+            say_packed(trace)
+    read, unread = lab_traces.readable(written)
+    spans, opened = lab_traces.gathered(read, set(within_asked()))
+    with capsys.disabled():
+        for line in unread:
+            print(f"lab-profile unread {line}", flush=True)
         for name in [name for name in within_asked() if f"within-{name}" not in spans]:
             print(f"lab-profile within-{name}: never called while profiled", flush=True)
-        say_held(written, opened)
+        say_held(read, opened)
         if not spans:
             for line in said:
                 print(f"lab-profile said: {line}", flush=True)
             # The traces this run wrote, as the others are.
-            ranges = sum(lab_traces.ranges_in(trace) for trace, _ in written)
+            ranges = sum(lab_traces.ranges_in(trace) for trace, _ in read)
             print(f"lab-profile: no search profiled, of {ranges} ranges", flush=True)
         each = sorted(
             (span for span in spans if span.startswith("before#")),
@@ -524,28 +549,40 @@ def lab_asks_known(launcher: Path) -> None:
     Such a name matches nothing in the trace, so its span would be left out without a word, at
     the end of a run of minutes, and so would every name given without LAB_PROFILE. A shell not
     given the profiler's port (QS_GIVEN's `--debug`) never lets it connect, and two runs into
-    Now profiled nothing over 4 and 9 minutes, failing at the end (2026-11-22).
+    Now profiled nothing over 4 and 9 minutes, failing at the end (2026-11-22). So do the
+    functions lab_traces.py reads by name, one renamed emptying its spans as quietly, and
+    LAB_WHOLE and LAB_TRACES where nothing would read them.
     """
     asked = within_asked()
-    source = launcher.read_text() if asked else ""
-    unknown = [
-        name
-        for name in asked
-        if not re.search(rf"^\s*function {re.escape(name)}\(", source, re.MULTILINE)
-    ]
+    profile = os.environ.get("LAB_PROFILE")
+    source = launcher.read_text() if asked or profile else ""
+    unknown = [name for name in asked if not functioned(name, source)]
+    untraced = [name for name in lab_traces.FUNCTIONS if profile and not functioned(name, source)]
+    whole = os.environ.get("LAB_WHOLE", "")
     refused = (
         f"LAB_WITHIN names no function of {launcher.name}'s: {unknown}"
         if unknown
         else "LAB_WITHIN profiles only with LAB_PROFILE"
-        if asked and not os.environ.get("LAB_PROFILE")
+        if asked and not profile
         else f'LAB_PROFILE profiles only a shell given QS_GIVEN = "--debug {PORT}"'
-        if os.environ.get("LAB_PROFILE") and not debugged(os.environ.get("QS_GIVEN", ""))
-        else "LAB_WHOLE is first, or not given"
-        if os.environ.get("LAB_WHOLE", "") not in {"", "first"}
+        if profile and not debugged(os.environ.get("QS_GIVEN", ""))
+        else f"lab_traces.py reads functions {launcher.name} has no longer: {untraced}"
+        if untraced
+        else f"LAB_WHOLE is first, or not given, not {whole!r}"
+        if whole not in {"", "first"}
+        else 'LAB_WHOLE opens home whole only with LAB_CHORD = "home"'
+        if whole and os.environ.get("LAB_CHORD") != "home"
+        else "LAB_TRACES prints the profiler's traces only with LAB_PROFILE"
+        if os.environ.get("LAB_TRACES") and not profile
         else None
     )
     if refused:
         raise AssertionError(refused)
+
+
+def functioned(name: str, source: str) -> bool:
+    """Say whether the launcher's source declares a function of that name."""
+    return bool(re.search(rf"^\s*function {re.escape(name)}\(", source, re.MULTILINE))
 
 
 def say_heard(log: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -592,7 +629,8 @@ class Profiling:
 def profiler_started(trace: Path, profiling: Path) -> subprocess.Popen[bytes]:
     """Start qmlprofiler on the shell's debug port, writing its trace to `trace`.
 
-    It's asked for the scene graph's frames too, so an opening's frame is found by its sync.
+    Not the scene graph's frames: lab_traces.py finds an opening's frame by the handler that
+    hears it swapped, and every frame's stages recorded would stretch the timings for nothing read.
     """
     return subprocess.Popen(
         [
@@ -605,7 +643,7 @@ def profiler_started(trace: Path, profiling: Path) -> subprocess.Popen[bytes]:
             "-o",
             str(trace),
             "--include",
-            "binding,javascript,handlingsignal,debugmessages,scenegraph",
+            "binding,javascript,handlingsignal,debugmessages",
         ],
         stdin=subprocess.PIPE,
         stdout=profiling.open("ab"),
@@ -658,7 +696,7 @@ def test_each_home_key_is_timed(capsys: pytest.CaptureFixture[str], tmp_path: Pa
 
     They're printed past pytest's capture, so the build's log holds them when it passes.
     """
-    words = os.environ.get("LAB_WORDS", " ".join(WORDS)).split()
+    words = words_typed()
     rounds = int(os.environ.get("LAB_ROUNDS", str(ROUNDS)))
     profiling = Profiling(tmp_path) if os.environ.get("LAB_PROFILE") else None
     parts: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
