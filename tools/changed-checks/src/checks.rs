@@ -402,11 +402,12 @@ fn copied(source: &str) -> Result<String, String> {
 ///
 /// What can't be read as derivations is none kept, and goes: on 29
 /// November a builder's copy cut short at 96 KiB failed every run based
-/// on its commit in no time, and the train blamed the riders for it.
+/// on its commit in no time, and the train blamed the riders for it. It's
+/// read as bytes, so a cut that splits a character is none kept too.
 pub fn read_kept(path: &Path) -> Result<Option<Derivations>, String> {
     let unreadable = |error: &dyn std::fmt::Display| format!("{}: {error}", path.display());
-    match fs::read_to_string(path) {
-        Ok(text) => Ok(serde_json::from_str(&text)
+    match fs::read(path) {
+        Ok(text) => Ok(serde_json::from_slice(&text)
             .inspect_err(|error| {
                 eprintln!("{}, so it's evaluated again", unreadable(error));
                 let _ = fs::remove_file(path);

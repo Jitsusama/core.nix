@@ -66,16 +66,22 @@ fn run_in(home: &Path, command: &str, given: &str) -> bool {
 #[test]
 fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
     let home = tempfile::tempdir().expect("no folder for a home");
-    let (read, take) =
-        sharing_kept("abc123", "x86_64-linux", "json").expect("a plain base refused");
+    let read = reading_kept("abc123", "x86_64-linux", "json").expect("a plain base refused");
+    let take =
+        |bytes| taking_kept("abc123", "x86_64-linux", "json", bytes).expect("a plain base refused");
     let kept = home
         .path()
         .join(".cache/changed-checks/abc123-x86_64-linux.json");
     assert!(
-        !run_in(home.path(), &take, ""),
+        !run_in(home.path(), &take(9), ""),
         "an empty copy, as from a builder keeping nothing, was taken in"
     );
     assert!(!kept.exists(), "an empty copy was kept");
+    assert!(
+        !run_in(home.path(), &take(9), "{\"one\""),
+        "a copy cut short on its way, as a dropped link leaves it, was taken in"
+    );
+    assert!(!kept.exists(), "a copy cut short was kept");
     let copying = || {
         fs::read_dir(home.path().join(".cache/changed-checks"))
             .expect("no folder for kept checks")
@@ -85,7 +91,7 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
     };
     assert_eq!(copying(), 0, "a copy that failed was left half taken in");
     assert!(
-        run_in(home.path(), &take, "{\"one\":1}"),
+        run_in(home.path(), &take(9), "{\"one\":1}"),
         "a copy wasn't taken in"
     );
     assert_eq!(
@@ -94,7 +100,7 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
         "the copy isn't what was kept"
     );
     assert!(
-        run_in(home.path(), &take, "{\"two\":2}"),
+        run_in(home.path(), &take(9), "{\"two\":2}"),
         "a second copy failed"
     );
     assert_eq!(
@@ -104,8 +110,12 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
     );
     assert_eq!(copying(), 0, "a copy was left half taken in");
     assert!(
-        take.contains(".copying.$$"),
+        take(9).contains(".copying.$$"),
         "two gates copying one base at once would write into one file"
+    );
+    assert!(
+        take(9).contains("sync \"$t\" && mv"),
+        "a copy took the name before its bytes were on disk"
     );
     assert_eq!(
         read,
@@ -115,7 +125,7 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
         ),
         "not the file changed-checks keeps a base's checks in"
     );
-    let (read, _) = sharing_kept("abc123", "x86_64-linux", "reads.json")
+    let read = reading_kept("abc123", "x86_64-linux", "reads.json")
         .expect("what the VM tests read isn't shared");
     assert_eq!(
         read,
@@ -126,10 +136,24 @@ fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
         "not the file changed-checks keeps what a base's VM tests read in"
     );
     assert_eq!(
-        sharing_kept("abc123", "x86_64-linux", "lock"),
+        reading_kept("abc123", "x86_64-linux", "lock"),
         None,
         "a file changed-checks keeps no record in is shared"
     );
+    assert_eq!(
+        taking_kept("abc123", "x86_64-linux", "lock", 9),
+        None,
+        "a file changed-checks keeps no record in is taken in"
+    );
+}
+
+// A record cut short on the builder that kept it, or on its way here, is
+// never sent on: taken in, it fails every run based on its commit there.
+#[test]
+fn only_a_whole_record_is_copied() {
+    assert!(whole_json("{\"one\":[1,2]}"), "a whole record was refused");
+    assert!(!whole_json("{\"one\":[1,"), "a record cut short was copied");
+    assert!(!whole_json(""), "an empty record was copied");
 }
 
 #[test]
@@ -139,7 +163,7 @@ fn what_each_check_read_alone_is_shared_after_the_checks() {
         Some(&"json"),
         "the other records are no use without the checks' derivations, so those go first"
     );
-    let (read, _) = sharing_kept("abc123", "x86_64-linux", "alone.reads.json")
+    let read = reading_kept("abc123", "x86_64-linux", "alone.reads.json")
         .expect("what each check read alone isn't shared");
     assert_eq!(
         read,
@@ -160,9 +184,14 @@ fn a_base_or_system_the_shell_would_read_as_more_is_never_asked() {
     );
     assert_eq!(keeps_base("", "x86_64-linux"), None, "no base");
     assert_eq!(
-        sharing_kept("abc; rm", "x86_64-linux", "json"),
+        reading_kept("abc; rm", "x86_64-linux", "json"),
         None,
         "a base with a ; is shared"
+    );
+    assert_eq!(
+        taking_kept("abc; rm", "x86_64-linux", "json", 9),
+        None,
+        "a base with a ; is taken in"
     );
     assert_eq!(
         keeps_base("abc", "x86_64-linux$(id)"),

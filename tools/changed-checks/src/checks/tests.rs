@@ -309,6 +309,10 @@ fn a_copy_cut_short_is_evaluated_again_and_kept_whole() {
         "the cut copy at {} was left",
         path.display()
     );
+    // A cut through a character leaves bytes that aren't text at all.
+    fs::write(&path, b"{\"a\":\"\xc3").expect("cut copy written");
+    assert_eq!(read_kept(&path), Ok(None), "a cut through a character");
+    assert!(!path.exists(), "a cut through a character was left");
     fs::write(&path, r#"{"a":"a.d"#).expect("cut copy written");
     let found = kept(&path, || Ok(derivations(&[("a", Some("a.drv"))])));
     assert_eq!(found, Ok(derivations(&[("a", Some("a.drv"))])));

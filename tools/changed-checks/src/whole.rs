@@ -1,11 +1,13 @@
 //! A kept file written whole or not at all.
 //!
 //! Every keep wrote its text beside the file and renamed it into place,
-//! but a rename can reach the disk before the text it names. A builder
-//! stopped soon after then kept the name with only part of what was
-//! written: on 29 November a cache cut short at 98,304 bytes failed every
-//! run that read it, and the train blamed its riders. Each keep goes
-//! through `written`, which puts the text on disk before the rename.
+//! but a rename can reach the disk before the text it names, so a builder
+//! stopped soon after could keep the name with only part of what was
+//! written. On 29 November a cache cut short at 98,304 bytes failed every
+//! run that read it, and the train blamed its riders; nix-offload's copy
+//! between lent builders could cut one the same way, and takes in only a
+//! whole one now. Each keep goes through `written`, which puts the text on
+//! disk before the rename.
 
 use std::fs;
 use std::io::Write as _;
