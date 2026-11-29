@@ -197,7 +197,7 @@ pub mod asleep {
                     // The output pipes are the case's too, so this waits
                     // and ends as it did, for `output` to read.
                     let mut status = 0;
-                    while libc::waitpid(case, &mut status, 0) < 0 {
+                    while libc::waitpid(case, &raw mut status, 0) < 0 {
                         if io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
                             libc::_exit(127);
                         }
