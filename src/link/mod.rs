@@ -52,6 +52,7 @@ mod declared_heard;
 pub mod dial;
 pub mod discovery;
 pub mod hands;
+mod held_once;
 pub mod membership;
 mod paced;
 pub mod refused;
@@ -93,7 +94,7 @@ use crate::mesh;
 use crate::own_health;
 use crate::share::exchange::{Exchange, Places, Say};
 use crate::stimuli;
-use crate::store::{self, Change, Claim, Store};
+use crate::store::{self, Change, Claim, Reading, Store};
 use crate::wire::{Ran, Reply, Response, Run, Start, Started};
 use dial::Connection;
 use membership::{Hello, Membership};
@@ -2819,8 +2820,17 @@ impl<S: Store> End<S> {
         if !self.handover.releases {
             return Ok(());
         }
-        let held_as: Vec<Option<String>> = self.living().into_values().map(|(_, id)| id).collect();
+        // The holds as they stand now, not as a reading of presence kept:
+        // a held build writes no presence, so its hold moves no reading,
+        // and one kept from before it would let this machine go while it
+        // runs. Its sessions are matched to these same holds, so none is
+        // counted twice; a hold newer than the reading counts on its own.
         let held = self.held.as_deref().map(hold::held).unwrap_or_default();
+        let held_as: Vec<Option<String>> = self
+            .living_in(&self.store.reading(), &held)
+            .into_values()
+            .map(|(_, id)| id)
+            .collect();
         let running = handover::running(&held_as, &held);
         self.handover.ran |= running > 0;
         let Handover { leaves, ran, .. } = self.handover;
@@ -3027,11 +3037,23 @@ impl<S: Store> End<S> {
     /// is started again for what is sent to it, so its address stands on
     /// every machine, not only this one, while it waits.
     fn living(&self) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
-        let held = self.held.as_deref().map(hold::held).unwrap_or_default();
+        // One reading of presence, and of holds, shared by every link told
+        // of the same change.
+        let reading = self.store.reading();
+        self.living_in(&reading, &self.holds_in(&reading))
+    }
+
+    /// This machine's living sessions as `reading` says them, as
+    /// [`Self::living`] says, each with the id one of `held` keeps it by.
+    fn living_in(
+        &self,
+        reading: &Reading,
+        held: &[hold::Held],
+    ) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
         let boot = self.said.parks.then(store::folders::boot_id);
-        self.store
-            .presences()
-            .into_iter()
+        reading
+            .presences
+            .iter()
             .filter(|presence| {
                 presence.elsewhere.is_none()
                     && (presence.lives
@@ -3040,10 +3062,19 @@ impl<S: Store> End<S> {
                             .is_some_and(|boot| parked_in(&presence.body, boot.as_deref())))
             })
             .map(|presence| {
-                let id = mesh::held_by(&presence, &held).map(|one| one.id.clone());
-                (presence.session, (presence.body, id))
+                let id = mesh::held_by(presence, held).map(|one| one.id.clone());
+                (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
+    }
+
+    /// The holds taken here, read once for `reading` by whichever link asks
+    /// first; none where this end keeps no holder.
+    fn holds_in(&self, reading: &Reading) -> Arc<Vec<hold::Held>> {
+        self.held
+            .as_deref()
+            .map(|dir| held_once::held(dir, reading))
+            .unwrap_or_default()
     }
 
     /// Says again that every session this link carried here still stands,
@@ -4002,6 +4033,66 @@ mod tests {
         store.send_here(
             id,
             json!({"id": id, "to": [to], "text": format!("message {id}")}),
+        );
+    }
+
+    #[tokio::test]
+    async fn two_links_told_of_one_presence_change_list_the_presence_folder_once() {
+        // Proves the links over one store share one reading of presence a
+        // change: skiff's two ends, to kestrel and to tern, told of one
+        // session's presence written, list skiff's presence folder once
+        // between them, not once each.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let presence = dir.path().join("mesh/presence");
+        // Living, as this test's own process owns it, written whole as a
+        // session writes its own.
+        let write = |session: &str| {
+            let body = json!({
+                "session": session,
+                "owner": {"pid": std::process::id(), "bootId": store::folders::boot_id()},
+            });
+            let staged = presence.join(format!(".{session}.tmp"));
+            std::fs::write(&staged, body.to_string()).expect("written");
+            std::fs::rename(&staged, presence.join(format!("{session}.json")))
+                .expect("renamed into place");
+        };
+        let carried = |session: &'static str| {
+            move |store: &Memory| store.presences().iter().any(|one| one.session == session)
+        };
+        write("s-first");
+        let (kestrel, tern) = (Memory::default(), Memory::default());
+        let mut skiff_ends = Vec::new();
+        let mut far_ends = Vec::new();
+        for (far, machine) in [(&kestrel, "kestrel"), (&tern, "tern")] {
+            let (near, far_pipe) = tokio::io::duplex(1 << 16);
+            let (reading, writing) = tokio::io::split(near);
+            let store = skiff.clone();
+            skiff_ends.push(tokio::spawn(async move {
+                run(
+                    store,
+                    &realm("skiff"),
+                    connection(reading, writing),
+                    None,
+                    None,
+                )
+                .await
+            }));
+            far_ends.push(end(far, machine, far_pipe));
+        }
+        until(&kestrel, carried("s-first")).await;
+        until(&tern, carried("s-first")).await;
+
+        let before = skiff.presence_listings();
+        write("s-new");
+        until(&kestrel, carried("s-new")).await;
+        until(&tern, carried("s-new")).await;
+        assert_eq!(
+            skiff.presence_listings() - before,
+            1,
+            "two links told of one change list the folder once between them"
         );
     }
 
