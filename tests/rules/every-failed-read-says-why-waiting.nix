@@ -22,7 +22,6 @@
   "modules/backlight/src/screen.rs" = 1;
   "modules/backlight/src/tonight.rs" = 1;
   "modules/bluetooth-again/src/main.rs" = 1;
-  "modules/cadence/src/axes/asks.rs" = 1;
   "modules/cadence/src/axes/counted.rs" = 2;
   "modules/cadence/src/axes/faults.rs" = 1;
   "modules/cadence/src/axes/landings.rs" = 1;
@@ -49,7 +48,7 @@
   "modules/cadence/src/hour/measures/misses/running/services.rs" = 2;
   "modules/cadence/src/hour/parted.rs" = 1;
   "modules/cadence/src/idle/tell.rs" = 4;
-  "modules/cadence/src/main.rs" = 12;
+  "modules/cadence/src/main.rs" = 11;
   "modules/cadence/src/mesh.rs" = 2;
   "modules/cadence/src/net.rs" = 2;
   "modules/cadence/src/start.rs" = 10;
