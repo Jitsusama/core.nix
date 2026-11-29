@@ -4204,6 +4204,73 @@ mod tests {
         .await;
     }
 
+    /// Whether `store` holds `session` as living on `machine`.
+    fn lives_on(store: &Memory, session: &str, machine: &str) -> bool {
+        store
+            .presences()
+            .iter()
+            .any(|p| p.session == session && p.elsewhere.as_deref() == Some(machine) && p.lives)
+    }
+
+    /// Whether `store` holds `session` at all.
+    fn holds(store: &Memory, session: &str) -> bool {
+        store.presences().iter().any(|p| p.session == session)
+    }
+
+    #[tokio::test]
+    async fn a_session_heard_there_that_ends_there_first_never_stands_there_once_it_ends_here() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        // Carried from skiff, it came up on the Mac before it ended here,
+        // then ended on the Mac before it did here.
+        skiff.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("zz-after", json!({"session": "zz-after"}), true);
+
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| holds(store, "zz-after")).await;
+        // An end says what ended before what lives, so once the later one
+        // is here, skiff has heard the moved one end on the Mac.
+        kestrel.start_here("moved", json!({"session": "moved"}), false);
+        kestrel.start_here("zz-later", json!({"session": "zz-later"}), true);
+        until(&skiff, |store| holds(store, "zz-later")).await;
+        // Skiff puts what it holds unkept before it tells what changed, so
+        // once the Mac hears the later one, skiff has put them.
+        skiff.start_here("moved", json!({"session": "moved"}), false);
+        skiff.start_here("zz-here", json!({"session": "zz-here"}), true);
+        until(&kestrel, |store| holds(store, "zz-here")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "kestrel"),
+            "what the Mac said of it before it ended there is put nowhere: {:?}",
+            skiff.presences()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_presence_refused_for_another_reason_drops_the_one_kept_before() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        skiff.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("zz-after", json!({"session": "zz-after"}), true);
+
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| holds(store, "zz-after")).await;
+        // The Mac says it again naming another session, which no store
+        // takes, so what it said before is no longer its word.
+        kestrel.start_here("moved", json!({"session": "astray"}), true);
+        kestrel.start_here("zz-later", json!({"session": "zz-later"}), true);
+        until(&skiff, |store| holds(store, "zz-later")).await;
+        skiff.start_here("moved", json!({"session": "moved"}), false);
+        skiff.start_here("zz-here", json!({"session": "zz-here"}), true);
+        until(&kestrel, |store| holds(store, "zz-here")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "kestrel"),
+            "the refused one is dropped, not kept, so the earlier word isn't put: {:?}",
+            skiff.presences()
+        );
+    }
+
     #[tokio::test]
     async fn each_end_says_what_its_machine_is_which_stays_out_of_reach_once_the_link_drops() {
         let skiff = Memory::default();
