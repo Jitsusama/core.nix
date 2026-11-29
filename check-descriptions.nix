@@ -253,6 +253,16 @@
     two rows, and draws afresh only a row new to the list, the same rows taking no step and a row
     falling or rising any way taking one
   '';
+  a-safe-word-stop-offers-open-only-with-a-link = ''
+    a safe-word stop in For You, as pineapple serve serves it, names Return in the launcher's foot
+    only where it has a web link to open, one whose where is words, a stranger's quest stop or
+    Joel's own Pause All as pineapple writes it, naming none and keeping its other keys, while
+    another kind's foot, a still row's included, is as the launcher made it; each stop's row draws
+    a drawer, the linked one's offering Open by Return, as its body says, Return opening its link
+    through xdg-open, and an unlinked one's only its verbs, Joel's only Resume, Return on it
+    opening nothing; and each of the five alerts, asked, joke, no tag, unopened and resume,
+    draws a drawer saying what it tells, with Open by Return and its verbs
+  '';
   a-hosted-viewer-reopens-where-it-was = ''
     Reopen Them All opens only the viewer of a session pi's host brought back, never its pi,
     quietly where the last boot kept it, and keeps the place of one no host serves yet, opens none
@@ -620,7 +630,9 @@
     and of each test the net quarantined for a merge it couldn't revert, naming the owner's PR,
     and tells a merge's owner once when no Mac compared its Mac checks, saying how to run them,
     and says how far the machines' loads spread over the hour, each machine's share busiest first
-    and the minutes each of balance's flags was held, from the newer definition alone
+    and the minutes each of balance's flags was held, from the newer definition alone, and a
+    file it keeps is named in one of its files outside its tests, or listed with the files that
+    name it until it is
   '';
   cadence-hour-finds-nix-store = ''
     the hour's unit has the Nix of the user's config on its PATH, so it can list the closure of
@@ -5214,7 +5226,8 @@
   '';
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
-    colours and copies them, says once and quietly what needs a network couldn't, holds an
+    colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
+    and quietly what needs a network couldn't, holds an
     answer's row from the keystroke, finds the power acts by their names and the names they had
     and asks before they act, draws nothing closed as a minute turns though it says the new time
     as it opens, draws nothing left open and still, its caret steady, makes no window's rows
@@ -6161,7 +6174,8 @@
     at once, and yG or dG over 400 rows
     within half a key's 4 ms, u and Ctrl+R taking back and doing again as many changes as counted,
     a page's search by smartcase, and which keys act: a letter, a caret move, an edit, a count or
-    a sequence begun on the line acting on nothing, Backspace leaving an empty find acting
+    a sequence begun on the line acting on nothing, Backspace leaving an empty find acting,
+    and Ctrl+Y answering only what Launcher.qml's switch has a case for
   '';
   the-queue-is-heard-from-the-node = ''
     the machine queue is the harness's file as the node's record holds it, none of a version it

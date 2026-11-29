@@ -5,7 +5,7 @@ use crate::money::{dollars, percent};
 use crate::picture::Picture;
 use crate::series::{self, Piece, Source};
 use crate::time::Zone;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use terminal_kit::Align;
 
@@ -360,11 +360,41 @@ pub(super) fn source_line(pieces: &[Piece]) -> String {
     }
 }
 
+/// How many rows a report on the command line shows before it sums the
+/// rest in a note.
+pub const REPORTED: usize = 25;
+
+/// A period's spend cut one way, as its names' sums, before it's laid out
+/// as a report. A running watch keeps every period's under every cut from
+/// its last pass and tells them on its socket, so the command line lays
+/// out what the watch already summed rather than reading the whole
+/// history again: on 28 November, on a busy disk, that read ran past 170
+/// seconds for a day by budget.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Tally {
+    /// The instant it was summed at.
+    pub at: f64,
+    /// Its local days, first and last.
+    pub from: i64,
+    pub to: i64,
+    pub total: f64,
+    pub estimated: bool,
+    /// Where its figures came from, in words.
+    pub source: String,
+    /// Each name's dollars, whether any of them are estimated, and the
+    /// first hour it spent in, in no order.
+    pub names: Vec<(String, f64, bool, i64)>,
+}
+
 /// A period's spend, cut one way.
 pub fn cut(picture: &Picture, period: Period, cut: Cut, top: usize) -> Report {
+    tally(picture, period, cut).report(period, cut, top)
+}
+
+/// A period's spend, cut one way, summed by name.
+pub fn tally(picture: &Picture, period: Period, cut: Cut) -> Tally {
     let (from, to) = period.days(&picture.zone, picture.now);
     let pieces = picture.between(from, to);
-    let total = series::total(pieces);
     // Each name's dollars, whether any are estimated, and its first hour,
     // gathered first by the fields its name is made of, so a name is made
     // once a group rather than once a piece: made for each of a month's
@@ -383,69 +413,95 @@ pub fn cut(picture: &Picture, period: Period, cut: Cut, top: usize) -> Report {
         entry.1 |= piece.source.estimated() && piece.dollars > 0.005;
         entry.2 = entry.2.min(piece.hour);
     }
-    let mut grouped: HashMap<String, (f64, bool, i64)> = HashMap::new();
+    // Summed in the order of each name's first group, so a name's dollars
+    // come out the same every pass.
+    let mut places: HashMap<String, usize> = HashMap::new();
+    let mut names: Vec<(String, f64, bool, i64)> = Vec::new();
     for (spent, estimated, first, piece) in groups {
-        let entry = grouped
-            .entry(key(picture, cut, piece))
-            .or_insert((0.0, false, first));
-        entry.0 += spent;
-        entry.1 |= estimated;
-        entry.2 = entry.2.min(first);
-    }
-    let mut rows: Vec<(i64, Row)> = grouped
-        .into_iter()
-        .filter(|(_, (spent, _, _))| *spent >= 0.005)
-        .map(|(name, (spent, estimated, first))| {
-            let share = if total > 0.0 { spent / total } else { 0.0 };
-            let shown = crate::money::maybe_about(dollars(spent), estimated);
-            (
-                first,
-                Row {
-                    name,
-                    dollars: spent,
-                    share,
-                    cells: spend_cells(&shown, share),
-                    shown,
-                    estimated,
-                },
-            )
-        })
-        .collect();
-    if cut == Cut::Day {
-        rows.sort_by_key(|(first, _)| *first);
-    } else {
-        rows.sort_by(|(_, one), (_, other)| {
-            other
-                .dollars
-                .total_cmp(&one.dollars)
-                .then(one.name.cmp(&other.name))
+        let name = key(picture, cut, piece);
+        let at = *places.entry(name.clone()).or_insert_with(|| {
+            names.push((name, 0.0, false, first));
+            names.len() - 1
         });
+        let entry = &mut names[at];
+        entry.1 += spent;
+        entry.2 |= estimated;
+        entry.3 = entry.3.min(first);
     }
-    let mut rows: Vec<Row> = rows.into_iter().map(|(_, row)| row).collect();
-    let mut notes = Vec::new();
-    let mut left_out = None;
-    if rows.len() > top {
-        let rest: Vec<Row> = rows.split_off(top);
-        let spent: f64 = rest.iter().map(|row| row.dollars).sum();
-        notes.push(format!(
-            "{} more under {} together.",
-            rest.len(),
-            dollars(spent)
-        ));
-        left_out = Some((rest.len(), spent));
-    }
-    Report {
-        title: format!("Spend {} by {}", period.name(), cut.id()),
-        period: period.id().into(),
-        from: Zone::iso_day(from),
-        to: Zone::iso_day(to),
-        total,
-        shown: crate::money::maybe_about(dollars(total), series::estimated(pieces)),
+    Tally {
+        at: picture.now,
+        from,
+        to,
+        total: series::total(pieces),
+        estimated: series::estimated(pieces),
         source: source_line(pieces),
-        rest: left_out,
-        rows,
-        notes,
-        columns: spend_columns(cut.id()),
+        names,
+    }
+}
+
+impl Tally {
+    /// Laid out as a report of `period` cut by `cut`, its `top` names
+    /// shown and the rest summed in a note.
+    pub fn report(&self, period: Period, cut: Cut, top: usize) -> Report {
+        let total = self.total;
+        let mut rows: Vec<(i64, Row)> = self
+            .names
+            .iter()
+            .filter(|(_, spent, _, _)| *spent >= 0.005)
+            .map(|(name, spent, estimated, first)| {
+                let (spent, estimated, first) = (*spent, *estimated, *first);
+                let name = name.clone();
+                let share = if total > 0.0 { spent / total } else { 0.0 };
+                let shown = crate::money::maybe_about(dollars(spent), estimated);
+                (
+                    first,
+                    Row {
+                        name,
+                        dollars: spent,
+                        share,
+                        cells: spend_cells(&shown, share),
+                        shown,
+                        estimated,
+                    },
+                )
+            })
+            .collect();
+        if cut == Cut::Day {
+            rows.sort_by_key(|(first, _)| *first);
+        } else {
+            rows.sort_by(|(_, one), (_, other)| {
+                other
+                    .dollars
+                    .total_cmp(&one.dollars)
+                    .then(one.name.cmp(&other.name))
+            });
+        }
+        let mut rows: Vec<Row> = rows.into_iter().map(|(_, row)| row).collect();
+        let mut notes = Vec::new();
+        let mut left_out = None;
+        if rows.len() > top {
+            let rest: Vec<Row> = rows.split_off(top);
+            let spent: f64 = rest.iter().map(|row| row.dollars).sum();
+            notes.push(format!(
+                "{} more under {} together.",
+                rest.len(),
+                dollars(spent)
+            ));
+            left_out = Some((rest.len(), spent));
+        }
+        Report {
+            title: format!("Spend {} by {}", period.name(), cut.id()),
+            period: period.id().into(),
+            from: Zone::iso_day(self.from),
+            to: Zone::iso_day(self.to),
+            total,
+            shown: crate::money::maybe_about(dollars(total), self.estimated),
+            source: self.source.clone(),
+            rest: left_out,
+            rows,
+            notes,
+            columns: spend_columns(cut.id()),
+        }
     }
 }
 
@@ -647,6 +703,77 @@ mod tests {
             names,
             [" · hijklmn\u{e9}", "QEST-A · abcdefg\u{e9}"],
             "a session wasn't named by its first eight characters"
+        );
+    }
+
+    // The command line lays out what the watch summed, told as JSON, so
+    // that must read as the same report as a cut of its own, the rest
+    // beyond its top rows summed in its note.
+    #[test]
+    fn a_tally_told_keeps_every_figure_to_the_last_digit() {
+        // A quest's week on 28 November, which a parse an ulp off told as
+        // 245.5290736 against the read's own.
+        let summed = Tally {
+            at: 1_795_901_520.123_456_7,
+            from: 20_785,
+            to: 20_785,
+            total: 22_153.774_306_522_067,
+            estimated: false,
+            source: "logs".into(),
+            names: vec![("Move".into(), 245.529_073_599_999_98, false, 0)],
+        };
+        let told = serde_json::to_string(&summed).unwrap();
+        let heard: Tally = serde_json::from_str(&told).unwrap();
+        assert_eq!(heard, summed, "{told}");
+    }
+
+    #[test]
+    fn a_tally_told_lays_out_as_the_cut_made_here() {
+        let history = crate::history::History::memory();
+        let config: crate::config::Config = serde_json::from_value(serde_json::json!({
+            "sessions": "/none", "runs": "/none", "registry": "/none", "quests": "/none",
+            "state": "/none", "zone": "UTC",
+        }))
+        .unwrap();
+        turn(&history, "one", Some("QEST-A"), NOW - 3.0 * 3600.0);
+        turn(&history, "two", Some("QEST-B"), NOW - 3600.0);
+        turn(&history, "two", Some("QEST-B"), NOW - 1800.0);
+        turn(&history, "three", None, NOW - 2.0 * 3600.0);
+        let picture = crate::picture::Picture::read(&history, &config, NOW).unwrap();
+        // A picture read for its spend alone, as the command line reads
+        // one with no watch to ask, cuts as the whole one does.
+        let spend = crate::picture::Picture::read_spend(&history, &config, NOW).unwrap();
+        for by in Cut::ALL {
+            for top in [1, REPORTED] {
+                let told = serde_json::to_string(&tally(&picture, Period::Today, by)).unwrap();
+                let heard: Tally = serde_json::from_str(&told).unwrap();
+                let laid = |report: &Report| {
+                    (
+                        serde_json::to_value(report).unwrap(),
+                        crate::report::render(report, crate::report::Format::Markdown),
+                        report.rest.map(|(count, _)| count),
+                    )
+                };
+                assert_eq!(
+                    laid(&heard.report(Period::Today, by, top)),
+                    laid(&cut(&picture, Period::Today, by, top)),
+                    "a tally told by {} at {top} rows read unlike the cut made here",
+                    by.id()
+                );
+                assert_eq!(
+                    laid(&cut(&spend, Period::Today, by, top)),
+                    laid(&cut(&picture, Period::Today, by, top)),
+                    "a picture of spend alone cut by {} unlike a whole one",
+                    by.id()
+                );
+            }
+        }
+        let quests =
+            tally(&picture, Period::Today, Cut::Quest).report(Period::Today, Cut::Quest, 1);
+        assert_eq!(
+            quests.notes,
+            ["2 more under $2.00 together."],
+            "the rest past the top wasn't summed in its note"
         );
     }
 
