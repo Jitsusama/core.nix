@@ -241,6 +241,35 @@ fn until_a_week_of_runs_is_kept_it_is_shown_unjudged() {
     );
 }
 
+/// A day or more with no hour lets every run go, so the hour keeps them
+/// anew from then: a week counted on runs hours old would read in while
+/// nothing is known (#7498's round, F2).
+#[test]
+fn after_a_day_with_no_hour_the_runs_are_kept_anew() {
+    let measures = [measure("a", Class::Ship, 9.0, Some(2.0))];
+    let mut card = String::new();
+    let mut next = Kept {
+        out: [(
+            "a".to_owned(),
+            Out {
+                since: NOW - 9 * DAY,
+                seen: NOW - 2 * DAY,
+            },
+        )]
+        .into_iter()
+        .collect(),
+        out_from: Some(NOW - 9 * DAY),
+        ..Kept::default()
+    };
+    daily(&mut card, &mut next, &measures, NOW, &TimeZone::UTC);
+    let week = a_week(&next, &measures, NOW, &TimeZone::UTC);
+    assert_eq!(
+        (next.out_from, week.target),
+        (Some(NOW), None),
+        "after two days with no hour, runs hours old were judged a week's: {week:?}"
+    );
+}
+
 #[test]
 fn the_card_names_each_measure_out_three_days_with_its_owner() {
     let measures = [
