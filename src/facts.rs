@@ -414,6 +414,12 @@ fn busy_now() -> Option<f64> {
         .take(std::time::Instant::now(), ticks)
 }
 
+/// How busy the machine measured from `sources` is, as `count` says, where
+/// they say it is counted.
+fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
+    if sources.busy { count() } else { None }
+}
+
 /// A graphics or neural processor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Accelerator {
@@ -516,7 +522,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .as_ref()
             .and_then(|declared| declared.cores)
             .or(read.cpu.cores),
-        busy: if sources.busy { busy_now() } else { None },
+        busy: busy_of(sources, busy_now),
         ..read.cpu
     };
     let room = room_of(declared.as_ref(), sources, now);
@@ -1306,14 +1312,18 @@ mod tests {
     // A test's tern judged busy by its builder's load had no room on a
     // busy builder, so a look at easing chose nothing it was to choose.
     #[test]
-    fn a_machine_measured_from_nowhere_says_nothing_of_how_busy_it_is() {
-        for _ in 0..2 {
-            assert_eq!(
-                measure("tern", &Sources::nowhere()).cpu.busy,
-                None,
-                "how busy the machine running the test is isn't tern's"
-            );
-        }
+    fn only_a_machine_measured_where_it_is_says_how_busy_it_is() {
+        let builder = || Some(0.89);
+        assert_eq!(
+            busy_of(&Sources::nowhere(), builder),
+            None,
+            "how busy the machine running the test is isn't tern's"
+        );
+        assert_eq!(
+            busy_of(&Sources::here(), builder),
+            Some(0.89),
+            "but a node measuring itself says its own"
+        );
     }
 
     #[test]
