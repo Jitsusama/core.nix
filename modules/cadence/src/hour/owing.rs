@@ -2277,7 +2277,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_naming_its_owners_own_miss_finding_date_rounds_queue_or_cause_keeps_its_late_line() {
+    fn a_line_naming_its_owners_own_miss_finding_date_rounds_queue_cause_or_ask_stays_late() {
         let named = [
             measure("a miss", Class::Miss, 1.0, Some(0.0)),
             measure(FINDINGS, Class::Functional, 1.0, Some(0.0)),
@@ -2312,6 +2312,7 @@ mod tests {
                 3.0,
                 Some(2.0),
             ),
+            measure(unproven::KEY, Class::Functional, 1.0, Some(0.0)),
         ];
         let folded: Vec<&str> = named
             .iter()

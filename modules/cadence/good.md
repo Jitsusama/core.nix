@@ -281,6 +281,16 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: an ask is called landed when it merged, so he finds for himself that what he
   asked for doesn't work, or never reached him.
 
+## Asks Unproven Unread
+
+- Measures: `asks-unproven-unread`
+- Target: 0 hours with the probe runs or the switch record unread while an ask names a probe,
+  asked of the probes' keeper, as while either is unread no ask is judged and every cell's
+  clock stops. Before any ask names a probe, no record is owed.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: the loop proving his asks reached him goes blind with nobody asked to mend
+  it, so an ask that never reached him stays unasked for as long as it lasts.
+
 ## The Sessions' Failed Model Calls
 
 - Measures: `calls:failed`

@@ -536,6 +536,76 @@ fn a_torn_probe_line_leaves_the_runs_unread_rather_than_skipped() {
 }
 
 #[test]
+fn records_unread_while_an_ask_names_a_probe_are_asked_of_their_keeper() {
+    let asks = [landed("torn", 5 * 3600, "A", &json!({}))];
+    let text = list(&asks);
+    let torn = read(
+        &asks,
+        &[
+            run("torn", 7200, true, 1199),
+            r#"{"ask": "torn", "at": "#.to_owned(),
+        ],
+    );
+    let owed = unread(&torn, &text);
+    assert_eq!(
+        (
+            owed.now,
+            owed.target,
+            owed.owner.as_str(),
+            owed.key.as_str()
+        ),
+        (1.0, Some(0.0), KEEPER, UNREAD_KEY),
+        "torn probe runs, which stop every cell's clock, weren't owed by their keeper: {:?}",
+        owed.behind
+    );
+    assert!(
+        owed.behind
+            .first()
+            .is_some_and(|why| why.starts_with("the probe runs unread: line 2")),
+        "the keeper wasn't told why its record is unread: {:?}",
+        owed.behind
+    );
+    let switches = unproven(
+        &text,
+        Ok(&run("torn", 3600, true, 1200)),
+        Err("permission denied"),
+        &ANY,
+        NOW,
+    );
+    assert_eq!(
+        (
+            unread(&switches, &text).now,
+            unread(&switches, &text).behind.len()
+        ),
+        (1.0, 1),
+        "an unread switch record wasn't owed by the keeper: {}",
+        switches.says
+    );
+    let whole = read(&asks, &[run("torn", 3600, true, 1200)]);
+    assert_eq!(
+        (
+            unread(&whole, &text).now,
+            unread(&whole, &text).behind.len()
+        ),
+        (0.0, 0),
+        "records read whole were owed as unread: {}",
+        whole.says
+    );
+}
+
+#[test]
+fn no_record_is_owed_before_any_ask_names_a_probe() {
+    let asks = list(&[landed("unprobed", 5 * 3600, "A", &json!({"probe": null}))]);
+    let gone = unproven(&asks, Err(NONE_KEPT), Ok(""), &ANY, NOW);
+    assert_eq!(
+        (gone.target, unread(&gone, &asks).now),
+        (None, 0.0),
+        "a record not yet kept was owed before any ask named a probe: {}",
+        gone.says
+    );
+}
+
+#[test]
 fn a_line_that_parses_but_isnt_a_run_leaves_the_runs_unread_rather_than_skipped() {
     let asks = [landed("odd", 5 * 3600, "A", &json!({}))];
     for (odd, why) in [

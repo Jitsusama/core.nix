@@ -87,6 +87,58 @@ pub fn read(
     read_on(state_home, folder, checkouts, asks, now, running)
 }
 
+/// The measure as `read` has it, and beside it whether its records are
+/// `unread`.
+#[must_use]
+pub fn read_with_unread(
+    state_home: &Path,
+    folder: &Path,
+    checkouts: &[String],
+    asks: &str,
+    now: i64,
+    root: &Path,
+) -> [Measure; 2] {
+    let measure = read(state_home, folder, checkouts, asks, now, root);
+    [unread(&measure, asks), measure]
+}
+
+/// The key of the measure of the measure's own records unread.
+pub const UNREAD_KEY: &str = "asks-unproven-unread";
+
+/// What the measure says it's unjudged by while the probe runs can't be
+/// read.
+const RUNS_UNREAD: &str = "the probe runs unread";
+
+/// What the measure says it's unjudged by while the switch record can't
+/// be read.
+const SWITCHES_UNREAD: &str = "the switch record unread";
+
+/// Whether the records `m`, the measure read from the asks list `asks`,
+/// reads are unread while an ask names a probe, so it can judge none: 1
+/// if so, else 0, against none, owned by the probes' keeper. While
+/// they're unread, every cell's ask is held and its clock stopped, so
+/// the outage is the keeper's to mend, filed as any drag is, rather than
+/// left on the card with nobody asked (round 19 on #6835, F75 and F78).
+/// Before any ask names a probe, no record is expected, so none is owed.
+#[must_use]
+pub fn unread(m: &Measure, asks: &str) -> Measure {
+    let why = m
+        .says
+        .split_once(" (")
+        .and_then(|(_, why)| why.strip_suffix(')'))
+        .filter(|why| why.starts_with(RUNS_UNREAD) || why.starts_with(SWITCHES_UNREAD))
+        .filter(|_| m.target.is_none() && latest(asks).values().any(names_probe));
+    Measure {
+        key: UNREAD_KEY.to_owned(),
+        class: Class::Functional,
+        says: "the records asks-unproven reads, unread while an ask names a probe".to_owned(),
+        now: if why.is_some() { 1.0 } else { 0.0 },
+        target: Some(0.0),
+        owner: KEEPER.to_owned(),
+        behind: why.map(ToOwned::to_owned).into_iter().collect(),
+    }
+}
+
 /// The highest generation the switch `record` names whose system, under
 /// `root`, is the one running, as a generation put back leaves a later
 /// one, unrecorded, holding the same system as one the record names.
@@ -361,9 +413,9 @@ fn seen(
     // A record holding lines but no time read is one in another shape, not
     // none, so no pass is taken on it as if no switch had come.
     let switches_unread = match switches {
-        Err(why) => Some(format!("the switch record unread: {}", clean(why))),
+        Err(why) => Some(format!("{SWITCHES_UNREAD}: {}", clean(why))),
         Ok(_) if timed.is_empty() && record.lines().any(|l| !l.trim().is_empty()) => {
-            Some("the switch record unread: no line names when it ran".to_owned())
+            Some(format!("{SWITCHES_UNREAD}: no line names when it ran"))
         }
         Ok(_) => None,
     };
@@ -410,7 +462,7 @@ fn seen(
     }
     let says = "his asks landed over 2 h ago with no probe passing since";
     let unjudged = match (&runs, named) {
-        (Err(why), _) => Some(format!("the probe runs unread: {}", clean(why))),
+        (Err(why), _) => Some(format!("{RUNS_UNREAD}: {}", clean(why))),
         (Ok(_), false) => Some("no ask names a probe yet".to_owned()),
         (Ok(_), true) => switches_unread.or_else(|| {
             (counted == 0 && blinded > 0).then(|| format!("{SIGHTLESS} {blinded} of them are live"))
