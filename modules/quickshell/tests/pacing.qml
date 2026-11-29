@@ -136,6 +136,20 @@ QtObject {
             Presented.asksAgain(44, 44, Object.assign({}, askedAt43, { waited: 1000 })), false);
     }
 
+    // A frame dropped while keys, drawers or changes wait asks for one
+    // more only while one of them waits within a second of its own ask, so
+    // a screen showing nothing isn't asked forever (Presented.stillAsks).
+    function waitingDroppedAsks(failures) {
+        check(failures, "with nothing waiting, nothing is asked",
+            Presented.stillAsks([], 5000), false);
+        check(failures, "a key waiting just inside a second of its ask asks again",
+            Presented.stillAsks([{ asked: 4001 }], 5000), true);
+        check(failures, "a key waiting a second since its ask asks no more",
+            Presented.stillAsks([{ asked: 4000 }], 5000), false);
+        check(failures, "one newer key waiting asks again for every one waiting",
+            Presented.stillAsks([{ asked: 1000 }, { asked: 4900 }], 5000), true);
+    }
+
     // An opening's figure goes onto its own record, and one shut before it
     // was timed leaves the record before it as it was
     // (Presented.openingsPresented).
@@ -2036,6 +2050,7 @@ QtObject {
         chordBefore(failures);
         openingShownFirst(failures);
         openingDroppedAsks(failures);
+        waitingDroppedAsks(failures);
         openingPresentedOwn(failures);
 
         const first = Pacing.heard(Pacing.rested(), 1000, every);

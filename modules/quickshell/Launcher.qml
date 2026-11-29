@@ -13813,12 +13813,10 @@ Scope {
         presentedSaid(Math.round(at - presentedFrom));
     }
     function frameDiscarded(frame) {
-        if (presentedWaiting.length > 0) {
-            if (cardUp)
-                surface.FramePresentation.ask();
-            else
-                presentedWaiting = [];
-        }
+        if (!cardUp)
+            presentedWaiting = [];
+        else if (Presented.stillAsks(presentedWaiting, KeyTimes.now()))
+            surface.FramePresentation.ask();
         if (presentedFrom < 0)
             return;
         if (!cardUp) {
@@ -13863,12 +13861,16 @@ Scope {
     // presented at or after it, a frame niri dropped being shown by the
     // next. Asked for only while a key's frame waits, never while shut.
     // Each is told the frame niri answered too, the one whose refresh it
-    // timed, which needn't be the frame it waited on.
+    // timed, which needn't be the frame it waited on. A frame dropped asks
+    // for one more while one waits within a second of its ask
+    // (Presented.stillAsks), so a screen that presents nothing, as a locked
+    // one with the card up, isn't asked forever; past it, each is told by
+    // whatever frame next reaches the screen.
     property var presentedWaiting: []
     function presentedAwait(from, said) {
         if (!presentedAvailable())
             return;
-        presentedWaiting = presentedWaiting.concat([{ from, said,
+        presentedWaiting = presentedWaiting.concat([{ from, said, asked: KeyTimes.now(),
             frame: surface.FramePresentation.framesBegun + 1 }]);
         surface.FramePresentation.ask();
     }
@@ -13893,7 +13895,7 @@ Scope {
         presentedWaiting = presentedWaiting.filter(one => frame < one.frame);
         for (const one of due)
             one.said(at, frame);
-        if (presentedWaiting.length > 0)
+        if (Presented.stillAsks(presentedWaiting, KeyTimes.now()))
             surface.FramePresentation.ask();
     }
 

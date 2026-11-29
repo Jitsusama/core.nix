@@ -157,31 +157,32 @@ function shownFirst(answers, frame) {
 }
 
 // `answers` with `answer` after them, the newest `answersKept`. The shell's thread syncs every
-// frame the window draws, so it hears an opening's frame swapped before more than a frame or two
-// after it are answered, and a few are enough.
+// frame the window draws, so it hears an opening's frame swapped within a frame or two of it.
 const answersKept = 8;
 function answersWith(answers, answer) {
     return answers.concat([answer]).slice(-answersKept);
 }
 
-// How long after its ask an opening may ask niri for another frame: where niri presents nothing
-// (a locked or blank screen with the card up) each asked frame replaces the last, is dropped and
-// would ask again while the card is up. A second is twice the slowest opening Joel has seen reach
-// its frame (437 ms, 2026-11-10); one later is timed by whatever frame next shows it.
+// How long after its ask a frame may ask niri for another: on a screen niri presents nothing to
+// (locked or blank, with the card up) each asked frame is dropped and would ask again. A second is
+// twice the slowest opening Joel has seen reach its frame (437 ms, 2026-11-10); one later is timed
+// by the frame next shown. A key's, drawer's or change's frame (`{asked}`) is held to it too.
 const askingFor = 1000;
+function stillAsks(waiting, now) {
+    return waiting.some(one => now - one.asked < askingFor);
+}
 
 // Whether a frame niri dropped while an opening waits to be shown asks for one more. Most are
 // dropped as a later commit replaced them, which following is told of, and asking would only draw
 // a frame more, each of which could be dropped in turn while Qt commits faster than niri presents.
 // Only the opening's own frame or one after it, dropped with no frame begun since, leaves the
 // opening timed by whatever the card next draws, so only that asks. The frame an ask draws can be
-// dropped in turn, so one begun after the last ask (`asked`, the frames begun when it asked, -1
-// before any) asks again, and one begun before it never does: each ask follows a frame of its
-// own, until one is presented or it has waited (`waited`) `askingFor` ms. Once its frame is taken
-// (`shown`) nothing asks. A frame begun before the opening was asked up (`from`), as a key's, is
-// never its own, even where its own frame was read only as the frames begun when it was timed;
-// with its own frame not yet known (`frame` -1), the drop is weighed again once it is. Frames
-// count as framesBegun does.
+// dropped in turn, so one begun after the last ask (`asked`, framesBegun when it asked, -1 before
+// any) asks again, and one begun before it never does: each ask follows a frame of its own, until
+// one is presented or it has waited (`waited`) `askingFor` ms. Once its frame is taken (`shown`)
+// nothing asks. A frame begun before the opening was asked up (`from`), as a key's, is never its
+// own, even where its own frame was read only as the frames begun when it was timed; with its frame
+// not yet known (`frame` -1), a drop is weighed once it is.
 function asksAgain(dropped, begun, opening) {
     return !opening.shown && opening.waited < askingFor && opening.frame >= 0
         && dropped > opening.from && dropped >= opening.frame && dropped > opening.asked
