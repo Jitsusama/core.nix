@@ -1303,7 +1303,7 @@ in
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node lending nothing on Linux, or one on a Mac, doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on Linux or a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -1408,7 +1408,7 @@ in
               one:
               lib.elem (builtins.hashString "sha256"
                 (linux both).xdg.configFile."mycelium/serves-${one.realm}.json".text
-              ) bothLinux."${one.node}-follows".Unit.X-Restart-Triggers
+              ) bothLinux."follows-${one.node}".Unit.X-Restart-Triggers
             )
             [
               {
@@ -2305,7 +2305,7 @@ in
             in
             if at == null then null else builtins.elemAt words (at + 1);
           given = node: after (lib.splitString " " (toString node.Service.ExecStart));
-          lendingNode = home.systemd.user.services.mycelium;
+          drainingNode = home.systemd.user.services.mycelium;
           # How long the node waits for calls in flight, and how long
           # systemd waits for its stop, each in seconds, or null when the
           # unit doesn't say, which fails the check rather than its
@@ -2317,7 +2317,10 @@ in
               at = lib.lists.findFirstIndex (word: word == "--lends-drain-within") null words;
               word = lib.removeSuffix "'" (lib.removePrefix "'" (builtins.elemAt words (at + 1)));
             in
-            if at == null || builtins.match "[0-9]+" word == null then null else lib.toInt word;
+            if at == null || at + 1 >= lib.length words || builtins.match "[0-9]+" word == null then
+              null
+            else
+              lib.toInt word;
           stopsIn =
             node:
             let
@@ -2347,16 +2350,29 @@ in
             in
             at != null && at > 0 && lib.trim (builtins.elemAt mainLines (at - 1)) == said;
           # Each Linux node is kept by a switch, which restarts its follower
-          # instead, and the follower names the node.
+          # instead. The follower asks for the node's restart without
+          # waiting on it, only where how the node last started, which each
+          # of its starts writes down, isn't what the switch installed.
           followed =
             services: name:
+            let
+              follower = services."follows-${name}";
+              # Read from the script's own text, which needs no build.
+              asks = (lib.head (lib.toList follower.Service.ExecStart)).text or "";
+              before = services.${name}.Service.ExecStartPre or [ "" ];
+              writes = toString (lib.head (lib.toList before));
+            in
             services.${name}.Unit.X-SwitchMethod or null == "keep-old"
             && services.${name}.Unit.X-Restart-Triggers or [ ] == [ ]
-            && services."${name}-follows".Unit.X-Restart-Triggers or [ ] != [ ]
-            # Read from the script's own text, which needs no build.
-            && lib.hasInfix "try-restart ${name}.service" (
-              (lib.head (lib.toList services."${name}-follows".Service.ExecStart)).text or ""
-            );
+            && follower.Unit.X-Restart-Triggers or [ ] != [ ]
+            && lib.hasInfix "--no-block try-restart ${name}.service" asks
+            && lib.hasInfix "${name}.started-as" asks
+            && lib.hasInfix "${name}-writes-how-it-starts" writes;
+          # What restarts the home realm's follower, on this machine and on
+          # one lending LEND.
+          triggersOf = account: (followerOf account).Unit.X-Restart-Triggers;
+          followerOf = account: account.systemd.user.services.follows-mycelium;
+          followedBy = lend: triggersOf (linux (both // { inherit lend; }));
           # The store file, built as the machine's own: the budget with no
           # key is written with none.
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
@@ -2988,19 +3004,19 @@ in
         && followed home.systemd.user.services "mycelium"
         && followed home.systemd.user.services "mycelium-other"
         && followed bothLinux "mycelium"
-        && drainFits lendingNode
+        && drainFits drainingNode
         && inSeconds
         # A change to the lend changes what the follower is restarted by,
-        # so a lowered cap or a revoked key takes hold at the switch.
+        # so a lowered cap or a revoked key takes hold at the switch, and
+        # the same lend given again changes nothing.
+        && triggersOf home == followedBy lending
         &&
-          home.systemd.user.services.mycelium-follows.Unit.X-Restart-Triggers != (linux (
-            both
+          triggersOf home != followedBy (
+            lending
             // {
-              lend = lending // {
-                vms = map (vm: vm // { usd_a_day = 5; }) lending.vms;
-              };
+              vms = map (vm: vm // { usd_a_day = 5; }) lending.vms;
             }
-          )).systemd.user.services.mycelium-follows.Unit.X-Restart-Triggers
+          )
         && lib.any refusesOnMac onMac.assertions
         && after onMac.launchd.agents.mycelium.config.ProgramArguments == null
         && joins

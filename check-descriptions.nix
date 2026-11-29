@@ -2832,19 +2832,21 @@
     the worker machines it made as that file in the Nix store, rather than one in the account's
     config folder; every Linux node, of either realm and lending or not, is kept running by a
     switch, which would otherwise wait on a drain past sd-switch's 120 s, and has a follower the
-    switch restarts instead, which asks for the node's restart without waiting, and whose
-    triggers a lowered cap changes; the lending node is given a stop timeout at least a minute
-    past its drain, which the locked mycelium reads in seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
+    switch restarts instead, which asks for the node's restart without waiting only where how
+    the node last started, which each start writes down, isn't what the switch installed, and
+    whose triggers a lowered cap changes and the same lend given again doesn't; the lending node
+    is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
+    seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
     into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
     them and no field attribute but default, which a scan shown to refuse eleven other layouts
-    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend
-    takes, and the one it writes where none is said, are the lowercased variants of the lender's
-    Kind and the one marked default, read from an enum that derives Deserialize with one lowercase
-    rename over it and plain variants, by a scan shown to refuse ten other layouts; a lend
-    leaving a machine's also and a budget's kind unsaid is written with them filled in as the
-    lender takes them, beside a forge budget a machine names; a lend capping no machine's dollars
-    and pricing no model is written without them, which mycelium's own tests show its lender
-    reads as lending no model,
+    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    the lend takes, and the one it writes where none is said, are the lowercased variants of
+    the lender's Kind and the one marked default, read from an enum that derives Deserialize
+    with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
+    layouts; a lend leaving a machine's also and a budget's kind unsaid is written with them
+    filled in as the lender takes them, beside a forge budget a machine names; a lend capping
+    no machine's dollars and pricing no model is written without them, which mycelium's own
+    tests show its lender reads as lending no model,
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch

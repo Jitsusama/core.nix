@@ -10,8 +10,9 @@
 }:
 {
   # The node NAME, as a unit, and the unit that restarts it when a switch
-  # changes how it runs, named NAME-follows. HELD is what else its service
-  # is given, such as its memory floor, which a change restarts it for too.
+  # changes how it runs, named follows-NAME, which no node's name can be,
+  # as each begins with mycelium. HELD is what else its service is given,
+  # such as its memory floor, which a change restarts it for too.
   linuxNode =
     name: description: words: key: realm: held:
     let
@@ -27,20 +28,56 @@
       service = held // {
         ExecStart = lib.escapeShellArgs words;
         Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
+        # The node lets go of the sessions it carried when told to stop,
+        # and redials a dropped link itself. It is started again however
+        # it ends, unless systemd stopped it: a terminate signal from
+        # anything else ends it cleanly too, and on 2026-11-14 one left
+        # the work realm's node down for seven minutes.
+        Restart = "always";
+        RestartSec = "5s";
+        # A stop lets the model calls it lends end first, for at most the
+        # 240 s home.nix gives --lends-drain-within, while its links
+        # carry the answers back. systemd's own control-group kill would
+        # end each link's ssh at the same moment, cutting every call it
+        # lends and charging the rooms for each retry, so the terminate
+        # goes to the node alone, which ends its links itself once the
+        # calls are in; whatever it leaves running when it exits, or at
+        # the timeout, is killed outright. The stop timeout is said here
+        # because the drain is sized within it, with a minute past it for
+        # the links' ends and the store's sweep; no switch waits on it,
+        # and checks.nix holds the two clocks together. A logout or
+        # reboot stops the user manager on its own, shorter clock, which
+        # bounds the drain there.
+        KillMode = "mixed";
+        TimeoutStopSec = "300s";
+        # Each client, link and session it holds is a file, and at
+        # systemd's 1024 a failed accept once ended the node (mycelium
+        # #372). A bare number would set the hard limit too, so the hard
+        # limit is named as systemd's own default, 524288, rather than
+        # lowered.
+        LimitNOFILE = "65536:524288";
+        # It wakes with every session it carries, so it runs among them,
+        # not among Joel's programs, whose tasks each wakeup would
+        # preempt. What it swaps out stays compressed in memory
+        # (checks.nix has the numbers): waking to read it back from the
+        # disk held its calls up to 44 s.
+        Slice = "agents.slice";
+        MemoryZSwapWriteback = false;
       };
       # What the node runs as, and what it serves, which each start writes
       # down and the follower compares with what the switch installed. It
-      # is read from these words rather than the unit as the modules left
-      # it, which would be read through the line writing it down; what
-      # follows below changes only with this file.
+      # is read from every word above rather than the unit as the modules
+      # left it, which would be read through the line writing it down; a
+      # setting another module adds to the unit isn't followed.
       runsAs = builtins.hashString "sha256" (builtins.toJSON { inherit unit service; });
       startedAs = "${serves}-${runsAs}";
       said = "\${XDG_RUNTIME_DIR}/${name}.started-as";
       writesDown = pkgs.writeShellScript "${name}-writes-how-it-starts" ''
         printf '%s' ${startedAs} > "${said}"
       '';
-      follows = pkgs.writeShellScript "${name}-follows-a-switch" ''
+      follows = pkgs.writeShellScript "follows-${name}" ''
         if [ "$(cat "${said}" 2> /dev/null)" != ${startedAs} ]; then
+          echo "${name} started other than this switch installed it, so it restarts"
           exec ${config.systemd.user.systemctlPath} --user --no-block try-restart ${name}.service
         fi
       '';
@@ -57,42 +94,10 @@
           X-SwitchMethod = "keep-old";
         };
         Service = service // {
-          ExecStartPre = writesDown;
-          # The node lets go of the sessions it carried when told to stop,
-          # and redials a dropped link itself. It is started again however
-          # it ends, unless systemd stopped it: a terminate signal from
-          # anything else ends it cleanly too, and on 2026-11-14 one left
-          # the work realm's node down for seven minutes.
-          Restart = "always";
-          RestartSec = "5s";
-          # A stop lets the model calls it lends end first, for at most the
-          # 240 s home.nix gives --lends-drain-within, while its links
-          # carry the answers back. systemd's own control-group kill would
-          # end each link's ssh at the same moment, cutting every call it
-          # lends and charging the rooms for each retry, so the terminate
-          # goes to the node alone, which ends its links itself once the
-          # calls are in; whatever it leaves running when it exits, or at
-          # the timeout, is killed outright. The stop timeout is said here
-          # because the drain is sized within it, with a minute past it for
-          # the links' ends and the store's sweep; no switch waits on it,
-          # and checks.nix holds the two clocks together. A logout or
-          # reboot stops the user manager on its own, shorter clock, which
-          # bounds the drain there.
-          KillMode = "mixed";
-          TimeoutStopSec = "300s";
-          # Each client, link and session it holds is a file, and at
-          # systemd's 1024 a failed accept once ended the node (mycelium
-          # #372). A bare number would set the hard limit too, so the hard
-          # limit is named as systemd's own default, 524288, rather than
-          # lowered.
-          LimitNOFILE = "65536:524288";
-          # It wakes with every session it carries, so it runs among them,
-          # not among Joel's programs, whose tasks each wakeup would
-          # preempt. What it swaps out stays compressed in memory
-          # (checks.nix has the numbers): waking to read it back from the
-          # disk held its calls up to 44 s.
-          Slice = "agents.slice";
-          MemoryZSwapWriteback = false;
+          # A start that can't write down how it began still starts: the
+          # follower then restarts it at the next switch, which costs a
+          # drain, where a node that didn't start would carry nothing.
+          ExecStartPre = "-${writesDown}";
         };
         Install.WantedBy = [ "default.target" ];
       };
@@ -104,7 +109,7 @@
       # old one named are held only that long. At login both start, and
       # this, ordered after the node, finds it started as installed and
       # asks nothing.
-      "${name}-follows" = {
+      "follows-${name}" = {
         Unit = {
           Description = "Restarts ${name} when a switch changes how it runs";
           After = [ "${name}.service" ];
