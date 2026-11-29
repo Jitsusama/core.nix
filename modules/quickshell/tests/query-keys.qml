@@ -2166,14 +2166,26 @@ QtObject {
                 { selected: false, answer: { headline: "4", copy: "" } }, ""],
             ["never one that does something",
                 { selected: false, answer: { headline: "Lock", run: true } }, ""],
-            ["nor one that says nothing", { selected: false, answer: { headline: "" } }, ""]
+            ["nor one that says nothing", { selected: false, answer: { headline: "" } }, ""],
+            // The launcher shows no completion with neither, so never asks;
+            // completing still answers rather than reading a missing answer.
+            ["with no row selected and no answer, what's typed is finished, as a guard",
+                { selected: false }, "rest"]
         ];
+        // A case completing throws on fails by its name, not the whole test.
+        const completes = more => {
+            try {
+                return KeyActs.completing(field(more));
+            } catch (error) {
+                return `threw ${error}`;
+            }
+        };
         for (const [what, more, does] of cases)
-            holds(`Ctrl+Y: ${what}`, KeyActs.completing(field(more)), does);
+            holds(`Ctrl+Y: ${what}`, completes(more), does);
         // The launcher's onCompleted has a case for each of completions, so
         // a case here answering something else names an outcome it never
         // does, and one never answered goes unproven.
-        const answered = cases.map(([, more]) => KeyActs.completing(field(more)));
+        const answered = cases.map(([, more]) => completes(more));
         holds("Ctrl+Y's cases answer only what the launcher does",
             answered.filter(does => !KeyActs.completions().includes(does)), []);
         holds("Ctrl+Y's cases reach everything the launcher does",
