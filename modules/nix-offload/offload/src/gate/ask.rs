@@ -10,8 +10,9 @@
 //! config folder. It then waits for `result.json` to come back beside
 //! them, at most `--longest` seconds, and exits as the gate did.
 
+use std::env;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -231,11 +232,17 @@ fn judged(ran: bool, said: &str, errors: &str) -> Result<(), Said> {
 
 /// The words a machine refuses a start with when it hasn't the `gate`
 /// folder the start names (mycelium's `hold::start::no_folder`), alone or
-/// as the last words of a relay's refusal (its `lacks_folder`).
-fn lacks_folder(why: &str, gate: &Path) -> bool {
+/// as the last words of a relay's refusal (its `lacks_folder`). The
+/// machine names the folder as mycelium sent it, which is relative to
+/// `home` where the gate is under it (its `said_within_home`), so the
+/// name is matched that way.
+fn lacks_folder(why: &str, gate: &Path, home: Option<&Path>) -> bool {
+    let named = home
+        .and_then(|home| gate.strip_prefix(home).ok())
+        .unwrap_or(gate);
     why.ends_with(&format!(
         " has no folder {}, which the start names",
-        gate.display()
+        named.display()
     ))
 }
 
@@ -244,8 +251,13 @@ fn lacks_folder(why: &str, gate: &Path) -> bool {
 /// may still be carrying, and only within [`CARRYING`]. Any other no is
 /// the node's answer, and a start that failed may have started, so
 /// starting it again could run two answers.
-fn starts_again(said: &Result<(), Said>, gate: &Path, waited: Duration) -> bool {
-    matches!(said, Err(Said::Refused(why)) if lacks_folder(why, gate)) && waited < CARRYING
+fn starts_again(
+    said: &Result<(), Said>,
+    gate: &Path,
+    home: Option<&Path>,
+    waited: Duration,
+) -> bool {
+    matches!(said, Err(Said::Refused(why)) if lacks_folder(why, gate, home)) && waited < CARRYING
 }
 
 /// The node's first reply in `said`: the whole of it read as one, where
@@ -433,8 +445,8 @@ fn gated_here() -> Result<(String, Repo), Failure> {
 /// folder to write (13 gates on 28 November ended 126 that way). The
 /// gate's own folder is the one `answer` works in, and the share carries
 /// it there before the start; a path that isn't UTF-8 is named as near as
-/// it can be, so it is found nowhere there and the start falls back to
-/// the home as it did before.
+/// it can be, so it is found nowhere there and the strict start is
+/// refused, as any start naming a folder the machine hasn't is.
 fn answering(quest: &str, on: &str, commit: &str, gate: &Path) -> Vec<String> {
     [
         "start",
@@ -469,9 +481,10 @@ fn started(quest: &str, on: &str, commit: &str, gate: &Path) -> Result<(), Failu
     }
     let answering = answering(quest, on, commit, gate);
     let answering: Vec<&str> = answering.iter().map(String::as_str).collect();
+    let home = env::var_os("HOME").map(PathBuf::from);
     let since = Instant::now();
     let mut said = mycelium(&answering);
-    while starts_again(&said, gate, since.elapsed()) {
+    while starts_again(&said, gate, home.as_deref(), since.elapsed()) {
         eprintln!("nix-offload: {on} hasn't the gate's folder yet, so ask starts it again");
         thread::sleep(CARRYING_EVERY);
         said = mycelium(&answering);
@@ -629,32 +642,42 @@ mod tests {
 
     // A share that couldn't wait returns before the folder crosses, so a
     // start refused for want of it is asked again while it may yet come;
-    // any other no, or one past the wait, ends the ask.
+    // any other no, or one past the wait, ends the ask. The machine names
+    // the folder as mycelium sent it: relative to home where it's under
+    // home, and whole where it isn't.
     #[test]
     fn a_start_refused_for_want_of_its_folder_is_asked_again_a_while() {
-        let gate = Path::new("/h/gates/abc");
-        let lacking = "kestrel has no folder /h/gates/abc, which the start names";
+        let home = Some(Path::new("/h"));
+        let under = Path::new("/h/gates/abc");
+        let outside = Path::new("/srv/gates/abc");
+        let lacking = "kestrel has no folder gates/abc, which the start names";
         let relayed = format!("the relay refused: {lacking}");
-        for why in [lacking, relayed.as_str()] {
+        let whole = "kestrel has no folder /srv/gates/abc, which the start names";
+        for (gate, why) in [
+            (under, lacking),
+            (under, relayed.as_str()),
+            (outside, whole),
+        ] {
             let said = refusal(why);
             assert!(
-                starts_again(&said, gate, Duration::ZERO),
+                starts_again(&said, gate, home, Duration::ZERO),
                 "a start lacking its folder should be asked again: {why}"
             );
             assert!(
-                !starts_again(&said, gate, CARRYING),
+                !starts_again(&said, gate, home, CARRYING),
                 "a start lacking its folder past the wait should end the ask: {why}"
             );
         }
         for said in [
-            refusal("kestrel has no folder /h/gates/other, which the start names"),
+            refusal("kestrel has no folder gates/other, which the start names"),
+            refusal("kestrel has no folder /h/gates/abc, which the start names"),
             refusal("no room"),
             Err(Said::Failed("kestrel didn't answer within 90s".to_owned())),
             Ok(()),
         ] {
             assert!(
-                !starts_again(&said, gate, Duration::ZERO),
-                "only a want of this gate's folder starts it again: {said:?}"
+                !starts_again(&said, under, home, Duration::ZERO),
+                "only a want of this gate's folder, as sent, starts it again: {said:?}"
             );
         }
     }
