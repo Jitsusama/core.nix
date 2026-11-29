@@ -13,6 +13,7 @@ use crate::acts;
 use crate::air::Heard;
 use crate::boot;
 use crate::choose::{self, Against, Choice, Chooser, Other};
+use crate::cost;
 use crate::fading::{self, Giving, Way, Why};
 use crate::learn::Learned;
 use crate::measure::{self, Measured, Measures};
@@ -180,15 +181,17 @@ pub fn choose(
     };
     let choosable = (&*around, warned.as_deref());
     let next = chosen(chooser, booted, (on, measured), choosable, &known, call);
-    go(next, booted, &on.card, (asks, air, back));
+    go(next, booted, &on.card, cost::Way::Chosen, (asks, air, back));
 }
 
 /// Has a card do what its chooser chose next at `asked`, apart from the
-/// measuring loop, which hears back how a look or a move came out.
+/// measuring loop, which hears back how a look or a move came out. A move
+/// is asked as made `way`, so what it costs a call says why (cost.rs).
 fn go(
     next: Option<Next>,
     asked: boot::Instant,
     card: &str,
+    way: cost::Way,
     (asks, air, back): (
         &mpsc::Sender<Ask>,
         &watch::Receiver<State>,
@@ -198,7 +201,7 @@ fn go(
     let (asks, air, back, card) = (asks.clone(), air.clone(), back.clone(), card.to_owned());
     match next {
         Some(Next::Move(to)) => {
-            tokio::spawn(roam((asks, air), card, (to, asked), back));
+            tokio::spawn(roam((asks, air), card, (to, asked, way), back));
         }
         Some(Next::Look) => {
             tokio::spawn(look(asks, air, card, back));
@@ -226,7 +229,7 @@ pub fn give_way(
 ) {
     let measured = lately.lately(&on.point, now, fading::WINDOW);
     let next = given_hearing(chooser, (now, booted), on, &air.borrow(), measured);
-    go(next, booted, &on.card, (asks, air, back));
+    go(next, booted, &on.card, cost::Way::Fading, (asks, air, back));
 }
 
 /// Where a card on a call goes next, as `given` says, from what it hears
@@ -534,14 +537,14 @@ async fn look(
 
 /// Moves a card to the access point chosen at `asked` as the roam act
 /// does, looking for it first where it's gone unheard, and hands back how
-/// the move came out, as `Back` says.
+/// the move came out, as `Back` says. It's asked as made `way`.
 async fn roam(
     (asks, air): (mpsc::Sender<Ask>, watch::Receiver<State>),
     card: String,
-    (to, asked): (String, boot::Instant),
+    (to, asked, way): (String, boot::Instant, cost::Way),
     back: mpsc::Sender<Back>,
 ) {
-    let answer = match acts::roam(&asks, air, &to).await {
+    let answer = match acts::roam(&asks, air, &to, way).await {
         Ok(()) => Back::Answered { card, to, asked },
         Err(refused) => {
             eprintln!("<4>{card} couldn't move to {to}: {refused:?}");
@@ -947,7 +950,7 @@ mod tests {
         let (asks, mut taken) = mpsc::channel(1);
         let (back, mut came) = mpsc::channel(1);
         let (_state, air) = watch::channel(State::default());
-        let to = (HALL.into(), asked);
+        let to = (HALL.into(), asked, cost::Way::Chosen);
         let moving = tokio::spawn(roam((asks, air), "wlan0".into(), to, back));
         let Some(Ask::Ready { done, .. }) = taken.recv().await else {
             panic!("asked for something other than readying the move");
@@ -988,18 +991,19 @@ mod tests {
         let (back, mut came) = mpsc::channel(1);
         let (_state, air) = watch::channel(State::default());
         let asked = boot::Instant::now();
-        let to = (HALL.into(), asked);
+        let to = (HALL.into(), asked, cost::Way::Fading);
         let moving = tokio::spawn(roam((asks, air), "wlan0".into(), to, back));
         let Some(Ask::Ready { done, .. }) = taken.recv().await else {
             panic!("asked for something other than readying the move");
         };
         done.send(Ok(())).expect("answered");
         // No look ends, so the move is asked once `READYING` passes.
-        let Some(Ask::Roam { done, .. }) = taken.recv().await else {
+        let Some(Ask::Roam { done, way, .. }) = taken.recv().await else {
             panic!("the point wasn't moved to once readied");
         };
         done.send(Ok(())).expect("answered");
         moving.await.expect("moved");
+        assert_eq!(way, cost::Way::Fading, "the move was asked as another way");
 
         assert_eq!(
             came.try_recv().ok(),
@@ -1018,7 +1022,7 @@ mod tests {
         let (back, mut came) = mpsc::channel(1);
         let (state, air) = watch::channel(State::default());
         let asked = boot::Instant::now();
-        let to = (HALL.into(), asked);
+        let to = (HALL.into(), asked, cost::Way::Chosen);
         let moving = tokio::spawn(roam((asks, air), "wlan0".into(), to, back));
         let Some(Ask::Ready { done, .. }) = taken.recv().await else {
             panic!("asked for something other than readying the move");
@@ -1063,7 +1067,7 @@ mod tests {
         let (back, mut came) = mpsc::channel(1);
         let (_state, air) = watch::channel(State::default());
         let asked = boot::Instant::now();
-        let to = (HALL.into(), asked);
+        let to = (HALL.into(), asked, cost::Way::Chosen);
         let moving = tokio::spawn(roam((asks, air), "wlan0".into(), to, back));
         let Some(Ask::Ready { done, .. }) = taken.recv().await else {
             panic!("asked for something other than readying the move");
@@ -1094,7 +1098,7 @@ mod tests {
         let (back, mut came) = mpsc::channel(1);
         let (_state, air) = watch::channel(State::default());
         let asked = boot::Instant::now();
-        let to = (HALL.into(), asked);
+        let to = (HALL.into(), asked, cost::Way::Chosen);
         let moving = tokio::spawn(roam((asks, air), "wlan0".into(), to, back));
         let Some(Ask::Ready { done, .. }) = taken.recv().await else {
             panic!("asked for something other than readying the move");

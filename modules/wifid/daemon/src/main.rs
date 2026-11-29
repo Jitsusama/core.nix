@@ -9,7 +9,9 @@
 //! looking for networks too long with a saved one in range is told to join
 //! it (stall.rs). A card moved between a network's access points is
 //! followed until it's there, somewhere else or lost, and how long that took
-//! said (arrive.rs).
+//! said (arrive.rs). Each change of access point begun during a call, by
+//! wifid, Joel, the point or wpa_supplicant, is said with how long the
+//! card's traffic stopped for it, and the last few kept (cost.rs).
 //!
 //! Once a card's network reaches beyond itself, as networkd sees it, wifid
 //! checks whether it really does or wants a sign-in first. It checks again
@@ -33,6 +35,7 @@ mod card;
 mod check;
 mod choose;
 mod cli;
+mod cost;
 mod detail;
 mod echo;
 mod face;
@@ -91,6 +94,7 @@ use air::AccessPoint;
 use arrive::{Arrivals, Short, Unreached};
 use card::Card;
 use check::{Checker, Settings, Verdict};
+use cost::Costs;
 use detail::Polled;
 use face::Face;
 use frequencies::Avoided;
@@ -272,7 +276,6 @@ async fn serve(
     let state = watch::Sender::new(State::default());
     // Whether Joel's on a call, as his session tells the rows socket.
     let calling = watch::Sender::<calling::Calling>::default();
-    let avoided = avoided();
     let arrivals = RefCell::new(Arrivals::default());
     // A switch restarts wifid, and the hand-over below would hold a card
     // to the point it's on, so each warning still lasting is taken in
@@ -289,9 +292,10 @@ async fn serve(
         store,
         key,
         secrets,
-        avoided: &avoided,
+        avoided: &avoided(),
         seen,
         arrivals: &arrivals,
+        costs: &RefCell::new(Costs::new(calling.subscribe())),
         warned: &warned,
         state: &state,
         picked: RefCell::default(),
@@ -320,7 +324,7 @@ async fn serve(
         .build();
     let signals = drained(MessageStream::for_match_rule(rule, &bus, None).await?);
     let owner = supplicant_owner(&owners).await;
-    let mut air = Air::new(state.clone(), seen, &arrivals, owner);
+    let mut air = Air::new(state.clone(), seen, &arrivals, wifid.costs, owner);
     air.hear_all(&bus, &supplicant).await;
     wifid.settle_joins().await;
 
@@ -847,6 +851,8 @@ struct Air<'a> {
     seen: &'a RefCell<Seen>,
     /// The moves on their way, followed to where they end.
     arrivals: &'a RefCell<Arrivals>,
+    /// What each change of access point during a call cost.
+    costs: &'a RefCell<Costs>,
     /// Which cards have been looking for networks too long.
     stalls: Stalls,
     /// The cards that have just come off a network, by name, for their
@@ -900,6 +906,7 @@ impl<'a> Air<'a> {
         state: watch::Sender<State>,
         seen: &'a RefCell<Seen>,
         arrivals: &'a RefCell<Arrivals>,
+        costs: &'a RefCell<Costs>,
         owner: Option<String>,
     ) -> Self {
         Air {
@@ -908,6 +915,7 @@ impl<'a> Air<'a> {
             cards: HashMap::new(),
             seen,
             arrivals,
+            costs,
             stalls: Stalls::default(),
             left: Vec::new(),
             settled: Vec::new(),
@@ -1002,6 +1010,10 @@ impl<'a> Air<'a> {
         if !self.own(bus, sender).await {
             return self.said_by_another(bus, message).await;
         }
+        // A change during a call that ran out its time, or outlived the
+        // call, is said as wpa_supplicant next says anything.
+        let lapsed = self.costs.borrow_mut().lapsed(Instant::now());
+        cost::told(&self.state, lapsed);
         let body = message.body();
         match member.as_str() {
             "BSSAdded" => {
@@ -1157,6 +1169,11 @@ impl<'a> Air<'a> {
             println!("<4>{card} was asked to move in a shape wifid can't read");
             return;
         };
+        // Heeded by wpa_supplicant or a move of wifid's, the card's next
+        // change is the point's.
+        self.costs
+            .borrow_mut()
+            .asked(&card, cost::Way::Steered, Instant::now());
         // A point warns again until the card is gone, so one asked again
         // as it looks for the points named takes the newer ask as the look
         // ends, rather than stopping the look it's waiting on.
@@ -1214,6 +1231,7 @@ impl<'a> Air<'a> {
         });
         let said = credited(point, self.at.get(path.as_str()).map(String::as_str));
         let on = self.joined(bus, path, said.as_deref()).await;
+        self.cost_landed(card, on.as_deref(), now);
         let arrived = self.arrivals.borrow_mut().joined(card, on.as_deref(), now);
         if let Some(arrived) = arrived {
             println!("{}", arrived.said(card));
@@ -1271,6 +1289,7 @@ impl<'a> Air<'a> {
                 if step != before {
                     println!("<7>{card} is {step}");
                     self.passed.remove(&card);
+                    self.cost_stepped(&card, &step, now);
                 }
                 self.stalls.step(&card, &step, Instant::now());
                 if left {
@@ -1300,6 +1319,9 @@ impl<'a> Air<'a> {
                 change(&self.state, |state| state.at(&card, point));
                 let joined = self.cards.get(path.as_str());
                 let joined = !landed && joined.is_some_and(|(_, step)| step == "completed");
+                if let Some(heard) = bssid.as_ref().filter(|_| joined) {
+                    self.cost_landed(&card, Some(&heard.bssid), now);
+                }
                 let arrived = bssid.filter(|_| joined).and_then(|heard| {
                     self.arrivals
                         .borrow_mut()
@@ -1332,6 +1354,22 @@ impl<'a> Air<'a> {
             };
             self.troubled(bus, path, trouble).await;
         }
+    }
+
+    /// Takes in a step the card newly took for what a change of access
+    /// point during a call costs, from the point it was last said at. Taken
+    /// before this signal's point, so a step off it names the point left.
+    fn cost_stepped(&self, card: &str, step: &str, now: Instant) {
+        let at = self.state.borrow().point_of(card);
+        let mut costs = self.costs.borrow_mut();
+        costs.stepped(card, step, at.as_deref(), now);
+    }
+
+    /// Takes in the card's join landing on `to` for what a change of access
+    /// point during a call costs, saying the change it ends.
+    fn cost_landed(&self, card: &str, to: Option<&str>, now: Instant) {
+        let moved = self.costs.borrow_mut().landed(card, to, now);
+        cost::told(&self.state, moved);
     }
 
     /// Says what went wrong on the card wpa_supplicant has at this path.
@@ -1418,6 +1456,8 @@ impl<'a> Air<'a> {
             if under(card, path) {
                 self.stalls.gone(name);
                 self.arrivals.borrow_mut().forget(name);
+                let moved = self.costs.borrow_mut().forget(name, Instant::now());
+                cost::told(&self.state, moved);
                 // A look it was in when wpa_supplicant let it go never says
                 // it ended, and would hide the next one begun.
                 change(&self.state, |state| state.scanning(name, false));
@@ -2176,6 +2216,8 @@ struct Wifid<'a> {
     seen: &'a RefCell<Seen>,
     /// The moves on their way, followed to where they end.
     arrivals: &'a RefCell<Arrivals>,
+    /// What each change of access point during a call cost.
+    costs: &'a RefCell<Costs>,
     /// The warnings still keeping a point off, kept for the next wifid.
     warned: &'a RefCell<Warned>,
     state: &'a watch::Sender<State>,
@@ -2815,6 +2857,9 @@ impl Wifid<'_> {
         // he picked, which isn't to be taken off.
         self.leaving.borrow_mut().remove(&card.name);
         println!("<6>joining {name} on {}, as asked", card.name);
+        self.costs
+            .borrow_mut()
+            .asked(&card.name, cost::Way::Joel, Instant::now());
         Ok((card.name, new, since))
     }
 
@@ -3099,8 +3144,8 @@ impl Wifid<'_> {
                 let _ = done.send(self.ready(&bssid).await);
                 return;
             }
-            Ask::Roam { bssid, done } => {
-                let _ = done.send(self.roam(&bssid, joining, Missed::GoesBack).await);
+            Ask::Roam { bssid, way, done } => {
+                let _ = done.send(self.roam(&bssid, joining, Missed::GoesBack, way).await);
                 return;
             }
             Ask::Leave { name, done } => {
@@ -3192,6 +3237,9 @@ impl Wifid<'_> {
             Err(error) => return Err(error),
         };
         self.arrivals.borrow_mut().forget(card);
+        self.costs
+            .borrow_mut()
+            .asked(card, cost::Way::Joel, Instant::now());
         self.stopped.borrow_mut().insert(card.to_owned());
         if between {
             self.leaving
@@ -3284,12 +3332,14 @@ impl Wifid<'_> {
     /// new point, and a card reaching the one it went back to would be
     /// counted elsewhere and let go. A card in the join the shell asked
     /// for, `joining`, has its networks turned on by the join as it ends.
-    /// One that misses its point goes where `missed` says.
+    /// One that misses its point goes where `missed` says. One asked marks
+    /// the card's next change as made `way` (cost.rs).
     async fn roam(
         &self,
         bssid: &str,
         joining: Option<&str>,
         missed: Missed,
+        way: cost::Way,
     ) -> Result<(), Refused> {
         let roamer = self.state.borrow().roamer(bssid);
         let card = match roamer {
@@ -3306,7 +3356,11 @@ impl Wifid<'_> {
                 return Err(refused);
             }
         };
-        self.roam_card(&card, bssid, joining, missed).await
+        let moved = self.roam_card(&card, bssid, joining, missed).await;
+        if moved.is_ok() {
+            self.costs.borrow_mut().asked(&card, way, Instant::now());
+        }
+        moved
     }
 
     /// Moves that card to the access point, as `roam` says: for a caller

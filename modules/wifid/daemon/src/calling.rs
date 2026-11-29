@@ -62,6 +62,19 @@ impl Calling {
         self.word
             .is_some_and(|(on, at)| on && now.duration_since(at) <= LAPSE)
     }
+
+    /// When the last call ended, as of `now`, where one was said: when
+    /// it was said over, or when it lapsed with nothing more said, so a
+    /// change of access point under way then is timed to it (cost.rs).
+    /// None while a call is on, or where none was ever said.
+    pub fn ended(&self, now: Instant) -> Option<Instant> {
+        let (on, at) = self.word?;
+        if !on {
+            return Some(at);
+        }
+        let lapsed = at.checked_add(LAPSE)?;
+        (now > lapsed).then_some(lapsed)
+    }
 }
 
 /// Whether a calling ask says a call is on, read from its line strictly:
@@ -468,6 +481,26 @@ mod tests {
         assert!(
             !calling.on(start + LAPSE + Duration::from_secs(1)),
             "a teller gone quiet holds nothing"
+        );
+    }
+
+    #[test]
+    fn a_call_ends_as_it_s_said_over_or_lapses() {
+        let (mut calling, start) = (Calling::default(), Instant::now());
+        assert_eq!(calling.ended(start), None, "nothing said, nothing ended");
+        calling.told(true, start);
+        assert_eq!(calling.ended(start + LAPSE), None, "on until the lapse");
+        assert_eq!(
+            calling.ended(start + LAPSE + Duration::from_millis(1)),
+            Some(start + LAPSE),
+            "a call gone quiet ends as it lapses"
+        );
+        let over = start + Duration::from_secs(60);
+        calling.told(false, over);
+        assert_eq!(
+            calling.ended(over),
+            Some(over),
+            "a call said over ends then"
         );
     }
 
