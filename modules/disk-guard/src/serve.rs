@@ -240,7 +240,7 @@ pub const STOP_PATIENCE: Duration = Duration::from_millis(500);
 const STOP_LOOK: Duration = Duration::from_millis(50);
 
 /// How long the account's unit gives a stop before systemd kills the
-/// guard (home.nix's TimeoutStopSec).
+/// guard (home.nix's `TimeoutStopSec`).
 #[cfg(target_os = "linux")]
 const ACCOUNT_STOP_TIMEOUT: Duration = Duration::from_secs(1);
 

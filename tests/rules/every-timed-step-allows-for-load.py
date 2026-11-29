@@ -132,7 +132,7 @@ def quiet_windows(text: str) -> Callable[[int, str], bool]:
     ]
     # Each function's own loops, with the names each reads the clock into again: read
     # inside the loop, and outside it too.
-    restarted: dict[ast.AST, list[tuple[ast.AST, set[str]]]] = {}
+    restarted: dict[ast.AST, list[tuple[ast.stmt, set[str]]]] = {}
     for function in functions:
         everywhere = Counter(clock_reads(function))
         restarted[function] = []
