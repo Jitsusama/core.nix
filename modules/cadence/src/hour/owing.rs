@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use crate::DAY;
 use crate::findings::Entry;
 use crate::owe::{self, Owed};
+use crate::tracking::Tracking;
 
 use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
@@ -688,12 +689,20 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
     }
 }
 
-/// A clean measure's files, or a cell measure's cells, by the owner each
-/// is said with; empty otherwise, and for every other class.
+/// A routed measure's lines, a clean measure's files, a cell measure's
+/// cells, a slipped date or a hold, by the owner each is said with; empty
+/// for every other class. A slip's or hold's line naming no owner goes to
+/// the measure's own, as the whole list did before its lines were split:
+/// filed to no owner, it would be put to nobody (#7532's round, F2).
 pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if routed(m) {
         for (file, owner) in m.behind.iter().filter_map(|line| line.rsplit_once(" · ")) {
+            let owner = if owner.is_empty() && by_line(m) {
+                m.owner.as_str()
+            } else {
+                owner
+            };
             owners
                 .entry(owner.to_owned())
                 .or_default()
@@ -715,8 +724,13 @@ fn routed(m: &Measure) -> bool {
 /// Whether `m` is a slip measure whose lines each name their owner, and
 /// whose owner's ask closes once none of its lines names them, as a
 /// cell's does.
+/// Only the slips of each kind are: not the parked asks' count, whose
+/// lines are rulings, whatever its key opens with (#7532's round, F3).
 fn by_line(m: &Measure) -> bool {
-    m.class == Class::Slip && (m.key.starts_with(SLIPS) || m.key == holds::KEY)
+    let slips = [Tracking::His, Tracking::Derived, Tracking::Carried]
+        .into_iter()
+        .any(|which| m.key == which.key(SLIPS));
+    m.class == Class::Slip && (slips || m.key == holds::KEY)
 }
 
 /// Whether the class of cause `class` is back in: it's its owner's until
@@ -915,16 +929,19 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
             routed(m).then_some((m, (m.class == Class::Cells || by_line(m)).then_some(owner)))
         })
         .is_some_and(|(m, owner)| {
+            let owners = by_owner(m);
+            // A slip measure past its target with no line naming an owner
+            // read nothing it could split, as holds with no mesh to read,
+            // so it says no owner's lines are gone (#7532's round, F1).
+            let unread = by_line(m) && m.past().is_some() && owners.is_empty();
             // A slip measure's whole-list ask, filed before its dates went
             // to their owners or while none named one, closes once they do.
-            let to_each = owner.is_none() && by_line(m) && !by_owner(m).is_empty();
+            let to_each = owner.is_none() && by_line(m) && !owners.is_empty();
             m.target.is_some()
+                && !unread
                 && (m.past().is_none()
                     || to_each
-                    || owner.is_some_and(|owner| {
-                        let named = format!(" · {owner}");
-                        !m.behind.iter().any(|line| line.ends_with(&named))
-                    }))
+                    || owner.is_some_and(|owner| !owners.contains_key(owner)))
         })
 }
 
@@ -2395,6 +2412,91 @@ mod tests {
             open,
             ["hour:slips-derived:LATER1"],
             "an owner whose dates are gone wasn't let go, or one still slipping was"
+        );
+    }
+
+    /// An ask with no owner slips as `words · `, with nothing after the
+    /// mark (slips.rs); filed to no owner, it was put to nobody (#7532's
+    /// round, F2).
+    #[test]
+    fn a_slipped_date_naming_no_owner_goes_to_the_measures_owner() {
+        let mut slips = measure("slips", Class::Slip, 2.0, Some(0.0));
+        slips.owner = "OLDEST".to_owned();
+        slips.behind = vec![
+            "land the guard · ".to_owned(),
+            "merge the fix · LATER1".to_owned(),
+        ];
+        let mut ledger = Vec::new();
+        let told = file(
+            &mut ledger,
+            std::slice::from_ref(&slips),
+            "2026-11-29",
+            1000,
+        );
+        let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
+        assert_eq!(
+            owners,
+            ["LATER1", "OLDEST"],
+            "a date naming no owner wasn't told to the measure's owner: {told:?}"
+        );
+        assert!(
+            told[1].1.contains("\"land the guard\""),
+            "the measure's owner wasn't told of the date naming none: {}",
+            told[1].1
+        );
+        file(&mut ledger, &[slips], "2026-11-29", 4600);
+        assert!(
+            ledger
+                .iter()
+                .any(|e| e.open && e.key == "hour:slips:OLDEST"),
+            "the ask for a date naming no owner closed while it still slipped: {ledger:?}"
+        );
+    }
+
+    #[test]
+    fn only_each_kinds_slips_and_the_holds_are_split_by_owner() {
+        let split = |key: &str| {
+            let mut m = measure(key, Class::Slip, 1.0, Some(0.0));
+            m.behind = vec!["a line · OWNER1".to_owned()];
+            !by_owner(&m).is_empty()
+        };
+        let routed: Vec<&str> = [
+            "slips",
+            "slips-derived",
+            "slips-carried",
+            holds::KEY,
+            "slips-parked",
+            "slips-parked-derived",
+            "slips-moved",
+        ]
+        .into_iter()
+        .filter(|key| split(key))
+        .collect();
+        assert_eq!(
+            routed,
+            ["slips", "slips-derived", "slips-carried", holds::KEY],
+            "a slip measure other than each kind's slips and the holds was split by owner"
+        );
+    }
+
+    /// With no mesh to read, holds-undated is past its target on one line
+    /// naming its keeper's reason, not a holder (holds.rs `read`); each
+    /// holder's ask then read as gone (#7532's round, F1).
+    #[test]
+    fn an_hour_that_cant_read_the_holds_closes_no_holders_ask() {
+        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
+        holds.owner = "HOLDER".to_owned();
+        holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[holds.clone()], "2026-11-29", 1000);
+        holds.owner = "KEEPER".to_owned();
+        holds.behind = vec!["no mesh messages folder here, so no hold could be read".to_owned()];
+        file(&mut ledger, &[holds], "2026-11-29", 4600);
+        assert!(
+            ledger
+                .iter()
+                .any(|e| e.open && e.key == "hour:holds-undated:HOLDER"),
+            "an hour that couldn't read the mesh closed a holder's ask: {ledger:?}"
         );
     }
 

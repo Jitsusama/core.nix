@@ -118,8 +118,9 @@ pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &T
 }
 
 /// Who owns `m`, as its drag would be filed: each miss or finding by its
-/// own owner, a clean or cell measure's lines by the owners they name, and
-/// any other by the measure's owner.
+/// own owner, the lines of a clean or cell measure, the slips and the
+/// holds by the owners `owing::by_owner` reads from them, and any other by
+/// the measure's owner.
 fn whose(m: &Measure) -> String {
     let owners = by_owner(m);
     if m.class == Class::Miss {
