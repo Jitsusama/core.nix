@@ -2970,7 +2970,10 @@ in
           alsoModels = lending // {
             vms = [
               (
-                removeAttrs vm [ "usd_a_day" ]
+                removeAttrs vm [
+                  "usd_a_day"
+                  "hands"
+                ]
                 // {
                   budget = "forge";
                   also = [ "models" ];
@@ -3178,6 +3181,18 @@ in
           lending // { vms = [ (vm // { hands = "none"; }) ]; }
         ) "jitsusama.mycelium.lend.vms names a budget"
         && takes (lending // { vms = [ (removeAttrs vm [ "hands" ]) ]; })
+        # A forge's key tells its machines apart, so none is handed it.
+        && refuses (
+          lending
+          // {
+            vms = [ (vm // { hands = "forge"; }) ];
+            budgets = lending.budgets // {
+              forge = forge // {
+                kind = "forge";
+              };
+            };
+          }
+        ) "jitsusama.mycelium.lend.vms hands a forge budget"
         && refuses (
           lending
           // {

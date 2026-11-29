@@ -654,6 +654,16 @@ in
           message = "jitsusama.mycelium.lend.vms names a budget, in budget, also or hands, jitsusama.mycelium.lend.budgets doesn't hold.";
         }
         {
+          # A forge tells machines apart by the key its budget holds, so
+          # handing that key to a lent machine would let it speak as any.
+          assertion =
+            cfg.lend != null
+            -> lib.all (
+              vm: vm.hands == null || (cfg.lend.budgets.${vm.hands}.kind or "models") == "models"
+            ) cfg.lend.vms;
+          message = "jitsusama.mycelium.lend.vms hands a forge budget, whose key tells machines apart: hand only a models budget.";
+        }
+        {
           # mycelium refuses a machine whose name starts as two prefixes do,
           # so two that overlap would refuse every machine they both match.
           # Compared by place, so a prefix named twice is caught too.
