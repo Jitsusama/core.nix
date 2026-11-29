@@ -583,12 +583,12 @@ impl Store for Folders {
         // A session of this machine's that ended here and runs on
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
-        // otherwise stand for it here as ended for good.
+        // otherwise stand for it here as ended for good. One parked here
+        // this boot still stands here, for its holder to start again.
         let presence = self.folder("presence")?;
         if let Some(held) = read_in::<Facts>(&presence, &file)
             && held.machine.as_deref() != Some(machine)
-            && (held.machine.is_some()
-                || self.own_lives(&held, &self.ended_processes().clone(), boot_id().as_deref()))
+            && self.stands(&held, boot_id().as_deref())
         {
             let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
@@ -2504,6 +2504,36 @@ mod tests {
             store.put_presence("moved", "kestrel", &there).is_err(),
             "and while it lives here, this machine alone speaks for it"
         );
+    }
+
+    #[test]
+    fn no_machine_speaks_for_a_session_parked_here_this_boot() {
+        let (_dir, store) = store();
+        let pid = std::process::id().cast_signed();
+        let parked = |boot: Option<String>| {
+            json!({"session": "dozing", "state": "parked",
+                   "owner": {"pid": pid, "bootId": boot}})
+        };
+        write_whole(&store.presence(), "dozing.json", &parked(boot_id()))
+            .expect("this machine's session is written");
+        store.ended(pid);
+        let there = json!({"session": "dozing", "title": "runs there"});
+        let refused = store.put_presence("dozing", "kestrel", &there);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "its holder starts it again here"
+        );
+
+        write_whole(
+            &store.presence(),
+            "dozing.json",
+            &parked(Some("an-earlier-boot".to_owned())),
+        )
+        .expect("parked before the machine restarted");
+        store
+            .put_presence("dozing", "kestrel", &there)
+            .expect("a park of an earlier boot has no holder left, so the Mac speaks for it");
     }
 
     #[test]

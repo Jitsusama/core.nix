@@ -223,6 +223,21 @@ impl Held {
                 && (!presence.lives || owner.is_some_and(|pid| self.ended.contains(&pid)))
         })
     }
+
+    /// Whether `session` is parked here this boot, for its holder to start
+    /// again, as the folders judge it: a park naming no boot, or on a
+    /// machine that names none, is taken as this boot's.
+    fn parked_here(&self, session: &str) -> bool {
+        self.presences.get(session).is_some_and(|presence| {
+            let began = presence.body.pointer("/owner/bootId").and_then(Value::as_str);
+            presence.elsewhere.is_none()
+                && presence.body.get("state").and_then(Value::as_str) == Some("parked")
+                && match (super::folders::boot_id(), began) {
+                    (Some(boot), Some(began)) => boot == began,
+                    _ => true,
+                }
+        })
+    }
 }
 
 impl Store for Memory {
@@ -392,7 +407,7 @@ impl Store for Memory {
         }
         if held.presences.contains_key(session)
             && !held.carries(session, machine)
-            && !held.ended_here(session)
+            && (!held.ended_here(session) || held.parked_here(session))
         {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,

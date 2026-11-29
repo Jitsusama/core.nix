@@ -7045,6 +7045,48 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_session_parked_here_this_boot_is_no_other_machines_until_it_ends() {
+        let skiff = Memory::default();
+        let boot = store::folders::boot_id().unwrap_or_default();
+        skiff.start_here(
+            "dozing",
+            json!({"session": "dozing", "state": "parked",
+                   "owner": {"pid": 1, "bootId": boot}}),
+            false,
+        );
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let said = |id: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: json!({"session": id}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("dozing"),
+                said("zz-after"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "zz-after", "tern")).await;
+        assert!(
+            !lives_on(&skiff, "dozing", "tern"),
+            "its holder starts it again here"
+        );
+
+        skiff.start_here("dozing", json!({"session": "dozing", "state": "idle"}), false);
+        until(&skiff, |store| lives_on(store, "dozing", "tern")).await;
+    }
+
     // Our round on #600: a worker that says a living session's id was kept
     // back until the session ended here, then stood as it, though nothing
     // carried the session to that worker.
