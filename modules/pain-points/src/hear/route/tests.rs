@@ -52,6 +52,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         thread: Vec::new(),
         shared: false,
         landed: Vec::new(),
+        none: None,
     }
 }
 
