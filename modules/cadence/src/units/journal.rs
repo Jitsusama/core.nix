@@ -408,7 +408,9 @@ pub fn json(lines: &[Line]) -> String {
 
 /// The lines as journalctl's short-unix output writes them, `<seconds>.<
 /// microseconds> <host> <identifier>[<pid>]: <message>`, those of
-/// `boot` alone when it's given.
+/// `boot` alone when it's given. A message's later lines are indented to
+/// where it starts, as journalctl writes them, so no message can write a
+/// line of its own with a time it picks (#7554's third round, F73).
 #[must_use]
 pub fn short_unix(lines: &[Line], boot: Option<&str>) -> String {
     let mut out = String::new();
@@ -427,13 +429,15 @@ pub fn short_unix(lines: &[Line], boot: Option<&str>) -> String {
             .map(|p| format!("[{p}]"))
             .unwrap_or_default();
         let message = text(f, "MESSAGE").unwrap_or_default();
-        // Writing to a String can't fail.
-        let _ = writeln!(
-            out,
-            "{}.{:06} {host} {ident}{pid}: {message}",
+        let start = format!(
+            "{}.{:06} {host} {ident}{pid}: ",
             line.micros.div_euclid(1_000_000),
             line.micros.rem_euclid(1_000_000),
         );
+        let then = format!("\n{}", " ".repeat(start.chars().count()));
+        let message = message.lines().collect::<Vec<_>>().join(&then);
+        // Writing to a String can't fail.
+        let _ = writeln!(out, "{start}{message}");
     }
     out
 }

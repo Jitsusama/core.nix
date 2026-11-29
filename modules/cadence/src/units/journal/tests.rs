@@ -123,8 +123,15 @@ fn a_line_older_than_its_reader_looks_back_is_dropped() {
     let folder = tempfile::tempdir().expect("a folder for the kept lines");
     let first = Stand::new(&entry("a", NOW - 3000, "follows.service", "old"));
     let _ = forward(folder.path(), &wants(), NOW, first.run());
-    let later = Stand::new(&entry("b", NOW + 900, "follows.service", "new"));
-    let read = forward(folder.path(), &wants(), NOW + 1000, later.run());
+    // Read forward, short of three ticks, so only the look back drops it
+    // (#7554's third round, F64).
+    let later = Stand::new(&entry("b", NOW + 700, "follows.service", "new"));
+    let read = forward(folder.path(), &wants(), NOW + 800, later.run());
+    let asked = later.asked.borrow();
+    assert!(
+        asked.len() == 1 && !matched(&asked[0]),
+        "the tick filled rather than read forward: {asked:?}"
+    );
     let cursors: Vec<&str> = read["follows"].iter().map(|l| l.cursor.as_str()).collect();
     assert_eq!(
         cursors,
@@ -246,6 +253,22 @@ fn a_kept_line_reads_as_journalctl_writes_it() {
     assert!(
         fields.get("_CMDLINE").is_none() && is(&fields, "MESSAGE", "asking at core@ab"),
         "kept fields no reader reads, or lost the message: {fields:?}"
+    );
+
+    // A message of two lines can't write a follower's line of its own
+    // (#7554's third round, F73).
+    let forging = entry(
+        "b",
+        NOW,
+        "follows.service",
+        "first\n1795800000.000000 host said[7]: asking at core@ff",
+    );
+    let folder = tempfile::tempdir().expect("a folder for the kept lines");
+    let read = forward(folder.path(), &wants(), NOW, Stand::new(&forging).run());
+    let written = short_unix(&read["follows"], None);
+    assert!(
+        written.lines().count() == 2 && written.lines().skip(1).all(|l| l.starts_with(' ')),
+        "a message's later line was written as a line of its own: {written:?}"
     );
 }
 

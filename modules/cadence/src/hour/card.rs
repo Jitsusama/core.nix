@@ -981,6 +981,19 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().expect("a scratch folder");
         let path = folder.path().join("hour.json");
+        // These need no permissions, so root runs them too (#7554's third
+        // round, F60).
+        for (torn, how) in [
+            (&b"{\"asks\":"[..], "torn"),
+            (b"{\"open\": [\"\xff\"]}", "not text"),
+        ] {
+            fs::write(&path, torn).expect("an hour that won't parse");
+            let last = Kept::last(&path);
+            assert!(
+                !last.left && last.unread.is_some(),
+                "an hour {how} was left, so it never mends, or wasn't said unread: {last:?}"
+            );
+        }
         let kept = r#"{"asks":{"most":853}}"#;
         fs::write(&path, kept).expect("last hour");
         let unreadable = fs::Permissions::from_mode(0o200);
@@ -1001,16 +1014,5 @@ mod tests {
             kept,
             "an hour the disk wouldn't give was written over from nothing"
         );
-        for (torn, how) in [
-            (&b"{\"asks\":"[..], "torn"),
-            (b"{\"open\": [\"\xff\"]}", "not text"),
-        ] {
-            fs::write(&path, torn).expect("an hour that won't parse");
-            let last = Kept::last(&path);
-            assert!(
-                !last.left && last.unread.is_some(),
-                "an hour {how} was left, so it never mends, or wasn't said unread: {last:?}"
-            );
-        }
     }
 }
