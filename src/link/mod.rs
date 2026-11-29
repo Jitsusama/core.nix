@@ -397,10 +397,12 @@ pub async fn run(
     // What the last link held back or let go is judged again, however long
     // ago that link was: it kept what it held within the hour of its
     // sending, and what it let go within the week ([`End::keep_held_back`]).
-    let held_back = store
-        .held_back(&other.machine, now() - millis(REACH))
-        .into_iter()
-        .collect();
+    let held_back = HeldBack::of(
+        store
+            .held_back(&other.machine, now() - millis(REACH))
+            .into_iter()
+            .collect(),
+    );
     // As it stood before admission, which marks a machine never linked
     // as of now. Admission comes before `asked_of`: the room gate reads
     // the worker mark it sets as soon as the node can ask anything of
@@ -467,9 +469,6 @@ pub async fn run(
         reach,
         has: HashSet::new(),
         held_back,
-        released: HashSet::new(),
-        held_changed: false,
-        aged: HashSet::new(),
         routes: HashMap::new(),
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
@@ -1358,22 +1357,9 @@ struct End<S> {
     said: Hello,
     reach: i64,
     has: HashSet<String>,
-    /// The messages within reach held back from the other end, since no
-    /// peer they are for lives there, until one does, a Have asks for
-    /// them, or a message from there answers one.
-    held_back: HashSet<String>,
-    /// The messages held back and then let go on this link, which stay
-    /// in the record kept for the next link until a Have there says the
-    /// far end holds them, since one sent as this link drops may never
-    /// have reached it ([`Self::keep_held_back`]).
-    released: HashSet<String>,
-    /// Whether what is held back moved since its record was last kept,
-    /// which is kept each minute and as the link ends, not at each hold.
-    held_changed: bool,
-    /// The messages held back past [`HELD_FOR`], which this link judges
-    /// no more, so each minute's catch-up neither reads them again nor
-    /// holds them back again.
-    aged: HashSet<String>,
+    /// The messages held back from the other end, and those let go or
+    /// aged out of it.
+    held_back: HeldBack,
     /// What each session the other end sent says messages reach it by,
     /// as it last said, so the messages held back are judged again only
     /// when that moves.
@@ -1411,6 +1397,38 @@ struct End<S> {
     /// about it.
     heard_declared: declared_heard::DeclaredHeard,
     _claim: Claim,
+}
+
+/// What a link holds back from the other end, and what it let go or set
+/// aside of that, kept for the next link ([`End::keep_held_back`]).
+#[derive(Debug, Default)]
+struct HeldBack {
+    /// The messages within reach held back from the other end, since no
+    /// peer they are for lives there, until one does, a Have asks for
+    /// them, or a message from there answers one.
+    ids: HashSet<String>,
+    /// The messages held back and then let go on this link, which stay
+    /// in the record kept for the next link until a Have there says the
+    /// far end holds them, since one sent as this link drops may never
+    /// have reached it.
+    released: HashSet<String>,
+    /// The messages held back past [`HELD_FOR`], which this link judges
+    /// no more, so each minute's catch-up neither reads them again nor
+    /// holds them back again.
+    aged: HashSet<String>,
+    /// Whether what is held back moved since its record was last kept,
+    /// which is kept each minute and as the link ends, not at each hold.
+    changed: bool,
+}
+
+impl HeldBack {
+    /// What the last link kept as held back, `ids`, held back again.
+    fn of(ids: HashSet<String>) -> Self {
+        Self {
+            ids,
+            ..Self::default()
+        }
+    }
 }
 
 /// The sessions whose presence the store refused as not the other end's
@@ -3085,12 +3103,12 @@ impl<S: Store> End<S> {
         let mut lives = None;
         let mut moved = false;
         for id in ids {
-            if self.aged.contains(&id) {
+            if self.held_back.aged.contains(&id) {
                 continue;
             }
             if self.has.contains(&id) {
                 // The far end holds it, so it is held back no more.
-                moved |= self.held_back.remove(&id);
+                moved |= self.held_back.ids.remove(&id);
                 continue;
             }
             let Some(body) = self.store.message(&id) else {
@@ -3105,17 +3123,17 @@ impl<S: Store> End<S> {
                     usable::Lives::of(&self.store.presences(), &self.other, self.worker)
                 });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
-                    moved |= self.held_back.insert(id);
+                    moved |= self.held_back.ids.insert(id);
                     continue;
                 }
             }
-            if self.held_back.remove(&id) {
-                self.released.insert(id.clone());
+            if self.held_back.ids.remove(&id) {
+                self.held_back.released.insert(id.clone());
             }
             self.has.insert(id.clone());
             send(writing, &Frame::Message { id, body }).await?;
         }
-        self.held_changed |= moved;
+        self.held_back.changed |= moved;
         Ok(())
     }
 
@@ -3133,6 +3151,7 @@ impl<S: Store> End<S> {
         let within: HashSet<&String> = ids.iter().collect();
         let kept: Vec<String> = self
             .held_back
+            .ids
             .iter()
             .filter(|id| !within.contains(id))
             .cloned()
@@ -3151,10 +3170,10 @@ impl<S: Store> End<S> {
         moved: bool,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if !moved || self.held_back.is_empty() {
+        if !moved || self.held_back.ids.is_empty() {
             return Ok(());
         }
-        let held: Vec<String> = self.held_back.iter().cloned().collect();
+        let held: Vec<String> = self.held_back.ids.iter().cloned().collect();
         self.send_messages(held, writing, true).await
     }
 
@@ -3201,7 +3220,7 @@ impl<S: Store> End<S> {
             self.hear_message(id, &body);
         }
         match answered {
-            Some(answered) if self.held_back.contains(&answered) => {
+            Some(answered) if self.held_back.ids.contains(&answered) => {
                 self.send_messages(vec![answered], writing, false).await
             }
             _ => Ok(()),
@@ -3385,30 +3404,26 @@ impl<S: Store> End<S> {
     /// outright loses at most a minute's holds.
     fn keep_held_back(&mut self) {
         let held_since = now() - millis(HELD_FOR);
-        let aged: Vec<String> = self
-            .held_back
+        let held = &mut self.held_back;
+        let aged: Vec<String> = held
+            .ids
             .iter()
             .filter(|id| !store::folders::sent_since(id, held_since))
             .cloned()
             .collect();
         for id in aged {
-            self.held_back.remove(&id);
-            self.aged.insert(id);
+            held.ids.remove(&id);
+            held.aged.insert(id);
         }
         let since = now() - millis(REACH);
-        self.released
+        held.released
             .retain(|id| store::folders::sent_since(id, since));
-        if !self.held_changed {
+        if !held.changed {
             return;
         }
-        let ids: BTreeSet<String> = self
-            .held_back
-            .iter()
-            .chain(&self.released)
-            .cloned()
-            .collect();
+        let ids: BTreeSet<String> = held.ids.iter().chain(&held.released).cloned().collect();
         match self.store.keep_held_back(&self.other, &ids, since) {
-            Ok(()) => self.held_changed = false,
+            Ok(()) => self.held_back.changed = false,
             Err(error) => eprintln!(
                 "couldn't keep what was held back from {}: {error}",
                 self.other
