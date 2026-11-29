@@ -5214,7 +5214,8 @@
   '';
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
-    colours and copies them, says once and quietly what needs a network couldn't, holds an
+    colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
+    and quietly what needs a network couldn't, holds an
     answer's row from the keystroke, finds the power acts by their names and the names they had
     and asks before they act, draws nothing closed as a minute turns though it says the new time
     as it opens, draws nothing left open and still, its caret steady, makes no window's rows
@@ -6161,7 +6162,8 @@
     at once, and yG or dG over 400 rows
     within half a key's 4 ms, u and Ctrl+R taking back and doing again as many changes as counted,
     a page's search by smartcase, and which keys act: a letter, a caret move, an edit, a count or
-    a sequence begun on the line acting on nothing, Backspace leaving an empty find acting
+    a sequence begun on the line acting on nothing, Backspace leaving an empty find acting,
+    and Ctrl+Y answering only what Launcher.qml's switch has a case for
   '';
   the-queue-is-heard-from-the-node = ''
     the machine queue is the harness's file as the node's record holds it, none of a version it
