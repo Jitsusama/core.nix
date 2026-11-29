@@ -8631,9 +8631,10 @@ impl<S: Store> Shared<S> {
     /// why. The copy is removed as this ends, whichever way it ends: pi
     /// has read it once its session is present, and one not present by
     /// then is no fork to wait on longer, so its start is ended, and the
-    /// fork that failed leaves nothing running. One present is named to
-    /// resume its own session at any later start of its holder, since its
-    /// copy is gone.
+    /// fork that failed leaves nothing running. Once started, before it
+    /// is waited on, it is named to resume its own session at any later
+    /// start of its holder, since its copy goes; one whose resume can't
+    /// be named is ended too, failing at `spawned`.
     async fn forked_as(
         &self,
         source: &Session,
@@ -8676,6 +8677,25 @@ impl<S: Store> Shared<S> {
             Err(why) => Err(why),
         };
         let started = started.map_err(spawned)?;
+        // Named before anything waits on it, so no later start of its
+        // holder forks a copy that is gone by then; a fork whose resume
+        // can't be named is no fork to keep.
+        let (held_in, held) = (self.held.clone(), started.held.clone());
+        let named =
+            tokio::task::spawn_blocking(move || hold::name_next(&held_in, &held, &resumes)).await;
+        let unnamed = match named {
+            Ok(Ok(_)) => None,
+            Ok(Err(error)) => Some(error.to_string()),
+            Err(error) => Some(format!("naming it stopped: {error}")),
+        };
+        if let Some(error) = unnamed {
+            let ended = self.ended_fork(&started).await;
+            let why = format!(
+                "it started as {}, but its resume couldn't be named ({error}), so {ended}",
+                started.held
+            );
+            return Err(("spawned", why));
+        }
         timed.finished("spawned");
 
         let present = self.present_within(id, patience).await;
@@ -8690,16 +8710,6 @@ impl<S: Store> Shared<S> {
             return Err(("present", why));
         };
         timed.finished("present");
-        let (folder, held) = (self.held.clone(), started.held.clone());
-        let named =
-            tokio::task::spawn_blocking(move || hold::name_next(&folder, &held, &resumes)).await;
-        if let Ok(Err(error)) = named {
-            eprintln!(
-                "fork {id} is present as {address}, held as {}, but its resume wasn't named: \
-                 {error}",
-                started.held
-            );
-        }
         Ok(Forked {
             session: id.to_owned(),
             address,
@@ -31208,6 +31218,18 @@ esac
         }
         let processes = Processes::Folder("/nowhere/proc".into());
         let mut skiff = holding_skiff(dir, store, None, processes);
+        // Its holder says it holds only once the test holds it for real
+        // ([`holds_for_real`]), as a holder says so once it can be joined.
+        crate::stand_in::program(
+            &dir.join("holder"),
+            &format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$@\" > {}\n\
+                 while [ \"$#\" -gt 0 ] && [ \"$1\" != --id ]; do shift; done\n\
+                 until [ -e {}/\"$2\".sock ]; do sleep 0.01; done\necho held\n",
+                dir.join("given").display(),
+                dir.join("held").display()
+            ),
+        );
         skiff.vouched = Some(Arc::new(Vouched {
             by,
             charged: None,
@@ -31241,6 +31263,28 @@ esac
         })
         .await
         .expect("pi was started")
+    }
+
+    /// What the fork `asked` of `skiff` in `dir` answers within
+    /// `patience`, its start held for real once its holder is given it:
+    /// the answer, the hold it started as, and what lets that hold go.
+    async fn forked_held(
+        skiff: &Shared<Memory>,
+        dir: &Path,
+        asked: Fork,
+        patience: Duration,
+    ) -> (Reply, String, LetGo) {
+        let forking = skiff.forked(asked, patience);
+        tokio::pin!(forking);
+        let given = holder_given(dir, &mut forking).await;
+        let held = given_after(&given, "--id").to_owned();
+        let mut let_go = LetGo::default();
+        let (holder, program) = holds_for_real(&dir.join("held"), &held);
+        let_go.0.extend([holder, program]);
+        let forked = tokio::time::timeout(PATIENCE, forking)
+            .await
+            .expect("it answers");
+        (forked, held, let_go)
     }
 
     /// The word after `word` in `given`.
@@ -31402,6 +31446,42 @@ esac
         assert_eq!(copies, 0, "its copy is removed");
     }
 
+    // KP0L6A, 29 November: a fork whose resume can't be named as it
+    // starts is ended there, so no later start of its holder forks a copy
+    // that is gone; it goes no further than spawned, its copy removed.
+    #[tokio::test]
+    async fn a_fork_whose_resume_cant_be_named_is_ended() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        logged(dir.path(), "s-here");
+        let skiff = forking_skiff(dir.path(), &[("s-here", "HERE01", "skiff")], By::Person);
+        // A holder that says it holds what nothing holds.
+        stand_in_holder(dir.path());
+        let forked = skiff.forked(fork_of("s-here"), PATIENCE).await;
+        let Err(why) = &forked else {
+            panic!("its resume is named nowhere: {forked:?}");
+        };
+        assert!(
+            why.starts_with("it started as ")
+                && why.contains(", but its resume couldn't be named (nothing is held as ")
+                && why.contains("), so ending it failed: "),
+            "{why}"
+        );
+        let timed = timed_in(dir.path());
+        let [record] = timed.as_slice() else {
+            panic!("one record: {timed:?}");
+        };
+        assert_eq!(record.failed.as_deref(), Some("spawned"));
+        let steps: Vec<&str> = record.steps.iter().map(|took| took.step.as_str()).collect();
+        assert_eq!(steps, ["copied", "spawned"]);
+        let given = fs::read_to_string(dir.path().join("given")).expect("the holder was given it");
+        let copy = given
+            .lines()
+            .skip_while(|word| *word != "--fork")
+            .nth(1)
+            .expect("a copy forked");
+        assert!(!Path::new(copy).exists(), "its copy is removed");
+    }
+
     // KP0L6A, 28 November: the person's fork of a fenced session runs in
     // its fence, counted as an agent of that fence's start.
     #[tokio::test]
@@ -31415,6 +31495,8 @@ esac
                             "cwd": dir.path().join("harbour")});
         skiff.store.start_here("s-here", fenced, true);
         skiff.read_sessions();
+        // Its fence's launcher isn't declared here, so it is counted, then
+        // refused before its holder starts.
         let forked = skiff.forked(fork_of("s-here"), Duration::ZERO).await;
         assert!(forked.is_err(), "never present: {forked:?}");
         let book = fs::read_to_string(dir.path().join("starts.jsonl")).expect("its book");
@@ -31566,7 +31648,8 @@ esac
             words: Some("go on".to_owned()),
             ..fork_of("s-here")
         };
-        let forked = skiff.forked(asked, Duration::from_millis(20)).await;
+        let (forked, _, _let_go) =
+            forked_held(&skiff, dir.path(), asked, Duration::from_millis(20)).await;
         let Err(why) = &forked else {
             panic!("nothing says the fork is present: {forked:?}");
         };
