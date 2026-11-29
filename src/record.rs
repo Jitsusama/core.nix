@@ -97,7 +97,8 @@ pub struct Session {
     pub address: String,
     /// The machine it runs on.
     pub machine: String,
-    /// Its window's title.
+    /// Its window's title, or the title its start named where its
+    /// node's book keeps one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// The line it tells its peers about its work.
@@ -146,6 +147,15 @@ pub struct Session {
     /// started it for one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_by: Option<String>,
+    /// The cell its start named as owning the work, as its asker said
+    /// it, where its machine's node, or the node that relayed its start,
+    /// books one: a word, not a proof.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    /// The quest the cell that started it worked on as it asked, as that
+    /// cell's own presence said, where the same book keeps one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub starter_quest: Option<String>,
     /// The words that join it from a terminal on this machine, to be run
     /// as given, when it is held and its machine is in reach.
     #[serde(default, skip_serializing_if = "Option::is_none")]

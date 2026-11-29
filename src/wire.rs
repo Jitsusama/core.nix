@@ -296,6 +296,38 @@ pub struct Start {
     /// passes over it and starts each ask.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub once: Option<String>,
+    /// What its cell is called on the map in place of its window's name,
+    /// kept in the book with the start and carried with it as it is
+    /// relayed. A node that knows no title passes over it, and its cell
+    /// goes by its window's name as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The cell that owns the work, by its address, as the asker names it:
+    /// kept in the book with the start and carried with it as it is
+    /// relayed, so a map says whose work a session does. Its word alone,
+    /// so it proves nothing, unlike the starter the node finds itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+}
+
+/// The longest title a start may name, in characters, so a cell's name
+/// fits a line of the map.
+pub const TITLE_LONGEST: usize = 120;
+
+/// Why `title` can't name a start's cell, if it can't: it is empty, longer
+/// than [`TITLE_LONGEST`] characters, or holds a control character, a line
+/// break among them, which would break the map's one line per cell.
+#[must_use]
+pub fn title_refused(title: &str) -> Option<String> {
+    if title.trim().is_empty() {
+        Some("a title says something".to_owned())
+    } else if title.chars().count() > TITLE_LONGEST {
+        Some(format!("a title is at most {TITLE_LONGEST} characters"))
+    } else if title.chars().any(char::is_control) {
+        Some("a title is one line, with no control characters".to_owned())
+    } else {
+        None
+    }
 }
 
 /// The starts a carry would ask, for [`Request::Takes`]: each session's
@@ -783,6 +815,53 @@ mod tests {
             r#""Spawned""#,
             "the answer is the bare word"
         );
+    }
+
+    #[test]
+    fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
+        let said = r#"{"work":{},"command":["pi"]}"#;
+        let start = serde_json::from_str::<Start>(said).expect("a start from an older end reads");
+        assert_eq!(
+            (&start.title, &start.owner),
+            (&None, &None),
+            "it names neither"
+        );
+        let written = serde_json::to_string(&start).expect("a start writes");
+        assert!(
+            !written.contains("title") && !written.contains("owner"),
+            "{written}"
+        );
+        let titled = Start {
+            title: Some("Draws the lane".to_owned()),
+            owner: Some("OAR001".to_owned()),
+            ..start
+        };
+        let written = serde_json::to_string(&titled).expect("a start writes");
+        assert_eq!(
+            serde_json::from_str::<Start>(&written).expect("a titled start reads"),
+            titled,
+            "the title and owner cross whole, as a relay carries them"
+        );
+    }
+
+    #[test]
+    fn a_title_is_one_short_line() {
+        assert_eq!(title_refused("Draws the lane"), None);
+        assert_eq!(
+            title_refused(&"é".repeat(TITLE_LONGEST)),
+            None,
+            "characters, not bytes"
+        );
+        for refused in [
+            String::new(),
+            "  ".to_owned(),
+            "x".repeat(TITLE_LONGEST + 1),
+            "two\nlines".to_owned(),
+            "a\tgap".to_owned(),
+            "an \u{1b}[31mescape".to_owned(),
+        ] {
+            assert!(title_refused(&refused).is_some(), "{refused:?}");
+        }
     }
 
     #[test]

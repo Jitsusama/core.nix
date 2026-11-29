@@ -592,6 +592,8 @@ mod tests {
     #[tokio::test]
     async fn a_start_or_a_run_asked_of_another_machine_wants_no_cloud_and_needs_only_its_tool() {
         let start = Start {
+            title: None,
+            owner: None,
             work: wanting_gcloud(),
             folder: None,
             strict: false,
@@ -634,6 +636,8 @@ mod tests {
     #[tokio::test]
     async fn a_start_answered_as_another_machines_is_refused() {
         let start = Start {
+            title: None,
+            owner: None,
             work: wanting_gcloud(),
             folder: None,
             strict: false,
