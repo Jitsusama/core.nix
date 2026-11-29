@@ -168,7 +168,7 @@ same code, each line a JSON value:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "lends", "reopens", "parks",
-   "plain_runs"}}`, first,
+   "plain_runs", "hands"}}`, first,
    from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -194,7 +194,9 @@ same code, each line a JSON value:
    running. `plain_runs` says its node runs the person's run sent to it
    as an agent's (`asked_by`) through a shell that reads no profile of
    its home; an end older than it would drop `asked_by` and run it
-   through the login shell, so none is asked of it.
+   through the login shell, so none is asked of it. `hands` says it
+   hands a lend it is handed to its node, as below; an end older than
+   it is handed none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -437,6 +439,17 @@ same code, each line a JSON value:
     `{"Unlend": {"ask"}}` says the asker let go, and the lend is let
     go; a link that drops lets go every lend it carried, and the
     asking end hears nothing more of them, which it judges itself.
+20. `{"Hands": {"lend", "key"}}`: lend the other end's sessions from
+    this, in place of all handed before (Borrowing a Lend). An end
+    whose node lends to the other end, its file naming a budget it
+    `hands` that machine, sends it to an end saying `hands`, as the
+    link comes up and every ten minutes after. The other end hands its
+    node the last it was handed alone, and again each time it reaches
+    its node anew: as `{"Hands": {"from", "hands"}}` from the node's
+    own process, `from` the link's other end, for a link its node
+    keeps, or as `{"hands"}` over the `Carry` connection, for one the
+    other machine dialled. A worker's end drops one, since only its
+    maker hands.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -1767,6 +1780,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
+| `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re"}}` | `{"Sent": message}` |
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
@@ -1819,6 +1833,10 @@ carries what its node asks of that machine. The node writes each ask as
 `{"ask", "asked"}`, where `asked` is `{"Start": start}`, `{"Reopen":
 start}`, `{"Steer": {"address", "steer", "checked"}}` or `"Update"`,
 and the link writes back `{"ask", "reply"}` with the other end's reply.
+The link writes `{"hands": hands}` too, the last lend the other end
+handed it, as it connects and each time it is handed another, which
+the node takes as `Hands` from that machine (Borrowing a Lend); a
+node that refuses it says why in its log, once for each reason.
 A link says `reopens` as it connects, since one older can't read a
 `Reopen`; to one that doesn't, the node hands none, and answers it
 itself as `<machine>'s link here is too old to carry a reopening`. A
@@ -3484,6 +3502,80 @@ refused 503 at once, since pi's answer has begun, as is one the link
 took but the lender never answered, which asking again might lend
 twice. A client that hangs up lets the lend go, waiting or not.
 
+A lender may hand a borrowing machine a budget of its own instead.
+Its file's vm entry names one as `"hands": NAME`, a budget whose
+`upstream` is a path on the borrowing machine, such as its own model
+relay, and whose `key` command prints its key on the lender. Over
+each link it lends by, to an end whose hello says `hands`, the
+lender's end sends a `"Hands"` frame as the link comes up and every
+ten minutes: `lend`, a lend file naming that machine alone, with the
+vm entry's `requests_a_day` and `usd_a_day` and that budget less its
+`key` and its `spend_watch`, since spend-watch is the lender's own,
+and `key`, the key the command printed. The borrowing machine holds
+a model's lend to `usd_a_day` and the day's count alone, asking no
+spend-watch of its own. Each minute the lender's end reads its file
+and its cuts again, without the key: where the file no longer hands
+that machine a budget, `mycelium lend cut` cut it off there, or the
+budget names a `spend_watch` that the lender's own spend-watch won't
+let be spent, it sends a `"Hands"` whose `lend` names no vm and whose
+`key` is empty, which takes back what was handed, and sends it again
+every ten minutes while it hands nothing. A link that comes up with
+nothing to hand sends one too. A cut is read before the file, so it
+takes back what was handed whatever the file says. A file that can't
+be read, or that names two lends for the machine, says nothing of
+whether it is handed, so it leaves what was handed standing until it
+lapses, and a bad edit on the lender never stops every borrower at
+once; a key that can't be had does the same. Each says why in the
+lender's log, once for each reason.
+
+Spend-watch is weighed as for the lender's own lends (see What a
+Model's Lend May Spend): one past an allowance takes the budget back,
+and so does a silent one, since the lender lends nothing of that
+budget itself while it can't tell what is spent, and `usd_a_day` was
+set beside spend-watch's hold, never in its place. The first look
+that finds it within again hands the budget again. A lend being
+answered on the borrowing machine when what was handed is taken back,
+or its 25 minutes pass, ends within a second, refused 503, as a cut
+ends one; one handed again meanwhile goes on.
+
+No `"Hands"` is answered. A link's frames come in the order they were
+sent, and each is said again: the borrowing end hands its node the
+last again each time the link comes up, and the lender says the last
+again every ten minutes, so one its node didn't take, or a take-back
+lost as the link fell, reaches it within that. Whatever is lost, what
+was handed ends 25 minutes past the last it was handed.
+The borrowing node takes one only over a link whose far key proved
+it, never one whose hello alone names the machine, and only from the
+machine `--lends-from` names, refusing any other, and only where its
+budgets name no `key` command. It takes one only from that link's
+own end, by the path its asks come, and refuses a client of its
+socket that names the machine, saying so in its log once, so no
+process of the account can put its own budget and upstream in place.
+It keeps it in memory alone, never on disk or in a log, for 25
+minutes past the last it was handed, so a lender that stops handing
+can't leave one standing; each it takes replaces the last whole, and
+one it refuses leaves nothing handed, never the one before it, which
+it says in its log once, so it borrows each lend until a lend it can
+take is handed. Its counts and cuts are kept in `lend/handed/` under the
+account's state folder, and the cuts in `lend/cuts.json`, which
+`mycelium lend cut` writes, cut it off too. Once it holds one, each
+lend is lent by it first, as a lender lends its own, and borrowed
+from the lender as above only where that lend is refused 403 for a
+budget asked that isn't the one handed, or 503 for an upstream that
+can't be reached or counts that can't be kept, as where its state
+folder faults, before anything is said. Every other refusal
+stands, a cut's and a day's count's among them. The key goes to an
+upstream under the borrowing login's own runtime folder, which an
+agent a worker runs can't write. A hand is taken only where each
+budget's `upstream` lies within that folder, named in it by plain names
+or whole below it, never through `.` or `..`; another is refused, and
+leaves nothing handed.
+
+A machine that falls back counts a lend on both machines, so in a day
+it may make up to twice `requests_a_day` and spend up to twice
+`usd_a_day`: its own count and cap hold what it lends itself, and the
+lender's what it borrows. This is a known bound, not a fault.
+
 Where the lender dialled this machine, as a maker dials its workers,
 the link runs apart from the node, and the lend crosses the `"Carry"`
 connection to it: the node hands it as `{"ask", "asked": {"Lend":
@@ -3493,6 +3585,14 @@ reader: it holds at most 1024 pieces, 16 MiB at most, for one that
 has stopped taking them, and past that, or once the reader hangs up, it writes
 `{"unlend": ask}`, the link lets the lend go, and what was handed on
 ends short.
+
+A `"Hands"` line on a `"Carry"` connection is taken only where the
+node judges the client that opened it a link's end, as it judges a
+relayed start's end: anywhere no person works, since only the node's
+own account reaches its socket there, and where a person works only
+from the node's own process or the person's login, never an agent's.
+Any other is refused, said once in the node's log, so no process of
+the account can carry in the lender's name and plant a budget.
 
 `mycelium lend serve --listen PATH [--budget NAME]` serves pi's model
 requests on `PATH` as a machine's model relay does, so a pi whose

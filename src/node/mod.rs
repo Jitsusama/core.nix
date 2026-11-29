@@ -1469,6 +1469,16 @@ where
     // A word of this machine's own health moving is said at once rather
     // than with the next minute's measure.
     let mut health = shared.health.subscribe();
+    // What its runner drains as it stops is the lend file's lender; what
+    // this node was handed to lend, as a room lends to itself, only the
+    // node holds, so the node drains it too once asked to stop, taking
+    // no new lend and letting those in flight end before the links go.
+    let handed = Arc::clone(&shared.handed);
+    let stop = async move {
+        stop.await;
+        let within = crate::lend::lender::LENDS_DRAIN_WITHIN;
+        handed.drain(within, crate::stop::stopped()).await;
+    };
     tokio::pin!(stop);
     let mut resting = None;
     // However the node ends, dropped mid-step as by its runtime ending
@@ -2599,6 +2609,9 @@ struct Shared<S> {
     lends_from: Option<Arc<str>>,
     /// What this machine lends the machines it made, if it lends any.
     lender: Option<Arc<crate::lend::lender::Lender>>,
+    /// What the machine this one borrows from handed it to lend its own
+    /// sessions, which lends nothing until something is handed.
+    handed: Arc<crate::lend::lender::Lender>,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
     /// The account its fences' launchers run what it starts as, where it
@@ -2775,6 +2788,7 @@ impl<S: Clone> Clone for Shared<S> {
             stimuli: self.stimuli.clone(),
             lends_from: self.lends_from.clone(),
             lender: self.lender.clone(),
+            handed: Arc::clone(&self.handed),
             gates: self.gates.clone(),
             launches_as: self.launches_as,
             spoken: Arc::clone(&self.spoken),
@@ -4256,6 +4270,7 @@ impl<S: Store> Shared<S> {
             stimuli,
             lends_from: lends_from.map(Into::into),
             lender,
+            handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
             launches_as: worker
                 .map(|worker| worker.uid)
@@ -5903,6 +5918,7 @@ impl<S: Store> Shared<S> {
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Run(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) => Err("a lend is answered by `lend`".to_owned()),
+            Request::Hands { from, hands } => self.take_hands_asked(&from, hands),
             Request::Offers => Err("offers are answered by `offers`".to_owned()),
             Request::Steer { .. } => Err("a steer is answered by `steer`".to_owned()),
             Request::End { .. } => Err("an end is answered by `end`".to_owned()),
@@ -5924,6 +5940,115 @@ impl<S: Store> Shared<S> {
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
         }
+    }
+
+    /// Takes `hands` as [`Self::take_hands`] does, asked over this node's
+    /// socket: only from this node's own process, as a link it keeps in
+    /// that process asks it, never from another client, which could name
+    /// the machine this one borrows from and send every session's model
+    /// calls, prompts and all, to an upstream of its choice. A link the
+    /// other machine dialled hands it over the connection carrying its
+    /// asks instead ([`link::carried::to_link`]). A refusal is said in
+    /// the log once a run.
+    fn take_hands_asked(&self, from: &str, hands: crate::lend::Hands) -> Result<Response, String> {
+        static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let own = self
+            .client
+            .is_some_and(|pid| u32::try_from(pid).is_ok_and(|pid| pid == std::process::id()));
+        if !own {
+            if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                eprintln!(
+                    "mycelium: a client of this node's socket, not a link's end, handed it a \
+                     lend in {from:?}'s name, which is refused"
+                );
+            }
+            return Err(
+                "a lend is handed this machine only by its link to the machine it borrows \
+                 from, never by a client of its socket"
+                    .to_owned(),
+            );
+        }
+        self.take_hands(from, hands)
+    }
+
+    /// Whether the client carrying a link's asks may hand this machine a
+    /// lend over that connection, judged as a relayed start's end is
+    /// ([`Self::end_start`]): anywhere no person works, since there only
+    /// the node's own account reaches this socket and its sessions ask on
+    /// the worker's, and where a person works only from the node's own
+    /// process or the person's login, as an ssh login's link's end is.
+    /// An agent's process could otherwise carry for the machine this one
+    /// borrows from and plant a budget that outlives it.
+    async fn carries_hands(&self) -> Result<(), String> {
+        if self.processes.is_unattended() {
+            return Ok(());
+        }
+        let (by, _) = self.judged().await?;
+        if asker::relays(self.client, by) {
+            return Ok(());
+        }
+        Err(format!(
+            "{} takes a lend carried to it only from a link's end, and a person works here, \
+             so this asker, judged {by}, hands it nothing",
+            self.machine
+        ))
+    }
+
+    /// Takes `hands` as [`Self::take_hands`] does, carried over a link's
+    /// connection by a client [`Self::carries_hands`] judged as `carrier`
+    /// says, refused where it isn't taken. A refusal is said in the log
+    /// once a run.
+    fn take_hands_carried(
+        &self,
+        from: &str,
+        hands: crate::lend::Hands,
+        carrier: &Result<(), String>,
+    ) -> Result<Response, String> {
+        static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if let Err(why) = carrier {
+            if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                eprintln!("mycelium: a lend carried in {from:?}'s name is refused: {why}");
+            }
+            return Err(why.clone());
+        }
+        self.take_hands(from, hands)
+    }
+
+    /// Lends this machine's own sessions from now on as `hands` says, as
+    /// the link reaching `from` carried it, where `from` is the machine
+    /// this one borrows from; refused from any other. Only a link's end
+    /// asks it ([`Self::take_hands_asked`]): a key and the budget it came
+    /// with are taken together, and never said back.
+    fn take_hands(&self, from: &str, hands: crate::lend::Hands) -> Result<Response, String> {
+        if self.lends_from.as_deref() != Some(from) {
+            // A machine that hands nothing here takes nothing back, so its
+            // lender's end saying so as a link comes up is let pass unsaid.
+            if hands.is_taken_back() {
+                return Ok(Response::Handed);
+            }
+            return Err(format!(
+                "{from} isn't the machine this one borrows from, so it hands nothing here"
+            ));
+        }
+        let held = self.handed.lends();
+        // What isn't a lend replaces what was handed with nothing, so it
+        // fails closed, said once as it goes rather than each time after.
+        if let Err(why) = self.handed.hand(hands) {
+            if held {
+                eprintln!(
+                    "mycelium: what {from} handed this machine isn't a lend, so it holds none \
+                     and borrows each from {from}: {why}"
+                );
+            }
+            return Err(why);
+        }
+        if !held {
+            eprintln!(
+                "mycelium: {from} handed this machine a lend of its own, so its sessions' \
+                 calls go straight up"
+            );
+        }
+        Ok(Response::Handed)
     }
 
     /// What a link over `dial` carries starts with: this node's `node`
@@ -11063,7 +11188,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             return;
         }
         if let Ok(Request::Carry { machine, reopens }) = request {
-            link::carried::to_link(&shared.asks, (&machine, reopens), lines, writing).await;
+            let carrier = shared.carries_hands().await;
+            let taking = |hands| shared.take_hands_carried(&machine, hands, &carrier);
+            link::carried::to_link(&shared.asks, (&machine, reopens), lines, writing, taking).await;
             return;
         }
         if let Ok(Request::Health) = request {
@@ -11519,6 +11646,54 @@ const LENDER_AWAITED_MOST: Duration = Duration::from_secs(1);
 
 const LENDER_ASKED_EVERY: Duration = Duration::from_millis(250);
 
+/// How a lend this machine lent itself, from what its lender handed it,
+/// ended.
+enum Here {
+    /// It ended as the lend here said, a refusal among them, or its
+    /// client hung up.
+    Ended,
+    /// It ended with nothing said, as one another lender may lend: not
+    /// handed one that stands, a budget it wasn't handed, or its upstream
+    /// not answering ([`crate::lend::lender::answer_handed`]), so it is
+    /// borrowed instead.
+    Elsewhere,
+}
+
+/// Writes what this machine's own lend `answers` a line each until it
+/// ends or its client at `lines` hangs up. Every refusal it says stands,
+/// a cut's or a day's count's among them, since borrowing past it would
+/// lend what this machine's lend refused; only answers that end unsaid
+/// are borrowed instead.
+async fn lent_here(
+    mut answers: mpsc::Receiver<Lent>,
+    lines: &mut tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    writing: &mut tokio::net::unix::OwnedWriteHalf,
+) -> Here {
+    let first = tokio::select! {
+        first = answers.recv() => first,
+        // Dropping what it answers lets the lend go.
+        _ = lines.next_line() => return Here::Ended,
+    };
+    let Some(first) = first else {
+        return Here::Elsewhere;
+    };
+    if write(writing, &first).await.is_err() || first.ends() {
+        return Here::Ended;
+    }
+    if matches!(lent_on(answers, lines, writing).await, Handed::Unsaid(_)) {
+        let why = "this machine's own lend ended partway through its answer";
+        let _ = write(
+            writing,
+            &Lent::Refused {
+                status: 503,
+                why: why.to_owned(),
+            },
+        )
+        .await;
+    }
+    Here::Ended
+}
+
 /// How often a lend its lender refused as stopping is asked again. Each
 /// ask sends the lend whole over the link its lender's stop is draining,
 /// and that lender takes none until it is back, a minute or more on, so
@@ -11569,6 +11744,18 @@ async fn hand_on_lend<S: Store>(
         let _ = write(&mut writing, &refused(403, why.to_owned())).await;
         return;
     };
+    if shared.handed.lends() {
+        let answers =
+            crate::lend::lender::answer_handed(&shared.handed, &shared.machine, lend.clone());
+        match lent_here(answers, &mut lines, &mut writing).await {
+            Here::Ended => return,
+            // Why is in this machine's log, as its lend says each it ends.
+            Here::Elsewhere => eprintln!(
+                "mycelium: this machine's own lend can't lend a lend, so it borrows it from \
+                 {lender}"
+            ),
+        }
+    }
     let until = tokio::time::Instant::now() + LENDER_AWAITED_MOST;
     loop {
         let why = match shared.asks.lend(&lender, lend.clone()).await {
@@ -20593,6 +20780,351 @@ esac
         assert!(
             asked.elapsed() + LENDER_ASKED_EVERY >= LENDER_AWAITED_MOST,
             "it waits for a link to stand first"
+        );
+    }
+
+    #[test]
+    fn a_lend_is_handed_this_machine_only_by_the_machine_it_borrows_from() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let hands = || crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
+        };
+        let refused = shared.take_hands("kestrel", hands());
+        assert!(
+            matches!(&refused, Err(why) if why.contains("kestrel") && !why.contains("handed-key")),
+            "a machine skiff doesn't borrow from hands it nothing: {refused:?}"
+        );
+        assert!(!shared.handed.lends(), "so skiff lends nothing itself");
+        assert_eq!(
+            shared.take_hands("kestrel", crate::lend::Hands::taken_back()),
+            Ok(Response::Handed),
+            "what it takes back, it never handed, so it passes unsaid"
+        );
+        assert_eq!(shared.take_hands("osprey", hands()), Ok(Response::Handed));
+        assert!(
+            shared.handed.lends(),
+            "what osprey hands skiff, skiff lends"
+        );
+        // Round 2's F11: a stranger's take-back passes unsaid, and takes
+        // back nothing osprey handed.
+        assert_eq!(
+            shared.take_hands("kestrel", crate::lend::Hands::taken_back()),
+            Ok(Response::Handed)
+        );
+        assert!(
+            shared.handed.lends(),
+            "what osprey handed stands past kestrel's take-back"
+        );
+        let mut unkeyed = hands();
+        unkeyed.key = crate::lend::Key(String::new());
+        assert!(
+            shared.take_hands("osprey", unkeyed).is_err(),
+            "what isn't a lend is refused"
+        );
+        assert!(
+            !shared.handed.lends(),
+            "and leaves nothing handed, never the lend it would have replaced"
+        );
+    }
+
+    // Round 2's F24: any client of a room's socket could name the machine
+    // it borrows from and hand it a budget and an upstream of its choice.
+    #[test]
+    fn a_lend_asked_of_the_socket_is_taken_only_from_the_nodes_own_process() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (mut shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let hands = || crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer chosen-key".to_owned()),
+        };
+        for client in [None, Some(1)] {
+            shared.client = client;
+            let refused = shared.answer(Request::Hands {
+                from: "osprey".to_owned(),
+                hands: hands(),
+            });
+            assert!(
+                matches!(&refused, Err(why) if why.contains("client of its socket")),
+                "a client naming osprey is refused: {refused:?}"
+            );
+            assert!(!shared.handed.lends(), "and skiff lends nothing of it");
+        }
+        shared.client = i32::try_from(std::process::id()).ok();
+        assert_eq!(
+            shared.answer(Request::Hands {
+                from: "osprey".to_owned(),
+                hands: hands(),
+            }),
+            Ok(Response::Handed),
+            "the node's own process, as a link it keeps there, is taken"
+        );
+        assert!(shared.handed.lends());
+    }
+
+    // Round 3's F1, F9 and F24: a client of the account's socket could
+    // carry for the machine a room borrows from and plant a budget, with
+    // an upstream of its choice, that outlives it. A lend carried is
+    // taken only from a link's end, judged as a relayed start's end is.
+    #[tokio::test]
+    async fn a_lend_carried_is_taken_only_from_a_links_end() {
+        let hands = || crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": "relay/room.sock", "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer planted-key".to_owned()),
+        };
+        let own = i32::try_from(std::process::id()).ok();
+        for (processes, client, taken) in [
+            (Processes::Folder("/nowhere/proc".into()), Some(1), false),
+            (Processes::Folder("/nowhere/proc".into()), None, false),
+            (Processes::Folder("/nowhere/proc".into()), own, true),
+            (
+                Processes::Folder("/nowhere/proc".into()).unattended(),
+                Some(1),
+                true,
+            ),
+        ] {
+            let (to_dial, _) = mpsc::unbounded_channel();
+            let membership = Realm {
+                name: "work".to_owned(),
+                machine: "skiff".to_owned(),
+            };
+            let given = Given {
+                lends_from: Some("osprey".to_owned()),
+                processes,
+                ..bare("/nowhere/steer".into(), None)
+            };
+            let (mut shared, _) = Shared::of(
+                Memory::default(),
+                (membership.hello(), "/nowhere/node".into()),
+                given,
+                to_dial,
+            );
+            shared.client = client;
+            let carrier = shared.carries_hands().await;
+            let handed = shared.take_hands_carried("osprey", hands(), &carrier);
+            if taken {
+                assert_eq!(handed, Ok(Response::Handed), "{client:?} is a link's end");
+                assert!(shared.handed.lends(), "so skiff lends what osprey handed");
+            } else {
+                assert!(
+                    matches!(&handed, Err(why) if why.contains("only from a link's end")
+                        && !why.contains("planted-key")),
+                    "{client:?} where a person works isn't a link's end: {handed:?}"
+                );
+                assert!(!shared.handed.lends(), "so skiff lends nothing of it");
+            }
+        }
+    }
+
+    /// What `lent_here` makes of `answers`, this machine's own lend ending
+    /// after them, and what its client heard.
+    async fn lent_here_of(answers: Vec<Lent>) -> (Here, Vec<Lent>) {
+        let (near, far) = UnixStream::pair().expect("a pair of sockets");
+        let (reading, mut writing) = near.into_split();
+        let mut lines = BufReader::new(reading).lines();
+        let (saying, said) = mpsc::channel(answers.len() + 1);
+        for lent in answers {
+            saying.send(lent).await.expect("the answer is held");
+        }
+        drop(saying);
+        let here = lent_here(said, &mut lines, &mut writing).await;
+        drop(writing);
+        let mut heard = Vec::new();
+        let mut client = BufReader::new(far).lines();
+        while let Some(line) = client.next_line().await.expect("what was written reads") {
+            heard.push(serde_json::from_str(&line).expect("a lend's answer"));
+        }
+        (here, heard)
+    }
+
+    #[tokio::test]
+    async fn a_lend_lent_here_says_its_answer_or_refusal_and_is_borrowed_only_unsaid() {
+        let cut = Lent::Refused {
+            status: 403,
+            why: "skiff is cut off from this machine's lend".to_owned(),
+        };
+        let (here, heard) = lent_here_of(vec![cut.clone()]).await;
+        assert!(matches!(here, Here::Ended), "a refusal stands");
+        assert_eq!(heard, vec![cut], "and is said");
+
+        let (here, heard) = lent_here_of(Vec::new()).await;
+        assert!(matches!(here, Here::Elsewhere), "unsaid, it is borrowed");
+        assert!(heard.is_empty(), "pi hears nothing of it yet: {heard:?}");
+
+        let answered = vec![
+            Lent::Head {
+                status: 200,
+                headers: Vec::new(),
+            },
+            Lent::Done,
+        ];
+        let (here, heard) = lent_here_of(answered.clone()).await;
+        assert!(matches!(here, Here::Ended), "an answer ends it");
+        assert_eq!(heard, answered, "and is said whole");
+    }
+
+    /// What a client hears first of `lend`, handed on by skiff's node,
+    /// which holds what osprey handed it but has no link to osprey.
+    async fn handed_on(shared: &Shared<Memory>, lend: Lend) -> Lent {
+        let (near, far) = UnixStream::pair().expect("a pair of sockets");
+        let (reading, writing) = near.into_split();
+        hand_on_lend(shared, lend, BufReader::new(reading).lines(), writing).await;
+        let mut client = BufReader::new(far).lines();
+        let line = client.next_line().await.expect("it reads");
+        serde_json::from_str(&line.expect("a line")).expect("a lend's answer")
+    }
+
+    #[tokio::test]
+    async fn a_lend_handed_here_is_borrowed_for_a_budget_not_handed_but_a_cut_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (mut shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let own = dir.path().join("own");
+        shared.handed = Arc::new(crate::lend::lender::Lender::handed_in(
+            own.join("handed"),
+            own.clone(),
+            Some(dir.path().to_owned()),
+        ));
+        let hands = crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": dir.path().join("relay.sock"), "host": "models.example",
+                    "paths": ["/v1/messages"], "auth_header": "authorization",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
+        };
+        shared.handed.hand(hands).expect("the lend is taken");
+        let lend = |budget: Option<&str>| Lend {
+            budget: budget.map(str::to_owned),
+            method: "POST".to_owned(),
+            path: "/v1/messages".to_owned(),
+            headers: Vec::new(),
+            body: String::new(),
+        };
+
+        let borrowed = handed_on(&shared, lend(Some("models"))).await;
+        assert!(
+            matches!(&borrowed, Lent::Refused { status: 503, why } if why.contains("no link")),
+            "a budget not handed is borrowed from osprey, which no link reaches: {borrowed:?}"
+        );
+        crate::lend::lender::cut(&own, &crate::lend::lender::Cut::Machine("skiff".to_owned()))
+            .expect("cut");
+        let cut = handed_on(&shared, lend(None)).await;
+        assert!(
+            matches!(&cut, Lent::Refused { status: 403, why } if why.contains("cut off")),
+            "a cut stands, never borrowed past: {cut:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_lend_handed_here_whose_counts_cant_be_kept_is_borrowed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (mut shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let own = dir.path().join("own");
+        // A folder where its counts' lock goes, so none can be kept,
+        // though its cuts can still be read.
+        fs::create_dir_all(own.join("handed").join("counts.lock")).expect("a folder in the way");
+        shared.handed = Arc::new(crate::lend::lender::Lender::handed_in(
+            own.join("handed"),
+            own.clone(),
+            Some(dir.path().to_owned()),
+        ));
+        let hands = crate::lend::Hands {
+            lend: json!({
+                "vms": [{"prefix": "skiff", "budget": "room", "requests_a_day": 3}],
+                "budgets": {"room": {
+                    "upstream": dir.path().join("relay.sock"), "host": "forge.example",
+                    "paths": ["/push"], "auth_header": "authorization", "kind": "forge",
+                }},
+            }),
+            key: crate::lend::Key("Bearer handed-key".to_owned()),
+        };
+        shared.handed.hand(hands).expect("the lend is taken");
+        let lend = Lend {
+            budget: None,
+            method: "POST".to_owned(),
+            path: "/push".to_owned(),
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        let borrowed = handed_on(&shared, lend).await;
+        assert!(
+            matches!(&borrowed, Lent::Refused { status: 503, why } if why.contains("no link")),
+            "a state folder at fault borrows from osprey, which no link reaches: {borrowed:?}"
         );
     }
 

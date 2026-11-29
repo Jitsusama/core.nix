@@ -10,7 +10,7 @@ use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
-use crate::lend::Lent;
+use crate::lend::{Hands, Lent};
 use crate::placement::Need;
 use crate::wire::{Ran, Reply, Request, Response, Run};
 
@@ -34,6 +34,8 @@ pub(super) enum RunSaid {
     Lent(u64, Lent, Option<oneshot::Sender<()>>),
     /// A lend asked of the other machine has been let go.
     Unlend(u64),
+    /// What this machine hands the other to lend itself from.
+    Hands(Hands),
 }
 
 /// A run the other end asked of this machine, while it runs.

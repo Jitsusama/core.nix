@@ -40,7 +40,7 @@ use tokio::sync::mpsc;
 
 use crate::lend::forge::BORROWER;
 use crate::lend::serve::{HANDED_ON, MOST_BODY, MOST_HEAD};
-use crate::lend::{BACKLOG, Lend, Lent};
+use crate::lend::{BACKLOG, Hands, Key, Lend, Lent};
 
 use drain::{CUT, CUT_WHY, InFlight, Lends};
 use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
@@ -116,6 +116,11 @@ struct Vm {
     /// past which each is refused; none where it may make none.
     #[serde(default)]
     usd_a_day: Option<f64>,
+    /// The budget each is handed to lend itself from, its key with it,
+    /// where it takes one ([`Lender::handing`]); none where it borrows
+    /// every call through this machine.
+    #[serde(default)]
+    hands: Option<String>,
 }
 
 /// What a budget's upstream is.
@@ -146,6 +151,10 @@ struct Budget {
     /// value; none where the upstream adds its own.
     #[serde(default)]
     key: Option<Vec<String>>,
+    /// The header's value, where the machine that made this one handed
+    /// the budget over with it; never read from a file.
+    #[serde(skip)]
+    handed: Option<Key>,
     /// What answers at its upstream.
     #[serde(default)]
     kind: Kind,
@@ -188,19 +197,61 @@ pub enum Cut {
     All,
 }
 
+/// Why a machine this one lends to isn't handed its budget now.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unhanded {
+    /// The lend file can't be read, or names two lends for the machine,
+    /// so it says nothing of whether the machine is handed one: what was
+    /// handed stands until it lapses, so a bad edit here never stops every
+    /// room's model calls at once.
+    Unread(String),
+    /// The lend reads and hands the machine nothing it can spend, so what
+    /// was handed is taken back.
+    Refused(String),
+}
+
+impl Unhanded {
+    /// Why, as the node's log says it.
+    #[must_use]
+    pub fn into_why(self) -> String {
+        match self {
+            Self::Unread(why) | Self::Refused(why) => why,
+        }
+    }
+}
+
 /// A refusal, as it is said to the borrower.
 #[derive(Debug)]
 struct Refusal {
     status: u16,
     why: String,
+    /// Whether another lender may lend what this one refused: a budget
+    /// asked that this one wasn't handed, or an upstream this one can't
+    /// reach. A lend handed here goes to the machine that handed it
+    /// only then ([`answer_handed`]).
+    elsewhere: bool,
 }
 
 fn refused(status: u16, why: impl Into<String>) -> Refusal {
     Refusal {
         status,
         why: why.into(),
+        elsewhere: false,
     }
 }
+
+/// A refusal another lender may lend past, as [`Refusal::elsewhere`] says.
+fn refused_elsewhere(status: u16, why: impl Into<String>) -> Refusal {
+    Refusal {
+        elsewhere: true,
+        ..refused(status, why)
+    }
+}
+
+/// How long a lend handed here stands after it was last handed: past two
+/// of the lender's [`crate::link::hands::EVERY`] and then some, so one a
+/// wedged lender can no longer take back still ends.
+pub const HANDED_LASTS: Duration = Duration::from_secs(25 * 60);
 
 /// How one lend ended.
 enum Ended {
@@ -266,17 +317,32 @@ struct Tally {
     spent: u64,
 }
 
-/// This machine's lend: its file, and where it keeps its counts and cuts.
+/// Where a lender reads what may be lent.
+enum Source {
+    /// A sealed file, read again at every lend, and the accounts that
+    /// may seal it.
+    File(PathBuf, Vec<u32>),
+    /// What the machine that made this one handed it last, if it handed
+    /// anything yet, which it hands again as it changes, and when.
+    Handed(Mutex<Option<(Hands, Instant)>>),
+}
+
+/// This machine's lend: what may be lent, and where it keeps its counts
+/// and cuts.
 pub struct Lender {
-    /// The sealed file saying what may be lent.
-    file: PathBuf,
-    /// The accounts that may seal it.
-    declarers: Vec<u32>,
+    /// Where it reads what may be lent.
+    source: Source,
     /// Where the day's counts and the cuts are kept.
     folder: PathBuf,
+    /// Where this machine's own lend keeps its cuts, which cut off a lend
+    /// handed here too, so `mycelium lend cut` reaches it; none for a
+    /// lend file's, whose cuts are its folder's.
+    cut_beside: Option<PathBuf>,
     /// The folder an upstream named within it is found in, if there is
     /// one.
     runtime: Option<PathBuf>,
+    /// How long what is handed it stands, unless handed again.
+    lasts: Duration,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -295,12 +361,126 @@ impl Lender {
         runtime: Option<PathBuf>,
     ) -> Self {
         Self {
-            file,
-            declarers,
+            source: Source::File(file, declarers),
             folder,
+            cut_beside: None,
             runtime,
+            lasts: HANDED_LASTS,
             counting: Mutex::new(()),
             lends: Lends::default(),
+        }
+    }
+
+    /// A lender of what the machine that made this one hands it, lending
+    /// nothing until it hands something, keeping its counts and cuts in
+    /// `folder`, cut off by the cuts in `cut_beside` too, and finding an
+    /// upstream not named whole within `runtime`.
+    #[must_use]
+    pub fn handed_in(folder: PathBuf, cut_beside: PathBuf, runtime: Option<PathBuf>) -> Self {
+        Self {
+            source: Source::Handed(Mutex::new(None)),
+            folder,
+            cut_beside: Some(cut_beside),
+            runtime,
+            lasts: HANDED_LASTS,
+            counting: Mutex::new(()),
+            lends: Lends::default(),
+        }
+    }
+
+    /// This lender, what is handed it standing `lasts` in place of
+    /// [`HANDED_LASTS`], so a test sees it end without waiting.
+    #[cfg(test)]
+    #[must_use]
+    pub fn lasting(self, lasts: Duration) -> Self {
+        Self { lasts, ..self }
+    }
+
+    /// A lender of what the machine that made this one hands it, keeping
+    /// its counts and cuts in a folder of their own within this machine's
+    /// [`folder`], apart from a lend file's, though cut off by the cuts
+    /// kept there, which `mycelium lend cut` writes; and finding an
+    /// upstream within the login's runtime folder.
+    #[must_use]
+    pub fn handed() -> Self {
+        Self::handed_in(
+            folder().join("handed"),
+            folder(),
+            crate::place::login_runtime(),
+        )
+    }
+
+    /// Takes `hands` as what may be lent from now on, in place of all it
+    /// was handed before, so a key and the budget it came with are never
+    /// mixed with another's; a lend taken back ([`Hands::taken_back`])
+    /// leaves nothing handed, and so does one that is no lend, which
+    /// can't stand in for what was handed before but can't leave it
+    /// standing either, since it may have been sent to take it back.
+    /// Refused by a lender reading a file.
+    ///
+    /// # Errors
+    ///
+    /// When this lender reads its file, or `hands` is no lend, as where a
+    /// budget runs a key command or reaches an upstream outside this
+    /// login's runtime folder.
+    pub fn hand(&self, hands: Hands) -> Result<(), String> {
+        let Source::Handed(held) = &self.source else {
+            return Err(
+                "this machine lends as its own file says, and is handed nothing".to_owned(),
+            );
+        };
+        let (handed, taken) = if hands.is_taken_back() {
+            (None, Ok(()))
+        } else {
+            match handed_written(&hands, self.runtime.as_deref()) {
+                Ok(_) => (Some((hands, Instant::now())), Ok(())),
+                Err(why) => (None, Err(why)),
+            }
+        };
+        *held
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = handed;
+        taken
+    }
+
+    /// What it was handed last, while that stands: none once it is taken
+    /// back or [`Self::lasts`] has passed since.
+    fn held(&self) -> Option<Hands> {
+        self.held_at(Instant::now())
+    }
+
+    /// What it was handed last, as it stands at `now`.
+    fn held_at(&self, now: Instant) -> Option<Hands> {
+        let Source::Handed(held) = &self.source else {
+            return None;
+        };
+        held.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .filter(|(_, at)| now.saturating_duration_since(*at) < self.lasts)
+            .map(|(hands, _)| hands.clone())
+    }
+
+    /// When what it holds was last handed it, if it holds anything, so a
+    /// test can weigh when it ends without waiting for it to.
+    #[cfg(test)]
+    fn handed_at(&self) -> Option<Instant> {
+        let Source::Handed(held) = &self.source else {
+            return None;
+        };
+        held.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .map(|(_, at)| *at)
+    }
+
+    /// Whether it lends anything now: one reading a file always may, and
+    /// one handed its lend while what it was handed last stands.
+    #[must_use]
+    pub fn lends(&self) -> bool {
+        match &self.source {
+            Source::File(..) => true,
+            Source::Handed(_) => self.held().is_some(),
         }
     }
 
@@ -344,10 +524,21 @@ impl Lender {
     /// this machine's log alone, since the asker is another machine's
     /// agent, and says where it doesn't parse but never what it found.
     fn written(&self) -> Result<Written, Refusal> {
+        let Source::File(file, _) = &self.source else {
+            let Some(hands) = self.held() else {
+                return Err(refused_elsewhere(
+                    503,
+                    "this machine holds no lend handed it now",
+                ));
+            };
+            // Checked as it was handed, so this fails only as no lend.
+            return handed_written(&hands, self.runtime.as_deref())
+                .map_err(|why| refused(503, why));
+        };
         self.read().map_err(|why| {
             eprintln!(
                 "mycelium: this machine's lend, {}, isn't taken: {why}",
-                self.file.display()
+                file.display()
             );
             refused(
                 503,
@@ -359,11 +550,119 @@ impl Lender {
     /// What may be lent, as the file says now, or why it isn't taken: where
     /// it doesn't parse, only what kind of fault and where, never what it
     /// found, so it may be said beyond the log. Only a plain file is
-    /// read, so a pipe put in its place can't hold the node's health.
+    /// read, so a pipe put in its place can't hold the node's health. A
+    /// lender handed its lend reads no file, and says so.
     fn read(&self) -> Result<Written, String> {
-        crate::declared::sealed(&self.file, &self.declarers)
-            .and_then(|()| plain_file::read(&self.file).map_err(|error| error.to_string()))
-            .and_then(|text| serde_json::from_slice(&text).map_err(|error| unparsed(&error)))
+        let Source::File(file, declarers) = &self.source else {
+            return Err("this machine lends what it is handed, and reads no file".to_owned());
+        };
+        raw(file, declarers)
+            .and_then(|raw| serde_json::from_value(raw).map_err(|error| unparsed(&error)))
+    }
+
+    /// What this machine hands `machine`, a machine it lends to, to lend
+    /// itself from, where its file says it hands that machine a budget:
+    /// a lend naming `machine` alone, with that budget's paths, prices
+    /// and upstream as the file says them, the day's most it may make and
+    /// spend as its lend here says, and the key that budget's command
+    /// prints here. That budget is the machine's own, apart from what it
+    /// borrows here, so its file names an upstream on that machine.
+    /// None where the file hands it nothing, or `machine` is cut off.
+    ///
+    /// # Errors
+    ///
+    /// When the file can't be read, names two lends for `machine`, or
+    /// the budget it hands is missing or its key can't be had, or the
+    /// spend-watch budget it names isn't let be spent here, being silent
+    /// or past an allowance, so what was handed is taken back.
+    pub async fn handing(&self, machine: &str) -> Result<Option<Hands>, String> {
+        let Some((command, lend)) = self.to_hand(machine).map_err(Unhanded::into_why)? else {
+            return Ok(None);
+        };
+        let key = key(&command).await.map_err(|refusal| refusal.why)?;
+        Ok(Some(Hands {
+            lend,
+            key: Key(key),
+        }))
+    }
+
+    /// Whether this machine hands `machine` a budget now, as [`Self::handing`]
+    /// would, without having its key: cheap enough to ask each minute.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::handing`], but for the key, saying apart a lend file
+    /// that can't be read from one that reads and refuses ([`Unhanded`]).
+    pub fn hands_to(&self, machine: &str) -> Result<bool, Unhanded> {
+        self.to_hand(machine).map(|to_hand| to_hand.is_some())
+    }
+
+    /// The key command and the lend [`Self::handing`] hands `machine`,
+    /// before the key is had; none where it hands it nothing.
+    fn to_hand(&self, machine: &str) -> Result<Option<(Vec<String>, serde_json::Value)>, Unhanded> {
+        let Source::File(file, declarers) = &self.source else {
+            return Ok(None);
+        };
+        // A machine cut off here is handed nothing, so what it was handed
+        // before is taken back, whatever the lend file says or fails to:
+        // looked at first, a cut holds even while the file can't be read.
+        if self.cut_off_why(machine).is_some() {
+            return Ok(None);
+        }
+        let raw = raw(file, declarers).map_err(Unhanded::Unread)?;
+        let written: Written = serde_json::from_value(raw.clone())
+            .map_err(|error| Unhanded::Unread(unparsed(&error)))?;
+        let mut matching = written
+            .vms
+            .iter()
+            .filter(|vm| machine.starts_with(vm.prefix.as_str()));
+        // A lend that reads and names no lend for the machine hands it
+        // nothing; one naming two can't say which, so it says why.
+        let vm = match (matching.next(), matching.next()) {
+            (None, _) => return Ok(None),
+            (Some(vm), None) => vm,
+            (Some(_), Some(_)) => {
+                return Err(Unhanded::Unread(format!("two lends here name {machine}")));
+            }
+        };
+        let Some(name) = &vm.hands else {
+            return Ok(None);
+        };
+        let handed = written.budgets.get(name).ok_or_else(|| {
+            Unhanded::Refused(format!("the budget {name} isn't in this machine's lend"))
+        })?;
+        // The machine handed the budget has no spend-watch of its own, so
+        // it is handed only while this one's would let it be spent here.
+        if let Some(watched) = &handed.spend_watch {
+            spend_watch_allows(self.runtime.as_deref(), watched).map_err(|refusal| {
+                Unhanded::Refused(format!(
+                    "spend-watch won't let {name} be spent: {}",
+                    refusal.why
+                ))
+            })?;
+        }
+        let command = handed
+            .key
+            .clone()
+            .ok_or_else(|| Unhanded::Refused(format!("the budget {name} names no key to hand")))?;
+        let mut budget = raw["budgets"][name].clone();
+        if let Some(budget) = budget.as_object_mut() {
+            budget.remove("key");
+            // Spend-watch is this machine's own, and the machine handed the
+            // budget has none; the day's cap and count hold it there, and
+            // this machine takes it back while its spend-watch refuses.
+            budget.remove("spend_watch");
+        }
+        let lend = json!({
+            "vms": [{
+                "prefix": machine,
+                "budget": name,
+                "requests_a_day": vm.requests_a_day,
+                "usd_a_day": vm.usd_a_day,
+            }],
+            "budgets": {name.as_str(): budget},
+        });
+        Ok(Some((command, lend)))
     }
 
     /// Why `machine` is cut off, as the cuts say now, where it is: cuts
@@ -371,29 +670,24 @@ impl Lender {
     /// lend can't be told apart from one meant to have ended; why goes
     /// to this machine's log.
     fn cut_off_why(&self, machine: &str) -> Option<String> {
-        match cuts(&self.folder) {
-            Ok(cuts) => cuts
-                .iter()
-                .any(|cut| cut == machine || cut == EVERY)
-                .then(|| format!("{machine} is cut off from this machine's lend")),
-            Err(error) => {
-                eprintln!(
-                    "mycelium: this machine's lend cuts, in {}, can't be read, so it lends \
-                     nothing: {error}",
-                    self.folder.display()
-                );
-                Some("this machine's lend cuts can't be read, so it lends nothing".to_owned())
-            }
-        }
+        std::iter::once(&self.folder)
+            .chain(&self.cut_beside)
+            .find_map(|folder| cut_off_in(folder, machine))
     }
 
     /// Counts a request of `machine`'s against its `limits`, refusing it
     /// once the day's requests are made or where what it may spend would
     /// pass what is left of the day's, and answering the day it counted
     /// in. A model's reserves the most it may spend, so requests asked at
-    /// once can't pass the cap together.
+    /// once can't pass the cap together. Where the counts themselves can't
+    /// be kept, as where the state folder faults, another lender may lend
+    /// it, since this one can't count it, though nothing refused it.
     fn count(&self, machine: &str, limits: Limits) -> Result<String, Refusal> {
         let day = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
+        let faulted = |refusal: Refusal| Refusal {
+            elsewhere: refusal.status == 503,
+            ..refusal
+        };
         self.counted(machine, &day, |tally| {
             if tally.requests >= limits.requests {
                 return Err(refused(
@@ -418,7 +712,8 @@ impl Lender {
             }
             tally.requests += 1;
             Ok(())
-        })?;
+        })
+        .map_err(faulted)?;
         Ok(day)
     }
 
@@ -561,6 +856,25 @@ pub fn folder() -> PathBuf {
     crate::place::state().join("lend")
 }
 
+/// Why `machine` is cut off by the cuts `folder` keeps, where it is, as
+/// [`Lender::cut_off_why`] says it.
+fn cut_off_in(folder: &Path, machine: &str) -> Option<String> {
+    match cuts(folder) {
+        Ok(cuts) => cuts
+            .iter()
+            .any(|cut| cut == machine || cut == EVERY)
+            .then(|| format!("{machine} is cut off from this machine's lend")),
+        Err(error) => {
+            eprintln!(
+                "mycelium: this machine's lend cuts, in {}, can't be read, so it lends \
+                 nothing: {error}",
+                folder.display()
+            );
+            Some("this machine's lend cuts can't be read, so it lends nothing".to_owned())
+        }
+    }
+}
+
 /// The machines cut off, as `folder` keeps them; none where nothing was
 /// ever cut. Where they don't parse, the error says only what kind of
 /// fault and where, as [`unparsed`] does, never what was found. Only a
@@ -660,6 +974,28 @@ fn write_whole(folder: &Path, file: &Path, value: &impl serde::Serialize) -> io:
 /// the receiver lets the lend go.
 #[must_use]
 pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {
+    answering(lender, machine, lend, false)
+}
+
+/// Answers `lend` as [`answer`] does, for this machine's own sessions
+/// from what its lender handed it; but where another lender may lend what
+/// this one refused, a budget it wasn't handed or an upstream it can't
+/// reach, the answers end with nothing said, so the lend is borrowed from
+/// the machine that handed it instead. Every other refusal, a cut's
+/// among them, is said and stands.
+#[must_use]
+pub fn answer_handed(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver<Lent> {
+    answering(lender, machine, lend, true)
+}
+
+/// Answers `lend` as [`answer`] says, leaving a refusal another lender may
+/// lend past unsaid where `unsaid_elsewhere` says to.
+fn answering(
+    lender: &Arc<Lender>,
+    machine: &str,
+    lend: Lend,
+    unsaid_elsewhere: bool,
+) -> mpsc::Receiver<Lent> {
     let (sending, answers) = mpsc::channel(BACKLOG);
     // Taken as it is asked, before its task first runs, so a stop begun
     // meanwhile waits for it.
@@ -667,20 +1003,31 @@ pub fn answer(lender: &Arc<Lender>, machine: &str, lend: Lend) -> mpsc::Receiver
     let lender = lender.clone();
     let machine = machine.to_owned();
     tokio::spawn(async move {
-        carry(&lender, &machine, lend, &sending, in_flight).await;
+        carry(
+            &lender,
+            &machine,
+            lend,
+            &sending,
+            in_flight,
+            unsaid_elsewhere,
+        )
+        .await;
     });
     answers
 }
 
 /// Carries `lend` for `machine`, `in_flight` as the node's stop counts
 /// it, or refuses it 503 where none is, the stop having begun; then
-/// writes its line, answering the line's outcome and what it used.
+/// writes its line, answering the line's outcome and what it used. A
+/// refusal another lender may lend past is left unsaid where
+/// `unsaid_elsewhere` says to, so the lend is borrowed from there.
 async fn carry(
     lender: &Lender,
     machine: &str,
     lend: Lend,
     sending: &mpsc::Sender<Lent>,
     in_flight: Option<InFlight>,
+    unsaid_elsewhere: bool,
 ) -> (String, Used) {
     let began = Instant::now();
     let mut used = Used::default();
@@ -713,7 +1060,16 @@ async fn carry(
     // may have stopped taking what it is sent, so a cut lend is in the
     // log however its borrower behaves.
     say(machine, &used, began.elapsed(), &outcome);
-    if let Some(Refusal { status, why }) = told {
+    // A refusal left unsaid ends the answers by letting them go, which is
+    // all its borrower waits for, so nothing is left to be delivered.
+    if told
+        .as_ref()
+        .is_some_and(|refusal| refusal.elsewhere && unsaid_elsewhere)
+    {
+        drop(in_flight);
+        return (outcome, used);
+    }
+    if let Some(Refusal { status, why, .. }) = told {
         // A borrower gone meanwhile has nothing to be told, and one that
         // stopped taking what it is sent holds the stop no longer than
         // its cut.
@@ -916,9 +1272,10 @@ async fn carried(
 }
 
 /// How a lend being answered ends without its answer: its borrower
-/// stopped reading, the node's stop cut it, or `machine` was cut off
-/// meanwhile, which a lend finds within [`CUTS_LOOKED_AT`]. Never, while
-/// none is so.
+/// stopped reading, the node's stop cut it, `machine` was cut off
+/// meanwhile, or the lend handed this machine was taken back or ran out,
+/// which a lend finds within [`CUTS_LOOKED_AT`]. Never, while none is so;
+/// a lend handed again while one is answered leaves it be.
 async fn watched(lender: &Lender, machine: &str, sending: &mpsc::Sender<Lent>) -> Ended {
     loop {
         tokio::select! {
@@ -927,6 +1284,13 @@ async fn watched(lender: &Lender, machine: &str, sending: &mpsc::Sender<Lent>) -
             () = tokio::time::sleep(CUTS_LOOKED_AT) => {
                 if let Some(why) = lender.cut_off_why(machine) {
                     return Ended::Refused(refused(403, why));
+                }
+                if !lender.lends() {
+                    return Ended::Refused(refused(
+                        503,
+                        "the lend handed this machine was taken back or ran out, so its \
+                         answer ends",
+                    ));
                 }
             }
         }
@@ -1054,7 +1418,7 @@ fn allowed(
         }
         Some(asked) => {
             used.budget = Some(vm.budget.clone());
-            return Err(refused(
+            return Err(refused_elsewhere(
                 403,
                 format!("{machine} may not borrow through the budget {asked}"),
             ));
@@ -1148,12 +1512,19 @@ fn spending(
             format!("this machine's lend caps no spend of {machine}'s, so it lends it no model"),
         )
     })?;
-    let watched = budget.spend_watch.as_deref().ok_or_else(|| {
-        refused(
-            403,
-            format!("the budget {named} names none in spend-watch, so it lends no model"),
-        )
-    })?;
+    // A budget handed here spends the money of the machine that handed
+    // it, whose spend-watch is its own and not this machine's, so the
+    // day's cap and count alone hold it here.
+    let watched = match (&budget.handed, budget.spend_watch.as_deref()) {
+        (Some(_), _) => None,
+        (None, Some(watched)) => Some(watched),
+        (None, None) => {
+            return Err(refused(
+                403,
+                format!("the budget {named} names none in spend-watch, so it lends no model"),
+            ));
+        }
+    };
     let model = used
         .model
         .as_deref()
@@ -1184,7 +1555,9 @@ fn spending(
             ),
         ));
     }
-    spend_watch_allows(lender.runtime.as_deref(), watched)?;
+    if let Some(watched) = watched {
+        spend_watch_allows(lender.runtime.as_deref(), watched)?;
+    }
     let asked = u64::try_from(body.len()).unwrap_or(u64::MAX);
     used.meter = Some(Meter::default());
     Ok(Spending {
@@ -1242,9 +1615,10 @@ async fn reached(
     lender: &Lender,
     budget: &Budget,
 ) -> Result<(UnixStream, Option<String>), Refusal> {
-    let key = match &budget.key {
-        Some(command) => Some(key(command).await?),
-        None => None,
+    let key = match (&budget.handed, &budget.key) {
+        (Some(Key(handed)), _) => Some(handed.clone()),
+        (None, Some(command)) => Some(key(command).await?),
+        (None, None) => None,
     };
     Ok((connected(lender, budget).await?, key))
 }
@@ -1258,15 +1632,19 @@ async fn connected(lender: &Lender, budget: &Budget) -> Result<UnixStream, Refus
             .runtime
             .as_ref()
             .ok_or_else(|| {
-                refused(
+                refused_elsewhere(
                     503,
                     "this machine has no runtime folder to find its relay in",
                 )
             })?
             .join(&budget.upstream)
     };
+    // A key handed here goes to a relay under the room login's own
+    // runtime folder, which an agent a worker runs can't write, so none
+    // can stand a socket there to read the key: a hand naming an
+    // upstream anywhere else was refused when it was taken.
     UnixStream::connect(&upstream).await.map_err(|error| {
-        refused(
+        refused_elsewhere(
             503,
             format!("this machine's model relay isn't answering: {error}"),
         )
@@ -1518,6 +1896,59 @@ async fn unquiet<T>(reading: impl Future<Output = T>) -> Result<T, Ended> {
                 ),
             ))
         })
+}
+
+/// What the sealed `file` says, as JSON, unread as a lend yet. Only a
+/// plain file is read, so a pipe put in its place can't hold the node.
+fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {
+    crate::declared::sealed(file, declarers)
+        .and_then(|()| plain_file::read(file).map_err(|error| error.to_string()))
+        .and_then(|text| serde_json::from_slice(&text).map_err(|error| unparsed(&error)))
+}
+
+/// What `hands` lends, its key in each budget, where it is a lend whose
+/// budgets run no command of their own for a key, each reaching an
+/// upstream within `runtime`, this login's runtime folder, and whose key
+/// can stand in a request's head.
+fn handed_written(hands: &Hands, runtime: Option<&Path>) -> Result<Written, String> {
+    let mut written: Written = serde_json::from_value(hands.lend.clone())
+        .map_err(|error| format!("what was handed {}", unparsed(&error)))?;
+    if hands.key.0.is_empty() || !spoken(&hands.key.0) {
+        return Err("the key handed can't stand in a request".to_owned());
+    }
+    for (name, budget) in &mut written.budgets {
+        if budget.key.is_some() {
+            return Err(format!("the budget {name} handed runs a key command"));
+        }
+        if !within_runtime(&budget.upstream, runtime) {
+            return Err(format!(
+                "the budget {name} handed reaches an upstream outside this login's runtime \
+                 folder, where another account's process could read its key"
+            ));
+        }
+        budget.handed = Some(hands.key.clone());
+    }
+    Ok(written)
+}
+
+/// Whether `upstream` lies within `runtime`: named within it by plain
+/// names alone, or whole below it, but never by `.` or `..`, which could
+/// reach past it, and never whole where there is no runtime folder.
+fn within_runtime(upstream: &Path, runtime: Option<&Path>) -> bool {
+    use std::path::Component;
+
+    let below = if upstream.is_absolute() {
+        let Some(rest) = runtime.and_then(|runtime| upstream.strip_prefix(runtime).ok()) else {
+            return false;
+        };
+        rest
+    } else {
+        upstream
+    };
+    below.components().next().is_some()
+        && below
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)))
 }
 
 /// Why a lend file doesn't parse, as the log may keep it: what kind of

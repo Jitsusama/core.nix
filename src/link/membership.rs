@@ -105,6 +105,12 @@ pub struct Hello {
     /// of it.
     #[serde(default)]
     pub plain_runs: bool,
+    /// Whether it hands the lend it is handed on to its node, which lends
+    /// its own sessions from it where it came from the machine that node
+    /// borrows from; an end older than this would end a link that handed
+    /// it one.
+    #[serde(default)]
+    pub hands: bool,
 }
 
 /// Which machines a node links with.
@@ -153,6 +159,7 @@ impl Membership for Realm {
             lends: true,
             parks: true,
             plain_runs: true,
+            hands: true,
         }
     }
 

@@ -51,6 +51,7 @@ pub mod carried;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
+pub mod hands;
 pub mod membership;
 mod paced;
 pub mod refused;
@@ -78,7 +79,7 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 use crate::carry::kept;
 use crate::facts::{self, Machine, Readiness};
@@ -87,7 +88,7 @@ use crate::gate::Gates;
 use crate::handover;
 use crate::hold;
 use crate::lend::lender::{self, Lender};
-use crate::lend::{BACKLOG, Lend, Lent};
+use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::mesh;
 use crate::own_health;
 use crate::share::exchange::{Exchange, Places, Say};
@@ -271,6 +272,11 @@ pub enum Frame {
         /// Which ask.
         ask: u64,
     },
+    /// What this end's machine hands the other's, a machine it lends to,
+    /// to lend its own sessions from, its key with it, in place of all it
+    /// handed before ([`hands`]). Sent only to an end that said it
+    /// `hands`, as the link comes up and again every [`hands::EVERY`].
+    Hands(Hands),
     /// The other end's machine's answer to an ask, a start's or a steer's.
     Started {
         /// Which ask.
@@ -382,7 +388,8 @@ pub async fn run(
     // the machine, so a worker's first asks would otherwise be judged as
     // a peer's.
     let began = admitted(&store, &other.machine, worker)?;
-    let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine).await;
+    let (handed_on, handed) = watch::channel(None);
+    let (mut asked, _reaching) = asked_of(starting.as_ref(), &other.machine, handed).await;
     let (answering, mut answered) = mpsc::unbounded_channel();
     let (runs, mut run_said) = Runs::new();
     let (starters, mut learned) = started::Starters::new();
@@ -421,6 +428,7 @@ pub async fn run(
             Housed::InItsNode
         },
         node: starting.map(|starting| starting.node),
+        handed_on,
         starters,
         answering,
         asks: HashMap::new(),
@@ -451,6 +459,13 @@ pub async fn run(
         end.keep_tally(&writing.tally);
         return end.leave(Err(error));
     }
+    let _handing = handing_through(&end.lender, &end.said).map(|lender| {
+        hands::Handing::start(
+            Arc::clone(lender),
+            end.other.clone(),
+            end.runs.saying.clone(),
+        )
+    });
 
     let (mut keeping, mut looking) = paces();
     let mut queued = VecDeque::new();
@@ -881,9 +896,15 @@ const ASKS_TAKEN_WITHIN: Duration = Duration::from_secs(5);
 /// would otherwise find no link reaching it. A node that can't be reached
 /// ends the wait at once, and is asked again as [`carried::from_node`]
 /// says, while the link carries on.
+///
+/// What `machine` hands this one, as `handed` says it last, goes to the
+/// node the way its asks come: over the node's socket from the node's own
+/// process, for a link it keeps, and over the connection carrying its
+/// asks, for one `machine` dialled. The node takes it from nowhere else.
 async fn asked_of(
     starting: Option<&Starting>,
     machine: &str,
+    handed: watch::Receiver<Option<Hands>>,
 ) -> (Option<mpsc::UnboundedReceiver<Ask>>, Option<Box<dyn Send>>) {
     let Some(starting) = starting else {
         return (None, None);
@@ -891,10 +912,12 @@ async fn asked_of(
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
             let (asked, reaching) = asks.reach(machine, there.clone());
-            (Some(asked), Some(Box::new(reaching)))
+            let handing = hands::to_node(starting.node.clone(), machine, handed);
+            (Some(asked), Some(Box::new((reaching, handing))))
         }
         Some(Asking::Dialled) => {
-            let (asked, carrying, taken) = carried::from_node(starting.node.clone(), machine);
+            let (asked, carrying, taken) =
+                carried::from_node(starting.node.clone(), machine, handed);
             match tokio::time::timeout(ASKS_TAKEN_WITHIN, taken).await {
                 Ok(Ok(())) => {}
                 Ok(Err(_)) => eprintln!(
@@ -1000,6 +1023,16 @@ fn health_of(starting: Option<&Starting>) -> OwnHealth {
     OwnHealth {
         told,
         _watching: watching,
+    }
+}
+
+/// The lender this end hands the other its lend through, if any: only
+/// one it lends through, and only to an end whose `said` hello takes
+/// what is handed, since an older end would refuse each frame of it.
+fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<&'a Arc<Lender>> {
+    match lending {
+        Lending::By(lender) if said.hands => Some(lender),
+        _ => None,
     }
 }
 
@@ -1264,6 +1297,9 @@ struct End<S> {
     housed: Housed,
     /// This machine's node's socket, which starts asked of it go to.
     node: Option<PathBuf>,
+    /// What the other end handed this machine last, which goes to its
+    /// node as [`asked_of`] says.
+    handed_on: watch::Sender<Option<Hands>>,
     /// What answers the lends the other end asks of this machine: a
     /// worker, or a machine this end's way in releases
     /// ([`Connection::releases`]), which a provider's program reaches and
@@ -1720,6 +1756,21 @@ impl<S: Store> End<S> {
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
             Frame::Unlend { ask } => drop(self.runs.lending.remove(&ask)),
+            // A lend carries a key, so it is taken only from a machine its
+            // key proved, never one whose hello merely names the machine
+            // this one borrows from.
+            Frame::Hands(_) if !self.proven => eprintln!(
+                "mycelium: {} handed this machine a lend over a link its key didn't prove, \
+                 which is dropped",
+                self.other
+            ),
+            Frame::Hands(_) if self.node.is_none() => eprintln!(
+                "mycelium: {} handed this machine a lend, which no node here takes",
+                self.other
+            ),
+            Frame::Hands(handed) => {
+                self.handed_on.send_replace(Some(handed));
+            }
             Frame::Carry {
                 ask,
                 quest,
@@ -1793,6 +1844,10 @@ impl<S: Store> End<S> {
             // Quest ids and reasons aren't work.
             Frame::Carries { .. } => Some(Refused::Dropped(format!(
                 "{other}, a worker, told of carries, which aren't work"
+            ))),
+            // A worker borrows from this machine; it lends it nothing.
+            Frame::Hands(_) => Some(Refused::Dropped(format!(
+                "{other}, a worker, handed this machine a lend, which only its maker hands"
             ))),
             Frame::Hello(_)
             | Frame::Have { .. }
@@ -2130,6 +2185,7 @@ impl<S: Store> End<S> {
                 self.runs.borrowed.remove(&ask);
                 Frame::Unlend { ask }
             }
+            RunSaid::Hands(handed) => Frame::Hands(handed),
         };
         let sent = send(writing, &frame).await;
         // Told only once it went through: one that didn't, or that a stop
@@ -4755,7 +4811,7 @@ mod tests {
         let path = dir.path().join("node.sock");
         let listener = tokio::net::UnixListener::bind(&path).expect("the node binds");
         let starting = dialled_starting(dir.path(), path);
-        let asking = asked_of(Some(&starting), "skiff");
+        let asking = asked_of(Some(&starting), "skiff", watch::channel(None).1);
         tokio::pin!(asking);
         assert!(
             still_waiting(&mut asking).await,
@@ -4805,7 +4861,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let starting = dialled_starting(dir.path(), dir.path().join("node.sock"));
         let began = tokio::time::Instant::now();
-        let asking = asked_of(Some(&starting), "skiff");
+        let asking = asked_of(Some(&starting), "skiff", watch::channel(None).1);
         let (asked, carrying) = tokio::time::timeout(PATIENCE, asking)
             .await
             .expect("the link goes on in time");
@@ -5255,7 +5311,7 @@ mod tests {
     /// refuses all but who started what.
     fn naming_node(
         node: &std::path::Path,
-        naming: tokio::sync::watch::Receiver<Naming>,
+        naming: watch::Receiver<Naming>,
         holding: mpsc::UnboundedSender<()>,
     ) {
         let listener = tokio::net::UnixListener::bind(node).expect("the node listens");
@@ -5371,7 +5427,7 @@ mod tests {
     async fn a_held_sessions_presence_goes_before_its_node_names_its_starter_and_again_after() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let node = dir.path().join("node.sock");
-        let (naming, named_as) = tokio::sync::watch::channel(Naming::Waiting);
+        let (naming, named_as) = watch::channel(Naming::Waiting);
         let (holding, mut held) = mpsc::unbounded_channel();
         naming_node(&node, named_as, holding);
         let (skiff, _ends) = holding_kestrel(dir.path(), node);
@@ -5398,7 +5454,7 @@ mod tests {
     async fn a_starter_booked_after_the_first_ask_is_said_by_the_next_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let node = dir.path().join("node.sock");
-        let (naming, named_as) = tokio::sync::watch::channel(Naming::Nobody);
+        let (naming, named_as) = watch::channel(Naming::Nobody);
         let (holding, mut held) = mpsc::unbounded_channel();
         naming_node(&node, named_as, holding);
         let (skiff, _ends) = holding_kestrel(dir.path(), node);
@@ -5882,6 +5938,7 @@ mod tests {
             lends: true,
             parks: true,
             plain_runs: true,
+            hands: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -7807,6 +7864,462 @@ mod tests {
             "and so does the lend of a machine skiff made for the person, which is no worker: \
              {lent:?}"
         );
+    }
+
+    /// A lender over a lend file in `dir` lending tern through `models`
+    /// and handing it `room`, whose key a script in `dir` prints as
+    /// `Bearer room-key`.
+    fn handing_tern(dir: &std::path::Path) -> Lender {
+        let script = dir.join("key.sh");
+        std::fs::write(&script, "printf 'Bearer room-key\\n'\n").expect("the key's script");
+        let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
+        let budget = |upstream: &str| {
+            json!({"upstream": upstream, "host": "models.example",
+                   "paths": ["/v1/messages"], "auth_header": "authorization",
+                   "key": [shell, script]})
+        };
+        let lend = json!({
+            "vms": [{"prefix": "tern", "budget": "models", "hands": "room",
+                     "requests_a_day": 3}],
+            "budgets": {"models": budget("relay/models.sock"), "room": budget("relay/room.sock")},
+        });
+        let file = dir.join("lends.json");
+        std::fs::write(&file, lend.to_string()).expect("the lend written");
+        Lender::new(
+            file,
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            dir.join("lend"),
+            Some(dir.to_owned()),
+        )
+    }
+
+    /// What skiff, lending through [`handing_tern`], says to tern over a
+    /// link tern dialled, shaped by `shaped`: each frame until skiff has
+    /// answered a lend tern asks once it has said its `Have`, and has
+    /// handed tern its lend.
+    async fn said_to_tern(
+        shaped: impl FnOnce(Connection) -> Connection + Send + 'static,
+    ) -> Vec<Frame> {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let starting = Starting {
+            lender: Some(Arc::new(handing_tern(dir.path()))),
+            ..steering(dir.path())
+        };
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let connection = shaped(connection(reading, writing));
+            run(
+                Memory::default(),
+                &realm("skiff"),
+                connection,
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        // A path not lent is refused before any key is had or relay asked.
+        let elsewhere = Lend {
+            budget: None,
+            method: "POST".to_owned(),
+            path: "/elsewhere".to_owned(),
+            headers: Vec::new(),
+            body: String::new(),
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        let asked = [
+            Frame::Hello(realm("tern").hello()),
+            have,
+            Frame::Lend {
+                ask: 7,
+                lend: elsewhere,
+            },
+        ];
+        says(&mut far_writing, &asked).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut said = Vec::new();
+        tokio::time::timeout(PATIENCE, async {
+            let lent = |said: &[Frame]| said.iter().any(|f| matches!(f, Frame::Lent { .. }));
+            let hands = |said: &[Frame]| said.iter().any(|f| matches!(f, Frame::Hands(_)));
+            while !lent(&said) || !hands(&said) {
+                let line = lines.next_line().await.expect("the pipe reads");
+                said.push(serde_json::from_str(&line.expect("skiff says more")).expect("a frame"));
+            }
+        })
+        .await
+        .expect("skiff answers the lend");
+        said
+    }
+
+    #[tokio::test]
+    async fn a_lend_is_handed_after_the_have_to_a_machine_lent_to_whose_end_takes_one() {
+        let releasing = |connection| Connection {
+            releases: true,
+            ..connection
+        };
+        let working = |connection| Connection {
+            worker: true,
+            ..connection
+        };
+        for said in [said_to_tern(releasing).await, said_to_tern(working).await] {
+            let have = said.iter().position(|f| matches!(f, Frame::Have { .. }));
+            let handed = said.iter().position(|f| matches!(f, Frame::Hands(_)));
+            assert!(
+                matches!((have, handed), (Some(have), Some(handed)) if have < handed),
+                "its Have comes first: {said:?}"
+            );
+            let Some(Frame::Hands(hands)) = handed.map(|at| &said[at]) else {
+                panic!("skiff hands tern its lend: {said:?}");
+            };
+            assert_eq!(hands.key, crate::lend::Key("Bearer room-key".to_owned()));
+            assert_eq!(hands.lend["vms"][0]["prefix"], "tern");
+            assert_eq!(hands.lend["vms"][0]["budget"], "room");
+        }
+    }
+
+    // Round 2's F3 and F9: an older end's link was read only as far as
+    // its Lent, before any lend would have been handed, so it proved
+    // nothing; whether one is handed at all is weighed here instead.
+    #[test]
+    fn a_lend_is_handed_only_through_a_lender_to_an_end_that_takes_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lending = Lending::By(Arc::new(handing_tern(dir.path())));
+        let older = Hello {
+            hands: false,
+            ..realm("tern").hello()
+        };
+        assert!(
+            handing_through(&lending, &realm("tern").hello()).is_some(),
+            "an end that takes one is handed it"
+        );
+        assert!(
+            handing_through(&lending, &older).is_none(),
+            "an end that doesn't say it takes one is handed none"
+        );
+        for lending in [Lending::Nothing, Lending::NotToIt] {
+            assert!(
+                handing_through(&lending, &realm("tern").hello()).is_none(),
+                "an end not lent to is handed none"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_lend_reaches_the_node_only_from_a_proven_peer_never_a_worker_or_a_hello() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut asked_of_node = handed_to_a_node(&dir.path().join("node.sock"));
+        let proven = || Proven {
+            by: realm("skiff"),
+            far: "tern".to_owned(),
+        };
+        // A worker's lend over a link its key proved, then a peer's over
+        // one whose hello alone names it, each with a message after it,
+        // so the lend was weighed before the message was kept.
+        for (at, (worker, key)) in [(true, "worker"), (false, "hello")].into_iter().enumerate() {
+            let skiff = Memory::default();
+            let message = recent(0, "SAK9FZ", at);
+            let _tern = if worker {
+                tern_hands_skiff((&skiff, proven()), dir.path(), (worker, key), &message).await
+            } else {
+                tern_hands_skiff(
+                    (&skiff, realm("skiff")),
+                    dir.path(),
+                    (worker, key),
+                    &message,
+                )
+                .await
+            };
+            until(&skiff, |store| store.message(&message).is_some()).await;
+        }
+        // Then a proven peer's, which reaches the node: every lend asked
+        // of it before that one is read, and none is the worker's or the
+        // hello's.
+        let skiff = Memory::default();
+        let message = recent(0, "SAK9FZ", 2);
+        let _tern =
+            tern_hands_skiff((&skiff, proven()), dir.path(), (false, "proven"), &message).await;
+        tokio::time::timeout(PATIENCE, async {
+            while let Some(handed) = asked_of_node.recv().await {
+                match handed_by(&handed) {
+                    Some("proven") => return,
+                    Some(which) => panic!("the {which} lend reached the node"),
+                    None => {}
+                }
+            }
+        })
+        .await
+        .expect("a proven peer's lend reaches the node");
+    }
+
+    #[tokio::test]
+    async fn a_link_hands_its_node_the_last_lend_handed_again_as_it_reaches_it_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = dir.path().join("node.sock");
+        let listener = tokio::net::UnixListener::bind(&node).expect("the node listens");
+        let (handed_on, handed) = watch::channel(None);
+        let (_asked, _carrying, _taken) = carried::from_node(node, "tern", handed);
+        let hands = |which: &str| Hands {
+            lend: json!({"vms": [{"prefix": "skiff", "budget": "room"}], "budgets": {}}),
+            key: crate::lend::Key(format!("Bearer {which}")),
+        };
+        handed_on.send_replace(Some(hands("older")));
+        handed_on.send_replace(Some(Hands::taken_back()));
+        for reached in ["first", "again"] {
+            let (stream, _) = tokio::time::timeout(PATIENCE, listener.accept())
+                .await
+                .expect("the link reaches its node in time")
+                .expect("the node takes the call");
+            let (reading, mut writing) = stream.into_split();
+            let mut lines = BufReader::new(reading).lines();
+            let said = |line: Option<String>| -> Value {
+                serde_json::from_str(&line.expect("the link says more")).expect("a line")
+            };
+            let first = said(lines.next_line().await.expect("it reads"));
+            assert!(first.get("Carry").is_some(), "it asks to carry: {first}");
+            let carrying = serde_json::to_string(&Reply::Ok(Response::Carrying)).expect("a reply");
+            writing
+                .write_all(format!("{carrying}\n").as_bytes())
+                .await
+                .expect("the node answers");
+            let next = tokio::time::timeout(PATIENCE, lines.next_line())
+                .await
+                .unwrap_or_else(|_| panic!("{reached}, the link hands its node its lend"));
+            let next = said(next.expect("it reads"));
+            let handed: Hands =
+                serde_json::from_value(next["hands"].clone()).expect("a lend handed on");
+            assert!(
+                handed.is_taken_back(),
+                "{reached}, the node hears the last handed alone, never the older: {next}"
+            );
+        }
+    }
+
+    /// Has tern, linked to skiff as its worker or not and admitted by
+    /// `membership`, hand skiff a lend whose key names `which` and then,
+    /// as a session it holds, say the message `message`, skiff's node on
+    /// `dir`'s `node.sock`; tern's end, which the test keeps while skiff
+    /// reads.
+    async fn tern_hands_skiff(
+        (skiff, membership): (&Memory, impl Membership + 'static),
+        dir: &std::path::Path,
+        (worker, which): (bool, &str),
+        message: &str,
+    ) -> (ReadHalf<DuplexStream>, WriteHalf<DuplexStream>) {
+        let store = skiff.clone();
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(dir)
+        };
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let connection = Connection {
+                worker,
+                ..connection(reading, writing)
+            };
+            run(store, &membership, connection, None, Some(starting)).await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let hands = Frame::Hands(Hands {
+            lend: json!({"vms": [{"prefix": "skiff", "budget": "room"}], "budgets": {}}),
+            key: crate::lend::Key(format!("Bearer {which}")),
+        });
+        let said = Frame::Message {
+            id: message.to_owned(),
+            body: json!({"id": message, "from": "SAK9FZ", "to": ["@WCJQSG"], "text": "done"}),
+        };
+        let have = Frame::Have {
+            messages: Vec::new(),
+            living: Some(Vec::new()),
+        };
+        let frames = [
+            Frame::Hello(realm("tern").hello()),
+            have,
+            hands,
+            present("sak9fz"),
+            said,
+        ];
+        says(&mut far_writing, &frames).await;
+        (far_reading, far_writing)
+    }
+
+    /// Which lend tern handed a node was asked to take, as its key names
+    /// it, if one was.
+    fn handed_by((from, hands): &(String, Hands)) -> Option<&str> {
+        (from == "tern")
+            .then(|| hands.key.0.strip_prefix("Bearer "))
+            .flatten()
+    }
+
+    #[tokio::test]
+    async fn a_cut_or_hands_dropped_takes_back_what_was_handed_at_the_next_look() {
+        use crate::lend::lender::{Cut, cut, uncut};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        let (cuts, tern) = (dir.path().join("lend"), Cut::Machine("tern".to_owned()));
+        cut(&cuts, &tern).expect("cut");
+        let (saying, mut said) = mpsc::unbounded_channel();
+        // Looked at every few milliseconds and handed again only hourly,
+        // so each frame after the first is a look's.
+        let paces = (Duration::from_millis(5), Duration::from_secs(3600));
+        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, paces);
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "a link coming up to a machine cut off takes back what an older one handed"
+        );
+        uncut(&cuts, &tern).expect("let back");
+        assert!(
+            !handed_next(&mut said).await.is_taken_back(),
+            "it is handed"
+        );
+        cut(&cuts, &tern).expect("cut");
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "a cut takes it back"
+        );
+        uncut(&cuts, &tern).expect("let back");
+        assert!(
+            !handed_next(&mut said).await.is_taken_back(),
+            "let back, it is handed again"
+        );
+        let file = dir.path().join("lends.json");
+        let written = std::fs::read_to_string(&file).expect("the lend reads");
+        // A lend that can't be read leaves what was handed standing, so
+        // the cut is what this next frame says.
+        rewritten(&file, "{");
+        cut(&cuts, &tern).expect("cut");
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "a cut takes it back though the lend can't be read"
+        );
+        uncut(&cuts, &tern).expect("let back");
+        rewritten(&file, &written);
+        assert!(
+            !handed_next(&mut said).await.is_taken_back(),
+            "let back, and read again, it is handed again"
+        );
+        let mut lend: Value = serde_json::from_str(&written).expect("a lend");
+        lend["vms"][0]
+            .as_object_mut()
+            .expect("a vm")
+            .remove("hands");
+        rewritten(&file, &lend.to_string());
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "hands dropped from a lend that reads takes it back"
+        );
+    }
+
+    /// Writes `text` to `file` whole, beside it and then in its place, so
+    /// a look never reads it half written.
+    fn rewritten(file: &std::path::Path, text: &str) {
+        let beside = file.with_extension("writing");
+        std::fs::write(&beside, text).expect("the lend written");
+        std::fs::rename(&beside, file).expect("the lend put in place");
+    }
+
+    #[tokio::test]
+    async fn a_key_not_had_leaves_what_was_handed_and_each_is_said_again_every_while() {
+        use crate::lend::lender::{Cut, cut};
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        let (saying, mut said) = mpsc::unbounded_channel();
+        let every = Duration::from_millis(300);
+        let paces = (Duration::from_millis(5), every);
+        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, paces);
+        let first = handed_next(&mut said).await;
+        let handed_at = tokio::time::Instant::now();
+        assert!(!first.is_taken_back(), "it is handed as it starts");
+        // The key's command fails once, putting back the one that works
+        // as it does, so the next look past `every` finds a key again.
+        let script = dir.path().join("key.sh");
+        let working = dir.path().join("key.works");
+        std::fs::copy(&script, &working).expect("the working key kept");
+        let failing = format!(
+            "mv '{}' '{}'\nexit 1\n",
+            working.display(),
+            script.display()
+        );
+        rewritten(&script, &failing);
+        let again = handed_next(&mut said).await;
+        assert!(
+            !again.is_taken_back(),
+            "a key not had takes nothing back and says nothing"
+        );
+        assert!(!working.exists(), "the failing key was asked first");
+        assert!(
+            handed_at.elapsed() >= every,
+            "it is handed again after every"
+        );
+        assert_eq!(again.key, first.key, "with the key had again");
+        cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "a cut takes it back"
+        );
+        let taken_at = tokio::time::Instant::now();
+        assert!(
+            handed_next(&mut said).await.is_taken_back(),
+            "and it is taken back again"
+        );
+        assert!(taken_at.elapsed() >= every, "after every, not at each look");
+    }
+
+    /// The next lend a link's handing says.
+    async fn handed_next(said: &mut mpsc::UnboundedReceiver<RunSaid>) -> Hands {
+        let said = tokio::time::timeout(PATIENCE, said.recv())
+            .await
+            .expect("it is said in time");
+        let Some(RunSaid::Hands(hands)) = said else {
+            panic!("a handing says only a lend");
+        };
+        hands
+    }
+
+    /// A node on `node` carrying the asks of each link that asks it to,
+    /// telling the test each lend a link hands it over that connection,
+    /// with the machine the link reaches, and each one asked of its
+    /// socket plainly, with the machine it names.
+    fn handed_to_a_node(node: &std::path::Path) -> mpsc::UnboundedReceiver<(String, Hands)> {
+        let (telling, handed) = mpsc::unbounded_channel();
+        let listener = tokio::net::UnixListener::bind(node).expect("the node listens");
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let telling = telling.clone();
+                tokio::spawn(async move {
+                    let (reading, mut writing) = stream.into_split();
+                    let mut lines = BufReader::new(reading).lines();
+                    let Ok(Some(line)) = lines.next_line().await else {
+                        return;
+                    };
+                    let machine = match serde_json::from_str(&line) {
+                        Ok(crate::wire::Request::Carry { machine, .. }) => machine,
+                        Ok(crate::wire::Request::Hands { from, hands }) => {
+                            let _ = telling.send((from, hands));
+                            return;
+                        }
+                        _ => return,
+                    };
+                    let reply: Reply = Ok(Response::Carrying);
+                    let mut said = serde_json::to_vec(&reply).expect("a reply");
+                    said.push(b'\n');
+                    let _ = writing.write_all(&said).await;
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let said: Value = serde_json::from_str(&line).unwrap_or_default();
+                        if let Ok(hands) = serde_json::from_value(said["hands"].clone()) {
+                            let _ = telling.send((machine.clone(), hands));
+                        }
+                    }
+                });
+            }
+        });
+        handed
     }
 
     /// A lend's answer handed on to the link's loop: what feeds the
