@@ -9296,8 +9296,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Ends the fork `started`, which wasn't present in time or whose
-    /// resume couldn't be named, where it is held here, as a placed start on this machine alone is: what
-    /// came of that, to follow "so".
+    /// resume couldn't be named, where it is held here, as a placed
+    /// start on this machine alone is: what came of that, to follow "so".
     async fn ended_fork(&self, started: &Started) -> String {
         if started.machine != self.machine {
             return format!(

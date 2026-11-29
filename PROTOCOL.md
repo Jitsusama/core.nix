@@ -3304,8 +3304,9 @@ session ran in, counted against the hourly starts as new work, in a
 fence no looser than the session's own or the asker's, and loading
 the session's quest. It answers once the new session's presence is
 held, waiting up to 120 seconds, and removes the copy whether the fork
-works or fails. One not present by then is ended. Until then a restart
-of its holder forks the copy again. Once present, before its copy
+works or fails. One not present by then is ended. Until then, while
+the node that made the copy runs, a restart of its holder forks the
+copy again. Once present, before its copy
 goes, it is named to start again as `pi --session <id>`, so its holder
 resumes it after a restart rather than forking a copy that is gone;
 one that can't be named is ended, failing at `present`. Pi is let fence
