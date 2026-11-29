@@ -723,13 +723,14 @@ fn mark_apart(
     })
 }
 
-/// Whether `pain` is kept apart from the keeper: marked so by an earlier
-/// run, by its session's cell or the one it went to, in a cell the routes
-/// still keep apart, said in a cell `cells`
-/// names that the routes keep apart, or sent to one, whatever cells this
-/// run's node named. A marked one stays so under routes that don't send,
-/// which can't say its cell was let out, so no ledger carries it then
-/// (#6842's round, F149).
+/// Whether `pain` is kept apart from the keeper, whatever cells this run's
+/// node named: marked so by an earlier run, by its session's cell or the
+/// one it went to, while the routes still keep that cell apart; said in a
+/// cell `cells` names that the routes keep apart; or sent to one. The last
+/// alone decides only for a void pain, which `mark_apart` leaves unmarked;
+/// any other sent to such a cell is marked first. A marked one stays so
+/// under routes that don't send, which can't say its cell was let out, so
+/// no ledger carries it then (#6842's round, F149).
 fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
     (pain.apart_at.is_some()
         && pain
