@@ -61,9 +61,10 @@ impl Handing {
     /// now, as a cut, its file or its spend-watch says, it takes back what
     /// it handed, and says so again every `every` while it still hands
     /// nothing, as it would hand a budget again, so a take-back the other
-    /// end lost is said anew; a file that can't be read takes it back
-    /// too, since what it would hand can't be known, and why is said in
-    /// the log each time it changes, never once a turn.
+    /// end lost is said anew. A file that can't be read leaves what was
+    /// handed standing until it lapses, as a key not had does, since it
+    /// says nothing of whether the machine is handed one ([`unhanded`]).
+    /// Why is said in the log each time it changes, never once a turn.
     pub(super) fn start_paced(
         lender: Arc<Lender>,
         machine: String,
@@ -100,18 +101,7 @@ impl Handing {
                         said_why = None;
                         taken_back(&mut said_last, every)
                     }
-                    // A lend file that can't be read says nothing about
-                    // this machine, so what was handed stands until it
-                    // lapses: a bad edit on the maker mustn't stop every
-                    // room's model calls at once.
-                    Err(Unhanded::Unread(why)) => {
-                        note(&machine, &mut said_why, why);
-                        None
-                    }
-                    Err(Unhanded::Refused(why)) => {
-                        note(&machine, &mut said_why, why);
-                        taken_back(&mut said_last, every)
-                    }
+                    Err(why) => unhanded(&machine, why, (&mut said_last, &mut said_why), every),
                 };
                 if let Some(said) = said
                     && saying.send(RunSaid::Hands(said)).is_err()
@@ -150,6 +140,29 @@ fn taken_back(said_last: &mut Option<Said>, every: Duration) -> Option<Hands> {
         *said_last = Some(Said::now(false));
         Hands::taken_back()
     })
+}
+
+/// What a look says where the lender hands `machine` nothing it can tell,
+/// as `why` says, given what was `said` last: a lend file that can't be
+/// read says nothing of this machine, so what was handed stands until it
+/// lapses, and a bad edit on the maker never stops every room's model
+/// calls at once; one that reads and refuses takes it back.
+fn unhanded(
+    machine: &str,
+    why: Unhanded,
+    (said_last, said_why): (&mut Option<Said>, &mut Option<String>),
+    every: Duration,
+) -> Option<Hands> {
+    match why {
+        Unhanded::Unread(why) => {
+            note(machine, said_why, why);
+            None
+        }
+        Unhanded::Refused(why) => {
+            note(machine, said_why, why);
+            taken_back(said_last, every)
+        }
+    }
 }
 
 /// Says in the log why `machine` is handed nothing, where it differs from
@@ -212,4 +225,40 @@ pub(super) fn to_node(
             eprintln!("mycelium: what {from} handed this machine isn't taken: {why}");
         }
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lend_that_cant_be_read_leaves_the_hand_and_one_that_refuses_takes_it_back() {
+        let every = Duration::from_secs(3600);
+        let mut said_why = None;
+        let mut said_last = Some(Said::now(true));
+        let unread = Unhanded::Unread("a lend isn't JSON".to_owned());
+        assert!(
+            unhanded("skiff", unread, (&mut said_last, &mut said_why), every).is_none(),
+            "a lend that can't be read says nothing"
+        );
+        assert!(
+            said_last.as_ref().is_some_and(|said| said.handed),
+            "so what was handed stands"
+        );
+        assert_eq!(
+            said_why.as_deref(),
+            Some("a lend isn't JSON"),
+            "and why is noted"
+        );
+        let refused = Unhanded::Refused("spend-watch won't let room be spent".to_owned());
+        let taken = unhanded("skiff", refused, (&mut said_last, &mut said_why), every);
+        assert!(
+            taken.is_some_and(|hands| hands.is_taken_back()),
+            "a lend that reads and refuses takes it back"
+        );
+        assert!(
+            said_last.as_ref().is_some_and(|said| !said.handed),
+            "and that is what was said last"
+        );
+    }
 }

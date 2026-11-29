@@ -1234,9 +1234,9 @@ async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will()
 #[test]
 fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_takes_it_back() {
     let lend = json!({
-        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room"},
-                 {"prefix": "kestrel-", "budget": "room"},
-                 {"prefix": "kestrel-1", "budget": "room"}],
+        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
+                 {"prefix": "kestrel-1", "budget": "room", "requests_a_day": 3}],
         "budgets": {"room": {
             "upstream": "relay/room.sock",
             "host": "models.example",
