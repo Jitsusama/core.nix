@@ -110,9 +110,11 @@ pub struct Held {
 }
 
 /// The card's line naming the drag, due at `due`, and whom it goes to. The
-/// queues, and the measures asked of their owners apart, as the claims of
-/// his rule, never lead, so one past isn't the drag, but the line mustn't
-/// say everything is in while one is out.
+/// queues, and the measures kept apart from the drag, as the claims of his
+/// rule, never lead, so one past isn't the drag, but the line mustn't say
+/// everything is in while one is out. Nor does it say those are asked of
+/// anyone, since the claims of his rule are asked of no one while their
+/// asks are switched off, as their own line then says.
 fn drag_line(measures: &[Measure], due: &str) -> String {
     let Some(m) = drag(measures) else {
         let queue = super::measures::queues::worst(measures).is_some();
@@ -120,7 +122,7 @@ fn drag_line(measures: &[Measure], due: &str) -> String {
             .iter()
             .any(|m| m.class != Class::Queues && m.past().is_some());
         return if apart {
-            "Drag: none leads; every judged measure out is asked of its owner apart.".to_owned()
+            "Drag: none leads; every judged measure out is kept apart from the drag.".to_owned()
         } else if queue {
             "Drag: none, every judged measure but the queues is in; the worst queue's owner \
              is asked apart."
@@ -550,8 +552,8 @@ mod tests {
         );
         let (card, _) = compose("18:10", &[claims], &Kept::default(), &none(), "tomorrow");
         assert!(
-            card.contains("Drag: none leads; every judged measure out is asked of its owner"),
-            "a measure out but asked apart was said to be in: {card}"
+            card.contains("Drag: none leads; every judged measure out is kept apart"),
+            "a measure out but kept apart from the drag was said to be in: {card}"
         );
         assert_eq!(
             next.drag.map(|d| d.unmoved),

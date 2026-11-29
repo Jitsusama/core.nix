@@ -631,6 +631,11 @@
   btrfs-reclaims-its-chunks = ''
     tmpfiles turns Btrfs's reclaim on for data and metadata
   '';
+  cadence-asks-about-his-rulings-switch-off = ''
+    cadence's `askRulings = false` writes the file the hour reads as the asks about claims of
+    Joel's rule switched off, under the name the hour gives it and forced over one made by hand,
+    and left on writes none, so the option reaches every run, the timer's and one by hand
+  '';
   cadence-asks-when-a-target-slips = ''
     cadence asks the session keeping the cycle fast once about each missed target or overdue card,
     gives the net's revert the time its checks take before calling it stuck, keeps a must a

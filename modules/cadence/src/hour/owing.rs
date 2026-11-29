@@ -324,9 +324,6 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
     if m.key.starts_with(told_late::KEY) {
         return told_late_asked(m, &says);
     }
-    if m.key == ruled::KEY {
-        return ruled_asked(m);
-    }
     if m.key == causes::KEY {
         return causes_asked(m);
     }
@@ -1308,7 +1305,7 @@ pub fn file(
             continue;
         };
         let key = one.key.clone();
-        owe::owe(
+        owe::file(
             ledger,
             Owed {
                 key: one.key,
@@ -1324,6 +1321,7 @@ pub fn file(
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
+            by_the_hour(m),
             date,
             now,
         );
@@ -1340,6 +1338,13 @@ pub fn file(
     told
 }
 
+/// What an ask the hour files from `m` says of who filed it: the hour,
+/// from the measure, rather than its owner with `cadence owe`, which its
+/// owner never typed.
+fn by_the_hour(m: &Measure) -> String {
+    format!("filed by cadence's hour from its {} measure", m.key)
+}
+
 /// Files the asks about claims of his rule, once [`file`] has closed
 /// those back in, and says what to tell each sender. Each sender is asked
 /// at most once a day, as [`asked_lately`] holds it, and at most
@@ -1350,8 +1355,12 @@ pub fn file(
 /// after sending them doesn't ask the same senders again the next hour:
 /// each wakes its cell, and one ask lost costs less than a cell woken
 /// twice, since its claim leaves the count within the day all the same.
-/// Switched off, as [`ruled::asking`] reads it, it files and asks nothing,
-/// and the asks already open close by their age in [`file`] within the day.
+/// Unless `asking`, as [`ruled::asking`] reads the switch, it files and
+/// asks nothing, and the asks already open close by their age in [`file`]
+/// within the day. A claim whose ask is still open isn't asked again
+/// though its sender's last ask is a day old, as one is when no [`file`]
+/// closed it by its age first: asked again, it would wake its cell twice
+/// over one claim.
 /// Spent asks are forgotten here first, asking or not, rather than in
 /// [`file`]: the hour keeps its asked owners' lines by their places in the
 /// ledger as it was read, so [`file`] may only change lines in place or
@@ -1361,12 +1370,13 @@ pub fn ask_claims(
     measures: &[Measure],
     date: &str,
     now: i64,
+    asking: bool,
 ) -> Vec<(String, String)> {
     forget_spent_claims(ledger, now);
     let Some(m) = measures
         .iter()
         .find(|m| m.key == ruled::KEY && m.past().is_some())
-        .filter(|_| ruled::asking())
+        .filter(|_| asking)
     else {
         return Vec::new();
     };
@@ -1387,7 +1397,7 @@ pub fn ask_claims(
             continue;
         }
         left -= 1;
-        owe::owe(
+        owe::file(
             ledger,
             Owed {
                 key: one.key,
@@ -1400,6 +1410,7 @@ pub fn ask_claims(
                 says: one.says,
                 kind: DRAG.to_owned(),
             },
+            by_the_hour(m),
             date,
             now,
         );
@@ -1438,7 +1449,7 @@ mod tests {
         now: i64,
     ) -> Vec<(String, String)> {
         let mut told = file(ledger, measures, date, now);
-        told.extend(ask_claims(ledger, measures, date, now));
+        told.extend(ask_claims(ledger, measures, date, now, true));
         told
     }
 
@@ -3285,6 +3296,39 @@ mod tests {
         );
     }
 
+    /// A claim whose ask is still open a day on, as when no filing closed
+    /// it by its age, isn't asked again, though its sender's last ask is
+    /// no longer within the day; and switched off, nothing is asked.
+    #[test]
+    fn an_open_ask_a_day_old_isnt_asked_again_nor_any_switched_off() {
+        let mut claims = measure(ruled::KEY, Class::Cells, 1.0, Some(0.0));
+        claims.behind = vec!["[0000000a] Joel wants it. · T6E7X6".to_owned()];
+        let read = std::slice::from_ref(&claims);
+        let mut ledger = Vec::new();
+        let first = ask_claims(&mut ledger, read, "2026-11-26", 1000, true);
+        assert_eq!(first.len(), 1, "the claim's sender wasn't asked: {first:?}");
+        assert_eq!(
+            ledger[0].evidence, "filed by cadence's hour from its rulings-unsourced measure",
+            "an ask the hour filed reads as its owner's own"
+        );
+        let later = 1000 + DAY + 1;
+        assert!(
+            !asked_lately(&ledger, "T6E7X6", later) && ledger.iter().all(|e| e.open),
+            "the stand-in isn't an open ask past the day asked_lately reads"
+        );
+        let again = ask_claims(&mut ledger, read, "2026-11-27", later, true);
+        assert!(
+            again.is_empty(),
+            "a claim whose ask was still open was asked again: {again:?}"
+        );
+        let mut fresh = Vec::new();
+        let off = ask_claims(&mut fresh, read, "2026-11-26", 1000, false);
+        assert!(
+            off.is_empty() && fresh.is_empty(),
+            "switched off, a sender was asked or an ask filed: {off:?}"
+        );
+    }
+
     /// The first hour finds a day's backlog, so it asks at most
     /// [`RULED_HOURLY`] senders, the oldest claims first, and the rest in
     /// the hours after, rather than waking every one at once.
@@ -3432,7 +3476,7 @@ mod tests {
             Some(before.as_slice()),
             "filing dropped or moved a line, so the lines kept by place would be the wrong ones"
         );
-        ask_claims(&mut ledger, &answered, "2026-11-27", later);
+        ask_claims(&mut ledger, &answered, "2026-11-27", later, true);
         assert_eq!(
             keys(&ledger),
             ["hour:miss:the map had no network"],
