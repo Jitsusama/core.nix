@@ -429,12 +429,15 @@ pub fn landed(log: &str, now: i64) -> usize {
         .count()
 }
 
-/// The code-health measures Y9XISP's hourly read writes, each with its
-/// target, or none where no target is set yet. Where it says which owner
+/// The code-health measures its hourly read writes, each with its
+/// target, or none where no target is set yet; one naming no owner falls
+/// to `HEALTH`, code-health's own. Where it says which owner
 /// each gained file is, by folder, the files behind it are said with
 /// theirs, so a drag reaches who owns the code rather than code-health.
 #[must_use]
 pub fn clean(text: &str) -> Vec<Measure> {
+    // Code-health's owner since Y9XISP ended, as the machine's routes say.
+    const HEALTH: &str = "CGFUHT";
     let read: Value = serde_json::from_str(text).unwrap_or_default();
     read["measures"]
         .as_array()
@@ -449,7 +452,7 @@ pub fn clean(text: &str) -> Vec<Measure> {
                 says: format!("{measure} in {repo}"),
                 now: m["now"].as_f64()?,
                 target: m["target"].as_f64(),
-                owner: m["owner"].as_str().unwrap_or("Y9XISP").to_owned(),
+                owner: m["owner"].as_str().unwrap_or(HEALTH).to_owned(),
                 // With nothing gained, code-health gives no one anything, so the
                 // measure's own files are said, for its own owner.
                 behind: m["by_owner"]
@@ -873,6 +876,11 @@ mod tests {
         assert_eq!(read.len(), 2, "both read");
         assert!(read[0].past().is_some(), "past its target");
         assert_eq!(read[1].past(), None, "no target is unjudged");
+        assert_eq!(
+            (read[0].owner.as_str(), read[1].owner.as_str()),
+            ("Y9XISP", "CGFUHT"),
+            "a measure's own owner wasn't kept, or one naming none didn't fall to code-health's"
+        );
     }
 
     #[test]
