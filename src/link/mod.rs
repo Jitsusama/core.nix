@@ -56,6 +56,7 @@ mod held_once;
 mod interest;
 pub mod membership;
 mod paced;
+mod patch;
 pub mod refused;
 mod runs;
 mod started;
@@ -167,6 +168,29 @@ pub enum Frame {
         held: Option<String>,
         /// The cell this end's node's book says started it, if the book
         /// names one; an end older than this names none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        started_by: Option<String>,
+    },
+    /// A living session of this end's machine, as what moved of its
+    /// presence since this link last said it ([`patch`]), with its leases,
+    /// holder and starter as a presence says them. Sent only to an end
+    /// that said it takes `patches`, and only of a session it was said.
+    Patch {
+        /// Its id.
+        session: String,
+        /// The fields of its body new or changed, as they now stand.
+        #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+        set: serde_json::Map<String, Value>,
+        /// The fields of its body gone.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        unset: Vec<String>,
+        /// The change leases it holds that the other machine can weigh.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        leases: Option<Vec<Value>>,
+        /// The id a holder on this end's machine keeps it by, if one does.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        held: Option<String>,
+        /// The cell this end's node's book says started it, if it names one.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         started_by: Option<String>,
     },
@@ -471,6 +495,7 @@ pub async fn run(
         held_back,
         routes: HashMap::new(),
         sent: BTreeMap::new(),
+        heard_bodies: patch::Heard::default(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
@@ -499,7 +524,7 @@ pub async fn run(
         loop {
             let step = tokio::select! {
                 frame = pull(&mut queued, &mut frames) => match frame {
-                    Some(Ok(frame)) => end.take(frame, &mut writing).await,
+                    Some(Ok(frame)) => end.hear(frame, &mut writing).await,
                     Some(Err(error)) => Err(error),
                     None => break Ok(Ending::Left),
                 },
@@ -650,6 +675,7 @@ const fn jumps_shares(frame: &Frame) -> bool {
         frame,
         Frame::Message { .. }
             | Frame::Presence { .. }
+            | Frame::Patch { .. }
             | Frame::Ended { .. }
             | Frame::Replies(_)
             | Frame::Ran { .. }
@@ -1366,6 +1392,9 @@ struct End<S> {
     routes: HashMap<String, Value>,
     /// Each living session's presence and leases, as last sent.
     sent: BTreeMap<String, Sent>,
+    /// Each living session's presence as last heard, so a patch the other
+    /// end sends of one is made whole.
+    heard_bodies: patch::Heard,
     /// When each session's presence last went, and those held back
     /// until their pace allows.
     pacing: paced::Pacing,
@@ -1791,6 +1820,23 @@ impl<S: Store> End<S> {
         }
     }
 
+    /// Takes `frame` as [`Self::take`] does, a patch weighed as the
+    /// presence it stands for, made whole ([`patch::Heard`]).
+    async fn hear(
+        &mut self,
+        frame: Frame,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        match self.heard_bodies.whole(frame) {
+            Ok(frame) => self.take(frame, writing).await,
+            Err(why) => {
+                self.hearing.heard = now();
+                eprintln!("mycelium: {} sent {why}, which is dropped", self.other);
+                Ok(())
+            }
+        }
+    }
+
     async fn take(
         &mut self,
         frame: Frame,
@@ -1822,6 +1868,8 @@ impl<S: Store> End<S> {
             }
             Frame::Message { id, body } => self.take_message(&id, body, writing).await?,
             presence @ Frame::Presence { .. } => self.take_presence(presence, writing).await?,
+            // Made whole as it was heard ([`Self::hear`]), so none comes.
+            Frame::Patch { .. } => {}
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Share(say) => {
                 self.share(move |exchange| exchange.hear(say), writing)
@@ -1883,14 +1931,17 @@ impl<S: Store> End<S> {
                 }
             }
             Frame::HandedOver => self.heard_handed_over(),
-            Frame::Started { ask, reply } => {
-                // An ask its asker has given up on is answered to nobody.
-                if let Some(answer) = self.asks.remove(&ask) {
-                    let _ = answer.send(reply);
-                }
-            }
+            Frame::Started { ask, reply } => self.started(ask, reply),
         }
         Ok(())
+    }
+
+    /// Hands the other end's `reply` to `ask` to its asker; one that has
+    /// given up on it is answered to nobody.
+    fn started(&mut self, ask: u64, reply: Reply) {
+        if let Some(answer) = self.asks.remove(&ask) {
+            let _ = answer.send(reply);
+        }
     }
 
     /// Why a worker may not say `frame`, if it may not: it is asked and
@@ -1947,6 +1998,9 @@ impl<S: Store> End<S> {
             ))),
             Frame::Hello(_)
             | Frame::Have { .. }
+            // Made whole before a frame is weighed ([`patch::Heard`]), so
+            // one is weighed as a presence.
+            | Frame::Patch { .. }
             | Frame::Ended { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
@@ -3290,17 +3344,32 @@ impl<S: Store> End<S> {
                 }
                 _ => {}
             }
-            send(
-                writing,
-                &Frame::Presence {
+            let body = unclaimed(&said.body);
+            // To an end that takes patches, a session it was said goes as
+            // what moved of it since ([`patch`]).
+            let moved = self
+                .sent
+                .get(&session)
+                .filter(|_| self.said.patches)
+                .and_then(|before| patch::between(&unclaimed(&before.body), &body));
+            let frame = match moved {
+                Some(moved) => Frame::Patch {
                     session: session.clone(),
-                    body: unclaimed(&said.body),
+                    set: moved.set,
+                    unset: moved.unset,
                     leases: Some(said.leases.clone()),
                     held: said.held.clone(),
                     started_by: said.started_by.clone(),
                 },
-            )
-            .await?;
+                None => Frame::Presence {
+                    session: session.clone(),
+                    body,
+                    leases: Some(said.leases.clone()),
+                    held: said.held.clone(),
+                    started_by: said.started_by.clone(),
+                },
+            };
+            send(writing, &frame).await?;
             self.pacing.sent(&session, now);
             self.sent.insert(session, said);
         }
@@ -3837,10 +3906,36 @@ mod tests {
     /// bytes a write in a debug build, took past 5 s on a loaded machine.
     const PATIENCE: Duration = Duration::from_secs(30);
 
-    fn realm(machine: &str) -> Realm {
-        Realm {
+    /// A machine of the work realm, as [`Realm`] but taking no patches, so
+    /// a test reading a link's own lines reads each presence whole; a test
+    /// of patches says it takes them ([`patching`]).
+    struct Whole(Realm);
+
+    impl Membership for Whole {
+        fn hello(&self) -> Hello {
+            Hello {
+                patches: false,
+                ..self.0.hello()
+            }
+        }
+
+        fn admit(&self, other: &Hello) -> Result<(), String> {
+            self.0.admit(other)
+        }
+    }
+
+    fn realm(machine: &str) -> Whole {
+        Whole(Realm {
             name: "work".to_owned(),
             machine: machine.to_owned(),
+        })
+    }
+
+    /// What `machine` of the work realm says, taking patches.
+    fn patching(machine: &str) -> Hello {
+        Hello {
+            patches: true,
+            ..realm(machine).hello()
         }
     }
 
@@ -4649,6 +4744,155 @@ mod tests {
             ),
             "the latest `at` went: {refreshed:?}"
         );
+    }
+
+    /// Whether `frame` is a patch of `session`.
+    fn patch_of(frame: &Frame, session: &str) -> bool {
+        matches!(frame, Frame::Patch { session: said, .. } if said == session)
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn to_an_end_that_takes_patches_a_presence_said_goes_as_what_moved() {
+        // Proves a session said once goes next as only the fields that
+        // moved, a tick as its `at` alone and a field gone by its name,
+        // with its leases as a presence says them.
+        let skiff = Memory::default();
+        let body = |at: &str, doing: Option<&str>| {
+            let mut body = json!({"session": "16V6F4", "at": at, "title": "meshing",
+                                  "usage": {"turns": 1}});
+            if let Some(doing) = doing {
+                body["doing"] = json!(doing);
+            }
+            body
+        };
+        skiff.start_here(
+            "16V6F4",
+            body("2026-11-28T18:00:00Z", Some("reading")),
+            true,
+        );
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(skiff.clone(), |c| c, None);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(patching("kestrel")),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let first = heard_until(&mut lines, |frame| {
+            presence_of(frame, "16V6F4") || patch_of(frame, "16V6F4")
+        })
+        .await;
+        assert!(
+            matches!(first.last(), Some(Frame::Presence { body, .. }) if body["title"] == "meshing"),
+            "a session not yet said goes whole: {first:?}"
+        );
+
+        tokio::time::advance(paced::REFRESH).await;
+        skiff.start_here(
+            "16V6F4",
+            body("2026-11-28T18:01:00Z", Some("reading")),
+            true,
+        );
+        let ticked = heard_until(&mut lines, |frame| patch_of(frame, "16V6F4")).await;
+        let Some(Frame::Patch {
+            set, unset, leases, ..
+        }) = ticked.last()
+        else {
+            panic!("a tick goes as a patch: {ticked:?}");
+        };
+        assert_eq!(
+            Value::Object(set.clone()),
+            json!({"at": "2026-11-28T18:01:00Z"})
+        );
+        assert_eq!(unset, &Vec::<String>::new());
+        assert_eq!(
+            leases,
+            &Some(Vec::new()),
+            "its leases go as a presence's do"
+        );
+
+        tokio::time::advance(paced::PACE).await;
+        skiff.start_here("16V6F4", body("2026-11-28T18:01:00Z", None), true);
+        let moved = heard_until(&mut lines, |frame| patch_of(frame, "16V6F4")).await;
+        assert!(
+            matches!(moved.last(), Some(Frame::Patch { set, unset, .. })
+                if set.is_empty() && unset == &["doing".to_owned()]),
+            "a field gone goes by its name alone: {moved:?}"
+        );
+        assert!(
+            !ticked
+                .iter()
+                .chain(&moved)
+                .any(|frame| presence_of(frame, "16V6F4")),
+            "once said, it never went whole again: {ticked:?} {moved:?}"
+        );
+    }
+
+    /// Runs `machine`'s end of a link over `pipe` as a node's does, taking
+    /// patches.
+    fn patching_end(
+        store: &Memory,
+        machine: &'static str,
+        pipe: DuplexStream,
+    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
+        let store = store.clone();
+        let (reading, writing) = tokio::io::split(pipe);
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: machine.to_owned(),
+        };
+        tokio::spawn(async move {
+            run(store, &membership, connection(reading, writing), None, None).await
+        })
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_presence_sent_as_patches_stands_whole_on_the_far_machine() {
+        // Proves two nodes' ends, each taking patches, carry a session's
+        // moves whole: what moved lands beside what didn't, a field gone
+        // goes, and its end lets the presence go there.
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        kestrel.start_here(
+            "lane",
+            json!({"session": "lane", "title": "meshing", "step": "reading"}),
+            true,
+        );
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let _ends = (
+            patching_end(&skiff, "skiff", near),
+            patching_end(&kestrel, "kestrel", far),
+        );
+        let carried = |store: &Memory| {
+            store
+                .presences()
+                .into_iter()
+                .find(|p| p.session == "lane" && p.elsewhere.as_deref() == Some("kestrel"))
+                .map(|p| (*p.body).clone())
+        };
+        until(&skiff, |store| carried(store).is_some()).await;
+
+        tokio::time::advance(paced::PACE).await;
+        kestrel.start_here(
+            "lane",
+            json!({"session": "lane", "title": "meshing", "doing": "building"}),
+            true,
+        );
+        until(&skiff, |store| {
+            carried(store).is_some_and(|body| body["doing"] == "building")
+        })
+        .await;
+        let body = carried(&skiff).expect("it stands on skiff");
+        assert_eq!(body["title"], "meshing", "what didn't move stands: {body}");
+        assert_eq!(body.get("step"), None, "what went is gone: {body}");
+
+        kestrel.start_here("lane", json!({"session": "lane"}), false);
+        until(&skiff, |store| carried(store).is_none()).await;
     }
 
     #[tokio::test(start_paused = true)]
@@ -7251,6 +7495,7 @@ mod tests {
             parks: true,
             plain_runs: true,
             hands: true,
+            patches: false,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),

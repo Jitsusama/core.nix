@@ -176,7 +176,7 @@ same code, each line a JSON value:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands"}}`, first,
+   "parks", "plain_runs", "hands", "patches"}}`, first,
    from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -207,7 +207,9 @@ same code, each line a JSON value:
    its home; an end older than it would drop `asked_by` and run it
    through the login shell, so none is asked of it. `hands` says it
    hands a lend it is handed to its node, as below; an end older than
-   it is handed none.
+   it is handed none. `patches` says it takes a presence as what moved
+   of it (`Patch`, below); an end older than it would skip one and keep
+   the presence it had, so it is sent each whole.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -327,6 +329,18 @@ same code, each line a JSON value:
    sender's alone, so a worker of any build takes them, and they save
    bandwidth rather than keep anything from a worker, which says its
    own sessions' groups.
+   To an end saying `patches`, a session this link has sent goes again
+   as `{"Patch": {"session", "set", "unset", "leases", "held",
+   "started_by"}}`: `set` holds each field at the top of its body that
+   is new or changed since the body last sent, as it now reads, and
+   `unset` names each field gone. `leases`, `held` and `started_by` go
+   as in a `Presence`. A field that moved goes whole, so a tick goes as
+   its `at` alone. The end keeps, of each session, the body last heard
+   over the link, until it ends, and makes each patch whole against it
+   before weighing it as the presence it stands for; it drops a patch
+   of a session it holds no body of, saying so on its standard error.
+   Both ends begin with no bodies at each link, so a session's first
+   presence over a link always goes whole.
 5. `{"Ended": {"session"}}`: a session of the sending end's machine has
    ended.
 6. `{"Share": say}`: talk about shared quests, as below. An end that
@@ -341,8 +355,8 @@ same code, each line a JSON value:
    before the next `Share` or `HandedOver`, only the newest, since each
    says the machine whole. It takes every other frame in the order it
    came, but that one waiting only behind `Share` and `Machine` frames
-   goes ahead of them where it is a `Message`, `Presence`, `Ended`,
-   `Replies`, `Ran`, `Taken`, `Lent` or `Started`: what the sending end
+   goes ahead of them where it is a `Message`, `Presence`, `Patch`,
+   `Ended`, `Replies`, `Ran`, `Taken`, `Lent` or `Started`: what the sending end
    says of its sessions and its answers, none of which a share or facts
    before it wait for. Shares and `Machine` frames keep their order
    between them, since what a machine declares decides which shares

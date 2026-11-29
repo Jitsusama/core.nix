@@ -97,6 +97,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Have { .. } => "Have",
         Frame::Message { .. } => "Message",
         Frame::Presence { .. } => "Presence",
+        Frame::Patch { .. } => "Patch",
         Frame::Ended { .. } => "Ended",
         Frame::Share(_) => "Share",
         Frame::Machine(_) => "Machine",

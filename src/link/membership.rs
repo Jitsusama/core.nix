@@ -118,6 +118,12 @@ pub struct Hello {
     /// it one.
     #[serde(default)]
     pub hands: bool,
+    /// Whether it takes a presence it was sent as what moved of it since
+    /// ([`Frame::Patch`](super::Frame::Patch)), making it whole against
+    /// the presence last heard; an end older than this would skip one and
+    /// keep the presence it last had, so none is sent it.
+    #[serde(default)]
+    pub patches: bool,
 }
 
 /// Which machines a node links with.
@@ -168,6 +174,7 @@ impl Membership for Realm {
             parks: true,
             plain_runs: true,
             hands: true,
+            patches: true,
         }
     }
 
