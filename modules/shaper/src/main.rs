@@ -437,7 +437,8 @@ impl Shaped {
                 flows: tin.flows,
                 dropped: Some(tin.drops + tin.marks),
             });
-        let rate = float(self.applied.0);
+        // The split shares out what the nodes' floor leaves.
+        let rate = lanes::shared(self.applied.0);
         let seen = lanes::Seen {
             rate,
             joel_straight: joel,
@@ -477,7 +478,7 @@ impl Shaped {
             return;
         }
         self.lanes.let_agents_go();
-        let split = self.lanes.at(float(self.applied.0));
+        let split = self.lanes.at(lanes::shared(self.applied.0));
         let took = run_all(lanes::change(&self.uplink.name, self.applied.0, &split));
         self.sent_split(split, took);
     }
@@ -719,7 +720,7 @@ fn start(
     );
     let (up, down) = (held_up.rate, held_down.rate);
     let mut lanes = lanes::Lanes::default();
-    let split = lanes.at(float(up));
+    let split = lanes.at(lanes::shared(up));
     // A read that failed leaves the link as it is, to be taken up once one
     // answers.
     if !install(&uplink.name, &ifb, (up, &split), down, false) {
@@ -2032,7 +2033,7 @@ fn look(
                 if queues_gone(seen, s.download.straight()) {
                     eprintln!("{}'s queues were gone; putting them back", s.uplink.name);
                     s.holding = None;
-                    s.split = s.lanes.at(float(s.up.rate));
+                    s.split = s.lanes.at(lanes::shared(s.up.rate));
                     if install(
                         &s.uplink.name,
                         &s.ifb,
@@ -2819,7 +2820,7 @@ fn apply(s: &mut Shaped, most: u64) {
     if due(up, s.applied.0, s.under) {
         // The lanes move with the rate at once, so the classes never
         // promise more than it.
-        let split = s.lanes.at(float(up));
+        let split = s.lanes.at(lanes::shared(up));
         let took = run_all(lanes::change(&s.uplink.name, up, &split));
         if took {
             s.applied.0 = up;
@@ -4410,11 +4411,13 @@ mod tests {
         {"kind":"cake","handle":"2:","parent":"1:3"},
         {"kind":"fq_codel","handle":"4:","parent":"1:4"},
         {"kind":"cake","handle":"5:","parent":"1:5"},
+        {"kind":"cake","handle":"6:","parent":"1:6"},
         {"kind":"ingress","handle":"ffff:","parent":"ffff:fff1"}]"#;
     const UNTURNED: &str = r#"[{"kind":"htb","handle":"1:","root":true},
         {"kind":"cake","handle":"2:","parent":"1:3"},
         {"kind":"fq_codel","handle":"4:","parent":"1:4"},
-        {"kind":"cake","handle":"5:","parent":"1:5"}]"#;
+        {"kind":"cake","handle":"5:","parent":"1:5"},
+        {"kind":"cake","handle":"6:","parent":"1:6"}]"#;
     const OUR_IFB: &str = r#"[{"kind":"htb","handle":"1:","root":true},
         {"kind":"cake","handle":"2:","parent":"1:2"}]"#;
     const THE_KERNELS: &str = r#"[{"kind":"fq_codel","handle":"0:","root":true}]"#;

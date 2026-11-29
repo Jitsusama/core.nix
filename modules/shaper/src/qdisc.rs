@@ -283,7 +283,10 @@ fn tins_of(cake: &Value) -> Vec<Tin> {
 }
 
 /// The tins of the CAKE in `tc -s -j qdisc show dev`, in its order: on a
-/// link, Joel's, handle 2:, with agents' one tin taken into its bulk.
+/// link, Joel's, handle 2:, with agents' one tin taken into its bulk. The
+/// nodes' CAKE is left out: what their tunnels hold is no wait of
+/// agents', whose share the split sizes from that bulk, since the nodes
+/// have a floor of their own (`lanes::node_floor`).
 pub fn tins(json: &str) -> Vec<Tin> {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
@@ -297,7 +300,11 @@ pub fn tins(json: &str) -> Vec<Tin> {
         return Vec::new();
     };
     let mut tins = tins_of(cakes[main]);
-    for (_, other) in cakes.iter().enumerate().filter(|(i, _)| *i != main) {
+    let others = cakes
+        .iter()
+        .enumerate()
+        .filter(|(i, q)| *i != main && q["parent"] != crate::lanes::NODE_CLASS);
+    for (_, other) in others {
         if let (Some(bulk), Some(theirs)) = (tins.first_mut(), tins_of(other).first()) {
             bulk.add(theirs);
         }
@@ -622,6 +629,22 @@ mod tests {
             "agents' bulk"
         );
         assert_eq!(t[1].bytes, 6_000, "Joel's best effort");
+        let nodes = LANES.replace(
+            "]}]",
+            r#"]},
+            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,
+             "tins":[{"sent_bytes":9000,"backlog_bytes":8000,"drops":5,"bulk_flows":30}]}]"#,
+        );
+        assert_eq!(
+            tins(&nodes),
+            t,
+            "the nodes' tunnels were taken for agents' bulk, whose wait sizes agents' share"
+        );
+        assert_eq!(
+            shaped_bytes(&nodes),
+            Some(25_000),
+            "what the nodes sent isn't counted as the connection carrying it"
+        );
     }
 
     #[test]

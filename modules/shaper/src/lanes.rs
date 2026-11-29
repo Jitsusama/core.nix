@@ -827,6 +827,34 @@ fn ahead_floor(whole: f64, carried: f64, relay: f64) -> f64 {
 /// Agents' lane's class, under which their CAKE stands.
 pub const AGENTS_CLASS: &str = "1:5";
 
+/// The mycelium nodes' class: what they send straight, their tunnels,
+/// under a CAKE of its own beside the three lanes the split shares out.
+pub const NODE_CLASS: &str = "1:6";
+
+/// What the nodes' class is assured, in kbit/s. Their tunnels carried
+/// 3.8 Mbit/s unshaped at 13:29 on 29 November and 5.1 to 5.7 at 14:48,
+/// over 37 sockets. Shared out with agents' uploads by the split, which
+/// sizes agents from their own wait, they were held to about 1 Mbit/s at
+/// 06:35 that day, and to under 1 at 13:10 while the relay took the rest,
+/// and no run reached a cloud node. A fixed floor is the crude first
+/// step; one that follows what they carry is the next. HTB lends what
+/// they leave of it, so it costs nobody while they're quiet.
+const NODE_FLOOR: u64 = 4_500;
+
+/// The nodes' floor at the connection's `rate`, in kbit/s: `NODE_FLOOR`,
+/// but never over half the rate, so a slow network still leaves Joel
+/// and the VPN the rest.
+pub fn node_floor(rate: u64) -> u64 {
+    NODE_FLOOR.min(rate / 2)
+}
+
+/// What the split shares out of the connection's `rate` between Joel,
+/// the VPN and agents, in kbit/s: all but the nodes' floor, so the four
+/// classes' rates add up to the connection's.
+pub fn shared(rate: u64) -> f64 {
+    crate::rate::float(rate - node_floor(rate))
+}
+
 /// What agents' class is assured at `split`, in kbit/s: HTB sends it
 /// this much while it has anything, before any class borrows, whatever
 /// its priority.
@@ -838,8 +866,12 @@ fn cmd(words: &str) -> Vec<String> {
     words.split_whitespace().map(str::to_string).collect()
 }
 
-/// The connection's rate on 1:2, and the three classes under it at
-/// `split`, as tc commands that `verb` each class: replace or change.
+/// The connection's rate on 1:2, and the four classes under it, the
+/// three at `split` and the nodes' at their floor, as tc commands that
+/// `verb` each class: replace or change. The nodes' class is beside
+/// Joel's and the VPN's in priority, since what Joel types into a
+/// session elsewhere and the answers lent to him ride it, and like every
+/// class it may borrow the whole rate.
 fn classes(verb: &str, dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> {
     let class = |parent: &str, id: &str, (kbit, ceil): (u64, u64), prio: u8| {
         cmd(&format!(
@@ -859,6 +891,12 @@ fn classes(verb: &str, dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> 
             (agents, split.agents_most.map_or(rate, kbit)),
             1,
         ),
+        class(
+            "1:2",
+            NODE_CLASS,
+            (node_floor(rate).max(LEAST_KBIT), rate),
+            0,
+        ),
     ]
 }
 
@@ -866,7 +904,8 @@ fn classes(verb: &str, dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> 
 /// CAKE keeps CAKE's handle, 2:, so the priority nftables gives a packet
 /// names its tin there, as on a VPN, whose CAKE is its root. Agents' bulk,
 /// 2:1, is sent to theirs by a filter. HTB puts the VPN's packets, given
-/// 1:4, in its class itself. Every command replaces, and the filter has a
+/// 1:4, and the nodes', given 1:6, in their classes itself; the nodes'
+/// CAKE shares theirs between their tunnels, flow by flow. Every command replaces, and the filter has a
 /// handle, so running them again makes nothing twice.
 pub fn tree(dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> {
     let mut all = classes("replace", dev, rate, split);
@@ -879,6 +918,10 @@ pub fn tree(dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> {
         )),
         cmd(&format!(
             "tc qdisc replace dev {dev} parent {AGENTS_CLASS} handle 5: cake besteffort nat \
+             ack-filter"
+        )),
+        cmd(&format!(
+            "tc qdisc replace dev {dev} parent {NODE_CLASS} handle 6: cake besteffort nat \
              ack-filter"
         )),
         cmd(&format!(
@@ -970,7 +1013,9 @@ pub fn adopt(link: &str, ifb: &str, (rate, split): (u64, &Split), down: u64) -> 
 }
 
 /// Whether a connection's queues, from `tc -j qdisc show dev`, hold the
-/// lanes: Joel's CAKE, the VPN's class's queue and agents' CAKE.
+/// lanes: Joel's CAKE, the VPN's class's queue, agents' CAKE and the
+/// nodes'. A shaper from before the nodes' class has none, so its queues
+/// are built anew rather than adopted without it.
 pub fn laned(json: &str) -> bool {
     let Ok(serde_json::Value::Array(all)) = serde_json::from_str::<serde_json::Value>(json) else {
         return false;
@@ -983,6 +1028,7 @@ pub fn laned(json: &str) -> bool {
         && has("cake", "1:3")
         && has("fq_codel", "1:4")
         && has("cake", AGENTS_CLASS)
+        && has("cake", NODE_CLASS)
 }
 
 /// Takes every filter off the queues `json` lists on `dev` but its ingress,
@@ -3124,8 +3170,11 @@ mod tests {
              rate 8760kbit ceil 10000kbit prio 0 quantum 1514",
             "tc class replace dev wlan0 parent 1:2 classid 1:5 htb \
              rate 8kbit ceil 10000kbit prio 1 quantum 1514",
+            "tc class replace dev wlan0 parent 1:2 classid 1:6 htb \
+             rate 4500kbit ceil 10000kbit prio 0 quantum 1514",
             "tc qdisc replace dev wlan0 parent 1:3 handle 2: cake diffserv4 nat ack-filter",
             "tc qdisc replace dev wlan0 parent 1:5 handle 5: cake besteffort nat ack-filter",
+            "tc qdisc replace dev wlan0 parent 1:6 handle 6: cake besteffort nat ack-filter",
             "tc filter replace dev wlan0 parent 1: protocol all prio 1 handle 1 \
              basic match meta(priority eq 0x20001) classid 1:5",
         ] {
@@ -3148,8 +3197,8 @@ mod tests {
         );
         let changed = words(&change("wlan0", 10_000, &split));
         assert!(
-            changed.len() == 4 && changed.iter().all(|c| c.starts_with("tc class change")),
-            "a change moves only the four classes: {changed:#?}"
+            changed.len() == 5 && changed.iter().all(|c| c.starts_with("tc class change")),
+            "a change moves only the five classes: {changed:#?}"
         );
         assert_eq!(
             joel_rate("wlan0", Cake::At(12_000)).join(" "),
@@ -3196,12 +3245,59 @@ mod tests {
             {"kind":"cake","handle":"2:","parent":"1:3"},
             {"kind":"fq_codel","handle":"4:","parent":"1:4"},
             {"kind":"fq_codel","handle":"10:","parent":"1:1"},
-            {"kind":"cake","handle":"5:","parent":"1:5"}]"#;
+            {"kind":"cake","handle":"5:","parent":"1:5"},
+            {"kind":"cake","handle":"6:","parent":"1:6"}]"#;
+        let before_the_nodes = lanes.replace(
+            r#",
+            {"kind":"cake","handle":"6:","parent":"1:6"}"#,
+            "",
+        );
         let one = r#"[{"kind":"htb","handle":"1:","root":true},
             {"kind":"cake","handle":"2:","parent":"1:2"},
             {"kind":"fq_codel","handle":"10:","parent":"1:1"}]"#;
         assert!(laned(lanes), "the lanes weren't seen");
         assert!(!laned(one), "the one CAKE was taken for the lanes");
+        assert!(
+            !laned(&before_the_nodes),
+            "lanes with no nodes' class were adopted, so the nodes' tunnels would go unclassed"
+        );
+    }
+
+    // The four classes' rates add up to the connection's: the split shares
+    // out what the nodes' floor leaves, and the floor never takes over half
+    // a slow network's rate.
+    #[test]
+    fn the_nodes_floor_comes_off_what_the_split_shares() {
+        assert_eq!(node_floor(10_800), 4_500);
+        assert!((shared(10_800) - 6_300.0).abs() < 1e-9);
+        assert_eq!(
+            node_floor(3_000),
+            1_500,
+            "a slow network gave the nodes most of it"
+        );
+        assert!((shared(3_000) - 1_500.0).abs() < 1e-9);
+        assert_eq!(node_floor(0), 0);
+        assert!(shared(0).abs() < 1e-9, "no rate still shared something");
+        let mut lanes = Lanes::default();
+        let split = lanes.at(shared(10_800));
+        let assured: Vec<u64> = classes("change", "wlan0", 10_800, &split)
+            .iter()
+            .skip(1)
+            .filter_map(|c| {
+                let at = c.iter().position(|w| w == "rate")?;
+                c[at + 1].strip_suffix("kbit")?.parse().ok()
+            })
+            .collect();
+        assert_eq!(
+            assured.len(),
+            4,
+            "not four classes under the rate: {assured:?}"
+        );
+        let sum: u64 = assured.iter().sum();
+        assert!(
+            sum.abs_diff(10_800) <= 2 * LEAST_KBIT,
+            "the classes promise {sum} kbit/s of a 10,800 connection: {assured:?}"
+        );
     }
 
     #[test]
