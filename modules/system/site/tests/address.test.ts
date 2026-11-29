@@ -102,6 +102,25 @@ it("a machine drawn lands on its own row, with nothing to say", () => {
   );
 });
 
+it("a machine given a name twice lands by its key, as its home names it", () => {
+  const twice = [{ key: "machine:kite" }, { key: "machine:kite#2" }];
+  assert.deepEqual(
+    landingOf(twice, askedOf("#machine=kite%232") ?? "", "in"),
+    { row: "machine:kite#2" },
+    "the second machine given a name was taken for the first, or for none",
+  );
+  assert.deepEqual(
+    landingOf(twice, "kite", "in"),
+    { row: "machine:kite" },
+    "the name given twice no longer lands on the first given it",
+  );
+  assert.deepEqual(
+    landingOf([{ key: "machine:kite%232" }, ...twice], "kite#2", "in"),
+    { row: "machine:kite%232" },
+    "a machine the node named kite#2 was taken for the second named kite",
+  );
+});
+
 it("a machine past those drawn lands on the rest, saying so", () => {
   const last = `tern-${MACHINES_DRAWN + 1}`;
   assert.deepEqual(landingAmong(terns(MACHINES_DRAWN + 1), last, "in"), {

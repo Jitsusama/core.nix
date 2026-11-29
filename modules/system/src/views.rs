@@ -434,6 +434,42 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_given_a_name_twice_is_drawn_when_asked_for_by_its_key() {
+        let realm = json!({"Ok": {"Machines": [
+            {"name": "kite", "state": "ready"},
+            {"name": "kite", "state": "unreachable"},
+        ]}});
+        let system = System {
+            machine: "kite".to_owned(),
+            read_at: "2026-11-15T19:00:00Z".to_owned(),
+            parts: vec![system::parts::machines(
+                &Ok(realm),
+                &Err(String::new()),
+                None,
+                None,
+                None,
+            )],
+        };
+        let drawn = |name: &str| machine(&system, name, &Pen::plain(), Room::Unbounded, NOW);
+        let second = drawn("kite#2").expect("the second machine named kite is drawn");
+        assert!(
+            second.contains("out of reach") && second.contains("not read from here"),
+            "the machine drawn is the second the node named kite, not this one: {second}"
+        );
+        let first = drawn("kite").expect("the first machine named kite is drawn");
+        assert!(
+            !first.contains("out of reach") && first.contains("repos couldn't be had"),
+            "the name given twice draws the first, this machine: {first}"
+        );
+        let whole = super::system(&system, &Pen::plain(), Room::Unbounded);
+        assert_eq!(
+            whole.matches("not read from here").count(),
+            1,
+            "only the machine the node named as this one is read here: {whole}"
+        );
+    }
+
+    #[test]
     fn a_machine_with_no_acts_offers_none() {
         let mut bare = whole();
         bare.parts[0].things[0].ties["acts"] = serde_json::Value::Null;

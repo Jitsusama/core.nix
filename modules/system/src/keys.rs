@@ -202,4 +202,57 @@ mod tests {
             "a machine the node gave no name has no home's address, which would name none"
         );
     }
+    /// The system a node makes that names two machines kite, read on the
+    /// first, which it says first.
+    fn twice() -> System {
+        let realm = json!({"Ok": {"Machines": [
+            {"name": "kite", "state": "ready"},
+            {"name": "kite", "state": "unreachable"},
+        ]}});
+        System {
+            machine: "kite".to_owned(),
+            read_at: "2026-11-28T12:00:00Z".to_owned(),
+            parts: vec![machines(&Ok(realm), &Err(String::new()), None, None, None)],
+        }
+    }
+
+    #[test]
+    fn a_machine_is_asked_for_by_its_key_as_well_as_the_node_s_own_name() {
+        let twice = twice();
+        let asked = |name: &str| twice.machine(name).map(|said| said["key"].clone());
+        assert_eq!(
+            asked("kite#2"),
+            Some(json!("machine:kite#2")),
+            "the second machine given a name is found by its key, not taken for the first"
+        );
+        assert_eq!(
+            asked("kite"),
+            Some(json!("machine:kite")),
+            "the name the node gave twice still finds the first it gave it"
+        );
+        assert_eq!(
+            system().machine("#2").map(|said| said["key"].clone()),
+            Some(json!("machine:#2")),
+            "a machine the node gave no name is found by its key, its place"
+        );
+    }
+
+    #[test]
+    fn a_machine_given_a_name_twice_has_a_home_of_its_own() {
+        let mut system = twice();
+        let rows = json!({"sites": [
+            {"path": "system/", "homes": [{"kind": "machine", "address": "#machine={name}"}]},
+        ]});
+        Homes::from_sites(&rows, |_| None).place(&mut system);
+        let records = system.records();
+        let address = |key: &str| record(&records, key)["address"].clone();
+        assert_eq!(
+            (address("machine:kite"), address("machine:kite#2")),
+            (
+                json!("system/#machine=kite"),
+                json!("system/#machine=kite%232")
+            ),
+            "the second machine given a name is addressed by its key, so its home leads to it"
+        );
+    }
 }
