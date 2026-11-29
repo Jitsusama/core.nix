@@ -227,44 +227,57 @@ fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
 
 #[test]
 fn a_pain_marked_apart_and_carried_on_into_another_cell_never_reaches_the_keeper() {
-    let said = [user(
-        "e1",
-        "2026-11-16T19:30:00.000Z",
-        "no, that's broken again",
-    )];
-    let place = apart_place("carried-on-apart", &said);
-    let (_, sent) = run(&place, CELLS, false);
-    assert!(
-        sent.iter().any(|(to, _)| to == "ABC123"),
-        "the pain wasn't tried at its own cell, so this case proves nothing: {sent:?}"
-    );
-    // Carried on into a session of a cell the routes don't keep apart.
-    place.log_from("11", "src", "s-next", Path::new("/home/j/src"), &said);
-    let cells = r#"{"Ok":{"Sessions":[
-        {"id":"s-live","address":"ABC123","state":"ended"},
-        {"id":"s-next","address":"DEF456","state":"busy"},
-        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    let mut sent = Vec::new();
-    for later in [AT + 600_000, AT + 3 * 3_600_000] {
-        let ears = Ears {
-            at: later,
-            ..place.ears()
-        };
-        hear(&ears, cells, &mut |to, text| {
-            sent.push((to.to_owned(), text.to_owned()));
-            true
-        })
-        .expect("a run");
+    // Carried on into a live session, it is that session's, as the work
+    // is; into one since ended, it is no one's to be sent to, and never
+    // late for the keeper (#6842's round, F87, F88).
+    for (state, owners) in [("busy", vec!["DEF456"]), ("ended", vec![])] {
+        let said = [user(
+            "e1",
+            "2026-11-16T19:30:00.000Z",
+            "no, that's broken again",
+        )];
+        let place = apart_place("carried-on-apart", &said);
+        let (_, sent) = run(&place, CELLS, false);
+        assert!(
+            sent.iter().any(|(to, _)| to == "ABC123"),
+            "the pain wasn't tried at its own cell, so this case proves nothing: {sent:?}"
+        );
+        // Carried on into a session of a cell the routes don't keep apart.
+        place.log_from("11", "src", "s-next", Path::new("/home/j/src"), &said);
+        let cells = format!(
+            r#"{{"Ok":{{"Sessions":[
+            {{"id":"s-live","address":"ABC123","state":"ended"}},
+            {{"id":"s-next","address":"DEF456","state":"{state}"}},
+            {{"id":"s-void","address":"VOID01","state":"idle"}}]}}}}"#
+        );
+        let mut sent = Vec::new();
+        for later in [AT + 600_000, AT + 3 * 3_600_000] {
+            let ears = Ears {
+                at: later,
+                ..place.ears()
+            };
+            hear(&ears, &cells, &mut |to, text| {
+                sent.push((to.to_owned(), text.to_owned()));
+                true
+            })
+            .expect("a run");
+        }
+        assert!(
+            place.heard().iter().all(|h| h.session == "s-next"),
+            "the pain wasn't carried on, so this case proves nothing: {:?}",
+            place.heard()
+        );
+        let to: Vec<&str> = sent
+            .iter()
+            .filter(|(_, text)| text.contains("broken again"))
+            .map(|(to, _)| to.as_str())
+            .collect();
+        assert_eq!(
+            to, owners,
+            "a pain found in a cell kept apart, carried on into a {state} cell, went \
+             elsewhere than its owner: {sent:?}"
+        );
     }
-    assert!(
-        place.heard().iter().all(|h| h.session == "s-next"),
-        "the pain wasn't carried on, so this case proves nothing: {:?}",
-        place.heard()
-    );
-    assert!(
-        !sent.iter().any(|(to, _)| to == "ORCH01"),
-        "a pain found in a cell kept apart reached the keeper once carried on: {sent:?}"
-    );
 }
 
 #[test]

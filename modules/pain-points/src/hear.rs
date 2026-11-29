@@ -849,7 +849,13 @@ fn owners_for(
     // another's pain, even where the routes forgot its address (#6774's
     // round, F10), nor one heard in the void whose pains are all gone
     // from what's kept (j176, F6).
-    let mut holders = live.clone();
+    // Nor does a cell kept apart hold another's pain, which would then be
+    // hidden from the keeper as its own (#6842's round, F83).
+    let mut holders: BTreeSet<String> = live
+        .iter()
+        .filter(|a| !routes.keeps_apart(a))
+        .cloned()
+        .collect();
     let void_sessions = kept
         .iter()
         .filter(|h| h.void)
