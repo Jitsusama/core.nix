@@ -292,9 +292,9 @@ impl World {
             batches: None,
             memory: root.join("meminfo"),
             silent_for: 2,
-            // A fetch that fails is tried as many times as on a machine, but
-            // at once, so one that can never succeed fails in no time.
-            fetch_again: vec![Duration::ZERO; 2],
+            // A fetch that fails is tried as many times as on a machine, but at
+            // once, so one that can never succeed fails in no time.
+            fetch_again: vec![Duration::ZERO; update_to_main::git::FETCH_AGAIN.len()],
             tools: Tools {
                 git: program("git"),
                 gpg: program("gpg"),
@@ -2499,6 +2499,68 @@ fn a_host_timing_out_on_a_hold_says_so_rather_than_blaming_the_token() {
     );
 }
 
+/// A host that refuses the account's token on the hold's comparison, and
+/// again on showing main, has said what is wrong: the hold stays untold,
+/// and the stop says the token was refused, rather than give curl's two
+/// bare failures, which send a person after the host.
+#[test]
+fn a_host_refusing_the_token_on_a_hold_says_so() {
+    for code in ["401", "403"] {
+        let mut world = api_on(World::hosted_from(following(), counted_token));
+        world.config.tools.curl = refusing_curl(&world.root, code);
+        let pinned = world.core_commit("pinned", true);
+        let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+        let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&one);
+        assert_eq!(world.update().1, following_done(&one, &pinned));
+        let origin = format!("file://{}", world.origin.display());
+        let copy = world.config.follows_folder().join("core.git");
+        git(&copy, &["fetch", "--quiet", &origin, "main"]);
+        held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+        let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&two);
+        let kept = world.config.reads().join(&two);
+        fs::write(world.root.join("refuse"), kept.display().to_string()).unwrap();
+        let Line::Refused { why, .. } = world.update().1 else {
+            panic!("a host that refused the token with {code} lifted the hold of main's commit")
+        };
+        assert!(
+            why.contains("couldn't be told"),
+            "a hold the host refused the token on with {code} was refused for another reason: {why}"
+        );
+        assert!(
+            why.contains(&format!(
+                "the host refused the account's token ({code}) when asked for main at {}",
+                &two[..12]
+            )),
+            "a host that refused the token with {code} didn't say so: {why}"
+        );
+    }
+}
+
+/// A curl that, once the world's `refuse` file names where the read of a
+/// head's folder is kept and that read is there, is answered `code` for
+/// every ask, as a host refusing the account's token answers.
+fn refusing_curl(world_root: &Path, code: &str) -> PathBuf {
+    let root = world_root.display();
+    let refusing = world_root.join("refusing-curl");
+    write_program(
+        &refusing,
+        &format!(
+            "{}\nif [ -e {root}/refuse ]; then read -r kept < {root}/refuse; \
+             if [ -e \"$kept\" ]; then \
+             echo 'https://api.example/repos/kestrel/core answered {code}'; \
+             echo 'curl: (22) The requested URL returned error: {code}' >&2; exit 22; \
+             fi; fi; exec {} \"$@\"\n",
+            stand_in_head(),
+            program("curl").display()
+        ),
+    );
+    refusing
+}
+
 /// A curl that, once the world's `slow` file names where the read of a
 /// head's folder is kept and that read is there, times out on every ask,
 /// as curl does past its `--max-time`.
@@ -3547,8 +3609,13 @@ fn a_hold_beside_a_lock_that_cant_be_read_says_how_to_lift_it() {
     let head = world.signed("one");
     let nobody = "d".repeat(40);
     held::ask(&world.config, &format!("hold {nobody}"), Some(1000));
-    let why = held::stops(&world.config, &head, &BTreeMap::new())
-        .expect("a hold beside a lock that couldn't be read let main through");
+    let why = held::stops(
+        &world.config,
+        &head,
+        &BTreeMap::new(),
+        &mut held::Copies::default(),
+    )
+    .expect("a hold beside a lock that couldn't be read let main through");
     assert!(
         why.contains("couldn't be read"),
         "a hold beside a lock that couldn't be read was stopped for another reason: {why}"
@@ -3556,6 +3623,37 @@ fn a_hold_beside_a_lock_that_cant_be_read_says_how_to_lift_it() {
     assert!(
         why.contains(&format!("; `update-to-main lift {nobody}` lets it through")),
         "a hold beside a lock that couldn't be read didn't say how to lift it: {why}"
+    );
+}
+
+/// Every hold stops main whose inputs can't be read, since none can be
+/// judged, so the stop names each and how to lift each: lifting the one
+/// it named would leave the next to stop the update in its place.
+#[test]
+fn holds_beside_a_lock_that_cant_be_read_say_how_to_lift_each() {
+    let world = following();
+    let head = world.signed("one");
+    let first = "d".repeat(40);
+    let second = "e".repeat(40);
+    for hold in [&first, &second] {
+        held::ask(&world.config, &format!("hold {hold}"), Some(1000));
+    }
+    let why = held::stops(
+        &world.config,
+        &head,
+        &BTreeMap::new(),
+        &mut held::Copies::default(),
+    )
+    .expect("holds beside a lock that couldn't be read let main through");
+    assert!(
+        why.contains(&format!("{}, {} are held", &first[..12], &second[..12])),
+        "holds beside a lock that couldn't be read didn't name each: {why}"
+    );
+    assert!(
+        why.contains(&format!(
+            "; `update-to-main lift {first}` and `update-to-main lift {second}` let them through"
+        )),
+        "holds beside a lock that couldn't be read didn't say how to lift each: {why}"
     );
 }
 
@@ -5079,7 +5177,12 @@ fn an_input_s_copy_looks_for_held_commits_once_however_many_it_lacks() {
         );
     }
     assert_eq!(
-        held::stops(&world.config, &one, &BTreeMap::new()),
+        held::stops(
+            &world.config,
+            &one,
+            &BTreeMap::new(),
+            &mut held::Copies::default()
+        ),
         None,
         "holds mycelium's copy shows it doesn't build stopped main"
     );
@@ -5091,6 +5194,113 @@ fn an_input_s_copy_looks_for_held_commits_once_however_many_it_lacks() {
     assert_eq!(
         of_mycelium, 1,
         "mycelium's copy wasn't fetched once for three holds it lacks: {tried}"
+    );
+}
+
+/// The holds are judged again before the switch, for one asked while it
+/// built, but a copy already looked in for every hold standing isn't
+/// fetched again: a repository out of reach would otherwise cost the
+/// update its fetch twice.
+#[test]
+fn an_input_s_copy_looks_for_held_commits_once_an_update() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let tried = world.read("fetches");
+    let of_mycelium = tried
+        .lines()
+        .filter(|line| line.contains("mycelium"))
+        .count();
+    assert_eq!(
+        of_mycelium, 1,
+        "mycelium's copy wasn't fetched once in an update for one hold it lacks: {tried}"
+    );
+}
+
+/// A hold asked between one update's judgements may name a commit landed
+/// in an input's repository since its copy was looked in, so that copy
+/// is fetched again for it, though not for the holds it was looked in for.
+#[test]
+fn a_hold_asked_between_judgements_looks_in_an_input_s_copy_again() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    let mut copies = held::Copies::default();
+    let mut judged = |held: &str| {
+        held::ask(
+            &world.config,
+            &format!("hold {}", held.repeat(40)),
+            Some(1000),
+        );
+        let stopped = held::stops(&world.config, &one, &BTreeMap::new(), &mut copies);
+        assert_eq!(
+            stopped, None,
+            "a hold mycelium's copy shows it doesn't build stopped main"
+        );
+        world
+            .read("fetches")
+            .lines()
+            .filter(|line| line.contains("mycelium"))
+            .count()
+    };
+    assert_eq!(
+        judged("d"),
+        1,
+        "mycelium's copy wasn't looked in for a hold it lacks"
+    );
+    assert_eq!(
+        judged("e"),
+        2,
+        "mycelium's copy wasn't looked in again for a hold asked since"
+    );
+    let tried = world.read("fetches");
+    held::ask(
+        &world.config,
+        &format!("lift {}", "e".repeat(40)),
+        Some(1000),
+    );
+    let again = held::stops(&world.config, &one, &BTreeMap::new(), &mut copies);
+    assert_eq!(
+        again, None,
+        "a hold mycelium's copy shows it doesn't build stopped main"
+    );
+    assert_eq!(
+        world.read("fetches"),
+        tried,
+        "mycelium's copy was looked in again for holds it was looked in for"
     );
 }
 
@@ -5123,6 +5333,71 @@ fn an_input_s_copy_behind_its_pin_is_fetched_before_a_hold_is_judged() {
     assert!(
         why.contains(&format!("main at {} holds it", &two[..12])),
         "a hold of what a copy behind its pin lacks wasn't judged held: {why}"
+    );
+}
+
+/// A copy behind its pin whose repository is out of reach is tried once an
+/// update, with its tries again, not once for each judgement of the holds:
+/// the build waiting for a grant and main's head often read the same pin,
+/// and each judgement would otherwise wait out the fetch's tries again.
+#[test]
+fn a_copy_behind_its_pin_out_of_reach_is_tried_once_an_update() {
+    let mut world = asking_nested(World::new());
+    let pinned = world.commit_in("mycelium", "pinned", true);
+    let one = main_pinning_mycelium(&world, &pinned);
+    world.system(&one);
+    held::ask(
+        &world.config,
+        &format!("hold {}", "d".repeat(40)),
+        Some(1000),
+    );
+    assert_eq!(world.update().1, done(&one), "main wasn't built");
+    let later = world.commit_in("mycelium", "later", true);
+    let two = main_pinning_mycelium(&world, &later);
+    // Main's copy is brought to two as the update's own fetch brings it.
+    let main = update_to_main::git::Repo::main(&world.config);
+    assert_eq!(
+        update_to_main::git::fetch(&main).unwrap(),
+        two,
+        "main's copy wasn't brought to two"
+    );
+    let fetches = world.root.join("fetches");
+    let counting = world.root.join("counting-git");
+    write_program(
+        &counting,
+        &format!(
+            "{}\ncase \" $* \" in *\" fetch \"*) echo \"$*\" >> {};; esac\nexec {} \"$@\"\n",
+            stand_in_head(),
+            fetches.display(),
+            program("git").display()
+        ),
+    );
+    world.config.tools.git = counting;
+    fs::rename(
+        world.root.join("mycelium"),
+        world.root.join("mycelium-gone"),
+    )
+    .unwrap();
+    let mut copies = held::Copies::default();
+    let mut judged = || {
+        let stopped = held::stops(&world.config, &two, &BTreeMap::new(), &mut copies);
+        assert!(
+            stopped
+                .as_deref()
+                .is_some_and(|why| why.contains("couldn't be told")),
+            "a hold judged in a copy behind its pin out of reach wasn't untold: {stopped:?}"
+        );
+        world.read("fetches")
+    };
+    let first = judged();
+    assert!(
+        first.contains("mycelium"),
+        "a copy behind its pin wasn't fetched: {first}"
+    );
+    assert_eq!(
+        judged(),
+        first,
+        "a copy behind its pin out of reach was tried again in the same update"
     );
 }
 
@@ -5303,6 +5578,56 @@ fn a_follows_only_the_parent_s_own_lock_holds_is_judged_through_it() {
     );
 }
 
+/// Main's lock keeps the follows Nix copied from core's lock when it was
+/// written, core's mycelium following core's kit, but core at the commit
+/// followed gives its mycelium a node of its own: the build reads core's
+/// lock at the commit followed, so a hold is judged at that mycelium pin
+/// rather than at the kit main's stale follows sends it to.
+#[test]
+fn a_stale_follows_main_s_lock_kept_from_the_parent_gives_way_to_the_parent_s_lock() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "mycelium": "mycelium", "kit": "kit" } },
+            "mycelium": { "locked": { "type": "github", "rev": newer } },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    let core_on_its_own = world.core_commit("mycelium on its own", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core" } },
+            "core": {
+                "inputs": { "mycelium": ["core", "kit"], "kit": "kit" },
+                "locked": { "type": "github", "rev": core_on_its_own },
+            },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a hold of core's own mycelium pin let main through at a stale follows: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of core's own mycelium pin wasn't said held by it: {why}"
+    );
+}
+
 /// The lock's root inputs, as `chain` and the cases beside it give them,
 /// written as main's lock with `node` pinning core at `pinned`.
 fn main_following(world: &World, mut nodes: serde_json::Value, pinned: &str) -> String {
@@ -5313,19 +5638,148 @@ fn main_following(world: &World, mut nodes: serde_json::Value, pinned: &str) -> 
     world.signed("one")
 }
 
-/// Root inputs where `from` follows a chain of `hops` inputs, each
-/// following the next, the last of them the node `node`.
-fn chain(from: &str, hops: usize) -> serde_json::Value {
+/// Root inputs where `from` reaches the node `node` through `follows`
+/// follows, at least one: `from` follows hop1, each hop the next, and the
+/// last hop is `node`.
+fn chain(from: &str, follows: usize) -> serde_json::Value {
     let mut root = serde_json::Map::new();
-    root.insert(from.to_owned(), serde_json::json!(["hop0"]));
-    for hop in 0..hops {
+    root.insert(from.to_owned(), serde_json::json!(["hop1"]));
+    for hop in 1..follows {
         root.insert(
             format!("hop{hop}"),
             serde_json::json!([format!("hop{}", hop + 1)]),
         );
     }
-    root.insert(format!("hop{hops}"), serde_json::json!("node"));
+    root.insert(format!("hop{follows}"), serde_json::json!("node"));
     serde_json::json!({ "root": { "inputs": root } })
+}
+
+/// Writes `nodes` as main's lock and commits a signed main with it.
+fn main_locking(world: &World, nodes: &serde_json::Value) -> String {
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    world.signed("one")
+}
+
+/// Writes `nodes` as core's lock and commits it to core's main, signed.
+fn core_locking(world: &World, nodes: &serde_json::Value) -> String {
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    world.core_commit("core's lock", true)
+}
+
+/// Main's lock giving core's mycelium to the root's own kit, which follows
+/// core's kit, so core's mycelium is read in core's lock only through two
+/// follows, past what the lock names by its own name.
+fn kit_through_core(core: &str) -> serde_json::Value {
+    serde_json::json!({
+        "root": { "inputs": { "core": "core", "kit": ["core", "kit"] } },
+        "core": {
+            "inputs": { "mycelium": ["kit"] },
+            "locked": { "type": "github", "rev": core },
+        },
+    })
+}
+
+/// A follows of the root flake itself is one Nix writes: the input is the
+/// flake, not one of its inputs, so main switches without judging it.
+#[test]
+fn a_followed_input_following_the_root_flake_builds_none_of_its_own() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let head = main_following(
+        &world,
+        serde_json::json!({ "root": { "inputs": { "core": [] } } }),
+        &pinned,
+    );
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        done_following(&head, &[]),
+        "core following the root flake wasn't read as built from none of its own"
+    );
+}
+
+/// Core's own kit may follow core itself, reached here only through two
+/// follows: the build then reads core for it, so a hold of what core's
+/// mycelium once pinned stops nothing, and nothing fails.
+#[test]
+fn a_parent_s_input_following_the_parent_itself_builds_none_of_its_own() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = core_locking(
+        &world,
+        &serde_json::json!({ "root": { "inputs": { "kit": [] } } }),
+    );
+    let head = main_locking(&world, &kit_through_core(&core));
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        following_done(&head, &core),
+        "core's kit following core itself wasn't read as built from none of its own"
+    );
+}
+
+/// A follows in a followed parent's own lock that isn't a path of input
+/// names says nothing of what the build reads, so a hold beside it stops
+/// the update, saying whose it is and how to lift the hold.
+#[test]
+fn a_parent_s_follows_of_no_names_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = core_locking(
+        &world,
+        &serde_json::json!({ "root": { "inputs": { "mycelium": [7] } } }),
+    );
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &older),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("core's follows of no names let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!(
+            "what the build reads of {NESTED} can't be told: its follows"
+        )) && why.contains(&format!(
+            "its follows in core's lock at {} name a path that isn't input names",
+            &core[..12]
+        )) && why.contains(&format!("`update-to-main lift {older}`")),
+        "core's follows of no names didn't say whose, why, or how to lift the hold: {why}"
+    );
+}
+
+/// A follows that leads into a followed parent without a lock leads to
+/// an input no lock has, so a hold beside it stops the update.
+#[test]
+fn a_follows_into_a_parent_without_a_lock_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = world.core_commit("no lock", true);
+    let head = main_locking(&world, &kit_through_core(&core));
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a follows into a core without a lock let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!(
+            "what the build reads of {NESTED} can't be told: its follows"
+        )) && why.contains("in the flake's lock lead to core/kit, which no lock has"),
+        "a follows into a core without a lock didn't say whose, or why: {why}"
+    );
 }
 
 /// A lock whose follows for a followed input loop, run past what Nix ever
@@ -5343,7 +5797,7 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
         ),
         (
             "a chain past what Nix writes",
-            chain("core", 40),
+            chain("core", 33),
             "as only a loop does",
         ),
         (
@@ -5368,6 +5822,7 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
             match world.update().1 {
                 Line::Failed { why, .. }
                     if why.contains("what the build reads of core can't be told")
+                        && why.contains("its follows in the flake's lock")
                         && why.contains(said)
                         && world.builds() == 0 =>
                 {
@@ -5383,14 +5838,42 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
     );
 }
 
-/// A chain of follows no longer than Nix writes still reads the input at
-/// the node it ends at.
+/// An unsigned main's lock is anyone's word, so main is refused as
+/// unsigned before its follows are read: a bad follows in it would
+/// otherwise be said in place of the signature it lacks.
+#[test]
+fn an_unsigned_main_with_a_bad_follows_is_refused_as_unsigned() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let nodes = serde_json::json!({
+        "root": { "inputs": { "core": ["core"] } },
+        "node": { "locked": { "type": "github", "rev": pinned } },
+    });
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.unsigned("unsigned");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("an unsigned main with a bad follows wasn't refused: {ending:?}")
+    };
+    assert!(
+        why.contains("isn't signed by a key this machine trusts"),
+        "an unsigned main with a bad follows was refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), 0, "an unsigned main was built");
+}
+
+/// A chain of as many follows as `FOLLOWS_AT_MOST` still reads the input
+/// at the node it ends at; one more fails (above).
 #[test]
 fn a_followed_input_s_chain_of_follows_nix_could_write_is_followed() {
     let world = following();
     let pinned = world.core_commit("pinned", true);
     let newer = world.core_commit("newer", true);
-    let head = main_following(&world, chain("core", 31), &pinned);
+    let head = main_following(&world, chain("core", 32), &pinned);
     world.system(&head);
     assert_eq!(world.update().1, following_done(&head, &newer));
 }
@@ -5424,6 +5907,8 @@ fn a_hold_beside_a_nested_input_s_looping_follows_stops_the_update() {
     };
     assert!(
         why.contains(&format!("what the build reads of {NESTED} can't be told"))
+            && why.contains("its follows in the flake's lock pass through more than 32")
+            && why.contains("as only a loop does")
             && why.contains(&format!("`update-to-main lift {older}`")),
         "a loop in core's mycelium follows didn't say whose, or how to lift the hold: {why}"
     );
