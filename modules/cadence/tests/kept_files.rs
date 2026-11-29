@@ -7,6 +7,10 @@
 //! when it came wait on a list, each with its files, until each is read
 //! through one module; a listed name that gains a file, or keeps only one,
 //! fails too, so the list stays true and each name leaves it once fixed.
+//! It pins where a name is spelled, not who opens the file: a module that
+//! takes the name from the keeper's constant and reads the file its own way
+//! passes, as unproven.rs does with probes.jsonl and switches.jsonl
+//! (#6959's round, F171).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -57,7 +61,7 @@ fn on_the_lists() -> impl Iterator<Item = &'static (&'static str, &'static [&'st
 }
 
 #[test]
-fn no_kept_file_gains_a_second_reader() {
+fn no_kept_file_s_name_is_spelled_in_a_second_file() {
     let listed: BTreeSet<&str> = on_the_lists().map(|(name, _)| *name).collect();
     let new: Vec<String> = readers(Path::new(SOURCE))
         .into_iter()
