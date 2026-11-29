@@ -729,8 +729,14 @@ onLinux {
   # whatever was sampled instead.
   cadence-site-takes-only-a-feed-it-opens =
     let
-      joel = exampleLaptop.options.home-manager.users.type.getSubOptions [ ];
-      inherit (joel.jitsusama.cadence.site) type;
+      # The option is read from cadence's module evaluated alone, since a
+      # home-manager user's options are those of the shared modules only,
+      # and cadence is imported per machine. Only its declaration is read.
+      alone = lib.evalModules {
+        modules = [ (import ./home.nix { quickshell = { }; }) ];
+        specialArgs = { inherit pkgs; };
+      };
+      inherit (alone.options.jitsusama.cadence.site) type;
       taken = [
         null
         "ws://sites.localhost:8484/feed/node"
