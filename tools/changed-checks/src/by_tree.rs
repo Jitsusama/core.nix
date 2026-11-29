@@ -160,8 +160,7 @@ fn written(path: &Path, found: &Derivations) -> Result<(), String> {
     }
     let text = serde_json::to_string(found).map_err(|error| failed(&error))?;
     let writing = path.with_extension(format!("writing-{}", std::process::id()));
-    fs::write(&writing, text).map_err(|error| failed(&error))?;
-    fs::rename(&writing, path).map_err(|error| failed(&error))
+    crate::whole::written(path, &writing, &text).map_err(|error| failed(&error))
 }
 
 /// A commit or tree, shortened as git would show it.

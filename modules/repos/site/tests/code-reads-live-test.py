@@ -15,10 +15,13 @@ row or tree as the cursor steps, keep focus where it was through a redraw, let
 Tab reach the head's keys once, open on a headline and lede holding two lines,
 the lines the live ones take and those head.ts writes for counts up to 999
 repositories and for one thing worth a look of each kind but a gone folder,
-not shift as its feeds arrive on a first visit or a reload, nor hold room for what a reload
-forgets or at another width, draw a second's burst of records a few times
-rather than each, draw a thread for each cell joining two repositories on the
-map under the work and walk it by keys, and pass the web-design skill's page
+not shift as its feeds arrive on a first visit or a reload, nor hold room for
+what a reload forgets or at another width, show a first visit held unseen at a
+reader's first key, press or Tab, the press only showing it and one making no
+click leaving the next key its own, but not at its own
+landing on a deep link, draw a second's burst of records a few times rather
+than each, draw a thread for each cell joining two repositories on the map
+under the work and walk it by keys, and pass the web-design skill's page
 checks, its homes check and its walked map's check at a phone's width and a
 desk's in both looks. Anything the page logs fails it, but for the browser's
 own lines once the test takes the server away. The server, the browser and
@@ -38,12 +41,32 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import HEAD_HEIGHTS, LOOKS, SIZES, WIDE_DESK, Budget, Opened, Served, serving
-from playwright.sync_api import Browser, BrowserContext, Locator, Page, expect
+from live_page import (
+    CAP_HELD,
+    CAPPED_MS,
+    FIRST_SEEN,
+    HEAD_HEIGHTS,
+    LOOKS,
+    SIZES,
+    TABBED,
+    WIDE_DESK,
+    Budget,
+    Opened,
+    Served,
+    a_press_with_no_click_lets_a_key_act,
+    first_press_only_shows,
+    readied,
+    serving,
+    shown_by_its_cap,
+    shows_at_a_key,
+    shows_at_a_press,
+    shows_at_a_tab,
+)
+from playwright.sync_api import Browser, BrowserContext, Locator, Page, WebSocketRoute, expect
 from stand_in_daemon import StandIn, standing_in
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 HERE = Path(__file__).parent
 # Code draws on the frame after a record moves, then at most twice a second while records keep
@@ -59,11 +82,6 @@ ASKED_AGAIN_MS = 20_000
 STILL = 0.01
 # How long page.ts holds the last visit's room before letting it go anyway.
 ROOM_HELD_MS = 3000
-# The longest a first visit is held unseen, as page.ts's ROOM_WAIT_MS and site.css's fallback
-# hold it. The first visit's still test passes only if the stand-in draws inside it: past it,
-# the page is shown before it has drawn, so neither its stillness nor its draw showing it is
-# what the test reads.
-UNSEEN_MS = 1000
 # What site.css makes of the body's opacity while a first visit is held, and once it is shown.
 UNSEEN = "0"
 SEEN = "1"
@@ -90,8 +108,12 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # the foot's reasons. One kilobyte is the theme's 12 px floor on each step of its type, which
 # every page reads, one keeps a name with nowhere to wrap inside its stand and the find's
 # placeholder upright under more contrast, one is the head's opening words and the lines it
-# holds for its live ones, and one is what holds a first visit unseen until it draws.
-BUDGET = Budget(files=37, kilobytes=539, elements=276)
+# holds for its live ones, and one is what holds a first visit unseen until it draws. One more
+# shows it at a reader's first act, lets the cap be site.css's alone and waits for a part kept
+# no room. Two more, about 1.9 KB of index.html, tell the reader's first act from the page's own
+# focus, as its landing on a deep link moves, and let the press that shows a first visit only
+# show it.
+BUDGET = Budget(files=37, kilobytes=542, elements=276)
 CELLS_SITE = "cells/"
 
 
@@ -194,7 +216,10 @@ def code_opened(browser: Browser, code_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def code_page(code_opened: Opened) -> Page:
-    return code_opened.page
+    """Hand over Code once shown, since a first press on a page still waiting only shows it."""
+    page = code_opened.page
+    expect(page.locator("html"), "Code was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+    return page
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
@@ -760,13 +785,10 @@ def test_a_first_visit_holds_the_page_still(
     browser: Browser, code_served: Served, size: tuple[int, int]
 ) -> None:
     root, _ = code_served
-    width, height = size
-    context = browser.new_context(viewport={"width": width, "height": height})
-    try:
-        page = context.new_page()
-        page.add_init_script(SHIFTS)
-        page.add_init_script(HELD)
-        page.goto(f"{root}code/")
+    width, _ = size
+    opened = Opened(browser, f"{root}code/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
+
+    def reading(page: Page) -> None:
         says_it_stands(page, "live")
         expect(row(page, "github:owl/core"), "a first visit drew no row").to_be_visible()
         html = page.locator("html")
@@ -779,16 +801,139 @@ def test_a_first_visit_holds_the_page_still(
         assert opacity == UNSEEN, f"a first visit was at opacity {opacity} before it drew"
         shown = page.evaluate("() => globalThis.shown")
         assert shown is not None, "a first visit's mark went before the page had loaded"
-        at = shown["at"]
-        assert at < UNSEEN_MS, f"a first visit was shown at {at:.0f} ms, by the cap, not its draw"
         assert shown["drawn"], "a first visit was shown before its repositories drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"a first visit was at opacity {opacity} once shown"
         page.wait_for_timeout(1000)
         shifted = page.evaluate("() => globalThis.shifted")
         assert shifted < STILL, f"a first visit at {width} px shifted {shifted} as it drew"
-    finally:
-        context.close()
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_tab_while_a_first_visit_waits_shows_it_and_its_ring(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(TABBED, CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_tab(page, "Skip to the repositories"))
+    opened.close()
+
+
+def test_a_key_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(shows_at_a_key)
+    opened.close()
+
+
+def test_a_press_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_press(page, "#lede"))
+    opened.close()
+
+
+def test_the_press_that_shows_a_first_visit_only_shows_it(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    growing = '[data-place="growing"]'
+    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
+    opened.first(lambda page: first_press_only_shows(page, growing, acted))
+    opened.close()
+
+
+def test_a_press_with_no_click_that_shows_a_first_visit_lets_a_key_act(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    growing = '[data-place="growing"]'
+    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
+    opened.first(lambda page: a_press_with_no_click_lets_a_key_act(page, "#lede", growing, acted))
+    opened.close()
+
+
+# The kinds a deep link lands by, a repository named in the reading, let through to a first visit
+# while the rest are held, so it lands before the repositories have drawn whole.
+LANDS_BY = {"reading", "repository"}
+
+
+def holding_all_but(kinds: set[str]) -> Callable[[WebSocketRoute], None]:
+    """Route each of the repos feed's sockets to the server, holding every watch not of `kinds`."""
+
+    def route(socket: WebSocketRoute) -> None:
+        server = socket.connect_to_server()
+
+        def asked(message: str | bytes) -> None:
+            kind = json.loads(message).get("kind")
+            if kind is None or kind in kinds:
+                server.send(message)
+
+        socket.on_message(asked)
+
+    return route
+
+
+def test_a_deep_link_landing_leaves_a_first_visit_waiting(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+
+    def ready(page: Page) -> None:
+        page.add_init_script(CAP_HELD)
+        page.route_web_socket("**/feed/repos", holding_all_but(LANDS_BY))
+
+    opened = Opened(browser, f"{root}code/#repo=owl%2Fcore", SIZES[-1], "dark", before=ready)
+
+    def reading(page: Page) -> None:
+        expect(
+            row(page, "github:owl/core"), "the deep link's repository never drew"
+        ).to_be_visible()
+        # Landing puts the cursor on the repository and focus on the list, the page's own move.
+        page.wait_for_function("() => document.activeElement?.id === 'list'", timeout=PACE_MS)
+        expect(
+            page.locator("html"), "the page's own landing focus showed a first visit half drawn"
+        ).to_have_class(WAITS)
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_first_visit_whose_feeds_are_silent_is_shown_at_its_cap(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(HELD, FIRST_SEEN, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+
+    def reading(page: Page) -> None:
+        shown_by_its_cap(page, "#list .row", "with its feeds silent")
+        # Shown, the mark is gone too, so what reads it reads the page as it is.
+        expect(page.locator("html"), "a first visit kept its mark once shown").not_to_have_class(
+            WAITS, timeout=CAPPED_MS
+        )
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_first_visit_whose_script_never_runs_is_shown_at_its_cap(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(HELD, FIRST_SEEN, emptied="**/code/site.js")
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shown_by_its_cap(page, "#list .row", "whose script never ran"))
+    opened.close()
 
 
 # What the stand-in's grove holds worth a look, its one change failing, as the live lede says it.
@@ -914,6 +1059,20 @@ def test_a_reload_holds_the_page_still(code_page: Page) -> None:
     assert room == "", f"the list's room, {room}, was held after every feed had drawn"
 
 
+def test_a_reload_with_its_room_kept_is_seen_at_once(code_page: Page) -> None:
+    says_it_stands(code_page, "live")
+    expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
+    code_page.add_init_script(HELD)
+    code_page.reload()
+    says_it_stands(code_page, "live")
+    loaded = code_page.evaluate("() => globalThis.loaded")
+    assert loaded is not None, "the reload was never read as it loaded"
+    # Every part's room is held from the first paint, so nothing is gained by waiting unseen.
+    assert not loaded["waits"], "a reload with its room kept was marked to wait as it loaded"
+    opacity = loaded["opacity"]
+    assert opacity == SEEN, f"a reload with its room kept was at opacity {opacity} as it loaded"
+
+
 # What a page holds at DOMContentLoaded of each part's room, before any feed can draw.
 HELD_ROOM = """document.addEventListener("DOMContentLoaded", () => {
   const style = document.documentElement.style;
@@ -942,6 +1101,34 @@ def test_a_reload_holds_no_room_for_a_name_it_forgets(code_page: Page) -> None:
     assert held["title"] != "", "the reload held no room at all"
     # The reload forgets what was found, so the list it draws is every repository.
     assert held["list"] == "", f"the reload held {held['list']} for a list it won't draw"
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_reload_whose_list_kept_no_room_holds_the_page_still(
+    browser: Browser, code_served: Served, size: tuple[int, int]
+) -> None:
+    root, _ = code_served
+    width, _ = size
+    opened = Opened(browser, f"{root}code/", size, "dark")
+
+    def reading(page: Page) -> None:
+        says_it_stands(page, "live")
+        # What was found is forgotten on a reload, so its list keeps no room while the rest do.
+        page.locator("#find").fill("notes")
+        expect(page.locator("#list .row"), "finding didn't narrow the list").to_have_count(1)
+        page.add_init_script(SHIFTS + HELD_ROOM)
+        page.reload()
+        says_it_stands(page, "live")
+        expect(row(page, "github:owl/core"), "the reload drew no row").to_be_visible()
+        held = page.evaluate("() => globalThis.held")
+        assert held["title"] != "", "the reload held no room at all, so proves nothing"
+        assert held["list"] == "", f"the reload held {held['list']} for a list it forgot"
+        page.wait_for_timeout(1000)
+        shifted = page.evaluate("() => globalThis.shifted")
+        assert shifted < STILL, f"a reload at {width} px shifted {shifted} as its list drew"
+
+    opened.first(reading)
+    opened.close()
 
 
 def test_a_reload_holds_no_room_for_a_place_the_address_left(

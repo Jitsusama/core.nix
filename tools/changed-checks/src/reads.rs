@@ -663,8 +663,7 @@ fn sweep(folder: &Path) {
 pub(crate) fn write(at: &Path, reads: &Reads, tree: &str) -> Result<(), String> {
     let writing = at.with_extension("writing");
     let failed = |error: std::io::Error| format!("{}: {error}", at.display());
-    fs::write(&writing, reads.kept(tree).to_string()).map_err(failed)?;
-    fs::rename(&writing, at).map_err(failed)
+    crate::whole::written(at, &writing, &reads.kept(tree).to_string()).map_err(failed)
 }
 
 /// The tree `base` holds, and its source as a plain path, which a trace is

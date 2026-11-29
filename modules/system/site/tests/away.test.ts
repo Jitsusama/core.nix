@@ -12,16 +12,16 @@ import { bridgeOf } from "../bridge.ts";
 import { awayOf, looksDrawn, MACHINES_DRAWN, partsOf, placesOf, reachedOf } from "../draw.ts";
 import { looksOf } from "../looks.ts";
 import { machineHeadline } from "../machine.ts";
-import type { Part, System, Thing } from "../model.ts";
+import { keyOf, type System, type Thing } from "../model.ts";
 import { tiesOf } from "../ties.ts";
-
-const deeper = { command: "mycelium machines", site: "mycelium/", launcher: "Machines" };
+import { systemMade } from "./told.ts";
 
 /** A machine the node reaches, standing as `health` says, worth a look for `side`. */
 function reached(name: string, health: Thing["health"], side: string[] = []): Thing {
   const ties = tiesOf({ reached: true });
   const kind = "machine";
-  return { kind, name, health, says: "", side, looks: undefined, address: undefined, ties };
+  const key = keyOf("machine", name);
+  return { kind, key, name, health, says: "", side, looks: undefined, address: undefined, ties };
 }
 
 /** A machine out of reach, last heard at `heard`, as the daemon says one (machines.rs). */
@@ -29,6 +29,7 @@ function away(name: string, heard?: string): Thing {
   const ties = tiesOf({ reached: false, ...(heard === undefined ? {} : { heard_at: heard }) });
   return {
     kind: "machine",
+    key: keyOf("machine", name),
     name,
     health: "bad",
     says: "is out of reach",
@@ -51,26 +52,7 @@ const FOURTEEN: readonly Thing[] = [
 ];
 
 function system(things: readonly Thing[]): System {
-  const machines: Part = {
-    part: "machines",
-    health: "bad",
-    says: "",
-    side: [],
-    holds: undefined,
-    things,
-    named: things.map((thing) => thing.name),
-    untold: 0,
-    machinesUntold: 0,
-    deeper,
-  };
-  return {
-    machine: "plover",
-    readAt: "2026-11-23T22:45:00Z",
-    health: "bad",
-    parts: [machines],
-    unread: [],
-    untold: [],
-  };
+  return systemMade({ machine: "plover", readAt: "2026-11-23T22:45:00Z", health: "bad", things });
 }
 
 const when = (at: string): string => `at ${at.slice(11, 16)}`;
@@ -203,11 +185,10 @@ it("the places go to the machines in reach, then those out of reach, then across
 
 it("an address for one out of reach lands on its row there", () => {
   const read = system(FOURTEEN);
-  const names = (things: readonly Thing[]): string[] => things.map((thing) => thing.name);
-  assert.deepEqual(landingOf(names(reachedOf(read)), "cloud-3", "in", names(awayOf(read))), {
+  assert.deepEqual(landingOf(reachedOf(read), "cloud-3", "in", awayOf(read)), {
     row: "machine:cloud-3",
   });
-  const fleet = Array.from({ length: 30 }, (_, at) => `cloud-${at + 1}`);
+  const fleet = Array.from({ length: 30 }, (_, at) => away(`cloud-${at + 1}`));
   assert.deepEqual(landingOf([], "cloud-30", "in", fleet), {
     row: "away:more",
     note: "cloud-30 is out of reach, past the first 24 named here; the map has it.",
