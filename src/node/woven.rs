@@ -29,6 +29,13 @@ use crate::networks::woven::{self, Kept, Tie, Woven};
 /// The fields of a network of ties' record that change as it lives.
 pub const LIVE: [&str; 2] = ["cells", "bridges"];
 
+/// Whether `kind`'s records are made of the realm's ties woven: a
+/// network's, a cell's and a network of ties', as the node's `records`
+/// makes each.
+pub fn made_of_weaving(kind: &str) -> bool {
+    [super::network::KIND, super::cell::KIND, KIND].contains(&kind)
+}
+
 /// How long a weaving stands, in milliseconds, before the next asked
 /// for is woven anew. Ties fade over hours, so a weaving five seconds
 /// old says what one woven now would, where no cell came, went or
@@ -84,9 +91,12 @@ impl Weaving {
     /// last left each cell, which this one then leaves for the next. The
     /// time and the names are read once this weaving's turn comes, so a
     /// watcher told a cell came, went or arrived never takes a weaving
-    /// from before it, one that waited its turn takes the weaving made
-    /// meanwhile, and none replaces a weaving of later names. Two asking
-    /// at once take turns, so the second takes the first's.
+    /// from before it, and one that waited its turn takes the weaving
+    /// made meanwhile. A weaving is taken only while every cell goes by
+    /// the very names it did and the time is within it; a clock stepped
+    /// back weaves anew at the time it says, from where the last left
+    /// each cell, so the networks keep their names. Two asking at once
+    /// take turns, so the second takes the first's.
     pub fn woven(
         &self,
         clock: impl Fn() -> i64,
@@ -252,6 +262,21 @@ mod tests {
         ties
     }
 
+    /// [`two_threes`] with G tied to the first three more strongly than
+    /// any of them is tied, so a network of them named afresh is named
+    /// `g`, as the weaving this asserts shows.
+    fn grown_by_g(now: i64) -> BTreeMap<String, daemon::Record> {
+        let mut grown = two_threes(now);
+        grown.extend([
+            tie("G", "A", 12.0, now, 9),
+            tie("G", "B", 12.0, now, 9),
+            tie("G", "C", 12.0, now, 9),
+        ]);
+        let afresh = Weaving::default().woven(|| now, Who::new, |_, _| grown.clone());
+        assert_eq!(names(&afresh), ["g", "e"], "named afresh after G");
+        grown
+    }
+
     /// The names of `weave`'s networks, in its order.
     fn names(weave: &Weave) -> Vec<&str> {
         weave
@@ -309,10 +334,7 @@ mod tests {
             ["b", "e"],
             "two networks, each named by its strongest"
         );
-        // G joins the first three more strongly than any, so a network
-        // named afresh would be named after it.
-        let mut grown = two_threes(now);
-        grown.extend([tie("G", "A", 9.0, now, 9), tie("G", "B", 9.0, now, 9)]);
+        let grown = grown_by_g(now);
         let later = now + FRESH;
         let again = weaving.woven(|| later, Who::new, |_, _| grown);
         let with_g = again
@@ -387,6 +409,54 @@ mod tests {
             !Arc::ptr_eq(&earlier, &past) && past.networks.is_empty(),
             "and one past it is woven anew from the ties now"
         );
+    }
+
+    #[test]
+    fn a_clock_stepped_back_weaves_anew_and_every_network_keeps_its_name() {
+        let now = 10 * HOUR;
+        let weaving = Weaving::default();
+        let first = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
+        let grown = grown_by_g(now);
+        let stepped = weaving.woven(
+            || now - HOUR,
+            Who::new,
+            |_, at| {
+                assert_eq!(at, now - HOUR, "woven at the time the clock says");
+                grown.clone()
+            },
+        );
+        assert!(
+            !Arc::ptr_eq(&first, &stepped),
+            "a weaving from later stands for none earlier"
+        );
+        assert_eq!(
+            names(&stepped),
+            names(&first),
+            "every network keeps its name"
+        );
+        let returned = weaving.woven(
+            || now,
+            Who::new,
+            |_, at| {
+                assert_eq!(at, now, "woven anew once the clock is back");
+                grown
+            },
+        );
+        assert_eq!(
+            names(&returned),
+            names(&first),
+            "and keeps it once the clock is back"
+        );
+    }
+
+    #[test]
+    fn the_records_made_of_the_weaving_are_a_networks_a_cells_and_a_network_of_ties() {
+        for kind in [super::super::network::KIND, super::super::cell::KIND, KIND] {
+            assert!(made_of_weaving(kind), "{kind} is made of it");
+        }
+        for kind in ["session", "formed", "tie", "murmur"] {
+            assert!(!made_of_weaving(kind), "{kind} is not");
+        }
     }
 
     #[test]

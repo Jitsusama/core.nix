@@ -3073,6 +3073,17 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
         kind == murmur::KIND
     }
 
+    // A network's, a cell's and a network of ties' records are made of
+    // the realm's ties woven, which every reader of them shares and
+    // waits on while one weaves, so it is woven before their turn.
+    fn readies(&self, kind: &str) -> bool {
+        woven::made_of_weaving(kind)
+    }
+
+    fn ready(&self, _kind: &str) {
+        self.woven();
+    }
+
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
         let made = match kind {
             network::KIND => return Some(self.network_records()),
