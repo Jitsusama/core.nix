@@ -33,7 +33,7 @@ it("gathers a cell with no repository on its machine, named as what the machine 
   };
   assert.deepEqual(named("node 2", "lent"), ["#machine.node 2", "Lanes on node 2"]);
   assert.deepEqual(named("shoal basin", "basin"), ["#machine.shoal basin", "Lanes on shoal basin"]);
-  assert.deepEqual(named("optimus", "shut"), ["#machine.optimus", "Sessions on optimus"]);
+  assert.deepEqual(named("osprey", "shut"), ["#machine.osprey", "Sessions on osprey"]);
   assert.deepEqual(named("kestrel", null), ["#machine.kestrel", "Sessions on kestrel"]);
   assert.deepEqual(named(null, null), ["#machine", "Sessions on no machine"]);
 });

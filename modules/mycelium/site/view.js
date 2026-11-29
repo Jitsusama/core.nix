@@ -75,7 +75,9 @@ import { askedOf, cellActs } from "./acts.js";
 import { grewWords, grownOf, oneCopyEach, originsOf, splitSaid } from "./lineage.js";
 import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
-import { cut, gatheringOf, homeOf, nameOf, SMALL } from "./names.js";
+// The page keeps its own homeOf, a drawn cell's group's key, so the starter's
+// network is read under a name of its own.
+import { cut, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -565,7 +567,11 @@ import {
     // Each home is found before any is given, so none depends on the order.
     const cellAt = new Map(cells.map((s) => [s.address, s]));
     const networkOf = (address) => (cellAt.get(address)?.kind === "session" && cellAt.get(address).hub) || null;
-    const homes = new Map(cells.filter((s) => s.kind === "session" && !s.hub).map((s) => [s, homeOf(s.address, startedBy, networkOf)]));
+    const homes = new Map(
+      cells
+        .filter((s) => s.kind === "session" && !s.hub)
+        .map((s) => [s, startersNetwork(s.address, startedBy, networkOf)]),
+    );
     const forms = new Map(machines.map((x) => [x.name, machineForm(x)]));
     const loose = new Map();
     const outside = { key: OUTSIDE, name: RECEPTORS, carries: "", shape: "circle", within: null, children: [], cells: [], edge: true };
