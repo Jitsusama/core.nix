@@ -1,6 +1,6 @@
 use disk_guard::clock::Awake;
 use disk_guard::plan::Class;
-use disk_guard::scratch::{Entry, candidate, entries};
+use disk_guard::scratch::{Entry, candidate, entries, heard_entry, heard_folders};
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -44,6 +44,52 @@ fn each_entry_is_dated_by_its_last_write() {
             expect("stress-run", 5_000.0)
         ]
     );
+}
+
+#[test]
+fn what_is_opened_in_a_quests_tmp_is_filed_under_the_entry_a_survey_offers() {
+    let workspaces = Path::new("/workspaces");
+    let quest = workspaces.join("QEST-20200101-ABCDEF");
+    let lab = quest.join("tmp/lab");
+    assert_eq!(
+        heard_entry(workspaces, &lab.join("bin/run.sh")),
+        Some(lab.clone())
+    );
+    assert_eq!(heard_entry(workspaces, &lab), Some(lab));
+    for elsewhere in [
+        quest.join("tmp"),
+        quest.join("bin/run.sh"),
+        quest.clone(),
+        PathBuf::from("/elsewhere/QEST-20200101-ABCDEF/tmp/lab"),
+    ] {
+        assert_eq!(
+            heard_entry(workspaces, &elsewhere),
+            None,
+            "{}",
+            elsewhere.display()
+        );
+    }
+}
+
+// What a link in tmp/ points at is no quest's scratch, so nothing is
+// heard through it.
+#[test]
+fn a_quests_tmp_and_the_folders_right_in_it_are_heard_never_through_a_link() {
+    let root = tempfile::tempdir().unwrap();
+    let workspaces = root.path().join("workspaces");
+    let tmp = workspaces.join("QEST-20200101-ABCDEF/tmp");
+    fs::create_dir_all(tmp.join("lab/deeper")).unwrap();
+    fs::write(tmp.join("run.sh"), "x").unwrap();
+    let elsewhere = root.path().join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, tmp.join("pointer")).unwrap();
+    let linked = workspaces.join("QEST-20200101-LINKED");
+    fs::create_dir_all(&linked).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, linked.join("tmp")).unwrap();
+    fs::create_dir_all(workspaces.join("QEST-20200101-NOTMPS")).unwrap();
+    let mut heard = heard_folders(&workspaces);
+    heard.sort();
+    assert_eq!(heard, [tmp.clone(), tmp.join("lab")]);
 }
 
 #[test]

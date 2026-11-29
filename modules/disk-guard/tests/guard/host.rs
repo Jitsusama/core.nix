@@ -6,11 +6,13 @@ use disk_guard::pace::Pacer;
 use disk_guard::pass::{Disk, Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
 use disk_guard::reclaim::Looker;
+use disk_guard::replaced::Uses;
 use disk_guard::survey::{Action, Offer};
 use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 /// A readable process sitting in `cwd`, in a fake `/proc`.
@@ -428,6 +430,51 @@ fn a_live_quests_entry_is_read_again_before_it_goes() {
     assert!(
         back.join("out/run.log").exists() && cloned.join("out/repo/.git").exists(),
         "a kept lab lost its files: the written one or the clone is gone"
+    );
+}
+
+// A pass can reach a live quest's entry hours after its survey, and a
+// script a timer runs is opened every minute, never written, so what the
+// guard heard opened since the survey's date keeps it too.
+#[test]
+fn a_live_quests_entry_heard_opened_since_its_survey_is_kept() {
+    let proc = tempfile::tempdir().unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let root = fs::canonicalize(root.path()).unwrap();
+    let written = 1_000.0;
+    let surveyed = |name: &str| {
+        let script = root.join(name);
+        fs::write(&script, "x").unwrap();
+        let action = Action::LiveEntry {
+            root: root.clone(),
+            written,
+        };
+        (script.clone(), offer(&script, Class::QuestTemp, action))
+    };
+    let (run, run_offer) = surveyed("take-turn.sh");
+    let (before, before_offer) = surveyed("heard-before.sh");
+    let uses = Arc::new(Mutex::new(Uses::default()));
+    {
+        let mut heard = uses.lock().unwrap();
+        heard.opened_scratch(&run, written + 60.0);
+        heard.opened_scratch(&before, written - 60.0);
+    }
+    let offers = [run_offer, before_offer];
+    let mut scan = empty_scan(proc.path());
+    let mut reclaim = Reclaim::new(&offers, &mut scan).hearing(Arc::clone(&uses));
+    let kept = reclaim.reclaim(&offers[0].candidate);
+    assert_eq!(
+        kept,
+        Outcome::Kept("opened or run since it was surveyed".to_owned()),
+        "a script heard run since its survey went"
+    );
+    assert!(run.exists(), "the script heard run is gone");
+    // Its date is the survey's, so an open the survey already counted
+    // keeps nothing.
+    let went = reclaim.reclaim(&offers[1].candidate);
+    assert!(
+        !matches!(&went, Outcome::Kept(why) if why.starts_with("opened")),
+        "an open from before its survey kept it: {went:?}"
     );
 }
 

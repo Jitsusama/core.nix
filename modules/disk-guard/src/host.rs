@@ -9,6 +9,7 @@ use crate::pace::{Pacer, Settling, Stopped};
 use crate::pass::{Disk, Outcome, Reclaimer};
 use crate::plan::Candidate;
 use crate::reclaim::{self, Looker};
+use crate::replaced::Uses;
 use crate::survey::{Action, Offer};
 use crate::vouch::{self, Answer};
 use crate::{garbage, socket, workspaces};
@@ -17,6 +18,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
 /// How long a scan of every process is trusted for, from when it ended.
@@ -356,6 +358,9 @@ pub struct Reclaim<'a> {
     elsewhere: Vec<Elsewhere>,
     /// When `elsewhere` was last measured.
     looked: Cell<Option<Instant>>,
+    /// What the guard heard opened, read again before a live quest's
+    /// scratch entry goes, when it hears.
+    hearing: Option<Arc<Mutex<Uses>>>,
 }
 
 /// What a pass's deletes of Nix's garbage came to. Nix ends each delete
@@ -422,7 +427,30 @@ impl<'a> Reclaim<'a> {
             pacer: None,
             elsewhere: Vec::new(),
             looked: Cell::new(None),
+            hearing: None,
         }
+    }
+
+    /// Reads what the guard heard opened before a live quest's scratch
+    /// entry goes: a pass can reach it hours after its survey, and a
+    /// script a timer runs is opened every minute, never written.
+    #[must_use]
+    pub fn hearing(mut self, uses: Arc<Mutex<Uses>>) -> Self {
+        self.hearing = Some(uses);
+        self
+    }
+
+    /// Whether something in the scratch entry at `path` was heard opened
+    /// or run after `written`, the date its survey gave it.
+    fn opened_since(&self, path: &Path, written: Option<f64>) -> bool {
+        let (Some(uses), Some(written)) = (&self.hearing, written) else {
+            return false;
+        };
+        let opened = uses
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .scratch_opened(path);
+        opened.is_some_and(|opened| opened > written)
     }
 
     /// Gives way, ending the pass before its next candidate, once one of
@@ -672,6 +700,11 @@ impl Reclaimer for Reclaim<'_> {
             }
             Action::Build { target, .. } => {
                 reclaim::build(&root, root_path, target, candidate, self.scan)
+            }
+            Action::Entry { .. } | Action::LiveEntry { .. }
+                if self.opened_since(&candidate.path, action.surveyed_write()) =>
+            {
+                Outcome::Kept("opened or run since it was surveyed".to_owned())
             }
             Action::Entry { .. } | Action::LiveEntry { .. } => {
                 let written = action.surveyed_write();

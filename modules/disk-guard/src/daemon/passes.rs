@@ -555,7 +555,8 @@ impl Guard {
                 self.deletes_resting(tick.wall + since.elapsed().as_secs_f64()),
             )
             .paced(Rc::clone(&pacer))
-            .giving_way(self.elsewhere(device));
+            .giving_way(self.elsewhere(device))
+            .hearing(Arc::clone(&self.uses));
         let mut reclaim = Journaled {
             inner: if gentle {
                 reclaimer.gently()

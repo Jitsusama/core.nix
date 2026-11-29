@@ -79,6 +79,7 @@ impl Guard {
             }
         }
         let uses = Arc::downgrade(&self.uses);
+        let scratch = self.scratch_roots();
         self.listening.store(true, Ordering::SeqCst);
         let deafens = Deafens(Arc::clone(&self.listening), Arc::downgrade(&self.uses));
         let spawned = std::thread::Builder::new()
@@ -125,7 +126,24 @@ impl Guard {
                     let mut uses = uses.lock().unwrap_or_else(PoisonError::into_inner);
                     for seen in seen {
                         match seen {
-                            Seen::Opened(path) => uses.opened(&path, now),
+                            Seen::Opened(path) => {
+                                let entry = scratch
+                                    .iter()
+                                    .find_map(|root| crate::scratch::heard_entry(root, &path));
+                                if let Some(entry) = &entry {
+                                    uses.opened_scratch(entry, now);
+                                }
+                                // Scratch is dated by its entry alone, so a
+                                // busy tmp/ adds no line a file, unless a
+                                // build's folder there was marked too.
+                                let built = || {
+                                    path.parent()
+                                        .is_some_and(|dir| uses.heard.contains_key(dir))
+                                };
+                                if entry.is_none() || built() {
+                                    uses.opened(&path, now);
+                                }
+                            }
                             Seen::Lost => uses.lost(now),
                         }
                     }
@@ -230,6 +248,7 @@ impl Guard {
                 }
             }
         }
+        self.mark_scratch(&watch);
         // After the walk, so a folder forgotten as it marked is forgotten
         // below before what it marked again is dated.
         let forgot = watch.tidy();
@@ -276,6 +295,47 @@ impl Guard {
             }
             uses.watching(&dir, at);
             uses.marked(&dir, at, handle);
+        }
+    }
+
+    /// The folders the workspaces sources name, under which each quest's
+    /// `tmp/` is heard.
+    fn scratch_roots(&self) -> Vec<PathBuf> {
+        self.config
+            .sources
+            .values()
+            .filter_map(|source| match source {
+                Source::Workspaces { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Marks each quest's `tmp/` and the folders right in it, so what a
+    /// timer opens or runs there for seconds a minute dates its entry, as
+    /// its writes alone could not. A listing of a few hundred folders, not
+    /// a walk, so it journals none. One that can't be marked leaves its
+    /// entries dated by their writes, as before.
+    fn mark_scratch(&self, watch: &crate::opens::Watch) {
+        let mut unmarked = 0_usize;
+        let mut why = None;
+        for root in self.scratch_roots() {
+            for dir in crate::scratch::heard_folders(&root) {
+                match watch.watch(&dir) {
+                    Ok(_) => {}
+                    Err(error) if dir.is_dir() => {
+                        unmarked += 1;
+                        why.get_or_insert(error);
+                    }
+                    Err(_) => {}
+                }
+            }
+        }
+        if let Some(why) = why {
+            say!(
+                "disk-guard: {unmarked} scratch folders couldn't be marked ({why}, the first), \
+                 so their entries are dated by their writes alone"
+            );
         }
     }
 
