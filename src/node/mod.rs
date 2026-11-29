@@ -1647,7 +1647,9 @@ where
             () = &mut stop => break Ok(()),
             // Taking clients ends only where one couldn't be taken for a
             // want that won't pass, which ends the node.
-            Some(taken) = taking.join_next() => break taken.unwrap_or_else(|error| Err(io::Error::other(error))),
+            Some(taken) = taking.join_next() => {
+                break taken.unwrap_or_else(|error| Err(io::Error::other(error)));
+            }
             Some(dial) = found.recv() => {
                 let dial = Arc::new(dial);
                 let carries = (sharing.clone(), shared.starting(&dial, &socket.path), refusals.clone());
