@@ -6529,6 +6529,15 @@ mod tests {
     async fn a_starters_end_as_handed_on(
         membership: impl Membership + 'static,
     ) -> (Reply, Option<crate::wire::Request>) {
+        let by = hold::end::Asker::Starter("OSPREY".to_owned());
+        an_end_as_handed_on(membership, by).await
+    }
+
+    /// As [`a_starters_end_as_handed_on`], kestrel asking it for `by`.
+    async fn an_end_as_handed_on(
+        membership: impl Membership + 'static,
+        by: hold::end::Asker,
+    ) -> (Reply, Option<crate::wire::Request>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("node.sock");
         let (_node, mut heard) = keeping_node(&socket);
@@ -6566,7 +6575,7 @@ mod tests {
                 Frame::End {
                     ask: 1,
                     held: "h-1".to_owned(),
-                    by: hold::end::Asker::Starter("OSPREY".to_owned()),
+                    by,
                 },
             ],
         )
@@ -6594,6 +6603,46 @@ mod tests {
             }
         }
         (reply, ended)
+    }
+
+    // Council F12 on #609: an ended starter's end passed to its
+    // orchestrator goes to the node as the starter's end does, carrying
+    // who it passed to and the word on its tree, so the node bars it.
+    #[tokio::test]
+    async fn an_orphans_end_goes_to_the_node_with_who_it_passed_to() {
+        let orphaned = hold::end::Orphaned {
+            starter: "OSPREY".to_owned(),
+            ender: "WCJQSG".to_owned(),
+            hypha: "QEST-20261120-OSPREY".to_owned(),
+            tree: hold::end::Tree::Clean,
+        };
+        let proven = Proven {
+            by: realm("skiff"),
+            far: "kestrel".to_owned(),
+        };
+        let by = hold::end::Asker::Orphaned(orphaned.clone());
+        let (reply, ended) = an_end_as_handed_on(proven, by).await;
+        assert_eq!(
+            reply,
+            Err("it starts nothing".to_owned()),
+            "the node's answer"
+        );
+        assert_eq!(
+            ended,
+            Some(crate::wire::Request::EndStart {
+                held: "h-1".to_owned(),
+                from: "kestrel".to_owned(),
+                cell: "OSPREY".to_owned(),
+                orphaned: Some(orphaned.clone()),
+            })
+        );
+        let by = hold::end::Asker::Orphaned(orphaned);
+        let (reply, ended) = an_end_as_handed_on(realm("skiff"), by).await;
+        assert!(
+            reply.is_err_and(|why| why.contains("only when asked over a link its key proved")),
+            "an unproven end is refused"
+        );
+        assert_eq!(ended, None, "its node is never asked");
     }
 
     // Only the node judges a starter's end, by its own book of starts, and

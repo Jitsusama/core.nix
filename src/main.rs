@@ -4775,9 +4775,14 @@ mod tests {
             )),
             "one held, ended saying how its tree stands"
         );
-        assert!(
-            asked("holds h0 attach --tree clean").is_err(),
+        assert_eq!(
+            asked("holds h0 attach --tree clean"),
+            Err("--tree is for holds ID end".to_owned()),
             "how a tree stands is said only of an end"
+        );
+        assert!(
+            asked("holds h0 end --tree tidy").is_err_and(|why| why != "--tree is for holds ID end"),
+            "a standing it doesn't know is refused as it's read"
         );
     }
 

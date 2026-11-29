@@ -1274,13 +1274,25 @@ const ORPHAN_UNREAD: &str = "unread_steers:";
 /// nothing of the hold's tree.
 const ORPHAN_NO_WORD: &str = "no_word:";
 
+/// The word such an end opens its refusal with while the held session,
+/// or the starter it passes from, is on a machine out of reach, so
+/// whether it still answers for the hold can't be told.
+const ORPHAN_UNREACHABLE: &str = "unreachable:";
+
+/// The word such an end opens its refusal with while the held session
+/// waits on the person, who may still answer for it.
+const ORPHAN_WANTS: &str = "waits_on_person:";
+
 /// Why the end of `held` on `machine`, a start of `cell` passed to the
 /// orchestrator `orphaned` names as `cell` has ended, isn't taken, if it
-/// isn't: `orphaned` must name `cell` as its starter, and the session
-/// held there mustn't be at work, as `sessions` say, nor have steers
-/// waiting unread in its inbox among `inboxes`, since either says
-/// something still answers for it. A hold no session is present in, as
-/// one whose pi quit, has neither to say.
+/// isn't: `orphaned` must name `cell` as its starter, and no session
+/// `sessions` show held there, a fresh presence beside a stale one
+/// included, may be at work, out of reach, waiting on the person, or
+/// have steers waiting unread in the inbox of any address it goes by
+/// among `inboxes`, since each says something still answers for it, or
+/// may. An inbox that can't be read bars it too, as what waits there
+/// can't be told. A hold no session is present in, as one whose pi
+/// quit, has none of these to say.
 fn orphan_barred(
     (held, cell, machine): (&str, &str, &str),
     orphaned: &hold::end::Orphaned,
@@ -1293,29 +1305,80 @@ fn orphan_barred(
             orphaned.starter
         ));
     }
-    let Some(session) = sessions
-        .iter()
-        .find(|session| session.machine == machine && session.held.as_deref() == Some(held))
-    else {
-        return Ok(());
-    };
-    let address = &session.address;
-    if session.state == SessionState::Busy {
-        return Err(format!(
-            "{ORPHAN_BUSY} {address} is at work in {held}, so it isn't ended for {} until it's \
-             idle",
-            orphaned.ender
-        ));
-    }
-    let waiting = steer::unread(inboxes, address);
-    if waiting > 0 {
-        return Err(format!(
-            "{ORPHAN_UNREAD} {waiting} steers wait unread for {address} in {held}, so it isn't \
-             ended for {} until it has read them",
-            orphaned.ender
-        ));
+    let ender = &orphaned.ender;
+    let present = sessions.iter().filter(|session| {
+        session.machine == machine
+            && session.held.as_deref() == Some(held)
+            && session.state != SessionState::Ended
+    });
+    for session in present {
+        let address = &session.address;
+        match session.state {
+            SessionState::Busy => {
+                return Err(format!(
+                    "{ORPHAN_BUSY} {address} is at work in {held}, so it isn't ended for \
+                     {ender} until it's idle"
+                ));
+            }
+            SessionState::Unreachable => {
+                return Err(format!(
+                    "{ORPHAN_UNREACHABLE} {machine} is out of reach, so whether {address} is at \
+                     work in {held} can't be told, and it isn't ended for {ender} until it's \
+                     back"
+                ));
+            }
+            SessionState::Idle | SessionState::Ended => {}
+        }
+        if let Some(want) = &session.wants {
+            return Err(format!(
+                "{ORPHAN_WANTS} {address} waits on the person in {held} ({}: {}), so it isn't \
+                 ended for {ender} until the person answers",
+                want.kind, want.said
+            ));
+        }
+        let mut addresses: Vec<String> = session.presence["addresses"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .chain([address.as_str()])
+            .map(str::to_ascii_uppercase)
+            .collect();
+        addresses.sort_unstable();
+        addresses.dedup();
+        for each in &addresses {
+            let waiting = steer::unread(inboxes, each).map_err(|error| {
+                format!(
+                    "{ORPHAN_UNREAD} {each}'s inbox in {held} can't be read ({error}), so it \
+                     isn't ended for {ender} until what waits there can be told"
+                )
+            })?;
+            if waiting > 0 {
+                return Err(format!(
+                    "{ORPHAN_UNREAD} {waiting} steers wait unread for {each} in {held}, so it \
+                     isn't ended for {ender} until it has read them"
+                ));
+            }
+        }
     }
     Ok(())
+}
+
+/// Why `starter`, which started `held`, can't be told to have ended, if
+/// it can't: a session going by it, by any address, is on a machine out
+/// of reach, as `sessions` say, so it may still run there.
+fn starter_in_sight(starter: &str, held: &str, sessions: &[Session]) -> Result<(), String> {
+    match sessions
+        .iter()
+        .find(|session| session.state == SessionState::Unreachable && session.goes_by(starter))
+    {
+        Some(away) => Err(format!(
+            "{ORPHAN_UNREACHABLE} {starter}, which started {held}, was last seen on {}, which is \
+             out of reach, so whether it has ended can't be told",
+            away.machine
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The groups the mesh put each session on `machine` in, running or
@@ -6616,12 +6679,21 @@ impl<S: Store> Shared<S> {
                         address,
                     };
                     let starting = (held, &self.machine[..]);
-                    let Some(orphaned) = self.orphaned(starting, known, tree, &sessions).await?
+                    // Its own word opens a refusal of the orphan's end,
+                    // so a sweep still tells it apart, and why the
+                    // asker's own orchestration wasn't proved follows.
+                    let Some(orphaned) = self
+                        .orphaned(starting, known, tree, &sessions)
+                        .await
+                        .map_err(|orphan| format!("{orphan} (and {why})"))?
                     else {
                         return Err(why);
                     };
                     let barred = (held, &orphaned.starter[..], &self.machine[..]);
-                    orphan_barred(barred, &orphaned, &sessions, &self.steers)?;
+                    if let Err(why) = orphan_barred(barred, &orphaned, &sessions, &self.steers) {
+                        eprintln!("asked to end {held:?} for {orphaned}, refused: {why}");
+                        return Err(why);
+                    }
                     ender = format!("{orphaned}; its work returns to {}", orphaned.hypha);
                 }
             }
@@ -6852,7 +6924,8 @@ impl<S: Store> Shared<S> {
                     };
                     let Some(orphaned) = self
                         .orphaned((held, machine), known, tree, sessions)
-                        .await?
+                        .await
+                        .map_err(|orphan| format!("{orphan} (and {refused})"))?
                     else {
                         return Err(refused);
                     };
@@ -6882,9 +6955,11 @@ impl<S: Store> Shared<S> {
     /// `asking` started on `machine`, passed to `asking` as that cell has
     /// ended, with the quest its work returns to and `tree`, what
     /// `asking` says of its tree. None where the book names no starter,
-    /// names the asker, or names one standing on any machine, since the
-    /// end is then judged as ever. Refused where the starter has ended
-    /// but `asking` isn't proved its own orchestrator
+    /// names the asker, or names one standing on any machine by any
+    /// address it goes by, since the end is then judged as ever. Refused
+    /// where a session going by the starter is on a machine out of reach,
+    /// since whether it has ended can't then be told; and where the
+    /// starter has ended but `asking` isn't proved its own orchestrator
     /// ([`Self::orchestrated_starter`]), or says nothing of its tree.
     async fn orphaned(
         &self,
@@ -6900,7 +6975,7 @@ impl<S: Store> Shared<S> {
         let is_starter = |address: &str| address.eq_ignore_ascii_case(&starter);
         let standing = sessions
             .iter()
-            .any(|session| stands(session) && is_starter(&session.address))
+            .any(|session| stands(session) && session.goes_by(&starter))
             || self
                 .standing_addressed(sessions)
                 .values()
@@ -6909,6 +6984,7 @@ impl<S: Store> Shared<S> {
         if is_starter(asking.address) || standing {
             return Ok(None);
         }
+        starter_in_sight(&starter, held, sessions)?;
         let hypha = self
             .orchestrated_starter(&starter, asking, sessions)
             .await
@@ -6930,11 +7006,16 @@ impl<S: Store> Shared<S> {
     }
 
     /// The quest the ended cell `starter` worked on, the one whose id ends
-    /// in its address, where `asking` orchestrated it itself: by this
-    /// node's record of orchestrations, as the first orchestrator above
-    /// it while it is open, never one higher, or, once it ended, as the
-    /// orchestrator the harness's record of ended quests names, which this
-    /// node's record must say `asking` goes by. Never as the asker says.
+    /// in its address, where `asking` orchestrated it itself, each source
+    /// checking the others as an ordered carry is proved. While the quest
+    /// is open, this node's record of orchestrations must name `asking`
+    /// as the first orchestrator above it, never one higher, and the
+    /// quests' record must name that same orchestrator; once it ended,
+    /// the harness's record of ended quests names the orchestrator. Either
+    /// way `asking` must be that orchestrator itself
+    /// ([`Self::is_orchestrator`]). Never as the asker says. Refused where
+    /// more than one open quest goes by `starter`, since which is its own
+    /// can't be told.
     async fn orchestrated_starter(
         &self,
         starter: &str,
@@ -6945,20 +7026,51 @@ impl<S: Store> Shared<S> {
         open.retain(ordered::open);
         let record = self.orchestrations_standing(sessions).await?;
         let asker = asking.address;
-        if let Ok(quest) = ordered::going_by(starter, &open) {
-            let hypha = ordered::id(quest).to_owned();
-            let order = record.chain(&hypha, asking).map_err(|_| {
-                format!("this node's record of orchestrations doesn't lead from {hypha} to {asker}")
-            })?;
-            return match order.chain.as_slice() {
-                [_] => Ok(hypha),
-                [first, ..] => Err(format!(
-                    "{hypha} is orchestrated by {}, which ends it in {starter}'s place, not \
-                     {asker} above it",
-                    first.orchestrator
-                )),
-                [] => Err(format!("no orchestrator of {hypha} is known")),
-            };
+        match ordered::all_going_by(starter, &open).as_slice() {
+            [quest] => {
+                let hypha = ordered::id(quest).to_owned();
+                let order = record.chain(&hypha, asking).map_err(|_| {
+                    format!(
+                        "this node's record of orchestrations doesn't lead from {hypha} to {asker}"
+                    )
+                })?;
+                match order.chain.as_slice() {
+                    [_] => {}
+                    [first, ..] => {
+                        return Err(format!(
+                            "{hypha} is orchestrated by {}, which ends it in {starter}'s place, \
+                             not {asker} above it",
+                            first.orchestrator
+                        ));
+                    }
+                    [] => return Err(format!("no orchestrator of {hypha} is known")),
+                }
+                let named = quest
+                    .get("orchestrator")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or_default();
+                if !named.eq_ignore_ascii_case(&order.by) {
+                    return Err(format!(
+                        "this node's record of orchestrations says {} orchestrates {hypha}, but \
+                         the quests' record says {}, so who ends it in {starter}'s place isn't \
+                         believed",
+                        order.by,
+                        if named.is_empty() { "no one" } else { named }
+                    ));
+                }
+                self.is_orchestrator(named, asking, (&open, &record), sessions)
+                    .map_err(|why| format!("{hypha} is orchestrated by {named}, and {why}"))?;
+                return Ok(hypha);
+            }
+            [] => {}
+            many => {
+                let ids: Vec<&str> = many.iter().map(|quest| ordered::id(quest)).collect();
+                return Err(format!(
+                    "{} all go by {starter}, so which is its own, and who orchestrates it, \
+                     can't be told",
+                    ids.join(" and ")
+                ));
+            }
         }
         let ended = self.records_of("ended-quest");
         let quest = ordered::going_by(starter, &ended).map_err(|_| {
@@ -6969,16 +7081,54 @@ impl<S: Store> Shared<S> {
             .get("orchestrator")
             .and_then(serde_json::Value::as_str)
             .ok_or_else(|| format!("{hypha} ended naming no orchestrator"))?;
+        self.is_orchestrator(orchestrator, asking, (&open, &record), sessions)
+            .map_err(|why| format!("{hypha} ended orchestrated by {orchestrator}, and {why}"))?;
+        Ok(hypha)
+    }
+
+    /// Whether `asking` is the orchestrator `orchestrator` itself, by
+    /// every source that can say: `record`, this node's record of
+    /// orchestrations, must say its session goes by `orchestrator` and
+    /// heads the one quest among `open` going by it, whose record must
+    /// attach that session; and the mesh must put that session in
+    /// `orchestrator`'s group, as `sessions` here say. A session's claim
+    /// to the record alone proves nothing, since any session makes one.
+    fn is_orchestrator(
+        &self,
+        orchestrator: &str,
+        asking: ordered::Known<'_>,
+        (open, record): (&[serde_json::Value], &chain::Orchestrations),
+        sessions: &[Session],
+    ) -> Result<(), String> {
+        let asker = asking.address;
         let claimed = record.sessions.get(asking.session);
         if !claimed.is_some_and(|claim| claim.address.eq_ignore_ascii_case(orchestrator))
             || !asker.eq_ignore_ascii_case(orchestrator)
         {
             return Err(format!(
-                "{hypha} ended orchestrated by {orchestrator}, and {asker} isn't {orchestrator} by \
-                 this node's record of orchestrations"
+                "{asker} isn't {orchestrator} by this node's record of orchestrations"
             ));
         }
-        Ok(hypha)
+        let heading = ordered::going_by(orchestrator, open)
+            .map_err(|why| format!("{why}, so {orchestrator}'s own quest can't be told"))?;
+        if record.heads(asking.session) != Some(ordered::id(heading))
+            || !ordered::attached(heading, asking.session)
+        {
+            return Err(format!(
+                "{asker} doesn't head {orchestrator}'s quest by both this node's record and the \
+                 quests' record"
+            ));
+        }
+        let group = format!("#orchestration/{}", orchestrator.to_ascii_lowercase());
+        if !grouped(sessions, &self.machine)
+            .get(asking.session)
+            .is_some_and(|groups| groups.contains(&group))
+        {
+            return Err(format!(
+                "the mesh doesn't put {asker}'s asking session in {group}"
+            ));
+        }
+        Ok(())
     }
 
     /// Who asks an end: the person, where their own login asks, else the
@@ -15971,6 +16121,28 @@ esac
         also: &[Value],
         ended: bool,
     ) -> (Orchestrated, PathBuf, u32, u32) {
+        let kestrels: &[&str] = if ended {
+            &[]
+        } else {
+            &["QEST-20261120-KESTRL"]
+        };
+        let told = [
+            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (7002, "QEST-20261108-OSPHT4", kestrels),
+        ];
+        kestrels_start_told(store, socket, (also, ended), &told, &[]).await
+    }
+
+    /// As [`kestrels_start_held`], each pi in `told` telling the node the
+    /// quest it heads and those it orchestrates, in place of WCJQSG's and
+    /// OSPHT4's word, and the quests' record holding `twins` too.
+    async fn kestrels_start_told(
+        store: &Memory,
+        socket: &Path,
+        (also, ended): (&[Value], bool),
+        told: &[(i32, &str, &[&str])],
+        twins: &[Value],
+    ) -> (Orchestrated, PathBuf, u32, u32) {
         fs::DirBuilder::new()
             .recursive(true)
             .mode(0o700)
@@ -15993,17 +16165,25 @@ esac
                 .expect("a list")
                 .push(kestrel);
         }
-        let node = orchestrated_in(store, socket, &quests, also).await;
-        let kestrels: &[&str] = if ended {
-            &[]
-        } else {
-            &["QEST-20261120-KESTRL"]
-        };
-        let told = [
-            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
-            (7002, "QEST-20261108-OSPHT4", kestrels),
-        ];
-        for (pid, heads, quests) in told {
+        quests["quests"]
+            .as_array_mut()
+            .expect("a list")
+            .extend(twins.iter().cloned());
+        // Each presence beside the realm's own is kept as its session's,
+        // run by a pi of its own holding its log, so the node tells it
+        // asking.
+        for presence in also {
+            let session = presence["session"].as_str().expect("its id");
+            store.start_here(session, presence.clone(), true);
+        }
+        let node = orchestrated_in(store, socket, &quests, &[]).await;
+        for presence in also {
+            let pid = presence["owner"]["pid"].as_i64().expect("its pi");
+            let pid = i32::try_from(pid).expect("a pid");
+            pi_runs(socket, pid, STRICT);
+            holds_log(socket, pid, presence["session"].as_str().expect("its id"));
+        }
+        for &(pid, heads, quests) in told {
             assert_eq!(
                 claims(socket, pid, Some(heads), quests).await,
                 Ok(Response::Orchestrated),
@@ -16206,6 +16386,315 @@ esac
         assert!(
             !runs(holder) && !runs(program),
             "its holder and program are gone"
+        );
+    }
+
+    /// The presence of a session `session` going by `address`, run by pi
+    /// `pid`, which the mesh put in `groups`, on the quest `quest`.
+    fn standing_as(session: &str, address: &str, pid: i32, groups: &[&str], quest: &str) -> Value {
+        json!({
+            "session": session, "addresses": [address], "groups": groups,
+            "busy": false, "state": "listening", "at": jiff::Timestamp::now().to_string(),
+            "quest": quest, "orchestratedBy": "WCJQSG", "fence": "strict",
+            "owner": {"pid": pid, "startTicks": started_at(pid)},
+        })
+    }
+
+    // Council F1, F8, F15 and F20 on #609: a session's claim to the record
+    // of orchestrations is its own word, so a session claiming an ended
+    // starter's quest ends nothing of its while the quests' record names
+    // another orchestrator.
+    #[tokio::test]
+    async fn a_starters_orchestrator_is_believed_only_where_the_quests_record_agrees() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let forger = standing_as(
+            "s-forger",
+            "FORGER",
+            7005,
+            &["#orchestration/forger"],
+            "QEST-20261121-FORGER",
+        );
+        let told = [
+            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (7002, "QEST-20261108-OSPHT4", &[][..]),
+            (7005, "QEST-20261121-FORGER", &["QEST-20261120-KESTRL"][..]),
+        ];
+        let (_node, held, _holder, _program) =
+            kestrels_start_told(&store, &socket, (&[forger], false), &told, &[]).await;
+
+        let refused = ends_e0d4_saying(&socket, 7005, Some(hold::end::Tree::Pushed)).await;
+        assert!(
+            refused.as_ref().is_err_and(|why| why.contains(
+                "says FORGER orchestrates QEST-20261120-KESTRL, but the quests' record says OSPHT4"
+            )),
+            "FORGER claimed KESTRL's quest, which the quests' record gives OSPHT4: {refused:?}"
+        );
+        let unnamed = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Pushed)).await;
+        assert!(
+            unnamed.as_ref().is_err_and(|why| why.contains(
+                "this node's record of orchestrations doesn't lead from QEST-20261120-KESTRL to \
+                 OSPHT4"
+            )),
+            "OSPHT4 never told this node it orchestrates KESTRL's quest: {unnamed:?}"
+        );
+        assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
+    }
+
+    // Council F9 and F21 on #609: an ended starter's quest is ended by the
+    // orchestrator its record names only where the asker heads that
+    // orchestrator's quest by both records, not where it only goes by its
+    // address in the record of orchestrations.
+    #[tokio::test]
+    async fn an_ended_quests_orchestrator_heads_its_own_quest_by_both_records() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let sibling = standing_as(
+            "s-sibling",
+            "OSPHT4",
+            7005,
+            &["#orchestration/ospht4"],
+            "QEST-20261231-OSPHT4",
+        );
+        let told = [
+            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (7002, "QEST-20261108-OSPHT4", &[][..]),
+            (7005, "QEST-20261231-OSPHT4", &[][..]),
+        ];
+        let (_node, held, holder, program) =
+            kestrels_start_told(&store, &socket, (&[sibling], true), &told, &[]).await;
+        let dropped = Some(hold::end::Tree::Drop);
+
+        let sibling = ends_e0d4_saying(&socket, 7005, dropped).await;
+        assert!(
+            sibling.as_ref().is_err_and(|why| why.contains(
+                "OSPHT4 doesn't head OSPHT4's quest by both this node's record and the quests' \
+                 record"
+            )),
+            "a sibling going by OSPHT4 heads a quest of its own making: {sibling:?}"
+        );
+        assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
+        assert_eq!(
+            ends_e0d4_saying(&socket, 7002, dropped).await,
+            Ok(Response::Ended {
+                machine: "skiff".to_owned(),
+                held: "e0d4".to_owned(),
+                ending: hold::end::Ending::Gently,
+            }),
+            "OSPHT4's own session, heading its quest by both records, ends it"
+        );
+        assert!(
+            !runs(holder) && !runs(program),
+            "its holder and program are gone"
+        );
+    }
+
+    // Council F5, F18 and F23 on #609: where more than one open quest goes
+    // by the starter, which is its own can't be told, so its end isn't
+    // judged by the record of ended quests in their place.
+    #[tokio::test]
+    async fn a_starter_two_open_quests_go_by_passes_its_end_to_no_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let twin = json!({"id": "QEST-20261125-KESTRL", "address": "KESTRL",
+                          "orchestrator": "OSPHT4", "sessions": ["s-kestrel-2"]});
+        let told = [
+            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (7002, "QEST-20261108-OSPHT4", &["QEST-20261120-KESTRL"][..]),
+        ];
+        let (_node, held, _holder, _program) =
+            kestrels_start_told(&store, &socket, (&[], false), &told, &[twin]).await;
+
+        let refused = ends_e0d4_saying(&socket, 7002, Some(hold::end::Tree::Clean)).await;
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("all go by KESTRL, so which is its own")),
+            "two open quests go by KESTRL: {refused:?}"
+        );
+        assert!(held.join("e0d4.json").exists(), "HARBOR is still held");
+    }
+
+    // Council F4 and F10 on #609: the node a hold's start was asked of
+    // judges an ended starter's end for a hold on another machine, and
+    // asks that machine for it only once its orchestrator is proved and
+    // has said how its tree stands, saying both reasons where it isn't.
+    #[tokio::test]
+    async fn an_ended_starters_hold_elsewhere_is_asked_of_its_machine_for_its_orchestrator() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(socket.parent().expect("its folder"))
+            .expect("made");
+        let at = jiff::Timestamp::now();
+        let line = json!({"at": at.as_millisecond(), "by": {"Agent": "fence"},
+                          "started_by": "KESTRL", "machine": "tern", "held": "e0d4"});
+        fs::write(socket.with_file_name("starts.jsonl"), format!("{line}\n")).expect("a book");
+        let mut quests = orchestrations();
+        quests["quests"]
+            .as_array_mut()
+            .expect("a list")
+            .push(json!({"id": "QEST-20261120-KESTRL", "address": "KESTRL",
+                   "orchestrator": "OSPHT4", "sessions": ["s-kestrel"]}));
+        let store = Memory::default();
+        let _node = orchestrated_in(&store, &socket, &quests, &[]).await;
+        let told = [
+            (7001, "QEST-20261007-WCJQSG", &["QEST-20261108-OSPHT4"][..]),
+            (7002, "QEST-20261108-OSPHT4", &["QEST-20261120-KESTRL"][..]),
+        ];
+        for (pid, heads, quests) in told {
+            assert_eq!(
+                claims(&socket, pid, Some(heads), quests).await,
+                Ok(Response::Orchestrated),
+                "{heads}'s orchestration of {quests:?} is recorded"
+            );
+        }
+        let far = json!({"session": "s-harbour-far", "addresses": ["HARBOR"], "groups": [],
+                         "busy": false, "state": "listening", "at": at.to_string(),
+                         mesh::HELD_AS: "e0d4"});
+        store
+            .put_presence("s-harbour-far", "tern", &far)
+            .expect("tern's session is kept");
+        listed(socket.clone(), "s-harbour-far").await;
+        let pushed = Some(hold::end::Tree::Pushed);
+
+        let wordless = ends_e0d4_saying(&socket, 7002, None).await;
+        assert!(
+            wordless
+                .as_ref()
+                .is_err_and(|why| why.starts_with("no_word: KESTRL, which started e0d4")),
+            "OSPHT4 says nothing of its tree: {wordless:?}"
+        );
+        let above = ends_e0d4_saying(&socket, 7001, pushed).await;
+        assert!(
+            above
+                .as_ref()
+                .is_err_and(|why| why.contains("not WCJQSG above it")
+                    && why.contains("WCJQSG didn't start it through this node")),
+            "WCJQSG is refused, saying both why: {above:?}"
+        );
+        assert_eq!(
+            ends_e0d4_saying(&socket, 7002, pushed).await,
+            Err("no link reaches tern now".to_owned()),
+            "OSPHT4's end goes to tern, over its link"
+        );
+    }
+
+    /// A session held as `e0d4` on skiff, going by `address`, as `state`
+    /// says it stands.
+    fn in_e0d4(id: &str, address: &str, state: &str) -> Session {
+        serde_json::from_value(json!({
+            "id": id, "address": address, "machine": "skiff", "groups": [],
+            "state": state, "at": "2026-11-28T20:00:00Z", "held": "e0d4",
+            "presence": {"session": id, "addresses": [address]},
+        }))
+        .expect("a session")
+    }
+
+    // Council F3, F17 and F25 on #609: every session the hold shows bars
+    // an ended starter's end while it may still answer for it, not only
+    // the first one found, nor only while it's at work.
+    #[test]
+    fn an_orphans_end_is_barred_by_any_session_in_its_hold_that_may_answer_for_it() {
+        let inboxes = tempfile::tempdir().expect("a temporary folder");
+        let orphaned = hold::end::Orphaned {
+            starter: "KESTRL".to_owned(),
+            ender: "OSPHT4".to_owned(),
+            hypha: "QEST-20261120-KESTRL".to_owned(),
+            tree: hold::end::Tree::Pushed,
+        };
+        let barred = |sessions: &[Session]| {
+            orphan_barred(
+                ("e0d4", "KESTRL", "skiff"),
+                &orphaned,
+                sessions,
+                inboxes.path(),
+            )
+        };
+        let idle = in_e0d4("s-harbour", "HARBOR", "idle");
+        let stale = in_e0d4("s-harbour-old", "HARBOR", "ended");
+        assert_eq!(
+            barred(&[stale, idle.clone()]),
+            Ok(()),
+            "an ended presence bars nothing"
+        );
+        let busy = in_e0d4("s-harbour-2", "HARBOR", "busy");
+        let second = barred(&[idle.clone(), busy]);
+        assert!(
+            second
+                .as_ref()
+                .is_err_and(|why| why.starts_with("busy: HARBOR is at work in e0d4")),
+            "a second presence at work bars it, after an idle one: {second:?}"
+        );
+        let away = barred(&[in_e0d4("s-harbour", "HARBOR", "unreachable")]);
+        assert!(
+            away.as_ref()
+                .is_err_and(|why| why.starts_with("unreachable: skiff is out of reach")),
+            "one out of reach may be at work: {away:?}"
+        );
+        let mut asking = idle.clone();
+        asking.wants = Some(record::Want {
+            kind: "question".to_owned(),
+            since: "2026-11-28T20:00:00Z".to_owned(),
+            said: "which?".to_owned(),
+            asked: None,
+        });
+        let waiting = barred(&[asking]);
+        assert!(
+            waiting.as_ref().is_err_and(|why| why.starts_with(
+                "waits_on_person: HARBOR waits on the person in e0d4 (question: which?)"
+            )),
+            "one waiting on the person may yet be answered: {waiting:?}"
+        );
+
+        let mut aliased = idle.clone();
+        aliased.presence = Arc::new(json!({"session": "s-harbour",
+                                           "addresses": ["HARBOR", "harbr2"]}));
+        let steer = Steer::new("harbr2", &json!({"text": "one more thing"})).expect("a steer");
+        let name = steer.deliver(inboxes.path()).expect("delivered");
+        let unread = barred(&[aliased]);
+        assert!(
+            unread.as_ref().is_err_and(
+                |why| why.starts_with("unread_steers: 1 steers wait unread for HARBR2 in e0d4")
+            ),
+            "a steer to another address it goes by waits unread: {unread:?}"
+        );
+        fs::remove_file(inboxes.path().join("HARBR2").join(name)).expect("read");
+        fs::write(inboxes.path().join("HARBOR"), "not a folder").expect("written");
+        let unreadable = barred(&[idle]);
+        assert!(
+            unreadable.as_ref().is_err_and(
+                |why| why.starts_with("unread_steers: HARBOR's inbox in e0d4 can't be read")
+            ),
+            "an inbox that can't be read isn't taken as empty: {unreadable:?}"
+        );
+    }
+
+    // Council F2, F14 and F22 on #609: a starter last seen on a machine out
+    // of reach, by any address it goes by, may still run there, so it
+    // isn't taken as ended.
+    #[test]
+    fn a_starter_last_seen_out_of_reach_isnt_taken_as_ended() {
+        let mut away = in_e0d4("s-kestrel", "OTHERS", "unreachable");
+        away.machine = "tern".to_owned();
+        away.presence = Arc::new(json!({"session": "s-kestrel",
+                                        "addresses": ["OTHERS", "kestrl"]}));
+        let seen = starter_in_sight("KESTRL", "e0d4", &[away]);
+        assert!(
+            seen.as_ref().is_err_and(|why| why
+                .starts_with("unreachable: KESTRL, which started e0d4, was last seen on tern")),
+            "KESTRL may still run on tern: {seen:?}"
+        );
+        let ended = in_e0d4("s-kestrel", "KESTRL", "ended");
+        assert_eq!(
+            starter_in_sight("KESTRL", "e0d4", &[ended]),
+            Ok(()),
+            "one ended in sight has ended"
         );
     }
 

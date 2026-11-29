@@ -215,17 +215,27 @@ impl Steer {
     }
 }
 
-/// How many steers wait unread in `address`'s inbox in `inboxes`: each
-/// JSON file there, but one still being written under a dotted name or
-/// as `.tmp`. A missing or unreadable inbox holds none.
-#[must_use]
-pub fn unread(inboxes: &Path, address: &str) -> usize {
-    let Ok(entries) = fs::read_dir(inboxes.join(address)) else {
-        return 0;
+/// How many steers wait unread in `address`'s inbox in `inboxes`, by the
+/// name [`Steer::deliver`] gives it whatever case `address` is spelled
+/// in: each JSON file there, but one still being written under a dotted
+/// name or as `.tmp`. A missing inbox holds none.
+///
+/// # Errors
+///
+/// When the inbox, or an entry in it, can't be read, since then what
+/// waits there can't be told.
+pub fn unread(inboxes: &Path, address: &str) -> io::Result<usize> {
+    let entries = match fs::read_dir(inboxes.join(address.to_ascii_uppercase())) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(0),
+        Err(error) => return Err(error),
     };
-    entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
+    let mut paths = Vec::new();
+    for entry in entries {
+        paths.push(entry?.path());
+    }
+    Ok(paths
+        .into_iter()
         .filter(|path| {
             path.is_file()
                 && path.extension().is_some_and(|ext| ext == "json")
@@ -234,7 +244,7 @@ pub fn unread(inboxes: &Path, address: &str) -> usize {
                     .and_then(|name| name.to_str())
                     .is_some_and(|name| !name.starts_with('.'))
         })
-        .count()
+        .count())
 }
 
 /// Why an answer isn't one, if it isn't: it names the want or the look it
@@ -607,7 +617,8 @@ mod tests {
     #[test]
     fn only_steers_delivered_and_not_yet_read_count_as_unread() {
         let inboxes = tempfile::tempdir().expect("a temporary folder");
-        assert_eq!(unread(inboxes.path(), "AB12CD"), 0, "no inbox holds none");
+        let unread = |address: &str| unread(inboxes.path(), address).expect("read");
+        assert_eq!(unread("AB12CD"), 0, "no inbox holds none");
         let steer = Steer::new("AB12CD", &json!({"act": "pause"})).expect("a steer");
         let read = steer.deliver(inboxes.path()).expect("delivered");
         steer.deliver(inboxes.path()).expect("delivered");
@@ -615,17 +626,24 @@ mod tests {
         fs::write(folder.join(".writing.json"), "{}").expect("written");
         fs::write(folder.join("later.json.tmp"), "{}").expect("written");
         fs::create_dir(folder.join("talks.json")).expect("made");
-        assert_eq!(unread(inboxes.path(), "AB12CD"), 2, "two steers wait");
-        fs::remove_file(folder.join(read)).expect("read and removed");
+        assert_eq!(unread("AB12CD"), 2, "two steers wait");
         assert_eq!(
-            unread(inboxes.path(), "AB12CD"),
-            1,
-            "one is left once one is read"
+            unread("ab12cd"),
+            2,
+            "its inbox is found however it's spelled"
         );
-        assert_eq!(
-            unread(inboxes.path(), "EF34GH"),
-            0,
-            "another's inbox is its own"
+        fs::remove_file(folder.join(read)).expect("read and removed");
+        assert_eq!(unread("AB12CD"), 1, "one is left once one is read");
+        assert_eq!(unread("EF34GH"), 0, "another's inbox is its own");
+    }
+
+    #[test]
+    fn an_inbox_that_cant_be_read_is_never_counted_empty() {
+        let inboxes = tempfile::tempdir().expect("a temporary folder");
+        fs::write(inboxes.path().join("AB12CD"), "not a folder").expect("written");
+        assert!(
+            unread(inboxes.path(), "AB12CD").is_err(),
+            "a file where the inbox should be can't be read as one"
         );
     }
 

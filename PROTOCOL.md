@@ -5093,23 +5093,33 @@ only over a link whose far key proved it, as one this machine dials
 to that machine by ssh is, never over one that machine dialled.
 
 Once the cell the book names as a hold's starter has ended, no
-session on any machine standing at its address, that hold's end
-passes to the starter's own orchestrator, and past it only to the
-person, who ends any already. The orchestrator is the one this node's
-record of orchestrations names first above the quest whose id ends in
-the starter's address while that quest is open, never one higher; or,
-once it ended, the one the record of ended quests names, whom the
-asker must be by this node's record. The asker's word is never taken
-for who it orchestrates. It must say how the hold's tree stands,
+session on any machine standing at any address it goes by, that
+hold's end passes to the starter's own orchestrator, and past it
+only to the person, who ends any already. A starter last seen on a
+machine out of reach isn't taken as ended. The orchestrator is the
+one this node's record of orchestrations names first above the one
+open quest whose id ends in the starter's address, never one higher,
+which the quests' record must name too; or, where no open quest goes
+by it, the one the record of ended quests names. Where more than one
+open quest goes by it, nobody but the person ends it. Either way the
+asker must be that orchestrator by every record, as an ordered carry's
+is proved: this node's record says its session goes by that address
+and heads that orchestrator's open quest, whose record holds the
+session, and the mesh puts it in that orchestrator's group. The
+asker's word is never taken for who it orchestrates. It must say how
+the hold's tree stands,
 `mycelium holds <id> end --tree handed-back`, `pushed`, `clean` or
 `drop`, and its word is kept only in the end's log line, beside the
 quest the work returns to: the end takes away neither the tree nor
-the session's log. The machine holding it refuses while the session
-in the hold is at work or steers wait unread in its inbox, since only
-there are its presence and inbox at hand. Each refusal opens with its
-word, as a link's answer is plain text: `no_word:` where the tree's
-standing goes unsaid, `busy:` and `unread_steers:`. Over a link, the
-end crosses as `{"Orphaned": ...}` (`End` above).
+the session's log. The machine holding it refuses while any session
+in the hold is at work, out of reach or waiting on the person, or
+steers wait unread in the inbox of any address it goes by, or that
+inbox can't be read, since only there are its presences and inboxes
+at hand. Each refusal opens with its word, as a link's answer is
+plain text: `no_word:` where the tree's standing goes unsaid, `busy:`,
+`unreachable:` (for the starter or the held session),
+`waits_on_person:` and `unread_steers:`. Over a link, the end crosses
+as `{"Orphaned": ...}` (`End` above).
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in
