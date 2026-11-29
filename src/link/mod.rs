@@ -7031,6 +7031,108 @@ mod tests {
         );
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_hold_taken_with_no_presence_written_keeps_a_leaving_machine_from_handing_over() {
+        // Proves a hold taken on skiff, a machine about to leave, after its
+        // link to an end that can release it has read presence, and with
+        // no presence written since, still counts as work running there:
+        // the minute's keeps say skiff's machine, never that it handed over.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        let held = dir.path().join("held");
+        std::fs::create_dir(&held).expect("the held folder");
+        let declared = dir.path().join("declared.json");
+        let leaving = crate::declared::Declared {
+            leaves_at: Some(jiff::Timestamp::now() + jiff::SignedDuration::from_mins(5)),
+            ..declares(false)
+        };
+        std::fs::write(
+            &declared,
+            serde_json::to_vec(&leaving).expect("a declaration"),
+        )
+        .expect("what skiff declares is written");
+        let starting = Starting {
+            node: dir.path().join("node.sock"),
+            held: held.clone(),
+            asking: None,
+            steers: dir.path().join("steer"),
+            parked: dir.path().join("parked"),
+            health: None,
+            declared: Some(declared),
+            kit: None,
+            saturation: None,
+            lender: None,
+            gates: None,
+        };
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let _skiff_end = tokio::spawn(async move {
+            run(
+                skiff,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(Hello {
+                    releases: true,
+                    ..realm("lent").hello()
+                }),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let machine = |frame: &Frame| matches!(frame, Frame::Machine(_));
+        // Skiff's Have, from its reading of presence, then its machine.
+        heard_until(&mut lines, machine).await;
+
+        let build = hold::Held {
+            id: "b0117d".to_owned(),
+            command: vec!["nix".to_owned(), "build".to_owned()],
+            folder: dir.path().to_owned(),
+            holder: std::process::id(),
+            pid: 4242,
+            parked: false,
+            since: "2026-11-29T06:00:00Z".to_owned(),
+            windows: Vec::new(),
+        };
+        std::fs::write(
+            held.join("b0117d.json"),
+            serde_json::to_vec(&build).expect("a record"),
+        )
+        .expect("the hold is kept");
+        std::fs::write(held.join("b0117d.sock"), "").expect("its socket stands");
+        // Two keeps, each of which hands over if nothing runs; the far end
+        // stays open, so the wait ends only as its time runs out.
+        let mut said = Vec::new();
+        let _ = tokio::time::timeout(2 * KEEP_EVERY + PATIENCE, async {
+            while let Some(line) = lines.next_line().await.expect("the pipe reads") {
+                said.push(serde_json::from_str::<Frame>(&line).expect("a frame"));
+            }
+        })
+        .await;
+        assert!(
+            said.iter().filter(|frame| machine(frame)).count() >= 2,
+            "skiff's end kept twice, saying its machine each time: {said:?}"
+        );
+        assert!(
+            !said.iter().any(|frame| matches!(frame, Frame::HandedOver)),
+            "two keeps on, skiff hasn't handed over while the build runs: {said:?}"
+        );
+    }
+
     /// How a link that can release ends when the other machine says its
     /// hello and what it has, then `before`, then that it has handed over,
     /// and leaves; and the store at this end.
