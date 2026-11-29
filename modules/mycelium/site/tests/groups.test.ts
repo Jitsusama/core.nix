@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
 // Read off the module, so a part it lacks fails its own case alone.
-const { gatheringOf, homeOf } = await import("../names.ts");
+const { gatheredOn, gatheringOf, homeOf, wholesOf } = await import("../names.ts");
 
 /** What a group may never say of its cells. */
 const ALONE = /alone/iu;
@@ -21,8 +21,28 @@ it("gathers a cell in no network with its repository's cells, named by the repos
   const tree = [{ key: "oars", repo: "github:jitsusama/oars", branch: "jsama/tides" }];
   assert.equal(
     gatheringOf({ trees: tree, machine: "kestrel" }, "lent").key,
-    "#repository.oars",
-    "a cell naming no repository should gather by its tree's",
+    "#repository.github:jitsusama/oars",
+    "a cell naming no repository should gather by its tree's, whole",
+  );
+});
+
+it("keeps two repositories of one name apart, each named by its last part", () => {
+  const ours = { key: "o", repo: "github:harbour/oars", branch: null };
+  const theirs = { key: "t", repo: "github:shore/oars", branch: null };
+  const [harbour, shore] = [ours, theirs].map((tree) => gatheringOf({ trees: [tree] }, "shut"));
+  assert.notEqual(harbour?.key, shore?.key, "two repositories named oars share a group");
+  assert.deepEqual(
+    [harbour?.name, shore?.name],
+    ["oars", "oars"],
+    "a repository's group is named by its last part",
+  );
+  assert.notEqual(harbour?.carries, shore?.carries, "the two groups say the same of their cells");
+  // A cell naming its repository by its last part alone is gathered with
+  // the tree it holds of that name, its whole repository.
+  assert.equal(
+    gatheringOf({ repo: "oars", trees: [theirs] }, "shut").key,
+    shore?.key,
+    "a cell naming oars left the shore's oars it holds a tree of",
   );
 });
 
@@ -38,7 +58,9 @@ it("gathers a cell with no repository on its machine, named as what the machine 
   assert.deepEqual(named(null, null), ["#machine", "Sessions on no machine"]);
 });
 
-it("never says a group works alone, and keeps each group's key apart and the same each time", () => {
+it("never says a group works alone, and keeps each group's key apart", () => {
+  // A repository named as a machine is, and a machine of no name, are the
+  // likeliest to share a key with another group, so each is here.
   const cells = [
     { repo: "harbour", machine: "kestrel" },
     { repo: "kestrel", machine: "kestrel" },
@@ -55,10 +77,22 @@ it("never says a group works alone, and keeps each group's key apart and the sam
     cells.length,
     "two groups share a key",
   );
-  assert.deepEqual(
-    cells.map((cell) => gatheringOf(cell, "shut").key),
-    groups.map((group) => group.key),
-    "a group's key moved between readings",
+});
+
+it("keeps a group's key from one reading to the next, as what it reads of the cell changes", () => {
+  // A machine lent out, or taken back, is drawn as another kind, and its
+  // group named again; its cells stay in the one group, under one key.
+  const forms = ["lent", "basin", "shut", null, undefined] as const;
+  const keys = forms.map((form) => gatheringOf({ machine: "kestrel" }, form).key);
+  assert.deepEqual(new Set(keys), new Set(["#machine.kestrel"]), "a machine's group moved");
+  // A cell's trees come in the node's order, which a new tree can change;
+  // while it names its repository, that is the group it keeps.
+  const tides = { key: "t", repo: "github:jitsusama/oars", branch: "jsama/tides" };
+  const keel = { key: "k", repo: "local:keel", branch: null };
+  assert.equal(
+    gatheringOf({ repo: "github:jitsusama/oars", trees: [tides, keel] }, "shut").key,
+    gatheringOf({ repo: "github:jitsusama/oars", trees: [keel, tides] }, "shut").key,
+    "a cell's group moved with the order of its trees",
   );
 });
 
@@ -77,4 +111,41 @@ it("draws a cell in no network in the network of the cell that started it", () =
     homeOf(cell, startedBy, networkOf),
   );
   assert.deepEqual(homes, ["orchestration.skiff1", "orchestration.skiff1", null, null, null, null]);
+});
+
+it("counts a group's cells on one machine as its own, in its glance and rows", () => {
+  // A repository's group gathers cells from every machine they run on, and
+  // a machine's drawer says how many of its own are in no network: the
+  // rows under it count the same cells, or the two disagree.
+  const oars = {
+    key: "#repository.oars",
+    gathered: true,
+    cells: [{ machine: "kestrel" }, { machine: "osprey" }, { machine: "kestrel" }],
+  };
+  const far = { key: "#repository.keel", gathered: true, cells: [{ machine: "osprey" }] };
+  const fed = { key: "orchestration.kestrl", cells: [{ machine: "kestrel" }] };
+  const here = gatheredOn([oars, far, fed], "kestrel");
+  assert.deepEqual(
+    here.map((h) => [h.key, h.cells.length]),
+    [["#repository.oars", 2]],
+    "a machine's drawer counts another's cells, or a network's, as its own in no network",
+  );
+  assert.equal(here[0]?.gathered, true, "a group keeps what else it is when counted on a machine");
+});
+
+it("gathers a cell naming its repository by its last part with the one whole of that name", () => {
+  const ours = { key: "o", repo: "github:harbour/oars", branch: null };
+  const theirs = { key: "t", repo: "github:shore/oars", branch: null };
+  const bare = { repo: "oars", machine: "kestrel" };
+  const held = gatheringOf({ trees: [ours] }, "shut");
+  assert.equal(
+    gatheringOf(bare, "shut", wholesOf([{ trees: [ours] }, bare])).key,
+    held.key,
+    "one repository was drawn as two groups, by its whole name and by its last part",
+  );
+  assert.equal(
+    gatheringOf(bare, "shut", wholesOf([{ trees: [ours] }, { trees: [theirs] }])).key,
+    "#repository.oars",
+    "a last part two repositories share joined one of them",
+  );
 });

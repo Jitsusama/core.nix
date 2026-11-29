@@ -79,9 +79,11 @@
   a-filter-passes-a-file-by-its-kind = ''
     a program's filter in the launcher's chooser of files passes a file by a glob, in any letters
     but folded as a program's glob always was, whole, a dot a dot, ? one letter, brackets a choice
-    and a lone ] itself, or by its kind: its whole name's, else its longest ending's, the heaviest
-    of shared-mime-info's globs for it, or a broader one it's said to be, kinds said in a loop
-    ending; a file whose kind is said goes by that; no filter passes every file
+    and a lone ] itself, a run of stars one, a glob of too many stars or too long passing nothing
+    at once, or by its kind: its whole name's, else its longest ending's, the heaviest of
+    shared-mime-info's globs for it, or a broader one it's said to be, kinds said in a loop
+    ending; a comment names none; a file whose kind is said goes by that; no filter passes every
+    file
   '';
   a-firmware-update-frees-pcr-0-only-for-fwupds-entry = ''
     the shutdown step takes PCR 0 out of the TPM's policy only when BootNext names fwupd's
@@ -166,6 +168,11 @@
   '';
   a-mac-sudo-takes-touch-id = ''
     every Mac's sudo lets Touch ID answer it, in the file macOS updates keep
+  '';
+  a-machines-passwords-build-has-no-cargo-feature = ''
+    the passwords daemon a machine installs is built with no cargo feature, for its build or its
+    tests, and none on by default, so only the tests' own build lets holding kitty's socket stand
+    alone where the kernel can't say who made it listen
   '';
   a-machines-unfree-names-join-cores-on-darwin = ''
     an unfree package a Mac names for itself is allowed beside those core names, and the Mac
@@ -998,10 +1005,10 @@
     skill's page checks and its homes check passing at a phone's width and a desk's in both looks, a
     repository's weight and due upkeep said in its row and drawer, its ages told again each minute
     in place with the focused tree kept, today's growth yesterday's once the day turns, no row
-    moving as the cursor steps, a reload not shifting as the feeds arrive, the headline and lede
-    it opens with holding two lines, those of its live ones and of those it writes for counts up
-    to 999 repositories and for one thing worth a look of each kind but a gone folder, at 390,
-    1440 and 1920 wide, a second's burst of records drawing the list a few times, a first visit
+    moving as the cursor steps, a reload not shifting as the feeds arrive, the lede it opens with,
+    its counts first, holding three lines at 390 wide and two at 1440 and 1920, as do its live one
+    and those it writes for counts up to 999 repositories and for one thing worth a look of each
+    kind but a gone folder, a second's burst of records drawing the list a few times, a first visit
     within its budget of files, bytes and elements, both visits reaching only the sites' server
     and the second answered unchanged, the map at the page's foot drawing a thread for each cell
     joining two repositories, walked by its keys, opening one as the list does, and handing the
@@ -1707,6 +1714,12 @@
   formatting = ''
     everything is formatted and passes the linters
   '';
+  gate-probe-finds-the-sites-mark = ''
+    the web-design skill's first probe passes a page whose mark is drawn in its head or in the one
+    element just before it, and asks for the mark on a page whose mark sits only further up, only in
+    a skip link or an in-page link just before its head, whose head draws only the theme switch's
+    icons, or which has no head
+  '';
   gcloud-broker-asks-as-the-named-account = ''
     gcloud-broker is installed only where a machine names a service account, and asks only as it
   '';
@@ -2269,6 +2282,11 @@
     a Mac's Linux VM given other machines' keys lets exactly those in as its builder beside the
     Mac's own, and a VM given none is the very guest nixpkgs caches
   '';
+  live-page-says-its-budget = ''
+    a live page's budget passes a first visit within it, names each measure a visit is past it
+    by, refuses one asking for a file twice naming the file, and says in the run's summary what
+    each visit cost, in bytes beside its kilobytes, under the test it came from
+  '';
   load-proof-reads-its-signals = ''
     load-proof counts a refresh with the probe's frame ready and none shown as a frame niri missed,
     one that passed before the probe committed as the probe's own, none when a frame lands at every
@@ -2534,8 +2552,12 @@
     pi's cancel when pi leaves it, and one whose body is still being read as cut, by a drain or by
     a stop as it leaves idle, refuses a drain of none and each flag it no longer takes, telling
     them by their words, keeps its socket to its account, from a second
-    relay and off a file or a link that isn't a socket, and logs nothing of a header or a body, a
-    failure included; and its own cases hold a ping from behind an upload, with little held
+    relay and off a file or a link that isn't a socket, handed over to a new build ends the answer
+    in hand whole while the new build takes the next, refuses a hand-over to a build that can't
+    serve and carries on, refuses one asked by any process but its reload and carries on, passes
+    a hand-over with no relay to ask, one nothing takes, or one its systemctl can't vouch for,
+    saying to restart the relay, which keeps its build, and logs nothing of a header or a body,
+    a failure included; and its own cases hold a ping from behind an upload, with little held
     unsent in its sockets and short frames, retire a connection by its number alone, sparing one
     opened since, and at most once a minute for a reset, have the kernel probe by count alone
     each connection still open as a relay finds the machine slept, however it was retired, and
@@ -2549,9 +2571,12 @@
   model-relay-runs-in-background-slice = ''
     model-relay is installed only where a machine names an origin, listens where only its account
     may ask, removes its socket when stopped, runs with its socket in background.slice, forwards
-    to the origin named alone, outlasts a switch, stops waiting on its answers in time to leave
-    before its stop timeout, keeps more connections than its default and no more than it takes,
-    and tells every pi where to find it
+    to the origin named alone, is handed over to the new build by a switch's reload rather than
+    restarted, its lend's and control's sockets the account's alone and named as its source reads
+    them, sees of the runtime folder only systemd's notify socket, the user manager's own and its
+    control socket, is told the systemctl that names its reload, stops waiting on its answers in
+    time to leave before its stop timeout, keeps more connections than its default and no more
+    than it takes, and tells every pi where to find it
   '';
   mona-sans-vf-is-the-whole-face = ''
     the graphical role's fontconfig, asked for Mona Sans VF by name as GitHub asks, gives the variable
@@ -2689,7 +2714,8 @@
   '';
   mycelium-runs-among-the-sessions = ''
     on Linux, every realm's node runs in the agents' slice, beside Joel's programs rather than among
-    them, and keeps what it swaps out compressed in memory, never writing it to disk
+    them, and keeps what it swaps out compressed in memory, never writing it to disk; the machine's
+    own node keeps a hard memory floor, which the agents' slice's own hard floor covers
   '';
   mycelium-site-holds = ''
     the mycelium map typechecks on the kit at its strictest and builds, its tests passing: the
@@ -3416,18 +3442,21 @@
   '';
   passwords-copier-check-reads-are-bounded = ''
     the copier check's reads of a copier each answer within its patience, a child holding the
-    copier's standard error open, a copier never ending, killed with its group, and a child it
-    left outside that group holding its pipes, a reader never reading, a copier saying
-    nothing, one saying half a line and holding on and one pouring out a line with no end
-    included; a line is read whole and exactly, as the daemon reads it, so one said in pieces
-    is joined, two said at once are answered in turn, 'ready ' is never 'ready', nor is
-    'ready' and a carriage return said last, one past a cap is answered no further than it,
-    the next read reading on and never answering its rest as a word, and a half line is
-    answered as said only once the copier closed its standard output, and finished by the
-    next read if it was held open; what was read past a line comes first in how the copier
-    ended, a refusal keeps none of it, a copier with no pipe to read raises as the check's own
-    wiring fault, and a read or a case that raised fails saying what it raised, the cases
-    after it still run
+    copier's standard error open, a copier never ending, killed with its group, its child seen
+    to die, a child it left outside that group, seen to have left it, holding its pipes, a
+    copier that moved out of its group, killed by its pid, a reader never reading, a copier
+    saying nothing, one saying half a line and holding on and one pouring out a line with no end
+    included; no group is killed once its copier was waited for, as its pid may be reused, so a
+    copier that ended is seen to end unwaited, and refused or killed with what it left in its
+    group, its child seen to die; a line is read whole and exactly, as the daemon reads it, so
+    one said in pieces is joined, two said at once are answered in turn, 'ready ' is never
+    'ready', nor is 'ready' and a carriage return said last, one past a cap is answered no
+    further than it, the next read reading on and never answering its rest as a word but the
+    line after it whole, and a half line is answered as said only once the copier closed its
+    standard output, and finished by the next read if it was held open; what was read past a
+    line comes first in how the copier ended, a refusal keeps none of it, a copier with no pipe
+    to read raises as the check's own wiring fault, and a read or a case that raised fails
+    saying what it raised and where, the cases after it still run
   '';
   passwords-copier-keeps-a-secret-in-memory-on-niri = ''
     on a nested niri, Passwords' copier, given a secret on its standard input as the daemon gives
@@ -4789,8 +4818,8 @@
     kept and live once it's back, stale once the server goes with them kept, a murmur's words
     drawn as words and never as markup, j, k, g, G and ? answering, a tap on a key its head shows
     doing what typing it does, the web-design skill's page checks passing at a phone's width and a
-    desk's in both looks, every headline it writes taking the lines the one it opens on takes and
-    every lede fitting whole in the four lines its box opens on, at 390 and 1440 wide, a first
+    desk's in both looks, every lede it writes, its counts first, fitting whole in the lines its
+    box opens on, six at 340 wide, five at 390 and four at 520, 660 and 1440, a first
     visit within its budget of files, bytes and elements, both visits reaching only the sites'
     server and the second answered unchanged, a tab whose renderer dies before its first reading
     opened once more and said, and nothing logged
@@ -4879,6 +4908,11 @@
   '';
   terminal-kit-passes-clippy = ''
     clippy finds nothing in terminal-kit, the library every command takes its shape from
+  '';
+  the-account-covers-its-hard-floors = ''
+    the account's hard memory floor covers app.slice's, session.slice's and agents.slice's hard
+    floors on the 62 GiB machine they were measured on, by under a point more, so a floor added
+    inside them is kept rather than shared away
   '';
   the-apple-silicon-stick-evaluates = ''
     the stick for an Apple silicon Mac, aarch64-linux on Asahi's kernel and booted as BOOTAA64.EFI,
@@ -5147,6 +5181,12 @@
     the shell finds the keyboard's light among the kernel's and hears each change its firmware
     makes, once, with its level, off as dark
   '';
+  the-keys-lab-reads-its-traces = ''
+    the keys lab, reading Qt's profiler traces written by hand, splits an opening's time where
+    its work was done and counts a range across that point once, says a kept opening kept and a
+    toggle that shut the launcher no opening, adds traces merged place by place, numbers each
+    search apart across them, and names an unreadable trace while reading the rest
+  '';
   the-launcher-acts-only-on-what-it-can = ''
     a program's act on a copy shows only while the clipboard holds what it takes, a picture, one
     web address, or an existing file's path, markdown for the reader and a document for zathura,
@@ -5217,8 +5257,9 @@
   '';
   the-sessions-kitty-comes-before-its-sessions = ''
     the kitty every session's window is drawn by sits in agents.slice above its sessions' weight,
-    with a hard memory floor agents.slice keeps beside the 1.5 GiB jobs-sorter holds for the
-    windows Joel is at, so a session opening never starves the window Joel types in
+    with a hard memory floor agents.slice keeps beside the mycelium node's and the 1.5 GiB
+    jobs-sorter holds for the windows Joel is at, so a session opening never starves the window
+    Joel types in
   '';
   a-paste-lands-while-the-shell-is-busy-on-niri = ''
     on niri, Return on a copy in the launcher pastes it into the terminal under, though the

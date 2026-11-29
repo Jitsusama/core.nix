@@ -3,11 +3,13 @@
 # tuple runs, folders that would let it reach a person's own. Given portal,
 # tuple-shares-through-the-portal.sh, given second, with the folder library
 # given third, refuses a data folder to find that isn't a whole path or
-# ends in a slash, and moves no step for one that is only the tail of the
-# steps' own. Given editors, tuple-completion.zsh, given second,
-# refuses any folders but those of the folder of its own its wrapper makes,
-# a person's home holding its own runtime and data folders among them, and
-# lets that folder's own through. Each is run from a person's home, with a
+# ends in a slash, moves no step for one that is only the tail of the
+# steps' own, moves one naming it after a quote, and runs none naming it
+# where it can't be moved, as after =. Given editors, tuple-completion.zsh,
+# given second, refuses any folders but those of the folder of its own its
+# wrapper makes, a person's home holding its own runtime and data folders
+# among them, saying the four it was given, and lets that folder's own
+# through. Each is run from a person's home, with a
 # stand-in tuple first on PATH that marks being reached, so a refusal that
 # comes too late fails here rather than on the person's Tuple. The checks
 # that run them for real show what they let through.
@@ -81,6 +83,21 @@ let_through() {
   fi
 }
 
+# Fails unless the script, run from the home over the steps in activate
+# with the data folder given, ends 1 having written nothing into the home
+# and said what's given last.
+leaves_the_home() {
+  local why=$1 data=$2 meant=$3
+  run_from_home HOME="$home" TMPDIR="$here" \
+    timeout -k 5 60 "$BASH" "$script" "$library" "$here/activate" "$data"
+  (cd "$home" && find . -mindepth 1 ! -path ./run ! -path ./data) > "$here/written"
+  if [[ $status -ne 1 || -s $here/written ]] || ! grep -qF -- "$meant" "$here/said"; then
+    echo "${script##*/} with $why ended $status and wrote \"$(< "$here/written")\"" \
+      "into the home, not saying \"$meant\"; it said \"$(< "$here/said")\"" >&2
+    failed=1
+  fi
+}
+
 case $what in
   portal)
     # Could one ending in a slash, were it let through, match part of a
@@ -96,20 +113,24 @@ case $what in
     # told apart before the steps are read, so it's held to finding no step
     # it may move: matched inside the step's folder, it would write into the
     # home, at the home's path with the folder of its own's put after it.
-    # Its library's own folder and stop are its own, so only the home and
-    # what it said are read.
+    # Its library's own folder and stop are its own, and its stop reaches
+    # the stand-in however the steps went, so only the home and what it
+    # said are read.
     printf 'run mkdir -p %q\n' "$home/.local/share/tuple/0/settings" > "$here/activate"
-    status=0
-    (cd "$home" && env -i PATH="$here/bin:$PATH" HOME="$home" TMPDIR="$here" \
-      timeout -k 5 60 "$BASH" "$script" "$library" "$here/activate" /.local/share) \
-      > "$here/said" 2>&1 < /dev/null || status=$?
-    (cd "$home" && find . -mindepth 1 ! -path ./run ! -path ./data) > "$here/written"
-    if [[ $status -ne 1 || -s $here/written ]] ||
-      ! grep -q 'has no step writing into /.local/share/tuple/' "$here/said"; then
-      echo "${script##*/} with a tail of the data folder ended $status and wrote" \
-        "\"$(< "$here/written")\" into the home; it said \"$(< "$here/said")\"" >&2
-      failed=1
-    fi
+    leaves_the_home "a tail of the data folder" /.local/share \
+      'has no step writing into /.local/share/tuple/'
+    # One named after a quote is moved as one after a space is, so its
+    # step runs in the folder of its own and the stand-in's settings, which
+    # name no portal, are what it ends on.
+    printf "run mkdir -p '%s'\n" "$home/.local/share/tuple/0/settings" > "$here/activate"
+    leaves_the_home "a step naming the data folder after a quote" "$home/.local/share" \
+      "Tuple doesn't read back the portal"
+    # One named after =, where no word starts, can't be moved, so a step
+    # naming it there as well as where it can be isn't run at all.
+    printf "run mkdir -p %q && into=%q/tuple/1 && mkdir -p \"\$into\"\n" \
+      "$home/.local/share/tuple/0" "$home/.local/share" > "$here/activate"
+    leaves_the_home "a step naming the data folder after =" "$home/.local/share" \
+      "names $home/.local/share where it can't be moved"
     ;;
   editors)
     editors() { turned_away "$1" "${@:2}" timeout -k 5 60 zsh -f "$script" "$here/_tuple"; }
@@ -135,6 +156,18 @@ case $what in
     editors "a data folder below its own" \
       TUPLE_FOLDER_OF_ITS_OWN="$home" HOME="$home" XDG_RUNTIME_DIR="$home/run" \
       XDG_DATA_HOME="$home/data/x"
+    # What it says names the four values it was given, each its own, so a
+    # person sees which kept it from running.
+    run_from_home TUPLE_FOLDER_OF_ITS_OWN="$here/own" HOME="$here/home-said" \
+      XDG_RUNTIME_DIR="$here/run-said" XDG_DATA_HOME="$here/data-said" \
+      timeout -k 5 60 zsh -f "$script" "$here/_tuple"
+    meant="TUPLE_FOLDER_OF_ITS_OWN=$here/own HOME=$here/home-said"
+    meant+=" XDG_RUNTIME_DIR=$here/run-said XDG_DATA_HOME=$here/data-said"
+    if [[ $status -ne 64 ]] || ! grep -qF -- "$meant" "$here/said"; then
+      echo "${script##*/} refusing ended $status, not saying \"$meant\";" \
+        "it said \"$(< "$here/said")\"" >&2
+      failed=1
+    fi
     # Last, since the completion it lets through writes into the home.
     let_through "the folder of its own's name, home and folders, run from it" \
       TUPLE_FOLDER_OF_ITS_OWN="$home" HOME="$home" XDG_RUNTIME_DIR="$home/run" \

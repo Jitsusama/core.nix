@@ -112,9 +112,9 @@ pub fn write(
 }
 
 /// The pains `ledger` holds a line of, by key: none when there is no
-/// ledger in its folder, and no answer when it can't be read or its
-/// folder isn't there, so a caller letting go of what has no line lets
-/// go of nothing then (#6842's round, F153).
+/// ledger in its folder, and no answer when it can't be read, its folder
+/// isn't there, or it isn't whole, so a caller letting go of what has no
+/// line lets go of nothing then (#6842's round, F153, F168, F172).
 #[must_use]
 pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
     // A ledger not there holds no line yet; one that can't be read, or
@@ -123,16 +123,24 @@ pub fn ledgered(ledger: &Path) -> Option<BTreeSet<String>> {
     let text = match fs::read_to_string(ledger) {
         Ok(text) => text,
         Err(e) if e.kind() == ErrorKind::NotFound && ledger.parent().is_some_and(Path::is_dir) => {
-            String::new()
+            return Some(BTreeSet::new());
         }
         Err(_) => return None,
     };
-    Some(
-        text.lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .filter_map(|read| read.get(PAIN)?.as_str().map(str::to_owned))
-            .collect(),
-    )
+    // One that reads empty, or holds a line that won't parse, may be part
+    // way through another writer's rewrite or a hand edit, which this read
+    // takes no lock against, so it gives no answer either.
+    let mut keys = BTreeSet::new();
+    let mut lines = text
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .peekable();
+    lines.peek()?;
+    for line in lines {
+        let read = serde_json::from_str::<Value>(line).ok()?;
+        keys.extend(read.get(PAIN).and_then(Value::as_str).map(str::to_owned));
+    }
+    Some(keys)
 }
 
 /// Whom a pain carried unsent may be owed to: the ledger lines naming an

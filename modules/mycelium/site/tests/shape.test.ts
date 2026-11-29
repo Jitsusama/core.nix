@@ -62,11 +62,29 @@ it("changes with each thing the whole draw reads", () => {
     ["a knot gone", { ...READING, shared: [] }, READS],
     ["a knot's glyph", { ...READING, shared: [{ ...KNOT, shape: "group" }] }, READS],
     ["a knot's cells", { ...READING, shared: [{ ...KNOT, cells: [{ id: "c2" }] }] }, READS],
+    ["a knot's ties", { ...READING, shared: [{ ...KNOT, ties: [["c1", "c2"]] }] }, READS],
     ["the machines drawn", READING, { ...READS, machines: [] }],
   ];
   for (const [what, reading, reads] of changed) {
     assert.notEqual(shapeOf(reading, reads), SHAPE, `${what} should change the shape`);
   }
+});
+
+it("keeps its shape when a knot's ties only swap strength, or ends", () => {
+  const tied = (ties: [string, string][]): string =>
+    shapeOf({ ...READING, shared: [{ ...KNOT, ties }] }, READS);
+  const once = tied([
+    ["c1", "c2"],
+    ["c2", "c3"],
+  ]);
+  assert.equal(
+    tied([
+      ["c3", "c2"],
+      ["c1", "c2"],
+    ]),
+    once,
+    "a reorder alone should draw nothing anew",
+  );
 });
 
 it("draws again once a waits ring has grown past half a step, and once a step after", () => {

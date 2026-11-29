@@ -511,6 +511,25 @@ mod tests {
         );
     }
 
+    // The tests shorten how long a failed fetch waits, so only this says
+    // a machine's config can't: one naming it would let a config file
+    // make every fetch to a loaded host fail at once.
+    #[test]
+    fn no_config_names_how_long_a_failed_fetch_waits() {
+        let (_dir, path) = written(r#"{"fetch_again": [0, 0]}"#);
+        let read = Config::read(&path);
+        assert!(
+            read.as_ref()
+                .is_err_and(|e| e.contains("unknown field `fetch_again`")),
+            "a config naming how long a failed fetch waits wasn't refused for it: {read:?}"
+        );
+        assert_eq!(
+            fetch_again(),
+            crate::git::FETCH_AGAIN,
+            "a config read waits other than a machine's before each fetch again"
+        );
+    }
+
     #[test]
     fn a_config_that_names_no_program_or_is_not_json_names_none() {
         let (_dir, path) = written(r#"{"newer": 1}"#);

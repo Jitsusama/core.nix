@@ -339,6 +339,25 @@ fn a_finding_is_short_carries_links_and_asks_for_a_time() {
 }
 
 #[test]
+fn what_a_log_named_reaches_a_send_with_no_control_character() {
+    let cells = cells(SESSIONS);
+    let mut named = pain("s-gone\0", "e\n1", "why", 1);
+    named.tools = vec!["ba\0sh".into(), "edit\n2. push".into()];
+    named.failed = vec!["ed\u{1b}it".into()];
+    let said = finding(&[&named], &cells, 0);
+    assert!(
+        said.lines().count() == 2 && !said.contains(['\0', '\u{1b}']),
+        "a name from the log carried a control character into the send: {said:?}"
+    );
+    assert!(
+        said.contains("mycelium:session/s-gone #e 1")
+            && said.contains("ba sh, edit 2. push")
+            && said.contains("ed it failed"),
+        "each name was kept, said with spaces: {said:?}"
+    );
+}
+
+#[test]
 fn a_pain_from_elsewhere_says_where() {
     let cells = cells(SESSIONS);
     let ended = pain("s-ended", "e9", "why did it stop", 1);
@@ -379,6 +398,58 @@ fn the_keeper_still_hears_of_what_went_to_the_fallback_though_named_apart() {
         "the fallback, though named apart"
     );
     assert!(!routes.keeps_apart("GHI789"), "a cell not named apart");
+}
+
+/// Only a cell the routes can keep apart holds back a pain no listing
+/// names: one naming only the fallback keeps nothing apart, so holds back
+/// nothing (#6842's round, F114). The void's never wait, and a listing
+/// naming others holds one back only for a blink from when it was said
+/// (F93).
+#[test]
+fn a_pain_unplaced_waits_only_while_some_cell_can_be_kept_apart() {
+    let unnamed = ("s-gone", false, 0);
+    let apart = |cells: &[&str]| Routes {
+        apart: cells.iter().map(|&c| c.to_owned()).collect(),
+        ..routes()
+    };
+    let none = BTreeMap::new();
+    let kept = apart(&["abc123"]);
+    assert!(
+        unplaced(unnamed, 60_000, &none, &kept),
+        "a pain no listing names didn't wait while a cell was kept apart"
+    );
+    assert!(
+        !unplaced(unnamed, 60_000, &none, &apart(&["orch01"])),
+        "a pain waited though the only cell named apart was the fallback"
+    );
+    assert!(
+        !unplaced(("s-gone", true, 0), 60_000, &none, &kept),
+        "a pain said in the void waited to be placed"
+    );
+    let others = cells(SESSIONS);
+    assert!(
+        unplaced(unnamed, CELLLESS_AT_MOST_MS - 1, &others, &kept),
+        "a pain a listing of others didn't name waited no blink"
+    );
+    assert!(
+        !unplaced(unnamed, CELLLESS_AT_MOST_MS, &others, &kept),
+        "a pain a listing of others didn't name waited past its blink"
+    );
+}
+
+/// Nor is the ledgers' keeper kept apart where it isn't the fallback, as
+/// each late pain goes to it for the misses ledger (#6842's round, F170).
+#[test]
+fn the_ledgers_keeper_is_never_kept_apart_though_named_so() {
+    let routes = Routes {
+        ledgers: Some("KEEP01".into()),
+        apart: vec!["keep01".into()],
+        ..routes()
+    };
+    assert!(
+        !routes.keeps_apart("KEEP01"),
+        "the ledgers' keeper was kept apart when named so"
+    );
 }
 
 #[test]

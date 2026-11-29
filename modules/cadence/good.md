@@ -378,7 +378,8 @@ holding a space, as one broken across two lines does, is counted too.
 ## Holds Undated
 
 - Measures: `holds-undated`
-- Target: 0 live holds on the mesh with no ask dating the fix that ends them.
+- Target: 0 live holds on the mesh with no ask dating the fix that ends them. A stop's hold, which
+  his safe word puts on and only he resumes, is parked on his ruling, not undated.
 - Joel, 24 Nov: "I need my agents to be able to get work done, they can't be neutered."
 - Over costs him: agents stopped from working with nobody saying when they start again.
 
@@ -482,6 +483,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
 - Over costs him: a loop that only counts shows the same red lines every hour for a week, and
   nothing he asked to get better does.
+
+## Red a Week Running
+
+- Measures: `reds-a-week`
+- Target: 5 measures out of spec at every hour for a week, at most; unjudged until a week of
+  runs is kept.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: about 40 measures stayed red on every card from 04:00 to 10:00 on 26
+  November, and none of them changed what a cell did next.
 
 ## Causes Recurring
 

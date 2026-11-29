@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 
 use crate::first;
 
+pub mod agents;
+
 /// The sets the table declares, each with the depth its rule matches at.
 /// The depths count from /sys/fs/cgroup: build.slice is 1,
 /// system.slice/nix-daemon.service 2, an account's jobs.slice 4
@@ -39,10 +41,19 @@ pub struct Sets {
     /// Each account's apps, whose UDP to anything but 443 is a call, as is
     /// anything they send Meet's media servers.
     pub app4: Vec<String>,
-    /// Each account's agents, whose own units' best effort, such as a
-    /// node's tunnels, is counted apart from Joel's once the pi sessions
-    /// inside are sorted.
+    /// Each account's mycelium nodes, one for each realm it joins, whose
+    /// straight sends, their tunnels to other machines, go by agents'
+    /// class. Only the nodes' own units (`is_node`): the sessions and
+    /// hosted conversations beside them in agents.slice keep their classes.
+    pub node5: Vec<String>,
+    /// Each account's agents.slice, so what its units send that no set
+    /// names is counted, beside Joel's own in best effort (shaper node
+    /// tunnels round 3's F32).
     pub agents4: Vec<String>,
+    /// Why an account's agents.slice couldn't be listed for its nodes,
+    /// where it couldn't, which would leave their tunnels in Joel's class
+    /// unseen (shaper node tunnels round 3's F35).
+    pub unlisted: Vec<String>,
     /// Programs that are calls through and through: Tuple's daemon.
     pub video5: Vec<String>,
     /// The work Joel waits on at a terminal, which the slices keep inside
@@ -142,6 +153,10 @@ pub fn read(root: &Path) -> Sets {
         }
         let agents = format!("{manager}/agents.slice");
         if exists(&agents) {
+            match nodes(root, &agents) {
+                Ok(found) => sets.node5.extend(found),
+                Err(why) => sets.unlisted.push(why),
+            }
             sets.agents4.push(agents);
         }
         for (cgroups, set) in [
@@ -307,6 +322,36 @@ fn units(root: &Path, sessions: &[Session], want: bool) -> Vec<String> {
         .collect()
 }
 
+/// The mycelium nodes in an account's agents.slice, `agents`: each unit
+/// there that `is_node` names, sorted, or why it couldn't be listed.
+fn nodes(root: &Path, agents: &str) -> Result<Vec<String>, String> {
+    let units = fs::read_dir(root.join(agents)).map_err(|e| format!("{agents}: {e}"))?;
+    let mut found: Vec<String> = units
+        .flatten()
+        .filter(|unit| unit.path().is_dir())
+        .map(|unit| unit.file_name().to_string_lossy().to_string())
+        .filter(|name| is_node(name))
+        .map(|name| format!("{agents}/{name}"))
+        .collect();
+    found.sort();
+    Ok(found)
+}
+
+/// Whether a unit of agents.slice is a mycelium node, as
+/// modules/mycelium/home.nix names them: mycelium.service for the home
+/// realm and mycelium-<realm>.service for each further one. A second node
+/// left out sent its tunnels by Joel's class, sized from his own lane
+/// (shaper node tunnels round 2's F1). mycelium-balance.service only reads
+/// how the realm's machines are loaded, and the sessions a node holds run
+/// in scopes, so neither is one.
+fn is_node(unit: &str) -> bool {
+    unit == "mycelium.service"
+        || unit
+            .strip_prefix("mycelium-")
+            .and_then(|rest| rest.strip_suffix(".service"))
+            .is_some_and(|realm| !realm.is_empty() && realm != "balance")
+}
+
 /// Every account's user manager: user.slice/user-<uid>.slice/user@<uid>.service.
 pub fn managers(root: &Path) -> Vec<String> {
     let mut found = Vec::new();
@@ -367,6 +412,7 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
     fill("bulk4", &sets.bulk4, true);
     fill("voice2", &sets.voice2, true);
     fill("app4", &sets.app4, true);
+    fill("node5", &sets.node5, true);
     fill("agents4", &sets.agents4, true);
     fill("video5", &sets.video5, true);
     for (n, set) in sets.first.iter().enumerate() {
@@ -473,6 +519,10 @@ mod tests {
             "user.slice/user-1000.slice/user@1000.service/app.slice/tuple.service",
             "user.slice/user-1000.slice/user@1000.service/session.slice",
             "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-other.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-balance.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-pi-a.scope",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/pi-conversation-a@b.service",
         ]);
         let sets = read(&root);
         assert_eq!(
@@ -484,8 +534,27 @@ mod tests {
             ]
         );
         assert_eq!(sets.app4, [format!("{ACCOUNT}/app.slice")]);
+        assert_eq!(
+            sets.node5,
+            [
+                format!("{ACCOUNT}/agents.slice/mycelium-other.service"),
+                format!("{ACCOUNT}/agents.slice/mycelium.service"),
+            ],
+            "a node was left out, or a unit that isn't one was named"
+        );
         assert_eq!(sets.agents4, [format!("{ACCOUNT}/agents.slice")]);
+        assert!(sets.unlisted.is_empty(), "{:?}", sets.unlisted);
         assert_eq!(sets.video5, [format!("{ACCOUNT}/app.slice/tuple.service")]);
+    }
+
+    // An agents.slice that couldn't be listed named no node, and their
+    // tunnels went by Joel's class unseen (shaper node tunnels round 3's
+    // F35); now it says why.
+    #[test]
+    fn an_agents_slice_that_can_t_be_listed_says_why() {
+        let root = tree(&[]);
+        let why = nodes(&root, "gone/agents.slice").expect_err("a missing slice listed");
+        assert!(why.starts_with("gone/agents.slice: "), "{why}");
     }
 
     #[test]
@@ -561,7 +630,24 @@ mod tests {
     }
 
     /// The rules nixos.nix loads, which match the sets' members.
-    const RULES: &str = include_str!("../shaper.nft");
+    const RULES: &str = include_str!("../../shaper.nft");
+
+    /// RULES a rule to a line, without its comments and blank lines.
+    fn rule_lines() -> Vec<&'static str> {
+        RULES
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect()
+    }
+
+    /// Where in `rules` the first rule starting `what` is.
+    fn rule_at(rules: &[&str], what: &str) -> usize {
+        rules
+            .iter()
+            .position(|rule| rule.starts_with(what))
+            .unwrap_or_else(|| panic!("no rule starts {what}"))
+    }
 
     // A typed turn goes as video for what its model calls send, not for all
     // a window's tools send: its rule jumps to chain typed, which sends a
@@ -575,17 +661,8 @@ mod tests {
     // a typed one.
     #[test]
     fn a_typed_turn_s_video_is_metered_and_read_after_what_marks_itself_bulk() {
-        let rules: Vec<&str> = RULES
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .collect();
-        let at = |what: &str| {
-            rules
-                .iter()
-                .position(|rule| rule.starts_with(what))
-                .unwrap_or_else(|| panic!("no rule starts {what}"))
-        };
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
         assert_eq!(
             rules[at("socket cgroupv2 level 5 @typed_video5")],
             "socket cgroupv2 level 5 @typed_video5 jump typed",
@@ -645,6 +722,65 @@ mod tests {
                 "a typed turn's video is read before what marks itself bulk ({cs1})"
             );
         }
+    }
+
+    // The build's check leaves out every cgroup rule, so only this pins the
+    // nodes' (shaper node tunnels round 2's F7): their set is of units, at
+    // level 5, and read after the sessions, the relay, typed turns and the
+    // home network, so it takes nothing they sort; it sends the nodes'
+    // straight sends as bulk, counted, and a call's class stays as it was.
+    // What's left of agents.slice is counted after it, and a node's
+    // packet never reaches that count.
+    #[test]
+    fn a_node_s_tunnels_go_as_bulk_after_everything_sorted_before() {
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
+        assert_eq!(
+            rules[at("set node5 ")],
+            "set node5 { typeof socket cgroupv2 level 5; }"
+        );
+        let jump = at("socket cgroupv2 level 5 @node5");
+        assert_eq!(rules[jump], "socket cgroupv2 level 5 @node5 goto agents");
+        // Below the rule that keeps a connection's class, a tunnel marked
+        // best before a restart would keep best for good (shaper node
+        // tunnels round 3's F22).
+        assert_eq!(
+            rules[jump + 1..jump + 3],
+            [
+                "socket cgroupv2 level 4 @agents4 counter name \"agentsleft\"",
+                "ct mark and 0x07000000 != 0 return",
+            ],
+            "the nodes' rule isn't read just before the rest of agents.slice is counted \
+             and a connection keeps its class"
+        );
+        assert_eq!(
+            rules[at("set agents4 ")],
+            "set agents4 { typeof socket cgroupv2 level 4; }"
+        );
+        for before in [
+            "ip daddr @local4 goto local",
+            "ip6 daddr @local6 goto local",
+            "socket cgroupv2 level 5 @awaited5",
+            "socket cgroupv2 level 5 @models5",
+            "socket cgroupv2 level 5 @typed_video5",
+            "socket cgroupv2 level 5 @typed5",
+        ] {
+            assert!(at(before) < jump, "the nodes' rule is read before {before}");
+        }
+        let agents = &rules[at("chain agents {") + 1..];
+        assert_eq!(
+            agents[..6],
+            [
+                "ct mark and 0x07000000 == 0x03000000 return",
+                "ct mark and 0x07000000 == 0x04000000 return",
+                "oifname != @vpnlinks oifname @uplinks counter name \"nodesent\" goto bulk",
+                "ct mark and 0x07000000 != 0 return",
+                "goto best",
+                "}",
+            ],
+            "chain agents doesn't keep a call's class, send the rest as bulk counted, \
+             and end classify"
+        );
     }
 
     #[test]
@@ -831,6 +967,7 @@ mod tests {
              flush set inet shaper bulk4\n\
              flush set inet shaper voice2\n\
              flush set inet shaper app4\n\
+             flush set inet shaper node5\n\
              flush set inet shaper agents4\n\
              flush set inet shaper video5\n\
              flush set inet shaper first5\n\

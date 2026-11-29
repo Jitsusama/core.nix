@@ -134,8 +134,8 @@ fn walks(wanted: &[(Named, i64)], known: &BTreeSet<Named>) -> BTreeMap<String, i
 
 /// The changes of `wanted` merged, `known` among them, and the repositories
 /// whose main couldn't be read: each repository still wanting one has its
-/// main's first-parent subjects read once, from its `origin/main` where it
-/// has one, else its `main`.
+/// main's first-parent subjects read once, from its main as `main_of` finds
+/// it.
 fn merged(
     wanted: &[(Named, i64)],
     repos: &Checkouts,
@@ -180,10 +180,43 @@ fn merged(
     (found, unread)
 }
 
-/// The merges on `path`'s main since `since`, by the pull request each
-/// merged as `merged_numbers` reads its subject, the first-parent log read
-/// once rather than walked for each; `None` where git couldn't read it.
-pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, String>> {
+/// The commit `path`'s main is at, so one walk reads one main however it
+/// moves meanwhile; `None` where git couldn't read it.
+pub(super) fn main_tip(path: &Path) -> Option<String> {
+    let path = path.to_string_lossy();
+    let main = format!("{}^{{commit}}", main_of(&path));
+    let tip = command("git", &["-C", &path, "rev-parse", "-q", "--verify", &main]).ok()?;
+    Some(tip.trim().to_owned())
+}
+
+/// The merges on `path`'s main at `tip` dated since `since`, by the pull
+/// request each merged as `merged_numbers` reads its subject, the
+/// first-parent log read once rather than walked for each; `None` where
+/// git couldn't read it.
+pub(super) fn merges_since(path: &Path, since: i64, tip: &str) -> Option<BTreeMap<u64, String>> {
+    first_parent(path, &format!("--since=@{since}"), tip)
+}
+
+/// The merges `path`'s main gained from `from` to `tip`, however long
+/// after its date each reached the main: `None` where `from` isn't on that
+/// main, as after a rewrite, or names no commit, or git couldn't read it,
+/// so the caller walks whole. One not written as a sha is never given to
+/// git (#7546's round, F1, F2, F23).
+pub(super) fn merges_after(path: &Path, from: &str, tip: &str) -> Option<BTreeMap<u64, String>> {
+    if from.is_empty() || !from.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let at = path.to_string_lossy();
+    command(
+        "git",
+        &["-C", &at, "merge-base", "--is-ancestor", from, tip],
+    )
+    .ok()?;
+    first_parent(path, &format!("^{from}"), tip)
+}
+
+/// The merges on the first-parent log of `tip` that `bound` leaves in.
+fn first_parent(path: &Path, bound: &str, tip: &str) -> Option<BTreeMap<u64, String>> {
     let path = path.to_string_lossy();
     let log = command(
         "git",
@@ -192,9 +225,9 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
             &path,
             "log",
             "--first-parent",
-            &format!("--since=@{since}"),
+            bound,
             "--format=%H %s",
-            main_of(&path),
+            tip,
         ],
     )
     .ok()?;
@@ -208,19 +241,54 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
     Some(merges)
 }
 
-/// A checkout's main: its `origin/main` where it has one, else its `main`.
+/// A checkout's main, as a full ref name so no other ref can shadow it:
+/// its prefetched `origin/main`, which git's background prefetch keeps
+/// fresh while plain fetches fail, where that holds its `origin/main`;
+/// else its `origin/main`; with only a prefetch, that; with neither, its
+/// own `main`. The prefetch is taken over origin's only as a descendant
+/// of it, as update-to-main takes a fetched main, since committer dates
+/// say nothing of order: a prefetch that stopped before a push rewrote
+/// main can't outrank a fetched main that dropped its merges. Where the
+/// two have diverged, the checkout can't say which is fresher, so
+/// origin's is read, as it was before the prefetch was, and the
+/// divergence is said, since a fetch would settle it; where both have
+/// stopped, nothing here can tell that main was rewritten.
 fn main_of(path: &str) -> &'static str {
-    if command(
-        "git",
-        &["-C", path, "rev-parse", "-q", "--verify", "origin/main"],
-    )
-    .is_ok()
-    {
-        "origin/main"
-    } else {
-        "main"
+    let git = |args: &[&str]| command("git", &[&["-C", path], args].concat()).is_ok();
+    let has = |name: &str| {
+        git(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{name}^{{commit}}"),
+        ])
+    };
+    let holds = |newer: &str, older: &str| git(&["merge-base", "--is-ancestor", older, newer]);
+    match (has(PREFETCHED_MAIN), has(ORIGIN_MAIN)) {
+        (true, true) if holds(PREFETCHED_MAIN, ORIGIN_MAIN) => PREFETCHED_MAIN,
+        (true, true) => {
+            if !holds(ORIGIN_MAIN, PREFETCHED_MAIN) {
+                eprintln!(
+                    "cadence: {path}'s prefetched main and origin/main have diverged, so \
+                     origin/main is read; a fetch would settle it"
+                );
+            }
+            ORIGIN_MAIN
+        }
+        (false, true) => ORIGIN_MAIN,
+        (true, false) => PREFETCHED_MAIN,
+        (false, false) => OWN_MAIN,
     }
 }
+
+/// A checkout's own main.
+const OWN_MAIN: &str = "refs/heads/main";
+
+/// Where a fetch keeps origin's main.
+const ORIGIN_MAIN: &str = "refs/remotes/origin/main";
+
+/// Where git's background prefetch (`git maintenance`) keeps origin's main.
+const PREFETCHED_MAIN: &str = "refs/prefetch/remotes/origin/main";
 
 /// The misses in `text`, each closed once its check merged on a main
 /// cadence reads, core's and the harness's, as `folder` and pi-packages

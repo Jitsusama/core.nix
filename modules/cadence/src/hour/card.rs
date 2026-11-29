@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use super::falling::Hour;
 use super::ledger::Seen;
 use super::lines::{figure, shown_lines};
-use super::measures::{Class, FINDINGS, HELD, Measure, UNRUN, UNSEEN, drag};
+use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
 use super::owing::by_owner;
 use super::stuck::Out;
 
@@ -55,6 +55,10 @@ pub struct Kept {
     /// The day the card last named the measures out three days running.
     #[serde(default)]
     pub out_told: Option<String>,
+    /// Since when the hour has kept the runs out, so a run can be judged a
+    /// week long only once a week of them is kept.
+    #[serde(default)]
+    pub out_from: Option<i64>,
     /// What the hour has seen of the asks list, so one written over is
     /// read as unread rather than as none of his asks.
     #[serde(default)]
@@ -127,25 +131,51 @@ fn drag_line(measures: &[Measure], due: &str) -> String {
             "Drag: none, every judged measure is in.".to_owned()
         };
     };
-    let to = if m.class == Class::Miss {
+    format!(
+        "Drag: {}, {} against at most {}, to {} by {due}.",
+        m.says,
+        figure(m.now),
+        figure(m.target.unwrap_or_default()),
+        to_whom(m),
+    )
+}
+
+/// Whom the line `m` goes to, as the card says it.
+fn to_whom(m: &Measure) -> &str {
+    if m.class == Class::Miss {
         "each miss's owner"
     } else if m.key == FINDINGS {
         "each finding's owner"
     } else if !by_owner(m).is_empty() {
         if m.class == Class::Cells {
             "each cell's owner"
+        } else if m.class == Class::Slip {
+            "each one's owner"
         } else {
             "each file's owner"
         }
     } else {
         owner_or_none(&m.owner)
-    };
-    format!(
-        "Drag: {}, {} against at most {}, to {to} by {due}.",
-        m.says,
-        figure(m.now),
-        figure(m.target.unwrap_or_default()),
-    )
+    }
+}
+
+/// The card's line naming the two worst red lines after the drag, which
+/// with it are their owners' first work, or none when there are none.
+fn next_worst_line(measures: &[Measure]) -> Option<String> {
+    let next: Vec<String> = worst(measures, FIRST_WORK)
+        .into_iter()
+        .skip(1)
+        .map(|m| {
+            format!(
+                "{}, {} against at most {}, to {}",
+                m.says,
+                figure(m.now),
+                figure(m.target.unwrap_or_default()),
+                to_whom(m),
+            )
+        })
+        .collect();
+    (!next.is_empty()).then(|| format!("Then, also first work: {}.", next.join("; ")))
 }
 
 /// The hour's card, at `at` and with the drag due at `due`, and what the
@@ -182,6 +212,9 @@ pub fn compose(
     }
     let (followed, unmoved) = follow(kept.drag.as_ref(), measures);
     let _ = writeln!(card, "{}", drag_line(measures, due));
+    if let Some(next) = next_worst_line(measures) {
+        let _ = writeln!(card, "{next}");
+    }
     if let Some(followed) = followed {
         let _ = writeln!(card, "{followed}");
     }
@@ -239,6 +272,7 @@ pub fn compose(
         fetched: kept.fetched.clone(),
         out: kept.out.clone(),
         out_told: kept.out_told.clone(),
+        out_from: kept.out_from,
         asks: kept.asks,
         red: kept.red.clone(),
         unread: None,
@@ -442,6 +476,35 @@ mod tests {
         assert!(
             all_in.contains("Clean zones:\n  all 1 within target\n"),
             "a clean zone with nothing past didn't say so: {all_in}"
+        );
+    }
+
+    #[test]
+    fn the_card_names_the_two_worst_after_the_drag_as_first_work_too() {
+        let owned = |key: &str, now: f64| {
+            let mut m = measure(key, Class::Ship, now, Some(1.0));
+            m.owner = key.to_uppercase();
+            m
+        };
+        let measures = [
+            owned("fourth", 2.0),
+            owned("first", 9.0),
+            owned("third", 3.0),
+            owned("second", 5.0),
+        ];
+        let (card, _) = compose("18:10", &measures, &Kept::default(), &none(), "tomorrow");
+        assert!(
+            card.contains(
+                "Drag: first said, 9 against at most 1, to FIRST by tomorrow.\nThen, also first \
+                 work: second said, 5 against at most 1, to SECOND; third said, 3 against at \
+                 most 1, to THIRD.\n"
+            ),
+            "the two worst after the drag weren't named as first work, in order: {card}"
+        );
+        let (one, _) = compose("18:10", &measures[1..2], &Kept::default(), &none(), "x");
+        assert!(
+            !one.contains("Then, also first work"),
+            "a card with only the drag named more first work: {one}"
         );
     }
 

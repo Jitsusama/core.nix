@@ -6,8 +6,9 @@
 // check (file-chooser.qml) reads a few real lines of shared-mime-info's
 // through it; these are the table's edges, which no folder there reaches:
 // the heaviest of two globs for an ending, the longest ending, a whole name
-// and a glob that's neither, kinds broader in a loop, and a glob's dot, its
-// wildcards, its letters and a lone ] taken as a program writes them.
+// and a glob that's neither, kinds broader in a loop, a glob's dot, its
+// wildcards, its letters and a lone ] taken as a program writes them, and
+// a glob written to take the engine its time ending in its bounds.
 import QtQuick
 import "FileKinds.js" as FileKinds
 import "Expect.js" as Expect
@@ -17,11 +18,12 @@ QtObject {
     Component.onCompleted: Expect.run(run)
 
     // A few lines as globs2 writes them, the heaviest first, with a
-    // comment, a line naming no glob, and a glob neither an ending nor a
-    // whole name.
+    // comment that would name an ending but for its #, a line naming no
+    // glob, and a glob neither an ending nor a whole name.
     readonly property string globs: [
-        "# shared-mime-info's globs2, as a stand-in",
+        "# shared-mime-info's globs2, as a stand-in, weight 50:text/x-comment:*.comment",
         "80:text/markdown:*.md",
+        "50:text/x-changelog:CHANGES.md",
         "50:text/x-readme:*.md",
         "60:application/x-compressed-tar:*.tar.gz",
         "50:application/gzip:*.gz",
@@ -53,7 +55,9 @@ QtObject {
         same("an ending of two parts is one", kinds.endings[".tar.gz"],
             "application/x-compressed-tar");
         same("only a whole name is a name; a comment, a line with no glob and a wild glob "
-            + "name nothing", kinds.names, { Makefile: "text/x-makefile" });
+            + "name nothing", kinds.names,
+            { "CHANGES.md": "text/x-changelog", Makefile: "text/x-makefile" });
+        same("a comment names no ending", ".comment" in kinds.endings, false);
         same("the kinds read keep what the table held beside them",
             FileKinds.kindsFrom({ names: {}, endings: {}, broader: { "a/b": ["c/d"] } }, globs)
                 .broader, { "a/b": ["c/d"] });
@@ -66,8 +70,9 @@ QtObject {
         same("in any letters", FileKinds.kindOf(kinds, "NOTES.MD"), "text/markdown");
         same("its longest ending first", FileKinds.kindOf(kinds, "backup.tar.gz"),
             "application/x-compressed-tar");
-        same("a whole name before an ending", FileKinds.kindOf(kinds, "Makefile"),
-            "text/x-makefile");
+        same("a whole name before an ending", FileKinds.kindOf(kinds, "CHANGES.md"),
+            "text/x-changelog");
+        same("one with no ending", FileKinds.kindOf(kinds, "Makefile"), "text/x-makefile");
         same("a file nothing names is no kind", FileKinds.kindOf(kinds, "LICENSE"), "");
 
         same("a group holds its kinds", FileKinds.isKind(kinds, "image/png", "image/*", 0),
@@ -99,6 +104,7 @@ QtObject {
         same("a lone ] is itself",
             FileKinds.wants(kinds, { name: "Odd", globs: ["x].txt"], kinds: [] }, "x].txt", ""),
             true);
+        bounded(kinds);
 
         const plain = { name: "Plain Text", globs: [], kinds: ["text/plain"] };
         same("a kind passes the kinds it's one of",
@@ -111,5 +117,31 @@ QtObject {
                 "image/png"), true);
         same("a filter naming nothing passes nothing",
             FileKinds.wants(kinds, { name: "None" }, "notes.md", ""), false);
+    }
+
+    // A program names its own globs, and each star the engine backtracks
+    // over multiplies the tries a name that fails takes, so a glob of many
+    // stars over the longest name a folder holds would hold the chooser for
+    // good. Runs of stars are one, and a glob past its bounds passes
+    // nothing, so the worst glob passed ends at once.
+    function bounded(kinds) {
+        const same = Expect.same;
+        const wants = (glob, name) =>
+            FileKinds.wants(kinds, { name: "Wild", globs: [glob], kinds: [] }, name, "");
+        same("a run of stars is one", wants("a**.txt", "ab.txt"), true);
+        same("in a glob of stars and no more", wants("*****", "anything"), true);
+        const longest = "a".repeat(255);
+        const began = Date.now();
+        same("a glob of too many stars passes nothing", wants("*a*a*a*a*a*a*a*a*b", longest),
+            false);
+        same("even one that would pass", wants("*a*a*a*a*a*a*a*a*", longest), false);
+        same("nor one too long", wants(`${longest}*`, longest), false);
+        same("a glob at its bounds fails a name as it should", wants("**a*a***b", longest),
+            false);
+        same("and passes one", wants("*a*a*b", `${longest}b`), true);
+        // Far past what the bounded globs take, far short of what an
+        // unbounded one does.
+        const took = Date.now() - began;
+        Expect.expect("the worst globs end at once", took < 2000, `they took ${took} ms`);
     }
 }

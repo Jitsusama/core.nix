@@ -9,7 +9,9 @@
 //! looking for networks too long with a saved one in range is told to join
 //! it (stall.rs). A card moved between a network's access points is
 //! followed until it's there, somewhere else or lost, and how long that took
-//! said (arrive.rs).
+//! said (arrive.rs). Each change of access point begun during a call, by
+//! wifid, Joel, the point or wpa_supplicant, is said with how long the
+//! card's traffic stopped for it (cost.rs).
 //!
 //! Once a card's network reaches beyond itself, as networkd sees it, wifid
 //! checks whether it really does or wants a sign-in first. It checks again
@@ -33,6 +35,7 @@ mod card;
 mod check;
 mod choose;
 mod cli;
+mod cost;
 mod detail;
 mod echo;
 mod face;
@@ -91,6 +94,7 @@ use air::AccessPoint;
 use arrive::{Arrivals, Short, Unreached};
 use card::Card;
 use check::{Checker, Settings, Verdict};
+use cost::Costs;
 use detail::Polled;
 use face::Face;
 use frequencies::Avoided;
@@ -272,7 +276,6 @@ async fn serve(
     let state = watch::Sender::new(State::default());
     // Whether Joel's on a call, as his session tells the rows socket.
     let calling = watch::Sender::<calling::Calling>::default();
-    let avoided = avoided();
     let arrivals = RefCell::new(Arrivals::default());
     // A switch restarts wifid, and the hand-over below would hold a card
     // to the point it's on, so each warning still lasting is taken in
@@ -289,9 +292,10 @@ async fn serve(
         store,
         key,
         secrets,
-        avoided: &avoided,
+        avoided: &avoided(),
         seen,
         arrivals: &arrivals,
+        costs: &RefCell::new(Costs::new(calling.subscribe())),
         warned: &warned,
         state: &state,
         picked: RefCell::default(),
@@ -320,7 +324,7 @@ async fn serve(
         .build();
     let signals = drained(MessageStream::for_match_rule(rule, &bus, None).await?);
     let owner = supplicant_owner(&owners).await;
-    let mut air = Air::new(state.clone(), seen, &arrivals, owner);
+    let mut air = Air::new(state.clone(), seen, &arrivals, wifid.costs, owner);
     air.hear_all(&bus, &supplicant).await;
     wifid.settle_joins().await;
 
@@ -447,6 +451,13 @@ async fn follow(
                 let was = radios.on();
                 radios.take_in(event);
                 change(state, |state| state.radio(radios.on()));
+                // However the radio went off, each card went off the air
+                // as asked, so no step it takes then is a change of point.
+                if was && !radios.on() {
+                    let cards = wifid.cards_on(None);
+                    let said = wifid.costs.borrow_mut().radio_off(cards, Instant::now());
+                    cost::told(said);
+                }
                 // The kernel takes every card's link down as its radio
                 // goes off, and wpa_supplicant brings them back up only
                 // when it can trace every Wi-Fi switch to its radio, so
@@ -511,10 +522,8 @@ async fn follow(
                 }
             }
             Some(sleep) = sleeps.recv() => {
-                if wakes(&sleep) {
-                    wifid.retime_warnings();
-                    networks.asked.send_modify(|asked| *asked += 1);
-                }
+                let keep_offs = (wifid.warned, wifid.arrivals, wifid.state);
+                take_sleep(&sleep, keep_offs, &networks.asked);
             }
             else => return Ok(()),
         }
@@ -525,6 +534,55 @@ async fn follow(
 /// `start` as the machine goes to sleep, and its end as it wakes.
 fn wakes(sleep: &PrepareForSleep) -> bool {
     sleep.args().is_ok_and(|args| !args.start)
+}
+
+/// Where a keep-off is timed again as the machine wakes: the warnings
+/// kept, what the moves keep off and what the chooser keeps off.
+type KeepOffs<'a> = (
+    &'a RefCell<Warned>,
+    &'a RefCell<Arrivals>,
+    &'a watch::Sender<State>,
+);
+
+/// Takes in logind's word that the machine goes to sleep or wakes: as it
+/// wakes, each keep-off is timed again by its warning and every network
+/// is checked again (`asked`); as it goes to sleep, nothing is done. Over
+/// the parts it touches rather than `Wifid`, which holds the buses, so a
+/// test can drive it.
+fn take_sleep(sleep: &PrepareForSleep, keep_offs: KeepOffs<'_>, asked: &watch::Sender<u64>) {
+    if wakes(sleep) {
+        retime_warnings(keep_offs, clocks_now());
+        asked.send_modify(|asked| *asked += 1);
+    }
+}
+
+/// Times each keep-off again by the warning kept of it, as the machine
+/// wakes, `clocks` being now on both clocks as `clocks_now` reads them. A
+/// point's warning runs by the point's own clock, which went on as the
+/// laptop slept, but an `Instant` stops then, so a keep-off timed by one
+/// outlasted the point's word by the sleep, and ended later than the same
+/// warning read back after a restart (warned.rs). A keep-off whose warning
+/// couldn't be kept stays as it was.
+fn retime_warnings((warned, arrivals, state): KeepOffs<'_>, clocks: io::Result<(Instant, Boot)>) {
+    let (now, boot) = match clocks {
+        Ok(clocks) => clocks,
+        Err(error) => {
+            eprintln!(
+                "<4>can't time the keep-offs again as wifid wakes, as it can't read the boot \
+                 clock: {error}"
+            );
+            return;
+        }
+    };
+    for (card, point, until) in warned.borrow().ends(now, boot) {
+        arrivals.borrow_mut().retimed(&card, &point, until);
+        change(state, |state| state.retimed(&card, &point, until));
+        let left = until.saturating_duration_since(now);
+        if !left.is_zero() {
+            let left = minutes_more(left);
+            println!("<7>{card} keeps off {point} for {left}, timed as it woke");
+        }
+    }
 }
 
 /// Takes in every signal of wpa_supplicant's queued now, once the tasks
@@ -847,6 +905,8 @@ struct Air<'a> {
     seen: &'a RefCell<Seen>,
     /// The moves on their way, followed to where they end.
     arrivals: &'a RefCell<Arrivals>,
+    /// What each change of access point during a call cost.
+    costs: &'a RefCell<Costs>,
     /// Which cards have been looking for networks too long.
     stalls: Stalls,
     /// The cards that have just come off a network, by name, for their
@@ -900,6 +960,7 @@ impl<'a> Air<'a> {
         state: watch::Sender<State>,
         seen: &'a RefCell<Seen>,
         arrivals: &'a RefCell<Arrivals>,
+        costs: &'a RefCell<Costs>,
         owner: Option<String>,
     ) -> Self {
         Air {
@@ -908,6 +969,7 @@ impl<'a> Air<'a> {
             cards: HashMap::new(),
             seen,
             arrivals,
+            costs,
             stalls: Stalls::default(),
             left: Vec::new(),
             settled: Vec::new(),
@@ -1002,6 +1064,10 @@ impl<'a> Air<'a> {
         if !self.own(bus, sender).await {
             return self.said_by_another(bus, message).await;
         }
+        // A change during a call that ran out its time, or outlived the
+        // call, is said as wpa_supplicant next says anything.
+        let lapsed = self.costs.borrow_mut().lapsed(Instant::now());
+        cost::told(lapsed);
         let body = message.body();
         match member.as_str() {
             "BSSAdded" => {
@@ -1157,6 +1223,11 @@ impl<'a> Air<'a> {
             println!("<4>{card} was asked to move in a shape wifid can't read");
             return;
         };
+        // Heeded by wpa_supplicant or a move of wifid's, the card's next
+        // change is the point's.
+        self.costs
+            .borrow_mut()
+            .asked(&card, cost::Way::Steered, Instant::now());
         // A point warns again until the card is gone, so one asked again
         // as it looks for the points named takes the newer ask as the look
         // ends, rather than stopping the look it's waiting on.
@@ -1214,6 +1285,7 @@ impl<'a> Air<'a> {
         });
         let said = credited(point, self.at.get(path.as_str()).map(String::as_str));
         let on = self.joined(bus, path, said.as_deref()).await;
+        self.cost_landed(card, on.as_deref(), now);
         let arrived = self.arrivals.borrow_mut().joined(card, on.as_deref(), now);
         if let Some(arrived) = arrived {
             println!("{}", arrived.said(card));
@@ -1271,6 +1343,7 @@ impl<'a> Air<'a> {
                 if step != before {
                     println!("<7>{card} is {step}");
                     self.passed.remove(&card);
+                    self.cost_stepped(&card, &step, now);
                 }
                 self.stalls.step(&card, &step, Instant::now());
                 if left {
@@ -1300,6 +1373,9 @@ impl<'a> Air<'a> {
                 change(&self.state, |state| state.at(&card, point));
                 let joined = self.cards.get(path.as_str());
                 let joined = !landed && joined.is_some_and(|(_, step)| step == "completed");
+                if let Some(heard) = bssid.as_ref().filter(|_| joined) {
+                    self.cost_landed(&card, Some(&heard.bssid), now);
+                }
                 let arrived = bssid.filter(|_| joined).and_then(|heard| {
                     self.arrivals
                         .borrow_mut()
@@ -1332,6 +1408,22 @@ impl<'a> Air<'a> {
             };
             self.troubled(bus, path, trouble).await;
         }
+    }
+
+    /// Takes in a step the card newly took for what a change of access
+    /// point during a call costs, from the point it was last said at. Taken
+    /// before this signal's point, so a step off it names the point left.
+    fn cost_stepped(&self, card: &str, step: &str, now: Instant) {
+        let at = self.state.borrow().point_of(card);
+        let mut costs = self.costs.borrow_mut();
+        costs.stepped(card, step, at.as_deref(), now);
+    }
+
+    /// Takes in the card's join landing on `to` for what a change of access
+    /// point during a call costs, saying the change it ends.
+    fn cost_landed(&self, card: &str, to: Option<&str>, now: Instant) {
+        let moved = self.costs.borrow_mut().landed(card, to, now);
+        cost::told(moved);
     }
 
     /// Says what went wrong on the card wpa_supplicant has at this path.
@@ -1418,6 +1510,8 @@ impl<'a> Air<'a> {
             if under(card, path) {
                 self.stalls.gone(name);
                 self.arrivals.borrow_mut().forget(name);
+                let moved = self.costs.borrow_mut().forget(name, Instant::now());
+                cost::told(moved);
                 // A look it was in when wpa_supplicant let it go never says
                 // it ended, and would hide the next one begun.
                 change(&self.state, |state| state.scanning(name, false));
@@ -1658,8 +1752,11 @@ fn landed_from(
 /// before then says so in no signal wifid hears, and would stay joining,
 /// its warnings never settled, until it next moved. `landing_of` reads
 /// whether a card has landed and the point it's at, as `landing` does, or
-/// says why it couldn't; each card it couldn't read is said, once, for
-/// the journal, as it's left joining.
+/// says why it couldn't; each card it couldn't read is said once, as it's
+/// left joining, by a journal line, its priority with it, so the caller
+/// only writes each out. Unused, the lines would be lost without a word,
+/// so the compiler refuses a caller that drops them.
+#[must_use]
 async fn settle_joins_by(
     state: &watch::Sender<State>,
     landing_of: impl AsyncFn(&str) -> Result<(bool, Option<String>), String>,
@@ -1670,7 +1767,9 @@ async fn settle_joins_by(
         match landing_of(&card).await {
             Ok((true, point)) => change(state, |state| state.landed_at(&card, point)),
             Ok((false, _)) => {}
-            Err(error) => said.push(format!("can't read how far {card} has joined: {error}")),
+            Err(error) => said.push(format!(
+                "<4>can't read how far {card} has joined, so it's left joining: {error}"
+            )),
         }
     }
     said
@@ -1942,6 +2041,17 @@ fn clocks_now() -> io::Result<(Instant, Boot)> {
     Boot::now().map(|boot| (Instant::now(), boot))
 }
 
+/// Now, by an `Instant` and on the boot clock, read together as
+/// `clocks_now` reads them, but the `Instant` read all the same where the
+/// boot clock can't be, as a point is kept off by the moves and the
+/// chooser without it.
+fn now_on_either_clock() -> (Instant, io::Result<Boot>) {
+    match clocks_now() {
+        Ok((now, boot)) => (now, Ok(boot)),
+        Err(error) => (Instant::now(), Err(error)),
+    }
+}
+
 /// Keeps the moves and the chooser off each point whose warning a wifid
 /// before kept and that still lasts at `now`, `boot` on the boot clock,
 /// and says each for the journal: a move from there is let join what it
@@ -2176,6 +2286,8 @@ struct Wifid<'a> {
     seen: &'a RefCell<Seen>,
     /// The moves on their way, followed to where they end.
     arrivals: &'a RefCell<Arrivals>,
+    /// What each change of access point during a call cost.
+    costs: &'a RefCell<Costs>,
     /// The warnings still keeping a point off, kept for the next wifid.
     warned: &'a RefCell<Warned>,
     state: &'a watch::Sender<State>,
@@ -2357,9 +2469,11 @@ impl Wifid<'_> {
     /// are first followed, as `settle_joins_by` says, through wpa_supplicant.
     async fn settle_joins(&self) {
         let landing_of = async |card: &str| {
-            let path = self.supplicant.get_interface(card).await.map_err(|error| {
-                format!("wpa_supplicant can't find it, so it's left joining: {error}")
-            })?;
+            let path = self
+                .supplicant
+                .get_interface(card)
+                .await
+                .map_err(|error| format!("wpa_supplicant can't find it: {error}"))?;
             let read = match interface(self.bus, path).await {
                 Ok(interface) => landing(&interface).await,
                 Err(error) => Err(error),
@@ -2368,35 +2482,7 @@ impl Wifid<'_> {
             Ok((landed, point.as_ref().map(ToString::to_string)))
         };
         for said in settle_joins_by(self.state, landing_of).await {
-            eprintln!("<4>{said}");
-        }
-    }
-
-    /// Times each keep-off again by the warning kept of it, as the machine
-    /// wakes. A point's warning runs by the point's own clock, which went
-    /// on as the laptop slept, but an `Instant` stops then, so a keep-off
-    /// timed by one outlasted the point's word by the sleep, and ended
-    /// later than the same warning read back after a restart (warned.rs).
-    /// A keep-off whose warning couldn't be kept stays as it was.
-    fn retime_warnings(&self) {
-        let (now, boot) = match Boot::now() {
-            Ok(boot) => (Instant::now(), boot),
-            Err(error) => {
-                eprintln!(
-                    "<4>can't time the keep-offs again as wifid wakes, as it can't read the boot \
-                     clock: {error}"
-                );
-                return;
-            }
-        };
-        for (card, point, until) in self.warned.borrow().ends(now, boot) {
-            self.arrivals.borrow_mut().retimed(&card, &point, until);
-            change(self.state, |state| state.retimed(&card, &point, until));
-            let left = until.saturating_duration_since(now);
-            if !left.is_zero() {
-                let left = minutes_more(left);
-                println!("<7>{card} keeps off {point} for {left}, timed as it woke");
-            }
+            eprintln!("{said}");
         }
     }
 
@@ -2793,6 +2879,12 @@ impl Wifid<'_> {
         self.arrivals.borrow_mut().forget(&card.name);
         let was_stopped = self.stopped.borrow_mut().remove(&card.name);
         self.let_go(&card.name, false).await;
+        // Marked before it's asked, as the card can leave its point before
+        // the ask returns, and unmarked where it's refused.
+        let asked = Instant::now();
+        self.costs
+            .borrow_mut()
+            .asked(&card.name, cost::Way::Joel, asked);
         let selected = match self.supplicant.get_interface(&card.name).await {
             Ok(at) => match interface(self.bus, at).await {
                 Ok(interface) => interface.select_network(&path.as_ref()).await,
@@ -2801,6 +2893,7 @@ impl Wifid<'_> {
             Err(error) => Err(error),
         };
         if let Err(error) = selected {
+            self.costs.borrow_mut().unasked(&card.name, asked);
             // Left off its network still, a card Joel left stays so.
             if was_stopped {
                 self.stopped.borrow_mut().insert(card.name.clone());
@@ -3099,8 +3192,8 @@ impl Wifid<'_> {
                 let _ = done.send(self.ready(&bssid).await);
                 return;
             }
-            Ask::Roam { bssid, done } => {
-                let _ = done.send(self.roam(&bssid, joining, Missed::GoesBack).await);
+            Ask::Roam { bssid, way, done } => {
+                let _ = done.send(self.roam(&bssid, joining, Missed::GoesBack, way).await);
                 return;
             }
             Ask::Leave { name, done } => {
@@ -3125,10 +3218,13 @@ impl Wifid<'_> {
                 return;
             }
             Ask::Radio { on, done } => {
-                let _ = done.send(radio(on));
+                let _ = done.send(self.turn_radio(on));
                 return;
             }
-            Ask::Forget { name, done } => (self.store.forget(&name).map(|_| ()), done),
+            Ask::Forget { name, done } => {
+                let _ = done.send(self.forget(&name).await);
+                return;
+            }
             Ask::Trust {
                 name,
                 trusted,
@@ -3143,17 +3239,64 @@ impl Wifid<'_> {
         let _ = done.send(answer);
     }
 
-    /// Takes every card on the network off it.
-    async fn leave(&self, name: &str) -> Result<(), Refused> {
-        let cards: Vec<String> = self
-            .state
+    /// The cards on a network, or on any where `name` is none.
+    fn cards_on(&self, name: Option<&str>) -> Vec<String> {
+        self.state
             .borrow()
             .described()
             .cards
             .into_iter()
-            .filter(|card| card.network.as_deref() == Some(name))
+            .filter(|card| {
+                card.network.is_some()
+                    && name.is_none_or(|name| card.network.as_deref() == Some(name))
+            })
             .map(|card| card.name)
-            .collect();
+            .collect()
+    }
+
+    /// Forgets the network. Its cards go off the air as Joel asked, so the
+    /// disconnect it makes is no change of point for what one during a
+    /// call costs, said so before it's asked, and taken back where it's
+    /// refused.
+    async fn forget(&self, name: &str) -> Result<(), Refused> {
+        let cards = self.cards_on(Some(name));
+        let now = Instant::now();
+        for card in &cards {
+            self.costs.borrow_mut().left(card, now);
+        }
+        let forgot = match self.store.forget(name) {
+            Ok(_) => self.given_everything().await,
+            Err(failure) => Err(refused(failure)),
+        };
+        if forgot.is_err() {
+            for card in &cards {
+                self.costs.borrow_mut().unleft(card);
+            }
+        }
+        forgot
+    }
+
+    /// Turns every Wi-Fi radio on or off. Turned off, each card on a
+    /// network goes off the air as Joel asked, which is no change of point
+    /// for what one during a call costs, said so before it's asked.
+    fn turn_radio(&self, on: bool) -> Result<(), Refused> {
+        let cards = if on { Vec::new() } else { self.cards_on(None) };
+        let now = Instant::now();
+        for card in &cards {
+            self.costs.borrow_mut().left(card, now);
+        }
+        let turned = radio(on);
+        if turned.is_err() {
+            for card in &cards {
+                self.costs.borrow_mut().unleft(card);
+            }
+        }
+        turned
+    }
+
+    /// Takes every card on the network off it.
+    async fn leave(&self, name: &str) -> Result<(), Refused> {
+        let cards = self.cards_on(Some(name));
         if cards.is_empty() {
             return Err(Refused::NotJoined);
         }
@@ -3180,16 +3323,26 @@ impl Wifid<'_> {
     /// back to the network it left, and one that won't leave keeps its
     /// move.
     async fn leave_card(&self, card: &str) -> zbus::Result<()> {
-        let at = self.supplicant.get_interface(card).await?;
+        // A leave is no change of point for what one during a call costs,
+        // said so before it's asked, as the card can step off its point
+        // before the disconnect returns.
+        self.costs.borrow_mut().left(card, Instant::now());
         // Between one try and the next, as a way back is or a card that
         // fell off, wpa_supplicant refuses a disconnect and would join at
         // its next try, so the card is taken off that try as it begins
         // (`leaving`). networkd can still say it's on that network until
         // it hears it fell off.
-        let between = match interface(self.bus, at).await?.disconnect().await {
+        let disconnected = async {
+            let at = self.supplicant.get_interface(card).await?;
+            interface(self.bus, at).await?.disconnect().await
+        };
+        let between = match disconnected.await {
             Ok(()) => false,
             Err(zbus::Error::MethodError(error, _, _)) if error.as_str() == NOT_CONNECTED => true,
-            Err(error) => return Err(error),
+            Err(error) => {
+                self.costs.borrow_mut().unleft(card);
+                return Err(error);
+            }
         };
         self.arrivals.borrow_mut().forget(card);
         self.stopped.borrow_mut().insert(card.to_owned());
@@ -3219,6 +3372,10 @@ impl Wifid<'_> {
         let Some(asked) = self.leaving.borrow().get(card).copied() else {
             return;
         };
+        // Said again before it's asked, as the leave's first say is let go
+        // of once `GIVES_UP` passes with no step, as tries can take
+        // (`Costs::left`).
+        self.costs.borrow_mut().left(card, Instant::now());
         let left = async {
             interface(self.bus, self.supplicant.get_interface(card).await?)
                 .await?
@@ -3239,10 +3396,13 @@ impl Wifid<'_> {
             }
             // Tried again only at the try's end (`settled`), so said in
             // full: the card may stay on a network Joel left.
-            Err(error) => println!(
-                "<4>{card} wasn't taken off its next try, so may join the network Joel left: \
-                 {error}"
-            ),
+            Err(error) => {
+                self.costs.borrow_mut().unleft(card);
+                println!(
+                    "<4>{card} wasn't taken off its next try, so may join the network Joel \
+                     left: {error}"
+                );
+            }
         }
     }
 
@@ -3284,12 +3444,16 @@ impl Wifid<'_> {
     /// new point, and a card reaching the one it went back to would be
     /// counted elsewhere and let go. A card in the join the shell asked
     /// for, `joining`, has its networks turned on by the join as it ends.
-    /// One that misses its point goes where `missed` says.
+    /// One that misses its point goes where `missed` says. The card's next
+    /// change is marked as made `way` before it's asked, as it can leave
+    /// its point before the ask returns, and unmarked where it's refused
+    /// (cost.rs).
     async fn roam(
         &self,
         bssid: &str,
         joining: Option<&str>,
         missed: Missed,
+        way: cost::Way,
     ) -> Result<(), Refused> {
         let roamer = self.state.borrow().roamer(bssid);
         let card = match roamer {
@@ -3306,7 +3470,13 @@ impl Wifid<'_> {
                 return Err(refused);
             }
         };
-        self.roam_card(&card, bssid, joining, missed).await
+        let asked = Instant::now();
+        self.costs.borrow_mut().asked(&card, way, asked);
+        let moved = self.roam_card(&card, bssid, joining, missed).await;
+        if moved.is_err() {
+            self.costs.borrow_mut().unasked(&card, asked);
+        }
+        moved
     }
 
     /// Moves that card to the access point, as `roam` says: for a caller
@@ -4122,8 +4292,7 @@ impl Wifid<'_> {
             let lasts = request.keeps_off(&followed);
             // The boot clock is read with `now`, as the kept copy of the
             // warning's end is carried between them by their gap.
-            let now = Instant::now();
-            let boot = Boot::now();
+            let (now, boot) = now_on_either_clock();
             let until = lasts.map(|lasts| now + lasts);
             self.arrivals
                 .borrow_mut()
@@ -4721,8 +4890,19 @@ mod tests {
     #[tokio::test]
     async fn a_card_found_joining_as_wifid_starts_is_settled_once_landed_or_said_unread() {
         const DESK: &str = "/fi/w1/wpa_supplicant1/Interfaces/1/BSSs/3";
+        const DESK_ADDRESS: &str = "02:00:00:00:03:00";
         let state = watch::Sender::new(State::default());
         change(&state, |state| {
+            let desk = air::Heard {
+                name: "Lantern".to_owned(),
+                security: state::Security::Personal,
+                signal: -50,
+                bssid: DESK_ADDRESS.to_owned(),
+                frequency: 2437,
+                age: 0,
+                radio: radio::Radio::default(),
+            };
+            state.heard(DESK, Some(desk), boot::Instant::now());
             for card in ["wlan2", "wlan3", "wlan4"] {
                 state.joining(card);
             }
@@ -4742,9 +4922,18 @@ mod tests {
              unread was taken as landed"
         );
         assert_eq!(
+            state.borrow().point_of("wlan2").as_deref(),
+            Some(DESK_ADDRESS),
+            "a card found landed as wifid started wasn't put at the point it landed on"
+        );
+        assert_eq!(
             said,
-            vec!["can't read how far wlan4 has joined: wpa_supplicant can't find it".to_owned()],
-            "a card whose join couldn't be read wasn't said once"
+            vec![
+                "<4>can't read how far wlan4 has joined, so it's left joining: wpa_supplicant \
+                 can't find it"
+                    .to_owned()
+            ],
+            "a card whose join couldn't be read wasn't said once, as left joining"
         );
     }
 
@@ -4773,6 +4962,7 @@ mod tests {
 
     #[test]
     fn the_keep_offs_are_timed_again_as_the_machine_wakes_not_as_it_sleeps() {
+        const DESK: &str = "02:00:00:00:01:00";
         let said = |start: bool| {
             let message = zbus::Message::signal(
                 "/org/freedesktop/login1",
@@ -4783,14 +4973,43 @@ mod tests {
             .expect("logind's word of sleep couldn't be built");
             PrepareForSleep::from_message(message).expect("not logind's word of sleep")
         };
+        let folder = tempfile::tempdir().expect("a folder");
+        let (now, boot) = clocks_now().expect("the boot clock");
+        let mut warned = Warned::none(&folder.path().join("warned"));
+        warned
+            .warned("wlan2", DESK, now + Duration::from_secs(600), (now, boot))
+            .expect("kept");
+        let warned = RefCell::new(warned);
+        // Kept off a minute, sooner than the warning ends, as a keep-off
+        // timed before a sleep differs from its warning once it wakes.
+        let minute = now + Duration::from_secs(60);
+        let arrivals = RefCell::new(Arrivals::default());
+        arrivals.borrow_mut().warned("wlan2", DESK, minute);
+        let state = watch::Sender::new(State::default());
+        change(&state, |state| state.kept_off("wlan2", DESK, minute));
+        let asked = watch::Sender::new(0);
+        let later = now + Duration::from_secs(120);
+        let kept_off_later = || {
+            (
+                arrivals.borrow().drops("wlan2", DESK, later),
+                state.borrow().warned_from("wlan2", later).is_some(),
+                *asked.borrow(),
+            )
+        };
 
-        assert!(
-            wakes(&said(false)),
-            "logind's word that the machine wakes wasn't taken as waking"
+        take_sleep(&said(true), (&warned, &arrivals, &state), &asked);
+        assert_eq!(
+            kept_off_later(),
+            (false, false, 0),
+            "going to sleep timed a keep-off again by its warning, or checked the networks again"
         );
-        assert!(
-            !wakes(&said(true)),
-            "logind's word that the machine sleeps was taken as waking"
+        take_sleep(&said(false), (&warned, &arrivals, &state), &asked);
+
+        assert_eq!(
+            kept_off_later(),
+            (true, true, 1),
+            "waking didn't time the moves' or the chooser's keep-off again by its warning, or \
+             check the networks again"
         );
     }
 
