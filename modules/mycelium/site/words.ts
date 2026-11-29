@@ -539,9 +539,9 @@ const SPACES = /[ \t\n\r\f]+/gu;
 // The space a page drops at either end, once each run is one; trim() would drop a
 // no-break space there too.
 const EDGE_SPACES = /^ | $/gu;
-// What a page draws as nothing: the format characters, as a zero-width space, a joiner or a
-// soft hyphen are, anywhere, and spaces of any kind at the end, among them or not.
-const UNSEEN = /\p{Cf}|[\s\p{Cf}]+$/gu;
+// The format characters a page draws as nothing, anywhere; trimEnd drops spaces at the end,
+// as an end-anchored run under /g would retry from each space, the square of a run's length.
+const UNSEEN = /\p{Cf}/gu;
 /**
  * What a key's tell writes out as a link has it, since a page can't run it
  * together or draws it as nothing: the spaces a page runs together, as
@@ -559,7 +559,7 @@ const asDrawn = (text: string): string => text.replace(SPACES, " ").replace(EDGE
  * A name as it reads once drawn, without what draws as nothing, so names
  * are compared as a reader sees them, though each is drawn as it is.
  */
-const asRead = (text = ""): string => asDrawn(text.replace(UNSEEN, ""));
+const asRead = (text = ""): string => asDrawn(text.replace(UNSEEN, "").trimEnd());
 
 /**
  * A network's id as a hint: the part of its key after its kind, as drawn,
