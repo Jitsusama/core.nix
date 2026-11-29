@@ -6,8 +6,9 @@ use disk_guard::config::Config;
 use disk_guard::logs::{KEEP, LIMIT};
 use disk_guard::plan::Class;
 use disk_guard::replaced::Uses;
+use disk_guard::sizes::Sizes;
 use disk_guard::snapshots::Boot;
-use disk_guard::survey::{Action, Offer, Sizes, World, survey};
+use disk_guard::survey::{Action, Offer, World, survey};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
@@ -137,6 +138,51 @@ pub fn surveyed_pinned(
     uses: &Uses,
     (at, sizes, awake): (f64, Sizes, &Awake),
 ) -> (Vec<Offer>, usize, Sizes) {
+    surveyed_asking(
+        config,
+        processes,
+        finished,
+        pinned,
+        ran,
+        uses,
+        (at, sizes, awake, &|| false),
+    )
+}
+
+/// What a survey at `at` offers after earlier ones sized what `sizes`
+/// holds, asking `stop` as it walks, and what it leaves sized for the next.
+pub fn offers_stopping(
+    config: &Config,
+    at: f64,
+    sizes: Sizes,
+    stop: &dyn Fn() -> bool,
+) -> (Vec<Offer>, Sizes) {
+    let none = BTreeMap::new();
+    let (found, _, sizes) = surveyed_asking(
+        config,
+        &[],
+        &|_| false,
+        &|_| false,
+        &none,
+        &Uses::default(),
+        (at, sizes, &Awake::default(), stop),
+    );
+    (found, sizes)
+}
+
+/// As `surveyed_pinned`, asking `stop` as the survey walks.
+fn surveyed_asking(
+    config: &Config,
+    processes: &[Process],
+    finished: &dyn Fn(&Path) -> bool,
+    pinned: &dyn Fn(&Path) -> bool,
+    ran: &BTreeMap<String, f64>,
+    uses: &Uses,
+    (at, sizes, awake, stop): (f64, Sizes, &Awake, &dyn Fn() -> bool),
+) -> (Vec<Offer>, usize, Sizes) {
+    // As the daemon does before each survey.
+    let mut sizes = sizes;
+    sizes.began(at);
     let mut finished = |dir: &Path| finished(dir);
     let said = BTreeMap::new();
     let mut world = World {
@@ -156,14 +202,17 @@ pub fn surveyed_pinned(
         counted: std::cell::RefCell::default(),
         sizes: std::cell::RefCell::new(sizes),
         walked: 0,
-        stop: &|| false,
+        targets: &mut disk_guard::marks::Targets::default(),
+        stop,
     };
     let mut found = survey(config, &mut world);
     found.sort_by(|a, b| a.candidate.path.cmp(&b.candidate.path));
     let walked = world.walked;
-    // As the daemon does after each whole survey.
+    // As the daemon does after each whole survey a stop didn't cut short.
     let mut sizes = world.sizes.take();
-    sizes.ended();
+    if !stop() {
+        sizes.ended();
+    }
     (found, walked, sizes)
 }
 
@@ -315,6 +364,73 @@ fn temp_leftovers_trash_and_scratch_are_offered() {
         scratched.action,
         Action::Entry {
             root: scratch.clone()
+        }
+    );
+}
+
+#[test]
+fn core_dumps_and_builds_no_nix_runs_are_offered_and_a_running_build_is_not() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let root = real(root.path());
+    let cores = dir(&root.join("coredump"));
+    let dump = cores.join(format!(
+        "core.app.1000.{}.4242.1700000000000000.zst",
+        "ab".repeat(16)
+    ));
+    file(&dump, "a dump");
+    let builds = dir(&root.join("builds"));
+    // Nix makes a build's folder private; one opened to others was kept.
+    let private = |path: &Path| {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+    };
+    let abandoned = dir(&builds.join("nix-4243-1"));
+    file(&abandoned.join("out"), "half built");
+    private(&abandoned);
+    let running = dir(&builds.join("nix-4244-1"));
+    private(&running);
+    let boot = dir(&root.join("boot"));
+    let config = Config::parse(&format!(
+        r#"{{ "version": 1, "scope": "system", "boot": "{}", "sources": {{
+             "cores": {{ "kind": "coredumps", "path": "{}" }},
+             "builds": {{ "kind": "nix-builds", "path": "{}" }} }} }}"#,
+        boot.display(),
+        cores.display(),
+        builds.display()
+    ))
+    .unwrap();
+    // The worker that made the running build, started before it.
+    let worker = Process {
+        pid: 4244,
+        exe: Some(PathBuf::from("/run/current-system/sw/bin/nix-daemon")),
+        cmdline: vec![OsString::from("nix-daemon")],
+        readable: true,
+        ..Default::default()
+    };
+    let found = offers(&config, &[worker], &|_| false);
+    let paths: Vec<&Path> = found
+        .iter()
+        .map(|offer| offer.candidate.path.as_path())
+        .collect();
+    assert_eq!(
+        paths,
+        [abandoned.as_path(), dump.as_path()],
+        "the running build was offered, or the others weren't"
+    );
+    let offered = find(&found, &dump);
+    assert_eq!(offered.candidate.class, Class::Coredump);
+    assert_eq!(
+        offered.action,
+        Action::Entry {
+            root: cores.clone()
+        }
+    );
+    let offered = find(&found, &abandoned);
+    assert_eq!(offered.candidate.class, Class::NixBuild);
+    assert_eq!(
+        offered.action,
+        Action::Entry {
+            root: builds.clone()
         }
     );
 }

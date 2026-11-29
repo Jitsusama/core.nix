@@ -17,7 +17,8 @@ const CARRIED_ALIKE: f64 = 0.75;
 const QUOTED_LEAST: usize = 16;
 
 /// How long a pain is kept, and hits are counted over; one sent and not
-/// yet fixed is kept past it, as only its fix running closes it.
+/// yet closed is kept past it, as only its fix running, or its owner's
+/// word that it was none, closes it.
 pub const KEPT_MS: i64 = 14 * 86_400_000;
 
 /// A landing its question's thread led to, or one naming its entry: the
@@ -55,6 +56,20 @@ pub struct Heard {
     pub hits: usize,
     /// Whether a ledger line already carries it.
     pub carried: bool,
+    /// When a run first found it said in a cell kept apart, kept so a run
+    /// whose node names other cells but not its session, or that carried
+    /// it on into another cell, still keeps it from the keeper, while the
+    /// routes keep `apart_in` apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart_at: Option<i64>,
+    /// The address of the cell it was found kept apart in, so it is kept
+    /// apart only while that cell is, not while any other is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart_in: Option<String>,
+    /// When a run first gave it up, said in a cell kept apart, so the
+    /// hour says so for an hour from then and no longer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given_up_at: Option<i64>,
     /// The cell it was sent to, and when.
     #[serde(default)]
     pub to: Option<String>,
@@ -63,6 +78,9 @@ pub struct Heard {
     /// How many sends of it the node never took.
     #[serde(default)]
     pub tries: u32,
+    /// When its last send the node never took was tried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried_at: Option<i64>,
     /// The holders a send of it failed at, so a retry goes to another
     /// while one fits, however the holders' counts have moved since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -105,9 +123,21 @@ pub struct Heard {
     /// Each landing its thread led to, kept until a switch carries one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub landed: Vec<Landing>,
+    /// Why its owner said it was no pain, through `pain-points test
+    /// --none` on its line of the misses ledger, which closes it as a
+    /// landing the machine runs would.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub none: Option<String>,
 }
 
 impl Heard {
+    /// Whether it is closed: by a landing the machine runs, or by its
+    /// owner's word that it was no pain.
+    #[must_use]
+    pub const fn closed(&self) -> bool {
+        self.closed_by.is_some() || self.none.is_some()
+    }
+
     /// Whether it is a miss of ours for his ledger: sent to a cell, said
     /// where he wasn't in the void, carried by no ledger, and no stall.
     #[must_use]
@@ -170,6 +200,25 @@ pub fn carrier<'a>(words: &str, ledgers: &'a [Line]) -> Option<&'a Line> {
     })
 }
 
+/// Why each pain the misses ledger `text` holds was said to be none, by
+/// its key: a line pain-points wrote of it whose owner gave why, with the
+/// time they said it, as cadence reads a miss said none. A line giving
+/// why with no time stays open there, so it does here.
+pub fn said_none(text: &str) -> Vec<(String, String)> {
+    text.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|line| {
+            line.get("none_at_ms")
+                .is_some_and(serde_json::Value::is_i64)
+        })
+        .filter_map(|line| {
+            let key = line.get(super::missed::PAIN)?.as_str()?;
+            let why = line.get("none")?.as_str()?.trim();
+            (!why.is_empty()).then(|| (key.to_owned(), why.to_owned()))
+        })
+        .collect()
+}
+
 /// How many of `kept` say the same as `words`, counting this one.
 pub fn hits(words: &str, kept: &[Heard]) -> usize {
     1 + kept
@@ -196,9 +245,13 @@ mod tests {
             failed: Vec::new(),
             hits: 1,
             carried: false,
+            apart_at: None,
+            apart_in: None,
+            given_up_at: None,
             to: None,
             routed_at: None,
             tries: 0,
+            tried_at: None,
             sends_failed_at: Vec::new(),
             sent_late_at: None,
             unnoted_since: None,
@@ -206,10 +259,31 @@ mod tests {
             answered_at: None,
             closed_by: None,
             closed_at: None,
+            none: None,
             thread: Vec::new(),
             shared: false,
             landed: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_none_is_read_only_with_its_why_and_the_time_it_was_said() {
+        let text = [
+            r#"{"pain": "no-time", "none": "he was describing"}"#,
+            r#"{"pain": "blank", "none": "   ", "none_at_ms": 5}"#,
+            r#"{"pain": "time-as-text", "none": "why", "none_at_ms": "5"}"#,
+            r#"{"pain": "time-as-float", "none": "why", "none_at_ms": 5.5}"#,
+            r#"{"none": "no pain named", "none_at_ms": 5}"#,
+            "not a line of JSON",
+            r#"{"pain": "said", "none": "  he was describing ", "none_at_ms": 5}"#,
+        ]
+        .join("\n");
+        assert_eq!(
+            said_none(&text),
+            [("said".to_owned(), "he was describing".to_owned())],
+            "a none with no time, a blank or mistyped one, or one naming no pain was read, \
+             or the one said wasn't, trimmed"
+        );
     }
 
     #[test]

@@ -116,9 +116,10 @@ const PAUSE: &str = "pause";
 const STEP: Duration = Duration::from_secs(6);
 
 /// How often the other machines are given the stops they lack: a stop
-/// heard reaches them within this and a run, however many machines hang,
-/// since every machine lacking it is given it at once, and one that hangs
-/// then waits a minute; well inside the five minutes a stop has to land
+/// heard reaches them within this and a [`CARRY_STEP`] for each sixteen
+/// lacking it, since they're given it sixteen at a time, each lot waiting
+/// for the one before, and one that hangs then waits a minute; for a mesh
+/// of tens of machines, well inside the five minutes a stop has to land
 /// in.
 const CARRY_EVERY: Duration = Duration::from_secs(5);
 
@@ -368,7 +369,8 @@ fn pressed(
 }
 
 /// What's kept, by each file's name, size and time, so a change to any
-/// of them is seen.
+/// of them is seen: what each other machine was given of a stop too, so
+/// a row names one that couldn't take it as soon as it's known.
 fn mark(state: &Path) -> Vec<(String, u64, u128)> {
     let one = |path: &Path| {
         let meta = fs::metadata(path).ok();
@@ -383,12 +385,14 @@ fn mark(state: &Path) -> Vec<(String, u64, u128)> {
         .iter()
         .map(|name| one(&state.join(name)))
         .collect();
-    let stops = fs::read_dir(state.join("stops"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| one(&entry.path()));
-    marked.extend(stops);
+    for folder in ["stops", pause::carry::CARRIED] {
+        let files = fs::read_dir(state.join(folder))
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| one(&entry.path()));
+        marked.extend(files);
+    }
     marked.sort();
     marked
 }

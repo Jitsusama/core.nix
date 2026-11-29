@@ -125,16 +125,11 @@ mod tests {
     use std::time::Duration;
 
     use super::saves;
-
-    fn place(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("reader-watch-{}-{name}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
-        dir
-    }
+    use crate::test_folder::TestFolder;
 
     #[test]
     fn a_save_in_place_and_a_save_moved_over_are_each_heard() {
-        let dir = place("saves");
+        let dir = TestFolder::new("watch-saves");
         let file = dir.join("page.md");
         std::fs::write(&file, "one").expect("the file");
         let (heard, hearing) = mpsc::channel();
@@ -154,12 +149,11 @@ mod tests {
             hearing.recv_timeout(Duration::from_secs(5)).is_ok(),
             "a save moved over is heard"
         );
-        std::fs::remove_dir_all(&dir).expect("cleaned");
     }
 
     #[test]
     fn another_file_in_the_folder_is_not_heard() {
-        let dir = place("another");
+        let dir = TestFolder::new("watch-another");
         let file = dir.join("page.md");
         std::fs::write(&file, "one").expect("the file");
         let (heard, hearing) = mpsc::channel();
@@ -170,12 +164,11 @@ mod tests {
             hearing.recv_timeout(Duration::from_millis(500)).is_err(),
             "another file isn't heard"
         );
-        std::fs::remove_dir_all(&dir).expect("cleaned");
     }
 
     #[test]
     fn a_watch_moved_on_hears_the_new_file_and_not_the_old() {
-        let dir = place("moved");
+        let dir = TestFolder::new("watch-moved");
         let first = dir.join("page.md");
         let beside = dir.join("beside.md");
         let below = dir.join("notes/below.md");
@@ -212,6 +205,5 @@ mod tests {
             hearing.recv_timeout(Duration::from_secs(5)).is_ok(),
             "the file below is heard"
         );
-        std::fs::remove_dir_all(&dir).expect("cleaned");
     }
 }

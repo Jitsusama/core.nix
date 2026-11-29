@@ -84,6 +84,21 @@ function screensSaid(times) {
     return screens.length === 0 ? "" : `; on ${screens.join(" and ")}`;
 }
 
+// How many whole ms Joel's chord came before an opening's frame at `sized`, on the monotonic clock
+// (KeyTimes.now) that frame is read on; -1 with no chord (`chordAt` below 0). The chord is a wall
+// time (Date.now), so it's taken across by reading `mono` and `wall`, the two clocks, side by
+// side now, and the time since the frame, `mono - sized`, comes off: the frame is timed as the
+// shell's thread first heard it swapped, before the keys' and the acts' handlers ran, so their
+// work isn't said as the opening's (F47 on #6984). The monotonic clock is read first, so a delay
+// between the two reads lengthens the chord's figure and never flatters the 50 ms bar.
+function chordBefore(chordAt, sized, mono, wall) {
+    if (chordAt < 0) {
+        return -1;
+    }
+    const monoNow = mono();
+    return Math.round(wall() - chordAt - (monoNow - sized));
+}
+
 // Where a set's time went, each part's median over those stamped with when the shell heard it and
 // when its frame began, or "" where none was: a key from its press.
 function wentTo(times) {
@@ -201,6 +216,22 @@ function drawerSaid(one) {
     return `launcher: drawer for ${quoted(one.key)} presented ${Math.round(one.at - one.from)} ms `
         + `from the key${partsSwapped([one], drawerParts)}, ${one.came ?? "the frame after"}`
         + screensSaid([one]);
+}
+
+// How long after its key a drawer is still timed from it. One served apart comes a round trip after
+// its row, 23 to 71 ms after its key in Joel's journal (Agents.qml, 18 and 19 November), and the
+// loaded test machine made one in up to 122 ms (WENUOW, 2026-11-09), so a drawer slow by a hundred
+// times the bar still says so. One made later than this came from a read that was lost and told
+// again, which Joel stopped waiting on long before: timed from the key, For You's said 785660 ms
+// and 392870 ms and swelled the day's p99 and slowest (Joel's journal, 27 November).
+const drawerKeyHolds = 10000;
+
+// When a drawer made at `made` is timed from, all on KeyTimes's clock: the key pressed at `keyAt`
+// that brought it, or 0 where it isn't timed from a key. A key pressed before the launcher last
+// shut, at `shutAt` (0 where it never has), was another opening's, so it times none of this one's
+// drawers, and nor does a key pressed drawerKeyHolds or more before the drawer was made.
+function drawerKeyed(keyAt, shutAt, made) {
+    return keyAt > shutAt && made - keyAt < drawerKeyHolds ? keyAt : 0;
 }
 
 // The keys gone into a drawer, `{ key, page, from, at, swapped, laid, screen, refresh }`, said as

@@ -13,9 +13,17 @@ the check held at each change are one rule, and its
 `comments-name-what-exists.sh` first sees that measure refuse a planted tree
 both ways, for a comment naming what isn't there and a waiting line nothing
 matches, each named.
-`checks.nix` runs all fifteen on core itself.
+`checks.nix` runs all fifteen on core itself, and
+`bash tools/rules-here/rules-here.sh` runs those that are a script over the
+tree on the working copy in about a minute, naming the rest.
 Many entries because each rule keeps its three files side by side, where a
 reader opening one finds the others, rather than in a folder of its own.
+`rust_source.py` is no rule: it reads Rust as code alone, past its strings and
+comments, for `every-assert-says-what-was-wrong` and `every-fixed-wait-says-why`,
+whose checks each take it beside the rule as one folder. The second first sees
+itself name just the bare sleeps of a planted Rust test,
+`every-fixed-wait-says-why-planted.rs.in`, which isn't named `.rs` so the rule
+doesn't count it among core's own tests.
 `every-script-finds-what-it-imports` first sees itself fail a planted tree
 and pass it once what it imports is on mypy's path, which
 `every-script-finds-what-it-imports.sh` writes, and runs on Linux, as the
@@ -48,6 +56,7 @@ removal shows in their treefmt check once they take core.
 | `programs-live-in-their-own-files`               | no program past five lines is a string in Nix                 |
 | `every-fixed-wait-says-why`                      | a sleep in a test says what it waits through                  |
 | `every-failed-read-says-why`                     | a file read whose failure becomes nothing says why            |
+| `every-timed-step-allows-for-load`               | a bound on a test step's time allows for a busy host          |
 | `every-assert-says-what-was-wrong`               | an assertion that can't show each side says what was wrong    |
 | `every-test-runs-or-fails`                       | a test that can't run fails rather than passing               |
 | `every-suppression-says-why`                     | a lint suppression says why, where it's made                  |

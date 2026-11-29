@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use zbus::zvariant::{OwnedValue, Value};
 
+use crate::boot::Instant;
 use crate::radio::Radio;
 use crate::state::Security;
 
@@ -13,6 +14,11 @@ use crate::state::Security;
 #[derive(Debug, Default)]
 pub struct AccessPoint {
     properties: HashMap<String, OwnedValue>,
+    /// When wpa_supplicant last said its `Age`. It says one only when a
+    /// look hears the point again (`wpas_notify_bss_seen`), so the age it
+    /// said grows by the time since, on the boot clock wpa_supplicant ages
+    /// it by, so a night asleep counts.
+    aged: Option<Instant>,
 }
 
 /// What the shell is told of an access point it could join.
@@ -26,24 +32,44 @@ pub struct Heard {
     pub bssid: String,
     /// Its channel, by frequency in MHz; 0 where wpa_supplicant doesn't say.
     pub frequency: u32,
-    /// How many seconds ago it was last heard.
+    /// How many seconds ago a look last heard it, as of when this was
+    /// read.
     pub age: u32,
     pub radio: Radio,
 }
 
 impl AccessPoint {
     pub fn new(properties: HashMap<String, OwnedValue>) -> AccessPoint {
-        AccessPoint { properties }
+        AccessPoint::said_at(properties, Instant::now())
+    }
+
+    /// As `new`, its age said at `now` on the boot clock.
+    fn said_at(properties: HashMap<String, OwnedValue>, now: Instant) -> AccessPoint {
+        let aged = properties.contains_key("Age").then_some(now);
+        AccessPoint { properties, aged }
     }
 
     /// Takes in what wpa_supplicant says changed.
     pub fn changed(&mut self, changed: HashMap<String, OwnedValue>) {
+        self.changed_at(changed, Instant::now());
+    }
+
+    /// As `changed`, said at `now` on the boot clock.
+    fn changed_at(&mut self, changed: HashMap<String, OwnedValue>, now: Instant) {
+        if changed.contains_key("Age") {
+            self.aged = Some(now);
+        }
         self.properties.extend(changed);
     }
 
     /// What the shell is told of it, unless it hides its name or is joined
     /// in a way wifid doesn't know.
     pub fn heard(&self) -> Option<Heard> {
+        self.heard_at(Instant::now())
+    }
+
+    /// As `heard`, its age as of `now` on the boot clock.
+    fn heard_at(&self, now: Instant) -> Option<Heard> {
         let name = String::from_utf8(self.bytes("SSID")?).ok()?;
         if name.is_empty() {
             return None;
@@ -71,10 +97,14 @@ impl AccessPoint {
         let frequency = self.frequency().unwrap_or_default();
         let bssid = self.bytes("BSSID").unwrap_or_default();
         let bssid = bssid.iter().map(|byte| format!("{byte:02x}"));
-        let age = match self.value("Age") {
+        let said = match self.value("Age") {
             Some(Value::U32(age)) => *age,
             _ => 0,
         };
+        let since = self
+            .aged
+            .map_or(0, |aged| now.saturating_duration_since(aged).as_secs());
+        let age = said.saturating_add(u32::try_from(since).unwrap_or(u32::MAX));
         Some(Heard {
             name,
             security,
@@ -161,6 +191,8 @@ const ACCOUNT: &[&str] = &[
 
 #[cfg(test)]
 mod tests {
+    use tokio::time::Duration;
+
     use super::*;
 
     fn owned(value: &Value<'_>) -> OwnedValue {
@@ -219,6 +251,53 @@ mod tests {
         assert_eq!((heard.frequency, heard.age), (2437, 4));
         let load = heard.radio.load.unwrap();
         assert_eq!((load.stations, load.busy), (3, 50));
+    }
+
+    #[test]
+    fn an_access_point_first_said_with_its_age_ages_from_then() {
+        let mut properties = access_point(b"Lantern", &["wpa-psk"], true, -58).properties;
+        properties.insert("Age".into(), owned(&Value::from(4u32)));
+        let said = Instant::now();
+        let lantern = AccessPoint::said_at(properties, said);
+
+        let later = said + Duration::from_secs(30);
+
+        assert_eq!(
+            lantern.heard_at(later).unwrap().age,
+            34,
+            "an age first said 30 s ago was taken as now's, as a look just heard it"
+        );
+    }
+
+    #[test]
+    fn an_access_point_s_age_grows_until_a_look_hears_it_again() {
+        let mut lantern = access_point(b"Lantern", &["wpa-psk"], true, -58);
+        let said = Instant::now();
+        lantern.changed_at(
+            HashMap::from([("Age".into(), owned(&Value::from(4u32)))]),
+            said,
+        );
+
+        let later = said + Duration::from_secs(30);
+        lantern.changed_at(
+            HashMap::from([("Signal".into(), owned(&Value::from(-60i16)))]),
+            later,
+        );
+        assert_eq!(
+            lantern.heard_at(later).unwrap().age,
+            34,
+            "an age said 30 s ago was taken as now's, as a look just heard it"
+        );
+
+        lantern.changed_at(
+            HashMap::from([("Age".into(), owned(&Value::from(1u32)))]),
+            later,
+        );
+        assert_eq!(
+            lantern.heard_at(later).unwrap().age,
+            1,
+            "a newly said age was added to the time since the last"
+        );
     }
 
     #[test]
