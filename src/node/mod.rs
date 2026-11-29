@@ -546,42 +546,48 @@ fn plain_quest(quest: &str) -> bool {
 /// lapse of the record of orchestrations asks only where a claim lapses;
 /// none where the folder can't be read, so what lapses is kept until it
 /// can be. That, each folder in it passed over as unreadable, and the
-/// paths of each session's logs that disagree are said once, so claims
-/// kept with no end name their cause and where to mend it; a claim kept
-/// as logs disagree is said by the lapse itself ([`said_lapsed`]).
-fn continuing(
+/// paths of each session's logs that disagree are said once, through
+/// `say`, so claims kept with no end name their cause and where to mend
+/// it; a claim kept as logs disagree is said by the lapse itself
+/// ([`said_lapsed`]).
+fn continuing<Say: Fn(&str)>(
     logs: &Path,
     unreadable: &Arc<through::Unreadable>,
-) -> Option<impl Fn(&str) -> chain::Continued + use<>> {
-    let say = |why: String| {
-        if unreadable.first(&why) {
-            eprintln!("{why}");
+    say: Say,
+) -> Option<impl Fn(&str) -> chain::Continued + use<Say>> {
+    let unreadable = Arc::clone(unreadable);
+    let first = move |why: &str| {
+        if unreadable.first(why) {
+            say(why);
         }
     };
     let found = chain::Logs::scan(logs)
         .inspect_err(|error| {
-            say(format!(
+            first(&format!(
                 "claims that lapse are kept, as the logs under {} can't be read: {error}",
                 logs.display()
             ));
         })
         .ok()?;
     for why in found.unread() {
-        say(format!(
+        first(&format!(
             "the sessions logged in a folder that can't be read continue none: {why}"
         ));
     }
-    let unreadable = Arc::clone(unreadable);
     Some(move |session: &str| {
         let follows = found.follows(session);
         if follows.is_err()
             && let Some(why) = found.disagreeing(session)
-            && unreadable.first(&why)
         {
-            eprintln!("{why}");
+            first(&why);
         }
         follows
     })
+}
+
+/// Says `line` in the node's log.
+fn logged(line: &str) {
+    eprintln!("{line}");
 }
 
 /// Says what became of each claim in `lapsed` in the node's log, where
@@ -7231,7 +7237,7 @@ impl<S: Store> Shared<S> {
         let standing = self.standing_addressed(&sessions);
         let (logs, unreadable) = (self.logs.clone(), Arc::clone(&self.unreadable));
         self.rerecord(move |record| {
-            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable));
+            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable, logged));
             match heads {
                 None if quests.is_empty() => {
                     record.release(&asker);
@@ -7265,7 +7271,7 @@ impl<S: Store> Shared<S> {
         let unreadable = Arc::clone(&self.unreadable);
         let record = tokio::task::spawn_blocking(move || {
             let mut record = chain::Orchestrations::read(&file)?;
-            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable));
+            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable, logged));
             said_lapsed(&lapsed, false, &unreadable);
             io::Result::Ok(record)
         })
@@ -7430,7 +7436,7 @@ impl<S: Store> Shared<S> {
             let mut record = chain::Orchestrations::read(&file).map_err(|error| {
                 format!("this node's record of orchestrations can't be read, so no carry is ordered: {error}")
             })?;
-            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable));
+            let lapsed = record.lapse(&standing, || continuing(&logs, &unreadable, logged));
             said_lapsed(&lapsed, false, &unreadable);
             Ok(record)
         })
@@ -11781,16 +11787,22 @@ mod tests {
         let logs = dir.path().join("sessions");
         fs::write(&logs, "not a folder\n").expect("written");
         let unreadable = Arc::new(through::Unreadable::default());
+        let said = std::cell::RefCell::new(Vec::new());
+        let say = |line: &str| said.borrow_mut().push(line.to_owned());
         assert!(
-            continuing(&logs, &unreadable).is_none(),
+            continuing(&logs, &unreadable, say).is_none(),
             "read as empty, a claim that should pass on would lapse"
+        );
+        assert!(
+            continuing(&logs, &unreadable, say).is_none(),
+            "nor at a later lapse"
         );
         let why = format!(
             "claims that lapse are kept, as the logs under {} can't be read: {}",
             logs.display(),
             fs::read_dir(&logs).expect_err("not a folder")
         );
-        assert!(!unreadable.first(&why), "it was said: {why}");
+        assert_eq!(said.into_inner(), [why], "said at the first lapse alone");
     }
 
     #[test]
@@ -11843,8 +11855,12 @@ mod tests {
             format!("{{\"id\":\"{session}\",\"parentSession\":\"s-steward\"}}\n"),
         )
         .expect("written");
-        let continues = continuing(dir.path(), &Arc::default()).expect("logs that read are read");
+        let said = std::cell::RefCell::new(Vec::<String>::new());
+        let say = |line: &str| said.borrow_mut().push(line.to_owned());
+        let continues =
+            continuing(dir.path(), &Arc::default(), say).expect("logs that read are read");
         assert_eq!(continues(session), Ok(Some("s-steward".to_owned())));
+        assert!(said.take().is_empty(), "nothing to mend, so nothing said");
     }
 
     #[test]
@@ -11867,19 +11883,21 @@ mod tests {
             .expect("written");
         }
         let unreadable = Arc::new(through::Unreadable::default());
-        let continues = continuing(dir.path(), &unreadable).expect("logs that read are read");
+        let said = std::cell::RefCell::new(Vec::new());
+        let say = |line: &str| said.borrow_mut().push(line.to_owned());
+        let continues = continuing(dir.path(), &unreadable, say).expect("logs that read are read");
         assert!(
             continues(session).is_err(),
             "its logs disagree, so what it continues can't be told"
         );
-        let said = format!("{unreadable:?}");
         let why = chain::Logs::scan(dir.path())
             .expect("logs that read are read")
             .disagreeing(session)
             .expect("its logs disagree");
-        assert!(
-            !unreadable.first(&why),
-            "the first look says which logs disagree: {why}"
+        assert_eq!(
+            *said.borrow(),
+            [why.clone()],
+            "the first look says which logs disagree"
         );
         assert!(
             why.starts_with(&format!(
@@ -11899,12 +11917,12 @@ mod tests {
              line: {why}"
         );
         assert!(continues(session).is_err(), "looked at again");
-        let later = continuing(dir.path(), &unreadable).expect("logs that read are read");
+        let later = continuing(dir.path(), &unreadable, say).expect("logs that read are read");
         assert!(later(session).is_err(), "and at a later lapse");
         assert_eq!(
-            format!("{unreadable:?}"),
-            said,
-            "a second look, and a later lapse's, say nothing more"
+            said.borrow().len(),
+            1,
+            "a second look, and a later lapse's, say nothing more: {said:?}"
         );
     }
 
