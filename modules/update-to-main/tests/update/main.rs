@@ -5363,19 +5363,146 @@ fn main_following(world: &World, mut nodes: serde_json::Value, pinned: &str) -> 
     world.signed("one")
 }
 
-/// Root inputs where `from` follows a chain of `hops` inputs, each
-/// following the next, the last of them the node `node`.
-fn chain(from: &str, hops: usize) -> serde_json::Value {
+/// Root inputs where `from` reaches the node `node` through `follows`
+/// follows, at least one: `from` follows hop1, each hop the next, and the
+/// last hop is `node`.
+fn chain(from: &str, follows: usize) -> serde_json::Value {
     let mut root = serde_json::Map::new();
-    root.insert(from.to_owned(), serde_json::json!(["hop0"]));
-    for hop in 0..hops {
+    root.insert(from.to_owned(), serde_json::json!(["hop1"]));
+    for hop in 1..follows {
         root.insert(
             format!("hop{hop}"),
             serde_json::json!([format!("hop{}", hop + 1)]),
         );
     }
-    root.insert(format!("hop{hops}"), serde_json::json!("node"));
+    root.insert(format!("hop{follows}"), serde_json::json!("node"));
     serde_json::json!({ "root": { "inputs": root } })
+}
+
+/// Writes `nodes` as main's lock and commits a signed main with it.
+fn main_locking(world: &World, nodes: &serde_json::Value) -> String {
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    world.signed("one")
+}
+
+/// Writes `nodes` as core's lock and commits it to core's main, signed.
+fn core_locking(world: &World, nodes: &serde_json::Value) -> String {
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    world.core_commit("core's lock", true)
+}
+
+/// Main's lock giving core's mycelium to the root's own kit, which follows
+/// core's kit, so core's mycelium is read in core's lock only through two
+/// follows, past what the lock names by its own name.
+fn kit_through_core(core: &str) -> serde_json::Value {
+    serde_json::json!({
+        "root": { "inputs": { "core": "core", "kit": ["core", "kit"] } },
+        "core": {
+            "inputs": { "mycelium": ["kit"] },
+            "locked": { "type": "github", "rev": core },
+        },
+    })
+}
+
+/// A follows of the root flake itself is one Nix writes: the input is the
+/// flake, not one of its inputs, so main switches without judging it.
+#[test]
+fn a_followed_input_following_the_root_flake_builds_none_of_its_own() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let head = main_following(
+        &world,
+        serde_json::json!({ "root": { "inputs": { "core": [] } } }),
+        &pinned,
+    );
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        done_following(&head, &[]),
+        "core following the root flake wasn't read as built from none of its own"
+    );
+}
+
+/// Core's own kit may follow core itself, reached here only through two
+/// follows: the build then reads core for it, so a hold of what core's
+/// mycelium once pinned stops nothing, and nothing fails.
+#[test]
+fn a_parent_s_input_following_the_parent_itself_builds_none_of_its_own() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = core_locking(
+        &world,
+        &serde_json::json!({ "root": { "inputs": { "kit": [] } } }),
+    );
+    let head = main_locking(&world, &kit_through_core(&core));
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    assert_eq!(
+        world.update().1,
+        following_done(&head, &core),
+        "core's kit following core itself wasn't read as built from none of its own"
+    );
+}
+
+/// A follows in a followed parent's own lock that isn't a path of input
+/// names says nothing of what the build reads, so a hold beside it stops
+/// the update, saying whose it is and how to lift the hold.
+#[test]
+fn a_parent_s_follows_of_no_names_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = core_locking(
+        &world,
+        &serde_json::json!({ "root": { "inputs": { "mycelium": [7] } } }),
+    );
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core, &older),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("core's follows of no names let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!(
+            "what the build reads of {NESTED} can't be told: its follows"
+        )) && why.contains("name a path that isn't input names")
+            && why.contains(&format!("`update-to-main lift {older}`")),
+        "core's follows of no names didn't say whose, why, or how to lift the hold: {why}"
+    );
+}
+
+/// A follows that leads into a followed parent without a lock leads to
+/// an input no lock has, so a hold beside it stops the update.
+#[test]
+fn a_follows_into_a_parent_without_a_lock_stops_the_update() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let core = world.core_commit("no lock", true);
+    let head = main_locking(&world, &kit_through_core(&core));
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {older}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a follows into a core without a lock let main through: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!(
+            "what the build reads of {NESTED} can't be told: its follows"
+        )) && why.contains("lead to core/kit, which no lock has"),
+        "a follows into a core without a lock didn't say whose, or why: {why}"
+    );
 }
 
 /// A lock whose follows for a followed input loop, run past what Nix ever
@@ -5393,7 +5520,7 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
         ),
         (
             "a chain past what Nix writes",
-            chain("core", 40),
+            chain("core", 33),
             "as only a loop does",
         ),
         (
@@ -5433,14 +5560,14 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
     );
 }
 
-/// A chain of follows no longer than Nix writes still reads the input at
-/// the node it ends at.
+/// A chain of as many follows as `FOLLOWS_AT_MOST` still reads the input
+/// at the node it ends at; one more fails (above).
 #[test]
 fn a_followed_input_s_chain_of_follows_nix_could_write_is_followed() {
     let world = following();
     let pinned = world.core_commit("pinned", true);
     let newer = world.core_commit("newer", true);
-    let head = main_following(&world, chain("core", 31), &pinned);
+    let head = main_following(&world, chain("core", 32), &pinned);
     world.system(&head);
     assert_eq!(world.update().1, following_done(&head, &newer));
 }
@@ -5474,6 +5601,7 @@ fn a_hold_beside_a_nested_input_s_looping_follows_stops_the_update() {
     };
     assert!(
         why.contains(&format!("what the build reads of {NESTED} can't be told"))
+            && why.contains("as only a loop does")
             && why.contains(&format!("`update-to-main lift {older}`")),
         "a loop in core's mycelium follows didn't say whose, or how to lift the hold: {why}"
     );
