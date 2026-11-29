@@ -164,24 +164,43 @@ pub fn take_away_keeping_aside(folder: &Path, users: &dyn Users) -> Removal {
     if users.inside(folder) {
         return Removal::InUse;
     }
+    match take_away_rest(folder, rest) {
+        Ok(()) => Removal::Kept(kept),
+        Err(error) => Removal::Stuck(error),
+    }
+}
+
+/// Removes each of `rest` from `folder`. A scratch made read-only keeps
+/// its entries, so it is made writable, itself alone, while they go, and
+/// is given its own mode back after, since it stays, holding the copies
+/// aside.
+fn take_away_rest(folder: &Path, rest: Vec<PathBuf>) -> io::Result<()> {
+    let mut mode = None;
+    let mut gone = Ok(());
     for path in rest {
-        let gone = remove(&path).or_else(|error| {
-            // A scratch made read-only keeps its entries, so it is made
-            // writable, itself alone, and they are tried again.
-            if error.kind() == io::ErrorKind::PermissionDenied {
+        let mut removed = remove(&path);
+        if mode.is_none()
+            && removed
+                .as_ref()
+                .is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied)
+        {
+            removed = fs::symlink_metadata(folder).and_then(|meta| {
+                mode = Some(meta.permissions());
                 owner_writable(folder).and_then(|()| remove(&path))
-            } else {
-                Err(error)
-            }
-        });
-        match gone {
+            });
+        }
+        match removed {
             // Another link sweeping the same scratch took it first.
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Removal::Stuck(error),
+            Err(error) => {
+                gone = Err(error);
+                break;
+            }
             Ok(()) => {}
         }
     }
-    Removal::Kept(kept)
+    let restored = mode.map_or(Ok(()), |mode| fs::set_permissions(folder, mode));
+    gone.and(restored)
 }
 
 /// Removes `path`: a folder and all in it, made writable where it must be,
@@ -409,6 +428,9 @@ mod tests {
             !scratch.join("bench").exists() && !scratch.join("run.md").exists(),
             "with nothing else left"
         );
+        let mode = fs::metadata(&scratch).expect("there").permissions().mode() & 0o777;
+        fs::set_permissions(&scratch, fs::Permissions::from_mode(0o700)).expect("writable");
+        assert_eq!(mode, 0o500, "and the scratch keeps its own mode");
     }
 
     #[cfg(unix)]
