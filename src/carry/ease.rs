@@ -2339,7 +2339,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_cloud_machine_of_the_persons_own_takes_a_session_eased_as_the_mac_does() {
+    fn the_persons_cloud_machine_takes_a_session_unasked_before_a_roomier_one_of_theirs() {
         let history = hot_for(&realm(), 11);
         let mut cloud = realm();
         cloud[1].declared.as_mut().expect("declared").costs_money = true;
@@ -2357,12 +2357,15 @@ pub(super) mod tests {
             Some(("s1", "tern")),
             "and so does one that says it leaves, long after a carry's bar"
         );
+        // Tern has less room than wren, so only its being in the cloud
+        // puts it first.
         let mut both = cloud;
-        both.push(machine("wren", 20.0));
+        both[1].room.as_mut().expect("room").pressure.cpu = 20.0;
+        both.push(machine("wren", 4.6));
         assert_eq!(
             carries(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
             Some(("s1", "tern")),
-            "one in the cloud goes before wren, which isn't"
+            "one in the cloud goes before wren, which isn't, though wren has more room"
         );
     }
 
