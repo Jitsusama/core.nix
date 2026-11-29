@@ -39,9 +39,9 @@ pub struct Sets {
     /// Each account's apps, whose UDP to anything but 443 is a call, as is
     /// anything they send Meet's media servers.
     pub app4: Vec<String>,
-    /// Each account's agents, whose own units' best effort, such as a
-    /// node's tunnels, is counted apart from Joel's once the pi sessions
-    /// inside are sorted.
+    /// Each account's agents, whose own units' straight sends, such as a
+    /// node's tunnels, go by agents' class once the pi sessions inside
+    /// are sorted.
     pub agents4: Vec<String>,
     /// Programs that are calls through and through: Tuple's daemon.
     pub video5: Vec<String>,
