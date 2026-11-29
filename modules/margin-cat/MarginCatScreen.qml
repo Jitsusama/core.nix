@@ -483,6 +483,7 @@ PanelWindow {
         const tiles = tilesOf(space?.id);
         const moved = Carried.moveTaken(saw, tiles, movingAs(seated));
         if (moved?.how === "cuts") {
+            cutVisit = { window: moved.on, at: Date.now() };
             tell("puppy");
             halt();
             // The screen read through `present`, since an event woke
@@ -656,6 +657,12 @@ PanelWindow {
     // a move, a leave or a drop does (walks, halt). Named, not a flag, so
     // keys back on another window never read it as held short of theirs.
     property var heldShortOn: null
+    // The window niri carried away as it last cut a puppy's visit
+    // (takeMoved, Carried.moveTaken), and when on the wall clock, or null
+    // for none, which it says in its reports (say). A visit already over
+    // rides its window the same way (carried), so a check can't tell the
+    // two apart by where the cat goes.
+    property var cutVisit: null
     // Under the launcher's card it draws none of the ride, as it draws no
     // walk (stilled, below), apart from one his hand set off, which runs
     // on as his walks do; every other is put at its place as the card
@@ -1851,6 +1858,10 @@ PanelWindow {
             // way, as `scrolled` tells of a scroll.
             columnMoved: columnBegan === null ? null : Math.round(Date.now() - columnBegan),
             slides: window.slideMs,
+            // The window whose carrying away last cut a puppy's visit, and
+            // when, null for none, so a check can tell a ride that cut a
+            // visit from one after a visit already over.
+            cutVisit: window.cutVisit,
             // Whether it's held still under the launcher's card, which
             // what Joel's hand set off never is.
             stilled: window.stilled && !window.byHand,

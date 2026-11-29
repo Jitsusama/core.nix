@@ -39,12 +39,13 @@ opening comment says it doesn't see.
 
 ## Joel's Words
 
-Each design Joel has stated for the cat, in his words and dated, and the Qt
-cases that hold it. A ruling on the cat's design is read against this list
-first, so none quietly replaces what he asked for; one that crosses his
-words fails a case before anyone builds it. The check
+Each design Joel has stated for the cat, in his words and dated, and the
+cases that hold it, in Qt's engine or on niri. A ruling on the cat's design
+is read against this list first, so none quietly replaces what he asked for;
+one that crosses his words fails a case before anyone builds it. The check
 `the-cat-keeps-joels-words` reads this section: every design says when he
-said it, every case it names is in that file of `tests/` outside a comment,
+said it, every case it names is in that file outside a comment, of `tests/`
+or, for its two files of cases on niri, of `modules/quickshell/tests/`,
 and a design with no case yet is listed as owed, with the date it was owed
 from, so the list says what's still to do. A new design he states goes
 here, owed, the moment it's taken up.
@@ -164,9 +165,7 @@ windows; with its workspace emptied, it comes in at that edge along the floor.
   above holds only that Tiles.hears keeps a word's first begin, and passes with both calls
   gone, since only the view, which needs Quickshell and niri, can drive those handlers.
 - Owed since 2026-11-27: a case on niri that the cat rides back to its seat as a column
-  opening beside its window slides it aside; the Qt cases hold only which word is heard. A cut
-  puppy visit riding a column moved past its window is held on niri by
-  `margin-cat-plays-on-niri-test.py`'s `test_a_cut_puppy_visit_rides_a_column_moved_past_it`.
+  opening beside its window slides it aside; the Qt cases hold only which word is heard.
 - Held by `margin-cat-one-screen.qml`: "drawn where it was as niri sets off, nearer as it
   slides, there as it stops"
 - Held by `margin-cat-one-screen.qml`: "it comes in at the edge on the top there, head first"
@@ -493,6 +492,8 @@ once rather than fading.
   at once"
 - Held by `margin-cat-one-screen.qml`: "scrolled wholly off the right, it rides as far as
   niri carried it"
+- Held by `margin-cat-plays-on-niri-test.py`:
+  "test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden"
 - Held by `margin-cat-puppy.qml`: "a new drawing each three cells it covers, in the cat's order"
 - Held by `margin-cat-games.qml`: "and the puppy a few times, 20 minutes apart at the least,
   unevenly"

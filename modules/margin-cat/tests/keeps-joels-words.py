@@ -1,6 +1,6 @@
 """Check that every design Joel stated for the margin cat is held by a case, or owed.
 
-    keeps-joels-words.py GUIDE TESTS
+    keeps-joels-words.py GUIDE TESTS...
 
 GUIDE is modules/margin-cat/AGENTS.md, whose "Joel's Words" section has a design a `###`
 heading, each with a line beginning "Joel, YYYY-MM-DD" giving his words and when he said them,
@@ -9,7 +9,8 @@ then bullets, each either
     - Held by `FILE`: "PHRASE"
     - Owed since YYYY-MM-DD: what's still to do
 
-TESTS is the folder of the cat's cases. A held PHRASE must be in FILE there, on a line that
+Each of TESTS is a folder of the cat's cases: its Qt cases beside it, and its cases on niri,
+which sit beside the shell's. A held PHRASE must be in FILE in one of them, on a line that
 isn't a comment, so a case's name or its code says it rather than a note beside it. A ruling on
 the cat's design that would drop what Joel asked for then fails a named case first, and a
 design with no case says so, dated. Every failure is printed before the check exits 1, and the
@@ -45,10 +46,10 @@ def designs(guide: str) -> dict[str, list[str]]:
     return found
 
 
-def said_in(tests: Path, name: str) -> set[str]:
+def said_in(tests: list[Path], name: str) -> set[str]:
     """Give the lines of a case file that aren't comments, or nothing for a file that's gone."""
-    case = tests / name
-    if not case.is_file():
+    case = next((folder / name for folder in tests if (folder / name).is_file()), None)
+    if case is None:
         return set()
     return {
         line.strip()
@@ -57,7 +58,7 @@ def said_in(tests: Path, name: str) -> set[str]:
     }
 
 
-def faults(heading: str, lines: list[str], tests: Path) -> tuple[list[str], list[str]]:
+def faults(heading: str, lines: list[str], tests: list[Path]) -> tuple[list[str], list[str]]:
     """Give what's wrong with one design, and what it still owes."""
     wrong: list[str] = []
     owed: list[str] = []
@@ -80,7 +81,7 @@ def faults(heading: str, lines: list[str], tests: Path) -> tuple[list[str], list
 
 def main() -> int:
     """Check the guide's designs against the cases, printing every fault."""
-    guide, tests = Path(sys.argv[1]), Path(sys.argv[2])
+    guide, tests = Path(sys.argv[1]), [Path(folder) for folder in sys.argv[2:]]
     found = designs(guide.read_text())
     wrong: list[str] = [] if found else [f"{guide}: no designs under {SECTION}"]
     owed: list[str] = []
