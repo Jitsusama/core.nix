@@ -77,6 +77,8 @@ pub const MOST_GROUPS: usize = 64;
 /// Half the fanotify groups this account may hold, or [`MOST_GROUPS`] where
 /// the limit can't be read.
 fn most_groups() -> usize {
+    // A kernel that doesn't say its limit still holds the default of 128, so
+    // an unread limit falls back to half of that rather than to nothing.
     std::fs::read_to_string("/proc/sys/fs/fanotify/max_user_groups")
         .ok()
         .and_then(|limit| limit.trim().parse::<usize>().ok())
