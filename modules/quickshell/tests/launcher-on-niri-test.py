@@ -6639,7 +6639,7 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     """A step entered from a find that closes by itself off its row holds the next Return once.
 
     Entered from Battery's find for "charge", which holds the Charge row beside it, and served
-    again renamed Limit with no stops, the Charge Limit's step is left back to that find, which
+    again renamed Cap with no stops, the Charge Limit's step is left back to that find, which
     no longer finds it, so the selection stands on Charge, a row Joel never chose. The Return he
     pressed meaning the step that went holds, its foot saying why, rather than acting on Charge
     (Held.returnUnder). A Return past the key language's wait (300 ms) is no doubled press, so
@@ -6648,7 +6648,11 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     into_the_limit(shell, machine, found="charge")
     depth = len(shell.showing()["held"])
     since = shell.mark()
-    told_past_the_last_key(machine, charge_limit("Limit", settable=False), LIMIT_STOPS)
+    # Cap, as the row must leave the find while Charge stays: renamed Limit, it still answers
+    # "charge limit", so the find settled on [Charge, Limit] with Limit selected, its own row,
+    # and nothing held; renamed Charge Stop, the find for "limit" settled on no rows at all. For
+    # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
+    told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
     try:
         shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
         landed = shell.showing()
@@ -6664,9 +6668,11 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     shell.close_launcher()
     left = [line for line in said if LEFT_BY_ITSELF in line]
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
-    assert left[0].endswith("no key's act; a Return next holds"), left[0]
+    rows = landed["rows"]
+    assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
+    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
     chose = (landed["selected"] or {}).get("name")
-    assert chose == "Charge", f"the leave landed on {chose!r}, not the row beside it"
+    assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
     assert returned["act"] == "waited", f"the Return wasn't held: {returned}"
     assert any(CLOSED_UNDER in key for key in held["saying"]), held["saying"]
     assert sum(RETURN_HELD in line for line in said) == 1, f"the Return wasn't held once: {said}"
