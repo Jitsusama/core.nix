@@ -663,14 +663,14 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
     }
 }
 
-/// `text` with each control character escaped, so a name within it can't
-/// start a line of its own, and each format character too, so it can't
-/// turn the direction the rest of the line reads in; the rest, such as its
-/// apostrophes, as is.
+/// `text` with each control character and line or paragraph separator
+/// escaped, so a name within it can't start a line of its own, and each
+/// format character too, so it can't turn the direction the rest of the
+/// line reads in; the rest, such as its apostrophes, as is.
 pub(crate) fn controls_escaped(text: &str) -> String {
     text.chars()
         .map(|c| {
-            if c.is_control() || formatting(c) {
+            if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') || formatting(c) {
                 c.escape_debug().to_string()
             } else {
                 c.to_string()
@@ -814,6 +814,16 @@ mod tests {
             controls_escaped("cafe\u{301}\u{a0}l'\u{e9}t\u{e9}"),
             "cafe\u{301}\u{a0}l'\u{e9}t\u{e9}",
             "while an accent, a no-break space and an apostrophe show as they are"
+        );
+    }
+
+    // Our Mac round on #600 (F46): a log reader may break a line at a line
+    // or paragraph separator, so a name holding one could start a line.
+    #[test]
+    fn a_line_or_paragraph_separator_is_escaped() {
+        assert_eq!(
+            controls_escaped("a\u{2028}b\u{2029}c"),
+            "a\\u{2028}b\\u{2029}c"
         );
     }
 

@@ -3009,8 +3009,12 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Sends every message within reach the other end lacks.
+    /// Sends every message within reach the other end lacks, and this
+    /// machine's living sessions, once each unkept presence is put again,
+    /// as a watch that missed a session ending here tells no presence
+    /// change, only a rescan or the next keep.
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        self.put_unkept();
         let ids = self.store.message_ids(self.reach);
         self.send_messages(ids, writing).await?;
         self.hearing.caught_up.get_or_insert_with(now);
@@ -4701,6 +4705,55 @@ mod tests {
             !lives_on(&skiff, "moved", "kestrel"),
             "what the Mac said of it before it ended there is put nowhere: {:?}",
             skiff.presences()
+        );
+    }
+
+    // Our Mac round on #600 (F26, F36): a refused presence was put again
+    // only at a presence change, so one whose session's end here a watch
+    // missed waited past the rescan that found it.
+    #[tokio::test]
+    async fn a_presence_refused_is_put_again_once_a_rescan_finds_its_session_ended_here() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        skiff.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("zz-after", json!({"session": "zz-after"}), true);
+
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| holds(store, "zz-after")).await;
+        skiff.miss_start("moved", json!({"session": "moved"}), false);
+        skiff.overflow();
+        until(&skiff, |store| lives_on(store, "moved", "kestrel")).await;
+    }
+
+    // Our Mac round on #600 (F35): nothing proved a held presence's
+    // leases are put with it once its session ends here.
+    #[tokio::test]
+    async fn a_presence_held_to_put_again_is_put_with_its_leases() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        skiff.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.hold_here(
+            "moved",
+            json!({"session": "moved", "leases": [{"kind": "change", "subject": "a"}]}),
+        );
+        kestrel.start_here("zz-after", json!({"session": "zz-after"}), true);
+
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| holds(store, "zz-after")).await;
+        skiff.start_here("moved", json!({"session": "moved"}), false);
+        until(&skiff, |store| lives_on(store, "moved", "kestrel")).await;
+        let leases: Vec<Value> = skiff
+            .holdings()
+            .iter()
+            .filter(|holding| holding["machine"] == "kestrel")
+            .flat_map(|holding| holding["leases"].as_array().cloned().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            leases,
+            [json!({"kind": "change", "subject": "a"})],
+            "the leases it was said with are put with it"
         );
     }
 
@@ -7520,7 +7573,7 @@ mod tests {
                 ],
             )
             .expect("skiff's carries told");
-        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
                 worker: true,
@@ -7578,6 +7631,22 @@ mod tests {
         assert!(
             !on_tern(&skiff, "dozing"),
             "a worker takes no name of a session parked here, whenever it said it"
+        );
+
+        // Our Mac round on #600 (F38): the park ends, and a later session
+        // here crosses to tern, which skiff tells only once it has put
+        // again what it holds unkept.
+        skiff.start_here("dozing", session("dozing", "DOZING"), false);
+        skiff.start_here("zz-here", session("zz-here", "ZZHERE"), true);
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Presence { session, .. } if session == "zz-here"),
+        )
+        .await;
+        assert!(
+            !on_tern(&skiff, "dozing"),
+            "a worker's word dropped for a parked name isn't held to put once the park ends"
         );
     }
 

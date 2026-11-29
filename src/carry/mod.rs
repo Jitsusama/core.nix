@@ -670,7 +670,7 @@ fn rest<F: FnMut(&Value)>(
     // A close that waited out a long turn leaves the starts there no
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
-    said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
+    let parks = said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
     if arrived.is_empty() {
         said.line(
             Step::Answer,
@@ -678,10 +678,15 @@ fn rest<F: FnMut(&Value)>(
             "no session started there".to_owned(),
         );
     } else {
+        let running = plural(arrived.len() - parks, "session");
         said.line(
             Step::Answer,
             Stood::Done,
-            format!("{} running on {to}", plural(arrived.len(), "session")),
+            if parks == 0 {
+                format!("{running} running on {to}")
+            } else {
+                format!("{running} running on {to}, {parks} parked there")
+            },
         );
     }
     Ok(arrived)
@@ -707,17 +712,20 @@ fn rest<F: FnMut(&Value)>(
 /// hold its start made has run there too, though another machine's link
 /// lists it as ended, since only a pi that took the session up parks it,
 /// and that hold keeps it to wake; a park under any other hold, or none,
-/// is left from before and says nothing of this start. A look that
+/// is left from before and says nothing of this start, so it is said as
+/// one with no record there, maybe still arriving. A look that
 /// fails, as at a node too busy to answer, is one more wait, judged by
 /// the last look that read, and said in the end where the last look
 /// failed. A wait cut short as this machine's node stops says only that,
 /// as nothing follows from it of the starts. With nothing started there,
-/// there is nothing to look for.
-fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
+/// there is nothing to look for. Once each has run, it answers how many
+/// of them were parked there, never seen running.
+fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usize, String> {
     if arrived.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
-    let mut ran: BTreeSet<&str> = BTreeSet::new();
+    let mut running: BTreeSet<&str> = BTreeSet::new();
+    let mut parks: BTreeSet<&str> = BTreeSet::new();
     let mut there: Vec<Session> = Vec::new();
     loop {
         let unread = match hands.sessions() {
@@ -732,24 +740,24 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                 session.machine == to && session_id(session) == Some(one.session.as_str())
             })
         };
-        ran.extend(
-            arrived
-                .iter()
-                .filter(|one| {
-                    record(one).is_some_and(|there| {
-                        runs(there)
-                            || (parked(there, None)
-                                && there.held.as_deref() == Some(one.held.as_str()))
-                    })
-                })
-                .map(|one| one.session.as_str()),
-        );
+        for one in arrived {
+            let Some(there) = record(one) else {
+                continue;
+            };
+            if runs(there) {
+                running.insert(one.session.as_str());
+            } else if parked(there, None) && there.held.as_deref() == Some(one.held.as_str()) {
+                parks.insert(one.session.as_str());
+            }
+        }
         let silent: Vec<&Arrived> = arrived
             .iter()
-            .filter(|one| !ran.contains(one.session.as_str()))
+            .filter(|one| {
+                !running.contains(one.session.as_str()) && !parks.contains(one.session.as_str())
+            })
             .collect();
         if silent.is_empty() {
-            return Ok(());
+            return Ok(parks.difference(&running).count());
         }
         if !hands.wait() {
             if hands.stopped() {
@@ -768,7 +776,12 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                         .iter()
                         .map(|word| crate::declared::controls_escaped(&quoted(word)))
                         .collect();
-                    match record(one).map(|there| there.state) {
+                    // A park here is under another hold than this start's,
+                    // or it would have run, so it says nothing of this start.
+                    match record(one)
+                        .filter(|there| !parked(there, None))
+                        .map(|there| there.state)
+                    {
                         Some(State::Ended) => format!(
                             "{} started on {to} but its pi there has ended, its start with \
                              it, so {to}'s node log says why",
@@ -1668,6 +1681,7 @@ mod tests {
         Asked, Carried, Done, Failed, Hands, Lent, Ordered, PI_CARRY, Refused, Saying, Step, Stood,
         Told, Untaken, carry, carry_told, ground, runs_on, session_id, unordered_arrival,
     };
+    use crate::mesh::HELD_AS;
     use crate::placement::Need;
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
@@ -1851,8 +1865,10 @@ mod tests {
         /// pi runs it there: by the address it went by here, or its id, on
         /// the machine its start needs, idle, but on wren for one `astray`
         /// and ended for one `ended_there`, `parked_there` or
-        /// `parked_before`, the last two parked, held by its start's hold
-        /// or by an earlier one, and under another id for one `misnamed`.
+        /// `parked_before`, the last two parked, and under another id for
+        /// one `misnamed`. Each is held by its start's hold, or an earlier
+        /// one for one `parked_before`, as the link writes a held session's
+        /// hold into its presence there.
         /// None for the quest's own trees, which no pi takes up, nor for
         /// one `silent`.
         fn arrived_there(&self) -> Vec<Session> {
@@ -1896,18 +1912,17 @@ mod tests {
                     } else {
                         id.clone()
                     };
-                    there.presence = Arc::new(if parks {
-                        json!({"session": listed, "state": "parked"})
+                    let held = if earlier {
+                        "h-earlier".to_owned()
                     } else {
-                        json!({"session": listed})
+                        format!("h{index}")
+                    };
+                    there.presence = Arc::new(if parks {
+                        json!({"session": listed, "state": "parked", HELD_AS: held})
+                    } else {
+                        json!({"session": listed, HELD_AS: held})
                     });
-                    if parks {
-                        there.held = Some(if earlier {
-                            "h-earlier".to_owned()
-                        } else {
-                            format!("h{index}")
-                        });
-                    }
+                    there.held = Some(held);
                     Some(there)
                 })
                 .collect()
@@ -3341,6 +3356,22 @@ mod tests {
         );
     }
 
+    // Our Mac round on #600 (r2 F17): a session parked there was counted
+    // among those running there, though it runs no more.
+    #[test]
+    fn a_session_parked_there_is_said_apart_from_those_running() {
+        let mut realm = Realm {
+            parked_there: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (_, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            last_said(&lines),
+            "2 sessions running on tern, 1 parked there",
+            "how many run there and how many a pi there parked"
+        );
+    }
+
     #[test]
     fn a_park_left_from_before_the_start_hasnt_run_there() {
         let mut realm = Realm {
@@ -3348,10 +3379,35 @@ mod tests {
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "a park under an earlier hold is no pi this start took up: {lines:?}"
+        );
         let said = last_said(&lines);
         assert!(
-            done.is_err() && said.contains("NAPS02") && !said.contains("BUSY01"),
-            "a park under an earlier hold is no pi this start took up: {lines:?}"
+            said.contains("NAPS02") && !said.contains("BUSY01"),
+            "naming the one parked from before, not one running there: {said}"
+        );
+    }
+
+    // Our Mac round on #600 (F24, F29, F39): a park left from before reads
+    // as ended through another machine's link, so it was said as a pi of
+    // this start that had ended, with no way to join the start.
+    #[test]
+    fn a_park_left_from_before_the_start_is_said_as_still_arriving() {
+        let mut realm = Realm {
+            parked_before: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (_, lines) = carried(&mut realm, "tern");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("isn't running there yet")
+                && !said.contains("has ended")
+                && said.contains("`mycelium attach h1`"),
+            "a park under an earlier hold says nothing of this start, so it may still be \
+             arriving, and its start can be joined: {said}"
         );
     }
 

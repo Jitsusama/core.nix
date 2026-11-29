@@ -95,8 +95,14 @@ impl Drop for Claimed {
 impl Memory {
     /// Starts a session of this machine's, living or ended.
     pub fn start_here(&self, session: &str, body: Value, lives: bool) {
-        let mut held = self.held();
-        held.presences.insert(
+        self.miss_start(session, body, lives);
+        self.held().tell(&Change::Presence);
+    }
+
+    /// Starts or ends a session of this machine's as `start_here` does,
+    /// without telling anyone, as one a watch missed.
+    pub fn miss_start(&self, session: &str, body: Value, lives: bool) {
+        self.held().presences.insert(
             session.to_owned(),
             Presence {
                 session: session.to_owned(),
@@ -106,7 +112,6 @@ impl Memory {
                 unreachable_since: None,
             },
         );
-        held.tell(&Change::Presence);
     }
 
     /// Has a session of this machine's hold leases, as `holding` says.
