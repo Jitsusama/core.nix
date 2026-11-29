@@ -175,18 +175,18 @@ pub fn take_away_keeping_aside(folder: &Path, users: &dyn Users) -> Removal {
 /// is given its own mode back after, since it stays, holding the copies
 /// aside.
 fn take_away_rest(folder: &Path, rest: Vec<PathBuf>) -> io::Result<()> {
-    let mut mode = None;
+    let mut held = None;
     let mut gone = Ok(());
     for path in rest {
         let mut removed = remove(&path);
-        if mode.is_none()
+        if held.is_none()
             && removed
                 .as_ref()
                 .is_err_and(|error| error.kind() == io::ErrorKind::PermissionDenied)
         {
-            removed = fs::symlink_metadata(folder).and_then(|meta| {
-                mode = Some(meta.permissions());
-                owner_writable(folder).and_then(|()| remove(&path))
+            removed = held_writable(folder).and_then(|handle| {
+                held = Some(handle);
+                remove(&path)
             });
         }
         match removed {
@@ -199,8 +199,26 @@ fn take_away_rest(folder: &Path, rest: Vec<PathBuf>) -> io::Result<()> {
             Ok(()) => {}
         }
     }
-    let restored = mode.map_or(Ok(()), |mode| fs::set_permissions(folder, mode));
+    let restored = held.map_or(Ok(()), |(handle, mode)| handle.set_permissions(mode));
     gone.and(restored)
+}
+
+/// `folder` itself, never a link in its place, made writable by its owner
+/// alone, with the mode it had. Its mode is read, set and given back
+/// through the handle, not its path, so a scratch swapped for a link
+/// meanwhile is refused rather than having what the link leads to given
+/// the link's own mode, on Linux open to every user.
+fn held_writable(folder: &Path) -> io::Result<(fs::File, fs::Permissions)> {
+    use rustix::fs::{Mode, OFlags};
+    use std::os::unix::fs::PermissionsExt;
+    let handle = fs::File::from(rustix::fs::open(
+        folder,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    let mode = handle.metadata()?.permissions();
+    handle.set_permissions(fs::Permissions::from_mode(0o700))?;
+    Ok((handle, mode))
 }
 
 /// Removes `path`: a folder and all in it, made writable where it must be,
@@ -482,6 +500,47 @@ mod tests {
         let mode = fs::metadata(&scratch).expect("there").permissions().mode() & 0o777;
         fs::set_permissions(&scratch, fs::Permissions::from_mode(0o700)).expect("writable");
         assert_eq!(mode, 0o500, "and the scratch keeps its own mode");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_read_only_scratch_swapped_for_a_link_leaves_what_it_leads_to_as_it_was() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch");
+        fs::create_dir_all(scratch.join(beside("notes", "20261127T000000Z"))).expect("made");
+        fs::write(scratch.join("run.md"), "a run\n").expect("written");
+        let elsewhere = dir.path().join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("made");
+        fs::write(elsewhere.join("run.md"), "not the scratch's\n").expect("written");
+        fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o500)).expect("read-only");
+        let unlocked = || {
+            fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o755)).expect("unlocked");
+        };
+        if fs::create_dir(elsewhere.join(".probe")).is_ok() {
+            unlocked();
+            eprintln!("skipped: a folder locked 0o500 is writable here, as it is to root");
+            return;
+        }
+        let swapping = Swapping {
+            folder: scratch.clone(),
+            to: elsewhere.clone(),
+        };
+
+        let removal = take_away_keeping_aside(&scratch, &swapping);
+        let mode = fs::metadata(&elsewhere)
+            .expect("there")
+            .permissions()
+            .mode()
+            & 0o777;
+        unlocked();
+
+        assert!(
+            matches!(removal, Removal::Stuck(_)),
+            "the link is refused: {removal:?}"
+        );
+        assert_eq!(mode, 0o500, "what it leads to keeps its own mode");
+        assert!(elsewhere.join("run.md").exists(), "and its own entry");
     }
 
     #[cfg(unix)]
