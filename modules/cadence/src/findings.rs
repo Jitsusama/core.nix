@@ -142,24 +142,26 @@ pub fn asked_in(text: &str) -> BTreeSet<String> {
 
 /// The ledger kept at `path`, a line each, or none when no ledger is
 /// there yet. A line that isn't an entry, torn by a write or kept in a
-/// shape this cadence doesn't read, is set aside as it stood, appended to
+/// shape this cadence can't read, as one lacking a field it needs, is set
+/// aside as it stood, appended to
 /// `findings.unread.jsonl` beside the ledger, and said on stderr, before
 /// the ledger is returned: each caller keeps the ledger whole after, so a
 /// line only left out would be lost at that keep. A line that isn't text,
 /// as one stray byte makes it, is set aside the same way, so it stops no
 /// run, and a line already set aside, by a run that read and didn't
-/// keep, isn't set aside again.
+/// keep, isn't set aside again. A line with fields this cadence doesn't
+/// know, written by a newer one, is read without them, and kept so.
 ///
 /// # Errors
 ///
 /// When the ledger is there but can't be read, so its caller stops rather
 /// than reading it as empty and keeping that over every finding, or when
-/// a line that isn't an entry can't be set aside.
+/// a line that isn't an entry can't be set aside, each naming the file.
 pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
     let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(err) => return Err(err),
+        Err(err) => return Err(naming(path, &err)),
     };
     let mut ledger = Vec::new();
     let mut unread = Vec::new();
@@ -172,9 +174,15 @@ pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
         }
     }
     if !unread.is_empty() {
-        set_aside(&unread_at(path), &unread)?;
+        let aside = unread_at(path);
+        set_aside(&aside, &unread).map_err(|err| naming(&aside, &err))?;
     }
     Ok(ledger)
+}
+
+/// `err`, saying it was at `path`, so the journal names the file to fix.
+fn naming(path: &Path, err: &io::Error) -> io::Error {
+    io::Error::new(err.kind(), format!("{}: {err}", path.display()))
 }
 
 /// The lines of `bytes`, text or not.
