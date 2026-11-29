@@ -2668,6 +2668,29 @@ def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
     assert failures == expected, f"the map misses {said['failures']}"
 
 
+# The group TREE01 gathers in, by its tree's whole repository, and what its
+# drawer says it is: in no network, said once.
+TREE_GROUP = "#repository.github:shore/harbour"
+TREE_GROUP_SAYS = (
+    "1 cell on kestrel: cells working in the harbour repository at "
+    "github:shore/harbour, in no network."
+)
+
+
+def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Served) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.evaluate("(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", TREE_GROUP)
+        expect(
+            page.locator("#panel-body .carries").first, "a group's drawer said what it is twice"
+        ).to_have_text(TREE_GROUP_SAYS)
+    finally:
+        opened.close()
+
+
 # The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
 # status line, named so a run's log and a profile read alike.
 DRAW_MEASURE = "mycelium-redraw"
