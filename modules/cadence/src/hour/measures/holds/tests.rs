@@ -200,71 +200,109 @@ fn the_hour_reads_holds_from_the_mesh_and_says_when_there_is_none() {
 /// (its pineapple `HOLD_SENDER`), written out here so a wrong address
 /// in the code fails.
 #[test]
-fn a_stops_hold_is_parked_only_while_a_stop_stands() {
+fn a_stops_hold_is_parked_only_while_kept_for_a_standing_stop() {
     let all = [
         sent("0000000a", 900, "PINEAPPLE", "hold"),
         sent("0000000b", 300, "16V6F4", "hold"),
+        sent("0000000c", 200, "PINEAPPLE", "hold"),
     ];
-    let m = holds_while(&all, "", NOW, true);
+    let parked: BTreeSet<String> = ["0000000a".to_owned(), "0000000b".to_owned()].into();
+    let m = holds_while(&all, "", NOW, &parked);
     assert_eq!(
         named(&m),
-        ["0000000b"],
-        "a stop's hold, while the stop stands, was named undated"
+        ["0000000b", "0000000c"],
+        "a standing stop's hold was named undated, or a hold no standing stop keeps, or \
+         one not sent as the harness's, was parked"
     );
     assert_eq!(m.owner, "16V6F4", "a stop's sender answered for the holds");
-    let parked = holds_while(&all[..1], "", NOW, true);
+    let alone = holds_while(&all[..1], "", NOW, &parked);
     assert!(
-        parked.now < 0.5,
-        "a standing stop's hold alone left the measure past its target: {:?}",
-        parked.behind
-    );
-    assert_eq!(parked.owner, OWNER, "a standing stop's hold named an owner");
-    assert_eq!(
-        named(&holds_while(&all, "", NOW, false)),
-        ["0000000a", "0000000b"],
-        "a stop's hold left live with no stop standing went unseen"
+        alone.now < 0.5 && alone.owner == OWNER,
+        "a standing stop's hold alone left the measure past its target, or named an \
+         owner: {:?}",
+        alone.behind
     );
 }
 
-#[test]
-fn only_an_enforced_stop_unresumed_on_disk_parks_its_hold() {
+/// A scratch state folder holding, as the harness writes them, the
+/// `PINEAPPLE` holds `0000000a` and `0000000b` on the mesh, the notes
+/// keeping each for stops `s1` and `s2`, and pineapple's `.new` sibling of
+/// an unresumed stop `s3` beside them.
+fn stopped_home() -> tempfile::TempDir {
     let home = tempfile::tempdir().expect("a folder");
-    let folder = home
-        .path()
-        .join("pi/agentic-harness.pi/mesh-workflow/messages");
-    fs::create_dir_all(&folder).expect("the messages folder");
-    let on = sent("0000000a", 60, "PINEAPPLE", "hold");
-    let file = folder.join(format!("{}.json", on.id));
-    fs::write(file, serde_json::to_string(&on).expect("it writes")).expect("it lands");
+    let mesh = home.path().join("pi/agentic-harness.pi/mesh-workflow");
+    for folder in ["messages", "pineapple"] {
+        fs::create_dir_all(mesh.join(folder)).expect("a mesh folder");
+    }
+    for (short, stop, ago) in [("0000000a", "s1", 120), ("0000000b", "s2", 60)] {
+        let on = sent(short, ago, "PINEAPPLE", "hold");
+        let file = mesh.join(format!("messages/{}.json", on.id));
+        fs::write(file, serde_json::to_string(&on).expect("it writes")).expect("it lands");
+        let note = serde_json::json!({
+            "stop": stop, "hold": on.id, "to": ["#machine"], "at": 1, "shadow": false,
+        });
+        fs::write(
+            mesh.join(format!("pineapple/{stop}.json")),
+            note.to_string(),
+        )
+        .expect("a note");
+    }
     let stops = home.path().join("pineapple/stops");
     fs::create_dir_all(&stops).expect("the stops folder");
-    let stop = stops.join("s1.json");
-    let held = |record: &str| {
-        fs::write(&stop, record).expect("a stop");
+    let s3 = r#"{"id": "s1", "shadow": false, "resumed": null}"#;
+    fs::write(stops.join("s3.json.new"), s3).expect("a sibling");
+    home
+}
+
+/// On 29 November the hour counted the holds Joel's safe word had put on
+/// a quest as undated; then, parked on any one standing stop, a resumed
+/// stop's hold left live would have gone unseen (#7531's second round,
+/// F16, F21, F22).
+#[test]
+fn only_a_stop_standing_on_disk_parks_the_hold_kept_for_it() {
+    let home = stopped_home();
+    let stops = home.path().join("pineapple/stops");
+    let held = |s1: &str, s2: &str| {
+        fs::write(stops.join("s1.json"), s1).expect("a stop");
+        fs::write(stops.join("s2.json"), s2).expect("a stop");
         named(&read(home.path(), "", NOW))
             .iter()
             .map(ToString::to_string)
             .collect::<Vec<_>>()
     };
+    let stands = r#"{"id": "s1", "shadow": false, "resumed": null}"#;
+    let named_by_file = r#"{"shadow": false}"#;
     assert!(
-        held(r#"{"id": "s1", "shadow": false, "resumed": null}"#).is_empty(),
-        "a stop's hold counted while its stop stood"
+        held(stands, named_by_file).is_empty(),
+        "a stop's hold counted while its stop stood, named by its record or its file"
     );
     let resumed = r#"{"id": "s1", "shadow": false, "resumed": "2026-11-29T06:00:00Z"}"#;
     assert_eq!(
-        held(resumed),
+        held(resumed, named_by_file),
         ["0000000a"],
-        "a stop's hold outliving its resume went unseen"
+        "a resumed stop's hold left live went unseen while another stop stood, or \
+         pineapple's .new sibling of a stop read as one standing"
     );
     assert_eq!(
-        held(r#"{"id": "s1"}"#),
-        ["0000000a"],
+        held(r#"{"id": "s1", "shadow": true}"#, r#"{"id": "s2"}"#),
+        ["0000000a", "0000000b"],
         "a shadow stop, which sends no hold, parked one"
     );
     assert_eq!(
-        held("not json"),
+        held("not json", named_by_file),
         ["0000000a"],
         "an unread stop parked a hold"
+    );
+    fs::write(
+        home.path()
+            .join("pi/agentic-harness.pi/mesh-workflow/pineapple/s2.json"),
+        "not json",
+    )
+    .expect("a torn note");
+    assert_eq!(
+        held(stands, named_by_file),
+        ["0000000b"],
+        "an unread note parked its hold"
     );
 }
 

@@ -10,11 +10,11 @@
 //! replacement. A date passed with the hold still on dates it no longer.
 //!
 //! A stop's hold, which the harness sends for the person's safe word, is
-//! parked on his ruling rather than undated while a stop of his stands:
+//! parked on his ruling rather than undated while its own stop stands:
 //! only he resumes a stop, so no cell's fix can be dated to end it, and
 //! the harness renews its hold every hundred minutes for as long as the
-//! stop stands. With none standing, one left live is the harness's to
-//! end, so it counts as any other.
+//! stop stands. Once its stop is resumed, one left live is the harness's
+//! to end, so it counts as any other, whatever other stop stands.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -50,6 +50,10 @@ const STOPPED: &str = "PINEAPPLE";
 /// was `resumed`.
 const STOPS: &str = "pineapple/stops";
 
+/// Where the harness keeps, beside the mesh's messages, the hold it last
+/// sent for each stop: one JSON note each, naming its `stop` and `hold`.
+const KEPT: &str = "mesh-workflow/pineapple";
+
 /// The measure, from the mesh's messages of the last two hours under
 /// `state_home`'s harness folder and the asks list `asks`. With no
 /// messages folder there, the measure is past its target, rather than
@@ -64,67 +68,97 @@ pub fn read(state_home: &Path, asks: &str, now: i64) -> Measure {
             now: 1.0,
             owner: KEEPER.to_owned(),
             behind: vec!["no mesh messages folder here, so no hold could be read".to_owned()],
-            ..holds_while(&[], "", now, false)
+            ..holds_while(&[], "", now, &BTreeSet::new())
         };
     }
-    let stopped = a_stop_stands(&state_home.join(STOPS));
-    holds_while(&mesh.sent_since((now - LASTS) * 1000), asks, now, stopped)
+    let standing = standing(&state_home.join(STOPS));
+    let parked = kept_for(&mesh.root.join(KEPT), &standing);
+    holds_while(&mesh.sent_since((now - LASTS) * 1000), asks, now, &parked)
 }
 
-/// Whether a stop of the safe word stands in `folder`: a record enforced,
-/// as only one saying `shadow` is false is, that names no time `resumed`.
-/// A shadow stop sends no hold, so a hold beside only those is left over.
-/// A folder or record that can't be read stands for none, said why, so a
-/// stop's hold counts rather than going unseen.
-fn a_stop_stands(folder: &Path) -> bool {
+/// The JSON records in `folder`, each with its file's name less `.json`;
+/// pineapple's `.new` and `.stopped` siblings aren't records. A folder
+/// missing gives none; one or a record that can't be read gives none of
+/// it, said why, so a stop's hold counts rather than going unseen.
+fn records(folder: &Path, what: &str) -> Vec<(String, Value)> {
     let entries = match fs::read_dir(folder) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return false,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Vec::new(),
         Err(error) => {
             eprintln!(
-                "cadence: couldn't read the safe word's stops in {}: {error}, so a stop's \
+                "cadence: couldn't read the safe word's {what} in {}: {error}, so a stop's \
                  hold counts as undated",
                 folder.display()
             );
-            return false;
+            return Vec::new();
         }
     };
-    let mut paths = Vec::new();
+    let mut read = Vec::new();
     for entry in entries {
-        match entry {
-            Ok(entry) => paths.push(entry.path()),
-            Err(error) => eprintln!(
-                "cadence: couldn't list a stop in {}: {error}, so it stands for none",
-                folder.display()
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(error) => {
+                eprintln!(
+                    "cadence: couldn't list one of the safe word's {what} in {}: {error}, so \
+                     it parks no hold",
+                    folder.display()
+                );
+                continue;
+            }
+        };
+        let Some(name) = path
+            .file_name()
+            .and_then(|name| name.to_str()?.strip_suffix(".json"))
+        else {
+            continue;
+        };
+        let text = fs::read_to_string(&path).map_err(|error| error.to_string());
+        match text.and_then(|text| serde_json::from_str(&text).map_err(|error| error.to_string())) {
+            Ok(record) => read.push((name.to_owned(), record)),
+            Err(why) => eprintln!(
+                "cadence: one of the safe word's {what}, {}, is unread, {why}, so it parks no \
+                 hold",
+                path.display()
             ),
         }
     }
-    paths
-        .iter()
-        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .any(|path| {
-            let read = fs::read_to_string(path).map_err(|error| error.to_string());
-            match read.and_then(|text| {
-                serde_json::from_str::<Value>(&text).map_err(|error| error.to_string())
-            }) {
-                Ok(stop) => stop["resumed"].is_null() && stop["shadow"] == Value::Bool(false),
-                Err(why) => {
-                    eprintln!(
-                        "cadence: the stop in {} is unread, {why}, so it stands for none",
-                        path.display()
-                    );
-                    false
-                }
-            }
+    read
+}
+
+/// The stops of the safe word standing in `folder`, by the id pineapple's
+/// reader gives each: its record's `id`, or else its file's name. A stop
+/// stands while enforced, as only one saying `shadow` is false is, and
+/// naming no time `resumed`; a shadow stop sends no hold.
+fn standing(folder: &Path) -> BTreeSet<String> {
+    records(folder, "stops")
+        .into_iter()
+        .filter(|(_, stop)| stop["resumed"].is_null() && stop["shadow"] == Value::Bool(false))
+        .map(|(name, stop)| stop["id"].as_str().map_or(name, ToOwned::to_owned))
+        .collect()
+}
+
+/// The short ids of the holds the harness's notes in `folder` keep for a
+/// stop in `standing`: only those wait on the person alone. A hold kept for
+/// a resumed stop, or none, is no stop's, whoever sent it.
+fn kept_for(folder: &Path, standing: &BTreeSet<String>) -> BTreeSet<String> {
+    records(folder, "kept holds")
+        .into_iter()
+        .filter(|(_, note)| {
+            note["stop"]
+                .as_str()
+                .is_some_and(|stop| standing.contains(stop))
         })
+        .filter_map(|(_, note)| Some(short_id(note["hold"].as_str()?).to_owned()))
+        .filter(|hold| !hold.is_empty())
+        .collect()
 }
 
 /// The holds in `sent` live at `now` that no ask in `asks` dates, with no
-/// stop of the safe word standing, as `holds_while` reads them.
+/// stop's hold parked, as `holds_while` reads them.
 #[cfg(test)]
 #[must_use]
 pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
-    holds_while(sent, asks, now, false)
+    holds_while(sent, asks, now, &BTreeSet::new())
 }
 
 /// The holds in `sent` still live at `now` that no ask in `asks` dates,
@@ -132,11 +166,11 @@ pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
 /// holder, who answers for the measure while it holds the oldest. Its
 /// holder ends a hold by answering or replacing it, and anyone by an
 /// answer saying it ends it, as the harness reads each. While a stop of
-/// the safe word stands, as `stopped` says, a hold sent as `STOPPED`
-/// waits on the person alone, so it's never undated; any session could
-/// send as that address, but only then does it hide a hold.
+/// the safe word stands, a hold sent as `STOPPED` that the harness keeps
+/// for it, by its short id in `parked`, waits on the person alone, so it's
+/// never undated; another sent as that address counts as any other.
 #[must_use]
-pub fn holds_while(sent: &[Message], asks: &str, now: i64, stopped: bool) -> Measure {
+pub fn holds_while(sent: &[Message], asks: &str, now: i64, parked: &BTreeSet<String>) -> Measure {
     let mut ended: BTreeSet<(&str, Option<&str>)> = BTreeSet::new();
     for m in sent {
         if let Some(re) = m.re.as_deref() {
@@ -150,7 +184,7 @@ pub fn holds_while(sent: &[Message], asks: &str, now: i64, stopped: bool) -> Mea
     let dated = dated(asks, now);
     let mut undated: Vec<(i64, &Message)> = sent
         .iter()
-        .filter(|m| m.intent == "hold" && !(stopped && m.from == STOPPED))
+        .filter(|m| m.intent == "hold" && !(m.from == STOPPED && parked.contains(short_id(&m.id))))
         .filter(|m| {
             let id = short_id(&m.id);
             !ended.contains(&(id, None)) && !ended.contains(&(id, Some(m.from.as_str())))
