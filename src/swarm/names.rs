@@ -66,17 +66,18 @@ pub(super) fn one_word(name: &str) -> bool {
 /// drew it, `reef pause` would pause Reef, and `pause` reach no team.
 /// A short's words may be typed apart, so each part between hyphens
 /// counts as a word too: `reef-pause`, typed as `reef pause`, would pause
-/// Reef. What draws on the letter before it is passed over, so a mark on
-/// `pause` hides no act; and a name led by a hyphen may be typed as a
-/// flag, as one a quest gives with a word led by hyphens is, as
-/// [`flags`] says.
+/// Reef. A [`mark`] and a joiner are passed over, so a mark on `pause`
+/// hides no act, even one Unicode counts a letter, as a Thai vowel above
+/// or a Devanagari vowel sign below is, which [`typable`] keeps as a
+/// mark; and a name led by a hyphen may be typed as a flag, as one a
+/// quest gives with a word led by hyphens is, as [`flags`] says.
 ///
 /// Each word is judged as Unicode's confusables draw it, by its skeleton,
 /// so one spelt in letters drawn like an act's, as Cyrillic's dze, a and
 /// u (U+0455, U+0430, U+0443) draw `say`, hides it as surely.
 fn acts_for(name: &str) -> bool {
     let drawn: String = skeleton(&unmarked(name).to_lowercase())
-        .filter(|each| each.is_alphanumeric() || !on_what_is_before(*each))
+        .filter(|each| !mark(*each) && !joiner(*each))
         .collect();
     let flagged = drawn.split(blank).any(|word| word.starts_with('-'));
     flagged
@@ -139,7 +140,7 @@ fn typable(name: &str) -> bool {
             now.is_ascii_alphanumeric() || matches!(now, '-' | '_' | '.')
         } else if joiner(now) {
             on_a_letter
-        } else if on_what_is_before(now) {
+        } else if mark(now) {
             // A mark Unicode counts a letter, as Thai's vowels above and
             // Hindi's below are, still draws on the letter before it.
             on_a_letter && marks < MOST_MARKS && !before.is_some_and(|before| before.is_ascii())
@@ -149,11 +150,7 @@ fn typable(name: &str) -> bool {
         } else {
             false
         };
-        marks = if on_what_is_before(now) && !joiner(now) {
-            marks + 1
-        } else {
-            0
-        };
+        marks = if mark(now) { marks + 1 } else { 0 };
         kept
     });
     // Unicode's restriction level refuses any character its profile
@@ -212,6 +209,14 @@ fn cjk(each: char) -> bool {
 /// a mark, as an accent or a virama is, or a joiner.
 fn on_what_is_before(each: char) -> bool {
     unicode_width::UnicodeWidthChar::width(each) == Some(0)
+}
+
+/// Whether `each` is a mark, as a short's rules judge one: what draws on
+/// what's before it but a joiner, lettered or not. The one test both
+/// [`typable`] and [`acts_for`] use, so a mark `typable` keeps on a
+/// letter can't keep an act from being found.
+fn mark(each: char) -> bool {
+    on_what_is_before(each) && !joiner(each)
 }
 
 /// Whether `each` is drawn as a space between words.
@@ -785,6 +790,24 @@ mod tests {
             "{drawn_as_say} was kept: {:?}",
             short_names(&teams)
         );
+    }
+
+    #[test]
+    fn a_mark_unicode_counts_a_letter_hides_no_act() {
+        // A Thai vowel above, a Devanagari vowel sign below and a
+        // combining Cyrillic letter above: Unicode counts each a letter,
+        // yet each draws on the letter before it, as `typable` counts a
+        // mark. No act spelt in a script but Latin and carrying one is
+        // kept by `typable`, so the act check is pinned alone.
+        let hid: Vec<&str> = [
+            "pau\u{E34}se",
+            "say\u{941}",
+            "\u{455}\u{430}\u{443}\u{2DE0}",
+        ]
+        .into_iter()
+        .filter(|marked| !acts_for(marked))
+        .collect();
+        assert!(hid.is_empty(), "these hid their act: {hid:?}");
     }
 
     #[test]
