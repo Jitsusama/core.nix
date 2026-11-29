@@ -929,13 +929,14 @@ import {
   // Where a line is knocked out round a name, it is said as two, ending
   // either side, since nothing is drawn there.
   // How many lines the canvas paints, by kind, said for the site's own
-  // checks: the lines across networks, the talk arcs, the talk held, the
+  // checks: the lines across networks and of them the ties, the talk arcs, the talk held, the
   // talk with two ends to draw (talk inside one folded network has one),
   // the feedings, how many networks are folded into their grounds, and the
   // widest line the last frame stroked and the widest mark of a cell, each
   // as drawn and as wide as it carries.
   groundEl.painted = () => ({
     across: (groundLayers[1] || []).length,
+    ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1451,15 +1452,23 @@ import {
           link(crossAdj, ka, kb);
           cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
         };
+        const tied = new Set();
         for (const [a, b] of n.ties) {
           const [one, other] = [m.byAddress.get(a), m.byAddress.get(b)];
           if (!pos.has(one.id) || !pos.has(other.id)) continue;
           const [ka, pa] = endOf(one, pos.get(other.id));
           const [kb, pb] = endOf(other, pos.get(one.id));
           join(ka, pa, kb, pb);
+          tied.add(a).add(b);
         }
+        // A cell its ties leave unjoined, its ties lapsed or its strongest
+        // taken by cells with more, hangs from the knot, so no cell of the
+        // network ever reads as outside it.
         const knot = knotsAt.get(n.key);
-        if (knot) join(`n:${n.key}`, knot, ...endOf(n.cells[0], knot));
+        const [kk, pk] = knot ? [`n:${n.key}`, knot] : endOf(n.cells[0], pos.get(n.cells[1].id) || [0, 0]);
+        for (const [i, s] of n.cells.entries()) {
+          if ((i === 0 && knot) || !tied.has(s.address)) join(kk, pk, ...endOf(s, pk || [0, 0]));
+        }
         continue;
       }
       const knot = knotsAt.get(n.key);

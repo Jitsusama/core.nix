@@ -89,6 +89,21 @@ it("a cell of a network of ties is joined by its eight strongest ties at most", 
   ]);
 });
 
+it("a spoke a busy hub leaves out keeps its one tie, past the hub's eight", () => {
+  const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"];
+  // OSPREY is tied to each of ten and they to nothing else, so the two
+  // weakest would draw no line at all; each keeps its tie to OSPREY.
+  const ties = many.map((other, at) => tie(`${other}~OSPREY`, at + 2));
+  const heard = told([], ties, [woven("osprey", ["OSPREY", ...many])]);
+  const drawn = nowOf(heard, AT).woven?.[0]?.ties ?? [];
+  assert.deepEqual(
+    many.filter((cell) => !drawn.some((ends) => ends.includes(cell))),
+    [],
+    `every spoke has a line, but ${JSON.stringify(drawn)} were drawn`,
+  );
+  assert.equal(drawn.length, many.length, "no spoke is drawn twice");
+});
+
 it("a tie to a cell outside the network of ties is none of its ties", () => {
   const ties = [tie("GULL01~OSPREY", 9), tie("OSPREY~TERN01", 1)];
   const heard = told([], ties, [woven("osprey", ["OSPREY", "TERN01"])]);

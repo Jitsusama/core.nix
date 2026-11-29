@@ -94,9 +94,11 @@ CELLS = 8
 # messages as the line does, and 690.1 KB once Now says who owes an answer is
 # unknown until they're read, and 691.6 KB once the offer of new work moved
 # into sprout.ts beside these, and 696.6 KB once each cell is named by its
-# work and gathered with it, under the 698 KB allowed; new work's line and
-# its hidden controls draw about 20 elements of the 611.
-BUDGET = Budget(files=34, kilobytes=698, elements=620)
+# work and gathered with it, and 702.1 KB once the node's networks of ties are
+# drawn by their ties, a little more once a cell they leave unjoined hangs
+# from its knot, under the 706 KB allowed; new work's line and its hidden
+# controls draw about 20 elements of the 611.
+BUDGET = Budget(files=34, kilobytes=706, elements=620)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -3098,7 +3100,9 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
         the_map_counts(page, COUNTED, "a network of ties changed the count")
         knot = page.locator(WOVEN_KNOT)
         expect(knot, "the network of ties wasn't drawn once").to_have_count(1)
-        across = page.evaluate("document.getElementById('map-ground').painted().across")
+        # Its own ties join its cells: as few as joins them all, at least.
+        ties = page.evaluate("document.getElementById('map-ground').painted().ties")
+        assert ties >= len(WOVEN_CELLS) - 1, f"{ties} lines of ties joined its cells"
         found = page.evaluate((HERE / "site-checks.js").read_text())
         assert found == [], f"site-checks.js on a realm with a network of ties found {found}"
         # Find finds it by its title, as its knot is labelled, and by its
@@ -3123,7 +3127,7 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
         # Woven anew without TERN03, it loses that cell's lines; let go, its knot.
         woven_node.tell("woven", changed=[woven_by(["SKIFF1", "HERON1"], WOVEN_BRIDGES)])
         page.wait_for_function(
-            f"document.getElementById('map-ground').painted().across < {across}", timeout=PACE_MS
+            f"document.getElementById('map-ground').painted().ties < {ties}", timeout=PACE_MS
         )
         expect(knot, "the network woven anew wasn't drawn").to_have_count(1)
         woven_node.tell("woven", gone=[WOVEN_KEY])

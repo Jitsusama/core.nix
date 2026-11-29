@@ -70,6 +70,23 @@ it("changes with each thing the whole draw reads", () => {
   }
 });
 
+it("keeps its shape when a knot's ties only swap strength, or ends", () => {
+  const tied = (ties: [string, string][]): string =>
+    shapeOf({ ...READING, shared: [{ ...KNOT, ties }] }, READS);
+  const once = tied([
+    ["c1", "c2"],
+    ["c2", "c3"],
+  ]);
+  assert.equal(
+    tied([
+      ["c3", "c2"],
+      ["c1", "c2"],
+    ]),
+    once,
+    "a reorder alone should draw nothing anew",
+  );
+});
+
 it("draws again once a waits ring has grown past half a step, and once a step after", () => {
   const swollen = (by: number): string => shapeOf(READING, { ...READS, swollen: () => by });
   const half = SWELL_STEP / 2;

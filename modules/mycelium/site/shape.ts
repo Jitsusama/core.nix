@@ -71,6 +71,9 @@ export interface ShapeReads {
 
 const flag = (on: boolean | undefined): number => (on ? 1 : 0);
 
+/** Two addresses in a fixed order, one for every reading. */
+const byText = (one: string, other: string): number => (one < other ? -1 : Number(one > other));
+
 /**
  * The shape of `reading`: each hub's place in the tree, cells, liveness,
  * feeds, seeds and how far its waits ring has grown; each cell's home,
@@ -98,7 +101,10 @@ export const shapeOf = (reading: ShapedReading, reads: ShapeReads): string => {
     parts.push(JSON.stringify(["c", s.id, s.address, reads.home(s), net, asks, also, where]));
   }
   for (const n of reading.shared) {
-    parts.push(JSON.stringify(["n", n.key, n.shape, n.cells.map((s) => s.id), n.ties ?? null]));
+    // Ties in their own order, never by strength, so a tie growing past
+    // another redraws nothing.
+    const ties = n.ties?.map((ends) => [...ends].sort(byText).join(" ")).sort(byText) ?? null;
+    parts.push(JSON.stringify(["n", n.key, n.shape, n.cells.map((s) => s.id), ties]));
   }
   parts.push(JSON.stringify(["m", reads.machines]));
   return parts.join("\n");
