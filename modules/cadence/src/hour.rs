@@ -233,19 +233,35 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    // Filed once the owners' questions are kept, so those keep none of
-    // them, and sent last, as below.
-    let claims = ask_claims(&mut ledger, &measures, &date, now);
     send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never. The
     // asks about claims of his rule are the one exception, sent after.
-    findings::keep(&ledger_at, &ledger)?;
+    let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now)?;
     write_whole(&kept_at, &serde_json::to_string(&next)?)?;
-    // The asks about claims of his rule go only once the ledger holding
-    // them is kept, so a run stopped while sending them doesn't ask the
-    // same senders again next hour: each wakes its cell, and its claim
-    // leaves the count within the day, asked or not.
+    send_claims(&mesh, claims)
+}
+
+/// Files the asks about claims of his rule in `ledger` and keeps it whole
+/// at `ledger_at`, giving the asks to send. The hour calls it once the
+/// owners' questions are kept, so those keep none of the claims' lines.
+fn keep_with_claims(
+    ledger_at: &Path,
+    ledger: &mut Vec<findings::Entry>,
+    measures: &[Measure],
+    date: &str,
+    now: i64,
+) -> io::Result<Vec<(String, String)>> {
+    let claims = ask_claims(ledger, measures, date, now);
+    findings::keep(ledger_at, ledger)?;
+    Ok(claims)
+}
+
+/// Sends each ask about a claim of his rule to its sender. The hour calls
+/// it only once the ledger holding them is kept, so a run stopped while
+/// sending them doesn't ask the same senders again next hour: each wakes
+/// its cell, and its claim leaves the count within the day, asked or not.
+fn send_claims(mesh: &Mesh, claims: Vec<(String, String)>) -> io::Result<()> {
     for (owner, text) in claims.into_iter().filter(|(owner, _)| !owner.is_empty()) {
         mesh.send(&message(&owner, "finding", text))?;
     }
