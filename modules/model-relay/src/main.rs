@@ -452,9 +452,19 @@ fn listening(sockets: &Sockets<'_>) -> Result<Handed, Failure> {
 fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
     let refused =
         |why: String| Failure::new(Exit::Failed, "the relay didn't hand over").because(why);
-    let exe = std::env::current_exe()
-        .map_err(|why| refused(format!("this build's own path couldn't be read: {why}")))?;
-    let mut ask = exe.as_os_str().as_bytes().to_vec();
+    // The build is named as this process was started, as systemd starts a
+    // reload by its unit's absolute path: the relay reads it back from the
+    // reload's own command line, which it may read across the user namespace
+    // each of the unit's processes runs in, where the link to its program
+    // is refused.
+    let exe = std::env::args_os().next().unwrap_or_default();
+    if !Path::new(&exe).is_absolute() {
+        return Err(refused(format!(
+            "this build was started as {}, not by its absolute path, as systemd starts it",
+            Path::new(&exe).display()
+        )));
+    }
+    let mut ask = exe.as_bytes().to_vec();
     let mut flags = args.iter();
     while let Some(arg) = flags.next() {
         if arg == FLAGS[HAND_OVER] {
@@ -881,25 +891,26 @@ async fn asked_by_its_reload(
     }
 }
 
-/// The ask the process `pid` sends, read from what it runs: its build and
-/// its flags but `--hand-over`, as `hand_over` puts them. Read from the
-/// process rather than trusted from the ask, so an asker whose pid systemd
-/// gave its reload once it had left can start no build but the one the
-/// reload runs.
+/// The ask the process `pid` sends, read from what it runs: the build it
+/// was started as and its flags but `--hand-over`, as `hand_over` puts
+/// them. Read from the process rather than trusted from the ask, so an
+/// asker whose pid systemd gave its reload once it had left can start no
+/// build but the one the reload runs. It's read from the command line
+/// systemd started the reload with, not the link to its program: each of
+/// the unit's processes runs in a user namespace of its own, and on
+/// 2026-11-29 the relay's sandbox was refused that link of its reload with
+/// a permission error, while its command line read.
 fn what_it_runs(pid: u32) -> Result<Vec<u8>, String> {
-    let exe = std::fs::read_link(format!("/proc/{pid}/exe"))
-        .map_err(|why| format!("as its build couldn't be read: {why}"))?;
     let line = std::fs::read(format!("/proc/{pid}/cmdline"))
-        .map_err(|why| format!("as its flags couldn't be read: {why}"))?;
-    let mut runs = exe.as_os_str().as_bytes().to_vec();
-    let mut flags = line
+        .map_err(|why| format!("as its command line couldn't be read: {why}"))?;
+    let mut words = line
         .strip_suffix(&[0])
         .unwrap_or(&line)
-        .split(|&byte| byte == 0)
-        .skip(1);
-    while let Some(flag) = flags.next() {
+        .split(|&byte| byte == 0);
+    let mut runs = words.next().unwrap_or_default().to_vec();
+    while let Some(flag) = words.next() {
         if flag == FLAGS[HAND_OVER].as_bytes() {
-            flags.next();
+            words.next();
             continue;
         }
         runs.push(0);

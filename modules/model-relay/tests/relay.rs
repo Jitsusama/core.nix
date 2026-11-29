@@ -1706,7 +1706,8 @@ async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_c
 
 /// A process systemd names as the reload, as a pid reused once its asker
 /// left would be, may ask only for the build and flags it runs itself, so
-/// an ask naming another program is refused and nothing it names starts.
+/// an ask naming its own build with other flags is refused and nothing it
+/// names starts.
 #[tokio::test(flavor = "current_thread")]
 async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_carries_on() {
     let origin = origin().await;
@@ -1718,11 +1719,16 @@ async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_
     // Asked from this test's own process, off its thread, which serves the
     // origin meanwhile.
     let asked = control.clone();
+    let mut other_flags = std::env::args_os()
+        .next()
+        .expect("this test was started by a name")
+        .into_encoded_bytes();
+    other_flags.extend_from_slice(b"\0--origin\0https://elsewhere.invalid");
     let answer = tokio::task::spawn_blocking(move || {
         let mut stream =
             std::os::unix::net::UnixStream::connect(&asked).expect("the control socket answers");
         stream
-            .write_all(b"/bin/false\0--origin\0https://elsewhere.invalid")
+            .write_all(&other_flags)
             .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
             .expect("the ask is sent");
         let mut answer = String::new();
