@@ -224,11 +224,23 @@ fn a_stops_hold_is_parked_only_while_kept_for_a_standing_stop() {
          reads: {:?}",
         m.behind
     );
+    // Counted, or the owner would be the measure's for none undated
+    // (#7532's whole round, F72, F80, F92).
     let unkept = holds_while(&all[2..], "", NOW, &parked);
-    assert_eq!(
-        unkept.owner, OWNER,
-        "the oldest hold, sent as the harness's and kept for no stop, made its \
-         address the measure's owner"
+    assert!(
+        unkept.now > 0.5 && unkept.owner == OWNER,
+        "the oldest hold, sent as the harness's and kept for no stop, went \
+         uncounted or made its address the measure's owner: {:?} {}",
+        unkept.behind,
+        unkept.owner
+    );
+    // One naming no sender is no cell's either (F76, F91).
+    let nameless = holds_while(&[sent("0000000e", 100, "", "hold")], "", NOW, &parked);
+    assert!(
+        nameless.owner == OWNER && nameless.behind[0].ends_with(&format!(" · {OWNER}")),
+        "a hold naming no sender was owed to nobody: {:?} {}",
+        nameless.behind,
+        nameless.owner
     );
     let alone = holds_while(&all[..1], "", NOW, &parked);
     assert!(

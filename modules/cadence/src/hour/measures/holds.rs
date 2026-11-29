@@ -34,7 +34,9 @@ pub const KEY: &str = "holds-undated";
 /// How long the harness keeps a hold no one ends or replaces.
 const LASTS: i64 = 2 * 3600;
 
-/// Who answers for the holds when none is undated: velocity sends them.
+/// Who answers for the holds when none is undated, velocity, which sends
+/// them, and for each undated one no cell can be asked of: one sent as
+/// `STOPPED` or naming no sender.
 const OWNER: &str = "1OGSE7";
 
 /// Who answers for a mesh cadence can't read: the measure's keeper.
@@ -163,8 +165,8 @@ pub fn holds(sent: &[Message], asks: &str, now: i64) -> Measure {
 
 /// The holds in `sent` still live at `now` that no ask in `asks` dates,
 /// oldest first, each named by its short id, its opening words and its
-/// holder, who answers for the measure while it holds the oldest. Its
-/// holder ends a hold by answering or replacing it, and anyone by an
+/// holder, who is asked about it, as the oldest's is the measure's owner
+/// (#7532's whole round, F75). Its holder ends a hold by answering or replacing it, and anyone by an
 /// answer saying it ends it, as the harness reads each. While a stop of
 /// the safe word stands, a hold sent as `STOPPED` that the harness keeps
 /// for it, by its short id in `parked`, waits on the person alone, so it's
@@ -197,10 +199,11 @@ pub fn holds_while(sent: &[Message], asks: &str, now: i64, parked: &BTreeSet<Str
     let clean = |text: &str| text.replace(char::is_control, " ");
     // A hold sent as `STOPPED` that no standing stop keeps is the harness's
     // to end, and that address is no cell's, so the measure's owner answers
-    // for it: asked of `STOPPED`, it would be put to nobody (#7532's whole
-    // round, F52, F54).
+    // for it: asked of `STOPPED`, it would go to no live cell (#7532's
+    // whole rounds, F52, F54, F93). So does one naming no sender, owed to
+    // nobody otherwise (F76, F91).
     let holder = |m: &Message| {
-        if m.from == STOPPED {
+        if m.from == STOPPED || clean(&m.from).trim().is_empty() {
             OWNER.to_owned()
         } else {
             clean(&m.from)
