@@ -3,6 +3,7 @@ use super::{
     landed_again, letter, line_in, listed_in, mark, mark_at, moved, on_lines, opening, pt_of,
     read_in, set_again, still_waiting, take_kept, through, window_in, write_in,
 };
+use crate::test_folder::TestFolder;
 use std::collections::HashMap;
 
 #[test]
@@ -228,8 +229,7 @@ fn opens(block: usize, into_pt: f64, block_pt: Option<f64>, at_end: bool) -> Ope
 
 #[test]
 fn a_place_kept_before_it_said_where_still_reads() {
-    let dir = std::env::temp_dir().join(format!("reader-old-place-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("old-place");
     let file = dir.join("page.md");
     std::fs::write(&file, "# A page").expect("the file");
     let state = dir.join("state");
@@ -270,13 +270,11 @@ fn a_place_kept_before_it_said_where_still_reads() {
         line.get("heading").is_none() && line.get("through").is_none(),
         "{line}"
     );
-    std::fs::remove_dir_all(&dir).expect("cleaned");
 }
 
 #[test]
 fn the_places_are_listed_newest_left_first_without_a_file_gone() {
-    let dir = std::env::temp_dir().join(format!("reader-listed-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("listed");
     let state = dir.join("state");
     let keep = |name: &str, left: u64, heading: Option<&str>| {
         let file = dir.join(name);
@@ -323,16 +321,14 @@ fn the_places_are_listed_newest_left_first_without_a_file_gone() {
     assert_eq!(listed[0]["marks"][0]["heading"], "Installing");
     assert!(listed[1].get("heading").is_none(), "no heading, none said");
     assert_eq!(listed_in(&state, 1).len(), 1, "no more than asked");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
 }
 
 #[test]
 fn the_windows_width_is_kept_and_taken_back() {
-    let state = std::env::temp_dir().join(format!("reader-window-{}", std::process::id()));
+    let state = TestFolder::new("window");
     assert_eq!(window_in(&state), None, "nothing kept yet");
     keep_window_in(&state, 360.0).expect("kept");
     assert_eq!(window_in(&state), Some(360.0));
-    std::fs::remove_dir_all(&state).expect("cleaned");
 }
 
 #[test]
@@ -610,8 +606,7 @@ fn a_page_set_again_lands_kept_marks_from_what_was_kept_unless_edited() {
 
 #[test]
 fn a_place_kept_is_the_place_read_back() {
-    let dir = std::env::temp_dir().join(format!("reader-place-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("place");
     let file = dir.join("page.md");
     std::fs::write(&file, "# A page").expect("the file");
     let state = dir.join("state");
@@ -638,5 +633,4 @@ fn a_place_kept_is_the_place_read_back() {
     };
     write_in(&state, &file, &place).expect("kept");
     assert_eq!(read_in(&state, &file), Some(place));
-    std::fs::remove_dir_all(&dir).expect("cleaned");
 }

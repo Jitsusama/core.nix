@@ -3,6 +3,7 @@
 //! was edited between two sets, which may renumber its blocks.
 
 use super::{Setter, Width};
+use crate::test_folder::TestFolder;
 
 #[test]
 fn the_first_width_is_the_kept_windows_or_else_an_unnamed_ones() {
@@ -27,8 +28,7 @@ fn the_first_width_is_the_kept_windows_or_else_an_unnamed_ones() {
 
 #[test]
 fn a_set_says_the_file_was_edited_only_when_its_words_changed() {
-    let dir = std::env::temp_dir().join(format!("reader-edited-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("edited");
     let (file, other) = (dir.join("page.md"), dir.join("other.md"));
     std::fs::write(&file, "# One\n\nWords.\n").expect("the file");
     std::fs::write(&other, "# Other\n").expect("the other");
@@ -44,7 +44,6 @@ fn a_set_says_the_file_was_edited_only_when_its_words_changed() {
         edited(&|_| std::fs::write(&file, "# Two\n\nOne\n\nWords.\n").expect("saved")),
         edited(&|setter| setter.open(other.to_str().expect("a path"))),
     ];
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     assert_eq!(
         seen,
         [false, false, true, false],

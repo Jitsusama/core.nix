@@ -287,6 +287,13 @@ ShellRoot {
             hereTold += 1;
             return true;
         }
+        // The looks a link waited on that Now handed back once the looks
+        // were told (Launcher.qml's lookLinkHeard).
+        property var looksHeard: []
+
+        function lookLinkHeard(id) {
+            looksHeard = looksHeard.concat([id]);
+        }
         // Set without one only by a case that asks what's left without it.
         property var sources: [weather, calendar, cameras, power, pastNotices, agents, quests]
         property int placed: 0
@@ -1993,6 +2000,65 @@ ShellRoot {
         expect("asking again made nothing, and then only it and To Look At's row holding it",
             madeAgain === 0 && now.tally.rows - madeBefore - madeAgain === 2,
             JSON.stringify([madeAgain, now.tally.rows - madeBefore - madeAgain]));
+        // A link to a look walks the rows For You makes down to its own
+        // (Launcher.qml's showLook): through To Look At while it waits
+        // there, through History once it's done with, and nowhere for a
+        // look For You doesn't hold.
+        const linkedThrough = now.waiting.verbs().find(row => row.key
+            === "on:waitingOnYou:kind:look");
+        const linkedWaiting = now.lookPlace("b");
+        expect("a link to a look waiting walks through To Look At to its row",
+            linkedThrough !== undefined && JSON.stringify(linkedWaiting) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key, linkedThrough.key],
+                spot: "on:look:b" })
+                && linkedThrough.verbs().some(row => row.key === linkedWaiting.spot),
+            JSON.stringify([linkedWaiting, linkedThrough?.key]));
+        expect("a link to a look For You doesn't hold walks nowhere",
+            now.lookPlace("z") === null, JSON.stringify(now.lookPlace("z")));
+        // A link followed before the stream told the looks, as just after the
+        // shell starts, keeps its look until they're told and then hands it to
+        // the launcher to judge, never saying it unheld before it's known; one
+        // after they're told keeps none, since lookPlace judged it then. It's
+        // driven through the stream's own answered, as the shell drives it,
+        // so Now's looksAnswered stays bound to it for every later case, and
+        // judged by looksHeard, as a revision of the looks judges it, never
+        // by a call the shell doesn't make (#6583's stack round, 64 and 75).
+        // The stand-in stream holds no looks, so the looks this file gave
+        // Now are kept and given back after.
+        const stream = now.lookStream;
+        const answeredBefore = stream.answered;
+        const textsBefore = now.lookTexts;
+        stream.answered = false;
+        theLauncher.looksHeard = [];
+        now.awaitLook("z");
+        now.looksHeard();
+        const keptUnheard = [now.lookWaiting, theLauncher.looksHeard.length];
+        stream.answered = true;
+        now.looksHeard();
+        now.lookTexts = textsBefore;
+        expect("a link before the looks are told waits on them, and is judged once they are",
+            JSON.stringify([keptUnheard, now.lookWaiting, theLauncher.looksHeard])
+                === JSON.stringify([["z", 0], "", ["z"]]),
+            JSON.stringify([keptUnheard, now.lookWaiting, theLauncher.looksHeard]));
+        now.awaitLook("y");
+        expect("a link once the looks are told waits on nothing",
+            now.lookWaiting === "", now.lookWaiting);
+        stream.answered = answeredBefore;
+        const linkedTexts = now.lookTexts;
+        now.lookTexts = Object.assign({}, linkedTexts, { "h.json": JSON.stringify({ v: 1,
+            id: "h", kind: "page", at: root.lookedAt, target: "https://example.com",
+            title: "Read H", why: "Because.", state: "resolved",
+            resolved: root.lookedAt }) });
+        const linkedDone = now.lookPlace("h");
+        const linkedHistory = now.waiting.verbs().find(row => row.key
+            === "on:waiting:history");
+        expect("a link to a look done with walks through History to its row",
+            linkedHistory !== undefined && JSON.stringify(linkedDone) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key, linkedHistory.key],
+                spot: "on:look:h" })
+                && linkedHistory.verbs().some(row => row.key === linkedDone.spot),
+            JSON.stringify([linkedDone, linkedHistory?.verbs().map(row => row.key)]));
+        now.lookTexts = linkedTexts;
         // The sessions are said anew at each step and each focus move, the
         // same ones wanting Joel; only who wants him is what a look reads.
         Sessions.wanting = [];
@@ -2012,6 +2078,23 @@ ShellRoot {
                 && wanted.length === 2 && wanted[0] === changed[1] && wanted[1] === changed[2],
             JSON.stringify([lifted?.side, wanted.map(row => [row.name, row.side,
                 changed.includes(row)])]));
+        // Held by a running session, the session is its cell, so the look
+        // stands inside Agents under its heading, and a link to it walks in
+        // there to its row, never stopping at For You's top, where no row
+        // of it stands (#6583's ninth round, 57 and 62).
+        Sessions.running = [{ address: "LEFTA", title: "Session A",
+            presence: { session: "s-a", addresses: [] } }];
+        const agentsHolding = now.waiting.verbs().find(row => row.key
+            === "on:waitingOnYou:kind:agent");
+        const linkedInAgents = now.lookPlace("a");
+        expect("a link to a look a running session left walks through Agents to its row",
+            agentsHolding !== undefined && JSON.stringify(linkedInAgents) === JSON.stringify({
+                trail: ["collection:on", now.waiting.key, agentsHolding.key],
+                spot: "on:look:a" })
+                && agentsHolding.verbs().some(row => row.key === linkedInAgents.spot)
+                && !now.waiting.verbs().some(row => row.key === "on:look:a"),
+            JSON.stringify([linkedInAgents, agentsHolding?.verbs().map(row => row.key)]));
+        Sessions.running = [];
         Sessions.wanting = [];
         // A look says who asks and what, its choices first in its step, and
         // its drawer what happens if Joel does nothing, with no weight (Joel,
@@ -2569,6 +2652,7 @@ ShellRoot {
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
         doneKept(toDo);
+        historyAddsUp(toDo);
         shut(piece, toDo);
         remakesWhatChanged(toDo);
     }
@@ -3009,6 +3093,52 @@ ShellRoot {
             JSON.stringify([now.tally.rows - before, moved]));
         WaitingOnYou.asked = [];
         WaitingOnYou.settled = {};
+        Facts.all = [];
+        agents.forYou = [];
+    }
+
+    // History's drawer says what its row's count is made of, a fact for
+    // each source, so it adds up to that count with every term of
+    // resolvedCount held at once: a look done with, the to-dos Joel said
+    // were done, what Mail and Slack finished and what a source gave done.
+    // Counted while only the notices were there, its sum missed four of
+    // the five terms, and a count shown under another source's name
+    // passed (#7188's review, finding 5). A done row that names no source
+    // is counted too, under its own word, last: dropped as named nothing,
+    // the drawer said one fewer than its row.
+    function historyAddsUp(toDo) {
+        const at = Date.now();
+        const hour = 3600000;
+        WaitingOnYou.asked = [toDo("Signed In"), toDo("Said Yes")];
+        WaitingOnYou.settled = { done: { "Signed In": at - hour, "Said Yes": at - 2 * hour } };
+        now.lookTexts = { "h.json": JSON.stringify({ v: 1, id: "h", kind: "page",
+            at: root.lookedAt, resolvedAt: root.lookedAt, target: "https://example.com",
+            title: "Looked at h", why: "Because.", state: "opened" }) };
+        const finishing = (lately, finished) => ({ entry: { mark: lately }, piece: {
+            present: true, active: true, group: "on", title: lately, value: "",
+            lately: lately, came: [], actions: [], finished: finished } });
+        const read = { how: "read", at: at - hour / 2 };
+        Facts.all = [finishing("mail", [{ subject: "Lunch", done: read }]),
+            finishing("slack", [{ who: "Ana", done: read }, { who: "Bo", done: read }])];
+        const merged = { how: "merged", at: at - 3 * hour };
+        agents.forYou = [
+            { row: { key: "agent:asked", name: "Asked", forYou: { source: "sessions" } },
+                done: merged },
+            { row: { key: "agent:merged", name: "Merged" }, done: merged },
+            { row: { key: "agent:landed", name: "Landed" }, done: merged }
+        ];
+        const facts = (now.historyRow?.drawer()?.facts ?? [])
+            .map(one => [one.label, Number(one.value)]);
+        same("History's drawer counts each source under its own name", facts, [
+            ["To-Dos", 2], ["Looks", 1], ["Mail", 1], ["Slack", 2], ["Sessions", 1],
+            ["Elsewhere", 2]]);
+        const sum = facts.reduce((all, one) => all + one[1], 0);
+        expect("History's drawer adds up to its row's count, every term held",
+            now.resolvedCount === 9 && sum === now.resolvedCount,
+            JSON.stringify([sum, now.resolvedCount]));
+        WaitingOnYou.asked = [];
+        WaitingOnYou.settled = {};
+        now.lookTexts = {};
         Facts.all = [];
         agents.forYou = [];
     }

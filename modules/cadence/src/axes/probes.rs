@@ -31,6 +31,10 @@ pub struct Probed {
     pub by: String,
 }
 
+/// Where the probe runs are kept, under the state folder, named here
+/// alone so every reader of them reads the one record.
+pub(crate) const RECORD: &str = "mission/probes.jsonl";
+
 /// The record whole, or nothing before any probe has run; or why it's
 /// unread: it couldn't be read, or a line of it isn't text or isn't a run.
 /// Any line lost may be an ask's newest run, so reading the rest would
@@ -44,7 +48,7 @@ pub struct Probed {
 /// since as an ask's newest run it would hold its verdict until then
 /// whatever ran after it (round 6 on #6875, F115).
 pub fn gather(state_home: &Path, now: i64) -> Result<String, String> {
-    let bytes = match fs::read(state_home.join("mission/probes.jsonl")) {
+    let bytes = match fs::read(state_home.join(RECORD)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
         Err(error) => return Err(format!("it couldn't be read: {error}")),
@@ -133,8 +137,9 @@ const SECONDS_UNDER: i64 = 100_000_000_000;
 const MILLISECONDS_UNDER: i64 = SECONDS_UNDER * 1000;
 
 /// A run's time in seconds: written as a time, or as a number of
-/// milliseconds, as the first runs were, or of seconds.
-fn seconds(at: &Value) -> Option<i64> {
+/// milliseconds, as the first runs were, or of seconds. Every reader of
+/// the record times its runs by this, so none refuses a run another reads.
+pub(crate) fn seconds(at: &Value) -> Option<i64> {
     if let Some(number) = at.as_i64() {
         return match number {
             ..SECONDS_UNDER => Some(number),

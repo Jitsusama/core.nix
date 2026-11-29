@@ -157,6 +157,13 @@ pub fn built(config: &Config, head: &str, followed: &Followed) -> Result<Followe
 /// core/mycelium/kit with only core followed. None where that lock has no
 /// such input.
 ///
+/// A follows that loops, runs past `FOLLOWS_AT_MOST`, names no path of
+/// inputs or leads to an input no lock has says nothing of what the build
+/// reads, so it fails, naming the input and why, as a lock that can't be
+/// read does: read as an input the build doesn't read, the holds would
+/// pass over it, though a hold is only asked for to keep a change off
+/// the machine.
+///
 /// An input on the way that follows another, as a machine's flake setting
 /// `core.inputs.mycelium.follows` does, is read as the input it follows,
 /// wherever that one is pinned. So is a follows Nix copied into main's
@@ -169,21 +176,38 @@ fn pinned(
     name: &str,
     followed: &Followed,
 ) -> Result<Option<(String, String)>, Failure> {
-    pinned_through(config, lock, name, followed, 0)
+    pinned_through(config, lock, name, name, followed, 0)
 }
 
 /// How many follows a lock's input may pass through before it names a node:
-/// a lock Nix wrote is never deeper, and one that loops ends here.
+/// a lock Nix wrote is never deeper, so one deeper, or one that loops, is
+/// one whose pin can't be told.
 const FOLLOWS_AT_MOST: usize = 32;
 
-/// `pinned`, for an input reached through `depth` follows already.
+/// `pinned` of `input`, for the input `name` it is reached as through
+/// `depth` follows already.
 fn pinned_through(
     config: &Config,
     lock: &Value,
+    input: &str,
     name: &str,
     followed: &Followed,
     depth: usize,
 ) -> Result<Option<(String, String)>, Failure> {
+    let untold = |how: String| {
+        Failure::new(format!(
+            "what the build reads of {input} can't be told: its follows {how}"
+        ))
+    };
+    // Only an input asked for by its own name may be one a lock dropped:
+    // one a follows leads to is one the lock says the build reads.
+    let none_at = |at: &str| {
+        if depth == 0 {
+            Ok(None)
+        } else {
+            Err(untold(format!("lead to {at}, which no lock has")))
+        }
+    };
     let rev = |locked: &Value| {
         locked["rev"]
             .as_str()
@@ -192,15 +216,19 @@ fn pinned_through(
     };
     let again = |name: &str| {
         if depth < FOLLOWS_AT_MOST {
-            pinned_through(config, lock, name, followed, depth + 1)
+            pinned_through(config, lock, input, name, followed, depth + 1)
         } else {
-            Ok(None)
+            Err(untold(format!(
+                "pass through more than {FOLLOWS_AT_MOST} inputs, as only a loop does"
+            )))
         }
     };
+    let unnamed = || untold("name a path that isn't input names".to_owned());
     match followed_through(lock, name) {
         Through::Own => {}
         Through::Input(name) => return again(&name),
-        Through::Nowhere => return Ok(None),
+        Through::Root => return Ok(None),
+        Through::Unnamed => return Err(unnamed()),
     }
     let nearest = name.rmatch_indices('/').find_map(|(cut, _)| {
         let parent = &name[..cut];
@@ -220,7 +248,7 @@ fn pinned_through(
             return Err(Failure::new(format!("{parent} at {at} can't be read")));
         }
         if !git::holds_file(&repo, commit, "flake.lock") {
-            return Ok(None);
+            return none_at(name);
         }
         let Some(text) = git::show(&repo, commit, "flake.lock") else {
             return Err(Failure::new(format!(
@@ -234,15 +262,21 @@ fn pinned_through(
         match followed_through(&theirs, own) {
             Through::Own => {}
             Through::Input(name) => return again(&format!("{parent}/{name}")),
-            Through::Nowhere => return Ok(None),
+            Through::Root => return Ok(None),
+            Through::Unnamed => return Err(unnamed()),
         }
-        return hosted::found(&theirs, own)
-            .map(|locked| Ok((rev(locked)?, format!("{parent}'s lock at {at} pins"))))
-            .transpose();
+        return match hosted::found(&theirs, own) {
+            Some(locked) => Ok(Some((
+                rev(locked)?,
+                format!("{parent}'s lock at {at} pins"),
+            ))),
+            None => none_at(name),
+        };
     }
-    hosted::found(lock, name)
-        .map(|locked| Ok((rev(locked)?, "the flake's lock pins".to_owned())))
-        .transpose()
+    match hosted::found(lock, name) {
+        Some(locked) => Ok(Some((rev(locked)?, "the flake's lock pins".to_owned()))),
+        None => none_at(name),
+    }
 }
 
 /// Where a lock sends an input whose path may pass through a follows.
@@ -252,9 +286,12 @@ enum Through {
     /// An input on the path follows another, so it is this input, a path
     /// from the lock's root.
     Input(String),
-    /// An input on the path follows the root flake itself, or a path that
-    /// isn't one of names, so no input of the lock is it.
-    Nowhere,
+    /// An input on the path follows the root flake itself, so no input of
+    /// the lock is it.
+    Root,
+    /// An input on the path follows something that isn't a path of input
+    /// names, which no lock Nix wrote holds.
+    Unnamed,
 }
 
 /// Where `lock` sends the input `name` when an input on its path is a
@@ -270,10 +307,14 @@ fn followed_through(lock: &Value, name: &str) -> Through {
             Value::String(next) => node = next,
             Value::Array(path) => {
                 let path: Option<Vec<&str>> = path.iter().map(Value::as_str).collect();
-                let through = path.map(|path| path.into_iter().chain(owns).collect::<Vec<_>>());
-                return match through {
-                    Some(through) if !through.is_empty() => Through::Input(through.join("/")),
-                    _ => Through::Nowhere,
+                let Some(path) = path else {
+                    return Through::Unnamed;
+                };
+                let through: Vec<&str> = path.into_iter().chain(owns).collect();
+                return if through.is_empty() {
+                    Through::Root
+                } else {
+                    Through::Input(through.join("/"))
                 };
             }
             _ => return Through::Own,
