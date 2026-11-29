@@ -25,12 +25,15 @@ import sys
 import threading
 import time
 import traceback
-from typing import TYPE_CHECKING
+import unittest
+from typing import TYPE_CHECKING, override
 from unittest import mock
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Iterator
     from types import ModuleType
+
+    from _typeshed import OptExcInfo
 
 # How long each read is given, in seconds, set on the copier check as its PATIENCE.
 PATIENCE = 2.0
@@ -44,6 +47,8 @@ DATA = b"x" * (1024 * 1024)
 # The reads answered_in_time began, each on a thread of its own, in the order begun, so a
 # fake copier's cleanup knows which of them may still be reading its pipes.
 READS: list[threading.Thread] = []
+# What each read's thread raised, by its thread, as heard raises it.
+RAISED: dict[threading.Thread, BaseException] = {}
 # Why a fake copier refused, for the refusals it's judged by.
 WHY = "wl-copy: refused a sensitive copy: it is past 1 MiB"
 # A fake copier that moves itself into this test's own group, the one group of its session
@@ -168,25 +173,30 @@ def answered_in_time[T](read: Callable[[], T]) -> tuple[T, float] | None:
     It's read on a thread of its own, waited on for PATIENCE, SLACK and HUNG, so a read that
     hangs fails its case rather than this test; the thread is left to end with the copier,
     whose cleanup waits for it before letting go of its pipes. A read that raised fails its
-    case saying what it raised, not that it hung.
+    case saying what it raised, not that it hung, as threading.excepthook, set to heard, keeps
+    what the thread raised; the thread stays a daemon, so a read that hangs still fails by
+    time and never holds the test open.
     """
     answered: list[tuple[T, float]] = []
-    raised: list[Exception] = []
-
-    def answering() -> None:
-        try:
-            answered.append(timed(read))
-        except Exception as wrong:  # noqa: BLE001 - whatever it raised is its case's failure
-            raised.append(wrong)
-
-    reading = threading.Thread(target=answering, daemon=True)
+    reading = threading.Thread(target=lambda: answered.append(timed(read)), daemon=True)
     READS.append(reading)
     reading.start()
     reading.join(PATIENCE + SLACK + HUNG)
-    if raised:
-        why = f"the read raised {raised[0]!r} rather than answering"
-        raise AssertionError(why) from raised[0]
+    raised = RAISED.pop(reading, None)
+    if raised is not None:
+        why = f"the read raised {raised!r} rather than answering"
+        raise AssertionError(why) from raised
     return answered[0] if answered else None
+
+
+def heard(raised: threading.ExceptHookArgs) -> None:
+    """Keep what a read's thread raised, by its thread, for answered_in_time to fail by.
+
+    It's set as threading.excepthook, which a thread calls with what it raised before it ends,
+    so a join that saw the thread end sees what it raised too.
+    """
+    if raised.thread is not None and raised.exc_value is not None:
+        RAISED[raised.thread] = raised.exc_value
 
 
 def a_running_copier_has_not_refused() -> None:
@@ -695,21 +705,44 @@ CASES = [
 ]
 
 
+class Heard(unittest.TestResult):
+    """unittest's account of a case it ran, keeping what the case raised as it raised it."""
+
+    def __init__(self) -> None:
+        """Begin with nothing raised."""
+        super().__init__()
+        self.raised: BaseException | None = None
+
+    @override
+    def addFailure(self, test: unittest.TestCase, err: OptExcInfo) -> None:
+        """Keep the assertion that failed, as unittest's account does its traceback."""
+        super().addFailure(test, err)
+        self.raised = err[1]
+
+    @override
+    def addError(self, test: unittest.TestCase, err: OptExcInfo) -> None:
+        """Keep what else the case raised, as unittest's account does its traceback."""
+        super().addError(test, err)
+        self.raised = err[1]
+
+
 def failure(case: Callable[[], None]) -> str | None:
     """Run `case`, answering how it failed, or None if it held.
 
-    A case that raised fails saying what it raised, as answered_in_time fails a read, so one
-    calling said_next itself fails by its name and the cases after it still run. Its
-    traceback follows, as does that of what a failed assertion was raised from, so where it
-    raised is found; a failed assertion alone says what was wrong itself.
+    unittest runs it, so whatever it raised is its failure and never this test's: one that
+    raised fails saying what it raised, as answered_in_time fails a read, so one calling
+    said_next itself fails by its name and the cases after it still run. Its traceback
+    follows, as does that of what a failed assertion was raised from, so where it raised is
+    found; a failed assertion alone says what was wrong itself.
     """
-    try:
-        case()
-    except AssertionError as wrong:
+    account = Heard()
+    unittest.FunctionTestCase(case).run(account)
+    wrong = account.raised
+    if wrong is None:
+        return None
+    if isinstance(wrong, AssertionError):
         return str(wrong) + traced(wrong.__cause__)
-    except Exception as wrong:  # noqa: BLE001 - whatever it raised is its case's failure
-        return f"it raised {wrong!r}" + traced(wrong)
-    return None
+    return f"it raised {wrong!r}" + traced(wrong)
 
 
 def traced(raised: BaseException | None) -> str:
@@ -727,6 +760,7 @@ def outcomes(cases: Iterable[Callable[[], None]]) -> Iterator[tuple[str, str | N
 
 def main() -> None:
     """Run every case, and fail naming each that didn't hold."""
+    threading.excepthook = heard
     failed: list[str] = []
     for name, wrong in outcomes(CASES):
         if wrong is None:
