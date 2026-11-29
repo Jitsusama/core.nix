@@ -292,6 +292,28 @@ fn a_kept_line_reads_as_journalctl_writes_it() {
     );
 }
 
+/// journalctl writes a field of 4 KiB or more as null in JSON unless asked
+/// for all, so every read asks for all (#7554's fifth round, F106).
+#[test]
+fn every_read_asks_for_its_long_fields_whole() {
+    let folder = tempfile::tempdir().expect("a folder for the kept lines");
+    let first = Stand::new("");
+    let _ = forward(folder.path(), &wants(), NOW, first.run());
+    let later = Stand::new("");
+    let _ = forward(folder.path(), &wants(), NOW + 300, later.run());
+    let asked: Vec<Vec<String>> = first
+        .asked
+        .borrow()
+        .iter()
+        .chain(later.asked.borrow().iter())
+        .cloned()
+        .collect();
+    assert!(
+        asked.len() == 2 && asked.iter().all(|a| a.iter().any(|w| w == "--all")),
+        "a fill or a read forward didn't ask for long fields whole: {asked:?}"
+    );
+}
+
 /// A clock stepped back leaves the last read after now, which a read
 /// forward would ask from after it asks until (#7554's fourth round, F90).
 #[test]

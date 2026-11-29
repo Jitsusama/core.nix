@@ -303,12 +303,15 @@ pub fn answered(
 }
 
 /// journalctl's arguments for `journal`'s lines from `since` to `until`,
-/// as JSON.
+/// as JSON, every field whole: without `--all`, JSON writes one of 4 KiB
+/// or more as null, so a long step's failure would read as nothing said
+/// (#7554's fifth round, F106).
 fn asked(journal: Journal, since: i64, until: i64) -> Vec<String> {
     let mut args: Vec<String> = journal.args().iter().map(|a| (*a).to_owned()).collect();
     args.extend([
         "-o".to_owned(),
         "json".to_owned(),
+        "--all".to_owned(),
         "--no-pager".to_owned(),
         format!("--since=@{since}"),
         format!("--until=@{until}"),
