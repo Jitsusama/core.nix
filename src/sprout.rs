@@ -893,6 +893,7 @@ pub fn start(
     }
     let start = Start {
         title: None,
+        owner: None,
         work: Work {
             needs: machine
                 .map(|machine| Need::Machine(machine.to_owned()))

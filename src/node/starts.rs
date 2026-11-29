@@ -23,6 +23,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::By;
 
@@ -203,6 +204,14 @@ pub struct Kept {
     /// as the start named it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// The cell its asker named as owning the work, by its address, its
+    /// word alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    /// The quest its starter worked on as it asked, by id, as that
+    /// session's presence said: none where no session was proven to ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -215,6 +224,35 @@ fn is_none_joined(joined: &u32) -> bool {
 }
 
 impl Kept {
+    /// A line for `asked`, asked by `by` at `at`, keeping what its ask
+    /// says of itself and nothing of what the node judged of it: no
+    /// starter, quest, session it brings back or outcome yet.
+    #[must_use]
+    pub fn asked(at: i64, by: By, asked: &crate::wire::Start) -> Self {
+        Self {
+            at,
+            by,
+            started_by: None,
+            folder: asked.folder.clone(),
+            program: asked.command.first().cloned(),
+            resumes: None,
+            reopens: None,
+            carried: None,
+            machine: None,
+            held: None,
+            failed: None,
+            refused: None,
+            once: None,
+            joined: 0,
+            again: false,
+            declared: asked.work.fence,
+            relayed_from: None,
+            title: asked.title.clone(),
+            owner: asked.owner.clone(),
+            quest: None,
+        }
+    }
+
     /// Whether it counts toward its cell's number and agents' number
     /// through the node: an agent's start of new work the node let go
     /// ahead, started or not, since a start that fails can still have
@@ -379,24 +417,35 @@ impl Starters {
     }
 }
 
-/// What each session a node's book of starts names is called on the
-/// map, as [`Starts::titles`] read it.
+/// What the newest start of a session named of it, as its node's book
+/// keeps it: what it is called on the map, whose work it does as its
+/// asker said, and the quest its proven starter worked on.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Titles(BTreeMap<(String, String), String>);
+pub struct Naming {
+    /// What its cell is called in place of its window's name.
+    pub title: Option<String>,
+    /// The cell its asker named as owning the work.
+    pub owner: Option<String>,
+    /// The quest its starter worked on as it asked.
+    pub quest: Option<String>,
+}
 
-impl Titles {
-    /// The title the start of the session held as `held` on `machine`
-    /// named, if the book keeps one.
+/// What each session a node's book of starts names, as
+/// [`Starts::named`] read it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Named(BTreeMap<(String, String), Naming>);
+
+impl Named {
+    /// What the start of the session held as `held` on `machine` named of
+    /// it, if the book keeps anything.
     #[must_use]
-    pub fn of(&self, machine: &str, held: &str) -> Option<&str> {
-        self.0
-            .get(&(machine.to_owned(), held.to_owned()))
-            .map(String::as_str)
+    pub fn of(&self, machine: &str, held: &str) -> Option<&Naming> {
+        self.0.get(&(machine.to_owned(), held.to_owned()))
     }
 
-    /// These titles but for each hold that more than one of `claims`
-    /// names, as [`Starters::but_shared`] holds starters, since the
-    /// book can't say which of its claimants it started.
+    /// These but for each hold that more than one of `claims` names, as
+    /// [`Starters::but_shared`] holds starters, since the book can't say
+    /// which of its claimants it started.
     #[must_use]
     pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
         unshared(&mut self.0, claims);
@@ -505,6 +554,12 @@ fn bounded(mut asked: Kept) -> Kept {
     asked.title = asked
         .title
         .filter(|title| crate::wire::title_refused(title).is_none());
+    // An owner and a quest only as they read, since either is the
+    // asker's or a presence's word and would otherwise grow the book.
+    asked.owner = asked.owner.filter(|owner| forage::is_address(owner));
+    asked.quest = asked
+        .quest
+        .filter(|quest| crate::wire::title_refused(quest).is_none());
     asked
 }
 
@@ -929,24 +984,25 @@ impl Starts {
         Starters(starters)
     }
 
-    /// The title each session this node started was given, as its book
-    /// says, by the machine and held id it landed as: the newest line
-    /// for each, as [`Self::starters`] reads them, so a start again
-    /// under the same hold that names none leaves it its window's name.
+    /// What each session this node started was named, as its book says,
+    /// by the machine and held id it landed as: the newest line for
+    /// each, as [`Self::starters`] reads them, so a start again under the
+    /// same hold that names no title leaves it its window's name.
     #[must_use]
-    pub fn titles(&self) -> Titles {
-        let mut titles = BTreeMap::new();
+    pub fn named(&self) -> Named {
+        let mut named = BTreeMap::new();
         for one in &self.lock().kept {
             let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
                 continue;
             };
-            let landed = (machine.clone(), held.clone());
-            match &one.title {
-                Some(title) => titles.insert(landed, title.clone()),
-                None => titles.remove(&landed),
+            let naming = Naming {
+                title: one.title.clone(),
+                owner: one.owner.clone(),
+                quest: one.quest.clone(),
             };
+            named.insert((machine.clone(), held.clone()), naming);
         }
-        Titles(titles)
+        Named(named)
     }
 
     /// The machine that relayed the newest start the book keeps as `held`
@@ -1246,6 +1302,8 @@ mod tests {
             declared: None,
             relayed_from: None,
             title: None,
+            owner: None,
+            quest: None,
         }
     }
 
@@ -2157,6 +2215,8 @@ mod tests {
         let relayed = |by, from: &str| Kept {
             relayed_from: Some(from.to_owned()),
             title: None,
+            owner: None,
+            quest: None,
             ..asked(by, Some("OSPREY"), NOW)
         };
         let fenced = By::Agent(Kind::Fence);

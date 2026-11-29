@@ -524,6 +524,7 @@ mod tests {
     fn reopening() -> Start {
         Start {
             title: None,
+            owner: None,
             work: crate::placement::Work {
                 needs: Vec::new(),
                 prefers: Vec::new(),

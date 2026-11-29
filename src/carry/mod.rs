@@ -1275,6 +1275,7 @@ pub(crate) fn arriving(
     }
     Start {
         title: None,
+        owner: None,
         work: Work {
             needs: vec![Need::Machine(to.to_owned())],
             prefers: Vec::new(),

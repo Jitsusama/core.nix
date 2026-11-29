@@ -619,12 +619,21 @@ fn stands(session: &Session) -> bool {
     matches!(session.state, SessionState::Busy | SessionState::Idle) || parked_presence(session)
 }
 
-/// Why a start's `title` can't name its cell, where it names one that
-/// can't, as the command refuses it before asking: a node is asked by
-/// whatever writes to its socket or relays to it, not by the command
-/// alone.
-fn title_unfit(title: Option<&str>) -> Option<String> {
-    title.and_then(crate::wire::title_refused)
+/// Why a start's title can't name its cell, or its owner is no cell's
+/// address, where it names either, as the command refuses them before
+/// asking: a node is asked by whatever writes to its socket or relays
+/// to it, not by the command alone.
+fn start_unfit(asked: &Start) -> Option<String> {
+    let owner = asked.owner.as_deref();
+    asked
+        .title
+        .as_deref()
+        .and_then(crate::wire::title_refused)
+        .or_else(|| {
+            owner
+                .filter(|owner| !forage::is_address(owner))
+                .map(|owner| format!("{owner:?} is not a cell's address, so it can't own the work"))
+        })
 }
 
 /// Why a start bringing back a session its holder brings back itself is
@@ -649,6 +658,9 @@ fn left_to_its_holder(parked: Option<String>, turning: Option<String>) -> Option
 struct Judged {
     /// The cell it counts toward, by its address.
     started_by: Option<String>,
+    /// The quest that cell's session worked on as it asked, as its
+    /// presence said.
+    quest: Option<String>,
     /// The session it brings back uncounted where the book lets it, with
     /// the machine and folder it ran in: one going to its own machine and
     /// naming no other folder.
@@ -3987,24 +3999,30 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
 }
 
 /// `sessions` named as this node's book of `starts` names them: the cell
-/// that started each and the title its start gave it, by its machine
-/// and hold. The book names the starts this node was asked, on this
-/// machine or relayed to another; past it, a session elsewhere keeps
-/// the starter its own machine's book told the link, and its window's
-/// name. A hold two sessions claim is named by neither, since the book
-/// can't say which of them it started. Only the presences and the book
-/// are read, so it runs wherever the sessions are judged.
+/// that started each, the title its start gave it, the owner its asker
+/// named and the quest its starter worked on, by its machine and hold.
+/// The book names the starts this node was asked, on this machine or
+/// relayed to another; past it, a session elsewhere keeps the starter
+/// its own machine's book told the link, and its window's name. A hold
+/// two sessions claim is named by neither, since the book can't say
+/// which of them it started. Only the presences and the book are read,
+/// so it runs wherever the sessions are judged.
 fn named_by_book(sessions: &mut [Session], starts: &starts::Starts) {
     let starters = starts.starters().but_shared(claims(sessions));
-    let titles = starts.titles().but_shared(claims(sessions));
+    let named = starts.named().but_shared(claims(sessions));
     for session in sessions {
         let Some(held) = session.held.as_deref() else {
             continue;
         };
         let started_by = starters.of(&session.machine, held).map(str::to_owned);
-        let title = titles.of(&session.machine, held).map(str::to_owned);
+        let naming = named
+            .of(&session.machine, held)
+            .cloned()
+            .unwrap_or_default();
         session.started_by = started_by.or(session.started_by.take());
-        session.title = title.or(session.title.take());
+        session.title = naming.title.or(session.title.take());
+        session.owner = naming.owner;
+        session.starter_quest = naming.quest;
     }
 }
 
@@ -8341,6 +8359,7 @@ impl<S: Store> Shared<S> {
         let within = self.reopened_within(reopening.as_ref()).await;
         let Judged {
             started_by,
+            quest,
             reopened,
             reopens,
             on,
@@ -8348,6 +8367,7 @@ impl<S: Store> Shared<S> {
             turning,
         } = self.weighed((by, charged), &asked, whither);
         let started_by = started_by.filter(|_| by != By::Person);
+        let quest = quest.filter(|_| started_by.is_some());
         let at = jiff::Timestamp::now().as_millisecond();
         let once = asked.once.take();
         let (mut lead, again) = match &once {
@@ -8368,33 +8388,22 @@ impl<S: Store> Shared<S> {
         let resumes = Self::brought_there(reopened, on, &mut asked, whither);
         let carried = self.carried_by_order(by, started_by.as_deref(), &asked, whither);
         let kept = starts::Kept {
-            at,
-            by,
             started_by,
-            folder: asked.folder.clone(),
-            program: asked.command.first().cloned(),
             resumes,
             reopens,
             carried,
-            machine: None,
-            held: None,
-            failed: None,
-            refused: None,
             once,
-            joined: 0,
             again: again.is_some(),
-            declared: asked.work.fence,
             relayed_from: relayed_from.map(str::to_owned),
-            title: asked.title.clone(),
+            quest,
+            ..starts::Kept::asked(at, by, &asked)
         };
         // After the join, so an ask again under its name is answered the
         // first's start rather than refused for it; and kept, as every
         // refusal is. A start asked here holds the sessions it names only
         // while it starts here ([`Self::start_on`]), never as it waits
         // for room or a machine.
-        let admitted = match left_to_its_holder(parked, turning)
-            .or_else(|| title_unfit(kept.title.as_deref()))
-        {
+        let admitted = match left_to_its_holder(parked, turning).or_else(|| start_unfit(&asked)) {
             Some(why) => Err(self.starts.refuse(kept, why)),
             None => self.admitted(kept, waits).await,
         };
@@ -8558,10 +8567,13 @@ impl<S: Store> Shared<S> {
         inner.turns.pass(&all, tokio::time::Instant::now());
         // Only as an address: one the node doesn't hold, or that isn't
         // one, is no cell's, rather than passing to another.
-        let started_by = charged
+        let starter = charged
             .and_then(|id| all.iter().find(|session| session.id == id))
-            .map(|session| session.address.clone())
-            .filter(|address| forage::is_address(address));
+            .filter(|session| forage::is_address(&session.address));
+        let started_by = starter.map(|session| session.address.clone());
+        // The quest as the starter's own presence says it, never as the
+        // asker says: only the session found asking is read.
+        let quest = starter.and_then(|session| session.quest.clone());
         // Only where it goes to the machine the session ran on, whose log
         // it would open: one naming another is new work there.
         let brought = starts::brings_back(&asked.command, &all)
@@ -8590,6 +8602,7 @@ impl<S: Store> Shared<S> {
             .map(|session| session.id.clone());
         Judged {
             started_by,
+            quest,
             reopened,
             reopens: brought.map(|session| session.id.clone()),
             on: brought.map(|session| session.machine.clone()),
@@ -9448,18 +9461,18 @@ impl<S: Store> Shared<S> {
         asked.carries = marks_a_carry(by, &asked.command);
         let Judged {
             started_by,
+            quest,
             reopened,
             reopens,
             on,
             parked,
             turning,
         } = self.weighed((by, charged), &asked, Whither::Placed);
-        if let Some(why) =
-            left_to_its_holder(parked, turning).or_else(|| title_unfit(asked.title.as_deref()))
-        {
+        if let Some(why) = left_to_its_holder(parked, turning).or_else(|| start_unfit(&asked)) {
             return Err(why);
         }
         let started_by = started_by.filter(|_| by != By::Person);
+        let quest = quest.filter(|_| started_by.is_some());
         let resumes = Self::brought_there(reopened, on, &mut asked, Whither::Placed);
         // An arrival of an ordered carry from here to the one machine it
         // names, as Start frees it, but for the carry line, which is kept
@@ -9477,24 +9490,12 @@ impl<S: Store> Shared<S> {
             _ => self.carried_by_order(by, started_by.as_deref(), &asked, Whither::Placed),
         };
         let kept = starts::Kept {
-            at: jiff::Timestamp::now().as_millisecond(),
-            by,
             started_by,
-            folder: asked.folder.clone(),
-            program: asked.command.first().cloned(),
             resumes,
             reopens,
             carried,
-            machine: None,
-            held: None,
-            failed: None,
-            refused: None,
-            once: None,
-            joined: 0,
-            again: false,
-            declared: asked.work.fence,
-            relayed_from: None,
-            title: asked.title.clone(),
+            quest,
+            ..starts::Kept::asked(jiff::Timestamp::now().as_millisecond(), by, &asked)
         };
         Ok((asked, kept))
     }
@@ -12459,6 +12460,7 @@ mod tests {
             near_socket.to_owned(),
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("kestrel".to_owned())]),
                 folder: Some(missing.clone()),
                 strict: true,
@@ -13193,6 +13195,7 @@ esac
     async fn told_asker(socket: &Path, told: &Path) -> String {
         let asked = Request::Start(Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Reach("basin".to_owned())]),
             folder: None,
             strict: false,
@@ -16701,6 +16704,7 @@ esac
         for _ in 0..starts::CELL_AN_HOUR {
             let plain = Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -19175,7 +19179,7 @@ esac
         let line = json!({
             "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
             "started_by": "OAR001", "machine": "tern", "held": "5e551011",
-            "title": "Draws the lane",
+            "title": "Draws the lane", "owner": "7WRKR1", "quest": "QEST-20261128-OAR001",
         });
         let listed = skiff_lists_what_it_relayed_to_tern(Some(&line), |one| {
             one.title.as_deref() == Some("Draws the lane")
@@ -19183,6 +19187,12 @@ esac
         .await;
         assert_eq!(listed.started_by.as_deref(), Some("OAR001"), "{listed:?}");
         assert_eq!(listed.held.as_deref(), Some("5e551011"), "{listed:?}");
+        assert_eq!(listed.owner.as_deref(), Some("7WRKR1"), "{listed:?}");
+        assert_eq!(
+            listed.starter_quest.as_deref(),
+            Some("QEST-20261128-OAR001"),
+            "{listed:?}"
+        );
     }
 
     #[tokio::test]
@@ -19257,6 +19267,7 @@ esac
             carries: false,
             once: None,
             title: Some("two\nlines".to_owned()),
+            owner: None,
         });
         let refused = ask(socket.clone(), asked)
             .await
@@ -19269,6 +19280,68 @@ esac
             kept.get("title").is_none(),
             "an unfit title isn't kept: {kept}"
         );
+    }
+
+    // KP0L6A (2026-11-29): a start books its starter as the kernel proves
+    // it, the quest as that starter's own presence says it, and the owner
+    // as its asker names it. An asker no session claims proves nobody, so
+    // its start names no starter and no quest, whatever owner it says.
+    #[tokio::test]
+    async fn a_start_books_its_proven_starters_quest_and_its_askers_owner() {
+        for (parent, started_by, quest) in [
+            (7001, json!("WCJQSG"), json!("QEST-20261007-WCJQSG")),
+            (7999, Value::Null, Value::Null),
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let socket = dir.path().join("skiff").join("work.sock");
+            let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
+            asks_below(&socket, parent);
+            // Refused for its title, so it starts nothing and is still
+            // booked whole.
+            let refused = ask(socket.clone(), owned_by("OAR001", "two\nlines"))
+                .await
+                .expect_err("a title of two lines is refused");
+            let newest = booked(socket).await;
+            let kept = newest.last().expect("its refusal is kept");
+            assert_eq!(kept["refused"], refused.as_str(), "{kept}");
+            assert_eq!(
+                (&kept["started_by"], &kept["quest"], &kept["owner"]),
+                (&started_by, &quest, &json!("OAR001")),
+                "asked below {parent}: {kept}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_start_owned_by_what_is_no_address_is_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let _node = alone(&store, "skiff", &socket);
+        asks_as_person(&socket);
+        let refused = ask(socket.clone(), owned_by("not an address!", "Draws"))
+            .await
+            .expect_err("an owner that is no address is refused");
+        assert!(refused.contains("is not a cell's address"), "{refused}");
+        let newest = booked(socket).await;
+        let kept = newest.last().expect("its refusal is kept");
+        assert_eq!(kept["refused"], refused.as_str(), "{kept}");
+        assert_eq!(kept.get("owner"), None, "an unfit owner isn't kept: {kept}");
+    }
+
+    /// A start of `true` here, owned by `owner` and titled `title`.
+    fn owned_by(owner: &str, title: &str) -> Request {
+        Request::Start(Start {
+            work: work(Vec::new()),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            title: Some(title.to_owned()),
+            owner: Some(owner.to_owned()),
+        })
     }
 
     /// Session `0e50` as skiff lists it once `holds` says, held on tern as
@@ -19480,6 +19553,7 @@ esac
         let there = Need::Machine("kestrel".to_owned());
         let asked = Request::Start(Start {
             title: None,
+            owner: None,
             work: work(vec![there]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -19567,6 +19641,7 @@ esac
         asks_below(&near_socket, 7001);
         let asked = Request::Start(Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("kestrel".to_owned())]),
             folder: None,
             strict: false,
@@ -19665,6 +19740,7 @@ esac
         holds_log(&near_socket, 7001, "s-asker");
         let asked = Request::Start(Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("kestrel".to_owned())]),
             folder: None,
             strict: false,
@@ -19855,6 +19931,7 @@ esac
         let there = Need::Machine("skiff".to_owned());
         let asked = Request::Start(Start {
             title: None,
+            owner: None,
             work: work(vec![there]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -20496,6 +20573,7 @@ esac
             socket,
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: Some(missing.clone()),
                 strict: true,
@@ -20957,6 +21035,7 @@ esac
         );
         let held = Start {
             title: None,
+            owner: None,
             work: on_tern,
             folder: None,
             command: vec!["pi".to_owned()],
@@ -21067,6 +21146,7 @@ esac
         );
         let held = Start {
             title: None,
+            owner: None,
             work: on_osprey,
             folder: None,
             command: vec!["pi".to_owned()],
@@ -21138,6 +21218,7 @@ esac
         asks_below(&socket, 7001);
         let held = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("osprey".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -21204,6 +21285,7 @@ esac
         asks_below(&socket, 7001);
         let new_work = || Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -21376,6 +21458,7 @@ esac
         let held = |needs| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(needs),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -21545,6 +21628,7 @@ esac
         declares_runs(&socket, true);
         let start = |needs: Vec<Need>, prefers: Vec<Need>| Start {
             title: None,
+            owner: None,
             work: Work {
                 prefers,
                 ..work(needs)
@@ -21597,6 +21681,7 @@ esac
         let start = |command: &[&str], needs: Vec<Need>| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(needs),
                 folder: None,
                 strict: false,
@@ -21697,6 +21782,7 @@ esac
         let reopen = |session: &str| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 folder: None,
                 strict: false,
@@ -21763,6 +21849,7 @@ esac
         asks_below(&socket, 7001);
         let reopen = Request::Start(Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("osprey".to_owned())]),
             folder: None,
             strict: false,
@@ -21802,6 +21889,7 @@ esac
         let start = |from| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: Work {
                     fence: Some(declared(from)),
                     ..work(vec![Need::Machine("skiff".to_owned())])
@@ -21914,6 +22002,7 @@ esac
                 // raised, not only placed so.
                 let pinned = Start {
                     title: None,
+                    owner: None,
                     work: Work {
                         needs: vec![Need::Machine("skiff".to_owned())],
                         ..toward_tern(FenceKind::Strict)
@@ -21981,6 +22070,7 @@ esac
         asks_below(&socket, 7001);
         let start = Start {
             title: None,
+            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Fence,
@@ -22031,6 +22121,7 @@ esac
         let start_in = |needs: Vec<Need>| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(needs),
                 folder: None,
                 strict: false,
@@ -22192,6 +22283,7 @@ esac
         let start = |command: &[&str], needs: Vec<Need>| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(needs),
                 folder: None,
                 strict: false,
@@ -22276,6 +22368,7 @@ esac
     fn a_counted_start_bringing_a_session_back_goes_to_its_machine_in_its_folder() {
         let mut asked = Start {
             title: None,
+            owner: None,
             work: work(Vec::new()),
             folder: Some(PathBuf::from("/elsewhere")),
             command: ["pi", "--session", "s-other"].map(str::to_owned).to_vec(),
@@ -22343,6 +22436,7 @@ esac
         let foldered = |command: &[&str], needs: Vec<Need>, folder: Option<PathBuf>| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(needs),
                 folder,
                 command: command.iter().map(|&word| word.to_owned()).collect(),
@@ -22422,10 +22516,8 @@ esac
         let newest = booked(socket).await;
         let there = newest.last().expect("its start is kept");
         assert_eq!(there["refused"], refused.as_str(), "{there}");
-        assert!(
-            there.get("reopens").is_none(),
-            "nor does it reopen its session there: {there}"
-        );
+        // Nor does it reopen its session there.
+        assert_eq!(there.get("reopens"), None, "{there}");
     }
 
     // A session parked with a live holder is its holder's to wake, so a
@@ -22485,6 +22577,7 @@ esac
         let start = |session: &str| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
@@ -22570,6 +22663,7 @@ esac
         let start = |session: &str| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
@@ -22669,6 +22763,7 @@ esac
         let start = || {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(Vec::new()),
                 folder: None,
                 strict: false,
@@ -22712,6 +22807,7 @@ esac
             .expect("what it said is kept");
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -22849,6 +22945,7 @@ esac
         let reopen = |session: &str| {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 folder: None,
                 strict: false,
@@ -22941,6 +23038,7 @@ esac
             from: "tern".to_owned(),
             start: Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 strict: false,
@@ -23983,6 +24081,7 @@ esac
         let start = || {
             Request::Start(Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: ["pi", "--session", "s-closed"].map(str::to_owned).to_vec(),
@@ -25927,6 +26026,7 @@ esac
                 let command = vec!["pi".to_owned(), "--continue".to_owned()];
                 let asked = Request::Start(Start {
                     title: None,
+                    owner: None,
                     work: work(needs),
                     folder,
                     strict: false,
@@ -26042,6 +26142,7 @@ esac
             client
                 .ask(&Request::Start(Start {
                     title: None,
+                    owner: None,
                     work: work(Vec::new()),
                     folder: None,
                     strict: false,
@@ -26164,6 +26265,7 @@ esac
     fn once_here(once: Option<&str>) -> Request {
         Request::Start(Start {
             title: None,
+            owner: None,
             work: work(Vec::new()),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -26258,6 +26360,7 @@ esac
             from: "tern".to_owned(),
             start: Start {
                 title: None,
+                owner: None,
                 work: work(Vec::new()),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -28257,6 +28360,7 @@ esac
         let resumed = |session: &str| {
             let asked = Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: Some("/nowhere/quest".into()),
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
@@ -28302,6 +28406,7 @@ esac
         link.client = i32::try_from(std::process::id()).ok();
         let strict = Start {
             title: None,
+            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -28396,6 +28501,7 @@ esac
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o600)).expect("closed");
         let asked = |folder: &Path| Start {
             title: None,
+            owner: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -28733,6 +28839,7 @@ esac
         link.client = Some(1);
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             // An agent's start runs strictly here, so it names its work's
             // folder, as the strict fence's launcher needs.
@@ -28807,6 +28914,7 @@ esac
         link.client = Some(1);
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -28868,6 +28976,7 @@ esac
             link.client = Some(1);
             let start = Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -28915,6 +29024,7 @@ esac
             .expect("another start holds it");
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -28981,6 +29091,7 @@ esac
     fn start_of_skiff() -> Start {
         Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -29023,6 +29134,7 @@ esac
         );
         let asked = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29080,6 +29192,7 @@ esac
         link.client = Some(1);
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -29147,6 +29260,7 @@ esac
         link.client = Some(1);
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -29194,6 +29308,7 @@ esac
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-back".to_owned()],
@@ -29236,6 +29351,7 @@ esac
         lead.ends(now, &Err("tern didn't answer within 30s".to_owned()));
         let start = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -29281,6 +29397,7 @@ esac
         );
         let asked = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29340,6 +29457,7 @@ esac
         );
         let asked = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29387,6 +29505,7 @@ esac
         // (followup 470).
         let asked = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -29459,6 +29578,7 @@ esac
             .expect("a relayed start holds the session");
         let asked = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("tern".to_owned())]),
             folder: None,
             strict: false,
@@ -29495,6 +29615,7 @@ esac
             .set_sessions(vec![on_quest("s-x", "KESTRL1", "skiff", "ended", quest)]);
         let asked = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29548,6 +29669,7 @@ esac
         for command in [&["pi"][..], &["pi", "--session", "s-gone"]] {
             let start = Start {
                 title: None,
+                owner: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 folder: None,
                 strict: false,
@@ -29694,6 +29816,7 @@ esac
             skiff.providers = Arc::from(vec![provider.display().to_string()]);
             let start = Start {
                 title: None,
+                owner: None,
                 work: work(
                     [Need::Reach("basin".to_owned())]
                         .into_iter()
@@ -29762,6 +29885,7 @@ esac
     fn the_cloud_is_asked_strictly_for_a_folder_and_judged_for_an_hour() {
         let mut asked = Start {
             title: None,
+            owner: None,
             work: work(Vec::new()),
             folder: None,
             strict: false,
@@ -30335,6 +30459,7 @@ esac
         let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
         let pinned = Start {
             title: None,
+            owner: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: true,
@@ -30373,6 +30498,7 @@ esac
         let folder = Path::new("src/rows");
         let asked = |needs: Vec<Need>| Start {
             title: None,
+            owner: None,
             work: work(needs),
             folder: Some(folder.to_owned()),
             strict: true,

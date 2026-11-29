@@ -1277,6 +1277,11 @@ struct Starting {
     /// machine it starts on.
     #[arg(long, value_parser = title)]
     title: Option<String>,
+    /// The cell that owns the work, by its address, kept with the start
+    /// and shown with its session as the owner you name. Only the
+    /// starter, the session asking, is proven.
+    #[arg(long, value_parser = owner)]
+    owner: Option<String>,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true)]
     command: Vec<String>,
@@ -3080,6 +3085,7 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         carries: false,
         once: asked.once,
         title: asked.title,
+        owner: asked.owner,
     };
     print_reply(socket, &Request::Start(start))
 }
@@ -3821,6 +3827,15 @@ fn need(said: &str) -> Result<Need, String> {
 /// title that breaks the map's line is refused here, before any node.
 fn title(said: &str) -> Result<String, String> {
     title_refused(said).map_or_else(|| Ok(said.to_owned()), Err)
+}
+
+/// A start's owner as it can be named: a cell's address alone.
+fn owner(said: &str) -> Result<String, String> {
+    if mycelium::forage::is_address(said) {
+        Ok(said.to_owned())
+    } else {
+        Err(format!("{said:?} is not a cell's address"))
+    }
 }
 
 /// A kit's folder as it can go on a path: whole, since every session
@@ -4649,6 +4664,22 @@ mod tests {
         );
         for refused in ["two\nlines", "", &"x".repeat(121)] {
             assert!(titled(refused).is_err(), "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn a_start_is_owned_by_a_cells_address_alone() {
+        let owned = |owner: &str| {
+            Command::try_parse_from(["mycelium", "start", "--owner", owner, "--", "pi"]).map(
+                |line| match line.action {
+                    Some(Action::Start(starting)) => starting.owner,
+                    _ => panic!("{owner:?} is a start"),
+                },
+            )
+        };
+        assert_eq!(owned("OAR001").ok().flatten().as_deref(), Some("OAR001"));
+        for refused in ["two words", "", "oar001!"] {
+            assert!(owned(refused).is_err(), "{refused:?}");
         }
     }
 

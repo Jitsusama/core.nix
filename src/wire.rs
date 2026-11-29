@@ -286,6 +286,12 @@ pub struct Start {
     /// goes by its window's name as before.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
+    /// The cell that owns the work, by its address, as the asker names it:
+    /// kept in the book with the start and carried with it as it is
+    /// relayed, so a map says whose work a session does. Its word alone,
+    /// so it proves nothing, unlike the starter the node finds itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
 }
 
 /// The longest title a start may name, in characters, so a cell's name
@@ -772,18 +778,26 @@ mod tests {
     fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
         let said = r#"{"work":{},"command":["pi"]}"#;
         let start = serde_json::from_str::<Start>(said).expect("a start from an older end reads");
-        assert_eq!(start.title, None, "a start that doesn't say names no title");
+        assert_eq!(
+            (&start.title, &start.owner),
+            (&None, &None),
+            "it names neither"
+        );
         let written = serde_json::to_string(&start).expect("a start writes");
-        assert!(!written.contains("title"), "{written}");
+        assert!(
+            !written.contains("title") && !written.contains("owner"),
+            "{written}"
+        );
         let titled = Start {
             title: Some("Draws the lane".to_owned()),
+            owner: Some("OAR001".to_owned()),
             ..start
         };
         let written = serde_json::to_string(&titled).expect("a start writes");
         assert_eq!(
             serde_json::from_str::<Start>(&written).expect("a titled start reads"),
             titled,
-            "the title crosses whole, as a relay carries it"
+            "the title and owner cross whole, as a relay carries them"
         );
     }
 

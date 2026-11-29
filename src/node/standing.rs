@@ -249,6 +249,8 @@ mod tests {
             window: None,
             held: None,
             started_by: None,
+            owner: None,
+            starter_quest: None,
             attach: None,
             host: None,
             conversation: None,

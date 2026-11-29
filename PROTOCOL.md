@@ -1692,7 +1692,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
@@ -1807,7 +1807,9 @@ held session says `started_by` where a book of starts names who asked
 for its hold: this node's, for a start asked of it here or relayed to
 another machine, else that machine's node's, as its link carried it.
 A start relayed is booked only where it was asked, so only that
-machine's records name its starter by a book. A
+machine's records name its starter by a book. A held session says
+`owner` and `starter_quest` where the same book names them, as a
+start's `owner` below says. A
 held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
 `attach` too, the words that join it from a terminal on this machine, to
@@ -2839,7 +2841,8 @@ write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "machine", "held",
-"relayed_from", "failed", "refused"}`: `at` in milliseconds,
+"relayed_from", "failed", "refused", "title", "owner", "quest"}`: `at`
+in milliseconds,
 `started_by` null for the person's, `relayed_from` the machine whose
 link relayed an agent's start counted here, which alone may end it
 for its starter, `resumes` the id of the session it brings back
@@ -2935,6 +2938,19 @@ leaves the session its window's name. A third machine hears the
 session's window's name, as the link carries no title. A node older
 than `title` passes over it and starts the session as before, its
 window's name its title.
+
+A start may carry `owner`, the cell that owns the work, by its
+address, as `mycelium start --owner ADDRESS` gives it; a node refuses
+one that is no address, as the command does. It is the asker's word
+alone, so it proves nothing, and its line keeps it as `"owner"`. The
+line keeps `"quest"` too: the quest the session found asking worked
+on, as that session's own presence says it, never as the asker does,
+so a start no session is proven to have asked, or the person's, keeps
+none, as it keeps no `started_by`. A start relayed carries `owner`
+whole; the quest is not carried, since the node it lands on judges its
+own asker the same way. Each node names a session's `owner` and
+`starter_quest` from its own book as it names its `title`, and a third
+machine names neither. A node older than `owner` passes over it.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under
