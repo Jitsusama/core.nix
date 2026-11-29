@@ -111,7 +111,10 @@ pub fn read(
 /// A second ask that fails for another reason, such as a timeout, a rate
 /// limit or a host that's down, says nothing of the token, so both
 /// failures are passed on in the host's own words: neither reads as the
-/// host not knowing the commit, so the hold stays untold either way.
+/// host not knowing the commit, so the hold stays untold either way. A
+/// second ask answered 401 or 403 says the token was refused, so the stop
+/// says so rather than send a person after the host; a 403 may be a rate
+/// limit too, which the code it names lets a person tell.
 pub fn holds(
     config: &Config,
     api: &str,
@@ -121,9 +124,21 @@ pub fn holds(
 ) -> Result<bool, Failure> {
     let host = Host::new(config, api, token)?;
     host.descends(commit, head).map_err(|failure| {
-        match host.get_one(&format!("git/commits/{head}")) {
+        let shown = host
+            .get_one(&format!("git/commits/{head}"))
+            .map_err(|shown| (refused_token(&shown), shown));
+        match shown {
             Ok(seen) if seen["sha"].as_str() == Some(head) => failure,
-            Err(shown) if !unknown_to_host(&shown) => Failure {
+            Err((Some(code), shown)) => Failure {
+                why: format!(
+                    "the host refused the account's token ({code}) when asked for main at {}, \
+                     so its word on {} can't be read",
+                    git::short(head),
+                    git::short(commit)
+                ),
+                lines: failure.lines.into_iter().chain(shown.lines).collect(),
+            },
+            Err((None, shown)) if !unknown_to_host(&shown) => Failure {
                 why: format!(
                     "asking the host how {} and main at {} stand failed: {}, and asking it \
                      for main at {} failed too: {}",
@@ -167,6 +182,20 @@ pub fn unknown_to_host(failure: &Failure) -> bool {
             .lines
             .iter()
             .any(|line| line.trim_end().ends_with(" answered 404"))
+}
+
+/// The code, 401 or 403, an ask of main's host was answered with when it
+/// refused the token, by curl's own line for the failed answer.
+fn refused_token(failure: &Failure) -> Option<&'static str> {
+    if !failure.why.starts_with(ASKING_THE_HOST) {
+        return None;
+    }
+    ["401", "403"].into_iter().find(|code| {
+        failure
+            .lines
+            .iter()
+            .any(|line| line.trim_end().ends_with(&format!(" answered {code}")))
+    })
 }
 
 fn keep(config: &Config, head: &str, found: &Found, from: Option<&str>) -> Result<(), Failure> {
