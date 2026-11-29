@@ -1909,6 +1909,40 @@ fn a_network_or_cell_titled_with_a_lookalike_dash_is_found_by_the_keyboard_s() {
 }
 
 #[test]
+fn a_network_titled_with_a_part_as_typed_is_found_before_one_holding_it_past_accents() {
+    // Harbor's orchestration holds cafe as typed and its quest's network
+    // only past an accent, so the orchestration alone is found; untitled,
+    // nothing holds cafe as typed and the quest's network is.
+    let mut mycelium = mycelium();
+    let position = |mycelium: &Mycelium, name: &str| {
+        mycelium
+            .networks
+            .iter()
+            .position(|each| each.name == name)
+            .expect("Harbor's network")
+    };
+    let quest = position(&mycelium, "quest.harbor");
+    let orchestration = position(&mycelium, "orchestration.harbor");
+    mycelium.networks[quest].title = Some("Caf\u{E9} Tides".to_owned());
+    mycelium.networks[orchestration].title = Some("Tern cafe run".to_owned());
+    assert_eq!(
+        mycelium
+            .named_network("cafe")
+            .map(|each| each.name.as_str()),
+        Ok("orchestration.harbor"),
+        "the title holding cafe past an accent was found"
+    );
+    mycelium.networks[orchestration].title = None;
+    assert_eq!(
+        mycelium
+            .named_network("cafe")
+            .map(|each| each.name.as_str()),
+        Ok("quest.harbor"),
+        "with none holding cafe as typed, it found another"
+    );
+}
+
+#[test]
 fn what_a_name_could_be_names_each_on_one_line() {
     let (cell, network) = ("ASKS\u{1b}]0;x\u{7}01", "quest.\u{200b}harbor\u{fdd0}");
     assert_eq!(

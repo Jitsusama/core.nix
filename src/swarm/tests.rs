@@ -600,6 +600,27 @@ fn a_title_is_found_by_a_part_typed_without_its_accents() {
 }
 
 #[test]
+fn a_title_holding_a_part_as_typed_is_found_before_one_holding_it_past_accents() {
+    // Reef's title holds cafe as typed and Harbour's only past an accent,
+    // so Reef alone is found; with Reef's title holding it no more,
+    // Harbour is. Each is given a name, so neither is found by a short
+    // name worked out of its title, as Reef would be by cafe.
+    let mut swarm = swarm();
+    swarm.teams[1]["swarm"] = json!("dock");
+    swarm.teams[1]["title"] = json!("Caf\u{E9} Tides");
+    swarm.teams[0]["swarm"] = json!("skiff");
+    swarm.teams[0]["title"] = json!("Osprey cafe run");
+    let found = team(&swarm, "cafe", &look()).unwrap_or_else(|why| panic!("{why}"));
+    assert!(found.starts_with("Osprey"), "cafe found another: {found}");
+    swarm.teams[0]["title"] = json!("Osprey");
+    let found = team(&swarm, "cafe", &look()).unwrap_or_else(|why| panic!("{why}"));
+    assert!(
+        found.starts_with("Caf\u{E9} Tides"),
+        "cafe found another: {found}"
+    );
+}
+
+#[test]
 fn a_title_is_found_past_the_marks_on_its_latin_letters_alone() {
     // Kestrel's title holds kaam, Devanagari's \u{915}\u{93E}\u{92E},
     // which kam, \u{915}\u{92E}, isn't; and osprey's holds kana's ga ki,

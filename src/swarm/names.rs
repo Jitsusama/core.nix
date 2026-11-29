@@ -245,19 +245,23 @@ pub(crate) fn drawn_form(text: &str, folded: bool) -> String {
     if folded { hyphens(&lower) } else { lower }
 }
 
-/// Whether `title` holds `asked` as a part, each in its [`drawn_form`]
-/// with dashes `folded` or not. Asked with no mark, it's sought in the
-/// title past the marks on its Latin letters, as `cafe` finds Café
-/// Tides, since a keyboard with no accents types a title's word so;
-/// asked with one, it's sought as typed, so a mark that tells two words
-/// apart, as an accent or a vowel sign may, still does.
+/// Whether `title` holds `asked` as a part as typed, each in its
+/// [`drawn_form`] with dashes `folded` or not.
 pub(crate) fn title_holds(title: &str, asked: &str, folded: bool) -> bool {
-    let (title, asked) = (drawn_form(title, folded), drawn_form(asked, folded));
-    if asked.nfd().any(mark) {
-        title.contains(&asked)
-    } else {
-        past_latin_marks(&title).contains(&asked)
-    }
+    drawn_form(title, folded).contains(&drawn_form(asked, folded))
+}
+
+/// Whether `title` holds `asked` past the marks on its Latin letters,
+/// each in its [`drawn_form`] with dashes `folded` or not, as `cafe`
+/// finds Café Tides, since a keyboard with no accents types a title's
+/// word so. Asked with a mark, it's never sought so, only as typed, so a
+/// mark that tells two words apart, as an accent or a vowel sign may,
+/// still does. A search tries this only where no title holds what's
+/// asked as [`title_holds`] says, so a title found past its accents
+/// never takes what another names as typed.
+pub(crate) fn title_holds_unaccented(title: &str, asked: &str, folded: bool) -> bool {
+    let asked = drawn_form(asked, folded);
+    !asked.nfd().any(mark) && past_latin_marks(&drawn_form(title, folded)).contains(&asked)
 }
 
 /// `text` without the marks on its Latin letters, each judged by the

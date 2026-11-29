@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 
 use super::{
     Standing, Swarm, address, asked, drawn_form, either, listed, names, shorts_of, title,
-    title_holds, told_apart, unmarked,
+    title_holds, title_holds_unaccented, told_apart, unmarked,
 };
 
 /// Who a steer is from: the person, as the harness's steers name them.
@@ -113,12 +113,26 @@ fn session_by_address<'a>(swarm: &'a Swarm, asked: &str) -> Option<&'a Value> {
 }
 
 /// The teams whose titles hold `asked`, else the living sessions whose
-/// titles do, as [`title_holds`] says, with dashes `folded` or not.
-/// Titles are matched folded, so two a page draws alike are several and
-/// a team's comes before a session's; spelt as asked, only to tell a
-/// session drawn alike with a team apart from none.
+/// titles do, as [`title_holds`] says, with dashes `folded` or not; and
+/// only where none does, those that hold it past their accents, as
+/// [`title_holds_unaccented`] says, so a team found so never takes a
+/// steer from a session that holds what's asked as typed. Titles are
+/// matched folded, so two a page draws alike are several and a team's
+/// comes before a session's; spelt as asked, only to tell a session
+/// drawn alike with a team apart from none.
 fn titled<'a>(swarm: &'a Swarm, asked: &str, folded: bool) -> Vec<Named<'a>> {
-    let matches = |record: &&Value| title_holds(title(record), asked, folded);
+    let as_typed = holding(swarm, |each| title_holds(each, asked, folded));
+    if as_typed.is_empty() {
+        holding(swarm, |each| title_holds_unaccented(each, asked, folded))
+    } else {
+        as_typed
+    }
+}
+
+/// The teams whose titles `hold` what's asked, else the living sessions
+/// whose titles do.
+fn holding(swarm: &Swarm, hold: impl Fn(&str) -> bool) -> Vec<Named<'_>> {
+    let matches = |record: &&Value| hold(title(record));
     let teams: Vec<&Value> = swarm.teams.iter().filter(matches).collect();
     if teams.is_empty() {
         swarm
@@ -684,6 +698,33 @@ mod tests {
             addresses(&aimed),
             ["LEAD", "BUSY", "ASK"],
             "cafe steered another"
+        );
+    }
+
+    #[test]
+    fn a_session_s_title_holding_a_part_as_typed_steers_before_a_team_s_past_accents() {
+        // Kestrel's session holds cafe as typed and Harbour's title holds
+        // it only past an accent, so the session takes the steer that
+        // went to it before titles were searched past accents; with it
+        // gone, nothing holds cafe as typed and the team takes it.
+        let mut swarm = swarm();
+        swarm.teams[1]["swarm"] = json!("dock");
+        swarm.teams[1]["title"] = json!("Caf\u{E9} Tides");
+        swarm.sessions[5]["title"] = json!("kestrel cafe run");
+        let aimed = aim(&swarm, Act::Pause, "cafe")
+            .unwrap_or_else(|why| panic!("cafe steered nothing: {why}"));
+        assert_eq!(
+            addresses(&aimed),
+            ["ALONE"],
+            "the team took the session's steer"
+        );
+        swarm.sessions[5]["state"] = json!("ended");
+        let aimed = aim(&swarm, Act::Pause, "cafe")
+            .unwrap_or_else(|why| panic!("cafe steered nothing: {why}"));
+        assert_eq!(
+            addresses(&aimed),
+            ["LEAD", "BUSY", "ASK"],
+            "with the session gone, cafe steered another"
         );
     }
 
