@@ -661,14 +661,15 @@ fn a_whole_reading_holds_what_its_budget_cant_finish() {
 // written, and no survey meets it running: on 29 November a live quest's
 // three timer scripts went as two days unwritten, though / is mounted
 // without access times. What the guard heard opened or run in an entry
-// dates it as a write does.
+// dates it as a write does. The survey runs 2.1 days on, as change times
+// can't be set back.
 #[test]
 fn what_a_live_quest_opens_or_runs_in_its_tmp_is_dated_by_that_as_a_write() {
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let (config, workspace) = live_quest(&home, "QEST-20200101-HEARDA");
     let tmp = dir(&workspace.join("tmp"));
-    let at = now();
+    let at = now() + 2.1 * DAY;
     let entry = |name: &str| {
         let path = tmp.join(name);
         file(&path.join("run.sh"), "x");

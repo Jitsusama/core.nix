@@ -321,13 +321,12 @@ impl Guard {
         let mut why = None;
         for root in self.scratch_roots() {
             for dir in crate::scratch::heard_folders(&root) {
-                match watch.watch(&dir) {
-                    Ok(_) => {}
-                    Err(error) if dir.is_dir() => {
-                        unmarked += 1;
-                        why.get_or_insert(error);
-                    }
-                    Err(_) => {}
+                // One gone since it was listed has nothing left to date.
+                if let Err(error) = watch.watch(&dir)
+                    && dir.is_dir()
+                {
+                    unmarked += 1;
+                    why.get_or_insert(error);
                 }
             }
         }
