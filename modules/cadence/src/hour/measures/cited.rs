@@ -38,8 +38,9 @@ pub const KEY: &str = "lines-uncited";
 /// Who writes the lines to Joel when the hour names no orchestrator.
 const WRITER: &str = "WCJQSG";
 
-/// Who runs the switches, whose word every switch time carries.
-const SWITCHES: &str = "16V6F4";
+/// Who runs the switches, whose word every switch time carries, and who
+/// writes their record.
+pub const SWITCHES: &str = "16V6F4";
 
 /// Who answers for the measure when cadence can't read it.
 const KEEPER: &str = crate::KEEPER;

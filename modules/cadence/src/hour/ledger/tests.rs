@@ -361,12 +361,13 @@ fn every_measure_the_asks_list_feeds_is_one_it_says_unread() {
             Ok(Vec::new())
         }),
         measures::unproven::unproven("", Ok(""), Ok(""), &|_, _, _| None, NOW),
-        measures::unproven::records_unread(
-            &measures::unproven::unproven("", Ok(""), Ok(""), &|_, _, _| None, NOW),
-            "",
-        ),
     ];
-    for measure in &fed {
+    let unread = measures::unproven::records_unread(
+        &measures::unproven::unproven("", Ok(""), Ok(""), &|_, _, _| None, NOW),
+        "",
+        NOW,
+    );
+    for measure in fed.iter().chain(&unread) {
         let key = measure.key.strip_suffix("-derived").unwrap_or(&measure.key);
         assert!(
             FROM_ASKS.contains(&key),
