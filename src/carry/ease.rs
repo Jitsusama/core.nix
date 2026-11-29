@@ -831,17 +831,19 @@ fn carried(
 }
 
 /// Where `work` goes of `peers`, or why none takes it, tried in three
-/// steps, each taking the first placement it makes: the cloud ground a
-/// carry takes as the person's own ([`ground::in_cloud`]), rooms its node
-/// names for agents and the person's own machines in the cloud; then the
-/// person's other machines, such as a Mac; then the workers. Easing is
-/// there to move load into the cloud and keep the person's own machines
-/// light, so a room that takes the session goes before their Mac with
-/// more room, and only where no cloud ground takes it does one of their
-/// others. Placement keeps work that names no worker off every machine it
-/// counts a worker, the person's cloud machines among them, so the first
-/// and last steps place each machine by name, alone ([`best_alone`]),
-/// while the person's other machines are placed together, as any work is.
+/// steps: the cloud ground a carry takes as the person's own
+/// ([`ground::in_cloud`]), rooms its node names for agents and the
+/// person's own machines in the cloud; then the person's other machines,
+/// such as a Mac; then the workers. Easing is there to move load into the
+/// cloud and keep the person's own machines light, so a room that takes
+/// the session goes before their Mac with more room. Only where the best
+/// cloud ground is unheard, saturated or over ([`clear`]) does one of
+/// their others that takes it go first; where none does, that cloud
+/// ground still goes before any worker. Placement keeps work that names
+/// no worker off every machine it counts a worker, the person's cloud
+/// machines among them, so the first and last steps place each machine by
+/// name, alone ([`best_alone`]), while the person's other machines are
+/// placed together, as any work is.
 fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<String, String> {
     let weights = &placement::Weights::STARTING;
     let (cloud, rest): (Vec<Machine>, Vec<Machine>) = peers
@@ -852,8 +854,9 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
         .into_iter()
         .partition(|machine| ground::Lent::at(machine, now) == ground::Lent::Not);
     let mut refused = Vec::new();
-    if let Some(best) = best_alone(work, &cloud, loads, now, &mut refused) {
-        return Ok(best);
+    let in_cloud = best_alone(work, &cloud, loads, now, &mut refused);
+    if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
+        return Ok(best.machine.clone());
     }
     if !own.is_empty() {
         match placement::decide_as(work, &own, loads, &[], now, weights).placement {
@@ -863,19 +866,32 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
             }
         }
     }
-    best_alone(work, &workers, loads, now, &mut refused).ok_or_else(|| refused.join("; "))
+    if let Some(best) = in_cloud {
+        return Ok(best.machine);
+    }
+    best_alone(work, &workers, loads, now, &mut refused)
+        .map(|best| best.machine)
+        .ok_or_else(|| refused.join("; "))
+}
+
+/// Whether placement judged `one` heard lately, its processors not
+/// saturated and within its limits: the tier placement ranks first, and
+/// the one cloud ground needs to go before the person's other machines.
+fn clear(one: &placement::Judgement) -> bool {
+    !(one.unheard || one.saturated || one.over)
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
 /// ranked as placement ranks machines: by tier, then by headroom, then by
-/// name. Why each that doesn't take it doesn't is added to `refused`.
+/// name, with how placement judged it. Why each that doesn't take it
+/// doesn't is added to `refused`.
 fn best_alone(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
     now: Timestamp,
     refused: &mut Vec<String>,
-) -> Option<String> {
+) -> Option<placement::Judgement> {
     let weights = &placement::Weights::STARTING;
     let mut taking = Vec::new();
     for machine in machines {
@@ -897,15 +913,12 @@ fn best_alone(
         }
     }
     let tier = |one: &placement::Judgement| (one.unheard, one.saturated, one.over);
-    taking
-        .into_iter()
-        .min_by(|one, other| {
-            tier(one)
-                .cmp(&tier(other))
-                .then_with(|| other.headroom.total_cmp(&one.headroom))
-                .then_with(|| one.machine.cmp(&other.machine))
-        })
-        .map(|best| best.machine)
+    taking.into_iter().min_by(|one, other| {
+        tier(one)
+            .cmp(&tier(other))
+            .then_with(|| other.headroom.total_cmp(&one.headroom))
+            .then_with(|| one.machine.cmp(&other.machine))
+    })
 }
 
 /// Those of `peers` the start bringing back a session in the fence `kind`
@@ -2414,6 +2427,57 @@ pub(super) mod tests {
             Some(("s1", "osprey")),
             "a room that leaves too soon for a carried session leaves it to osprey"
         );
+    }
+
+    /// Rooms with room by the reading, one last heard of ten minutes ago
+    /// and one whose processors say they are saturated, each ranked by
+    /// placement after a machine that is neither.
+    fn tainted_rooms() -> [Machine; 2] {
+        let mut unheard = a_room("tern", 4.6);
+        unheard.room.as_mut().expect("a room").said_at = ago(10).to_string();
+        let mut saturated = a_room("tern", 4.6);
+        saturated.room.as_mut().expect("a room").saturated = Some(true);
+        [unheard, saturated]
+    }
+
+    #[test]
+    fn the_persons_own_machine_heard_and_idle_takes_a_session_before_a_tainted_room() {
+        for room in tainted_rooms() {
+            let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "osprey")),
+                "osprey, heard and idle, goes before a room unheard or saturated"
+            );
+        }
+    }
+
+    #[test]
+    fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
+        use crate::declared::{Effect, Taint};
+        let mut serviced = machine("wren", 20.0);
+        let taints = &mut serviced.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: "serviced".to_owned(),
+            effect: Effect::Never,
+            why: "it is being serviced".to_owned(),
+        });
+        let mut worker = machine("osprey", 4.6);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        for room in tainted_rooms() {
+            let realm = vec![
+                machine("skiff", 86.0),
+                serviced.clone(),
+                worker.clone(),
+                room,
+            ];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "tern")),
+                "with wren refusing, the room takes it ahead of osprey, a worker"
+            );
+        }
     }
 
     #[test]
