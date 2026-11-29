@@ -27,7 +27,9 @@ fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
         std::io::BufReader::new(&stream)
             .read_line(&mut asked)
             .expect("an ask");
-        stream.write_all(answer.as_bytes()).expect("told");
+        // A command that passed the answer over, past the cap, has gone
+        // before it's all written; what it made of it is the test's.
+        let _ = stream.write_all(answer.as_bytes());
         asked
     })
 }
@@ -107,9 +109,10 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
 
 // A watch that answers without a line break and closes its end before
 // the command has read it all is still heard: the answer is read to the
-// close. macOS refuses a socket call made once the peer has gone, as a
-// timeout set between reads once was and the half-close still is, so
-// this bites there; on Linux it checks only that the close ends it.
+// close. macOS refuses the half-close once the peer has gone, which
+// would drop the answer; this reaches that only when the watch closes
+// before the command half-closes, a race it seldom wins, so on either
+// system it checks mostly that the close ends the read.
 #[test]
 fn a_tally_told_and_closed_is_heard() {
     let dir = tempfile::tempdir().expect("a folder");

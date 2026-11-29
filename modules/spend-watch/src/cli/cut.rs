@@ -64,16 +64,27 @@ pub(super) fn cut_command(
     let owned = config.clone();
     // Even learning the history's shape opens it, which a writer holding
     // it keeps waiting ten seconds, so that is timed with the read.
-    std::thread::spawn(move || {
-        if History::older(&owned.history()).is_some() {
-            let _ = said.send(None);
-            return;
+    let started = std::thread::Builder::new()
+        .name("history read".to_owned())
+        .spawn(move || {
+            if History::older(&owned.history()).is_some() {
+                let _ = said.send(None);
+                return;
+            }
+            let read = History::open(&owned.history())
+                .and_then(|history| Picture::read_spend(&history, &owned, now))
+                .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
+            let _ = said.send(Some(read));
+        });
+    // A host that can't make the thread can't time the read, so the
+    // report is cut off as a slow one is; the try-again's --wait reads on
+    // this thread and needs none.
+    if started.is_err() {
+        if let Some(reading) = reading {
+            let _ = reading.failed("no thread to read with");
         }
-        let read = History::open(&owned.history())
-            .and_then(|history| Picture::read_spend(&history, &owned, now))
-            .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
-        let _ = said.send(Some(read));
-    });
+        return cut_off(context, config, &id, period, cut);
+    }
     match heard.recv_timeout(READ_WITHIN) {
         Ok(read) => {
             if let Some(reading) = reading {
@@ -156,7 +167,7 @@ fn told_tally(config: &Config, id: &str, now: f64, within: Duration) -> Option<r
     // from here. An exchange past it is left behind, and it ends when a
     // read or the write outlasts its timeout, at the cap, or when the
     // command exits, whichever comes first. A host that can't make the
-    // thread reads the history, as it would for a watch that's down.
+    // thread goes on to the history, as it would for a watch that's down.
     let (said, heard) = std::sync::mpsc::channel();
     std::thread::Builder::new()
         .name("tally ask".to_owned())
