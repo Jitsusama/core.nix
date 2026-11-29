@@ -393,3 +393,23 @@ it("a network titled as one of the page's own groups carries its id", () => {
     "a network labelled as one of the page's own groups was labelled by its title alone",
   );
 });
+
+// The page's own groups are named beside the networks, never as one: a network keyed as
+// nothing the node names, as one held by a key the page once kept its groups' names under,
+// keeps its own name, and the names told hold the networks alone.
+it("a network keeps its name whatever it is keyed beside the page's own groups", () => {
+  const name = "Chart the Harbour";
+  const networks = OWN.map((_, at) => ({ key: `#own.${at}`, name: `${name} ${at}`, carries: "" }));
+  const told = toldApart(networks, OWN);
+  const labels = labelsApart(networks, told, clip, ROOM);
+  assert.deepEqual(
+    networks.map((n) => [told.get(n.key), labels.get(n.key)]),
+    networks.map((n) => [n.name, n.name]),
+    "a network keyed as the page once kept its own groups took a group's name",
+  );
+  assert.deepEqual(
+    [...told.keys()],
+    networks.map((n) => n.key),
+    "the page's own groups were told as networks",
+  );
+});
