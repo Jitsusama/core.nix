@@ -113,7 +113,10 @@ pub struct Lives {
 
 impl Lives {
     /// Where the sessions of `presences` live, those `there` sent standing
-    /// for the link's far end, a `worker` or not.
+    /// for the link's far end, a `worker` or not. A presence from a machine
+    /// no link reaches counts nowhere, since it says only where its peer
+    /// was, so a message for that peer goes as though no presence named it
+    /// and a far end that can carry it on gets it.
     #[must_use]
     pub fn of(presences: &[Presence], there: &str, worker: bool) -> Self {
         let mut lives = Self {
@@ -121,6 +124,9 @@ impl Lives {
             ..Self::default()
         };
         for presence in presences {
+            if presence.unreachable_since.is_some() {
+                continue;
+            }
             if presence.elsewhere.as_deref() == Some(there) {
                 lives.there.add(&presence.body);
             }
