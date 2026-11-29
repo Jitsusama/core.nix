@@ -277,8 +277,9 @@ same code, each line a JSON value:
    times workers. No worker runs the person's launcher, so none is sent
    `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
    `repo` or `paused`, and a change of those alone sends none of
-   them: a worker reads `hosted` only of its own sessions. Beyond that, a session goes so only where one of the
-   worker's own sessions shares its quest (the same `quest`, or a
+   them: a worker reads `hosted` only of its own sessions. Beyond
+   that, a session goes so only where one of the worker's own
+   sessions shares its quest (the same `quest`, or a
    `#quest/` group at or under one of the other's) or names one of its
    addresses or its id as its `orchestratedBy` or `stewardedBy`.
    Every other goes as a stub of who it is, keeping only `session`,
@@ -287,8 +288,9 @@ same code, each line a JSON value:
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
    `orchestrates`, `joined`, `cwd` and `signsSince`: what mesh and
    need routing, pivots, hubs from use, the node's hubs, carries,
-   placement, wakes and a start bringing it back read, and who it is. A session a worker's
-   session comes to want goes whole at its next pace. Both cuts are the
+   placement, wakes and a start bringing it back read, and who it
+   is. A session a worker's session comes to want goes whole at its
+   next pace. Both cuts are the
    sender's alone, so a worker of any build takes them, and they save
    bandwidth rather than keep anything from a worker, which says its
    own sessions' groups.
@@ -3155,8 +3157,8 @@ its address, machine, held id and idle minutes, and counting the
 rest, with how to end one: `mycelium holds <held> end`. A lane is told
 once per idle stretch, keyed by when its last turn ended: it is told
 again only once it has run a turn and gone idle afresh, a day after
-it was told while it stays idle, or once the node has started again. A notice that can't be sent is
-tried again the next minute.
+it was told while it stays idle, or once the node has started again.
+A notice that can't be sent is tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under
