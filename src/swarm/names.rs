@@ -136,7 +136,11 @@ fn typable(name: &str) -> bool {
     let mut marks = 0;
     let kept = (0..each.len()).all(|at| {
         let (now, before) = (each[at], at.checked_sub(1).map(|before| each[before]));
-        let on_a_letter = before.is_some_and(|before| before.is_alphabetic() || marks > 0);
+        // A kept joiner draws nothing, so a mark after it draws on the
+        // letter or mark before it, as a virama after Bengali's joined
+        // ra does.
+        let drawn_on = each[..at].iter().rev().find(|before| !joiner(**before));
+        let on_a_letter = drawn_on.is_some_and(|before| before.is_alphabetic() || marks > 0);
         let kept = if now.is_ascii() {
             now.is_ascii_alphanumeric() || matches!(now, '-' | '_' | '.')
         } else if joiner(now) {
@@ -146,14 +150,20 @@ fn typable(name: &str) -> bool {
             // Hindi's below are, still draws on the letter before it, and
             // a spacing vowel sign, as Hindi's aa is, belongs to it too,
             // though a terminal gives it a cell.
-            on_a_letter && marks < MOST_MARKS && !before.is_some_and(|before| before.is_ascii())
+            on_a_letter && marks < MOST_MARKS && !drawn_on.is_some_and(char::is_ascii)
         } else if now.is_alphanumeric() {
             !long_dash(now)
                 || (before.is_some_and(cjk) && each.get(at + 1).is_none_or(|after| cjk(*after)))
         } else {
             false
         };
-        marks = if mark(now) { marks + 1 } else { 0 };
+        marks = if mark(now) {
+            marks + 1
+        } else if joiner(now) {
+            marks
+        } else {
+            0
+        };
         kept
     });
     // Unicode's restriction level refuses any character its profile

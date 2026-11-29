@@ -15,11 +15,27 @@ const VIRAMA: u8 = 9;
 /// The zero-width non-joiner, which parts letters that would join.
 const NON_JOINER: char = '\u{200C}';
 
+/// The zero-width joiner, which joins letters that wouldn't.
+const JOINER: char = '\u{200D}';
+
+/// Bengali's ra, which a virama after it draws as a reph above the next
+/// consonant unless a joiner comes between.
+const BENGALI_RA: char = '\u{9B0}';
+
 /// Whether the joiner at `at` in `each` is kept, as UTS #31 keeps one:
 /// after a virama, with only other marks drawn on it between, as Hindi
 /// spells a half form and Persian parts a word; or a non-joiner between
 /// Arabic letters that join it, past any marks either side, as Persian's
 /// `\u{645}\u{6CC}\u{200C}\u{62E}\u{648}\u{627}\u{647}\u{645}` is spelt.
+///
+/// Past UTS #31, a joiner between Bengali's ra and a virama is kept too,
+/// as `\u{9B0}\u{200D}\u{9CD}\u{9AF}\u{9BE}\u{9AC}` is spelt: the Unicode
+/// Standard's Bengali section (12.2) spells ra, joiner, virama and ya as
+/// ra with a ya-phala, drawn apart from the reph that ra, virama and ya
+/// draw. UTS #31 keeps a joiner only after a virama, so it would
+/// refuse a word Bengali can't be written without; no other letter is
+/// let through, so a joiner before another script's virama, drawing
+/// nothing, is still refused.
 pub(super) fn kept(each: &[char], at: usize) -> bool {
     let after_a_virama = each[..at]
         .iter()
@@ -36,7 +52,14 @@ pub(super) fn kept(each: &[char], at: usize) -> bool {
             .iter()
             .find(|after| !mark(**after))
             .is_some_and(|after| joins_back(*after));
-    after_a_virama || between_joining
+    let ra_phala = each[at] == JOINER
+        && at
+            .checked_sub(1)
+            .is_some_and(|before| each[before] == BENGALI_RA)
+        && each
+            .get(at + 1)
+            .is_some_and(|after| canonical_combining_class(*after) == VIRAMA);
+    after_a_virama || between_joining || ra_phala
 }
 
 /// Whether `each` is an Arabic letter that joins the one after it, its
