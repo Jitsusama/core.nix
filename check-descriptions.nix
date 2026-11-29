@@ -2774,9 +2774,9 @@
     from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and
     queue, the queue's jobs and the queue whole from the login's runtime folder, the void's
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
-    the launcher reads it, a wait with no id by its title; and each node on Linux, through its
-    follower, and each on a Mac, restarts when what it serves changes, since it reads that only
-    as it starts
+    the launcher reads it, a wait with no id by its title; and each node on a Mac restarts when
+    what it serves changes, since it reads that only as it starts, where a Linux node, which no
+    switch restarts, takes it at its gated restart
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2836,13 +2836,11 @@
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
     the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder; every Linux node, of either realm and lending or not, is kept running by a
-    switch, which would otherwise wait on a drain past sd-switch's 120 s, and has a follower the
-    switch restarts instead, not ordered after the node, whose script's own two lines in order
-    ask whether the node is running and then whether how it last started, which each start
-    writes down, isn't what the switch installed, and only inside that gate ask, once in the
-    script, for its restart without waiting, and whose triggers a lowered cap changes and the
-    same lend given again doesn't; no unit of either account, the balance reader's included,
+    config folder; every Linux node, of either realm, is kept running by a switch, which would
+    otherwise wait on a drain past sd-switch's 120 s and cut the calls in flight: its unit says
+    keep-old as X-SwitchMethod and false as X-RestartIfChanged, has no restart triggers, isn't
+    part of or bound to another unit, and has no follower to restart it in a switch's place;
+    no unit of either account, the balance reader's included,
     has After= on a node, which leaves the state folder's mover, ordered before them; the
     lending node
     is given a stop timeout at least a minute past its drain, which the locked mycelium reads in

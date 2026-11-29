@@ -167,8 +167,7 @@ let
     # A stop waits this long for the calls in flight, and ends sooner once
     # none is. The default minute cut 174 of 201 at a restart on
     # 2026-11-29, each charged and asked again, since an opus call runs
-    # past 150 s. No switch waits on the stop, since a switch asks for the
-    # node's restart without waiting on it (units.nix), which sizes the
+    # past 150 s. No switch stops the node (units.nix), which sizes the
     # stop timeout past this.
     "--lends-drain-within"
     "240"
@@ -350,7 +349,6 @@ let
     inherit
       config
       lib
-      pkgs
       servesIn
       ;
   };

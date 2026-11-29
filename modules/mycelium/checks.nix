@@ -1303,7 +1303,7 @@ in
 
   mycelium-serves-the-harness-files =
     holds "mycelium-serves-the-harness-files"
-      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on Linux or a Mac doesn't restart when what it serves changes."
+      "A realm's node doesn't serve its realm's open and ended quests, restore list, runs, landings and talks from that realm's folders, the machine's waiting, verdicts, queue, the void's answers and the balance's latest reading aren't served by the home realm's node alone, a node reads its cells' waits from any folder but the waiting one the home realm's node serves, or a node on a Mac doesn't restart when what it serves changes."
       (
         let
           state = "/home/someone/.local/state";
@@ -1400,27 +1400,9 @@ in
         # the one folder the launcher writes and the home node serves.
         && lib.hasInfix "--waiting ${state}/mission/waiting --serves /home/someone/.config/mycelium/serves-other.json --health-socket %t/daemons/system.sock" otherNode
         && !(apart.xdg.configFile ? "mycelium/serves-home.json")
-        # The node reads its serves file only as it starts, so a switch
-        # changing what it serves restarts its follower, which restarts it.
-        &&
-          lib.all
-            (
-              one:
-              lib.elem (builtins.hashString "sha256"
-                (linux both).xdg.configFile."mycelium/serves-${one.realm}.json".text
-              ) bothLinux."follows-${one.node}".Unit.X-Restart-Triggers
-            )
-            [
-              {
-                node = "mycelium";
-                realm = "home";
-              }
-              {
-                node = "mycelium-other";
-                realm = "other";
-              }
-            ]
-        # On a Mac, launchd reloads an agent only when its own file
+        # A Linux node reads its serves file only as it starts, which no
+        # switch does (units.nix): what it serves changes at its gated
+        # restart. On a Mac, launchd reloads an agent only when its own file
         # changes, so what the node serves is written into it.
         &&
           lib.all
@@ -2280,7 +2262,7 @@ in
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch restarts a Linux node or has no follower to restart it without waiting only while it runs, a unit is ordered after a node, a lowered cap leaves the follower's triggers as they were, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -2349,66 +2331,33 @@ in
               said = "#[arg(long, value_name = \"SECS\", default_value_t = ${secs})]";
             in
             at != null && at > 0 && lib.trim (builtins.elemAt mainLines (at - 1)) == said;
-          # Each Linux node is kept by a switch, which restarts its follower
-          # instead. The follower asks for the node's restart without
-          # waiting on it, only where the node is running and how it last
-          # started, which each of its starts writes down and a failed write
-          # doesn't stop, isn't what restarts the follower. It isn't ordered
-          # after the node, so a switch never waits on a drain through it.
-          followed =
+          # No switch stops or restarts a running Linux node, whatever it
+          # changes: sd-switch reads keep-old from the unit it installs, and
+          # X-RestartIfChanged says the same in the older word. Nothing
+          # restarts it in a switch's place: no follower, no restart
+          # triggers, and no unit whose restart a node is bound to.
+          kept =
             services: name:
             let
-              follower = services."follows-${name}";
-              # Read from the script's own text, which needs no build.
-              asks = (lib.head (lib.toList follower.Service.ExecStart)).text or "";
-              before = services.${name}.Service.ExecStartPre or [ "" ];
-              writes = toString (lib.head (lib.toList before));
-              lines = map lib.trim (lib.splitString "\n" asks);
-              value = lib.concatStringsSep "-" follower.Unit.X-Restart-Triggers;
-              said = "\${XDG_RUNTIME_DIR}/${name}.started-as";
-              compares = "&& [ \"$(cat \"${said}\" 2> /dev/null)\" != ${value} ]; then";
-              systemctl = "/systemctl --user";
-              running = "${systemctl} is-active --quiet ${name}.service \\";
-              # The gate's own two lines, in order, and the one restart
-              # inside it, so a gate turned round, a value that gates
-              # nothing, or a restart outside the gate fails.
-              asksIfRunning = line: lib.hasPrefix "if /" line && lib.hasSuffix running line;
-              # Where it first holds, or past the end where it never does.
-              firstOf = holds: list: lib.lists.findFirstIndex holds (lib.length list) list;
-              gate = lib.drop (firstOf asksIfRunning lines) lines;
-              body = lib.drop 2 gate;
-              inGate = lib.take (firstOf (line: line == "fi") body) body;
-              restarts = lib.hasSuffix "${systemctl} --no-block try-restart ${name}.service";
-              restart = line: lib.hasPrefix "exec /" line && restarts line;
-              gated =
-                lib.length gate > 2
-                && lib.elemAt gate 1 == compares
-                && lib.any restart inGate
-                && lib.count restarts lines == 1;
+              node = services.${name};
             in
-            services.${name}.Unit.X-SwitchMethod or null == "keep-old"
-            && services.${name}.Unit.X-Restart-Triggers or [ ] == [ ]
-            && follower.Unit.X-Restart-Triggers or [ ] != [ ]
-            && !(lib.elem "${name}.service" (follower.Unit.After or [ ]))
-            && gated
-            && lib.hasPrefix "-" writes
-            && lib.hasInfix "${name}-writes-how-it-starts" writes;
+            node.Unit.X-SwitchMethod or null == "keep-old"
+            && node.Unit.X-RestartIfChanged or null == false
+            && node.Unit.X-Restart-Triggers or [ ] == [ ]
+            && !(node.Unit ? PartOf)
+            && !(node.Unit ? BindsTo)
+            && !(services ? "follows-${name}");
           # No unit waits on a node's start: one ordered after a node that
           # is restarting waits for its drain, past sd-switch's 120 s. The
           # state folder's mover is ordered before the nodes, as it must
-          # be, so a switch changing the mover while the follower restarts
-          # a node may still wait on that drain as the mover stops.
+          # be, so a switch changing the mover may still wait on a node's
+          # drain as the mover stops, where the gated restart runs then.
           unordered = services: lib.all waitsOnNoNode (lib.attrValues services);
           waitsOnNoNode = unit: lib.intersectLists nodes (unit.Unit.After or [ ]) == [ ];
           nodes = [
             "mycelium.service"
             "mycelium-other.service"
           ];
-          # What restarts the home realm's follower, on this machine and on
-          # one lending LEND.
-          triggersOf = account: (followerOf account).Unit.X-Restart-Triggers;
-          followerOf = account: account.systemd.user.services.follows-mycelium;
-          followedBy = lend: triggersOf (linux (both // { inherit lend; }));
           # The store file, built as the machine's own: the budget with no
           # key is written with none.
           holding = "${machine.pkgs.writeText "mycelium-lend.json" (builtins.toJSON lending)}";
@@ -3033,29 +2982,19 @@ in
         && given home.systemd.user.services.mycelium == holding
         && given home.systemd.user.services.mycelium-other == null
         && given bothLinux.mycelium == null
-        # A switch keeps every Linux node running and restarts its
-        # follower, which asks for the node's restart without waiting, since
-        # sd-switch waits 120 s on each job and the drain is longer; the
-        # stop outlasts the drain by a minute for the links' ends.
-        && followed home.systemd.user.services "mycelium"
-        && followed home.systemd.user.services "mycelium-other"
-        && followed bothLinux "mycelium"
+        # A switch keeps every Linux node running, since sd-switch waits
+        # 120 s on each job and the drain is longer, and a restart cuts the
+        # calls in flight; the stop outlasts the drain by a minute for the
+        # links' ends.
+        && kept home.systemd.user.services "mycelium"
+        && kept home.systemd.user.services "mycelium-other"
+        && kept bothLinux "mycelium"
+        && kept bothLinux "mycelium-other"
         && unordered home.systemd.user.services
         && bothLinux ? mycelium-balance
         && unordered bothLinux
         && drainFits drainingNode
         && inSeconds
-        # A change to the lend changes what the follower is restarted by,
-        # so a lowered cap or a revoked key takes hold at the switch, and
-        # the same lend given again changes nothing.
-        && triggersOf home == followedBy lending
-        &&
-          triggersOf home != followedBy (
-            lending
-            // {
-              vms = map (vm: vm // { usd_a_day = 5; }) lending.vms;
-            }
-          )
         && lib.any refusesOnMac onMac.assertions
         && after onMac.launchd.agents.mycelium.config.ProgramArguments == null
         && joins
