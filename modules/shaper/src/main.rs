@@ -13,14 +13,13 @@
 //! round trip (src/trips.rs). Which tin a connection
 //! goes to, nftables decides from the cgroup of the socket that opened it
 //! (the table in nixos.nix): the shaper keeps that table's sets of cgroups
-//! current (src/classes.rs), and its queues on each uplink (src/qdisc.rs).
+//! current (src/classes/), and its queues on each uplink (src/qdisc.rs).
 //!
 //! `shaper --help`, and each command's, say what each takes
 //! (src/commands.rs); `SHAPER_HOSTS` stands for `--hosts`, and
 //! `SHAPER_TURN_DOWNLOAD`, set to `1`, keeps every download turned
 //! through its IFB, so a test can count what each class received.
 
-mod agents;
 mod bars;
 mod call;
 mod classes;
@@ -1528,7 +1527,7 @@ fn run(options: &Options) -> Result<(), Failure> {
     let mut relay = rate::Counted::default();
     let mut direct = rate::Counted::default();
     let mut primary: Option<String> = None;
-    let mut seen = agents::Seen::default();
+    let mut seen = classes::agents::Seen::default();
     let mut call = Call::default();
     // Whether the last sets let a typed turn go as video, which tells its
     // video from a call's (src/realtime.rs).
@@ -2883,16 +2882,16 @@ struct LinkStatus {
     #[serde(default)]
     room: Option<u64>,
     /// What the mycelium nodes and the rest of agents.slice send, the
-    /// machine's and so the same on each link (src/agents.rs).
+    /// machine's and so the same on each link (src/classes/agents.rs).
     #[serde(default)]
-    agents: agents::Said,
+    agents: classes::agents::Said,
 }
 
 fn write_status(
     runtime: &Path,
     shaped: &BTreeMap<String, Shaped>,
     heard: Option<&(&str, live::Heard)>,
-    agents: &agents::Said,
+    agents: &classes::agents::Said,
 ) {
     let all: Vec<LinkStatus> = shaped
         .values()

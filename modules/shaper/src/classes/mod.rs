@@ -16,6 +16,8 @@ use std::path::{Path, PathBuf};
 
 use crate::first;
 
+pub mod agents;
+
 /// The sets the table declares, each with the depth its rule matches at.
 /// The depths count from /sys/fs/cgroup: build.slice is 1,
 /// system.slice/nix-daemon.service 2, an account's jobs.slice 4
@@ -628,7 +630,7 @@ mod tests {
     }
 
     /// The rules nixos.nix loads, which match the sets' members.
-    const RULES: &str = include_str!("../shaper.nft");
+    const RULES: &str = include_str!("../../shaper.nft");
 
     /// RULES a rule to a line, without its comments and blank lines.
     fn rule_lines() -> Vec<&'static str> {

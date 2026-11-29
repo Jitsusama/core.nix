@@ -2,7 +2,7 @@
 # the socket that opened it, and kept in its conntrack mark, bits 0x07000000,
 # as CAKE numbers them: 1 bulk, 2 best effort, 3 video, 4 voice. Bit
 # 0x08000000 marks what a link reaches without the router, which isn't
-# slowed at all. The shaper fills the sets every few seconds (src/classes.rs
+# slowed at all. The shaper fills the sets every few seconds (src/classes/
 # says why) and its tc filters copy the mark to what arrives.
 #
 # Every packet this machine sends is looked at, not only a connection's
@@ -183,7 +183,7 @@ chain classify {
   # A pi window or host running a turn Joel typed, while no call may be on,
   # sends its model calls as video, ahead of agents' model calls in best
   # effort, which reach the same origin and, as one host there to CAKE,
-  # would leave a typed turn about one flow's part of it (src/classes.rs's
+  # would leave a typed turn about one flow's part of it (src/classes/'s
   # place_typed says why). It's read after the CS1 rule, where a pi host's
   # turns nobody typed go as bulk though the host holds a typed one, and
   # after the work put first and awaited, which keep their classes (model
