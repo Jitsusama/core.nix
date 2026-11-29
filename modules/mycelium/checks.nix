@@ -2707,13 +2707,13 @@ in
             settings: start:
             lib.any (check: !check.assertion && lib.hasPrefix start check.message) (linux settings).assertions;
           refuses = lend: start: assertsAgainst (both // { inherit lend; }) start;
-          # Refused by the option's type, which fails the node's words.
+          # Refused by the option's type, which fails the lend the node is
+          # given: its words name only the link, so the file it is laid to
+          # is read.
           typeRefuses =
             lend:
             let
-              words =
-                toString
-                  (linux (both // { inherit lend; })).systemd.user.services.mycelium.Service.ExecStart;
+              words = given (linux (both // { inherit lend; })) "mycelium";
             in
             !(builtins.tryEval (builtins.deepSeq words words)).success;
           withModels =
