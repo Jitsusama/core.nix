@@ -65,8 +65,8 @@ impl std::fmt::Display for Orphaned {
         // escaped, never let break the log line it is written in.
         write!(
             f,
-            "{:?}, for {:?} that started it and has ended, its tree {}",
-            self.ender, self.starter, self.tree
+            "{:?}, for {:?} that started it and has ended, its tree {}; its work returns to {:?}",
+            self.ender, self.starter, self.tree, self.hypha
         )
     }
 }
@@ -372,7 +372,7 @@ mod tests {
         assert_eq!(
             orphaned.to_string(),
             "\"OSPHT4\", for \"KESTRL\\nended HARBOR\" that started it and has ended, its \
-             tree pushed",
+             tree pushed; its work returns to \"QEST-20261120-KESTRL\"",
             "a line break from a link stays escaped"
         );
     }

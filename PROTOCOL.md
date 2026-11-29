@@ -437,10 +437,12 @@ same code, each line a JSON value:
     machine, refusing one the person started there, as its log says.
     An orphan's end is sent only where both hellos say `ends_orphans`,
     and its link hands it to its node as `EndOrphan`, which a node too
-    old to bar it refuses. It is ended as a starter's, but only where
-    that node's own book names `starter` as the hold's, and refused
-    while the session held is at work or steers wait unread for it, as
-    `holds <id> end` below says.
+    old to bar it refuses. It is ended as a starter's, the asking node's
+    word naming `starter`, since that node's book booked the start's
+    asker and this one booked only the link's end; but it is refused
+    while `starter` stands on this machine, while no presence here shows
+    the hold, and while the session held is at work or steers wait
+    unread for it, as `holds <id> end` below says.
     It ends the hold itself, as `"End"` on the socket does.
     No time limits the answer, since the session has ten seconds to
     save what it holds and what is killed past them two more to go.
@@ -1806,7 +1808,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
-| `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, which this node's book must name (A Held Session) |
+| `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
@@ -5118,15 +5120,18 @@ the hold's tree stands,
 `mycelium holds <id> end --tree handed-back`, `pushed`, `clean` or
 `drop`, and its word is kept only in the end's log line, beside the
 quest the work returns to: the end takes away neither the tree nor
-the session's log. The machine holding it refuses while any session
-in the hold is at work, out of reach or waiting on the person, or
-steers wait unread in the inbox of any address it goes by, or that
-inbox can't be read, since only there are its presences and inboxes
-at hand. A session whose presence has ended, parked or with its pi
-quit, still bars it by its unread steers, since its holder starts it
-again on them. Each refusal opens with its word, as a link's answer is
+the session's log. The machine holding it refuses while the starter
+stands there, while no presence there shows the hold, as what it
+does can't then be told, while any session in the hold is at work or
+waiting on the person, or steers wait unread in the inbox of any
+address it goes by, or that inbox can't be read, since only there are
+its presences and inboxes at hand. A parked session still bars it by
+its unread steers and its question to the person, since its holder
+starts it again on either; one whose pi quit bars it by its steers.
+Each refusal opens with its word, as a link's answer is
 plain text: `no_word:` where the tree's standing goes unsaid, `busy:`,
-`unreachable:` (for the starter or the held session),
+`unreachable:` (for a starter out of reach, or a hold no presence
+shows),
 `waits_on_person:` and `unread_steers:`. Over a link, the end crosses
 as `{"Orphaned": ...}` (`End` above), and the link hands it to its
 node as `EndOrphan`.
