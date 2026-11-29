@@ -484,6 +484,28 @@ def a_line_cut_at_the_cap_is_read_on_and_never_ready() -> None:
     assert took < SLACK, f"the end of a line past the cap took {took:.1f} s to answer"
 
 
+def a_line_after_one_cut_at_the_cap_is_answered_whole() -> None:
+    """said_next answers the line after one it cut at SAID_CAP whole, once that one has ended.
+
+    The copier says the cap's worth, the rest of that line and the next at once, so the
+    second read ends the cut line and keeps the next, and the third answers it as said: from
+    what was kept, as the copier says nothing more, and no longer cut, as it's a line of its
+    own.
+    """
+    told = said_at_once(b"x" * CHECK.SAID_CAP + b"rest\nready\n")
+    with copier("cat; exec sleep 30", stdin=told) as pouring:
+        os.close(told)
+        first = CHECK.said_next(pouring)
+        second = CHECK.said_next(pouring)
+        third, took = timed(lambda: CHECK.said_next(pouring))
+    cut = f"{'x' * CHECK.SAID_CAP} {CHECK.UNFINISHED}"
+    assert first == cut, f"a line past the cap was first said {first[-80:]!r}, not cut at it"
+    rest = f"rest {CHECK.UNFINISHED}"
+    assert second == rest, f"the end of a line past the cap was said {second[-80:]!r}"
+    assert third == "ready", f"the line after one cut at the cap was said {third[-80:]!r}"
+    assert took < SLACK, f"the line after one cut at the cap took {took:.1f} s to answer"
+
+
 def a_copier_saying_two_lines_at_once_is_answered_each_in_turn() -> None:
     """said_next answers two lines a copier said at once one at a time, the first first.
 
@@ -602,6 +624,7 @@ CASES = [
     a_copier_pouring_out_one_line_is_answered_at_the_cap,
     a_line_is_cut_at_the_cap_never_past_it,
     a_line_cut_at_the_cap_is_read_on_and_never_ready,
+    a_line_after_one_cut_at_the_cap_is_answered_whole,
     a_copier_with_no_pipe_to_read_raises_as_the_checks_own_fault,
     a_read_that_raised_fails_saying_so,
     a_case_that_raised_fails_by_what_it_raised_and_the_run_goes_on,

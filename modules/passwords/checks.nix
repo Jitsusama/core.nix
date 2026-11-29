@@ -159,13 +159,13 @@ onLinux {
   # at once are answered in turn, 'ready ' is never 'ready', nor is 'ready'
   # and a carriage return said last, one with no end is cut off at a cap,
   # never answered past it, the next read reading on and never answering its
-  # rest as a word, and a half line is answered as said only once the copier
-  # closed its standard output, the next read finishing one held open. What
-  # was read past a line comes first in how the copier ended, and a refusal
-  # keeps none of it. A copier with no pipe to read raises as the check's
-  # own wiring fault, and a read or a case that raised fails by what it
-  # raised, not as a hang, the cases after it still run. Its copiers are
-  # bash scripts, so it needs no display
+  # rest as a word but the line after it whole, and a half line is answered
+  # as said only once the copier closed its standard output, the next read
+  # finishing one held open. What was read past a line comes first in how
+  # the copier ended, and a refusal keeps none of it. A copier with no pipe
+  # to read raises as the check's own wiring fault, and a read or a case
+  # that raised fails by what it raised, not as a hang, the cases after it
+  # still run. Its copiers are bash scripts, so it needs no display
   # (tests/copier-check-reads-bounded-test.py).
   passwords-copier-check-reads-are-bounded =
     pkgs.runCommandLocal "passwords-copier-check-reads-are-bounded"
