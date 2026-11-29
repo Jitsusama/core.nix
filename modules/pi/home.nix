@@ -489,13 +489,16 @@ in
     jitsusama.pi.settings.steeringMode = lib.mkDefault "all";
 
     # How long a model call waits for a server's first headers, and between
-    # two pieces of an answer, before pi gives up on it. pi's default, 300
-    # seconds, also bounds the provider's own request, so a busy model that
-    # takes more than five minutes to start answering a long prompt at high
-    # thinking is cut by pi, never refused by the provider: on 29 November
-    # 371 lent calls ended so in under an hour, each at about 300 seconds with
-    # nothing read. Fifteen minutes outlasts the provider SDK's own ten, so
-    # that timeout, which says why, ends a call that is truly stuck.
+    # two pieces of an answer, before pi gives up on it; pi hands the same
+    # value to the provider's SDK as its request timeout unless
+    # retry.provider.timeoutMs says otherwise. At pi's default, 300 seconds,
+    # a busy model that takes more than five minutes to start answering a
+    # long prompt at high thinking is cut by pi, never refused by the
+    # provider: on 29 November 371 calls ended so in under an hour, each at
+    # about 300 seconds with nothing read. Fifteen minutes rather than none,
+    # so a call that is truly stuck still ends; the cost is that an answer
+    # gone silent halfway holds its session up to fifteen minutes too, which
+    # is rarer and cheaper than a long prompt paid for and thrown away.
     jitsusama.pi.settings.httpIdleTimeoutMs = lib.mkDefault 900000;
 
     home.activation.piTakesCoresSettings =
