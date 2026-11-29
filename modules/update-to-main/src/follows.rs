@@ -4,7 +4,7 @@
 //! from both what the lock pins and what the machine last followed, then
 //! given to the build in place of the lock's.
 
-use crate::config::Config;
+use crate::config::{Config, Follow};
 use crate::git::{self, Repo};
 use crate::hosted;
 use crate::run::Failure;
@@ -180,7 +180,13 @@ fn pinned(
     name: &str,
     followed: &Followed,
 ) -> Result<Option<(String, String)>, Failure> {
-    pinned_through(config, lock, name, name, followed, 0)
+    let walk = Walk {
+        config,
+        lock,
+        input: name,
+        followed,
+    };
+    walk.pinned(name, 0, MAIN_LOCK)
 }
 
 /// How many follows a lock's input may pass through before it names a node:
@@ -188,108 +194,142 @@ fn pinned(
 /// one whose pin can't be told.
 const FOLLOWS_AT_MOST: usize = 32;
 
-/// `pinned` of `input`, for the input `name` it is reached as through
-/// `depth` follows already.
-fn pinned_through(
-    config: &Config,
-    lock: &Value,
-    input: &str,
-    name: &str,
-    followed: &Followed,
-    depth: usize,
-) -> Result<Option<(String, String)>, Failure> {
-    let untold = |how: String| {
+/// Main's lock, as a follows that can't be told names it.
+const MAIN_LOCK: &str = "the flake's lock";
+
+/// What a follows does that names no path of inputs.
+const UNNAMED: &str = "name a path that isn't input names";
+
+/// One input's way through main's lock and its followed parents' locks to
+/// the node the build reads it from.
+struct Walk<'a> {
+    config: &'a Config,
+    /// Main's lock.
+    lock: &'a Value,
+    /// The input asked for, which a follows that can't be told names.
+    input: &'a str,
+    followed: &'a Followed,
+}
+
+impl Walk<'_> {
+    /// Why what the build reads of the input can't be told: a follows in
+    /// the lock `read` does `how`, so the stop says which lock to look in.
+    fn untold(&self, read: &str, how: &str) -> Failure {
         Failure::new(format!(
-            "what the build reads of {input} can't be told: its follows {how}"
+            "what the build reads of {} can't be told: its follows in {read} {how}",
+            self.input
         ))
-    };
-    // Only an input asked for by its own name may be one a lock dropped:
-    // one a follows leads to is one the lock says the build reads.
-    let none_at = |at: &str| {
-        if depth == 0 {
-            Ok(None)
-        } else {
-            Err(untold(format!("lead to {at}, which no lock has")))
-        }
-    };
-    let rev = |locked: &Value| {
-        locked["rev"]
-            .as_str()
-            .map(str::to_owned)
-            .ok_or_else(|| Failure::new(format!("the flake's lock pins {name} to no commit")))
-    };
-    let again = |name: &str| {
-        if depth < FOLLOWS_AT_MOST {
-            pinned_through(config, lock, input, name, followed, depth + 1)
-        } else {
-            Err(untold(format!(
-                "pass through more than {FOLLOWS_AT_MOST} inputs, as only a loop does"
-            )))
-        }
-    };
-    let unnamed = || untold("name a path that isn't input names".to_owned());
-    let nearest = name.rmatch_indices('/').find_map(|(cut, _)| {
-        let parent = &name[..cut];
-        Some((
-            parent,
-            &name[cut + 1..],
-            followed.get(parent)?,
-            config.follows.get(parent)?,
-        ))
-    });
-    let through_parent = |to: &str| {
-        nearest.is_some_and(|(parent, ..)| {
-            to.strip_prefix(parent)
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-        })
-    };
-    match followed_through(lock, name) {
-        Through::Own => {}
-        // The followed parent's lock at the commit followed says where its
-        // own inputs go, so main's copy of what it said once gives way.
-        Through::Input(to) if through_parent(&to) => {}
-        Through::Input(name) => return again(&name),
-        Through::Root => return Ok(None),
-        Through::Unnamed => return Err(unnamed()),
     }
-    if let Some((parent, own, commit, follow)) = nearest {
-        let repo = Repo::followed(config, parent, follow);
-        let at = git::short(commit);
-        // Only a lock read and found without the input lets go of a kept
-        // ask: a parent git can't read would otherwise drop it unasked.
-        if !git::has(&repo, commit) {
-            return Err(Failure::new(format!("{parent} at {at} can't be read")));
-        }
-        if !git::holds_file(&repo, commit, "flake.lock") {
-            return none_at(name);
-        }
-        let Some(text) = git::show(&repo, commit, "flake.lock") else {
-            return Err(Failure::new(format!(
-                "{parent}'s flake.lock at {at} can't be read"
-            )));
+
+    /// `pinned`, for the input `name` reached through `depth` follows
+    /// already, the last of them in the lock `by`.
+    fn pinned(
+        &self,
+        name: &str,
+        depth: usize,
+        by: &str,
+    ) -> Result<Option<(String, String)>, Failure> {
+        // Only an input asked for by its own name may be one a lock dropped:
+        // one a follows leads to is one the lock says the build reads.
+        let none_at = || {
+            if depth == 0 {
+                Ok(None)
+            } else {
+                Err(self.untold(by, &format!("lead to {name}, which no lock has")))
+            }
         };
-        let theirs: Value = serde_json::from_str(&text)
-            .map_err(|e| Failure::new(format!("reading {parent}'s flake.lock at {at}: {e}")))?;
+        let again = |to: &str, read: &str| {
+            if depth < FOLLOWS_AT_MOST {
+                self.pinned(to, depth + 1, read)
+            } else {
+                Err(self.untold(
+                    read,
+                    &format!(
+                        "pass through more than {FOLLOWS_AT_MOST} inputs, as only a loop does"
+                    ),
+                ))
+            }
+        };
+        let rev = |locked: &Value| {
+            locked["rev"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| Failure::new(format!("the flake's lock pins {name} to no commit")))
+        };
+        let nearest = name.rmatch_indices('/').find_map(|(cut, _)| {
+            let parent = &name[..cut];
+            Some((
+                parent,
+                &name[cut + 1..],
+                self.followed.get(parent)?,
+                self.config.follows.get(parent)?,
+            ))
+        });
+        let through_parent = |to: &str| {
+            nearest.is_some_and(|(parent, ..)| {
+                to.strip_prefix(parent)
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+        };
+        match followed_through(self.lock, name) {
+            Through::Own => {}
+            // The followed parent's lock at the commit followed says where its
+            // own inputs go, so main's copy of what it said once gives way.
+            Through::Input(to) if through_parent(&to) => {}
+            Through::Input(to) => return again(&to, MAIN_LOCK),
+            Through::Root => return Ok(None),
+            Through::Unnamed => return Err(self.untold(MAIN_LOCK, UNNAMED)),
+        }
+        let Some((parent, own, commit, follow)) = nearest else {
+            return match hosted::found(self.lock, name) {
+                Some(locked) => Ok(Some((rev(locked)?, "the flake's lock pins".to_owned()))),
+                None => none_at(),
+            };
+        };
+        let Some(theirs) = parents_lock(self.config, parent, commit, follow)? else {
+            return none_at();
+        };
+        let read = format!("{parent}'s lock at {}", git::short(commit));
         // A follows in the parent's lock names a path from the parent's
         // own root, which main's lock reaches through the parent.
         match followed_through(&theirs, own) {
             Through::Own => {}
-            Through::Input(name) => return again(&format!("{parent}/{name}")),
+            Through::Input(to) => return again(&format!("{parent}/{to}"), &read),
             Through::Root => return Ok(None),
-            Through::Unnamed => return Err(unnamed()),
+            Through::Unnamed => return Err(self.untold(&read, UNNAMED)),
         }
-        return match hosted::found(&theirs, own) {
-            Some(locked) => Ok(Some((
-                rev(locked)?,
-                format!("{parent}'s lock at {at} pins"),
-            ))),
-            None => none_at(name),
-        };
+        match hosted::found(&theirs, own) {
+            Some(locked) => Ok(Some((rev(locked)?, format!("{read} pins")))),
+            None => none_at(),
+        }
     }
-    match hosted::found(lock, name) {
-        Some(locked) => Ok(Some((rev(locked)?, "the flake's lock pins".to_owned()))),
-        None => none_at(name),
+}
+
+/// The followed `parent`'s lock at `commit`, none when it has no lock.
+fn parents_lock(
+    config: &Config,
+    parent: &str,
+    commit: &str,
+    follow: &Follow,
+) -> Result<Option<Value>, Failure> {
+    let repo = Repo::followed(config, parent, follow);
+    let at = git::short(commit);
+    // Only a lock read and found without the input lets go of a kept
+    // ask: a parent git can't read would otherwise drop it unasked.
+    if !git::has(&repo, commit) {
+        return Err(Failure::new(format!("{parent} at {at} can't be read")));
     }
+    if !git::holds_file(&repo, commit, "flake.lock") {
+        return Ok(None);
+    }
+    let Some(text) = git::show(&repo, commit, "flake.lock") else {
+        return Err(Failure::new(format!(
+            "{parent}'s flake.lock at {at} can't be read"
+        )));
+    };
+    serde_json::from_str(&text)
+        .map(Some)
+        .map_err(|e| Failure::new(format!("reading {parent}'s flake.lock at {at}: {e}")))
 }
 
 /// Where a lock sends an input whose path may pass through a follows.
