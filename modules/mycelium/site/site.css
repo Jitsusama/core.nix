@@ -518,8 +518,9 @@ body {
 /* Cross-hyphae are the web under the network: what's shared, drawn as
    a run of round dots, a texture no other line has, so sharing is never
    read as talk or as hanging from. A repository's are sea glass, a
-   group's the voice hue, a project's gold, and each is named in words
-   in the panel too. */
+   group's the voice hue, a project's gold, a network of ties' the person
+   hue, since ties are woven from who messages whom, and each is named in
+   words in the panel too. */
 .m-cross {
   fill: none;
   stroke-width: 2;
@@ -539,6 +540,10 @@ body {
 
 .m-project {
   stroke: var(--action);
+}
+
+.m-ties {
+  stroke: var(--person);
 }
 
 .m-bridge {
