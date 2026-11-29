@@ -13341,18 +13341,19 @@ Scope {
     // resident, and freed but kept, since only the shell can read it and
     // its memory outside the heap is the larger part (heap.cpp).
     property bool collectDue: false
-    // How many megabytes the heap may grow by after the closing's
-    // collection before a miss in its free lists starts the collector
-    // again. Qt starts one at any miss while what's held is over twice
+    // How many megabytes the heap may grow by from an opening's ask, until
+    // the closing's collection leaves shutRoom, before a miss in its free
+    // lists starts the collector. Qt starts one at any miss while what's held is over twice
     // what's live, which it always is once the launcher has closed, so
     // Emoji's openings ran one to six passes, 47 to 204 ms of them, and
     // this leaves what the opening makes to the next closing's collection
     // (modules/quickshell/heap/heap.cpp). An opening grows what's held by
     // about 1 MB, so 32 is ample, and bounds what a launcher left open
-    // long may grow by before it collects. It's left again as an opening
-    // is asked, since what the shell makes while the launcher is shut can
-    // use the closing's room up: the lab's openings then began a collection
-    // of their own, 236 to 377 ms of it (cycle-r1, 2026-11-14). The heap
+    // long may grow by before it collects. It's left as an opening is
+    // asked, not at the closing, since what the shell makes while the
+    // launcher is shut can use a closing's room up: the lab's openings then
+    // began a collection of their own, 236 to 377 ms of it (cycle-r1,
+    // 2026-11-14). The heap
     // leaves room after every collection that ends later too, but no more
     // than twice the room past what its chunks held at the first ask since
     // one ended, and twice what its sweeps kept beyond what the last kept
@@ -13362,6 +13363,17 @@ Scope {
     // against where the collector would start, weighed before it collects,
     // so whether 32 is still ample is read there.
     readonly property real openingRoom: 32
+    // The room left while the launcher is shut, from the closing's
+    // collection to the next ask. Qt never moves what survives, so chunks
+    // the heap takes while shut stay held once a few survivors land in
+    // them: with the opening's 32 MB left over shut hours, Joel's shell
+    // grew from 201 to 311 MB held at 66 to 82 MB live in three hours,
+    // each closing finding about a room's worth of new chunks and
+    // emptying 3 to 9 MB of them (2026-11-29). A few megabytes keep Qt
+    // from collecting at every miss, as it would with none, while a
+    // collection while shut comes before much new heap is taken. The
+    // opening still asks its own room, so its allocations start none.
+    readonly property real shutRoom: 4
     // While the launcher is open and nobody's at it, it collects once its
     // chunks have grown far enough past where the room was last left, at
     // the ask or its last such collection, so a long opening's collection
@@ -13466,7 +13478,7 @@ Scope {
         if (idleCycle !== null && idleCycle.end < 0)
             idleCycle = Object.assign({}, idleCycle, { leaves: false });
         gc();
-        Heap.leaveRoom(openingRoom);
+        Heap.leaveRoom(shutRoom);
         idleCycleEnded(reached.collecting ? "its closing" : "");
         const collected = KeyTimes.now();
         const weight = Heap.weigh();
@@ -13561,7 +13573,7 @@ Scope {
             root.censusDue = KeyTimes.now() + 60 * 60 * 1000;
             const began = KeyTimes.now();
             gc();
-            Heap.leaveRoom(root.openingRoom);
+            Heap.leaveRoom(root.shutRoom);
             const took = Math.round(KeyTimes.now() - began);
             const live = Heap.census(12);
             console.info(`launcher: what's there before collecting, 5 s after a closing's`
