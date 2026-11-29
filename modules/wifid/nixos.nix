@@ -154,8 +154,13 @@ in
         # comes, as it says each point wifid moves to, for as long as the
         # journal keeps its lines. It's kept as wifid stops, so a
         # switch, which restarts wifid in place, and a stop and start both
-        # remember it. Deleting /run/wifid/kept/warned and restarting wifid
-        # ends every keep-off at once.
+        # remember it. Every keep-off ends at once with wifid stopped, its
+        # sockets with it so nothing starts it meanwhile, then
+        # /run/wifid/kept/warned deleted and wifid started:
+        # `systemctl stop wifid.socket wifid-rows.socket wifid`, the delete,
+        # then `systemctl start wifid`. Deleted while wifid runs, the file
+        # comes back whole with the next warning, which writes every
+        # keep-off wifid holds, so one heard before a restart undoes it.
         RuntimeDirectory = "wifid/kept";
         RuntimeDirectoryMode = "0700";
         RuntimeDirectoryPreserve = "yes";
