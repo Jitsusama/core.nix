@@ -266,10 +266,14 @@ pub(crate) fn hyphens(text: &str) -> String {
     text.replace(dash, "-")
 }
 
-/// Whether `each` is a dash, as Unicode 16's Dash property says: a
-/// hyphen, an en or em dash, a minus sign, and their small, fullwidth and
-/// other scripts' forms, each read as a keyboard's hyphen. Taken from
-/// PropList-16.0.0.txt, so a later Unicode's dashes are drawn as written.
+/// Whether `each` is a dash, as the Dash property of Unicode 18, the
+/// version unicode-security's tables are pinned at, says: a hyphen, an en
+/// or em dash, a minus sign, and their small, fullwidth and other
+/// scripts' forms, each read as a keyboard's hyphen. Written out from
+/// PropList-16.0.0.txt, whose Dash list PropList-18.0.0.txt keeps as it
+/// is. A later Unicode's new dashes are drawn as written until this is
+/// checked against its PropList.txt, as Cargo.toml says to when the pin
+/// moves.
 fn dash(each: char) -> bool {
     matches!(
         each,
@@ -654,8 +658,9 @@ mod tests {
 
     #[test]
     fn every_dash_is_typed_as_the_keyboard_s_hyphen_and_nothing_beside_one() {
-        // Unicode 16's Dash property, as PropList-16.0.0.txt lists it, its
-        // ranges written out, and the character either side of each entry.
+        // Unicode 18's Dash property, as PropList-18.0.0.txt lists it,
+        // unchanged since 16, its ranges written out, and the character
+        // either side of each entry.
         let dashes = [
             0x2D, 0x58A, 0x5BE, 0x1400, 0x1806, 0x2010, 0x2011, 0x2012, 0x2013, 0x2014, 0x2015,
             0x2053, 0x207B, 0x208B, 0x2212, 0x2E17, 0x2E1A, 0x2E3A, 0x2E3B, 0x2E40, 0x2E5D, 0x301C,

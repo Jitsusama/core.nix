@@ -66,7 +66,9 @@ unicode-normalization = "=0.1.26"
 # side of a bump only shorten a team's name differently. No crate here
 # says an Arabic letter's joining type, so the swarm's joining.rs writes
 # out those ArabicShaping-18.0.0.txt gives; check them against the same
-# version's ArabicShaping.txt whenever this moves.
+# version's ArabicShaping.txt whenever this moves, and the dashes the
+# swarm's names.rs holds, PropList-18.0.0.txt's Dash list, against the
+# same version's PropList.txt.
 unicode-security = "=0.1.3"
 # How many of a terminal's cells a name or line takes, as Unicode's East
 # Asian Width and emoji presentation say: two for a wide character or an
