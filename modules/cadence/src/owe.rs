@@ -300,26 +300,7 @@ pub(crate) fn done(
         });
     }
     if let (Some(entry), Some(fix)) = (settled, fix) {
-        if let Some(ended) = entry
-            .shown
-            .ended
-            .as_mut()
-            .filter(|e| e.how == How::Unexplained)
-        {
-            ended.how = How::Fixed;
-            entry.shown.word = Some(Word {
-                said: Said::Fix(fix.to_owned()),
-                at: now,
-            });
-            return Ok(format!(
-                "cadence: {key} was closed back unexplained, and is now counted fixed by {fix}"
-            ));
-        }
-        entry.closed = Some(now);
-        entry.fixed = Some(fix.to_owned());
-        return Ok(format!(
-            "cadence: {key} was closed already, and is now held by {fix}"
-        ));
+        return Ok(fixed_after(entry, key, fix, now));
     }
     let Some(fix) = fix else {
         if ledger.iter().any(|e| e.open && e.key == key) {
@@ -337,6 +318,30 @@ pub(crate) fn done(
         )),
         None => Err(unfiled()),
     }
+}
+
+/// Takes `fix`, named at `now`, for the drag `entry` filed as `key` that the
+/// hour already closed: one closed back unexplained is counted fixed by it
+/// instead, and a class of cause is held by it for the week; says which.
+fn fixed_after(entry: &mut Entry, key: &str, fix: &str, now: i64) -> String {
+    if let Some(ended) = entry
+        .shown
+        .ended
+        .as_mut()
+        .filter(|e| e.how == How::Unexplained)
+    {
+        ended.how = How::Fixed;
+        entry.shown.word = Some(Word {
+            said: Said::Fix(fix.to_owned()),
+            at: now,
+        });
+        return format!(
+            "cadence: {key} was closed back unexplained, and is now counted fixed by {fix}"
+        );
+    }
+    entry.closed = Some(now);
+    entry.fixed = Some(fix.to_owned());
+    format!("cadence: {key} was closed already, and is now held by {fix}")
 }
 
 /// Runs `cadence owe` on the ledger in cadence's folder at `now`, once
