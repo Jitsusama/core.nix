@@ -121,7 +121,11 @@ struct Host {
 /// branch. When the harness installed first carried a program change is
 /// kept in its `installed.json` until an hour sees it not carried, or
 /// pi-packages marks a version lacking it left since, so a later install
-/// doesn't hold it open again.
+/// doesn't hold it open again. The hour judges the misses' checks and the
+/// fixes owners named apart, each with the changes it wants, so one keeps
+/// the first installs of the changes it didn't judge, but for those known
+/// to run: writing only its own would drop the other's, and the next hour
+/// would read a change as first installed at the latest install.
 #[must_use]
 pub fn unrun(
     merged: &BTreeSet<Named>,
@@ -139,7 +143,12 @@ pub fn unrun(
         .ok()
         .and_then(|kept| serde_json::from_str(&kept).ok())
         .unwrap_or_default();
-    let mut now_firsts = BTreeMap::new();
+    let judged_here: BTreeSet<String> = merged.iter().chain(&ran).map(first_key).collect();
+    let mut now_firsts: BTreeMap<String, i64> = firsts
+        .iter()
+        .filter(|(key, _)| !judged_here.contains(*key))
+        .map(|(key, at)| (key.clone(), *at))
+        .collect();
     let revs = running(switches, repos);
     let mut hosts: Option<Option<Vec<Host>>> = None;
     let mut talks: Option<Option<Vec<Host>>> = None;
@@ -150,7 +159,7 @@ pub fn unrun(
             continue;
         };
         let path = path.to_string_lossy();
-        let key = format!("{} #{}", change.repo, change.number);
+        let key = first_key(change);
         let rev = revs.get(&change.repo).map(String::as_str);
         let walked = merge_judged(&change.repo, rev, &path, change.number);
         let left = walked.is_err();
@@ -225,6 +234,11 @@ pub fn unrun(
         "when changes were installed",
     );
     unrun
+}
+
+/// The key `installed.json` keeps `change`'s first install under.
+fn first_key(change: &Named) -> String {
+    format!("{} #{}", change.repo, change.number)
 }
 
 /// Why a change of `repo`, merged as `merge` in the checkout at `path`,

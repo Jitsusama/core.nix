@@ -739,3 +739,46 @@ fn a_change_seen_running_is_kept_and_not_read_again() {
     );
     std::fs::remove_dir_all(&folder).expect("the scratch folder removed");
 }
+
+/// The misses' checks and the fixes owners named are judged apart, so each
+/// keeps the first installs of the changes the other judged, and drops
+/// only those of changes known to run.
+#[test]
+fn a_judging_keeps_the_first_installs_of_changes_it_didnt_judge() {
+    let folder = std::env::temp_dir().join(format!("cadence-firsts-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a scratch folder");
+    let ran = Named {
+        repo: "harness".into(),
+        number: 3,
+    };
+    std::fs::write(
+        folder.join("ran.json"),
+        serde_json::to_string(&BTreeSet::from([ran])).expect("a set"),
+    )
+    .expect("ran.json written");
+    let firsts = BTreeMap::from([
+        ("harness #1".to_owned(), 100),
+        ("harness #3".to_owned(), 300),
+    ]);
+    std::fs::write(
+        folder.join("installed.json"),
+        serde_json::to_string(&firsts).expect("a map"),
+    )
+    .expect("installed.json written");
+    let other = Named {
+        repo: "elsewhere".into(),
+        number: 2,
+    };
+    let repos = Checkouts::from([("elsewhere".to_owned(), folder.clone())]);
+    let _ = unrun(&BTreeSet::from([other]), &repos, "", &folder);
+    let kept: BTreeMap<String, i64> = serde_json::from_str(
+        &std::fs::read_to_string(folder.join("installed.json")).expect("kept"),
+    )
+    .expect("a map");
+    assert_eq!(
+        kept,
+        BTreeMap::from([("harness #1".to_owned(), 100)]),
+        "a judging dropped another's first install, or kept one of a change known to run"
+    );
+    std::fs::remove_dir_all(&folder).expect("the scratch folder removed");
+}
