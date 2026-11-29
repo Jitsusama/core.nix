@@ -418,7 +418,10 @@ it("a network keeps its name whatever it is keyed beside the page's own groups",
 // end as nothing, and a zero-width space anywhere, so either leaves it reading as a group's name.
 it("a network titled as a group but for a space it never shows carries its id", () => {
   const titled = (id: string, name: string) => ({ key: `orchestration.${id}`, name, carries: "" });
-  const networks = [titled("heron1", "Receptors\u00a0"), titled("heron2", "Sessions\u200b on kestrel")];
+  const networks = [
+    titled("heron1", "Receptors\u00a0"),
+    titled("heron2", "Sessions\u200b on kestrel"),
+  ];
   const told = toldApart(networks, OWN);
   const labels = labelsApart(networks, told, clip, ROOM);
   for (const n of networks) {
