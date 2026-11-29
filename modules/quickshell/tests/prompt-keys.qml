@@ -514,6 +514,43 @@ Item {
             compare(line.mode, "normal");
         }
 
+        // The quiet is ISXEG8's 700 ms from the link, to the millisecond:
+        // a key one short of it is dropped, and one on it is taken, so
+        // neither a quiet a millisecond shorter nor one that also holds
+        // its last millisecond passes.
+        function test_aLinksQuietEndsOnItsEdge() {
+            let now = 5000;
+            line.keyNow = () => now;
+            line.linked(false);
+            now = 5699;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "Escape a millisecond short of 700 ms, dropped");
+            compare(line.mode, "find", "so it leaves nothing");
+            now = 5700;
+            keyClick(Qt.Key_Escape);
+            compare(line.quietDropped, 1, "Escape on 700 ms, taken");
+            compare(line.mode, "normal");
+        }
+
+        // A line put away (unlinked) lets go of the clock its quiet was
+        // set on, so no key after reads it: the clock given since is the
+        // only one a key is timed on, and a stale one can't drop a key.
+        function test_unlinkingLetsGoOfTheQuietsClock() {
+            let stale = 0;
+            line.keyNow = () => {
+                stale += 1;
+                return 5000;
+            };
+            line.linked(false);
+            line.unlinked();
+            line.keyNow = () => 5100;
+            stale = 0;
+            keyClick(Qt.Key_Escape);
+            compare(stale, 0, "the unlinked quiet's clock, read for a key");
+            compare(line.quietDropped, 0, "Escape, taken");
+            compare(line.mode, "normal");
+        }
+
         // The operator again is timed on that clock too, both its own time
         // and the one it's taken against. d 100 ms after visual's, on that
         // clock, is still taken with it, where the wall's would read it as
