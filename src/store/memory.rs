@@ -13,6 +13,7 @@ use tokio::sync::mpsc;
 
 use super::{Change, Changes, Claim, Presence, Store};
 use crate::facts::Machine;
+use crate::link::tally::Tally;
 
 /// A store in memory, shared by its clones as the folders are.
 #[derive(Clone, Default)]
@@ -37,10 +38,15 @@ struct Held {
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
     links_refused: BTreeMap<String, String>,
+    /// What each machine's last link sent, as it last kept it.
+    tallies: BTreeMap<String, Tally>,
     machines: BTreeMap<String, Machine>,
     /// The machines a link last said it reached as a worker, by its
     /// admission or its puts, which alone make one, as over folders.
     workers: BTreeSet<String>,
+    /// When the node said each machine left, until it made one of that
+    /// name again, the earliest kept, as over folders.
+    left: BTreeMap<String, jiff::Timestamp>,
     /// The carries each machine's node told of.
     carries: BTreeMap<String, Vec<Value>>,
     /// Processes said to have ended, whose sessions are ended whatever
@@ -144,6 +150,15 @@ impl Memory {
         self.held().tell(&Change::Rescan);
     }
 
+    /// Takes `machine`'s record away, as a session may take its file
+    /// away over the folders store, keeping its worker mark, which only
+    /// the store's own put moves.
+    pub fn take_away_machine(&self, machine: &str) {
+        let mut held = self.held();
+        held.machines.remove(machine);
+        held.tell(&Change::Machine(machine.to_owned()));
+    }
+
     fn held(&self) -> MutexGuard<'_, Held> {
         // A test that panicked holding the lock has failed already.
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
@@ -154,6 +169,16 @@ impl Held {
     fn tell(&mut self, change: &Change) {
         self.told
             .retain(|sender| sender.send(change.clone()).is_ok());
+    }
+
+    /// Marks `machine` a worker or not, telling nobody, and says whether
+    /// the mark moved.
+    fn mark(&mut self, machine: &str, worker: bool) -> bool {
+        if worker {
+            self.workers.insert(machine.to_owned())
+        } else {
+            self.workers.remove(machine)
+        }
     }
 
     fn holds_for(&self, session: &str, machine: &str) -> bool {
@@ -326,6 +351,17 @@ impl Store for Memory {
     fn link_admitted(&self, machine: &str) -> io::Result<()> {
         self.held().links_refused.remove(machine);
         Ok(())
+    }
+
+    fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
+        self.held()
+            .tallies
+            .insert(machine.to_owned(), tally.clone());
+        Ok(())
+    }
+
+    fn tally(&self, machine: &str) -> Option<Tally> {
+        self.held().tallies.get(machine).cloned()
     }
 
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
@@ -543,16 +579,24 @@ impl Store for Memory {
         let held = self.held();
         held.machines
             .values()
-            .map(|machine| Machine {
-                worker: held.workers.contains(&machine.name),
-                ..machine.clone()
+            .map(|machine| {
+                let mut machine = Machine {
+                    worker: held.workers.contains(&machine.name),
+                    ..machine.clone()
+                };
+                let left = held.left.get(&machine.name).copied();
+                super::held_left(&mut machine, left);
+                machine
             })
             .collect()
     }
 
     fn put_machine(&self, machine: &Machine) -> io::Result<()> {
-        self.mark_worker(&machine.name, machine.worker);
         let mut held = self.held();
+        // As the folders store does, the put tells its change once, the
+        // mark and the record both moved, so no watch it wakes reads the
+        // one without the other.
+        held.mark(&machine.name, machine.worker);
         held.machines.insert(machine.name.clone(), machine.clone());
         held.tell(&Change::Machine(machine.name.clone()));
         Ok(())
@@ -560,18 +604,36 @@ impl Store for Memory {
 
     fn mark_worker(&self, machine: &str, worker: bool) {
         let mut held = self.held();
-        let moved = if worker {
-            held.workers.insert(machine.to_owned())
-        } else {
-            held.workers.remove(machine)
-        };
-        if moved {
+        // As the folders store does: a worker admitted whose far end says
+        // nothing of itself changes only here, so a mark that moves is told.
+        if held.mark(machine, worker) {
             held.tell(&Change::Machine(machine.to_owned()));
         }
     }
 
     fn is_worker(&self, machine: &str) -> bool {
         self.held().workers.contains(machine)
+    }
+
+    fn mark_left(&self, machine: &str, at: jiff::Timestamp) {
+        let mut held = self.held();
+        // As the folders store does: the earliest stands, and a new one is
+        // told.
+        if held.left.get(machine).is_none_or(|kept| at < *kept) {
+            held.left.insert(machine.to_owned(), at);
+            held.tell(&Change::Machine(machine.to_owned()));
+        }
+    }
+
+    fn forget_left(&self, machine: &str) {
+        let mut held = self.held();
+        if held.left.remove(machine).is_some() {
+            held.tell(&Change::Machine(machine.to_owned()));
+        }
+    }
+
+    fn left_at(&self, machine: &str) -> Option<jiff::Timestamp> {
+        self.held().left.get(machine).copied()
     }
 
     fn told_carries(&self) -> BTreeMap<String, Vec<Value>> {

@@ -4,7 +4,7 @@
 
 use serde_json::json;
 
-use super::{EVERY, Lender, Written, cuts};
+use super::{EVERY, Lender, Source, Written, cuts};
 
 impl Lender {
     /// How the lend stands, as the daemon interface's `health` names a
@@ -29,7 +29,12 @@ impl Lender {
             }
             (Ok(None), Ok(_)) => None,
         };
-        let file = self.file.display().to_string();
+        // The node asks health only of a lender reading its file; one
+        // handed its lend reads none, and names what it holds instead.
+        let file = match &self.source {
+            Source::File(file, _) => file.display().to_string(),
+            Source::Handed(_) => "what it is handed".to_owned(),
+        };
         match why {
             Some(why) => json!({"name": "lend", "file": file, "state": "refused", "why": why}),
             None => json!({"name": "lend", "file": file, "state": "answering"}),

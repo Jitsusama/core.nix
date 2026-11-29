@@ -21,6 +21,12 @@ The harness mesh's messages and presence, carried between machines:
 - A quest carried with `mycelium carry --to` goes to another machine with
   its sessions: each carries its work into the quest's handover and ends
   here, and starts again there once its trees have arrived.
+- `mycelium fork <SESSION> [-- words]` starts a new session from one of
+  this machine's: it begins with the session's conversation up to its
+  last finished turn, in the same folder and quest, fenced no looser,
+  held in no window, with the words as its first prompt. Only the
+  person, or an agent that could reopen the session, forks it, and it
+  answers once the new session is present (`--join` to join it then).
 - A program started with `mycelium holds add` outlives the window it
   started in, `mycelium holds` lists what is held, and `mycelium holds
   <ID> attach` takes one up again from any terminal on the machine. The
@@ -113,6 +119,12 @@ The harness mesh's messages and presence, carried between machines:
   peer or a worker that takes carries and that `--eases-onto` names,
   each choice a line in the state folder's `eases`, one file a day. It
   does none of it yet; PROTOCOL.md says how it chooses.
+- `mycelium timings` says how long the carries, resumes and forks this
+  machine kept over the last day took (`--hours` for more), as one JSON
+  line: for each act, how many there were and how many failed, the
+  middle, the ninetieth and the worst of the whole and of each step, and
+  the slowest step. PROTOCOL.md says what each line in its `timings`
+  folder holds.
 - `mycelium placements` judges in hindsight how well this node placed
   work over the last hour (`--hours` for more), from the placements it
   kept and the balance kept beside them, as one JSON line: each start

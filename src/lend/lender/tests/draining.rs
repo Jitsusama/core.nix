@@ -35,7 +35,15 @@ fn carried_for(
     let in_flight = lender.lends.begun();
     let (lender, machine) = (lender.clone(), machine.to_owned());
     let carrying = tokio::spawn(async move {
-        carry(&lender, &machine, lend("/v1/messages"), &sending, in_flight).await
+        carry(
+            &lender,
+            &machine,
+            lend("/v1/messages"),
+            &sending,
+            in_flight,
+            false,
+        )
+        .await
     });
     (carrying, answers)
 }
