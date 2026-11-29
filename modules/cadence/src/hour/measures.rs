@@ -227,9 +227,11 @@ fn seconds(value: &Value) -> Option<i64> {
         .map(Timestamp::as_second)
 }
 
-#[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
-const fn count(n: usize) -> f64 {
-    n as f64
+/// `n` as a measure's figure, held at `u32::MAX`, which an `f64` holds
+/// exactly, so no count needs a cast whose precision lint is put aside
+/// (cadence's ask of 29 November on suppressions).
+pub(super) fn count(n: usize) -> f64 {
+    f64::from(u32::try_from(n).unwrap_or(u32::MAX))
 }
 
 /// How long Joel's asks in the orchestrator's `asks.jsonl` took to put a

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::card::{Kept, owner_or_none};
 use super::lines::figure;
-use super::measures::{Class, FINDINGS, Measure};
+use super::measures::{Class, FINDINGS, Measure, count};
 use super::owing::by_owner;
 use crate::DAY;
 
@@ -134,8 +134,7 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
     }
     let from = kept_from(kept).filter(|_| !gone);
     let judged = from.is_some_and(|from| from <= due);
-    #[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
-    let count = out.len() as f64;
+    let count = count(out.len());
     let mut behind: Vec<String> = out.into_values().collect();
     if !judged {
         behind.push(from.map_or_else(
