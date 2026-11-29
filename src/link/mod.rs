@@ -1879,10 +1879,12 @@ impl<S: Store> End<S> {
     /// tell them apart; a parked one is woken by what is sent it, so its
     /// name is as taken.
     ///
-    /// A session still living here under the same id is one carried onto
-    /// the worker, come up there before it ends here, so it isn't taken:
-    /// the store holds the worker's presence back until it ends here, and
-    /// an idle one says it only once, so dropping it would lose it.
+    /// A session still living here under the same id that this machine's
+    /// node carried to the worker's machine has come up there before it
+    /// ends here, so it isn't taken: the store holds the worker's presence
+    /// back until it ends here, and an idle one says it only once, so
+    /// dropping it would lose it. Any other worker saying that id would
+    /// take the session's name the moment it ended here, so it is taken.
     fn taken_name(&self, session: &str, body: &Value) -> Option<String> {
         let its = names(session, body);
         self.store
@@ -1893,10 +1895,28 @@ impl<S: Store> End<S> {
                     && presence.elsewhere.as_deref() != Some(self.other.as_str())
                     && !(presence.session == session
                         && presence.lives
-                        && presence.elsewhere.is_none())
+                        && presence.elsewhere.is_none()
+                        && self.carried_to_it(session))
             })
             .flat_map(|presence| names(&presence.session, &presence.body))
             .find(|name| its.iter().any(|said| said.eq_ignore_ascii_case(name)))
+    }
+
+    /// Whether this machine's node carried `session` to the other end's
+    /// machine within the last day, as the carries it told of say. Those
+    /// are kept in the store before the carry's start is asked, and stand
+    /// through a link that drops, as an end's own word of the starts it
+    /// asked wouldn't.
+    fn carried_to_it(&self, session: &str) -> bool {
+        self.store
+            .told_carries()
+            .get(&self.here)
+            .is_some_and(|told| {
+                told.iter().any(|carry| {
+                    carry.get("session").and_then(Value::as_str) == Some(session)
+                        && carry.get("to").and_then(Value::as_str) == Some(self.other.as_str())
+                })
+            })
     }
 
     /// Whether `address` is a session of the other end's own that this
@@ -6955,6 +6975,15 @@ mod tests {
         let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
         skiff.start_here("moved", session("moved", "MOVED1"), true);
         skiff.start_here("dozing", session("dozing", "DOZING"), true);
+        skiff
+            .put_told_carries(
+                "skiff",
+                &[
+                    json!({"session": "moved", "to": "tern"}),
+                    json!({"session": "dozing", "to": "tern"}),
+                ],
+            )
+            .expect("skiff's carries told");
         let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
             skiff.clone(),
             |connection| Connection {
@@ -7013,6 +7042,66 @@ mod tests {
         assert!(
             !on_tern(&skiff, "dozing"),
             "a worker takes no name of a session parked here, whenever it said it"
+        );
+    }
+
+    // Our round on #600: a worker that says a living session's id was kept
+    // back until the session ended here, then stood as it, though nothing
+    // carried the session to that worker.
+    #[tokio::test]
+    async fn a_worker_takes_no_living_sessions_id_but_one_carried_to_it() {
+        let skiff = Memory::default();
+        let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
+        skiff.start_here("moved", session("moved", "MOVED1"), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carry told");
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            skiff_over(skiff.clone(), worker, None);
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            skiff_over(skiff.clone(), worker, None);
+        let said = |id: &str, address: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: session(id, address),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let hello = |machine: &str| {
+            [
+                Frame::Hello(realm(machine).hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ]
+        };
+        says(&mut wren_writing, &hello("wren")).await;
+        says(&mut tern_writing, &hello("tern")).await;
+        says(
+            &mut wren_writing,
+            &[said("moved", "MOVED1"), said("zz-wren", "ZZWREN")],
+        )
+        .await;
+        until(&skiff, |store| lives_on(store, "zz-wren", "wren")).await;
+
+        skiff.start_here("moved", session("moved", "MOVED1"), false);
+        says(&mut wren_writing, &[said("zz-wren2", "ZZWRN2")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren2", "wren")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "wren"),
+            "a worker nothing carried it to takes no name once it ends here"
+        );
+
+        says(&mut tern_writing, &[said("moved", "MOVED1")]).await;
+        until(&skiff, |store| lives_on(store, "moved", "tern")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "wren"),
+            "only the machine it was carried to stands as it"
         );
     }
 
