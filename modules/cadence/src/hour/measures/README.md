@@ -1,12 +1,13 @@
-# The Hour's Measures
+# What the Hour Measures
 
-One module for each measure the hour reads against its target, such as
-`ruled.rs`, which counts claims of Joel's rule with no word of when he said
-it, and a few that several measures share, such as `owner.rs`. `measures.rs`,
-one folder up, declares them and holds the measures too small for a file.
+Each measure the hour reads, each against its target, from text the machine
+already keeps, such as `ruled.rs`, which counts claims of Joel's rule with
+no word of when he said it, and a few parts that several measures share,
+such as `owner.rs`. The module beside this folder holds what every measure
+shares: reading a list unread, choosing the drag and the measures too small
+for a file of their own.
 
-Many entries because a module with parts of its own is both a file and a
-folder of one name, so the eleven that have grown parts take twenty-two
-entries, and each of the rest is one measure or one shared part: grouping
-them by kind would put a measure's file away from the folder holding its
-parts. A measure that grows parts of its own takes a folder.
+Many entries because each measure is a file of its own, read by its own
+rule, with a folder of its cases beside it once they outgrow the file; a
+folder grouping several would part measures the card lists side by side and
+the hour reads one after another.

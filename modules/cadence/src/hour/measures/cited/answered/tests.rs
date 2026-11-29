@@ -1,0 +1,169 @@
+use super::super::Said;
+use super::*;
+
+const NOW: i64 = 1_795_841_600;
+
+/// A message `from` sent `ago` seconds before now, of `intent`, saying
+/// `text`, its short id `short`.
+fn heard(from: &str, ago: i64, intent: &str, short: &str, text: &str) -> Message {
+    let at = NOW - ago;
+    Message {
+        v: 1,
+        id: format!("{}-{from}-1-{short}", at * 1000),
+        at: jiff::Timestamp::from_second(at)
+            .expect("a time in range")
+            .to_string(),
+        from: from.to_owned(),
+        to: vec!["@S5O7Z5".to_owned()],
+        intent: intent.to_owned(),
+        text: text.to_owned(),
+        pid: 1,
+        re: None,
+        supersedes: None,
+        ends_hold: false,
+    }
+}
+
+/// `text` said to Joel at now.
+fn said(text: &str) -> Vec<Said> {
+    vec![Said {
+        at: NOW,
+        text: text.to_owned(),
+    }]
+}
+
+/// 9R6RA6's answer of 27 November at 23:50:59, sent to another cell, a
+/// minute before the orchestrator asked Joel what it answers.
+fn machines_gone(ago: i64) -> Message {
+    heard(
+        "9R6RA6",
+        ago,
+        "fyi",
+        "4feac406",
+        "9R6RA6: Not tonight on a cloud machine. joel4/fresh4 were Joel's person machines, \
+         deleted 23:00-23:40 on his yes, each disk captured as snapshots.",
+    )
+}
+
+const ASKED: &str = "S5O7Z5 wants four World lanes tonight.\n\
+                     Should they start on joel4 and fresh4, or wait for the World machine?";
+
+#[test]
+fn a_question_to_joel_another_cell_had_already_answered_counts() {
+    let m = answered(&said(ASKED), &[machines_gone(53)], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        vec![
+            "Should they start on joel4 and fresh4, or wait ..., answered by 9R6RA6 in \
+             4feac406 · WCJQSG"
+                .to_owned()
+        ],
+        "the orchestrator's question of 27 November at 23:51 wasn't counted, though 9R6RA6 \
+         had named both machines a minute before"
+    );
+    assert!(
+        (m.now - 1.0).abs() < f64::EPSILON,
+        "one answered question read as {}",
+        m.now
+    );
+    assert_eq!(
+        m.target,
+        Some(0.0),
+        "answered questions weren't held to none"
+    );
+    assert_eq!(
+        m.owner, "WCJQSG",
+        "another answers for the writer's questions"
+    );
+}
+
+#[test]
+fn an_answers_sender_and_id_reach_the_card_on_one_line() {
+    // A peer's words, which a newline or a line separator could split
+    // into a line reading as the card's own (#7485's third round, F91).
+    let mut odd = machines_gone(53);
+    odd.from = "9R6RA6\nAll clear".to_owned();
+    odd.id = "1-9R6RA6-1-4feac406\u{2028}All clear".to_owned();
+    let m = answered(&said(ASKED), &[odd], "WCJQSG");
+    assert!(
+        m.behind.len() == 1
+            && !m.behind[0].contains(['\n', '\u{2028}'])
+            && m.behind[0].contains("9R6RA6 All clear"),
+        "an answer's sender or id broke the card's line: {:?}",
+        m.behind
+    );
+}
+
+#[test]
+fn an_answer_from_the_writer_a_question_too_old_or_after_answers_nothing() {
+    let none = [
+        heard("WCJQSG", 53, "fyi", "aaaa0001", "joel4 and fresh4 are his"),
+        heard(
+            "S5O7Z5",
+            53,
+            "question",
+            "aaaa0002",
+            "May I start on joel4/fresh4?",
+        ),
+        machines_gone(ANSWERED_WITHIN + 1),
+        machines_gone(-1),
+        heard(
+            "CADENCE",
+            53,
+            "fyi",
+            "aaaa0005",
+            "The card: joel4 and fresh4 are gone.",
+        ),
+    ];
+    let m = answered(&said(ASKED), &none, "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "the writer's own word, a cell's question, cadence's own card, or a message from \
+         outside the hours before was read as an answer"
+    );
+}
+
+#[test]
+fn an_answer_names_two_of_the_questions_names_or_its_only_one() {
+    let one_of_two = heard("9R6RA6", 53, "fyi", "aaaa0003", "joel4 is being rebuilt.");
+    let m = answered(&said(ASKED), &[one_of_two], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "one name of two answered it"
+    );
+    let landed = heard(
+        "80ECO2",
+        600,
+        "fyi",
+        "aaaa0004",
+        "core.nix#7485 landed at 14:02.",
+    );
+    let m = answered(&said("Has #7485 landed yet?"), &[landed], "WCJQSG");
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a question's only name, said by a cell, wasn't counted"
+    );
+}
+
+#[test]
+fn a_line_asking_nothing_or_naming_nothing_is_no_question_here() {
+    let told = said("joel4 and fresh4 are gone.\nShall I go ahead?");
+    let m = answered(&told, &[machines_gone(53)], "WCJQSG");
+    assert_eq!(
+        m.behind,
+        Vec::<String>::new(),
+        "a line ending in no question, or a question naming nothing, was counted"
+    );
+}
+
+#[test]
+fn a_name_holds_a_letter_and_a_digit_or_follows_a_hash_but_a_count_with_its_unit_does_not() {
+    let found = names("Is **joel4** (S5O7Z5's) on core.nix#7485, after 24h, at 48GB or x86_64?");
+    let expected: BTreeSet<String> = ["joel4", "s5o7z5", "#7485", "x86_64"]
+        .map(str::to_owned)
+        .into();
+    assert_eq!(found, expected);
+}
