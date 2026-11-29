@@ -1,7 +1,7 @@
 //! Which of a red candidate's riders building them apart blames.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use super::*;
@@ -25,11 +25,13 @@ fn words(built: &[&str], failed: &[&str]) -> String {
 }
 
 /// Builders whose build fails `check` at each of the `failing` commits,
-/// and passes it elsewhere, keeping what each build was asked.
+/// and at each of the `flaking` the first time only, and passes it
+/// elsewhere, keeping what each build was asked.
 #[derive(Default)]
 struct Builders {
     check: String,
     failing: Vec<String>,
+    flaking: Vec<String>,
     asked: Vec<(String, Vec<String>, String)>,
 }
 
@@ -43,9 +45,11 @@ impl Lent for Builders {
         commit: &str,
     ) -> (Option<i32>, String) {
         let checks = checks.iter().map(|check| (*check).to_owned()).collect();
+        let first = !self.asked.iter().any(|(_, _, asked)| asked == commit);
         self.asked
             .push((flake.to_owned(), checks, commit.to_owned()));
-        if self.failing.iter().any(|failing| failing == commit) {
+        let flakes = first && self.flaking.iter().any(|flaking| flaking == commit);
+        if flakes || self.failing.iter().any(|failing| failing == commit) {
             (Some(1), words(&[], &[&self.check]))
         } else {
             (Some(0), String::new())
@@ -113,16 +117,50 @@ impl Checkout {
     }
 }
 
-/// Build `riding` apart, each failing `check` merged alone where it's in
-/// `failing`, the candidate's gate having said `said`, in `checkout`: what
-/// was found, and what each build was asked.
-fn found(
-    name: &str,
-    said: &str,
-    riding: &[Merging],
-    failing: &[&str],
-    checkout: &Checkout,
-) -> (Found, Vec<(String, Vec<String>, String)>) {
+/// What building a red candidate's riders apart is given.
+struct Case<'a> {
+    /// Its name, which names its folder.
+    name: &'a str,
+    /// What the candidate's gate said.
+    said: &'a str,
+    /// The riders.
+    riding: &'a [Merging],
+    /// The riders, or `base`, whose build fails the check each time.
+    failing: &'a [&'a str],
+    /// The riders whose build fails it the first time only.
+    flaking: &'a [&'a str],
+    /// Every test main's quarantine lists.
+    listed: Result<BTreeSet<String>, String>,
+}
+
+impl<'a> Case<'a> {
+    fn new(name: &'a str, said: &'a str, riding: &'a [Merging], failing: &'a [&'a str]) -> Self {
+        Self {
+            name,
+            said,
+            riding,
+            failing,
+            flaking: &[],
+            listed: Ok(BTreeSet::new()),
+        }
+    }
+}
+
+/// The commit a build of `named`, a rider's head or `base`, is asked at.
+fn built_at(named: &str) -> String {
+    if named == "base" {
+        named.to_owned()
+    } else {
+        alone_at(named)
+    }
+}
+
+/// Build `case`'s riders apart in `checkout`: what was found, and what
+/// each build was asked.
+fn found_in(case: &Case<'_>, checkout: &Checkout) -> (Found, Vec<(String, Vec<String>, String)>) {
+    let Case {
+        name, said, riding, ..
+    } = *case;
     let root = std::env::temp_dir().join(format!("merge-net-apart-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
@@ -134,16 +172,30 @@ fn found(
         candidate: "candidate",
         log: &log,
         riding,
+        listed: &case.listed,
     };
     let mut builders = Builders {
         check: "the-site-reads-live".to_owned(),
-        failing: failing.iter().map(|head| alone_at(head)).collect(),
+        failing: case.failing.iter().map(|head| built_at(head)).collect(),
+        flaking: case.flaking.iter().map(|head| built_at(head)).collect(),
         asked: Vec::new(),
     };
     let git = |arguments: &[&str]| checkout.git(arguments);
     let found = find(&root, &riders, &git, &mut builders);
     fs::remove_dir_all(&root).unwrap();
     (found, builders.asked)
+}
+
+/// Build `riding` apart, each failing the check merged alone where it's
+/// in `failing`, the candidate's gate having said `said`, in `checkout`.
+fn found(
+    name: &str,
+    said: &str,
+    riding: &[Merging],
+    failing: &[&str],
+    checkout: &Checkout,
+) -> (Found, Vec<(String, Vec<String>, String)>) {
+    found_in(&Case::new(name, said, riding, failing), checkout)
 }
 
 /// The words of a candidate whose gate failed the-site-reads-live.
@@ -173,14 +225,80 @@ fn the_rider_whose_build_fails_alone_is_blamed_and_the_others_are_not() {
         (
             ".".to_owned(),
             vec!["the-site-reads-live".to_owned()],
-            alone_at(head),
+            built_at(head),
         )
     };
     assert_eq!(
         asked,
-        [at("a1"), at("b2"), at("c3")],
-        "each rider wasn't built alone, with only the check the candidate failed"
+        [at("base"), at("a1"), at("b2"), at("b2"), at("c3")],
+        "the base and each rider weren't built alone, with only the check the candidate \
+         failed, the failing rider twice"
     );
+}
+
+/// A rider that mends a red main has passes where every other fails, so
+/// blaming those would drop every rider but the mend.
+#[test]
+fn a_red_the_base_has_is_left_to_the_halving() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let checkout = Checkout::new(&[]);
+    let (found, asked) = found(
+        "red-base",
+        &site_red(),
+        &riding,
+        &["base", "a1", "c3"],
+        &checkout,
+    );
+    assert!(
+        matches!(found, Found::Unfound(_)),
+        "riders were blamed for a red the base has: {found:?}"
+    );
+    assert_eq!(asked.len(), 1, "riders were built after the base failed");
+}
+
+/// One failed build of a rider can be a flake's, so it's built again, and
+/// one that then passes says the red may be a flake's, not a break.
+#[test]
+fn a_rider_is_blamed_only_when_its_build_fails_twice() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let checkout = Checkout::new(&[]);
+    let case = Case {
+        flaking: &["b2"],
+        ..Case::new("flaking", &site_red(), &riding, &[])
+    };
+    let (found, _) = found_in(&case, &checkout);
+    assert!(
+        matches!(&found, Found::Unfound(why) if why.contains("flake")),
+        "a rider whose build failed once and then passed was blamed: {found:?}"
+    );
+}
+
+/// A check main's quarantine lists is known to fail by chance, so one
+/// rider's build failing it tells nothing; and a list that doesn't read
+/// can't say a check isn't on it.
+#[test]
+fn a_red_in_a_quarantined_check_or_an_unread_list_is_left_to_the_halving_unbuilt() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let listed = BTreeSet::from(["the-site-reads-live".to_owned()]);
+    for (name, listed) in [
+        ("quarantined", Ok(listed)),
+        (
+            "unread",
+            Err("main's quarantine list at base didn't read".to_owned()),
+        ),
+    ] {
+        let checkout = Checkout::new(&[]);
+        let case = Case {
+            listed,
+            ..Case::new(name, &site_red(), &riding, &["b2"])
+        };
+        let (found, asked) = found_in(&case, &checkout);
+        assert!(
+            matches!(found, Found::Unfound(_)),
+            "the {name} red was built apart: {found:?}"
+        );
+        assert!(asked.is_empty(), "the {name} red asked a build: {asked:?}");
+    }
 }
 
 /// Each rider's build is its own merge onto the base, as `cut` makes it:
@@ -198,8 +316,8 @@ fn each_rider_is_merged_alone_on_the_candidates_base() {
         .collect();
     assert_eq!(
         resets.len(),
-        3,
-        "a rider wasn't merged onto a fresh checkout"
+        4,
+        "the base and each rider weren't checked out afresh"
     );
     assert!(
         resets
@@ -247,7 +365,11 @@ fn a_rider_conflicting_with_the_base_alone_is_not_built_and_stays_aboard() {
     let riding = [rider("a1"), rider("b2"), rider("c3")];
     let checkout = Checkout::new(&["a1"]);
     let (found, asked) = found("conflict", &site_red(), &riding, &["b2"], &checkout);
-    assert_eq!(asked.len(), 2, "a rider whose merge conflicted was built");
+    assert_eq!(
+        asked.len(),
+        4,
+        "a rider whose merge conflicted was built, or the base and the others weren't"
+    );
     assert!(
         checkout
             .ran
@@ -270,8 +392,12 @@ fn a_red_built_apart_badly_is_left_to_the_halving_unbuilt() {
     let three = [rider("a1"), rider("b2"), rider("c3")];
     let many_names: Vec<String> = (0..=MOST_CHECKS).map(|at| format!("check-{at}")).collect();
     let many_failed: Vec<&str> = many_names.iter().map(String::as_str).collect();
+    let crowd: Vec<Merging> = (0..=MOST_RIDERS)
+        .map(|at| rider(&format!("r{at}")))
+        .collect();
     let cases = [
         ("two", words(&["a"], &["a"]), &three[..2]),
+        ("crowd", site_red(), &crowd[..]),
         ("unnamed", words(&["a"], &[]), &three[..]),
         (
             "vm",

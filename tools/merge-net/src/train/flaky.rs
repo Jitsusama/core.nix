@@ -62,7 +62,7 @@ use std::process::Command;
 use serde_json::json;
 
 pub(super) use self::lent::{Lenders, Lent};
-pub(super) use checks_said::{added, built};
+pub(super) use checks_said::{added, built, listed_at};
 use checks_said::{held_at, quarantined};
 use owner::owner_in;
 pub(super) use placed::checks_of;

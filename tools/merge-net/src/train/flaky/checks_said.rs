@@ -67,6 +67,22 @@ pub(super) fn quarantined(words: &str, held: &BTreeSet<String>) -> BTreeSet<Stri
 /// riders' until a base holds it; one it let go since gets no line from
 /// changed-checks, so its red is judged as any other is.
 pub(super) fn held_at(checkout: &Path, base: &str) -> BTreeSet<String> {
+    list_at(checkout, base)
+        .map(|list| crate::quarantine::whole(&list).into_iter().collect())
+        .unwrap_or_default()
+}
+
+/// Every test main's quarantine list at `base` has an entry for, whole or
+/// by its subtests, read in the train's `checkout`; or why it can't be
+/// read, since a list missed would read as one holding nothing.
+pub(in crate::train) fn listed_at(checkout: &Path, base: &str) -> Result<BTreeSet<String>, String> {
+    list_at(checkout, base)
+        .map(|list| crate::quarantine::tests(&list))
+        .ok_or_else(|| format!("main's quarantine list at {base} didn't read"))
+}
+
+/// Main's quarantine list as `base` holds it, where it reads.
+fn list_at(checkout: &Path, base: &str) -> Option<serde_json::Value> {
     Command::new("git")
         .args(["show", &format!("{base}:{QUARANTINE}")])
         .current_dir(checkout)
@@ -74,6 +90,4 @@ pub(super) fn held_at(checkout: &Path, base: &str) -> BTreeSet<String> {
         .ok()
         .filter(|shown| shown.status.success())
         .and_then(|shown| serde_json::from_slice(&shown.stdout).ok())
-        .map(|list| crate::quarantine::whole(&list).into_iter().collect())
-        .unwrap_or_default()
 }

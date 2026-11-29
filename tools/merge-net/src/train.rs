@@ -804,10 +804,6 @@ fn unsent(
     false
 }
 
-/// After the candidate of `riders` failed, under the net's state `root`:
-/// whether building them apart, through `git` in the train's checkout,
-/// told the riders that broke it, who fall, the rest boarding the next
-/// candidate whole as `splitting` starts afresh.
 /// What follows a candidate's red that's neither main's nor a flake's: the
 /// run ends, and on its first red each of the riders that rode it (`merged`, of
 /// `mergings`) is built apart, and only when that names none is the train
@@ -828,24 +824,29 @@ fn after_red(
         .filter(|rider| merged.contains(&rider.head))
         .cloned()
         .collect();
+    let listed = flaky::listed_at(gated.checkout, gated.base);
     let riders = apart::Riders {
         checkout: gated.checkout,
         base: gated.base,
         candidate: gated.candidate,
         log: gated.log,
         riding: &riding,
+        listed: &listed,
     };
-    if !splitting.searching() && told_apart(root, &riders, git, splitting) {
+    if !splitting.searching() && told_apart(root, &riders, git) {
         return;
     }
     red(root, gated.candidate, gated.log, merged, splitting);
 }
 
+/// After the candidate of `riders` failed, under the net's state `root`:
+/// whether building them apart, through `git` in the train's checkout,
+/// told the riders that broke it, who fall, the rest boarding the next
+/// candidate whole.
 fn told_apart(
     root: &Path,
     riders: &apart::Riders<'_>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
-    splitting: &mut Splitting,
 ) -> bool {
     let breaking = match apart::find(root, riders, git, &mut flaky::Lenders) {
         apart::Found::Breaking(breaking) => breaking,
@@ -877,7 +878,9 @@ fn told_apart(
         );
         let _ = fall(root, head, &said);
     }
-    *splitting = Splitting::default();
+    // Nothing landed, so a rider that fell alone before, or a refusal of
+    // the front, still leaves the train one red from emptying; and no
+    // search was under way, as building apart waits on none.
     true
 }
 
