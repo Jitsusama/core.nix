@@ -2650,8 +2650,7 @@ pub(super) mod tests {
     fn the_persons_own_machine_heard_and_idle_takes_a_session_before_a_tainted_room() {
         for room in tainted_rooms() {
             let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
-            let Choice::Carry { to, why, .. } =
-                chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+            let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
                 panic!("expected a carry");
             };
