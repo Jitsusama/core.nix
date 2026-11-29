@@ -300,6 +300,7 @@ fn a_later_run_reads_what_was_kept_without_evaluating() {
 #[test]
 fn a_copy_cut_short_is_evaluated_again_and_kept_whole() {
     let scratch = Scratch::new("cut");
+    fs::create_dir_all(&scratch).expect("scratch made");
     let path = scratch.join("abc-x86_64-linux.json");
     fs::write(&path, r#"{"a":"a.d"#).expect("cut copy written");
     assert_eq!(read_kept(&path), Ok(None));
