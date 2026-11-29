@@ -593,9 +593,10 @@ fn a_need_is_denied_only_by_a_word_denying_it() {
 fn asks_past_a_dash_a_so_a_label_or_a_nested_point_are_read() {
     // A dash of any kind ends a denial's clause, as a "so" does; an n't
     // word denies only just before the need or across a word like
-    // "really"; a label naming an ask, or one an order follows, asks; and
-    // an ask in a point not taken whole is read as anywhere else (#7485's
-    // fifth round, F131 to F135, F143, F145, F158, F160).
+    // "really", never a verb such as "apply"; a label naming an ask, or
+    // one an order follows, asks; and an ask in a point not taken whole is
+    // read as anywhere else (#7485's fifth round, F131 to F135, F143,
+    // F145, F158, F160; sixth, F166).
     let text = "No rush \u{2014} these need you:\n\
                 - Approve the flag.\n\n\
                 Nothing else is urgent \u{2013} these need you:\n\
@@ -604,6 +605,8 @@ fn asks_past_a_dash_a_so_a_label_or_a_nested_point_are_read() {
                 - Sign the form.\n\n\
                 Two that can't wait need you:\n\
                 - Merge the fix.\n\n\
+                Patches I couldn't apply need you:\n\
+                - Take the hotfix.\n\n\
                 No other cell can merge these so they need you:\n\
                 - Merge the patch.\n\n\
                 These need you:\n\
@@ -620,6 +623,7 @@ fn asks_past_a_dash_a_so_a_label_or_a_nested_point_are_read() {
         "Pick the slot",
         "Sign the form",
         "Merge the fix",
+        "Take the hotfix",
         "Merge the patch",
         "Ask:** turn the flag on",
         "Next step: approve the Chrome flag",

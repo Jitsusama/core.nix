@@ -639,11 +639,28 @@ const NEGATING: [&str; 2] = ["not", "never"];
 /// Whether `word` softens a need rather than naming another verb, as
 /// "really" or "strictly" does, so a denial before it denies the need.
 fn softening(word: &str) -> bool {
-    word.ends_with("ly") || SOFTENING.contains(&word)
+    SOFTENING.contains(&word)
 }
 
-/// The words softening a need that don't end in "ly".
-const SOFTENING: [&str; 5] = ["even", "yet", "still", "quite", "ever"];
+/// The words softening a need, named one by one rather than as any word
+/// ending in "ly", which "apply" and "reply" do too, so a list of what
+/// couldn't be applied isn't read as denied (#7485's sixth round, F166).
+const SOFTENING: [&str; 14] = [
+    "even",
+    "yet",
+    "still",
+    "quite",
+    "ever",
+    "really",
+    "actually",
+    "strictly",
+    "truly",
+    "necessarily",
+    "currently",
+    "urgently",
+    "immediately",
+    "personally",
+];
 
 /// The words that deny a need said after them in a clause they open.
 const DENIED: [&str; 4] = ["no", "nothing", "none", "nobody"];
