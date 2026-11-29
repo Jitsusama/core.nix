@@ -206,11 +206,12 @@ class Cases:
         finally:
             # What said_next read past held, which could be the secret, is let go of rather
             # than kept for a later read. That narrows where the secret goes, no more: a line
-            # said_next answered is said in this case's outcomes, whatever it holds. This
-            # cleanup is the part no test sees: the bounded test never runs copied(), and the
-            # run on niri passes the same whether or not it lets go and kills.
+            # said_next answered is said in this case's outcomes, whatever it holds. It's
+            # killed with its group, so nothing it started outlives the case. This cleanup is
+            # the part no test sees: the bounded test never runs copied(), and the run on niri
+            # passes the same whether or not it lets go and kills.
             unanswered(copier)
-            copier.kill()
+            killed(copier)
             copier.wait()
 
     def copied_long(self) -> None:
@@ -229,7 +230,7 @@ class Cases:
             locked = ended(copier) or unlocked(copier.pid, len(held))
             self.check("a grown secret is locked", locked)
         finally:
-            copier.kill()
+            killed(copier)
             copier.wait()
 
     def copied_at_the_cap(self) -> None:
@@ -248,7 +249,7 @@ class Cases:
             locked = ended(copier) or unlocked(copier.pid, len(held))
             self.check("a secret of exactly the cap is locked", locked)
         finally:
-            copier.kill()
+            killed(copier)
             copier.wait()
 
     def refused(self) -> None:

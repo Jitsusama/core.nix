@@ -165,8 +165,8 @@ onLinux {
   # was read past a line comes first in how the copier ended, and a refusal
   # keeps none of it. A copier with no pipe to read raises as the check's
   # own wiring fault, and a read or a case that raised fails by what it
-  # raised, not as a hang, the cases after it still run. Its copiers are
-  # bash scripts, so it needs no display
+  # raised and where, not as a hang, the cases after it still run. Its
+  # copiers are bash scripts, so it needs no display
   # (tests/copier-check-reads-bounded-test.py).
   passwords-copier-check-reads-are-bounded =
     pkgs.runCommandLocal "passwords-copier-check-reads-are-bounded"

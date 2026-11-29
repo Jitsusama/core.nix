@@ -3424,8 +3424,8 @@
     answered as said only once the copier closed its standard output, and finished by the next
     read if it was held open; what was read past a line comes first in how the copier ended, a
     refusal keeps none of it, a copier with no pipe to read raises as the check's own wiring
-    fault, and a read or a case that raised fails saying what it raised, the cases after it
-    still run
+    fault, and a read or a case that raised fails saying what it raised and where, the cases
+    after it still run
   '';
   passwords-copier-keeps-a-secret-in-memory-on-niri = ''
     on a nested niri, Passwords' copier, given a secret on its standard input as the daemon gives

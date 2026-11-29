@@ -24,11 +24,12 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from typing import TYPE_CHECKING
 from unittest import mock
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
     from types import ModuleType
 
 # How long each read is given, in seconds, set on the copier check as its PATIENCE.
@@ -40,6 +41,9 @@ SLACK = 1.0
 HUNG = 5.0
 # The data fed to a reader, of a MiB, the copier's cap, so it outgrows a pipe's buffer.
 DATA = b"x" * (1024 * 1024)
+# The reads answered_in_time began, each on a thread of its own, in the order begun, so a
+# fake copier's cleanup knows which of them may still be reading its pipes.
+READS: list[threading.Thread] = []
 # Why a fake copier refused, for the refusals it's judged by.
 WHY = "wl-copy: refused a sensitive copy: it is past 1 MiB"
 # A fake copier that moves itself into this test's own group, the one group of its session
@@ -81,6 +85,7 @@ def copier(
     Its standard input is `stdin` where given, so the test says what it reads and when, and
     the descriptors in `kept` stay open in it, under the same numbers.
     """
+    begun = len(READS)
     started = subprocess.Popen(
         [BASH, "-c", script],
         stdin=stdin,
@@ -97,9 +102,7 @@ def copier(
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(started.pid, signal.SIGKILL)
         started.wait()
-        for pipe in (started.stdout, started.stderr):
-            if pipe is not None:
-                pipe.close()
+        let_go(started, begun)
 
 
 @contextlib.contextmanager
@@ -109,6 +112,7 @@ def wandering() -> Iterator[subprocess.Popen[bytes]]:
     It leads a group in this test's session, as the copier check starts a copier, since a
     session's leader can't move to another group. Outside its group, it's killed by its pid.
     """
+    begun = len(READS)
     started = subprocess.Popen(
         [sys.executable, "-c", WANDERING],
         stdout=subprocess.PIPE,
@@ -120,9 +124,24 @@ def wandering() -> Iterator[subprocess.Popen[bytes]]:
     finally:
         started.kill()
         started.wait()
-        for pipe in (started.stdout, started.stderr):
-            if pipe is not None:
-                pipe.close()
+        let_go(started, begun)
+
+
+def let_go(started: subprocess.Popen[bytes], begun: int) -> None:
+    """Close a fake copier's pipes once each read begun since the `begun`th has ended.
+
+    Each is waited on for PATIENCE and SLACK, as the copier's kill ends a read of it within
+    that. A read still going then is left the pipes open, never closed, so their numbers
+    can't be given to a later case's pipes for it to read in place of its own.
+    """
+    reads = READS[begun:]
+    for reading in reads:
+        reading.join(PATIENCE + SLACK)
+    if any(reading.is_alive() for reading in reads):
+        return
+    for pipe in (started.stdout, started.stderr):
+        if pipe is not None:
+            pipe.close()
 
 
 def all_ended(reading: int) -> bool:
@@ -147,8 +166,9 @@ def answered_in_time[T](read: Callable[[], T]) -> tuple[T, float] | None:
     """Answer what `read` answers and how long it took, or None if it's still reading.
 
     It's read on a thread of its own, waited on for PATIENCE, SLACK and HUNG, so a read that
-    hangs fails its case rather than this test; the thread is left to end with the copier.
-    A read that raised fails its case saying what it raised, not that it hung.
+    hangs fails its case rather than this test; the thread is left to end with the copier,
+    whose cleanup waits for it before letting go of its pipes. A read that raised fails its
+    case saying what it raised, not that it hung.
     """
     answered: list[tuple[T, float]] = []
     raised: list[Exception] = []
@@ -160,6 +180,7 @@ def answered_in_time[T](read: Callable[[], T]) -> tuple[T, float] | None:
             raised.append(wrong)
 
     reading = threading.Thread(target=answering, daemon=True)
+    READS.append(reading)
     reading.start()
     reading.join(PATIENCE + SLACK + HUNG)
     if raised:
@@ -589,18 +610,27 @@ def a_read_that_raised_fails_saying_so() -> None:
 
 
 def a_case_that_raised_fails_by_what_it_raised_and_the_run_goes_on() -> None:
-    """Check failure fails a case that raised, as one calling said_next may, by what it raised.
+    """Check a case that raised, as one calling said_next may, fails by what it raised.
 
-    Its failure is answered rather than raised, so the cases after it still run.
+    Its failure says where it raised, and the case after it still runs, by its own name.
     """
 
     def raising() -> None:
         why = "no pipe"
         raise ValueError(why)
 
-    failed = failure(raising)
+    def holding() -> None:
+        """Hold, as a case after one that raised should be let to."""
+
+    told = list(outcomes([raising, holding]))
+    names = [name for name, _ in told]
+    assert names == ["raising", "holding"], f"a run of a case that raised, then one, ran {names}"
+    (_, raised), (_, held) = told
     wanted = "it raised ValueError('no pipe')"
-    assert failed == wanted, f"a case that raised failed as {failed!r}, not {wanted!r}"
+    assert raised is not None, "a case that raised was said to hold"
+    assert raised.startswith(wanted), f"a case that raised failed as {raised!r}, not {wanted!r}"
+    assert "in raising" in raised, f"a case that raised failed as {raised!r}, not where it did"
+    assert held is None, f"the case after one that raised failed as {held!r}"
 
 
 def what_said_next_read_past_its_line_is_kept_for_how_the_copier_ended() -> None:
@@ -669,27 +699,41 @@ def failure(case: Callable[[], None]) -> str | None:
     """Run `case`, answering how it failed, or None if it held.
 
     A case that raised fails saying what it raised, as answered_in_time fails a read, so one
-    calling said_next itself fails by its name and the cases after it still run.
+    calling said_next itself fails by its name and the cases after it still run. Its
+    traceback follows, as does that of what a failed assertion was raised from, so where it
+    raised is found; a failed assertion alone says what was wrong itself.
     """
     try:
         case()
     except AssertionError as wrong:
-        return str(wrong)
+        return str(wrong) + traced(wrong.__cause__)
     except Exception as wrong:  # noqa: BLE001 - whatever it raised is its case's failure
-        return f"it raised {wrong!r}"
+        return f"it raised {wrong!r}" + traced(wrong)
     return None
+
+
+def traced(raised: BaseException | None) -> str:
+    """Answer the traceback of what was `raised`, after a newline, or nothing for None."""
+    if raised is None:
+        return ""
+    return "\n" + "".join(traceback.format_exception(raised)).rstrip()
+
+
+def outcomes(cases: Iterable[Callable[[], None]]) -> Iterator[tuple[str, str | None]]:
+    """Run each case in turn, answering its name and how it failed, or None if it held."""
+    for case in cases:
+        yield case.__name__, failure(case)
 
 
 def main() -> None:
     """Run every case, and fail naming each that didn't hold."""
     failed: list[str] = []
-    for case in CASES:
-        wrong = failure(case)
+    for name, wrong in outcomes(CASES):
         if wrong is None:
-            print(f"{case.__name__}: held")
+            print(f"{name}: held")
         else:
-            failed.append(case.__name__)
-            print(f"{case.__name__}: {wrong}", file=sys.stderr)
+            failed.append(name)
+            print(f"{name}: {wrong}", file=sys.stderr)
     if failed:
         print(f"failed: {', '.join(failed)}", file=sys.stderr)
         sys.exit(1)
