@@ -1,7 +1,8 @@
 // How the page keeps apart machines it shows alike: two whose names differ
 // only by hidden characters are both shown by the plain name, and two the
 // node gave no name are both shown unnamed, yet each is a record, a row and
-// a landing of its own, since the daemon keys each by the node's own name or,
+// a landing of its own, and none but the one the node named as this machine
+// is said to be it, since the daemon keys each by the node's own name or,
 // for one with none, by its place among those (modules/system/src/keys.rs).
 
 import assert from "node:assert/strict";
@@ -50,14 +51,14 @@ const records = [
   machine("machine:#2", "unnamed", "bad", ["nearly full disk, 2 GB free"]),
 ];
 
-/** The system these records hold. */
-function systemOfThese(): System {
+/** The system these records hold, read on the machine `here` names. */
+function systemOfThese(here = "kestrel"): System {
   const told = (these: readonly object[]) => {
     const held = new Held();
     held.took({ records: these });
     return held;
   };
-  const system = systemOf(told([summary]), told([machines]), told(records));
+  const system = systemOf(told([{ ...summary, machine: here }]), told([machines]), told(records));
   assert.ok(system, "the summary is told");
   return system;
 }
@@ -114,5 +115,28 @@ it("lands an address on the machine the node named so, not one shown alike", () 
     landingOf(reached, "kite", "in"),
     { row: "machine:kite" },
     "an address naming the plain name didn't land on the machine the node named so",
+  );
+});
+
+it("says only the machine the node named as this one is this machine", () => {
+  // Read on kite, its peer shown kite and the nameless ones shown unnamed are other machines.
+  const drawn = partsOf(systemOfThese("kite"), (at) => `at ${at}`);
+  const sections = drawn.split('<section class="machine ').slice(1);
+  const itself = sections.map((section) => section.includes("This machine"));
+  assert.deepEqual(
+    itself,
+    [true, false, false, false],
+    "a machine shown by this one's name was said to be this machine",
+  );
+  const elsewhere = sections.map((section) => section.includes("Not read from here"));
+  assert.deepEqual(
+    elsewhere,
+    [false, true, true, true],
+    "a peer shown by this machine's name had its code said a failed read, not read from here",
+  );
+  const onUnnamed = partsOf(systemOfThese("unnamed"), (at) => `at ${at}`);
+  assert.ok(
+    !onUnnamed.includes("This machine"),
+    "a machine the node gave no name was said to be this one, named unnamed",
   );
 });
