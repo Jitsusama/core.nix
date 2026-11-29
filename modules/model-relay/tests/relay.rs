@@ -822,7 +822,7 @@ impl Relay {
 
     /// Whether the relay left on its own, and how, within `within`.
     fn left_within(&mut self, within: Duration) -> Option<std::process::ExitStatus> {
-        self.left_within_of(test_pace::Timed::start(), within)
+        self.left_within_of(&test_pace::Timed::start(), within)
     }
 
     /// Whether the relay left on its own, and how, within `within` of
@@ -830,7 +830,7 @@ impl Relay {
     /// short of a wrong path's time.
     fn left_within_of(
         &mut self,
-        step: test_pace::Timed,
+        step: &test_pace::Timed,
         within: Duration,
     ) -> Option<std::process::ExitStatus> {
         while step.within(within) {
@@ -3580,7 +3580,7 @@ async fn a_relay_stopped_again_leaves_at_once() {
     let stopped_again = test_pace::Timed::start().short_of(SAYS_GO_DIRECT_WITHIN);
     relay.stop();
 
-    let left = relay.left_within_of(stopped_again, Duration::from_secs(3));
+    let left = relay.left_within_of(&stopped_again, Duration::from_secs(3));
     assert!(
         left.is_some_and(|status| status.success()),
         "the relay didn't leave at once when stopped again: {left:?}"
@@ -3647,7 +3647,7 @@ async fn a_relay_stopped_twice_as_it_leaves_idle_leaves_at_once() {
     tokio::time::sleep(Duration::from_secs(1)).await;
     relay.stop();
 
-    let left = relay.left_within_of(stopped, Duration::from_secs(1 + 2));
+    let left = relay.left_within_of(&stopped, Duration::from_secs(1 + 2));
     assert!(
         left.is_some_and(|status| status.success()),
         "a relay stopped again as it left idle didn't leave at once: {left:?}"
@@ -4156,7 +4156,7 @@ async fn a_connection_pi_keeps_open_doesnt_keep_the_relay() {
 
     // The sender is kept, so the connection stays open as pi's keep-alive
     // would, until the relay closes it.
-    let left = relay.left_within_of(asked, Duration::from_secs(5));
+    let left = relay.left_within_of(&asked, Duration::from_secs(5));
     let closed = tokio::time::timeout(Duration::from_secs(1), kept).await;
 
     assert!(

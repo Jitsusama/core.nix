@@ -85,6 +85,7 @@ fn a_step_longer_than_any_pace_allows_is_not_within_it() {
             .expect("the host has run for a minute"),
         busy: 0.0,
         wrong: None,
+        judged: Cell::new(None),
     };
 
     assert!(
@@ -100,6 +101,7 @@ fn a_step_begun_on_a_busy_host_keeps_that_pace_though_the_host_quietens() {
         began: Instant::now(),
         busy: MOST_PACE,
         wrong: None,
+        judged: Cell::new(None),
     };
 
     assert!(
@@ -117,6 +119,7 @@ fn a_bound_held_short_stops_short_of_the_wrong_behaviours_time() {
         began: Instant::now(),
         busy: MOST_PACE,
         wrong: None,
+        judged: Cell::new(None),
     }
     .short_of(Duration::from_secs(5));
 
@@ -168,10 +171,35 @@ fn what_a_failure_says_names_both_bounds() {
         began: Instant::now(),
         busy: 0.0,
         wrong: None,
+        judged: Cell::new(None),
     };
 
     let said = timed.said(Duration::from_secs(2));
 
     assert!(said.contains("where 2s is allowed at idle"), "{said}");
     assert!(said.contains("on this machine"), "{said}");
+}
+
+#[test]
+fn what_a_failure_says_is_what_was_judged() {
+    let timed = Timed {
+        began: Instant::now()
+            .checked_sub(Duration::from_secs(60))
+            .expect("the host has run for a minute"),
+        busy: 0.0,
+        wrong: None,
+        judged: Cell::new(None),
+    };
+    let judged = timed.within(Duration::from_millis(10));
+
+    let said = timed.said(Duration::from_millis(10));
+
+    assert!(!judged, "{said}");
+    let Some(Judged { took, allowed, .. }) = timed.judged.get() else {
+        panic!("within kept nothing of what it judged: {said}");
+    };
+    assert_eq!(
+        said,
+        format!("took {took:?}, where 10ms is allowed at idle and {allowed:?} on this machine")
+    );
 }

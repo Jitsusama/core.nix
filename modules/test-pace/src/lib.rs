@@ -32,6 +32,7 @@
 //! is the idle one plus the slack, and the test says why on stderr once,
 //! so a failure on a busy host isn't taken for one on an idle host.
 
+use std::cell::Cell;
 use std::sync::Once;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -56,11 +57,21 @@ const LOAD_AVERAGE: &str = "/proc/loadavg";
 static UNREAD_SAID: Once = Once::new();
 
 /// A timed step of a test, begun when it was started.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Timed {
     began: Instant,
     busy: f64,
     wrong: Option<Duration>,
+    judged: Cell<Option<Judged>>,
+}
+
+/// What [`Timed::within`] last judged: the time the step had taken, the
+/// idle bound, and what the host's pace then allowed.
+#[derive(Debug, Clone, Copy)]
+struct Judged {
+    took: Duration,
+    idle: Duration,
+    allowed: Duration,
 }
 
 impl Timed {
@@ -73,6 +84,7 @@ impl Timed {
             busy: busyness(),
             began: Instant::now(),
             wrong: None,
+            judged: Cell::new(None),
         }
     }
 
@@ -109,17 +121,33 @@ impl Timed {
     #[must_use]
     pub fn within(&self, idle: Duration) -> bool {
         let allowed = self.allowed(idle);
-        self.elapsed() <= allowed
+        let took = self.elapsed();
+        self.judged.set(Some(Judged {
+            took,
+            idle,
+            allowed,
+        }));
+        took <= allowed
     }
 
     /// Say how long the step took against how long it may, for a failed
-    /// assert's message.
+    /// assert's message: what [`Timed::within`] last judged against the
+    /// same idle bound, rather than a time and a load read later, or else
+    /// the step and the host as they are now.
     #[must_use]
     pub fn said(&self, idle: Duration) -> String {
+        let judged = self
+            .judged
+            .get()
+            .filter(|judged| judged.idle == idle)
+            .unwrap_or_else(|| Judged {
+                took: self.elapsed(),
+                idle,
+                allowed: self.allowed(idle),
+            });
         format!(
             "took {:?}, where {idle:?} is allowed at idle and {:?} on this machine",
-            self.elapsed(),
-            self.allowed(idle)
+            judged.took, judged.allowed
         )
     }
 }
