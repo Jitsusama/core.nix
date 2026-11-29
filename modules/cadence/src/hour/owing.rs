@@ -20,7 +20,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, SLIPS, UNRUN, UNSEEN, UNTESTED, apps,
-    causes, held_for_good, held_unseen, holds, rounds, ruled, site, told_late, unproven, worst,
+    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, told_late, unproven,
+    worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -730,12 +731,14 @@ fn routed(m: &Measure) -> bool {
 /// Whether `m` is a slip measure whose lines each name their owner, and
 /// whose owner's ask closes once none of its lines names them, as a
 /// cell's does.
-/// Only the slips of each kind are: not the parked asks' count, whose
-/// lines are rulings, whatever its key opens with (#7532's round, F3).
+/// Only the slips and the dates at risk of each kind are: not the parked
+/// asks' count, whose lines are rulings, whatever its key opens with
+/// (#7532's round, F3). Filed whole, the soonest date's owner was asked
+/// of every other owner's (#7532's whole round, F85).
 fn by_line(m: &Measure) -> bool {
     let slips = [Tracking::His, Tracking::Derived, Tracking::Carried]
         .into_iter()
-        .any(|which| m.key == which.key(SLIPS));
+        .any(|which| m.key == which.key(SLIPS) || m.key == which.key(at_risk::KEY));
     m.class == Class::Slip && (slips || m.key == holds::KEY)
 }
 
@@ -2534,8 +2537,9 @@ mod tests {
             "slips-parked",
             "slips-parked-derived",
             "slips-parked-carried",
-            "dates-at-risk",
+            at_risk::KEY,
             "dates-at-risk-derived",
+            "dates-at-risk-carried",
             told_late::KEY,
             "dates-told-late-carried",
         ]
@@ -2544,8 +2548,17 @@ mod tests {
         .collect();
         assert_eq!(
             routed,
-            ["slips", "slips-derived", "slips-carried", holds::KEY],
-            "a slip measure other than each kind's slips and the holds was split by owner"
+            [
+                "slips",
+                "slips-derived",
+                "slips-carried",
+                holds::KEY,
+                at_risk::KEY,
+                "dates-at-risk-derived",
+                "dates-at-risk-carried",
+            ],
+            "a slip measure other than each kind's slips and dates at risk and the holds \
+             was split by owner, or one of those wasn't"
         );
     }
 
