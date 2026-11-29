@@ -713,6 +713,14 @@ mod tests {
         );
         let jump = at("socket cgroupv2 level 5 @node5");
         assert_eq!(rules[jump], "socket cgroupv2 level 5 @node5 jump agents");
+        // Below the rule that keeps a connection's class, a tunnel marked
+        // best before a restart would keep best for good (shaper node
+        // tunnels round 3's F22).
+        assert_eq!(
+            rules[jump + 1],
+            "ct mark and 0x07000000 != 0 return",
+            "the nodes' rule isn't read just before a connection keeps its class"
+        );
         for before in [
             "ip daddr @local4 goto local",
             "ip6 daddr @local6 goto local",
