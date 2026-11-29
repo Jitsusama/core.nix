@@ -90,10 +90,11 @@ fn clear_gone(folder: &Path) {
 #[cfg(test)]
 mod tests {
     use super::{forget_in, keep_in};
+    use crate::test_folder::TestFolder;
 
     #[test]
     fn a_reader_says_the_file_it_shows_and_takes_it_away_as_it_closes() {
-        let dir = std::env::temp_dir().join(format!("reader-showing-{}", std::process::id()));
+        let dir = TestFolder::new("showing");
         let shown = dir.join("state/reader/showing");
         std::fs::create_dir_all(&shown).expect("a folder");
         let file = dir.join("page.md");
@@ -114,6 +115,5 @@ mod tests {
             !shown.join(pid.to_string()).exists(),
             "closing takes it away"
         );
-        std::fs::remove_dir_all(&dir).expect("cleaned");
     }
 }

@@ -356,6 +356,37 @@ fn a_card_that_cant_be_sent_keeps_last_hour_as_it_was() {
     );
 }
 
+/// A ledger that can't be read stops the hour's filing rather than being
+/// kept as empty over every finding, but not its card, which doesn't need
+/// it; the run fails after, naming the ledger (#7269's round, F39, F46).
+#[test]
+fn a_ledger_that_cant_be_read_stops_the_filing_and_not_the_card() {
+    let account = account();
+    let ledger = account.path().join("state/cadence/findings.jsonl");
+    fs::create_dir_all(&ledger).expect("a ledger that can't be read as a file");
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a ledger that couldn't be read was said to: {said}"
+    );
+    assert!(
+        said.contains(&ledger.display().to_string()),
+        "the failure didn't name the ledger: {said}"
+    );
+    assert!(
+        ledger.is_dir(),
+        "the ledger that couldn't be read was kept over"
+    );
+    let sent = files(account.path());
+    assert!(
+        sent.iter()
+            .any(|file| file.starts_with("state/pi/agentic-harness.pi/mesh-workflow/messages/")),
+        "the card wasn't sent: {sent:?}"
+    );
+}
+
 /// One of the work system's findings, two days open and sent to its
 /// owner, counts on the card beside Joel's misses rather than among them,
 /// and its owner is owed its drag, whatever else leads the hour.

@@ -263,16 +263,15 @@ mod tests {
     use typst::visualize::{Gradient, Paint};
 
     use crate::page::Setter;
+    use crate::test_folder::TestFolder;
 
     fn page() -> typst_layout::Page {
-        let dir = std::env::temp_dir().join(format!("reader-glow-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
+        let dir = TestFolder::new("glow");
         let file = dir.join("page.md");
         std::fs::write(&file, "# A Title\n\nA paragraph under it.\n").expect("the file");
         let (page, _) = Setter::new(file.to_str().expect("a path"))
             .set()
             .expect("set");
-        std::fs::remove_dir_all(&dir).expect("cleaned");
         page
     }
 

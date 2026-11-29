@@ -636,10 +636,10 @@
     it and waiting on its start, which under load outlasts home-manager's wait and sends the whole
     switch back, and each is a oneshot setting a start timeout of its own systemd reads that ends a
     hang now that no switch does, a key it can't read refused as such; each timer's run is found
-    by the reading the base module finds it with, the tick, day, review and hour must each be
-    among the runs found, a failure names each run and what it lacks, stand-in units each wrong
-    one way must each be refused in their own words, and ones right in each way allowed must each
-    pass
+    by the reading the base module finds it with, the tick, day, review and hour, and the path
+    and site samples the example laptop names, must each be among the runs found, a failure
+    names each run and what it lacks, stand-in units each wrong one way must each be refused in
+    their own words, and ones right in each way allowed must each pass
   '';
   cadence-passes-clippy = ''
     clippy finds nothing in cadence or its tests
@@ -651,6 +651,12 @@
     is still the one spend-watch writes, and is a line of cadence's own rather than of
     a test's fixture; each struct written derives Serialize and none is written by
     hand; and copies renamed as each guard means are refused by that guard
+  '';
+  cadence-site-reads-each-order = ''
+    the site's sampler times a watch live then records, or records then live, to its records;
+    waits through a broken watch that comes live again; leaves records then broken, a refusal
+    and a failed connection unanswered, each saying why in the feed's or websocat's words; and
+    refuses a wss, portless, user-named or bracketed feed, writing it as a failed sample
   '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
@@ -1352,7 +1358,8 @@
   '';
   every-fixed-wait-says-why = ''
     every sleep in a test polls, or says what passes while it waits in a comment or by a named
-    constant, but those still waiting to become waits on their events
+    constant, but those still waiting to become waits on their events, once a planted test shows
+    it names only its bare sleeps
   '';
   every-folder-says-what-it-holds = ''
     every folder says what goes in it, but those still waiting for their note
@@ -1552,6 +1559,10 @@
   every-test-runs-or-fails = ''
     no test passes without running, by an #[ignore] with no reason, a printed skip, an early return
     or pytest's or QML's skips, but those still waiting to run where they can
+  '';
+  every-timed-step-allows-for-load = ''
+    every upper bound on how long a test's step took goes through the host's pace, test-pace's
+    within in Rust or vm_helpers.pace in Python, but those still waiting to allow for it
   '';
   every-timer-runs-a-written-service = ''
     home.nix's assertions refuse, by name, a timer whose service the account doesn't write and a
@@ -2729,7 +2740,9 @@
     and out about its middle, panned a step across and down and fitted whole again, -
     climbing from a cell to its network, the
     tree stepping, closing, opening, going in and out of a branch and opening a row, and the
-    theme switch wrapping),
+    theme switch wrapping), a realm of ten thousand cells drawn within 6 s and Return, j then
+    Return and Now each answered and painted within half a second, no task holding the page
+    past 400 ms,
     the web-design skill's page checks and the map's own (each opened thing in view, its drawer
     saying what it is, no more names than it's engaged with) passing at a phone's width and a
     desk's in both looks, a first visit within its budget of files, bytes and elements, both
@@ -3796,11 +3809,12 @@
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its
     conversations' unit names, saying the realm, the percent, the node and what to do, as node 22
     and the tree's own node refuse an option they don't know, one whose node fails another way,
-    never ends, ignores being told to end, is killed before its limit or can't be run, a package's
-    folder among them, fails saying which and what to do, node 22, which pi is built with, takes
-    it and the rendered unit files name that proof, and a machine cross-built for another platform
-    has the proof stand unproven and warns of it unless its realm accepts that, where one built on
-    its own platform doesn't
+    exits 124 itself, never ends, ignores being told to end, is killed before its limit or can't be
+    run, a package's folder among them, fails saying which and what to do, node 22, which pi is
+    built with, takes it and the rendered unit files name that proof, and a machine cross-built
+    for another platform has the proof stand unproven and warns of it unless its realm vouches for
+    that very node, where one built on its own platform doesn't, and a realm still giving the bare
+    yes the vouched node replaced is refused, saying what to set instead
   '';
   pi-conversations-take-heap-growth = ''
     node 22, which pi is built with, and the tree's own node, each started with the word a realm's
@@ -4231,6 +4245,11 @@
   '';
   rhythm-passes-clippy = ''
     clippy finds nothing in rhythm or its tests
+  '';
+  rules-here-fails-a-broken-rule = ''
+    rules-here runs a rule that's a script over the tree as its check's own command, passing a
+    tree that keeps it and failing, with the rule named and what it found printed, one with an
+    assert! planted that says nothing, and names and counts a rule whose check builds as not run
   '';
   run-subtests-keeps-what-is-named = ''
     run-subtests runs a VM test whole with pytest picking the tests named, refusing a word pytest
@@ -4675,6 +4694,12 @@
     budget of files, bytes and elements, both visits reaching only the sites' server and the second
     answered unchanged, and nothing logged
   '';
+  systemd-reads-each-span-as-core-does = ''
+    every timeout spelling timed.nix reads or refuses, loose, side by side, in micro signs or
+    misspelt, is read or refused the same way by the systemd nixpkgs ships, through
+    systemd-analyze timespan, and each comes to a microsecond or more, so bounds a start,
+    just when systemd's does, so core's copy of parse_time can't drift from it unseen
+  '';
   forage-feed-passes-what-its-page-reads = ''
     the node's feed, as a machine in a realm declares it, passes every field the forage page reads
     off a forage record, so nothing the page draws goes missing live
@@ -4785,17 +4810,28 @@
   mycelium-links-open-in-the-launcher = ''
     xdg-open and gio send mycelium: links to mycelium-link's entry, registered for them in the
     profile's applications so the portal opens them without asking, which asks the launcher to talk
-    to the cell or show the network a link names, by its name alone, a notice's whole cell link
-    by its address wherever it says the cell runs, and new work a sprout link offers with its words
-    decoded and its cell only as an address, each after a fixed word, on the machine it names
-    through newWorkOn, and asks nothing for a link naming none of them, an address not in
-    capitals, a name qs could take for a flag, a sprout's words missing or said twice, or a second
-    link within a few seconds, and calls only functions the launcher's IpcHandler has, each
-    taking as many arguments as it passes
+    to the cell or show the network or the look a link names, by its name alone, a notice's whole
+    cell link by its address wherever it says the cell runs, and new work a sprout link offers
+    with its words decoded and its cell only as an address, each after a fixed word, on the
+    machine it names through newWorkOn, and asks nothing for a link naming none of them, an
+    address not in capitals, a name qs could take for a flag, a sprout's words missing or said
+    twice, or a second link within a few seconds, and calls only functions the launcher's
+    IpcHandler has, each taking as many arguments as it passes
   '';
   mycelium-link-passes-clippy = ''
     clippy finds nothing in mycelium-link, which opens a mycelium: link in the launcher, or its
     tests
+  '';
+  test-pace-stretches-a-bound-with-the-machine = ''
+    a timed step of a test is allowed its idle bound and a slack on an idle machine, the bound
+    stretched by the machine's ready tasks per processor up to the most pace on a busy one, and a
+    step begun busy keeps that pace; a failure says the time taken against both bounds
+  '';
+  test-pace-compiles-for-macos = ''
+    test-pace, its Mac reading of the load included, compiles for macOS, clean
+  '';
+  test-pace-passes-clippy = ''
+    clippy finds nothing in test-pace, the library a test's timed steps are judged by
   '';
   terminal-kit-gives-every-command-one-shape = ''
     the terminal kit takes the shared flags out of a command line and leaves the rest in order,
@@ -5170,8 +5206,11 @@
     Return sends, while Ctrl+] still steps into every act either has; a drawer names the repo
     its record says over the folder it works in; a paused one's glyph is never drawn in a
     listening one's colour; and an orchestration's waiting sessions fold into one row after its
-    own, which Return steps into and typing still finds each in; and a look's choice in For You
-    steers its answer to the session that left it and, once taken, moves to History saying it
+    own, which Return steps into and typing still finds each in; a look's choice in For You
+    steers its answer to the session that left it and, once taken, moves to History saying it;
+    and a look link followed before For You has heard its looks walks to the look once they're
+    heard, keeping beside it what was told while shut, and walks nowhere once a key took the
+    cursor
   '';
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
@@ -5393,6 +5432,16 @@
     the shell's holders once, then weighs what letting go of each of the six largest by that count
     would free, one a turn, leaving out names folded under a tilde; and a busy count or weighing
     stays owed for the next closing to take up rather than being dropped
+  '';
+  the-foot-weighs-each-action-once = ''
+    the launcher's foot keeps room after Return for the widest action the words file names, a
+    state's included, measuring each distinct action once, keeping the earlier of two as wide,
+    never less than connect, and leaving out an action that isn't a string
+  '';
+  a-word-told-shut-waits-beside-the-others = ''
+    what an act came to, told while the launcher is shut, is said as it next opens beside what
+    others' acts came to, a newer word about the same session or act takes the older's place,
+    and a word told more than a quarter hour before the opening lapses unsaid
   '';
   an-act-shows-before-its-daemon-answers = ''
     a row an act asked a daemon to change is drawn as it will be, keeping what the launcher made
@@ -5733,6 +5782,8 @@
     and For You, asked again, makes none of its rows again, its looks, its to-dos, the sessions
     wanting Joel and To Look At's own, only one whose file or what it says changed, a session
     wanting Joel making only the look it left again and to-dos said anew as they were none; and a
+    link to a look walks through the rows For You makes to its own, through To Look At while it
+    waits and History once it's done with, and nowhere for a look For You doesn't hold; and a
     piece of what's on that moved is the only one whose row and acts are made again, a kept one
     running its piece's act as it is now; and Now's Desktop holds the notices unread as the
     notices' own rows, and its History those read, stepping in again after one is read making
@@ -6622,7 +6673,7 @@
     window put back before it didn't take, unless a session took that connector, when the
     session's twin goes with it; gives windows no connector from sessions handed over outside a
     walk; keeps, for a walk joined after Joel's focus moved, the screen in use as it began; gives
-    twin sessions of one boot a connector each, as the places their boot kept say; puts a session
+    twin sessions a connector each, as the places each one's own boot kept say; puts a session
     kept on a screen that's gone on the screen in use as its walk began, the other twin; notes a
     window away from a screen named constructor or __proto__ as any other, without a throw; and
     ends each walk before the next case begins, starting nothing for a session in a gone folder

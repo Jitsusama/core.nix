@@ -183,6 +183,9 @@ pub fn owner(
 /// they name a subject only where the provider failed him, which the
 /// provider's owner holds; another stall without a purpose names none.
 pub fn said(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> Vec<String> {
+    if the_providers(pain) {
+        return subject_hubs::words(super::stalled::PROVIDER_FAILING);
+    }
     let purpose = cells
         .get(&pain.session)
         .filter(|cell| !pain.void && !routes.refuses(&cell.address))
@@ -191,13 +194,17 @@ pub fn said(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> Ve
         return subject_hubs::words(purpose);
     }
     if super::stalled::is(pain) {
-        return if pain.words.contains(super::stalled::PROVIDER_FAILING) {
-            subject_hubs::words(super::stalled::PROVIDER_FAILING)
-        } else {
-            Vec::new()
-        };
+        return Vec::new();
     }
     subject_hubs::words(&pain.words)
+}
+
+/// Whether a pain is a stall the model's provider caused, which its
+/// owner holds whichever session it hit: the session's own cell can't
+/// fix a provider, as two said on 27 November when it was sent theirs.
+#[must_use]
+pub fn the_providers(pain: &Heard) -> bool {
+    super::stalled::is(pain) && pain.words.contains(super::stalled::PROVIDER_FAILING)
 }
 
 /// The hub that takes what `said` names, and the holder it goes to: of
@@ -335,7 +342,9 @@ pub fn finding_held(
          write a red case that shows it, fix it, and answer with a fix time in hours \
          (same day for a quick fix); if it isn't yours, send it to its owner. It stays open \
          until its fix runs here: once it lands, reply to this with \"merged at\" and the \
-         commit, or name its #entry beside them in your landing note.",
+         commit, or name its #entry beside them in your landing note. If it was no hurt, \
+         say why with pain-points test --miss AT --none \"why\", AT being its misses \
+         line's time; that closes it, and Joel reads the why on cadence's card.",
     );
     for (n, pain) in pains.iter().take(NAMED_AT_MOST).enumerate() {
         // A subject is a cell's own word, which the node gives only as

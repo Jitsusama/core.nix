@@ -79,7 +79,9 @@
 //!
 //! With `--niri` and `--background`, the session window Joel is at, as
 //! niri's event stream says, and those he was at in the last minutes, rank
-//! as his own programs do, as `src/focus.rs` says why and how.
+//! as his own programs do, as `src/focus.rs` says why and how. A plain
+//! kitty window whose shell attaches a mycelium session holds that
+//! session's pi the same way.
 //!
 //! With `--hosts` and `--background`, each pi host's unit under that
 //! prefix ranks as the sessions it holds would in windows of their own, as
@@ -1021,28 +1023,48 @@ fn hold_windows(windows: &Windows, ranks: &mut Ranks) -> Vec<String> {
             }
         };
         let pi = pi_of(window, known.as_deref(), windows, &mut ranks.pis, now);
-        looked.push((holds, known, pi));
+        looked.push((window, holds, known, pi));
     }
     // A window's pi ran in its window's own scope when keeping was
     // measured, on 11 November, so keeping its pi keeps what was.
-    let (held, kept) = focus::held_and_kept(looked);
+    let (held, kept) = focus::held_and_kept(focus::given_holds(looked));
+    let kept = focus::kept_while(keeping_in_memory(), &held, kept);
+    let at = spare(following, now, ranks);
+    ranks.fitting.floored.order.clone_from(&held);
+    set_holds(&held, &kept, windows.pis, ranks);
+    set_in_memory(&kept, ranks);
+    read_back(at, ranks);
+    held.iter()
+        .filter_map(|scope| Some(scope.file_name()?.to_str()?.to_owned()))
+        .collect()
+}
+
+/// Spares each window Joel was at within [`keep::SPARED_FOR`] whose scopes
+/// are found, and says the one he's at if it [`focus::counts`]: a plain
+/// kitty with no pi found is given nothing, as a shell alone isn't what
+/// he waits on.
+fn spare(
+    following: &focus::Following,
+    now: std::time::Instant,
+    ranks: &mut Ranks,
+) -> Option<focus::Window> {
     let own = |id: u64| match ranks.found.get(&id) {
         Some(Ok(scope)) => Some(scope.as_path()),
         _ => None,
     };
     let pi = |id: u64| ranks.pis.get(&id).and_then(|(pi, _, _)| pi.as_deref());
-    let spared = focus::spared(&following.within(now, keep::SPARED_FOR), own, pi)
+    let counted = |window: &focus::Window| focus::counts(window, pi(window.id).is_some());
+    let near: Vec<focus::Window> = following
+        .within(now, keep::SPARED_FOR)
+        .into_iter()
+        .filter(|window| counted(window))
+        .collect();
+    let at = following.at().filter(|window| counted(window));
+    ranks.spared = focus::spared(&near, own, pi)
         .into_iter()
         .filter_map(|scope| unit_of(scope).map(str::to_owned))
         .collect();
-    ranks.spared = spared;
-    ranks.fitting.floored.order.clone_from(&held);
-    set_holds(&held, &kept, windows.pis, ranks);
-    set_in_memory(&kept, ranks);
-    read_back(following.at(), ranks);
-    held.iter()
-        .filter_map(|scope| Some(scope.file_name()?.to_str()?.to_owned()))
-        .collect()
+    at
 }
 
 /// The scope of the pi of `window`, whose own scope is `own`, as last

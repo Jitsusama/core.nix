@@ -2,6 +2,7 @@
 //! the cursor's character, where a link goes, and how links are labelled.
 
 use super::*;
+use crate::test_folder::TestFolder;
 
 #[test]
 fn the_name_under_the_character_or_the_next_after_it_on_its_line_is_taken() {
@@ -55,14 +56,12 @@ fn set_reading(
     markdown: &str,
     read: impl Fn(&Frame) -> Vec<Link>,
 ) -> (Vec<crate::text::Line>, Vec<Link>) {
-    let dir = std::env::temp_dir().join(format!("reader-links-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new(&format!("links-{name}"));
     let file = dir.join("page.md");
     std::fs::write(&file, markdown).expect("the file");
     let (page, _) = crate::page::Setter::new(file.to_str().expect("a path"))
         .set()
         .expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     let layout = crate::select::Layout::read(&page.frame, markdown.to_string(), 0);
     (layout.lines, read(&page.frame))
 }
@@ -152,11 +151,7 @@ fn gf_stays_on_the_pages_own_name_written_and_goes_to_its_top_linked() {
     // The page's name written another way is still the page, on a real
     // disk, where it's the file that's compared and not its spelling:
     // through its folder's parent, and by a link to it of another name.
-    let dir = std::env::temp_dir().join(format!("reader-links-own-{}", std::process::id()));
-    // A run killed before its cleanup leaves the link behind, which a
-    // later one of the same pid couldn't make again.
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("links-own");
     let file = dir.join("page.md");
     std::fs::write(&file, "# Page\n").expect("the file");
     std::os::unix::fs::symlink(&file, dir.join("alias.md")).expect("a link to it");
@@ -167,7 +162,6 @@ fn gf_stays_on_the_pages_own_name_written_and_goes_to_its_top_linked() {
     let on_disk = |written: &str| going(&Name::Written(written.into()), &file, Path::is_file);
     let spelt = ["alias.md".to_string(), format!("../{folder}/page.md")];
     let read_back: Vec<_> = spelt.iter().map(|written| on_disk(written)).collect();
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     assert_eq!(
         read_back,
         [Some(Going::Here), Some(Going::Here)],
@@ -588,8 +582,7 @@ fn a_typed_label_is_chosen_waited_on_or_gone() {
 
 #[test]
 fn a_headings_line_reads_as_its_anchor() {
-    let dir = std::env::temp_dir().join(format!("reader-anchor-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("anchor");
     let file = dir.join("page.md");
     std::fs::write(
         &file,
@@ -599,7 +592,6 @@ fn a_headings_line_reads_as_its_anchor() {
     let (page, _) = crate::page::Setter::new(file.to_str().expect("a path"))
         .set()
         .expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     let lines = crate::text::lines(crate::text::runs(&page.frame));
     let texts: Vec<&str> = lines.iter().map(|line| line.text.as_str()).collect();
     let title = heading_at(
@@ -623,14 +615,12 @@ fn a_link_broken_across_lines_is_labelled_once_where_it_starts() {
         "{}[a link long enough to run on past the end of its first line and onto the next one, so it breaks](https://example.com) and [a second](#here).\n",
         "Words before it. ".repeat(5)
     );
-    let dir = std::env::temp_dir().join(format!("reader-links-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("links");
     let file = dir.join("page.md");
     std::fs::write(&file, markdown).expect("the file");
     let (page, _) = crate::page::Setter::new(file.to_str().expect("a path"))
         .set()
         .expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     let found = links(&page.frame);
     let hrefs: Vec<&str> = found.iter().map(|link| link.href.as_str()).collect();
     assert_eq!(hrefs, ["https://example.com", "#here"]);
