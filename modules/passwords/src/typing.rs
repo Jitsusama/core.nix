@@ -633,17 +633,40 @@ fn holds(pid: u32, inode: u32) -> bool {
     })
 }
 
+/// Whether holding kitty's socket is taken alone where the kernel can't
+/// name who made it listen: only in the daemon's tests' own build
+/// (`kitty_holds` says why).
+const HOLDING_ALONE_WITHOUT_PIDFDS: bool = cfg!(feature = "tests-on-kernels-without-pidfds");
+
+/// Who made the socket listening at an abstract name listen, as the kernel
+/// says of a connection to it.
+enum Maker {
+    /// The live process with this pid.
+    Made(u32),
+    /// None the kernel can name, as one before 6.5 gives no pidfd, so
+    /// kitty is refused but where `kitty_holds` says.
+    Unasked,
+    /// None: nothing listens, none is let in at once, or what the kernel
+    /// said can't be read, so kitty is refused.
+    Unknown,
+}
+
 /// The live process that made the socket listening at the abstract `name`
-/// listen, as the kernel says of a connection to it: none where nothing
-/// listens there, none is let in at once, as while its queue is full, or
-/// the kernel can't name it. The kernel goes on naming that process's pid
-/// after it has ended and its pid has gone to another, so it's asked for
-/// as a pidfd, which names that one process alone, and its pid is read
-/// from the kernel's own fdinfo of it, where an ended one's is -1
-/// (findings 38, 40, 44 and 45 on #6643). Kernels before 6.5 don't give a
-/// pidfd, so there kitty is refused. The connection is closed once it's
+/// listen, as the kernel says of a connection to it (`Maker`). The kernel
+/// goes on naming that process's pid after it has ended and its pid has
+/// gone to another, so it's asked for as a pidfd, which names that one
+/// process alone, and its pid is read from the kernel's own fdinfo of it,
+/// where an ended one's is -1 (findings 38, 40, 44 and 45 on #6643). A
+/// queue that's full lets none in at once, so a listener that never
+/// accepts can't hold a type up. The connection is closed once it's
 /// answered, before anything is sent.
-fn made_listen(name: &[u8]) -> Option<u32> {
+fn made_listen(name: &[u8]) -> Maker {
+    made_listen_by(name).unwrap_or(Maker::Unknown)
+}
+
+/// `made_listen`, where none is any doubt but the kernel's not knowing
+/// the option.
+fn made_listen_by(name: &[u8]) -> Option<Maker> {
     // SAFETY: socket only makes a descriptor, owned by `socket` below.
     let made = unsafe {
         libc::socket(
@@ -677,7 +700,11 @@ fn made_listen(name: &[u8]) -> Option<u32> {
             &raw mut size,
         )
     };
-    if asked != 0 || usize::try_from(size).ok() != Some(whole) || peer < 0 {
+    if asked != 0 {
+        let unknown = std::io::Error::last_os_error().raw_os_error() == Some(libc::ENOPROTOOPT);
+        return unknown.then_some(Maker::Unasked);
+    }
+    if usize::try_from(size).ok() != Some(whole) || peer < 0 {
         return None;
     }
     // SAFETY: `peer` is the pidfd the kernel just made, which nothing
@@ -692,6 +719,7 @@ fn made_listen(name: &[u8]) -> Option<u32> {
         .find_map(|line| line.strip_prefix("Pid:"))
         .and_then(|pid| pid.trim().parse::<u32>().ok())
         .filter(|pid| *pid != 0)
+        .map(Maker::Made)
 }
 
 /// The socket address of the abstract `name`, and its length: a nul, then
@@ -718,13 +746,22 @@ fn abstract_address(name: &[u8]) -> Option<(libc::sockaddr_un, libc::socklen_t)>
 /// enough: a socket's inode is a 32-bit number the kernel gives again, so
 /// a squatter making sockets could have its listener's equal one kitty
 /// holds (findings 8 and 21 on #6643's round of 29 Nov). Only kitty can
-/// have made its own socket listen.
+/// have made its own socket listen. A kernel before 6.5 can't say who
+/// did, so there typing is refused, as at any other doubt. The daemon's
+/// tests alone, built with `tests-on-kernels-without-pidfds` on build
+/// machines whose kernel may be older, take holding the socket alone
+/// there, so the refusals past this one are still proven on them; a
+/// machine's own build never takes it.
 fn kitty_holds(pid: u32, address: &str) -> bool {
     let Some(name) = address.strip_prefix("unix:@") else {
         return false;
     };
-    made_listen(name.as_bytes()) == Some(pid)
-        && listening(name.as_bytes()).is_some_and(|inode| holds(pid, inode))
+    let made = match made_listen(name.as_bytes()) {
+        Maker::Made(by) => by == pid,
+        Maker::Unasked => HOLDING_ALONE_WITHOUT_PIDFDS,
+        Maker::Unknown => false,
+    };
+    made && listening(name.as_bytes()).is_some_and(|inode| holds(pid, inode))
 }
 
 /// What kitty's `ls` says runs in the window that has its keys: each

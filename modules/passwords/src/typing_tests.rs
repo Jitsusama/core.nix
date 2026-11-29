@@ -114,17 +114,14 @@ fn only_the_process_listening_at_kittys_address_holds_it() {
         !kittys,
         "a forged row of the socket table was taken for kitty's listener"
     );
-    if peer_pidfds() {
-        assert!(
-            squatters,
-            "the process listening at the address wasn't found to hold it"
-        );
-    } else {
-        assert!(
-            !squatters,
-            "an address was taken to be held where the kernel can't name its listener"
-        );
-    }
+    // A kernel before 6.5 names no listener's maker, so the address is
+    // held there only by the tests' own build (kitty_holds says why).
+    let named = peer_pidfds() || HOLDING_ALONE_WITHOUT_PIDFDS;
+    assert_eq!(
+        squatters, named,
+        "the process listening at the address was judged to hold it {squatters}, \
+         where its kernel names a listener's maker {named}"
+    );
     assert!(
         !kitty_holds(std::process::id(), &format!("unix:@{name}-free")),
         "an address nothing listens at was taken to be held"
@@ -181,11 +178,23 @@ fn a_listener_whose_caller_has_ended_holds_no_address() {
         !kitty_holds(ended, &format!("unix:@{name}")),
         "a kitty given an ended listener's pid was taken to hold its address"
     );
-    assert!(
-        !kitty_holds(std::process::id(), &format!("unix:@{name}")),
-        "a process keeping a socket another made listen was taken to hold its address"
-    );
+    let keepers = kitty_holds(std::process::id(), &format!("unix:@{name}"));
     drop(kept);
+    if peer_pidfds() {
+        assert!(
+            !keepers,
+            "a process keeping a socket another made listen was taken to hold its address"
+        );
+    } else {
+        // A kernel before 6.5 can't say who made it listen, so holding
+        // it is taken alone there only by the tests' own build.
+        let alone = HOLDING_ALONE_WITHOUT_PIDFDS;
+        assert_eq!(
+            keepers, alone,
+            "the process keeping the listening socket was judged to hold it {keepers}, \
+             where holding is taken alone {alone}"
+        );
+    }
 }
 
 #[test]
