@@ -33,7 +33,7 @@ export interface Cell {
   readonly holds: readonly Hold[];
   readonly usage?: Usage | null | undefined;
   readonly machine?: string | null | undefined;
-  /** The network it is drawn in, or the one it works alone in where it is in none. */
+  /** The network it is drawn in, or the group it gathers in where it is in none. */
   readonly hub?: Network | null | undefined;
   readonly loose?: Network | null | undefined;
 }
@@ -412,8 +412,9 @@ type Told = ReadonlyMap<string, string>;
  * told apart from it as from another network's; those names are kept in
  * what it gives too, under keys of their own (#own.0, #own.1 and on, in
  * the order given), so labelsApart tells labels from them as well. These
- * aren't the keys the page holds its groups by (#outside, #loose, and
- * #loose. with a machine), and no network takes one: the page tells apart
+ * aren't the keys the page holds its groups by (#outside, #repository.
+ * with a repository, #machine and #machine. with a machine), and no network
+ * takes one: the page tells apart
  * only orchestrations, which the node names `orchestration.` and the
  * address each is for. Keys are unique, and stay so written out, so each
  * pass of the last tell leaves fewer alike, and one pass per network
