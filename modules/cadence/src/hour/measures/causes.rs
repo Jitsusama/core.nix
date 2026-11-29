@@ -245,11 +245,19 @@ pub fn read(state_home: &Path, folder: &Path, now: i64, keeps: bool) -> Measure 
     let Ok((listed, _)) = symbiosis::listed(&messages, from_ms, since_ms) else {
         return unread("the mesh's messages can't be listed");
     };
-    let heard: Vec<(Message, i64)> = listed
-        .into_iter()
-        .filter_map(|(path, name, written)| Some((message_in(&path, &name)?, written)))
-        .collect();
-    let withdrawn = withdrawals(kept.withdrawn, &heard);
+    // Each message is let go once read, keeping only the cases and the
+    // withdrawal it says: a week of the mesh held whole is hundreds of
+    // megabytes, past the high mark the hour's unit holds it to.
+    let mut withdrawn = kept.withdrawn;
+    let mut heard_cases = Vec::new();
+    for (path, name, written) in listed {
+        let Some(message) = message_in(&path, &name) else {
+            continue;
+        };
+        let heard = [(message, written)];
+        withdrawn = withdrawals(withdrawn, &heard);
+        heard_cases.extend(said(&heard));
+    }
     let mut cases: Vec<Case> = kept
         .cases
         .into_iter()
@@ -262,7 +270,7 @@ pub fn read(state_home: &Path, folder: &Path, now: i64, keeps: bool) -> Measure 
             }
         })
         .collect();
-    cases.extend(said(&heard));
+    cases.extend(heard_cases);
     cases.retain(|case| {
         case.said_in
             .as_deref()

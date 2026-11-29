@@ -2,7 +2,8 @@
 //! of its queues carried each way, and what the shaper spent of the
 //! processor. Each way's tins are a table the terminal kit sets, so every
 //! label sits over its own column and each unit is said once, in its
-//! label; set by hand, the labels drifted off their figures.
+//! label; set by hand, the labels drifted off their figures. Long because
+//! its tests build whole links' statuses to read the lines said of them.
 
 use std::fs;
 use std::io::Write as _;
@@ -13,7 +14,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure, Pen};
 
 use crate::rate::{float, whole};
-use crate::{LinkStatus, cpu, lanes, mbit, qdisc, sh, words};
+use crate::{LinkStatus, cpu, lanes, mbit, qdisc, realtime, sh, words};
 
 /// CAKE's four tins, in the order `tc` gives them.
 const TINS: [&str; 4] = ["bulk", "best effort", "video", "voice"];
@@ -109,8 +110,8 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
     if let Some(leader) = &link.follows {
         say(format!("at {leader}'s rate: both reach the same router"));
     }
-    if link.live {
-        say("real-time traffic flows: a call's or a screen share's".to_owned());
+    if let Some(flowing) = realtime::Flowing::of(link.live, link.live_typed).said() {
+        say(flowing.to_owned());
     }
     let found = link.heard.as_ref().and_then(|heard| heard.plateau);
     if let Some(plateau) = found {
@@ -457,6 +458,7 @@ mod tests {
             ],
             follows: Some("enp0s13f0u1u4".to_owned()),
             live: true,
+            live_typed: false,
             straight: false,
             heard: Some(crate::live::Heard {
                 why: Some(
@@ -690,13 +692,13 @@ mod tests {
             follows: Some("enp0\u{1b}[2J\u{7}s13f0".to_owned()),
             ..held()
         };
-        // A why that wraps at 60 and at the 80 that 200 is held to, so it
-        // hangs under its first line in both, and is one line piped.
+        // A why wrapping at 60 and at the 80 that 200 is held to, so it hangs
+        // in both, holding a break from outside that may start no line.
         if let Some(heard) = link.heard.as_mut() {
             heard.why = heard
                 .why
                 .take()
-                .map(|why| format!("{why} \u{1b}[2J\u{7}cleared"));
+                .map(|why| format!("{why} \u{1b}[2J\u{7}\ncleared"));
         }
         for room in [Room::Cells(60), Room::Cells(200), Room::Unbounded] {
             let lines = said(&link, room);
@@ -707,25 +709,25 @@ mod tests {
                 "the leader wasn't said into {room:?}: {lines:#?}"
             );
             assert!(
-                lines
-                    .iter()
-                    .all(|line| !line.contains('\u{1b}') && !line.contains('\u{7}')),
-                "into {room:?} a control was drawn: {lines:#?}"
+                lines.iter().all(|line| {
+                    !line.contains('\u{1b}') && !line.contains('\u{7}') && !line.contains('\n')
+                }),
+                "into {room:?} a control or a line break was drawn: {lines:#?}"
             );
             // The why's own lines, so the round trips' hang can't stand in, and
-            // its last word, past the control, hung under it, or piped on one.
+            // its last word whole: hung under it, or piped, ending its one line.
             let at = lines
                 .iter()
                 .position(|line| line.starts_with("  Upload"))
                 .expect("the why is said");
-            let (piped, one) = (room == Room::Unbounded, lines[at].contains("cleared"));
+            let (piped, one) = (room == Room::Unbounded, lines[at].ends_with(" cleared"));
             let hung = lines[at + 1..]
                 .iter()
                 .take_while(|line| line.starts_with("    "))
-                .any(|line| line.contains("cleared"));
+                .any(|line| line.split_whitespace().any(|word| word == "cleared"));
             assert!(
                 if piped { one } else { hung },
-                "into {room:?} the why wasn't one line piped, or hung: {lines:#?}"
+                "into {room:?} 'cleared' wasn't hung whole, or piped ending one line: {lines:#?}"
             );
         }
     }

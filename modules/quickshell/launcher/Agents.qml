@@ -293,19 +293,11 @@ Provider {
     }
 
     function carryBack(key, row, ask) {
-        const said = Words.of("verb:carry:back").said ?? {};
-        const shown = CarryBack.keyed(row, key);
-        let answered = false;
-        provider.becomes(shown, {
-            side: said.carrying ?? "",
-            sideItems: [{ said: said.carrying ?? "", keep: 4 }]
-        }, row.name ?? "", "carry back", { done: () => answered });
-        node.find(ask, answer => {
-            const ended = CarryBack.ended(answer, said);
-            if (ended.done)
-                answered = true;
-            else
-                provider.refused(shown, ended.why);
+        CarryBack.carry({ row, key, ask }, Words.of("verb:carry:back").said ?? {}, {
+            becomes: (shown, side, name, doing, until) =>
+                provider.becomes(shown, side, name, doing, until),
+            refused: (shown, why) => provider.refused(shown, why),
+            find: (asked, answered) => node.find(asked, answered)
         });
     }
 
@@ -2710,12 +2702,9 @@ Provider {
             footCleared(launcher, taken.cleared);
     }
     // The launcher forgets the foot `shown` (sproutTell's), where it still
-    // holds it to say.
+    // holds it to say, beside words of others' waiting with it.
     function footCleared(launcher, shown) {
-        if (launcher.toldOnOpen === shown)
-            launcher.toldOnOpen = [];
-        if (launcher.saying === shown)
-            launcher.say([]);
+        launcher.untell(shown);
     }
     // What becomes of a start, to the journal on any machine, so a slow or
     // lost one can be matched to the node's record by its hold: as one line,
@@ -2820,7 +2809,10 @@ Provider {
         // launcher opens next (ReopenTally.js).
         const tellAll = now => {
             const [gone, reopened] = ReopenTally.told(now, said);
-            provider.launcher?.tellOnOpen([[...gone, Theme.alert], reopened]);
+            // Each reading is the walk's running tally, so it's about the
+            // walk alone, and a newer one takes the older's place.
+            provider.launcher?.tellOnOpen([[...gone, Theme.alert], reopened], false,
+                "reopen them all");
         };
         // Its count of what failed is drawn in the alert's colour, as the
         // row that failed is, the rest as a side reads (VKCF3Z, 2026-11-07).
