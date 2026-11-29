@@ -309,9 +309,6 @@ import {
     return out;
   };
 
-  // A session's short name, and what it was read from, are names.ts's.
-  const shortName = (s) => nameOf(s).short;
-
   // The receptors stand together at the realm's edge, as one group of
   // their own: the sources the network hears from, never a network.
   const OUTSIDE = "#outside";
@@ -521,6 +518,9 @@ import {
       }
       return null;
     };
+    // Who started each cell, from its own record, else its forage
+    // (lineage.ts): a cell saying nothing else of itself is named by it.
+    const startedBy = new Map(now.started.map((x) => [x.cell, x.by]));
     const cells = once.map((c) => {
       const on = [...new Set(c.networks.map(orchestrationOf).filter(Boolean))];
       const own = on.find((h) => c.quest && c.quest.toLowerCase().endsWith(`-${h.key.split(".").pop()}`));
@@ -552,6 +552,14 @@ import {
         // the one line `asks` holds.
         asked: typeof c.asked === "string" ? c.asked : null,
         repo: c.repo || null,
+        // What else it says of itself, which names a cell saying nothing
+        // above (names.ts): its plan, subjects, trees and folder, as the
+        // node said them, and who started it.
+        plan: c.plan ?? null,
+        subjects: c.subjects ?? null,
+        trees: c.trees ?? null,
+        cwd: c.cwd ?? null,
+        starter: startedBy.get(c.name) ?? null,
         usage: c.usage || {},
         standing: receptor ? (c.state === "reading" ? "moving" : "quiet") : STANDING_OF_CELL[c.standing] || "quiet",
         hub,
@@ -559,7 +567,9 @@ import {
         networks: c.networks,
         leads: (c.leads || []).filter((l) => hubs.has(l)),
       };
-      return { ...s, short: shortName(s) };
+      // Its short name, and what that was read from, which reach.ts reads.
+      const { short, from } = nameOf(s);
+      return { ...s, short, named: from };
     });
     // A cell no network counts works alone, which is no fault: it gathers
     // with the others like it on its own machine, so each cell stays under
@@ -591,7 +601,6 @@ import {
     // counting toward its own network, and which grows out of which is
     // lineage.ts's to say. A starter is known only while it is drawn, since
     // its network is where it is drawn.
-    const startedBy = new Map(now.started.map((x) => [x.cell, x.by]));
     const splitFrom = new Map((now.split || []).map((x) => [x.cell, x.from]));
     const cellNamed = new Map(cells.map((s) => [s.address, s]));
     const hubOf = new Map(cells.filter((s) => s.hub).map((s) => [s.address, s.hub.key]));
