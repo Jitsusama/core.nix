@@ -12,15 +12,17 @@ drawer, say broken when the daemon stops and live again, its repositories
 drawn, when it's back, say stale when the server goes, move its ages on while
 nothing is written, make today's growth yesterday's once the day turns, move no
 row or tree as the cursor steps, keep focus where it was through a redraw, let
-Tab reach the head's keys once, not shift as its feeds arrive on a reload, nor
-hold room for what a reload forgets or at another width, draw a
-second's burst of records a few times rather than each, draw a thread for
-each cell joining two repositories on the map under the work and walk it by
-keys, and pass the web-design skill's page checks, its homes check and its
-walked map's check at a phone's width and a desk's in both looks. Anything
-the page logs fails it, but for the browser's own lines once the test takes
-the server away. The server, the browser and the
-tab are modules/local-sites/tests/live_page.py's.
+Tab reach the head's keys once, open on a headline and lede holding two lines,
+the lines the live ones take and those head.ts writes for counts up to 999
+repositories and for one thing worth a look of each kind but a gone folder,
+not shift as its feeds arrive on a first visit or a reload, nor hold room for what a reload
+forgets or at another width, draw a second's burst of records a few times
+rather than each, draw a thread for each cell joining two repositories on the
+map under the work and walk it by keys, and pass the web-design skill's page
+checks, its homes check and its walked map's check at a phone's width and a
+desk's in both looks. Anything the page logs fails it, but for the browser's
+own lines once the test takes the server away. The server, the browser and
+the tab are modules/local-sites/tests/live_page.py's.
 
 Long because each case is one thing the page does, on the same server, stand-ins
 and browser, and the fixtures that start them live here alone.
@@ -36,7 +38,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
+from live_page import HEAD_HEIGHTS, LOOKS, SIZES, WIDE_DESK, Budget, Opened, Served, serving
 from playwright.sync_api import Browser, BrowserContext, Locator, Page, expect
 from stand_in_daemon import StandIn, standing_in
 
@@ -54,6 +56,16 @@ ASKED_AGAIN_MS = 20_000
 STILL = 0.01
 # How long page.ts holds the last visit's room before letting it go anyway.
 ROOM_HELD_MS = 3000
+# The longest a first visit is held unseen, as page.ts's ROOM_WAIT_MS and site.css's fallback
+# hold it. The first visit's still test passes only if the stand-in draws inside it: past it,
+# the page is shown before it has drawn, so neither its stillness nor its draw showing it is
+# what the test reads.
+UNSEEN_MS = 1000
+# What site.css makes of the body's opacity while a first visit is held, and once it is shown.
+UNSEEN = "0"
+SEEN = "1"
+# The mark index.html sets on a first visit and page.ts clears once the repositories draw.
+WAITS = re.compile(r"\bwaits\b")
 # A phone's window short enough that an open drawer runs past its foot.
 SHORT_PHONE = 360
 # Core's resting tree, in a season that stays folded until opened.
@@ -73,9 +85,10 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # element is each drawer's way to its row in the launcher, where its acts are. Three of the files
 # and four of the kilobytes are what keeps a draw light: its pace, the trees a drawer lists and
 # the foot's reasons. One kilobyte is the theme's 12 px floor on each step of its type, which
-# every page reads, and one keeps a name with nowhere to wrap inside its stand and the find's
-# placeholder upright under more contrast.
-BUDGET = Budget(files=37, kilobytes=537, elements=276)
+# every page reads, one keeps a name with nowhere to wrap inside its stand and the find's
+# placeholder upright under more contrast, one is the head's opening words and the lines it
+# holds for its live ones, and one is what holds a first visit unseen until it draws.
+BUDGET = Budget(files=37, kilobytes=539, elements=276)
 CELLS_SITE = "cells/"
 
 
@@ -696,17 +709,180 @@ def test_tab_reaches_the_keys_at_the_head_once(code_page: Page) -> None:
     expect(keys.nth(1), "Tab back didn't come to the key last left").to_be_focused()
 
 
+# Every shift of the page the reader didn't cause, from its first paint on.
+SHIFTS = """globalThis.shifted = 0;
+new PerformanceObserver((list) => {
+  for (const each of list.getEntries()) {
+    globalThis.shifted += each.hadRecentInput ? 0 : each.value;
+  }
+}).observe({ type: "layout-shift", buffered: true });"""
+
+
+# How a first visit is held, read the way the page sets it: the mark index.html sets and page.ts
+# clears, what site.css makes of the body's opacity under it, whether a row is drawn, and when.
+# It's read once as the page loads, before a feed can draw, and once as the mark goes, since a
+# row can draw before every kind has come, and by the time a test looks the cap may have shown
+# the page anyway.
+HELD = """const heldOf = () => ({
+  waits: document.documentElement.classList.contains("waits"),
+  opacity: getComputedStyle(document.body).opacity,
+  drawn: document.querySelector("#list .row") !== null,
+  at: performance.now(),
+});
+document.addEventListener("DOMContentLoaded", () => {
+  globalThis.loaded = heldOf();
+});
+new MutationObserver((_, watching) => {
+  const waits = document.documentElement.classList.contains("waits");
+  if (globalThis.loaded !== undefined && !waits) {
+    globalThis.shown = heldOf();
+    watching.disconnect();
+  }
+}).observe(document, { attributes: true, attributeFilter: ["class"], subtree: true });"""
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_first_visit_holds_the_page_still(
+    browser: Browser, code_served: Served, size: tuple[int, int]
+) -> None:
+    root, _ = code_served
+    width, height = size
+    context = browser.new_context(viewport={"width": width, "height": height})
+    try:
+        page = context.new_page()
+        page.add_init_script(SHIFTS)
+        page.add_init_script(HELD)
+        page.goto(f"{root}code/")
+        says_it_stands(page, "live")
+        expect(row(page, "github:owl/core"), "a first visit drew no row").to_be_visible()
+        html = page.locator("html")
+        expect(html, "a first visit was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+        loaded = page.evaluate("() => globalThis.loaded")
+        assert loaded is not None, "a first visit was never read as it loaded"
+        assert not loaded["drawn"], "a first visit drew as it loaded, so its hold went unread"
+        assert loaded["waits"], "a first visit wasn't marked to wait as it loaded"
+        opacity = loaded["opacity"]
+        assert opacity == UNSEEN, f"a first visit was at opacity {opacity} before it drew"
+        shown = page.evaluate("() => globalThis.shown")
+        assert shown is not None, "a first visit's mark went before the page had loaded"
+        at = shown["at"]
+        assert at < UNSEEN_MS, f"a first visit was shown at {at:.0f} ms, by the cap, not its draw"
+        assert shown["drawn"], "a first visit was shown before its repositories drew"
+        opacity = shown["opacity"]
+        assert opacity == SEEN, f"a first visit was at opacity {opacity} once shown"
+        page.wait_for_timeout(1000)
+        shifted = page.evaluate("() => globalThis.shifted")
+        assert shifted < STILL, f"a first visit at {width} px shifted {shifted} as it drew"
+    finally:
+        context.close()
+
+
+# What the stand-in's grove holds worth a look, its one change failing, as the live lede says it.
+FAILING = "has 1 change whose checks fail."
+# The headlines and ledes head.ts writes for groves the stand-in's doesn't hold, by the page's
+# own modules: one repository, two, 99 and 999, and the lede with nothing worth a look, or one
+# or three cells waiting, changes failing or changes asked for, or a pile of resting trees, as
+# model.ts says them, after what grew most or a grove resting. Each grove is built of only the
+# fields headOf and worthOf read, its repository named as short as the stand-in's core or as
+# long as eight characters, each name with every kind. A tree whose folder is gone, two things
+# worth a look or a longer name are said at a length a phone gives a third line.
+HEAD_FORMS = """async () => {
+  const { headOf } = await import("./head.js");
+  const { worthOf } = await import("./model.js");
+  const named = (name, today, { waiting = 0, failing = 0, asked = 0, resting = 0 } = {}) => ({
+    name, address: `#repo=${name}`, seasons: { today, week: 0, resting, gone: 0 },
+    cells: Array.from({ length: waiting }, () => ({ standing: "needs-you" })),
+    changes: [
+      ...Array.from({ length: failing }, () => ({ checks: "failing", review: null })),
+      ...Array.from({ length: asked }, () => ({ checks: "passing", review: "changes_asked" })),
+    ] });
+  const grove = (repositories) => ({
+    machine: "", roots: [], unread: [], repositories, worth: worthOf(repositories) });
+  const many = (count, today) =>
+    Array.from({ length: count }, (_, at) => named(`r${at}`, today));
+  const counts = [
+    [named("core", 0)], [named("core", 3), named("notes", 0)],
+    [...many(87, 0), ...many(12, 1)], many(999, 1)];
+  const worth = [
+    {}, { waiting: 1 }, { waiting: 3 }, { failing: 1 }, { failing: 3 }, { asked: 1 },
+    { asked: 3 }, { resting: 12 }];
+  const ledes = [3, 0].flatMap((today) => ["core", "kelp-bed"].flatMap((name) =>
+    worth.map((each) => [named(name, today, each)])));
+  return {
+    title: counts.map((each) => headOf(grove(each)).title),
+    lede: ledes.map((each) => headOf(grove(each)).lede),
+  };
+}"""
+# The lines each part's least height holds as the page's styles give it with no room kept: its
+# room is set invalid on the part for the reading, so its fallback holds, then given back.
+HELD_LINES = """(ids) => Object.fromEntries(ids.map((id) => {
+  const part = document.getElementById(id);
+  const room = `--room-${id}`;
+  part.style.setProperty(room, "initial");
+  const style = getComputedStyle(part);
+  const lines = parseFloat(style.minBlockSize) / parseFloat(style.lineHeight);
+  part.style.removeProperty(room);
+  return [id, lines];
+}))"""
+# The lines the headline and lede open on and hold, so a browser that breaks their words
+# otherwise doesn't move the page under them: as a part of a line for the hold, and within a
+# pixel for the height laid out, which the page rounds.
+HEAD_LINES = 2
+HELD_WITHIN = 0.01
+LAID_WITHIN = 1
+
+
+@pytest.mark.parametrize("size", [*SIZES, WIDE_DESK])
+def test_the_opening_words_take_the_lines_the_head_will(
+    browser: Browser, code_served: Served, size: tuple[int, int]
+) -> None:
+    # A first visit, or one at a width not seen before, keeps no room from the last (each tab
+    # here is a fresh context, holding nothing), so the words the page opens with must take the
+    # lines its headline and lede will, or everything under them moves as the feeds arrive.
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", size, "light")
+    try:
+
+        def read_live(page: Page) -> None:
+            says_it_stands(page, "live")
+            expect(row(page, "github:owl/core"), "Code drew no row for core").to_be_visible()
+            lede = page.locator("#lede")
+            expect(lede, "the lede never said the failing change").to_contain_text(FAILING)
+
+        opened.first(read_live)
+        page = opened.page
+        held = page.evaluate(HELD_LINES, ["title", "lede"])
+        assert all(abs(lines - HEAD_LINES) < HELD_WITHIN for lines in held.values()), (
+            f"at {size} the head holds {held} lines, not {HEAD_LINES}"
+        )
+        forms = page.evaluate(HEAD_FORMS)
+        heights = page.evaluate(HEAD_HEIGHTS, [["title", "lede"], forms])
+        for part, said in heights.items():
+            # The words themselves take the lines, for a browser the box doesn't reach.
+            bare = {words: px for words, px in said["bare"].items() if px != said["opening"]}
+            assert not bare, f"at {size} the {part}'s words alone take {bare} px, not two lines"
+            assert abs(said["opening"] - HEAD_LINES * said["line"]) < LAID_WITHIN, (
+                f"at {size} the {part} opens {said['opening']} px, not {HEAD_LINES} lines"
+            )
+            assert said["live"] == said["opening"], (
+                f"at {size} the live {part} is {said['live']} px, not {said['opening']}"
+            )
+            grew = {
+                words: px
+                for words, px in zip(forms[part], said["forms"], strict=True)
+                if px != said["opening"]
+            }
+            assert not grew, f"at {size} these {part} forms leave {said['opening']} px: {grew}"
+    finally:
+        opened.close()
+
+
 def test_a_reload_holds_the_page_still(code_page: Page) -> None:
     says_it_stands(code_page, "live")
     expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
-    # Every shift of the page the reader didn't cause, from the reload's first paint on.
     code_page.add_init_script(
-        """globalThis.shifted = 0;
-        new PerformanceObserver((list) => {
-          for (const each of list.getEntries()) {
-            globalThis.shifted += each.hadRecentInput ? 0 : each.value;
-          }
-        }).observe({ type: "layout-shift", buffered: true });
+        SHIFTS
+        + """
         document.addEventListener("DOMContentLoaded", () => {
           globalThis.held = document.documentElement.style.getPropertyValue("--room-list");
         });"""

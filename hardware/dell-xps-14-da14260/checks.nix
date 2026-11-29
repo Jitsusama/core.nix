@@ -274,11 +274,12 @@ in
   # wake it shares must sit under a test a thaw can't meet. The driver's C
   # is read as tests and blocks, not as words, past its comments, strings
   # and preprocessor lines, so an else, a second reset, a braceless if, a
-  # loop, a switch's case or an early return is judged too, and a call
-  # asking after a reset or cancelling one is not a reset
-  # (tests/thaw-is-a-plain-wake.py). Its cases edit this driver as a later
-  # kernel might, so a reader that stops seeing one fails here
-  # (tests/thaw-is-a-plain-wake-cases.py).
+  # loop or a loop's macro, a switch's case or an early return is judged
+  # too, and a call asking after a reset or cancelling one is not a reset.
+  # What it can't follow, a goto, a label or a preprocessor conditional, it
+  # refuses rather than guess at (tests/thaw-is-a-plain-wake.py). Its cases
+  # edit this driver as a later kernel might, so a reader that stops seeing
+  # one fails here (tests/thaw-is-a-plain-wake-cases.py).
   bluetooth-lets-a-hibernation-power-off =
     let
       driver = "drivers/bluetooth/btintel_pcie.c";
@@ -342,7 +343,8 @@ in
   # come from vmalloc (wifi-reorder-buffer-falls-back-to-vmalloc), and as
   # kfree() or kfree_sensitive() on vmalloc's memory corrupts the slab, no
   # file that handles the session frees it that way, however the call is
-  # spaced, cast or broken over lines
+  # spaced, cast, put in parentheses or broken over lines, and whatever
+  # line a declaration names the session data on
   # (tests/every-reorder-buffer-may-be-vmalloc.sh).
   wifi-sessions-survive-fragmented-memory =
     let
@@ -466,6 +468,38 @@ in
       done
       touch $out
     '';
+
+  # Chrome's WebGPU canvases showed as a checkerboard while iris, on Xe2
+  # and later, never asked for the 4K tiles anv draws a memory object in.
+  # Read from the source of the Mesa the XPS 14's graphics drivers are,
+  # with its patches, that preference no longer hangs off the branch every
+  # memory object takes first, and anv still prefers those tiles
+  # (tests/iris-tiles-memory-objects-as-anv-does.sh). Mesa's own iris must
+  # fail at that shadowing, so the check is seen to catch the bug each time
+  # it runs, and its cases edit all three files as a later Mesa might, so
+  # a check that stops seeing a failure one of them makes fails here
+  # (tests/iris-tiles-memory-objects-as-anv-does-cases.py).
+  iris-tiles-memory-objects-as-anv-does =
+    let
+      mesa = (bareNixos [ self.nixosModules.dell-xps-14-da14260 ]).config.hardware.graphics.package;
+      resource = "src/gallium/drivers/iris/iris_resource.c";
+      image = "src/intel/vulkan/anv_image.c";
+      source = patched mesa.src mesa.patches [
+        resource
+        image
+      ];
+      own = patched mesa.src [ ] [ resource ];
+      bash = lib.getExe pkgs.bash;
+      check = ./tests/iris-tiles-memory-objects-as-anv-does.sh;
+      read = "${source}/${resource} ${source}/${image} ${own}/${resource}";
+    in
+    pkgs.runCommandLocal "iris-tiles-memory-objects-as-anv-does"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        ${bash} ${check} ${read}
+        python3 ${./tests/iris-tiles-memory-objects-as-anv-does-cases.py} ${bash} ${check} ${read}
+        touch $out
+      '';
 
   # xe's 2 MiB buffer pages had the thread asking reclaim and compact for
   # them, round after round, while memory was fragmented, and niri stalled

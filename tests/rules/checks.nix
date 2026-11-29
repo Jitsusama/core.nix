@@ -54,6 +54,17 @@
     waiting = import ./every-failed-read-says-why-waiting.nix;
   };
 
+  # A bound on how long a test's step took is stated at idle, and a busy
+  # builder or laptop makes every step take several times as long, so a
+  # bound that doesn't allow for the host's pace fails changes that never
+  # touched it. Those before the rule wait, counted by file, in
+  # tests/rules/every-timed-step-allows-for-load-waiting.nix, and a count
+  # may only fall.
+  every-timed-step-allows-for-load = pkgs.callPackage ./every-timed-step-allows-for-load.nix { } {
+    src = ../..;
+    waiting = import ./every-timed-step-allows-for-load-waiting.nix;
+  };
+
   # A failure that says only "assertion failed" makes the reader run the test
   # again to learn anything, so an assertion the language can't show both
   # sides of carries a message. Those before the rule wait, counted by
@@ -223,6 +234,7 @@
         boot-fell-back = script "boot-fell-back" ../../modules/lanzaboote/fell-back.sh { };
         boot-fell-back-told = script "boot-fell-back-told" ../../modules/lanzaboote/fell-back-told.sh { };
         cadence-path = script "cadence-path" ../../modules/cadence/path.sh { };
+        cadence-site = script "cadence-site" ../../modules/cadence/site.sh { };
         camera = script "camera" ../../modules/camera/camera.sh { };
         camera-loopback = script "camera-loopback" ../../modules/v4l2loopback/loopback.sh { };
         cargo-builds = script "cargo-builds" ../../modules/cargo/builds.sh { };
@@ -260,6 +272,7 @@
         loader-first-in-boot-order =
           script "loader-first-in-boot-order" ../../modules/lanzaboote/loader-first.sh
             { };
+        lock-follows = script "lock-follows" ../../modules/lock-follows/lock-follows.sh { };
         lock-for-sleep = script "lock-for-sleep" ../../modules/swayidle/lock-for-sleep.sh { };
         lock-screen = script "lock-screen" ../../modules/swayidle/lock-screen.sh { };
         mpv-command = script "mpv-command" ../../modules/mpv/command.sh { };

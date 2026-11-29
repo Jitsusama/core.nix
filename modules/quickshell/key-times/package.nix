@@ -38,6 +38,15 @@ stdenv.mkDerivation {
     export QT_QPA_PLATFORM=offscreen
     export QT_PLUGIN_PATH=${qt6.qtbase}/${qt6.qtbase.qtPluginPrefix}
   '';
+  # The test says how many of its bounds it judged and how many load left
+  # untried, which ctest shows only for a test that fails unless it's
+  # asked to show all, and a build that passes is cached, so its log is
+  # the one place to see whether a run tried them.
+  checkPhase = ''
+    runHook preCheck
+    ctest --verbose
+    runHook postCheck
+  '';
   cmakeFlags = [ (lib.cmakeFeature "QML_INSTALL_DIR" qt6.qtbase.qtQmlPrefix) ];
   meta = {
     description = "When each key was pressed, as a QML module, for the launcher's key timing";

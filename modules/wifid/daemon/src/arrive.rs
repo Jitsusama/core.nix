@@ -39,6 +39,8 @@ use std::collections::HashMap;
 
 use tokio::time::{Duration, Instant};
 
+use crate::transition::Heed;
+
 /// The steps wpa_supplicant says once a card has given up joining, for a
 /// move on its way to them that has failed.
 const GAVE_UP: [&str; 4] = ["disconnected", "inactive", "scanning", "interface_disabled"];
@@ -359,6 +361,31 @@ impl Arrivals {
         self.dropping.insert(card.to_owned(), dropping);
     }
 
+    /// Takes in how the card heeds a warning from the point it's on: kept
+    /// off `until` then, when the heed keeps the point off (`warned`).
+    /// One warned unprotected keeps nothing off, but a move under way
+    /// from the point still won't go back there should it miss
+    /// (`wont_return`), as the card is let go of it: sent back, it would
+    /// be held to the point it was just let go of.
+    pub fn heeded(&mut self, card: &str, from: &str, heed: &Heed, until: Option<Instant>) {
+        if let Some(until) = until {
+            self.warned(card, from, until);
+        } else if *heed == Heed::Unproven {
+            self.wont_return(card, from);
+        }
+    }
+
+    /// Keeps the point that warned a card off until `until` instead, if
+    /// it's still the one the card keeps off, as the machine wakes and
+    /// the warning's end is timed again (`Wifid::retime_warnings`).
+    pub fn retimed(&mut self, card: &str, from: &str, until: Instant) {
+        if let Some((point, ends)) = self.dropping.get_mut(card)
+            && point.eq_ignore_ascii_case(from)
+        {
+            *ends = until;
+        }
+    }
+
     /// Whether the point a card would move from warned it drops the card,
     /// still at `now`, so a move from there is let join what it hears
     /// rather than go back.
@@ -492,6 +519,16 @@ impl Arrivals {
     /// Whether a move of the card's, or its way back, is still followed.
     pub fn moving(&self, card: &str) -> bool {
         self.moves.contains_key(card)
+    }
+
+    /// Whether a move of the card's, or its way back, is still followed to
+    /// somewhere other than `point`, and so takes the card off it. One
+    /// headed to `point` itself, as a way back to the point that now warns
+    /// or a move resumed to it, brings the card onto it instead.
+    pub fn moving_off(&self, card: &str, point: &str) -> bool {
+        self.moves
+            .get(card)
+            .is_some_and(|moving| !moving.to.eq_ignore_ascii_case(point))
     }
 
     /// The card's move as it stands, if one is followed, to put back with
@@ -741,9 +778,9 @@ impl Arrival {
 mod tests {
     use super::*;
 
-    const DESK: &str = "6c:ae:f6:c1:84:26";
-    const HALL: &str = "6c:ae:f6:c1:84:28";
-    const FAR: &str = "6c:ae:f6:ba:85:87";
+    const DESK: &str = "02:00:00:00:a4:00";
+    const HALL: &str = "02:00:00:00:a6:00";
+    const FAR: &str = "02:00:00:00:a2:00";
 
     fn ms(millis: u64) -> Duration {
         Duration::from_millis(millis)
@@ -774,12 +811,12 @@ mod tests {
         ];
         let steps = [steps.as_slice(), &[(99, "4way_handshake")]].concat();
 
-        let said = played(&steps, (113, Some("6C:AE:F6:BA:85:87")));
+        let said = played(&steps, (113, Some("02:00:00:00:A2:00")));
 
         assert_eq!(
             said,
             [
-                "<6>wlan0 reached 6c:ae:f6:ba:85:87 113 ms after it was asked, \
+                "<6>wlan0 reached 02:00:00:00:a2:00 113 ms after it was asked, \
                  off the air 41 ms of them"
             ],
             "timed from the ask, and from the first step away"
@@ -800,7 +837,7 @@ mod tests {
         assert_eq!(
             said,
             [
-                "<6>wlan0 reached 6c:ae:f6:ba:85:87 166 ms after it was asked, \
+                "<6>wlan0 reached 02:00:00:00:a2:00 166 ms after it was asked, \
                  off the air 40 ms of them"
             ]
         );
@@ -822,9 +859,9 @@ mod tests {
         assert_eq!(
             said,
             [
-                "<4>wlan0 didn't reach 6c:ae:f6:ba:85:87: it was scanning 201 ms after it was \
+                "<4>wlan0 didn't reach 02:00:00:00:a2:00: it was scanning 201 ms after it was \
                  asked",
-                "<4>wlan0 joined 6c:ae:f6:c1:84:26 rather than 6c:ae:f6:ba:85:87, \
+                "<4>wlan0 joined 02:00:00:00:a4:00 rather than 02:00:00:00:a2:00, \
                  18373 ms after it was asked",
             ],
             "lost as it scans, once, and where it ended up"
@@ -839,7 +876,7 @@ mod tests {
             said,
             [
                 "<4>wlan0 joined an access point wifid can't name, 90 ms after it was asked \
-                 to move to 6c:ae:f6:ba:85:87"
+                 to move to 02:00:00:00:a2:00"
             ],
             "closed, not left open for a later step to close"
         );
@@ -854,7 +891,7 @@ mod tests {
 
         assert_eq!(
             said,
-            ["<4>wlan0's move to 6c:ae:f6:ba:85:87 wasn't seen to end within 30 s"]
+            ["<4>wlan0's move to 02:00:00:00:a2:00 wasn't seen to end within 30 s"]
         );
     }
 
@@ -864,7 +901,7 @@ mod tests {
 
         assert_eq!(
             said,
-            ["<4>wlan0 didn't reach 6c:ae:f6:ba:85:87: it was scanning 201 ms after it was asked"],
+            ["<4>wlan0 didn't reach 02:00:00:00:a2:00: it was scanning 201 ms after it was asked"],
             "its loss was said already"
         );
     }
@@ -883,7 +920,7 @@ mod tests {
         assert_eq!(
             said,
             [
-                "<6>wlan0 reached 6c:ae:f6:ba:85:87 100 ms after it was asked, \
+                "<6>wlan0 reached 02:00:00:00:a2:00 100 ms after it was asked, \
                  off the air 40 ms of them"
             ],
             "off the air from authenticating, not the rekey before it"
@@ -1139,6 +1176,25 @@ mod tests {
     }
 
     #[test]
+    fn a_warning_timed_again_as_the_machine_wakes_ends_then_for_its_own_point_alone() {
+        let mut arrivals = Arrivals::default();
+        let now = Instant::now();
+        arrivals.warned("wlan0", DESK, now + Duration::from_secs(600));
+
+        arrivals.retimed("wlan0", HALL, now + Duration::from_mins(20));
+        assert!(
+            !arrivals.drops("wlan0", DESK, now + Duration::from_secs(600)),
+            "another point's warning timed this one's again"
+        );
+        arrivals.retimed("wlan0", &DESK.to_uppercase(), now);
+
+        assert!(
+            !arrivals.drops("wlan0", DESK, now),
+            "a warning that ran out as the machine slept still kept the way back off"
+        );
+    }
+
+    #[test]
     fn a_move_from_a_point_that_warned_or_from_nowhere_is_let_join_what_it_hears() {
         let mut arrivals = Arrivals::default();
         let now = Instant::now();
@@ -1192,6 +1248,46 @@ mod tests {
             off.map(|off| off.returns),
             Some(false),
             "handed back as it falls off, with no way back"
+        );
+    }
+
+    #[test]
+    fn a_move_under_way_heeds_each_warning_as_its_heed_says() {
+        let now = Instant::now();
+        let under_way = || {
+            let mut arrivals = Arrivals::default();
+            arrivals.asked("wlan0", Some(DESK), FAR, now);
+            arrivals
+        };
+        let until = now + Duration::from_secs(600);
+
+        let mut unproven = under_way();
+        unproven.heeded("wlan0", DESK, &Heed::Unproven, None);
+        let mut kept = under_way();
+        kept.heeded("wlan0", DESK, &Heed::Move(HALL.into()), Some(until));
+        let mut plain = under_way();
+        plain.heeded("wlan0", DESK, &Heed::Stay, None);
+
+        assert!(
+            unproven.leaves_a_drop("wlan0") && !unproven.drops("wlan0", DESK, now),
+            "an unproven warning kept its point off, or left the move a way back to it"
+        );
+        assert_eq!(
+            unproven.busy("wlan0", false),
+            Some(Busy::LeavingADrop),
+            "a move leaving an unproven warner was let be asked over"
+        );
+        assert!(
+            kept.leaves_a_drop("wlan0") && kept.drops("wlan0", DESK, now),
+            "a warning kept off didn't keep the point off, or left the move a way back"
+        );
+        assert!(
+            !kept.drops("wlan0", DESK, until),
+            "a warning kept its point off past when it said"
+        );
+        assert!(
+            !plain.leaves_a_drop("wlan0") && !plain.drops("wlan0", DESK, now),
+            "an ask warning nothing took the move's way back"
         );
     }
 
@@ -1682,7 +1778,7 @@ mod tests {
             ("completed", Some(FAR), true),
             ("4way_handshake", Some(DESK), false),
             ("completed", Some(DESK), false),
-            ("completed", Some("6C:AE:F6:C1:84:26"), false),
+            ("completed", Some("02:00:00:00:A4:00"), false),
             ("4way_handshake", None, true),
             ("group_handshake", None, true),
             ("completed", None, false),
@@ -1723,7 +1819,7 @@ mod tests {
     fn a_card_done_reaches_its_point_or_one_unnamed_only_once_left_on_its_network() {
         for (on, left, on_its_network, reached_it) in [
             (Some(FAR), false, false, true),
-            (Some("6C:AE:F6:BA:85:87"), false, false, true),
+            (Some("02:00:00:00:A2:00"), false, false, true),
             (Some(DESK), true, true, false),
             (None, true, true, true),
             (None, false, true, false),
