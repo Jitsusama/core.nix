@@ -31,7 +31,7 @@ use crate::holders::a_run;
 pub mod journal;
 mod shown;
 
-use shown::{SHOW, emptied, shown_from};
+use shown::{SHOW, failed_from};
 pub use shown::{leave_runs, still_down};
 
 /// How far back restarts are counted.
@@ -458,23 +458,9 @@ pub fn read_from(journal: &str, at: i64, now: bool, runtime: Option<&Path>) -> R
             "--full",
         ],
     );
-    read.failed = listed
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| line.split_whitespace().next())
-        .filter_map(|unit| {
-            let shown = run("systemctl", &[&SHOW[..], &[unit]].concat()).unwrap_or_default();
-            if emptied(unit, &shown) {
-                return None;
-            }
-            let (since, run) = shown_from(unit, &shown);
-            Some(Failed {
-                unit: unit.to_owned(),
-                since,
-                run,
-            })
-        })
-        .collect();
+    read.failed = failed_from(&listed.unwrap_or_default(), |unit| {
+        run("systemctl", &[&SHOW[..], &[unit]].concat()).unwrap_or_default()
+    });
     let sockets = runtime.and_then(|r| r.join("daemons").read_dir().ok());
     for entry in sockets.into_iter().flatten().flatten() {
         let path = entry.path();

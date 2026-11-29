@@ -620,16 +620,6 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         .ok()
         .and_then(|t| t.to_zoned(TimeZone::system()).start_of_day().ok())
         .map_or(now - DAY, |z| z.timestamp().as_second());
-    let failed = ["--system", "--user"]
-        .iter()
-        .filter_map(|scope| {
-            let listed =
-                command("systemctl", &[scope, "--failed", "--plain", "--no-legend"]).ok()?;
-            Some(crate::units::still_down(&listed, |unit| {
-                command("systemctl", &[scope, "show", "-p", "Result", unit]).unwrap_or_default()
-            }))
-        })
-        .collect::<String>();
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
@@ -668,7 +658,7 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
             .map(|d| (d.date.clone(), d.figures.clone()))
             .collect(),
         day: days.into_iter().max_by_key(|d| d.to),
-        failed,
+        failed: failed_now(),
         messages,
         ghosts: Some(ghosts(&mesh)),
         quests: text(runtime.join("jobs/quests.json")),
@@ -704,6 +694,22 @@ pub fn gather(folder: &Path, state_home: &Path, now: i64) -> Sources {
         now,
         midnight,
     }
+}
+
+/// The units failed now, the system's and then the account's, one a line
+/// as `systemctl --failed` says them, but for the scopes the unit watch
+/// leaves out as emptied.
+fn failed_now() -> String {
+    ["--system", "--user"]
+        .iter()
+        .filter_map(|scope| {
+            let listed =
+                command("systemctl", &[scope, "--failed", "--plain", "--no-legend"]).ok()?;
+            Some(crate::units::still_down(&listed, |unit| {
+                command("systemctl", &[scope, "show", "-p", "Result", unit]).unwrap_or_default()
+            }))
+        })
+        .collect()
 }
 
 #[cfg(test)]
