@@ -168,6 +168,56 @@ fn a_pain_in_a_cell_kept_apart_past_its_time_is_given_up_unsent() {
 }
 
 #[test]
+fn a_run_naming_no_cells_writes_no_pain_sent_to_a_cell_kept_apart() {
+    let said = [user("e1", "2026-11-16T19:30:00.000Z", "no, that's broken")];
+    let place = apart_place("blink-after-apart", &said);
+    let (_, sent) = run(&place, CELLS, true);
+    assert!(
+        sent.iter().any(|(to, _)| to == "ABC123"),
+        "the pain wasn't sent to its cell, so this case proves nothing: {sent:?}"
+    );
+    run(&place, "", true);
+    assert_eq!(
+        fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+        "",
+        "a run whose node named no cells wrote a pain sent to a cell kept apart into the \
+         misses ledger"
+    );
+}
+
+#[test]
+fn a_run_naming_no_cells_leaves_a_pain_kept_apart_its_own_cells() {
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "the budget sheet is broken again",
+    )];
+    let place = apart_place("blink-before-apart", &said);
+    fs::write(
+        place.root.join("asks.jsonl"),
+        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
+    )
+    .expect("a ledger");
+    run(&place, "", true);
+    let (_, sent) = run(&place, CELLS, true);
+    assert!(
+        place.heard().iter().all(|h| !h.carried),
+        "a run naming no cells marked a pain kept apart carried by another's ledger line"
+    );
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
+        "a pain kept apart heard while no cells were named wasn't sent to its own cell \
+         after: {sent:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(place.root.join("misses.jsonl")).unwrap_or_default(),
+        "",
+        "a pain kept apart heard while no cells were named was written into the misses ledger"
+    );
+}
+
+#[test]
 fn a_stall_hours_old_in_a_cell_kept_apart_goes_to_no_one() {
     let said = [user("a", "2026-11-16T17:00:00.000Z", "make the bar green")];
     let place = apart_place("stall-apart", &said);

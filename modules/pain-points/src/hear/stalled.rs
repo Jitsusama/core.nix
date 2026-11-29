@@ -74,6 +74,7 @@ pub fn stalls(log: &Log, session: &str, void: bool, since: i64, until: i64) -> V
                 failed: Vec::new(),
                 hits: 1,
                 carried: false,
+                apart_at: None,
                 to: None,
                 routed_at: None,
                 tries: 0,

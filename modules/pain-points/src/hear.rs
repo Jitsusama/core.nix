@@ -402,6 +402,7 @@ fn ledgers_carrying(
     ears: &Ears,
     kept: &mut [Heard],
     apart: &dyn Fn(&Heard) -> bool,
+    blind: bool,
 ) -> Vec<heard::Line> {
     let ledgers: Vec<heard::Line> = ears
         .ledgers
@@ -410,7 +411,7 @@ fn ledgers_carrying(
         .collect();
     for h in kept {
         let looked = h.at >= ears.at - DAY_MS || h.closed_by.is_none();
-        if !h.carried && !stalled::is(h) && looked && !apart(h) {
+        if !blind && !h.carried && !stalled::is(h) && looked && !apart(h) {
             h.carried = heard::carried(&h.words, &ledgers);
         }
     }
@@ -440,8 +441,9 @@ pub fn hear_putting(
     let heard_at = ears.state.join("heard.jsonl");
     let mut kept = still_kept(&heard_at, ears.at);
     let cells = route::cells(cells_printed);
-    let apart = |h: &Heard| route::apart(&h.session, h.void, &cells, &routes);
-    let ledgers = ledgers_carrying(ears, &mut kept, &apart);
+    mark_apart(&mut kept, &cells, &routes, ears.at);
+    let apart = |h: &Heard| is_apart(h, &cells, &routes);
+    let ledgers = ledgers_carrying(ears, &mut kept, &apart, route::blind(&cells, &routes));
     hear_logs(
         ears,
         &mut following,
@@ -509,18 +511,7 @@ pub fn hear_putting(
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
     }
-    // A listener nobody set up writes nothing of his.
-    let (offset_s, from) = (ears.offset_s, ears.misses_from);
-    let mut owning = missed::owning(&ledgers, &routes);
-    owning.apart = kept
-        .iter()
-        .filter(|h| apart(h))
-        .map(|h| h.key.clone())
-        .collect();
-    let ledgered = routes
-        .sends()
-        .then(|| missed::write(&ears.misses, &kept, &owning, offset_s, from).err())
-        .flatten();
+    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &apart);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
     let (waiting, given_up) = unsent(&kept, ears.at, &apart);
@@ -566,6 +557,48 @@ fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
         .collect()
 }
 
+/// Marks each of `kept` that a run over `cells` finds said in a cell the
+/// routes keep apart, at `at` when first found so, so a later run whose
+/// node names no cells still keeps it from the keeper.
+fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
+    for h in kept {
+        if h.apart_at.is_none() && route::apart(&h.session, h.void, cells, routes) {
+            h.apart_at = Some(at);
+        }
+    }
+}
+
+/// Whether `pain` is kept apart from the keeper: marked so by an earlier
+/// run, said in a cell `cells` names that the routes keep apart, or sent
+/// to one, whatever cells this run's node named.
+fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
+    pain.apart_at.is_some()
+        || route::apart(&pain.session, pain.void, cells, routes)
+        || pain.to.as_deref().is_some_and(|to| routes.keeps_apart(to))
+}
+
+/// Writes each of `kept` owed to an owner into the misses ledger, but
+/// those `apart` keeps from the keeper, and says why it couldn't. A
+/// listener nobody set up writes nothing of his.
+fn ledger_misses(
+    ears: &Ears,
+    routes: &Routes,
+    ledgers: &[heard::Line],
+    kept: &[Heard],
+    apart: &dyn Fn(&Heard) -> bool,
+) -> Option<String> {
+    if !routes.sends() {
+        return None;
+    }
+    let mut owning = missed::owning(ledgers, routes);
+    owning.apart = kept
+        .iter()
+        .filter(|h| apart(h))
+        .map(|h| h.key.clone())
+        .collect();
+    missed::write(&ears.misses, kept, &owning, ears.offset_s, ears.misses_from).err()
+}
+
 /// Hears what's new in each session log written since `since`, keeping
 /// each pain he said, takes up those its session's cell answered him on,
 /// and forgets the logs no longer there.
@@ -598,6 +631,7 @@ fn hear_logs(
                 continue;
             }
             let hits = heard::hits(&said.words, kept);
+            let apart = route::apart(&log.session, log.void, cells, routes);
             kept.push(Heard {
                 key,
                 session: log.session.clone(),
@@ -606,8 +640,12 @@ fn hear_logs(
                 void: log.void,
                 // A pain said in a cell kept apart is that cell's own
                 // errand, never the keeper's, whatever a ledger quotes.
-                carried: !route::apart(&log.session, log.void, cells, routes)
+                // Nor is one heard while no cells are named carried, as
+                // it may be said in such a cell.
+                carried: !apart
+                    && !route::blind(cells, routes)
                     && heard::carried(&said.words, ledgers),
+                apart_at: apart.then_some(ears.at),
                 words: said.words,
                 kinds: kinds.iter().map(|k| (*k).to_string()).collect(),
                 looking_at: said.looking_at,

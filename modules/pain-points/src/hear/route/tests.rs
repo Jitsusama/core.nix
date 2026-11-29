@@ -35,6 +35,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         failed: vec!["edit".into()],
         hits,
         carried: false,
+        apart_at: None,
         to: None,
         routed_at: None,
         tries: 0,
