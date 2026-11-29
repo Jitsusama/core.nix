@@ -161,14 +161,42 @@ pub struct Line {
     pub owner: String,
 }
 
-/// Each line of a ledger. A line carries its pain whether or not its ask
-/// has landed: either way the keeper has it. A line this listener wrote
-/// of a pain it sent carries nothing, or its own pains would read as
-/// carried and leave the count.
+/// Each ask of a ledger, by its latest line, as the list writes an ask
+/// whole again to move, land or close it, keyed by when and what was
+/// asked, in the order it first wrote each. An ask carries its pain
+/// whether or not it has landed: either way the keeper has it. One the
+/// keeper closed without landing has let its words go, so it carries
+/// nothing: KAN5HP's status ask of 19 November, closed, read as carrying
+/// five sweeps of "where are we at?" said in other cells, and they were
+/// owed to KAN5HP (A210E4CA's ruling, 29 November). A line this listener
+/// wrote of a pain it sent carries nothing, or its own pains would read
+/// as carried and leave the count.
 pub fn ledger(text: &str) -> Vec<Line> {
-    text.lines()
+    let mut latest: Vec<serde_json::Value> = Vec::new();
+    let mut by_ask: std::collections::HashMap<(String, String), usize> =
+        std::collections::HashMap::new();
+    for line in text
+        .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .filter(|line| line.get(super::missed::PAIN).is_none())
+    {
+        let asked = (line["at"].to_string(), line["words"].to_string());
+        if let Some(&at) = by_ask.get(&asked) {
+            latest[at] = line;
+        } else {
+            by_ask.insert(asked, latest.len());
+            latest.push(line);
+        }
+    }
+    latest
+        .into_iter()
+        .filter(|line| {
+            let closed = !matches!(
+                line["closed"],
+                serde_json::Value::Null | serde_json::Value::Bool(false)
+            );
+            !closed || !line["landed"].is_null()
+        })
         .filter_map(|line| {
             let owner = line.get("owner").and_then(serde_json::Value::as_str);
             Some(Line {
@@ -313,6 +341,30 @@ mod tests {
         );
         let ownerless = ledger(r#"{"at":"x","words":"no one named"}"#);
         assert_eq!(ownerless[0].owner, "", "a line naming no owner gave one");
+    }
+
+    /// KAN5HP's status ask of 19 November, written open and then closed,
+    /// carried five sweeps of its words said in other cells.
+    #[test]
+    fn an_ask_closed_without_landing_carries_nothing_by_its_latest_line() {
+        let text = [
+            r#"{"at":"a","words":"where are we at?","owner":"KAN5HP"}"#,
+            r#"{"at":"b","words":"the bar is too tight","owner":"Y","closed":"c","landed":"l"}"#,
+            r#"{"at":"c","words":"reopened","owner":"Z","closed":"c"}"#,
+            r#"{"at":"a","words":"where are we at?","owner":"KAN5HP","closed":"c"}"#,
+            r#"{"at":"c","words":"reopened","owner":"Z","closed":null}"#,
+        ]
+        .join("\n");
+        let lines = ledger(&text);
+        assert_eq!(
+            lines.iter().map(|l| l.words.as_str()).collect::<Vec<_>>(),
+            ["the bar is too tight", "reopened"],
+            "an ask closed without landing still carried, or a landed or reopened one didn't"
+        );
+        assert!(
+            !carried("where are we at?", &lines),
+            "a status sweep read as carried by an ask the keeper closed"
+        );
     }
 
     fn said(words: &str) -> Line {
