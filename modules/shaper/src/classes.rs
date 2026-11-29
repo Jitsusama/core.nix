@@ -630,6 +630,23 @@ mod tests {
     /// The rules nixos.nix loads, which match the sets' members.
     const RULES: &str = include_str!("../shaper.nft");
 
+    /// RULES a rule to a line, without its comments and blank lines.
+    fn rule_lines() -> Vec<&'static str> {
+        RULES
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect()
+    }
+
+    /// Where in `rules` the first rule starting `what` is.
+    fn rule_at(rules: &[&str], what: &str) -> usize {
+        rules
+            .iter()
+            .position(|rule| rule.starts_with(what))
+            .unwrap_or_else(|| panic!("no rule starts {what}"))
+    }
+
     // A typed turn goes as video for what its model calls send, not for all
     // a window's tools send: its rule jumps to chain typed, which sends a
     // connection as video only as far as a meter of its own lets it, ending
@@ -642,17 +659,8 @@ mod tests {
     // a typed one.
     #[test]
     fn a_typed_turn_s_video_is_metered_and_read_after_what_marks_itself_bulk() {
-        let rules: Vec<&str> = RULES
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .collect();
-        let at = |what: &str| {
-            rules
-                .iter()
-                .position(|rule| rule.starts_with(what))
-                .unwrap_or_else(|| panic!("no rule starts {what}"))
-        };
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
         assert_eq!(
             rules[at("socket cgroupv2 level 5 @typed_video5")],
             "socket cgroupv2 level 5 @typed_video5 jump typed",
@@ -723,17 +731,8 @@ mod tests {
     // packet never reaches that count.
     #[test]
     fn a_node_s_tunnels_go_as_bulk_after_everything_sorted_before() {
-        let rules: Vec<&str> = RULES
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty() && !line.starts_with('#'))
-            .collect();
-        let at = |what: &str| {
-            rules
-                .iter()
-                .position(|rule| rule.starts_with(what))
-                .unwrap_or_else(|| panic!("no rule starts {what}"))
-        };
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
         assert_eq!(
             rules[at("set node5 ")],
             "set node5 { typeof socket cgroupv2 level 5; }"
