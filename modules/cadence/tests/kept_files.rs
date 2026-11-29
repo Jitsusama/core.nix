@@ -44,10 +44,13 @@ const WAITING: &[(&str, &[&str])] = &[
 
 /// Names different files share, each in a folder of its own, so the files
 /// naming one aren't two readers of one thing and wait on nothing. Of
-/// `hour.json`, `hour.rs` reads the hour's own, code-health's and
-/// pain-points', and `hour/measures/apps.rs` apps-under-load's, which
-/// `hour.rs` reads through it.
-const APART: &[(&str, &[&str])] = &[("hour.json", &["hour.rs", "hour/measures/apps.rs"])];
+/// `hour.json`, `hour.rs` reads the hour's own and code-health's,
+/// `hour/measures/apps.rs` apps-under-load's and `hour/measures/pains.rs`
+/// pain-points', which `hour.rs` reads through them.
+const APART: &[(&str, &[&str])] = &[(
+    "hour.json",
+    &["hour.rs", "hour/measures/apps.rs", "hour/measures/pains.rs"],
+)];
 
 /// The names on either list, with the files each is listed with.
 fn on_the_lists() -> impl Iterator<Item = &'static (&'static str, &'static [&'static str])> {

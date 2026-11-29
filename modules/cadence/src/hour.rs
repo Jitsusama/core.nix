@@ -177,7 +177,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
             fallback,
         ));
         measures.push(spent_beside_landed(&state_home, now));
-        measures.extend(spend_watch_measures(now));
+        measures.extend(spend_watch_measures());
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -251,7 +251,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never.
     findings::keep(&ledger_at, &ledger)?;
-    write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+    kept.keep(&kept_at, &next)?;
     Ok(())
 }
 
@@ -449,8 +449,8 @@ fn gather(
     all.extend(measures::clean(&text(
         &state_home.join("code-health/hour.json"),
     )));
-    let apps = fs::read_to_string(state_home.join(measures::apps::FILE)).ok();
-    all.extend(measures::apps::apps(apps.as_deref(), now));
+    all.extend(measures::apps::read(state_home));
+    all.push(measures::load::hour(state_home, now));
     all.extend(met::met(state_home, now));
     all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.
@@ -458,11 +458,11 @@ fn gather(
     let minutes = [day(now - DAY), day(now)].join("\n");
     all.extend(measures::balanced(&minutes, now, NET_RULES));
     let hearer = state_home.join("pain-points");
-    let pains = fs::read_to_string(hearer.join("hour.json")).ok();
+    let (pains, read_at) = measures::summary(&hearer);
     let routes = fs::read_to_string(hearer.join("routes.json")).ok();
     let keeper = measures::keeper(routes.as_deref());
     let owner = keeper.as_deref().unwrap_or(measures::ASKS);
-    all.push(measures::pains(pains.as_deref(), now, owner));
+    all.push(measures::pains(pains.as_deref(), read_at, owner));
     let outcomes = tail(
         &state_home.join("pi/agentic-harness.pi/priority-workflow/outcomes.jsonl"),
         RECORD_READ,
@@ -610,11 +610,11 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
     measures::spent::beside(collection.as_deref(), &landed, measures::ASKS)
 }
 
-/// What spend-watch's collection says at `now` of budgets: those billed
-/// under what they logged, and those sessions couldn't draw on. It
-/// rewrites its collection only when its text changes, so its heartbeat,
-/// not the file's time, says whether it's current.
-fn spend_watch_measures(now: i64) -> [Measure; 2] {
+/// What spend-watch's collection says of budgets as it's read: those billed under what they
+/// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
+/// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
+fn spend_watch_measures() -> [Measure; 2] {
+    let now = now_ms() / 1000;
     let collection = spend_watch_file("collection.json");
     let status = spend_watch_file("status.json");
     [
@@ -1167,7 +1167,7 @@ mod tests {
         };
         let mut ledger = before.clone();
         ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &at, now).expect("both went");
-        for entry in findings::read(&at) {
+        for entry in findings::read(&at).expect("the ledger read") {
             let [id] = entry.asked.as_slice() else {
                 panic!(
                     "{} was kept with {:?}, not its question",

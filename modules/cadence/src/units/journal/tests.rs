@@ -122,7 +122,7 @@ fn a_first_read_fills_by_its_match_and_later_ones_read_forward_unmatched() {
 fn a_line_older_than_its_reader_looks_back_is_dropped() {
     let folder = tempfile::tempdir().expect("a folder for the kept lines");
     let first = Stand::new(&entry("a", NOW - 3000, "follows.service", "old"));
-    forward(folder.path(), &wants(), NOW, first.run());
+    let _ = forward(folder.path(), &wants(), NOW, first.run());
     let later = Stand::new(&entry("b", NOW + 900, "follows.service", "new"));
     let read = forward(folder.path(), &wants(), NOW + 1000, later.run());
     let cursors: Vec<&str> = read["follows"].iter().map(|l| l.cursor.as_str()).collect();
@@ -137,7 +137,7 @@ fn a_line_older_than_its_reader_looks_back_is_dropped() {
 fn a_read_that_fails_moves_nothing_so_the_next_reads_from_the_same_place() {
     let folder = tempfile::tempdir().expect("a folder for the kept lines");
     let first = Stand::new(&entry("a", NOW - 60, "follows.service", "kept"));
-    forward(folder.path(), &wants(), NOW, first.run());
+    let _ = forward(folder.path(), &wants(), NOW, first.run());
     let read = forward(folder.path(), &wants(), NOW + 300, |_: &[String]| {
         Err("journalctl failed".to_owned())
     });
@@ -147,7 +147,7 @@ fn a_read_that_fails_moves_nothing_so_the_next_reads_from_the_same_place() {
         "a failed read dropped what was kept"
     );
     let again = Stand::new("");
-    forward(folder.path(), &wants(), NOW + 600, again.run());
+    let _ = forward(folder.path(), &wants(), NOW + 600, again.run());
     let asked = again.asked.borrow();
     assert!(
         asked[0]
@@ -160,9 +160,9 @@ fn a_read_that_fails_moves_nothing_so_the_next_reads_from_the_same_place() {
 #[test]
 fn a_reader_not_read_for_longer_than_it_looks_back_is_filled_again() {
     let folder = tempfile::tempdir().expect("a folder for the kept lines");
-    forward(folder.path(), &wants(), NOW, Stand::new("").run());
+    let _ = forward(folder.path(), &wants(), NOW, Stand::new("").run());
     let later = Stand::new("");
-    forward(folder.path(), &wants(), NOW + 4000, later.run());
+    let _ = forward(folder.path(), &wants(), NOW + 4000, later.run());
     let asked = later.asked.borrow();
     assert!(
         asked.len() == 1 && matched(&asked[0]),
