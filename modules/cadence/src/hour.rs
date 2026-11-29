@@ -751,17 +751,17 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
 /// `reachable` in this boot.
 fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
     // A boot that couldn't be read is said as none, which `reached_here`
-    // takes as every session here reached, not as every one gone: each
-    // owner is asked directly, as before gone owners were passed on. The
-    // journal says so each hour it lasts, since an ended owner's lines
-    // then wait on it.
+    // takes as every session here reached but those that said they ended,
+    // not as every one gone: each owner is asked directly, as before gone
+    // owners were passed on. The journal says so each hour it lasts, since
+    // a crashed owner's lines then wait on it.
     let boot = fs::read_to_string("/proc/sys/kernel/random/boot_id")
         .ok()
         .map(|b| b.trim().to_owned());
     if boot.is_none() {
         eprintln!(
-            "cadence hour: the boot id couldn't be read, so every session here is taken as \
-             reached and no owner's lines are passed on"
+            "cadence hour: the boot id couldn't be read, so every session here but those \
+             that said they ended is taken as reached, and their lines aren't passed on"
         );
     }
     let rosters = mesh.rostered(now);
@@ -777,14 +777,17 @@ fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&st
 
 /// Whether a session of this machine's is reached, as `reachable` says in
 /// `boot`; with no boot read, nothing says which run in this one, so each
-/// is taken as reached rather than every owner's lines passed on.
+/// is taken as reached rather than every owner's lines passed on. One
+/// whose newest word is that it ended is gone either way, though its pid
+/// may name a process still running.
 fn reached_here(
     presence: &Presence,
     boot: Option<&str>,
     rosters: &Rosters,
     process_exists: impl Fn(u32) -> bool,
 ) -> bool {
-    boot.is_none_or(|boot| reachable(presence, boot, rosters, process_exists))
+    presence.state != "ended"
+        && boot.is_none_or(|boot| reachable(presence, boot, rosters, process_exists))
 }
 
 /// The cell orchestrating the session going by `address`, by its newest
@@ -920,11 +923,17 @@ mod tests {
             "a session from another boot was reached with the boot read"
         );
         // Each owner is asked directly then, as before gone owners were
-        // passed on, an ended one too: nothing here says it ended this boot.
-        for state in ["busy", "parked", "ended"] {
+        // passed on, unless its newest word is that it ended.
+        for state in ["busy", "parked"] {
             assert!(
                 reached_here(&presence(state, "then", false), None, &held, up),
                 "with no boot read, a {state} session here was judged gone"
+            );
+        }
+        for (boot, why) in [(None, "with no boot read"), (Some("now"), "its pid alive")] {
+            assert!(
+                !reached_here(&presence("ended", "now", false), boot, &held, |_| true),
+                "a session here that said it ended was reached, {why}"
             );
         }
     }
