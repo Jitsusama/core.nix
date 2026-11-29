@@ -96,6 +96,11 @@ chain local {
   ct mark set ct mark and 0xf0ffffff or 0x0a000000
 }
 
+# Counts what agents' units send straight, and returns to classify.
+chain agents {
+  oifname != @vpnlinks oifname @uplinks counter name "agentsbest"
+}
+
 chain bulk {
   ct mark set ct mark and 0xf8ffffff or 0x01000000
 }
@@ -204,12 +209,12 @@ chain classify {
   # may be on, and for what chain typed holds out of video.
   socket cgroupv2 level 5 @typed5 goto best
 
-  # What else agents' units send stays best effort, as a node's tunnels
-  # carry Joel's own typing into the sessions it hosts, but it is counted,
-  # so the split doesn't guard it as his. The rules above sort the
-  # sessions and the relay first, and the home network went local.
-  socket cgroupv2 level 4 @agents4 oifname != @vpnlinks oifname @uplinks \
-    counter name "agentsbest" goto best
+  # What else agents' units send keeps its class, best effort for a
+  # node's tunnels, which carry Joel's own typing into the sessions it
+  # hosts, but it is counted, so the split doesn't guard it as his. The
+  # rules above sort the sessions and the relay first, and the home
+  # network went local. One line, as the build's check leaves it out.
+  socket cgroupv2 level 4 @agents4 jump agents
 
   # A unit that ends with bytes still to send leaves them in a socket whose
   # cgroup has gone from its set, so they match nothing; its connection
