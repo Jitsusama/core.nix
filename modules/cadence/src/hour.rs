@@ -283,12 +283,27 @@ fn hear_fixes(
         eprintln!("{warning}");
     }
     let said = owing::shown::changes(ledger);
-    if !said.is_empty() {
-        let switches =
-            fs::read_to_string(state_home.join("integration/switches.jsonl")).unwrap_or_default();
-        let live = measures::live(&said, folder, checkouts, &switches)?;
-        owing::shown::judge(ledger, &live);
+    if said.is_empty() {
+        return Ok(());
     }
+    let at = state_home.join("integration/switches.jsonl");
+    let switches = match fs::read_to_string(&at) {
+        Ok(switches) => switches,
+        // No journal yet means no switch has run here, so nothing named
+        // runs from one.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        // Read as empty, every named fix would look not yet running and
+        // start its clock towards unnamed, so the hour leaves them be.
+        Err(error) => {
+            eprintln!(
+                "cadence: {} couldn't be read, so no named fix is judged this hour ({error})",
+                at.display()
+            );
+            return Ok(());
+        }
+    };
+    let live = measures::live(&said, folder, checkouts, &switches)?;
+    owing::shown::judge(ledger, &live);
     Ok(())
 }
 

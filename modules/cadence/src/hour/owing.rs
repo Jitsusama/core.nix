@@ -699,15 +699,13 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
 fn gone(key: &str, measures: &[Measure]) -> bool {
     let key = key.strip_prefix("hour:").unwrap_or(key);
     let carried = measures.iter().any(|m| m.key == key);
-    (key.starts_with(path::PREFIX) && !carried)
-        || (key == site::KEY && !carried)
-        || (key.starts_with(relay::PREFIX)
-            && measures
-                .iter()
-                .any(|m| m.key == key && m.says.ends_with(relay::QUIET)))
-        || (key.starts_with(apps::FIGURE)
-            && !carried
-            && measures.iter().any(|m| m.key.starts_with(apps::FIGURE)))
+    let quiet = key.starts_with(relay::PREFIX)
+        && measures
+            .iter()
+            .any(|m| m.key == key && m.says.ends_with(relay::QUIET));
+    let apps_read =
+        key.starts_with(apps::FIGURE) && measures.iter().any(|m| m.key.starts_with(apps::FIGURE));
+    quiet || (!carried && (key.starts_with(path::PREFIX) || key == site::KEY || apps_read))
 }
 
 /// Whether no measure this hour carries `key`, itself or as the measure
