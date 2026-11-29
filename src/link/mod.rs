@@ -3101,14 +3101,15 @@ impl<S: Store> End<S> {
         judged: bool,
     ) -> io::Result<()> {
         let mut lives = None;
-        let mut moved = false;
+        // What is held moves the record as it moves, so a send that fails
+        // after it still leaves it to be kept as the link ends.
         for id in ids {
             if self.held_back.aged.contains(&id) {
                 continue;
             }
             if self.has.contains(&id) {
                 // The far end holds it, so it is held back no more.
-                moved |= self.held_back.ids.remove(&id);
+                self.held_back.changed |= self.held_back.ids.remove(&id);
                 continue;
             }
             let Some(body) = self.store.message(&id) else {
@@ -3123,7 +3124,7 @@ impl<S: Store> End<S> {
                     usable::Lives::of(&self.store.presences(), &self.other, self.worker)
                 });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
-                    moved |= self.held_back.ids.insert(id);
+                    self.held_back.changed |= self.held_back.ids.insert(id);
                     continue;
                 }
             }
@@ -3133,7 +3134,6 @@ impl<S: Store> End<S> {
             self.has.insert(id.clone());
             send(writing, &Frame::Message { id, body }).await?;
         }
-        self.held_back.changed |= moved;
         Ok(())
     }
 
