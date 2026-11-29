@@ -84,6 +84,12 @@ const ASK_AT_MOST: Duration = Duration::from_secs(5);
 /// question every five minutes.
 pub const SEND_TRIES: u32 = 3;
 
+/// The longest a pain said in a cell kept apart waits after a try that
+/// failed or ran late before it's tried again: its tries spread over its
+/// `APART_MS`, as no keeper takes it after, so a node stalled for a
+/// while spends one of them, not all.
+pub const APART_TRY_GAP_MS: i64 = 2 * HOUR_MS;
+
 /// Where a run listens and what it knows of the time.
 pub struct Ears {
     pub sessions: PathBuf,
@@ -543,7 +549,9 @@ pub fn hear_putting(
 
 /// The pains `heard_at` keeps that are still kept at `at`: those heard
 /// within [`heard::KEPT_MS`], each miss still open, and each closed within
-/// the day.
+/// the day. One found said in a cell kept apart goes with its age, open
+/// or not, as no ledger carries it and its fix may never be one a
+/// landing here closes (#6842's round, F102).
 fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
     fs::read_to_string(heard_at)
         .unwrap_or_default()
@@ -551,7 +559,7 @@ fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
         .filter_map(|line| serde_json::from_str(line).ok())
         .filter(|h: &Heard| {
             h.at >= at - heard::KEPT_MS
-                || (h.is_miss() && h.closed_by.is_none())
+                || (h.is_miss() && h.closed_by.is_none() && h.apart_at.is_none())
                 || h.closed_at.is_some_and(|closed| closed >= at - DAY_MS)
         })
         .collect()
@@ -680,6 +688,7 @@ fn hear_logs(
                 to: None,
                 routed_at: None,
                 tries: 0,
+                tried_at: None,
                 sends_failed_at: Vec::new(),
                 sent_late_at: None,
                 unnoted_since: None,
@@ -757,6 +766,18 @@ fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool,
         }
     }
     (waiting, given_up)
+}
+
+/// Whether a pain kept apart, which has no keeper after its cell, waits
+/// at `at` to be tried again after a send that failed or ran late, so its
+/// tries are spread over its time rather than spent in a stall (#6842's
+/// round, F110): what's left of its `APART_MS` is shared among the tries
+/// it has left, so the last falls inside it, `APART_TRY_GAP_MS` at most.
+fn between_tries(pain: &Heard, at: i64) -> bool {
+    let left = i64::from(SEND_TRIES.saturating_sub(pain.tries).max(1));
+    pain.tried_at.is_some_and(|tried| {
+        tried > at - ((pain.at + APART_MS - tried) / left).clamp(0, APART_TRY_GAP_MS)
+    })
 }
 
 /// How long after he said it `pain` is still sent to its own cell: while
@@ -889,7 +910,10 @@ fn owners_for(
             continue;
         };
         let apart = is_apart(pain, cells, routes);
-        if pain.tries >= SEND_TRIES || pain.at < ears.at - fresh_for(pain, apart) {
+        if pain.tries >= SEND_TRIES
+            || pain.at < ears.at - fresh_for(pain, apart)
+            || (apart && between_tries(pain, ears.at))
+        {
             continue;
         }
         // A stall the provider caused goes by its subject, not to the cell
@@ -1041,6 +1065,7 @@ fn route_waiting(
             Sent::Late => {
                 for n in pains {
                     kept[n].tries += 1;
+                    kept[n].tried_at = Some(ears.at);
                     kept[n].sent_late_at = Some(owner.clone());
                 }
             }
@@ -1050,6 +1075,7 @@ fn route_waiting(
             Sent::Failed => {
                 for n in pains {
                     kept[n].tries += 1;
+                    kept[n].tried_at = Some(ears.at);
                     if kept[n].sent_late_at.as_ref() == Some(&owner) {
                         kept[n].sent_late_at = None;
                     }

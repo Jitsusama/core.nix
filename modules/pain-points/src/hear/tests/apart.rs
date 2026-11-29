@@ -1,6 +1,6 @@
 //! Pains said in a cell kept apart from the keeper, as his own errands:
-//! sent to that cell alone, tried as often as any other, given up when no
-//! one can take them, and never the keeper's nor the misses ledger's.
+//! sent to that cell alone, tried as often as any other though hours
+//! apart, given up when no one can take them, and never the keeper's nor the misses ledger's.
 
 use super::*;
 
@@ -15,8 +15,14 @@ fn apart_place(name: &str, said: &[String]) -> Place {
 /// A run at `place` over `cells`, each send to ABC123 going when `went`
 /// and every other going, with what was sent to whom.
 fn run(place: &Place, cells: &str, went: bool) -> (Hour, Vec<(String, String)>) {
+    run_at(place, cells, went, AT)
+}
+
+/// A run as [`run`] does, at `at`.
+fn run_at(place: &Place, cells: &str, went: bool, at: i64) -> (Hour, Vec<(String, String)>) {
     let mut sent = Vec::new();
-    let hour = hear(&place.ears(), cells, &mut |to, text| {
+    let ears = Ears { at, ..place.ears() };
+    let hour = hear(&ears, cells, &mut |to, text| {
         sent.push((to.to_owned(), text.to_owned()));
         to != "ABC123" || went
     })
@@ -50,7 +56,13 @@ fn a_pain_hours_old_in_a_cell_kept_apart_still_goes_to_its_owner_alone() {
         !given_up(&hour),
         "a pain still being tried was given up: {hour:?}"
     );
+    // Five hours old, its hour left is shared by its two tries left.
     let (_, sent) = run(&place, CELLS, true);
+    assert!(
+        sent.is_empty(),
+        "a pain kept apart was tried again in the run after a failed send: {sent:?}"
+    );
+    let (_, sent) = run_at(&place, CELLS, true, AT + HOUR_MS / 2);
     assert!(
         sent.iter()
             .any(|(to, text)| to == "ABC123" && text.contains("broken"))
@@ -95,28 +107,66 @@ fn a_pain_in_a_cell_kept_apart_is_never_the_keepers_carried_though_a_ledger_quot
 }
 
 #[test]
-fn a_pain_in_a_cell_kept_apart_is_tried_three_times_then_given_up_never_the_keepers() {
+fn a_pain_in_a_cell_kept_apart_is_tried_three_times_hours_apart_then_given_up_never_the_keepers() {
     let said = [user(
         "e1",
         "2026-11-16T19:30:00.000Z",
         "no, that's broken again",
     )];
     let place = apart_place("tries-apart", &said);
+    // A node stalled through a switch fails every run for half an hour,
+    // which spends one try, not all three (#6842's round, F110); then a
+    // try each `APART_TRY_GAP_MS`, the last inside its `APART_MS`.
+    let five_minutes = 5 * 60_000;
+    let runs = (0..6).map(|n| (AT + n * five_minutes, 1, false)).chain([
+        (AT + APART_TRY_GAP_MS, 2, false),
+        (AT + APART_TRY_GAP_MS + five_minutes, 2, false),
+        (AT + 2 * APART_TRY_GAP_MS, 3, true),
+        (AT + 2 * APART_TRY_GAP_MS + five_minutes, 3, true),
+    ]);
     let mut asked = 0;
-    for n in 1..=5 {
-        let (hour, sent) = run(&place, CELLS, false);
+    for (at, asked_by_now, gave_up) in runs {
+        let (hour, sent) = run_at(&place, CELLS, false, at);
         assert!(
             !sent.iter().any(|(to, _)| to == "ORCH01"),
-            "the keeper was sent a pain kept apart on run {n}: {sent:?}"
+            "the keeper was sent a pain kept apart at {at}: {sent:?}"
         );
         asked += sent.len();
         assert_eq!(
+            asked, asked_by_now,
+            "its owner was asked {asked} times by {at}, not {asked_by_now}"
+        );
+        assert_eq!(
             given_up(&hour),
-            n >= 3,
-            "run {n} said it gave up, or didn't, wrongly: {hour:?}"
+            gave_up,
+            "the run at {at} said it gave up, or didn't, wrongly: {hour:?}"
         );
     }
-    assert_eq!(asked, 3, "its owner wasn't asked three times, and no more");
+}
+
+#[test]
+fn a_pain_sent_to_a_cell_kept_apart_is_kept_no_longer_than_any_other() {
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "no, that's broken again",
+    )];
+    let place = apart_place("kept-apart", &said);
+    let (_, sent) = run(&place, CELLS, true);
+    assert_eq!(sent.len(), 1, "its own cell wasn't sent it: {sent:?}");
+    // No ledger carries it and its fix may never be core's, so only its
+    // age lets it go (#6842's round, F102).
+    let (hour, _) = run_at(&place, CELLS, true, AT + heard::KEPT_MS + DAY_MS);
+    assert!(
+        place.heard().is_empty(),
+        "a pain kept apart was kept past a fortnight: {:?}",
+        place.heard()
+    );
+    assert_eq!(
+        (hour.open, hour.lost, hour.taken),
+        (0, 0, 0),
+        "the card still counted a pain kept apart past a fortnight: {hour:?}"
+    );
 }
 
 #[test]
@@ -217,7 +267,7 @@ fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
         place.heard()
     );
     routed(&place, r#""apart":["abc123"]"#);
-    let (_, sent) = run(&place, CELLS, true);
+    let (_, sent) = run_at(&place, CELLS, true, AT + APART_TRY_GAP_MS);
     assert!(
         sent.iter()
             .any(|(to, text)| to == "ABC123" && text.contains("budget")),

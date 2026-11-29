@@ -41,6 +41,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         to: None,
         routed_at: None,
         tries: 0,
+        tried_at: None,
         sends_failed_at: Vec::new(),
         sent_late_at: None,
         unnoted_since: None,

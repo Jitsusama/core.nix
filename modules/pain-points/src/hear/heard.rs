@@ -77,6 +77,9 @@ pub struct Heard {
     /// How many sends of it the node never took.
     #[serde(default)]
     pub tries: u32,
+    /// When its last send the node never took was tried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried_at: Option<i64>,
     /// The holders a send of it failed at, so a retry goes to another
     /// while one fits, however the holders' counts have moved since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -216,6 +219,7 @@ mod tests {
             to: None,
             routed_at: None,
             tries: 0,
+            tried_at: None,
             sends_failed_at: Vec::new(),
             sent_late_at: None,
             unnoted_since: None,
