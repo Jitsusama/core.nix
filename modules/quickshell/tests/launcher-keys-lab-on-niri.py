@@ -26,7 +26,8 @@ and steps out of it to home with nothing typed, as Joel's Super+Tab then - does;
 opens home by the shell's toggle and closes it again, as his Super does. Every such opening here
 opens on what home kept, unless LAB_WHOLE=first asks for it whole: it restarts the shell for each
 round's opening of home, which is whole until home is first kept, fails where one opened kept,
-then types the first word untimed again, so the next round's keys run on a warmed shell.
+then types the first word and steps into LAB_STEP's place untimed again, so the next round's
+keys and step run on a warmed shell.
 Profiled, each opening's toggled() call is then split where openWorkDone returned, into its
 working and its settling, and the wait before the shell heard its frame swapped is a span of its
 own, as lab_traces.py reads the traces; given LAB_TRACES, each trace is printed too, packed, so
@@ -274,7 +275,8 @@ def opened_home(
     again first and home opens at once, before warming keeps it, so each is whole and the first
     since the shell started, as two of Joel's three whole openings were (2026-11-27). One that
     warming kept first fails, rather than being timed as kept among the whole; and the first word
-    is typed untimed again after it, as the restart threw away the shell that was warmed. Given
+    is typed, and LAB_STEP's place stepped into, untimed again after it, as the restart threw
+    away the shell that was warmed, so no round's step is timed on a shell never stepped. Given
     LAB_ROWS, it gives too how many rows each kind asked for made, from the ask until the line
     was said, the shell's tally read after the restart and once the line is out, so neither read
     lands inside the opening; none asked, None.
@@ -297,6 +299,8 @@ def opened_home(
             refused = f"LAB_WHOLE's opening of home wasn't whole and first: {opening!r}"
             raise AssertionError(refused)
         typed_from_home(shell, words_typed()[0])
+        if step := os.environ.get("LAB_STEP", ""):
+            stepped_from_home(shell, step, os.environ.get("LAB_STEP_KEY", "ret"))
     return opening, laid
 
 
@@ -467,26 +471,31 @@ def say_profiled(
 ) -> None:
     """Print each span's costliest places by their own time, or what the traces held instead.
 
-    Each trace is a life of the shell's, and their spans are added together. With no span, what
-    the profiler and the shell said of the debugger is printed too, as what's said leaves the
-    run with it. Given LAB_TRACES, each trace is printed too, packed, before any is read, so one
+    Each trace is a life of the shell's, and their spans are added together. A life whose
+    profiler wrote no trace is said by name. With no span, or such a life, what the profilers
+    and the shell said of the debugger is printed too, as what's said leaves the run with it. Given LAB_TRACES, each trace is printed too, packed, before any is read, so one
     that won't parse is printed with the rest; it's said by name and why, and left out.
     """
     written = [(trace, fresh) for trace, fresh in traces if trace.exists()]
+    # A life whose profiler wrote nothing is said by name, so a sum over fewer lives than ran
+    # is seen as such, with what the profilers said and how each ended.
+    unwritten = [trace.name for trace, _ in traces if not trace.exists()]
     with capsys.disabled():
         for trace, _ in written if os.environ.get("LAB_TRACES") else []:
             say_packed(trace)
     read, unread = lab_traces.readable(written)
     spans, opened = lab_traces.gathered(read, set(within_asked()))
     with capsys.disabled():
+        for name in unwritten:
+            print(f"lab-profile unwritten {name}: its profiler wrote no trace", flush=True)
         for line in unread:
             print(f"lab-profile unread {line}", flush=True)
         for name in [name for name in within_asked() if f"within-{name}" not in spans]:
             print(f"lab-profile within-{name}: never called while profiled", flush=True)
         say_held(read, opened)
+        for line in said if not spans or unwritten else []:
+            print(f"lab-profile said: {line}", flush=True)
         if not spans:
-            for line in said:
-                print(f"lab-profile said: {line}", flush=True)
             # The traces this run wrote, as the others are.
             ranges = sum(lab_traces.ranges_in(trace) for trace, _ in read)
             print(f"lab-profile: no search profiled, of {ranges} ranges", flush=True)
