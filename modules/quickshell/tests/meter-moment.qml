@@ -26,12 +26,15 @@ Item {
     // fired the first case's spending 68 ms late (2026-11-27). Held where a
     // case's time is made, it fires the spending late, or runs a step after
     // the spending it was meant to come before, so what the case would
-    // judge is the builder, not the meter. So a case is tried again rather
-    // than judged when a step ran more than `stepLate` after its time (a
-    // tick and the cases' own tick are 21 ms at most) or the cases' tick
-    // saw the thread held more than `held` within its spending's bounds. A
-    // hold anywhere else moves nothing judged, so it's let be. A case fails
-    // so only when its time was moved on every try.
+    // judge is the builder, not the meter. A late step alone moves
+    // nothing: the meter is told each step as it's timed, and a spending is
+    // judged from when its step really ran. So a case is tried again rather
+    // than judged only when a step meant to come before the spending ran
+    // more than `stepLate` late (past a driver's tick and the cases' own
+    // 5 ms tick) and after it, when its time fell past the case's span, or
+    // when the cases' tick saw the thread held more than `held` within its
+    // spending's bounds. A case fails so only when its time was moved on
+    // every try.
     readonly property int held: 40
     readonly property int stepLate: 25
     readonly property int tries: 5
@@ -115,14 +118,19 @@ Item {
 
     // What moved the case's time, or "" when nothing did.
     function moved(one) {
-        for (let step = 0; step < one.does.length; step++) {
-            const behind = did[step] - one.does[step][0];
-            if (behind > stepLate)
-                return `its step ${step} ran ${behind} ms late`;
+        if (heard !== null) {
+            for (let step = 0; step < one.does.length; step++) {
+                const meant = one.does[step][0];
+                const behind = did[step] - meant;
+                if (meant < heard.after && did[step] >= heard.after && behind > stepLate)
+                    return `its step ${step} ran ${behind} ms late, after the spending`;
+            }
         }
         if (one.after === null)
             return "";
         const due = (one.from < 0 ? 0 : did[one.from]) + one.after;
+        if (due + late > one.span)
+            return `its time of ${due} ms fell past its span of ${one.span} ms`;
         const hold = holds.find(([from, to]) => from < due + late && to > due - early);
         return hold === undefined ? ""
             : `the thread was held ${hold[1] - hold[0]} ms at its time of ${due} ms`;
