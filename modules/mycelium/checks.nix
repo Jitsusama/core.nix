@@ -2363,17 +2363,35 @@ in
               asks = (lib.head (lib.toList follower.Service.ExecStart)).text or "";
               before = services.${name}.Service.ExecStartPre or [ "" ];
               writes = toString (lib.head (lib.toList before));
+              lines = map lib.trim (lib.splitString "\n" asks);
+              value = lib.concatStringsSep "-" follower.Unit.X-Restart-Triggers;
+              said = "\${XDG_RUNTIME_DIR}/${name}.started-as";
+              compares = "&& [ \"$(cat \"${said}\" 2> /dev/null)\" != ${value} ]; then";
+              systemctl = "/systemctl --user";
+              running = "${systemctl} is-active --quiet ${name}.service \\";
+              # The gate's own two lines, in order, so a gate turned round
+              # or a value that gates nothing fails.
+              asksIfRunning = line: lib.hasPrefix "if /" line && lib.hasSuffix running line;
+              gating = pair: asksIfRunning pair.fst && pair.snd == compares;
+              gated = lib.any gating (lib.zipLists lines (lib.drop 1 lines));
+              restarts = lib.hasSuffix "${systemctl} --no-block try-restart ${name}.service";
             in
             services.${name}.Unit.X-SwitchMethod or null == "keep-old"
             && services.${name}.Unit.X-Restart-Triggers or [ ] == [ ]
             && follower.Unit.X-Restart-Triggers or [ ] != [ ]
             && !(lib.elem "${name}.service" (follower.Unit.After or [ ]))
-            && lib.hasInfix "--no-block try-restart ${name}.service" asks
-            && lib.hasInfix "is-active --quiet ${name}.service" asks
-            && lib.hasInfix "${name}.started-as" asks
-            && lib.hasInfix (lib.concatStringsSep "-" follower.Unit.X-Restart-Triggers) asks
+            && gated
+            && lib.any restarts lines
             && lib.hasPrefix "-" writes
             && lib.hasInfix "${name}-writes-how-it-starts" writes;
+          # No unit waits on a node's start: one ordered after a node that
+          # is restarting waits for its drain, past sd-switch's 120 s.
+          unordered = services: lib.all waitsOnNoNode (lib.attrValues services);
+          waitsOnNoNode = unit: lib.intersectLists nodes (unit.Unit.After or [ ]) == [ ];
+          nodes = [
+            "mycelium.service"
+            "mycelium-other.service"
+          ];
           # What restarts the home realm's follower, on this machine and on
           # one lending LEND.
           triggersOf = account: (followerOf account).Unit.X-Restart-Triggers;
@@ -3010,6 +3028,9 @@ in
         && followed home.systemd.user.services "mycelium"
         && followed home.systemd.user.services "mycelium-other"
         && followed bothLinux "mycelium"
+        && unordered home.systemd.user.services
+        && bothLinux ? mycelium-balance
+        && unordered bothLinux
         && drainFits drainingNode
         && inSeconds
         # A change to the lend changes what the follower is restarted by,

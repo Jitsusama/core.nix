@@ -707,7 +707,9 @@ in
         mycelium-balance = {
           Unit = {
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
-            After = [ "mycelium.service" ];
+            # Not ordered after the node: a switch restarting both would
+            # wait on the node's drain, which outlasts sd-switch's 120 s.
+            # Started first, it reads again once the node answers.
           };
           Service = {
             ExecStart = lib.escapeShellArgs balance;
