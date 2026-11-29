@@ -26,7 +26,7 @@
   "modules/disk-guard/tests/guard/daemon.rs" = 21;
   "modules/disk-guard/tests/guard/opens.rs" = 2;
   "modules/disk-guard/tests/guard/pool.rs" = 1;
-  "modules/disk-guard/tests/guard/serve.rs" = 8;
+  "modules/disk-guard/tests/guard/serve.rs" = 7;
   "modules/disk-guard/tests/guard/survey.rs" = 4;
   "modules/disk-loss-panic/disk-loss-panic.rs" = 9;
   "modules/firmware-notice/src/main.rs" = 6;
@@ -123,8 +123,6 @@
   "modules/update-to-main/src/session.rs" = 1;
   "modules/update-to-main/src/system.rs" = 11;
   "modules/update-to-main/tests/update/main.rs" = 11;
-  "modules/wifid/daemon/src/detail.rs" = 2;
-  "modules/wifid/daemon/src/service.rs" = 5;
   "modules/wifid/daemon/src/state.rs" = 18;
   "modules/wifid/daemon/src/supplicant.rs" = 7;
   "tests/desktop/launcher/desktop-launcher-finds-by-name-vm-test.py" = 1;
