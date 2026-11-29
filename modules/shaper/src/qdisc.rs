@@ -419,11 +419,9 @@ pub fn node_queue(json: &str) -> Option<crate::lanes::NodeQueue> {
     let cake = all
         .iter()
         .find(|q| q["kind"] == "cake" && q["parent"] == crate::lanes::NODE_CLASS)?;
-    let n = |key: &str| cake[key].as_u64().unwrap_or(0);
     Some(crate::lanes::NodeQueue {
         bytes: cake["bytes"].as_u64()?,
-        drops: n("drops"),
-        backlog: n("backlog"),
+        dropped: tins_of(cake).iter().map(|t| t.drops + t.marks).sum(),
     })
 }
 
@@ -651,8 +649,9 @@ mod tests {
         let nodes = LANES.replace(
             "]}]",
             r#"]},
-            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,"drops":5,
-             "tins":[{"sent_bytes":9000,"backlog_bytes":8000,"drops":5,"bulk_flows":30}]}]"#,
+            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,"drops":45,
+             "tins":[{"sent_bytes":9000,"backlog_bytes":8000,"drops":3,"ecn_mark":2,
+             "ack_drops":40,"bulk_flows":30}]}]"#,
         );
         assert_eq!(
             tins(&nodes),
@@ -668,10 +667,9 @@ mod tests {
             node_queue(&nodes),
             Some(crate::lanes::NodeQueue {
                 bytes: 9_000,
-                drops: 5,
-                backlog: 8_000
+                dropped: 5
             }),
-            "the nodes' CAKE wasn't read for their floor"
+            "the nodes' CAKE wasn't read for their floor, or its thinned ACKs were counted"
         );
         assert_eq!(
             node_queue(LANES),

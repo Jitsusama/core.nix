@@ -862,8 +862,13 @@ pub fn node_most(rate: u64) -> u64 {
     NODE_MOST.min(rate / 2)
 }
 
-/// The floor the nodes' class is assured, in kbit/s, up to `most`: all
-/// of it while their CAKE queues or drops, `pressed`, and otherwise what
+/// How much of the nodes' floor goes a second while it's past what they
+/// need, so a quiet second between bursts neither hands the VPN all of
+/// it back nor takes it away again the next.
+const NODE_FALL: f64 = 0.2;
+
+/// What the nodes need of their floor, in kbit/s, up to `most`: all
+/// of it while their CAKE drops or marks, `pressed`, and otherwise what
 /// it carried, `carried`, with `NODE_ROOM`. Taken off the split whatever
 /// the nodes sent, a fixed floor held the VPN's own CAKE, which the split
 /// sizes, 4.5 Mbit/s under the rate while the nodes were idle; HTB lends
@@ -876,13 +881,13 @@ pub fn node_floor(most: f64, carried: f64, pressed: bool) -> f64 {
     }
 }
 
-/// What the nodes' CAKE has counted: what it sent, dropped and holds, in
-/// bytes, packets and bytes.
+/// What the nodes' CAKE has counted: the bytes it sent, and the packets
+/// its tins dropped or marked for waiting. An ACK the ack-filter thinned
+/// is no wait, and the tins leave it out, as the qdisc's own drops don't.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NodeQueue {
     pub bytes: u64,
-    pub drops: u64,
-    pub backlog: u64,
+    pub dropped: u64,
 }
 
 /// Follows the nodes' CAKE, read each second, for their class's floor.
@@ -894,10 +899,12 @@ pub struct Nodes {
 
 impl Nodes {
     /// The nodes' floor, in kbit/s, at `t` seconds on a connection at
-    /// `rate` kbit/s, from their CAKE's counts now, `now` (`node_floor`).
-    /// A first read, or one at the same second, keeps the floor as it
-    /// was; a read that failed keeps it and forgets the counts, so the
-    /// next is taken as a first.
+    /// `rate` kbit/s, from their CAKE's counts now, `now`: what they need
+    /// (`node_floor`) at once when that's more, and otherwise falling by
+    /// `NODE_FALL` a second towards it. A first read, or one at the same
+    /// second, keeps the floor as it was; a read that failed keeps it and
+    /// forgets the counts, so the next is taken as a first. Counts that
+    /// start over read as nothing sent and nothing dropped.
     pub fn floor(&mut self, now: Option<NodeQueue>, t: f64, rate: u64) -> f64 {
         let most = crate::rate::float(node_most(rate));
         let Some(now) = now else {
@@ -910,8 +917,9 @@ impl Nodes {
         {
             let sent = crate::rate::float(now.bytes.saturating_sub(was.bytes));
             let carried = sent * 8.0 / 1000.0 / (t - at);
-            let pressed = now.drops > was.drops || now.backlog > 0;
-            self.floor = node_floor(most, carried, pressed);
+            let needed = node_floor(most, carried, now.dropped > was.dropped);
+            let fallen = self.floor * (1.0 - NODE_FALL).powf(t - at);
+            self.floor = needed.max(fallen);
         }
         self.floor = self.floor.min(most);
         self.floor
@@ -3352,8 +3360,8 @@ mod tests {
     }
 
     // The nodes' floor follows what their CAKE carried: all of its most
-    // while it queues or drops, a quarter past their use otherwise, and
-    // never over half a slow network's rate.
+    // once its tins drop or mark, a quarter past their use otherwise,
+    // falling a fifth a second, and never over half a slow network's rate.
     #[test]
     fn the_nodes_floor_follows_what_they_carry() {
         assert_eq!(node_most(10_800), 4_500);
@@ -3375,37 +3383,42 @@ mod tests {
             "the floor passed its most"
         );
         let mut nodes = Nodes::default();
-        let at = |bytes, drops, backlog| {
-            Some(NodeQueue {
-                bytes,
-                drops,
-                backlog,
-            })
-        };
-        let first = nodes.floor(at(0, 0, 0), 0.0, 10_800);
+        let at = |bytes, dropped| Some(NodeQueue { bytes, dropped });
+        let first = nodes.floor(at(0, 0), 0.0, 10_800);
         assert!(first.abs() < 1e-9, "a first read gave a floor of {first}");
         // 250,000 bytes in a second is 2,000 kbit/s.
-        let busy = nodes.floor(at(250_000, 0, 0), 1.0, 10_800);
-        assert!((busy - 2_500.0).abs() < 1e-9, "busy nodes got {busy}");
-        let queued = nodes.floor(at(500_000, 0, 3_000), 2.0, 10_800);
-        assert!((queued - 4_500.0).abs() < 1e-9, "queued nodes got {queued}");
-        let dropped = nodes.floor(at(750_000, 1, 0), 3.0, 10_800);
+        let busy = nodes.floor(at(250_000, 0), 1.0, 10_800);
+        assert!(near(busy, 2_500.0), "busy nodes got {busy}");
+        let same = nodes.floor(at(900_000, 9), 1.0, 10_800);
         assert!(
-            (dropped - 4_500.0).abs() < 1e-9,
-            "dropping nodes got {dropped}"
+            near(same, 2_500.0),
+            "a read at the same second moved it to {same}"
         );
-        let kept = nodes.floor(None, 4.0, 3_000);
+        let dropped = nodes.floor(at(1_150_000, 10), 2.0, 10_800);
+        assert!(near(dropped, 4_500.0), "dropping nodes got {dropped}");
+        // Quiet, it falls by a fifth a second rather than all at once.
+        let quiet = nodes.floor(at(1_150_000, 10), 3.0, 10_800);
+        assert!(near(quiet, 3_600.0), "a quiet second left {quiet}");
+        let restarted = nodes.floor(at(0, 0), 4.0, 10_800);
         assert!(
-            (kept - 1_500.0).abs() < 1e-9,
+            near(restarted, 2_880.0),
+            "counts starting over left {restarted}"
+        );
+        let kept = nodes.floor(None, 5.0, 3_000);
+        assert!(
+            near(kept, 1_500.0),
             "a failed read on a slow link kept {kept}"
         );
-        let again = nodes.floor(at(750_000, 1, 0), 5.0, 10_800);
+        let again = nodes.floor(at(0, 0), 6.0, 10_800);
         assert!(
-            (again - 1_500.0).abs() < 1e-9,
+            near(again, 1_500.0),
             "a read after a failure was a rate: {again}"
         );
-        let idle = nodes.floor(at(750_000, 1, 0), 6.0, 10_800);
-        assert!(idle.abs() < 1e-9, "idle nodes kept a floor of {idle}");
+        let mut idle = again;
+        for second in 7..40 {
+            idle = nodes.floor(at(0, 0), f64::from(second), 10_800);
+        }
+        assert!(idle < 10.0, "idle nodes kept a floor of {idle}");
     }
 
     // The split shares out what the nodes' floor leaves, so the five classes

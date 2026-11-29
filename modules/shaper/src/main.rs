@@ -3047,6 +3047,12 @@ fn held(shaped: &BTreeMap<String, Shaped>, vpns: &BTreeMap<String, Vpn>) -> BTre
         .collect()
 }
 
+/// Whether a device's queues, `json`, are any the shaper made, this
+/// version or one before, so a link it no longer holds is swept of them.
+fn swept(json: &str) -> bool {
+    qdisc::ours(json) || lanes::laned_by_any(json) || qdisc::vpn_ours(json)
+}
+
 /// Takes away every queue the shaper made but on the devices `kept`.
 fn sweep(kept: &BTreeSet<String>) {
     let Ok(devices) = fs::read_dir("/sys/class/net") else {
@@ -3065,7 +3071,7 @@ fn sweep(kept: &BTreeSet<String>) {
         let Some(json) = queues_of(&name) else {
             continue;
         };
-        if qdisc::ours(&json) || lanes::laned_by_any(&json) || qdisc::vpn_ours(&json) {
+        if swept(&json) {
             let _ = sh(&words(&format!("tc qdisc del dev {name} root")));
             let _ = sh(&words(&format!("tc qdisc del dev {name} ingress")));
         }
@@ -4480,6 +4486,24 @@ mod tests {
     // A read that failed changes nothing: install leaves the link, look
     // doesn't put its queues back, and its VPN isn't counted taken up
     // (round 5's F58 and F59).
+    // A link left with lanes from before the nodes' class is swept of
+    // them, though install never adopts them (#7591 round 1's F7).
+    #[test]
+    fn the_sweep_takes_lanes_of_any_version() {
+        let before_the_nodes = UNTURNED.replace(
+            r#",
+        {"kind":"cake","handle":"6:","parent":"1:6"}"#,
+            "",
+        );
+        assert_ne!(
+            before_the_nodes, UNTURNED,
+            "the nodes' CAKE wasn't taken out"
+        );
+        assert!(swept(&before_the_nodes), "older lanes were left on a link");
+        assert!(swept(LANED), "this version's lanes were left on a link");
+        assert!(!swept(THE_KERNELS), "the kernel's own queue was swept");
+    }
+
     #[test]
     fn a_read_that_failed_leaves_the_queues_as_they_are() {
         assert_eq!(
