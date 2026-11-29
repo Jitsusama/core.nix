@@ -10,7 +10,9 @@ fails its case, and one that would hang is run on a thread of its own, so it fai
 than hanging this test. A line is answered as the daemon hears it, exactly, and a half line
 only once the copier closed its standard output, as the daemon reads whole lines and would
 never hear one held open after. What a read took past its line is pinned too: it comes
-first in how the copier ended, and a refusal keeps none of it.
+first in how the copier ended, and a refusal keeps none of it. Long because every case
+here pins one file's reads and kills with the same fake copiers and the one loaded check,
+so a split would only part cases that change together when those reads do.
 
 usage: copier-check-reads-bounded-test.py <bash> <copier-keeps-a-secret-in-memory.py>
 """
