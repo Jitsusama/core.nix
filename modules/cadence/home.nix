@@ -332,9 +332,11 @@ in
 
     # Stops the asks about claims of his rule, as ruled.rs reads it: a file
     # rather than the hour unit's environment, so a run by hand asks no one
-    # either.
+    # either. Forced, since a switch made by hand to stop the asks at once
+    # would otherwise leave the activation that declares it refusing to run.
     xdg.configFile."cadence/rulings-asks-off" = lib.mkIf (!cfg.askRulings) {
       text = "";
+      force = true;
     };
 
     # A newline would split one owner into lines the flags never had, and an

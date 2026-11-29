@@ -259,9 +259,17 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 /// account's config folder under `home` says, so the timer's run and one
 /// by hand read the same switch.
 fn rulings_asked(home: &Path) -> bool {
-    let config_home =
-        std::env::var_os("XDG_CONFIG_HOME").map_or_else(|| home.join(".config"), PathBuf::from);
-    measures::ruled::asking(&config_home)
+    measures::ruled::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")))
+}
+
+/// The account's config folder: `xdg`, the value of `XDG_CONFIG_HOME`,
+/// where it's an absolute path, else `.config` under `home`. An empty or
+/// relative value is ignored, as the XDG spec has it, since read from the
+/// folder the hour happened to start in it would miss the switch.
+fn config_home(home: &Path, xdg: Option<std::ffi::OsString>) -> PathBuf {
+    xdg.map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .unwrap_or_else(|| home.join(".config"))
 }
 
 /// Files the asks about claims of his rule in `ledger`, unless `asking`
@@ -1180,6 +1188,28 @@ mod tests {
             midnight_ms(1_795_057_200, &toronto),
             1_794_978_000_000,
             "the day turned at midnight UTC rather than here"
+        );
+    }
+
+    #[test]
+    fn the_config_folder_is_home_s_unless_xdg_names_an_absolute_one() {
+        let home = Path::new("/home/t");
+        let fallback = home.join(".config");
+        assert_eq!(config_home(home, None), fallback, "unset didn't fall back to home");
+        assert_eq!(
+            config_home(home, Some("".into())),
+            fallback,
+            "an empty XDG_CONFIG_HOME was read as the folder the hour started in"
+        );
+        assert_eq!(
+            config_home(home, Some("conf".into())),
+            fallback,
+            "a relative XDG_CONFIG_HOME was read as the folder the hour started in"
+        );
+        assert_eq!(
+            config_home(home, Some("/etc/xdg-t".into())),
+            PathBuf::from("/etc/xdg-t"),
+            "an absolute XDG_CONFIG_HOME wasn't the config folder"
         );
     }
 }

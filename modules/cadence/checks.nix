@@ -114,7 +114,8 @@ onLinux {
   # `askRulings = false` writes the file ruled.rs reads as the asks about
   # claims of his rule switched off, under the name ruled.rs gives it, and
   # left on writes none: a name the two didn't share would leave the asks
-  # on whatever the option said.
+  # on whatever the option said. It's forced, so a switch made by hand first
+  # can't stop the activation that declares it.
   cadence-asks-about-his-rulings-switch-off =
     let
       name = "cadence/rulings-asks-off";
@@ -126,8 +127,13 @@ onLinux {
       };
     in
     holds "cadence-asks-about-his-rulings-switch-off"
-      "askRulings = false doesn't write the file ruled.rs reads as the asks switched off, or left on writes it, so the option doesn't reach the hour."
-      (lib.hasInfix named source && (files off) ? "${name}" && !((files exampleLaptop) ? "${name}"));
+      "askRulings = false doesn't write, forced, the file ruled.rs reads as the asks switched off, or left on writes it, so the option doesn't reach the hour."
+      (
+        lib.hasInfix named source
+        && (files off) ? "${name}"
+        && ((files off).${name}.force or false)
+        && !((files exampleLaptop) ? "${name}")
+      );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole

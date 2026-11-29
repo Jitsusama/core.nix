@@ -1172,6 +1172,48 @@ fn claims_sent_in_one_second_keep_their_order_however_they_are_listed() {
 }
 
 #[test]
+fn senders_are_asked_unless_the_switch_is_there_or_the_folder_cant_be_read() {
+    let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
+    assert!(asking(dir.path()), "no switch, yet senders weren't asked");
+    let off = dir.path().join(SWITCHED_OFF);
+    fs::create_dir_all(off.parent().expect("the switch has a folder"))
+        .expect("the switch's folder couldn't be made");
+    fs::write(&off, "").expect("the switch couldn't be made");
+    assert!(!asking(dir.path()), "the switch was there, yet senders were asked");
+    // A file where the config folder should be can't be read through, for
+    // root as for anyone, so it stands for a folder that can't be read.
+    let blocked = dir.path().join("not-a-folder");
+    fs::write(&blocked, "").expect("the stand-in file couldn't be made");
+    assert!(
+        !asking(&blocked),
+        "a config folder that couldn't be read asked senders a switch may spare"
+    );
+}
+
+#[test]
+fn the_count_says_no_sender_is_asked_only_when_asks_are_off() {
+    let count = Measure {
+        key: KEY.to_owned(),
+        class: Class::Cells,
+        says: "claims".to_owned(),
+        now: 1.0,
+        target: Some(0.0),
+        owner: "T6E7X6".to_owned(),
+        behind: Vec::new(),
+    };
+    let mut asked = vec![count.clone()];
+    unasked(&mut asked, true);
+    assert_eq!(asked[0].says, "claims", "asking, the count still said no one is asked");
+    let mut spared = vec![count];
+    unasked(&mut spared, false);
+    assert_eq!(
+        spared[0].says,
+        format!("claims{UNASKED}"),
+        "asks off, the count didn't say no sender is asked"
+    );
+}
+
+#[test]
 fn with_no_messages_folder_or_one_that_cant_be_listed_the_measure_is_left_unjudged() {
     let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
     let home = dir.path();
