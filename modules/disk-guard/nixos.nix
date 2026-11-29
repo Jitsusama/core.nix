@@ -104,9 +104,10 @@ in
     # subvolume it marks under, and keeps to half the groups the account may
     # hold. Work trees and quests' scratch folders can each be a subvolume,
     # and the kernel's default of 128 would leave it 64, short of a machine
-    # with a few hundred of them. A group costs a descriptor and a queue
-    # that holds only what it hasn't read.
-    boot.kernel.sysctl."fs.fanotify.max_user_groups" = lib.mkDefault 1024;
+    # with a few hundred of them: scratch claims within half the guard's
+    # groups, so 2,048 leaves it 512 ids beside the builds'. A group costs a
+    # descriptor and a queue that holds only what it hasn't read.
+    boot.kernel.sysctl."fs.fanotify.max_user_groups" = lib.mkDefault 2048;
 
     # The machine's chores yield to what Joel uses, as the account's guard
     # does in its own background.slice. In system.slice the guard had the

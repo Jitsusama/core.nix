@@ -364,7 +364,7 @@ or launchd, and [`home.nix`][2] the account's.
   folders right in it too, filing what opens there under the entry a survey
   offers, so a live quest's script a timer runs is dated by its runs, not
   only its writes. A group per Btrfs subvolume is needed, up to half of what
-  the account may hold (the machine module raises that to 1,024), and
+  the account may hold (the machine module raises that to 2,048), and
   scratch claims groups only within half of the watch's, so builds keep the
   rest; a folder left unmarked is dated by its writes. A replaced build is an older build
   beside a newer one: of its crate, for a library, or of its unit, for an

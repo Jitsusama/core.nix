@@ -325,7 +325,7 @@ impl Guard {
     fn mark_scratch(&self, watch: &crate::opens::Watch) {
         let mut unmarked = 0_usize;
         let mut why = None;
-        let share = watch.most() / 2;
+        let share = crate::opens::Watch::most() / 2;
         for root in self.scratch_roots() {
             for dir in crate::scratch::heard_folders(&root) {
                 // One gone since it was listed has nothing left to date.

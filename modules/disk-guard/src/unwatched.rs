@@ -41,6 +41,15 @@ impl Watch {
         match self.never {}
     }
 
+    pub fn watch_within(&self, _dir: &Path, _share: usize) -> io::Result<Vec<u8>> {
+        match self.never {}
+    }
+
+    /// No groups, as there's no watch to make any.
+    pub fn most() -> usize {
+        0
+    }
+
     pub fn wait(&self, _within: Duration) -> io::Result<Vec<Seen>> {
         match self.never {}
     }

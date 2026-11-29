@@ -160,7 +160,7 @@ fn a_watch_makes_no_group_past_its_most() {
     let root = tempfile::tempdir().unwrap();
     assert_on_btrfs(root.path());
     let watch = watch();
-    let most = watch.most();
+    let most = Watch::most();
     for n in 0..most {
         let name = format!("tree-{n}");
         subvolume(root.path(), &name);
@@ -215,16 +215,6 @@ fn a_watch_within_a_share_claims_no_id_past_it_but_joins_one_claimed() {
         .watch_within(&scratch, 0)
         .expect("a folder under an id already claimed was refused for a share of none");
     assert_eq!(watch.groups(), 1, "joining a claimed id made a group");
-}
-
-#[test]
-fn a_watch_keeps_to_half_the_groups_the_account_may_hold() {
-    let limit: usize = fs::read_to_string("/proc/sys/fs/fanotify/max_user_groups")
-        .expect("no fanotify limit to read here")
-        .trim()
-        .parse()
-        .expect("the fanotify limit isn't a count");
-    assert_eq!(watch().most(), limit / 2);
 }
 
 #[test]

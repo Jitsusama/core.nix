@@ -47,9 +47,6 @@ pub struct Watch {
     /// The folders forgotten since [`Watch::tidy`] last said which, so
     /// what was heard of them can be forgotten too.
     forgot: Mutex<Vec<PathBuf>>,
-    /// The most groups this watch makes: half of what the account may
-    /// hold, read once as it starts.
-    most: usize,
     me: i32,
 }
 
@@ -84,6 +81,21 @@ fn most_groups() -> usize {
         .ok()
         .and_then(|limit| limit.trim().parse::<usize>().ok())
         .map_or(MOST_GROUPS, |limit| (limit / 2).max(1))
+}
+
+/// How many of `groups` mark under a filesystem id.
+fn claimed(groups: &[Arc<Group>]) -> usize {
+    groups
+        .iter()
+        .filter(|group| group.fsid.get().is_some())
+        .count()
+}
+
+/// The refusal of a folder whose id would need a group past `most`.
+fn past(most: usize) -> io::Error {
+    io::Error::other(format!(
+        "its subvolume would need a fanotify group past the {most} it may claim"
+    ))
 }
 
 /// A new fanotify group that names files by handle and never blocks.
@@ -131,7 +143,6 @@ impl Watch {
             groups: Mutex::new(vec![Arc::new(Group::new(None)?)]),
             dirs: Mutex::new(HashMap::new()),
             forgot: Mutex::new(Vec::new()),
-            most: most_groups(),
             // The kernel reports pids as signed, and gives none past i32::MAX.
             me: std::process::id().cast_signed(),
         })
@@ -145,7 +156,7 @@ impl Watch {
     /// no group marks yet gets a group of its own, up to [`Watch::most`],
     /// once the groups of ids whose folders have all gone are given back.
     pub fn watch(&self, dir: &Path) -> io::Result<Vec<u8>> {
-        self.watch_within(dir, self.most)
+        self.watch_within(dir, usize::MAX)
     }
 
     /// Watches `dir` as [`Watch::watch`] does, but claims a group for a
@@ -154,7 +165,8 @@ impl Watch {
     /// matters more. A folder under an id already claimed always joins its
     /// group.
     pub fn watch_within(&self, dir: &Path, share: usize) -> io::Result<Vec<u8>> {
-        let most = share.min(self.most);
+        let whole = Watch::most();
+        let most = share.min(whole);
         let folder = folder(dir)?;
         let key = key(&folder)?;
         let fsid: [u8; 8] = key[..8].try_into().map_err(io::Error::other)?;
@@ -162,26 +174,26 @@ impl Watch {
         // the daemon's mark does, since reading a folder's handle on a
         // loaded disk can take seconds, in which the listener would wait
         // on them and the kernel's queue could overflow.
-        let marked = self
-            .groups
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .any(|group| group.fsid.get() == Some(&fsid));
+        let (marked, claimed) = {
+            let groups = self.groups.lock().unwrap_or_else(PoisonError::into_inner);
+            let marked = groups.iter().any(|group| group.fsid.get() == Some(&fsid));
+            (marked, claimed(&groups))
+        };
+        // A lesser share already spent is refused before reading which
+        // folders have gone, which costs every watched folder's handle and
+        // would be paid for each scratch folder refused, hundreds an hour.
+        // The groups of gone ids still come back with the walk's tidy.
+        if !marked && most < whole && claimed >= most {
+            return Err(past(most));
+        }
         let gone = if marked { Vec::new() } else { self.gone_now() };
         let mut groups = self.groups.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(found) = groups.iter().find(|group| group.fsid.get() == Some(&fsid)) {
             mark(&found.fd, &folder)?;
         } else {
             self.give_back(&mut groups, &gone);
-            let claimed = groups
-                .iter()
-                .filter(|group| group.fsid.get().is_some())
-                .count();
-            if claimed >= most {
-                return Err(io::Error::other(format!(
-                    "its subvolume would need a fanotify group past the {most} it may claim"
-                )));
+            if claimed(&groups) >= most {
+                return Err(past(most));
             } else if let Some(unused) = groups.iter().find(|group| group.fsid.get().is_none()) {
                 mark(&unused.fd, &folder)?;
                 // Under the groups' lock, so no other id took it meanwhile.
@@ -266,9 +278,10 @@ impl Watch {
     }
 
     /// The most groups this watch makes: half of the fanotify groups the
-    /// account may hold.
-    pub fn most(&self) -> usize {
-        self.most
+    /// account may hold, read as it's asked, so a limit raised while the
+    /// guard runs counts from the next group it needs.
+    pub fn most() -> usize {
+        most_groups()
     }
 
     /// How many fanotify groups the watch holds.
