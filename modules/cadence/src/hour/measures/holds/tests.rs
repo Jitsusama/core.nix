@@ -342,6 +342,25 @@ fn only_a_stop_standing_on_disk_parks_the_hold_kept_for_it() {
         ["0000000a"],
         "an unread stop parked a hold"
     );
+    // Counted, it says why, as it may be one a standing stop keeps
+    // (#7532's whole round, F88).
+    let unread = read(home.path(), "", NOW).behind;
+    assert!(
+        unread.len() == 1 && unread[0].contains(UNREAD),
+        "a safe word's hold counted with its stop unread didn't say so: {unread:?}"
+    );
+    let others = holds_read(
+        &[sent("0000000f", 100, "16V6F4", "hold")],
+        "",
+        NOW,
+        &BTreeSet::new(),
+        true,
+    );
+    assert!(
+        !others.behind[0].contains(UNREAD),
+        "a hold no stop could keep said it counted for want of the stops: {:?}",
+        others.behind
+    );
     fs::write(
         home.path()
             .join("pi/agentic-harness.pi/mesh-workflow/pineapple/s2.json"),
@@ -352,6 +371,11 @@ fn only_a_stop_standing_on_disk_parks_the_hold_kept_for_it() {
         held(stands, named_by_file),
         ["0000000b"],
         "an unread note parked its hold"
+    );
+    let torn = read(home.path(), "", NOW).behind;
+    assert!(
+        torn.len() == 1 && torn[0].contains(UNREAD),
+        "a safe word's hold counted with its note unread didn't say so: {torn:?}"
     );
 }
 
