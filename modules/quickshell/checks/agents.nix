@@ -53,7 +53,8 @@
   # The safe word's rows in For You, as the real pineapple serve serves them
   # from the stops written here, name Return in the foot only where Return
   # opens something, a web link, and another kind's foot is as the launcher
-  # made it; each draws a drawer, only a linked one's offering Open by Return
+  # made it; each draws a drawer, only a linked one's offering Open by Return,
+  # which opens its link through xdg-open
   # (modules/quickshell/tests/safe-word-rows.qml), with the launcher and
   # niri stood in.
   a-safe-word-stop-offers-open-only-with-a-link =

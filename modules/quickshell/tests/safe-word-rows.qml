@@ -6,7 +6,8 @@ pragma ComponentBehavior: Bound
 // in the foot: one whose where is words opens nothing on Return, so its
 // foot names no Return and keeps its other keys, while another kind's
 // foot is as the launcher made it (launcher/FootReturn.js). Each stop is
-// a thing with a drawer, and only the linked one's offers Open by Return.
+// a thing with a drawer, and only the linked one's offers Open by Return,
+// as its body says, Return opening its link through xdg-open.
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
@@ -133,6 +134,19 @@ ShellRoot {
                 root.actsSaid(plate), [[Words.name("pineapple:act:open"), "\u21b5"],
                     [Words.name("verb:pineapple:resume"), ""],
                     [Words.name("verb:pineapple:widen"), ""]]);
+        }],
+        ["a linked stop's Return opens its link, as its drawer says", () => {
+            const row = root.served(root.linked);
+            const body = root.drawn(row).body;
+            Expect.expect("a linked stop's drawer says Return opens where it was said",
+                body.includes("Return opens where it was said"), body);
+            // Return on a row that stays runs it (Launcher.qml's run), and
+            // niri's stand-in keeps what that asks it to spawn.
+            const before = Niri.spawned.length;
+            row.run();
+            Expect.same("Return on a linked stop opens its link through xdg-open",
+                Niri.spawned.slice(before),
+                [["xdg-open", "https://example.slack.com/archives/C1/p1"]]);
         }],
         ["an unlinked stop's drawer offers no Open, its Return opening nothing", () => {
             const row = root.served(root.unlinked);

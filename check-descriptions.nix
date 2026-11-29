@@ -257,8 +257,9 @@
     a safe-word stop in For You, as pineapple serve serves it, names Return in the launcher's foot
     only where it has a web link to open, one whose where is words naming none and keeping its
     other keys, while another kind's foot, a still row's included, is as the launcher made it;
-    each stop's row draws a drawer, the linked one's offering Open by Return and the other's
-    only its verbs, Return on it opening nothing
+    each stop's row draws a drawer, the linked one's offering Open by Return, as its body says,
+    Return opening its link through xdg-open, and the other's only its verbs, Return on it opening
+    nothing
   '';
   a-hosted-viewer-reopens-where-it-was = ''
     Reopen Them All opens only the viewer of a session pi's host brought back, never its pi,
