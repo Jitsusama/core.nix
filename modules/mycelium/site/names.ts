@@ -1,6 +1,7 @@
-// What each cell is called on the map, and the group a cell in no network
-// gathers in, decided from the cell's record apart from the drawing
-// (view.js), so each can be tried on its own.
+// What each cell is called on the map, what each kind of network its cells
+// share is called and found by, and the group a cell in no network gathers
+// in, decided from the records apart from the drawing (view.js), so each can
+// be tried on its own.
 
 /** Words that never end a cut, since each leads into what was cut off. */
 const SMALL: ReadonlySet<string> = new Set([
@@ -367,5 +368,24 @@ const gatheredOn = <Cell extends { machine?: string | null }, Hub extends Gather
     .map((hub) => ({ ...hub, cells: hub.cells.filter((cell) => cell.machine === machine) }))
     .filter((hub) => hub.cells.length > 0);
 
+/**
+ * What each kind of shared thing a network gathers round is called in words.
+ * The model keeps only the networks whose kind is named here, so the panel
+ * and the map's drawing never meet a kind without its word.
+ */
+const SHARED_WORD: Readonly<Record<string, string>> = {
+  project: "quest",
+  repository: "repository",
+  group: "group",
+  ties: "network of ties",
+};
+
+/**
+ * What find reads a shared network by: its title and its whole name, the
+ * two its knot is labelled by, so a network the map names is one find finds.
+ */
+const foundBy = (n: { readonly key: string; readonly title?: string | null }): string =>
+  `${n.title ?? ""} ${n.key}`;
+
 export type { Form, Gathering, Name, NamedFrom };
-export { cut, gatheredOn, gatheringOf, homeOf, nameOf, SMALL, wholesOf };
+export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SHARED_WORD, SMALL, wholesOf };

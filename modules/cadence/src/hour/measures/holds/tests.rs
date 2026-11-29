@@ -215,6 +215,21 @@ fn a_stops_hold_is_parked_only_while_kept_for_a_standing_stop() {
          one not sent as the harness's, was parked"
     );
     assert_eq!(m.owner, "16V6F4", "a stop's sender answered for the holds");
+    // One sent as the harness's that no stop keeps is no cell's to answer
+    // as its holder, so the measure's owner answers for it, in its line
+    // and as the oldest (#7532's whole round, F52, F54).
+    assert!(
+        m.behind[1].ends_with(&format!(" · {OWNER}")),
+        "a hold no stop keeps was put to the harness's address, which no cell \
+         reads: {:?}",
+        m.behind
+    );
+    let unkept = holds_while(&all[2..], "", NOW, &parked);
+    assert_eq!(
+        unkept.owner, OWNER,
+        "the oldest hold, sent as the harness's and kept for no stop, made its \
+         address the measure's owner"
+    );
     let alone = holds_while(&all[..1], "", NOW, &parked);
     assert!(
         alone.now < 0.5 && alone.owner == OWNER,

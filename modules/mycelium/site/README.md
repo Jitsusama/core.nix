@@ -42,7 +42,8 @@ written (site.sh). Then its seams: site.ts hands it each reading, layout.ts says
 stands, canvas.ts what the ground layer touches and says, shape.ts when
 a reading draws the whole map again, keys.ts what each key it hears asks,
 outline.ts which rows the tree shows and where its keys go, words.ts what
-each thing is in words, names.ts what each cell is called and where one in
+each thing is in words, names.ts what each cell is called, what each kind of
+network its cells share is called and found by, and where one in
 no network gathers, when.ts how a time is said, health.ts how each
 thing stands, doing.ts what each is doing, spend.ts what each spent,
 waits.ts what waits and what holds, sprout.ts what new work hands the

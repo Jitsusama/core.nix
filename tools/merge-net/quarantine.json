@@ -251,19 +251,6 @@
     "test": "vm-the-vpn-takes-the-quick-way"
   },
   {
-    "at": 1795787332,
-    "commit": "9adb110c49997b410467f8f131b6447eff612eb6",
-    "due": "2026-11-29",
-    "due_why": "Its owner, XY9H5C, mends it with #7137: niri says the cat's window scrolled off before it says the keys left it, and seatless, the cat never rode that scroll. It failed so at 9adb110c, and at #7157's gate, which doesn't touch the cat. While it stands, nothing catches a change that stops the cat walking along the strip to a column off the screen. It fails the check's exit code even so, so until #7137 lands it holds back the twenty clean runs the check's two older entries wait on, whose dues moved two days past this one's. #7137 is due by 2026-11-28, and this entry comes off once the case has passed at #7137's gate and at ten net runs after it merges; if #7137 misses its date, its owner moves this due and says why.",
-    "owner_pr": 7137,
-    "owner_session": "XY9H5C",
-    "reason": "failed at 9adb110c, the cat left behind as its window scrolled off",
-    "subtests": [
-      "test_a_column_off_the_screen_is_walked_to_along_the_strip"
-    ],
-    "test": "the-margin-cat-follows-the-keys-on-niri"
-  },
-  {
     "at": 1795955407,
     "commit": "c1ff21d0d2b681b5758984a51192243693988c17",
     "due": "2026-11-29",
@@ -275,5 +262,18 @@
       "test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row"
     ],
     "test": "the-launcher-answers-whats-typed-on-niri"
+  },
+  {
+    "at": 1795787332,
+    "commit": "9adb110c49997b410467f8f131b6447eff612eb6",
+    "due": "2026-12-01",
+    "due_why": "Its owner, XY9H5C, mended its first cause with #7137: niri says the cat's window scrolled off before it says the keys left it, and seatless, the cat never rode that scroll. It failed so at 9adb110c, and at #7157's gate, which doesn't touch the cat. One of four runs on a loaded lender (2026-11-28) had two steps 26 px apart, more than two of the cat's size, which the case's old message gave without their times. #7520 holds each step to its fastest leg over the walk's clock between them, so a frame a loaded builder holds is no jump, and its message now gives each step's time; but which cause that run had can't be read from its log. So this entry comes off at ten net runs in a row after #7520 merges, or, if one fails, its owner reads the step times it gives, fixes that cause, and moves this due saying why. While it stands, nothing catches a change that stops the cat walking along the strip to a column off the screen. It fails the check's exit code even so, so it holds back the twenty clean runs the check's two older entries wait on. Moved from 2026-11-29 on 29 Nov, with #7520.",
+    "owner_pr": 7520,
+    "owner_session": "XY9H5C",
+    "reason": "failed at 9adb110c, the cat left behind as its window scrolled off; then two steps 26 px apart on a loaded lender",
+    "subtests": [
+      "test_a_column_off_the_screen_is_walked_to_along_the_strip"
+    ],
+    "test": "the-margin-cat-follows-the-keys-on-niri"
   }
 ]

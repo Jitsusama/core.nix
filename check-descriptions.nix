@@ -167,6 +167,11 @@
   a-mac-sudo-takes-touch-id = ''
     every Mac's sudo lets Touch ID answer it, in the file macOS updates keep
   '';
+  a-machines-passwords-build-has-no-cargo-feature = ''
+    the passwords daemon a machine installs is built with no cargo feature, for its build or its
+    tests, and none on by default, so only the tests' own build lets holding kitty's socket stand
+    alone where the kernel can't say who made it listen
+  '';
   a-machines-unfree-names-join-cores-on-darwin = ''
     an unfree package a Mac names for itself is allowed beside those core names, and the Mac
     workstation, with every module core gives a Mac, still refuses one nobody names
@@ -2540,8 +2545,12 @@
     pi's cancel when pi leaves it, and one whose body is still being read as cut, by a drain or by
     a stop as it leaves idle, refuses a drain of none and each flag it no longer takes, telling
     them by their words, keeps its socket to its account, from a second
-    relay and off a file or a link that isn't a socket, and logs nothing of a header or a body, a
-    failure included; and its own cases hold a ping from behind an upload, with little held
+    relay and off a file or a link that isn't a socket, handed over to a new build ends the answer
+    in hand whole while the new build takes the next, refuses a hand-over to a build that can't
+    serve and carries on, refuses one asked by any process but its reload and carries on, passes
+    a hand-over with no relay to ask, one nothing takes, or one its systemctl can't vouch for,
+    saying to restart the relay, which keeps its build, and logs nothing of a header or a body,
+    a failure included; and its own cases hold a ping from behind an upload, with little held
     unsent in its sockets and short frames, retire a connection by its number alone, sparing one
     opened since, and at most once a minute for a reset, have the kernel probe by count alone
     each connection still open as a relay finds the machine slept, however it was retired, and
@@ -2555,9 +2564,12 @@
   model-relay-runs-in-background-slice = ''
     model-relay is installed only where a machine names an origin, listens where only its account
     may ask, removes its socket when stopped, runs with its socket in background.slice, forwards
-    to the origin named alone, outlasts a switch, stops waiting on its answers in time to leave
-    before its stop timeout, keeps more connections than its default and no more than it takes,
-    and tells every pi where to find it
+    to the origin named alone, is handed over to the new build by a switch's reload rather than
+    restarted, its lend's and control's sockets the account's alone and named as its source reads
+    them, sees of the runtime folder only systemd's notify socket, the user manager's own and its
+    control socket, is told the systemctl that names its reload, stops waiting on its answers in
+    time to leave before its stop timeout, keeps more connections than its default and no more
+    than it takes, and tells every pi where to find it
   '';
   mona-sans-vf-is-the-whole-face = ''
     the graphical role's fontconfig, asked for Mona Sans VF by name as GitHub asks, gives the variable
@@ -3423,18 +3435,21 @@
   '';
   passwords-copier-check-reads-are-bounded = ''
     the copier check's reads of a copier each answer within its patience, a child holding the
-    copier's standard error open, a copier never ending, killed with its group, and a child it
-    left outside that group holding its pipes, a reader never reading, a copier saying
-    nothing, one saying half a line and holding on and one pouring out a line with no end
-    included; a line is read whole and exactly, as the daemon reads it, so one said in pieces
-    is joined, two said at once are answered in turn, 'ready ' is never 'ready', nor is
-    'ready' and a carriage return said last, one past a cap is answered no further than it,
-    the next read reading on and never answering its rest as a word, and a half line is
-    answered as said only once the copier closed its standard output, and finished by the
-    next read if it was held open; what was read past a line comes first in how the copier
-    ended, a refusal keeps none of it, a copier with no pipe to read raises as the check's own
-    wiring fault, and a read or a case that raised fails saying what it raised, the cases
-    after it still run
+    copier's standard error open, a copier never ending, killed with its group, its child seen
+    to die, a child it left outside that group, seen to have left it, holding its pipes, a
+    copier that moved out of its group, killed by its pid, a reader never reading, a copier
+    saying nothing, one saying half a line and holding on and one pouring out a line with no end
+    included; no group is killed once its copier was waited for, as its pid may be reused, so a
+    copier that ended is seen to end unwaited, and refused or killed with what it left in its
+    group, its child seen to die; a line is read whole and exactly, as the daemon reads it, so
+    one said in pieces is joined, two said at once are answered in turn, 'ready ' is never
+    'ready', nor is 'ready' and a carriage return said last, one past a cap is answered no
+    further than it, the next read reading on and never answering its rest as a word but the
+    line after it whole, and a half line is answered as said only once the copier closed its
+    standard output, and finished by the next read if it was held open; what was read past a
+    line comes first in how the copier ended, a refusal keeps none of it, a copier with no pipe
+    to read raises as the check's own wiring fault, and a read or a case that raised fails
+    saying what it raised and where, the cases after it still run
   '';
   passwords-copier-keeps-a-secret-in-memory-on-niri = ''
     on a nested niri, Passwords' copier, given a secret on its standard input as the daemon gives
