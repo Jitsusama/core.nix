@@ -478,10 +478,15 @@ impl Store for Folders {
     fn supersede(&self, machine: &str) -> io::Result<()> {
         let file = format!("{}.newer", safe(machine)?);
         // A last mark that can't be read refuses the ask, as one written
-        // without it might equal the mark the link holding the claim keeps.
-        let at = self
-            .superseded(machine)?
-            .map_or_else(now, |last| now().max(last + 1));
+        // without it might equal the mark the link holding the claim keeps;
+        // a read that fails heals by itself. One read whole but no mark at
+        // all never will, and no link can hold what it never parsed, so the
+        // ask writes a mark of its own over it.
+        let last = match self.superseded(machine) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            read => read?,
+        };
+        let at = last.map_or_else(now, |last| now().max(last + 1));
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
@@ -2600,6 +2605,28 @@ mod tests {
             std::thread::yield_now();
         };
         assert!(again.is_some(), "a dropped claim is free again");
+    }
+
+    #[test]
+    fn an_ask_writes_over_a_mark_that_is_no_mark() {
+        let (_dir, store) = store();
+        fs::create_dir_all(&store.claims).expect("the claims folder is made");
+        fs::write(store.claims.join("kestrel.newer"), "torn").expect("a garbled mark");
+        assert_eq!(
+            store.superseded("kestrel").map_err(|error| error.kind()),
+            Err(io::ErrorKind::InvalidData),
+            "the garbled mark is told apart from no ask"
+        );
+        store
+            .supersede("kestrel")
+            .expect("the ask is kept, as no link holds a mark it never parsed");
+        assert!(
+            store
+                .superseded("kestrel")
+                .expect("the mark reads now")
+                .is_some(),
+            "the ask's own mark stands in its place"
+        );
     }
 
     #[test]
