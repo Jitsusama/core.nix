@@ -135,8 +135,8 @@ fn walks(wanted: &[(Named, i64)], known: &BTreeSet<Named>) -> BTreeMap<String, i
 
 /// The changes of `wanted` merged, `known` among them, and the repositories
 /// whose main couldn't be read: each repository still wanting one has its
-/// main's first-parent subjects read once, from its `origin/main` where it
-/// has one, else its `main`.
+/// main's first-parent subjects read once, from its main as `main_of` finds
+/// it.
 fn merged(
     wanted: &[(Named, i64)],
     repos: &Checkouts,
@@ -209,19 +209,54 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
     Some(merges)
 }
 
-/// A checkout's main: its `origin/main` where it has one, else its `main`.
+/// A checkout's main, as a full ref name so no other ref can shadow it:
+/// its prefetched `origin/main`, which git's background prefetch keeps
+/// fresh while plain fetches fail, where that holds its `origin/main`;
+/// else its `origin/main`; with only a prefetch, that; with neither, its
+/// own `main`. The prefetch is taken over origin's only as a descendant
+/// of it, as update-to-main takes a fetched main, since committer dates
+/// say nothing of order: a prefetch that stopped before a push rewrote
+/// main can't outrank a fetched main that dropped its merges. Where the
+/// two have diverged, the checkout can't say which is fresher, so
+/// origin's is read, as it was before the prefetch was, and the
+/// divergence is said, since a fetch would settle it; where both have
+/// stopped, nothing here can tell that main was rewritten.
 fn main_of(path: &str) -> &'static str {
-    if command(
-        "git",
-        &["-C", path, "rev-parse", "-q", "--verify", "origin/main"],
-    )
-    .is_ok()
-    {
-        "origin/main"
-    } else {
-        "main"
+    let git = |args: &[&str]| command("git", &[&["-C", path], args].concat()).is_ok();
+    let has = |name: &str| {
+        git(&[
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            &format!("{name}^{{commit}}"),
+        ])
+    };
+    let holds = |newer: &str, older: &str| git(&["merge-base", "--is-ancestor", older, newer]);
+    match (has(PREFETCHED_MAIN), has(ORIGIN_MAIN)) {
+        (true, true) if holds(PREFETCHED_MAIN, ORIGIN_MAIN) => PREFETCHED_MAIN,
+        (true, true) => {
+            if !holds(ORIGIN_MAIN, PREFETCHED_MAIN) {
+                eprintln!(
+                    "cadence: {path}'s prefetched main and origin/main have diverged, so \
+                     origin/main is read; a fetch would settle it"
+                );
+            }
+            ORIGIN_MAIN
+        }
+        (false, true) => ORIGIN_MAIN,
+        (true, false) => PREFETCHED_MAIN,
+        (false, false) => OWN_MAIN,
     }
 }
+
+/// A checkout's own main.
+const OWN_MAIN: &str = "refs/heads/main";
+
+/// Where a fetch keeps origin's main.
+const ORIGIN_MAIN: &str = "refs/remotes/origin/main";
+
+/// Where git's background prefetch (`git maintenance`) keeps origin's main.
+const PREFETCHED_MAIN: &str = "refs/prefetch/remotes/origin/main";
 
 /// The misses in `text`, each closed once its check merged on a main
 /// cadence reads, core's and the harness's, as `folder` and pi-packages

@@ -863,7 +863,7 @@ fn shown(said: &str) -> String {
 /// "p.m." or "pm.", closes the half alone before a word in lower case
 /// or a digit, and ends its sentence before anything else: a capital, or
 /// the bold, quote or bracket an ask may open with.
-fn sentences(text: &str) -> Vec<&str> {
+pub(super) fn sentences(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     for line in text.lines() {
         let mut start = 0;

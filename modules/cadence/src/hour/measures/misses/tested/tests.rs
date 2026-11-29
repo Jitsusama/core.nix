@@ -122,8 +122,14 @@ fn test(path: &'static str, name: &'static str) -> Test<'static> {
 
 /// What git says in `repo`, run as no one's config would change it.
 fn git(repo: &Path, args: &[&str]) -> String {
-    let out = Command::new("git")
-        .arg("-C")
+    git_at(repo, None, args)
+}
+
+/// What git says in `repo`, as `git` does, committing `at` that time where
+/// one is given.
+fn git_at(repo: &Path, at: Option<&str>, args: &[&str]) -> String {
+    let mut git = Command::new("git");
+    git.arg("-C")
         .arg(repo)
         .args(args)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -131,9 +137,11 @@ fn git(repo: &Path, args: &[&str]) -> String {
         .env("GIT_AUTHOR_NAME", "here")
         .env("GIT_AUTHOR_EMAIL", "here@example.org")
         .env("GIT_COMMITTER_NAME", "here")
-        .env("GIT_COMMITTER_EMAIL", "here@example.org")
-        .output()
-        .expect("git runs");
+        .env("GIT_COMMITTER_EMAIL", "here@example.org");
+    if let Some(at) = at {
+        git.env("GIT_COMMITTER_DATE", at);
+    }
+    let out = git.output().expect("git runs");
     assert!(
         out.status.success(),
         "git {args:?}: {}",
@@ -189,9 +197,81 @@ fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
         assert_eq!(revs["core"], core, "core was read at the wrong revision");
         assert_eq!(
             revs["other"].as_deref(),
-            Some("main"),
+            Some("refs/heads/main"),
             "a repository cadence doesn't follow wasn't read at its main"
         );
     }
     std::fs::remove_dir_all(&repo).ok();
+}
+
+/// A checkout's main is its prefetched main where that holds its
+/// origin's, so a fetch that fails while the prefetch goes on doesn't hold
+/// it back; else its origin's, so a prefetch that stopped, even one dated
+/// after a push that rewrote main, can't outrank it, and a checkout with
+/// no prefetch reads its origin's; then its own. Each is judged by the
+/// commit it reads, not how it's spelled.
+#[test]
+fn a_checkouts_main_is_its_prefetch_only_where_that_holds_its_origins() {
+    let scratch = tempfile::tempdir().expect("a folder for the scratch history");
+    let repo = scratch.path();
+    git(repo, &["init", "-q", "-b", "main"]);
+    let commit = |message: &str, at: &str| {
+        git_at(
+            repo,
+            Some(at),
+            &["commit", "-q", "--allow-empty", "-m", message],
+        );
+        git(repo, &["rev-parse", "HEAD"])
+    };
+    let base = commit("base", "2026-11-01T00:00:00Z");
+    let ahead = commit("Merge pull request #9 from a/b", "2026-11-03T00:00:00Z");
+    // main rewritten from base, dropping #9, by a commit dated before it.
+    git(repo, &["checkout", "-q", "--detach", &base]);
+    let rewritten = commit("rewritten", "2026-11-02T00:00:00Z");
+    let path = repo.to_string_lossy().into_owned();
+    let point = |name: &str, at: &str| git(repo, &["update-ref", name, at]);
+    let reads = || git(repo, &["rev-parse", super::super::main_of(&path)]);
+    let (prefetched, origin) = (
+        "refs/prefetch/remotes/origin/main",
+        "refs/remotes/origin/main",
+    );
+    git(repo, &["branch", "-q", "-f", "main", &base]);
+    assert_eq!(
+        reads(),
+        base,
+        "a checkout with no origin wasn't read at its own main"
+    );
+    point(prefetched, &ahead);
+    assert_eq!(
+        reads(),
+        ahead,
+        "a checkout with only a prefetched main wasn't read there"
+    );
+    point(origin, &base);
+    assert_eq!(
+        reads(),
+        ahead,
+        "an origin's main a failed fetch left behind was read over the prefetch ahead of it"
+    );
+    point(origin, &ahead);
+    point(prefetched, &base);
+    assert_eq!(
+        reads(),
+        ahead,
+        "a prefetch that stopped held a checkout's main back behind its origin's"
+    );
+    point(origin, &rewritten);
+    point(prefetched, &ahead);
+    assert_eq!(
+        reads(),
+        rewritten,
+        "a stopped prefetch outranked the main a push rewrote, keeping a merge main dropped"
+    );
+    point(origin, &ahead);
+    git(repo, &["update-ref", "-d", prefetched]);
+    assert_eq!(
+        reads(),
+        ahead,
+        "a checkout with no prefetch wasn't read at its origin's main"
+    );
 }

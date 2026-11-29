@@ -39,10 +39,11 @@ pub struct Sets {
     /// Each account's apps, whose UDP to anything but 443 is a call, as is
     /// anything they send Meet's media servers.
     pub app4: Vec<String>,
-    /// Each account's agents, whose own units' best effort, such as a
-    /// node's tunnels, is counted apart from Joel's once the pi sessions
-    /// inside are sorted.
-    pub agents4: Vec<String>,
+    /// Each account's mycelium nodes, one for each realm it joins, whose
+    /// straight sends, their tunnels to other machines, go by agents'
+    /// class. Only the nodes' own units (`is_node`): the sessions and
+    /// hosted conversations beside them in agents.slice keep their classes.
+    pub node5: Vec<String>,
     /// Programs that are calls through and through: Tuple's daemon.
     pub video5: Vec<String>,
     /// The work Joel waits on at a terminal, which the slices keep inside
@@ -140,10 +141,7 @@ pub fn read(root: &Path) -> Sets {
         if exists(&apps) {
             sets.app4.push(apps);
         }
-        let agents = format!("{manager}/agents.slice");
-        if exists(&agents) {
-            sets.agents4.push(agents);
-        }
+        sets.node5.extend(nodes(root, &manager));
         for (cgroups, set) in [
             (&CALLS, &mut sets.video5),
             (&AWAITED, &mut sets.awaited5),
@@ -307,6 +305,39 @@ fn units(root: &Path, sessions: &[Session], want: bool) -> Vec<String> {
         .collect()
 }
 
+/// The mycelium nodes under an account's user manager, `manager`: each unit
+/// of its agents.slice that `is_node` names, sorted.
+fn nodes(root: &Path, manager: &str) -> Vec<String> {
+    let agents = format!("{manager}/agents.slice");
+    let Ok(units) = fs::read_dir(root.join(&agents)) else {
+        return Vec::new();
+    };
+    let mut found: Vec<String> = units
+        .flatten()
+        .filter(|unit| unit.path().is_dir())
+        .map(|unit| unit.file_name().to_string_lossy().to_string())
+        .filter(|name| is_node(name))
+        .map(|name| format!("{agents}/{name}"))
+        .collect();
+    found.sort();
+    found
+}
+
+/// Whether a unit of agents.slice is a mycelium node, as
+/// modules/mycelium/home.nix names them: mycelium.service for the home
+/// realm and mycelium-<realm>.service for each further one. A second node
+/// left out sent its tunnels by Joel's class, sized from his own lane
+/// (shaper node tunnels round 2's F1). mycelium-balance.service only reads
+/// how the realm's machines are loaded, and the sessions a node holds run
+/// in scopes, so neither is one.
+fn is_node(unit: &str) -> bool {
+    unit == "mycelium.service"
+        || unit
+            .strip_prefix("mycelium-")
+            .and_then(|rest| rest.strip_suffix(".service"))
+            .is_some_and(|realm| !realm.is_empty() && realm != "balance")
+}
+
 /// Every account's user manager: user.slice/user-<uid>.slice/user@<uid>.service.
 pub fn managers(root: &Path) -> Vec<String> {
     let mut found = Vec::new();
@@ -367,7 +398,7 @@ pub fn transaction(table: &str, sets: &Sets, local: &Local) -> String {
     fill("bulk4", &sets.bulk4, true);
     fill("voice2", &sets.voice2, true);
     fill("app4", &sets.app4, true);
-    fill("agents4", &sets.agents4, true);
+    fill("node5", &sets.node5, true);
     fill("video5", &sets.video5, true);
     for (n, set) in sets.first.iter().enumerate() {
         fill(&format!("first{}", n + first::DEPTH), set, true);
@@ -473,6 +504,10 @@ mod tests {
             "user.slice/user-1000.slice/user@1000.service/app.slice/tuple.service",
             "user.slice/user-1000.slice/user@1000.service/session.slice",
             "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-other.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-balance.service",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/mycelium-pi-a.scope",
+            "user.slice/user-1000.slice/user@1000.service/agents.slice/pi-conversation-a@b.service",
         ]);
         let sets = read(&root);
         assert_eq!(
@@ -484,7 +519,14 @@ mod tests {
             ]
         );
         assert_eq!(sets.app4, [format!("{ACCOUNT}/app.slice")]);
-        assert_eq!(sets.agents4, [format!("{ACCOUNT}/agents.slice")]);
+        assert_eq!(
+            sets.node5,
+            [
+                format!("{ACCOUNT}/agents.slice/mycelium-other.service"),
+                format!("{ACCOUNT}/agents.slice/mycelium.service"),
+            ],
+            "a node was left out, or a unit that isn't one was named"
+        );
         assert_eq!(sets.video5, [format!("{ACCOUNT}/app.slice/tuple.service")]);
     }
 
@@ -645,6 +687,53 @@ mod tests {
                 "a typed turn's video is read before what marks itself bulk ({cs1})"
             );
         }
+    }
+
+    // The build's check leaves out every cgroup rule, so only this pins the
+    // nodes' (shaper node tunnels round 2's F7): their set is of units, at
+    // level 5, and read after the sessions, the relay, typed turns and the
+    // home network, so it takes nothing they sort; it sends the nodes'
+    // straight sends as bulk, and a call's class stays as it was.
+    #[test]
+    fn a_node_s_tunnels_go_as_bulk_after_everything_sorted_before() {
+        let rules: Vec<&str> = RULES
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .collect();
+        let at = |what: &str| {
+            rules
+                .iter()
+                .position(|rule| rule.starts_with(what))
+                .unwrap_or_else(|| panic!("no rule starts {what}"))
+        };
+        assert_eq!(
+            rules[at("set node5 ")],
+            "set node5 { typeof socket cgroupv2 level 5; }"
+        );
+        let jump = at("socket cgroupv2 level 5 @node5");
+        assert_eq!(rules[jump], "socket cgroupv2 level 5 @node5 jump agents");
+        for before in [
+            "ip daddr @local4 goto local",
+            "ip6 daddr @local6 goto local",
+            "socket cgroupv2 level 5 @awaited5",
+            "socket cgroupv2 level 5 @models5",
+            "socket cgroupv2 level 5 @typed_video5",
+            "socket cgroupv2 level 5 @typed5",
+        ] {
+            assert!(at(before) < jump, "the nodes' rule is read before {before}");
+        }
+        let agents = &rules[at("chain agents {") + 1..];
+        assert_eq!(
+            agents[..4],
+            [
+                "ct mark and 0x07000000 == 0x03000000 return",
+                "ct mark and 0x07000000 == 0x04000000 return",
+                "oifname != @vpnlinks oifname @uplinks goto bulk",
+                "}",
+            ],
+            "chain agents doesn't keep a call's class and send the rest as bulk"
+        );
     }
 
     #[test]
@@ -831,7 +920,7 @@ mod tests {
              flush set inet shaper bulk4\n\
              flush set inet shaper voice2\n\
              flush set inet shaper app4\n\
-             flush set inet shaper agents4\n\
+             flush set inet shaper node5\n\
              flush set inet shaper video5\n\
              flush set inet shaper first5\n\
              flush set inet shaper first6\n\

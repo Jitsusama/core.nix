@@ -29,6 +29,18 @@ draws them.
   never counted among them, said in the aside while none is worth a look,
   none drawn where the node names none, and a look at one led to it on the
   map, kept apart from a machine's of the same name.
+- `called.test.ts` tries that a machine shown by its name made plain is
+  led to the map by the node's own: its look past those drawn, its name
+  and its cells where it is drawn whole, and its row out of reach.
+- `apart.test.ts` tries that machines shown alike, by one plain name or
+  unnamed, are each a section, a row, a look and a landing of their own, and
+  only the one the node named as this machine is said to be it, its code a
+  failed read where it has none, as the daemon keys each record by the
+  node's own name or its place.
+- `nameless.test.ts` tries that a machine or builder the node gave no name,
+  shown unnamed, never leads to the map, where `#machine=unnamed` opens the
+  one the node named so: its name drawn unlinked, whole or out of reach, no
+  look led there, and the builders' card landing on a builder with a name.
 - `bridge.test.ts` tries the bridge drawing: a pier for each machine, wide
   and narrow, its name and health over it, a dot for each cell and one
   for several past what a pier holds, on one scale, what lies past its
