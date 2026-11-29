@@ -428,7 +428,7 @@ impl Shaped {
         // The relay's calls sent direct leave by these tins, but they're
         // the VPN's to carry, not Joel's.
         let joel = self.straight_tins.kbit().map_or(0.0, |k| {
-            lanes::joel_straight(float(k.best + k.video + k.voice), relay.1)
+            lanes::joel_straight((float(k.best), float(k.video + k.voice)), relay.1)
         });
         let bulk = tins
             .first()

@@ -1195,6 +1195,36 @@ mod tests {
     }
 
     #[test]
+    fn a_warning_timed_again_as_the_machine_wakes_lasts_to_its_new_end_alone() {
+        let mut arrivals = Arrivals::default();
+        let now = Instant::now();
+        arrivals.warned("wlan0", DESK, now + Duration::from_secs(600));
+        let last = |end: Instant| end - Duration::from_millis(1);
+
+        let twenty = now + Duration::from_mins(20);
+        arrivals.retimed("wlan0", DESK, twenty);
+        assert_eq!(
+            (
+                arrivals.drops("wlan0", DESK, last(twenty)),
+                arrivals.drops("wlan0", DESK, twenty)
+            ),
+            (true, false),
+            "a warning timed again to end later didn't last to its new end, or outlasted it"
+        );
+        let minute = now + Duration::from_mins(1);
+        arrivals.retimed("wlan0", DESK, minute);
+
+        assert_eq!(
+            (
+                arrivals.drops("wlan0", DESK, last(minute)),
+                arrivals.drops("wlan0", DESK, minute)
+            ),
+            (true, false),
+            "a warning timed again to end sooner didn't last to its new end, or outlasted it"
+        );
+    }
+
+    #[test]
     fn a_move_from_a_point_that_warned_or_from_nowhere_is_let_join_what_it_hears() {
         let mut arrivals = Arrivals::default();
         let now = Instant::now();

@@ -47,7 +47,8 @@ pub const FOLDER: &str = "cadence/site";
 /// The feed home.nix names to the hour, empty where cadence-site samples
 /// none, so the hour has no measure of the site. An hour with no name at
 /// all is one run by hand, which measures what was sampled instead, so it
-/// doesn't settle the site's ask as no longer sampled.
+/// doesn't settle the site's ask as no longer sampled while any sample is
+/// kept.
 const FEED: &str = "CADENCE_SITE";
 
 /// One sample: each watch's seconds, an unanswered one counted as the
@@ -89,9 +90,11 @@ pub fn hour(state_home: &Path, now: i64) -> Option<Measure> {
 }
 
 /// The hour's measure where `feed` is what home.nix named: none for an
-/// empty name, and for no name at all, as a run by hand has, a measure
-/// only where the hour holds enough samples to judge, so a run by hand
-/// never reads a quiet sampler as the site's ask settled.
+/// empty name, and for no name at all, as a run by hand has, none only
+/// where the last two days' files hold no sample. An hour run by hand
+/// with too few samples of its own is unjudged rather than gone, since a
+/// gone site settles its ask, and a quiet sampler isn't a site no longer
+/// sampled.
 fn measured_for(feed: Option<&str>, state_home: &Path, now: i64) -> Option<Measure> {
     if feed == Some("") {
         return None;
@@ -103,11 +106,13 @@ fn measured_for(feed: Option<&str>, state_home: &Path, now: i64) -> Option<Measu
         .flatten()
         .collect::<Vec<_>>()
         .join("\n");
-    let measure = site(&lines, now);
-    if feed.is_none() && measure.target.is_none() {
+    let kept = lines
+        .lines()
+        .any(|line| serde_json::from_str::<Value>(line).is_ok());
+    if feed.is_none() && !kept {
         return None;
     }
-    Some(measure)
+    Some(site(&lines, now))
 }
 
 /// The measure over the hour to `now` from site.sh's lines, unjudged where
@@ -480,12 +485,14 @@ mod tests {
             measured_for(None, empty.path(), NOW).is_none(),
             "an hour by hand with no samples measured the site"
         );
-        // Yesterday's samples alone, with the sampler quiet since, judge
-        // nothing, so a run by hand can't settle the site's ask.
+        // Earlier samples alone, with the sampler quiet since, judge
+        // nothing, yet the site stays measured, unjudged, so a run by hand
+        // can't settle the site's ask as no longer sampled.
         let quiet = state_holding(&[quick(3 * 3600), quick(4 * 3600), quick(5 * 3600)]);
-        assert!(
-            measured_for(None, quiet.path(), NOW).is_none(),
-            "an hour by hand with no samples of its own measured the site"
+        assert_eq!(
+            measured_for(None, quiet.path(), NOW).map(|m| m.target),
+            Some(None),
+            "an hour by hand with samples kept but none of its own wasn't unjudged"
         );
     }
 

@@ -353,10 +353,10 @@ it("a key's tell keeps a no-break space as the page draws it", () => {
   );
 });
 
-// The names the page gives its own groups of cells (view.js): the receptors
-// at the realm's edge, and the cells working alone, by machine where there
-// are several.
-const OWN = ["Receptors", "Working alone", "Working alone on the-longest-machine-in-the-fleet"];
+// The names the page gives its own groups of cells (view.js, names.ts): the
+// receptors at the realm's edge, and the cells in no network, by repository
+// or by machine.
+const OWN = ["Receptors", "Sessions on kestrel", "Lanes on the-longest-machine-in-the-whole-fleet"];
 
 it("a network titled as one of the page's own groups carries its id", () => {
   const titled = (id: string, name: string) => ({
@@ -366,8 +366,8 @@ it("a network titled as one of the page's own groups carries its id", () => {
   });
   const networks = [
     titled("heron1", "Receptors"),
-    titled("heron2", " Working\talone "),
-    titled("heron3", "Working alone on the-longest-machine-in-the-fleet-too"),
+    titled("heron2", " Sessions on\tkestrel "),
+    titled("heron3", "Lanes on the-longest-machine-in-the-whole-fleet-too"),
     titled("heron4", "Chart the Harbour"),
   ];
   const told = toldApart(networks, OWN);
@@ -376,8 +376,8 @@ it("a network titled as one of the page's own groups carries its id", () => {
     networks.map((n) => told.get(n.key)),
     [
       "Receptors (HERON1)",
-      "Working alone (HERON2)",
-      "Working alone on the-longest-machine-in-the-fleet-too",
+      "Sessions on kestrel (HERON2)",
+      "Lanes on the-longest-machine-in-the-whole-fleet-too",
       "Chart the Harbour",
     ],
     "a network titled as one of the page's own groups was told by its title alone",
@@ -386,8 +386,8 @@ it("a network titled as one of the page's own groups carries its id", () => {
     networks.map((n) => labels.get(n.key)),
     [
       "Receptors (HERON1)",
-      "Working alone (HERON2)",
-      "Working alone on the-longest... (HERON3)",
+      "Sessions on kestrel (HERON2)",
+      "Lanes on the-longest-machine... (HERON3)",
       "Chart the Harbour",
     ],
     "a network labelled as one of the page's own groups was labelled by its title alone",

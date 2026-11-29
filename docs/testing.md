@@ -221,7 +221,9 @@ head turned down says why. It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
-when the range starts on main, and a squash or a reworded subject asks
+when the range starts on main, or its diff is the head's whole change
+against main, as from a stacked parent since squashed into main, so one
+over the newest commit alone doesn't; a squash or a reworded subject asks
 for a round again. A rebase
 needs no run of its own when that run passed at an earlier commit of the
 same change, by git's patch id of a diff without context lines, so an

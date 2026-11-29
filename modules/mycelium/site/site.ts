@@ -40,6 +40,9 @@ const NOW_EVENT = "mycelium:now";
 /** The event the drawers hear the messages' unread words by, between readings. */
 const UNREAD_EVENT = "mycelium:unread";
 
+/** The event the drawing says a reading has drawn whole by; one that fails says nothing. */
+const DRAWN_EVENT = "mycelium:modelled";
+
 const KINDS = ["network", "cell", "machine", "message"] as const;
 type Kind = (typeof KINDS)[number];
 
@@ -212,7 +215,6 @@ function handOver(): void {
   handed = performance.now();
   const at = Date.now();
   const now = { ...nowOf(heard, at), unread: unreadOf(standing()) };
-  told = now.unread;
   // A line the drawing wrote of a reading it couldn't draw is that reading's alone:
   // the drawing takes each reading as it's handed, so one that fails again says so again.
   if (saidLast !== undefined && asof.textContent !== saidLast) {
@@ -356,6 +358,11 @@ const heard: Heard = {
   },
 };
 
+// The drawers say a reading's unread words only once it has drawn: one that
+// fails leaves them as they were, so they are told again when the words move.
+document.addEventListener(DRAWN_EVENT, (event) => {
+  told = (event as CustomEvent<{ now: { unread?: Unread } }>).detail.now.unread;
+});
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && owed) {
     owe();

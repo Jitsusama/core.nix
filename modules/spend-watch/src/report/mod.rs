@@ -8,7 +8,7 @@ mod focus;
 mod rendering;
 mod tallies;
 
-pub use cuts::{Cut, Period, Report, Row, agent_name, cut};
+pub use cuts::{Cut, Period, REPORTED, Report, Row, Tally, agent_name, cut, tally};
 pub use focus::{cap_line, caps, forecast, outliers, quests, summary, waste};
 pub use rendering::{Format, render, render_text_in};
 pub use tallies::{

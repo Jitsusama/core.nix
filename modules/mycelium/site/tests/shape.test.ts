@@ -44,7 +44,7 @@ it("changes with each thing the whole draw reads", () => {
     ["a hub's key", { ...READING, hubs: [{ ...HUB, key: "repo.osprey" }] }, READS],
     ["a hub's glyph", { ...READING, hubs: [{ ...HUB, shape: "project" }] }, READS],
     ["a hub at the edge", { ...READING, hubs: [{ ...HUB, edge: true }] }, READS],
-    ["a hub working alone", { ...READING, hubs: [{ ...HUB, alone: true }] }, READS],
+    ["a group of cells in no network", { ...READING, hubs: [{ ...HUB, gathered: true }] }, READS],
     ["a hub's cells", { ...READING, hubs: [{ ...HUB, cells: [1] }] }, READS],
     ["a hub's tree", { ...READING, hubs: [{ ...HUB, within: "quest.osprey" }] }, READS],
     ["a hub's machine", { ...READING, hubs: [{ ...HUB, machine: "osprey" }] }, READS],

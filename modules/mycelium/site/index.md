@@ -197,8 +197,11 @@ Nothing on it acts on the network.
   only it and what it directly joins keep their names. A cell is named
   when it is open, when the keys or the pointer are on it, when find
   finds it, or when it needs Joel and the map is in close enough to
-  read it as its own; a cell with no title is named "Unnamed cell on"
-  its machine, never by its id. A name on the map stops at about 40
+  read it as its own; a cell with no title is named by the best it says
+  of itself: what its plan does next, its first subject, its quest, its
+  repository and branch, or who started it ("started by SKIFF1"), else
+  where it runs, its folder on its machine ("world on kestrel"); never by
+  its id or pi's window title. A name on the map stops at about 40
   characters, and a step of the trail at about 32, each cut at a whole
   word with three full stops; the drawer and the tree give it whole.
 - **Two rings, two meanings.** The coloured ring with a halo is where the

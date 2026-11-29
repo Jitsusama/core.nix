@@ -96,6 +96,7 @@ mod runs;
 mod scratch;
 mod there;
 mod turn;
+mod whole;
 
 use std::env;
 use std::io::{self, IsTerminal};

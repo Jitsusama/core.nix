@@ -170,6 +170,14 @@ impl Measures {
         self.echoed_as(Class::BestEffort, point, at, echo);
     }
 
+    /// Takes in that the machine woke: all that was measured is dropped.
+    /// It's timed on tokio's clock, which stops while the machine sleeps,
+    /// so the span before the sleep would read as the span up to now,
+    /// chosen and learned by as this hour's, wherever the machine woke.
+    pub fn slept(&mut self) {
+        self.points.clear();
+    }
+
     /// Takes in an echo of the gateway sent in the class given.
     pub fn echoed_as(&mut self, class: Class, point: &str, at: Instant, echo: Echo) {
         let kept = self.points.entry(point.to_owned()).or_default();
@@ -362,6 +370,69 @@ const EACH: Duration = Duration::from_secs(1);
 /// How often what's measured is logged.
 const TOLD: Duration = Duration::from_secs(60);
 
+/// How much further the boot clock may move than tokio's between two
+/// readings before the machine is taken to have slept between them.
+/// tokio's clock stops while the machine sleeps and the boot clock
+/// doesn't; busy or idle, the two move together, read a moment apart.
+/// A stall of as long between the two reads of one reading is taken for
+/// a sleep too, which only forgets what was measured a moment early.
+const ASLEEP_PAST: Duration = Duration::from_secs(2);
+
+/// Both clocks read at one moment: tokio's, which stops while the machine
+/// sleeps, and the boot clock, which doesn't.
+type Reading = (Instant, boot::Instant);
+
+/// Reads both clocks at once.
+fn reading() -> Reading {
+    (Instant::now(), boot::Instant::now())
+}
+
+/// The two clocks as last read, so a sleep between readings is told by
+/// the boot clock having moved further than tokio's. It's told from the
+/// clocks themselves, not logind's word that the machine woke, which
+/// comes on the bus some time after it does, while the first tick after
+/// waking may already be judging (`awake_at`).
+struct Clocks {
+    now: Instant,
+    booted: boot::Instant,
+}
+
+impl Clocks {
+    fn read(now: Instant, booted: boot::Instant) -> Clocks {
+        Clocks { now, booted }
+    }
+
+    /// Takes in the clocks read again, saying whether the machine slept
+    /// since they were last read.
+    fn slept(&mut self, now: Instant, booted: boot::Instant) -> bool {
+        let awake = now.saturating_duration_since(self.now);
+        let passed = booted.saturating_duration_since(self.booted);
+        *self = Clocks { now, booted };
+        passed.saturating_sub(awake) > ASLEEP_PAST
+    }
+}
+
+/// Forgets what was measured, and each chooser's give-way not yet judged
+/// (`Measures::slept`, `Chooser::slept`), where the machine slept between
+/// the clocks' last reading and `now`, and hands `now` back. Every arm of
+/// `follow` judges with the reading this hands back, taken after its last
+/// await, so no sleep can fall between the check and the judging.
+fn awake_at(
+    clocks: &mut Clocks,
+    now: Reading,
+    measures: &mut Measures,
+    choosers: &mut HashMap<String, Chooser>,
+) -> Reading {
+    if clocks.slept(now.0, now.1) {
+        println!("<6>The machine slept, so what was measured before it is forgotten");
+        measures.slept();
+        for chooser in choosers.values_mut() {
+            chooser.slept();
+        }
+    }
+    now
+}
+
 /// Measures the access point each card is on, for as long as wifid runs,
 /// and logs each one's figures every minute, saying when a call was on,
 /// learning from them what each carries at each hour. A card is chosen for
@@ -383,13 +454,17 @@ pub async fn follow(
     let mut told = interval(TOLD);
     told.set_missed_tick_behavior(MissedTickBehavior::Skip);
     told.tick().await;
+    let (now, booted) = reading();
+    let mut clocks = Clocks::read(now, booted);
     loop {
         tokio::select! {
             _ = each.tick() => {
                 let joined = state.borrow().joined();
                 echoers.retain(|card, _| joined.iter().any(|on| on.card == *card));
                 measure(&joined, &mut echoers, &mut kernel, &mut measures, &state).await;
-                let (now, booted) = (Instant::now(), boot::Instant::now());
+                // After the await, so a sleep during the echoes forgets
+                // them too, rather than reading them as late or lost.
+                let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
                 if calling.borrow().on(now) {
                     for on in &joined {
                         let chooser = chooser_of(&mut choosers, on);
@@ -399,7 +474,8 @@ pub async fn follow(
                 }
             }
             _ = told.tick() => {
-                let (now, booted, hour) = (Instant::now(), boot::Instant::now(), learn::hour_here());
+                let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
+                let hour = learn::hour_here();
                 let joined = state.borrow().joined();
                 let call = calling.borrow().on(now);
                 keep_with_cards(&mut choosers, &joined, |card| state.borrow().has_card(card));
@@ -429,10 +505,11 @@ pub async fn follow(
                 }
             }
             Some(answer) = came.recv() => {
-                let Some(card) = took_back(&mut choosers, answer, boot::Instant::now()) else {
+                let (now, booted) = awake_at(&mut clocks, reading(), &mut measures, &mut choosers);
+                let Some(card) = took_back(&mut choosers, answer, booted) else {
                     continue;
                 };
-                let (now, booted, hour) = (Instant::now(), boot::Instant::now(), learn::hour_here());
+                let hour = learn::hour_here();
                 let call = calling.borrow().on(now);
                 let joined = state.borrow().joined();
                 let Some(on) = joined.into_iter().find(|on| on.card == card) else {
@@ -1414,6 +1491,108 @@ pub(crate) mod tests {
             (span.echoes, span.p95),
             (2, Some(ms(500))),
             "the span holds both, video's too"
+        );
+    }
+
+    #[test]
+    fn nothing_measured_before_the_machine_slept_is_read_once_it_woke() {
+        let start = Instant::now();
+        let mut kept = Measures::default();
+        echoed(&mut kept, DESK, start, &[None, None, Some(500)]);
+        echoed_in_video(&mut kept, DESK, start, &[Some(500)]);
+        kept.unsent(DESK, start);
+        // tokio's clock stops while the machine sleeps, so the echoes
+        // before it are a moment old on waking.
+        kept.slept();
+        let woke = start + Duration::from_secs(3);
+
+        assert!(
+            kept.of(DESK, woke).is_none(),
+            "the span before the sleep was read as the span up to waking"
+        );
+        assert!(
+            kept.video_of(DESK, woke).is_none(),
+            "video sent before the sleep was read as sent since waking"
+        );
+        assert_eq!(
+            kept.lately(DESK, woke, fading::WINDOW),
+            (0, None),
+            "echoes lost before the sleep were read as a call's link fading since waking"
+        );
+    }
+
+    #[test]
+    fn a_sleep_is_told_by_the_boot_clock_moving_further_than_tokios() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        // tokio's clock stops for the twenty minutes asleep; the boot
+        // clock counts them.
+        let woke = (start + EACH, booted + EACH + Duration::from_mins(20));
+
+        assert!(
+            clocks.slept(woke.0, woke.1),
+            "twenty minutes asleep went untold"
+        );
+        assert!(
+            !clocks.slept(woke.0 + EACH, woke.1 + EACH),
+            "the sleep was told again at the reading after waking"
+        );
+    }
+
+    #[test]
+    fn clocks_moving_together_tell_no_sleep_however_long_between_readings() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+
+        assert!(
+            !clocks.slept(start + TOLD, booted + TOLD),
+            "a minute awake between readings was told as a sleep"
+        );
+        // Read a moment apart, the two may differ by as much.
+        let later = (start + TOLD + EACH, booted + TOLD + EACH + ASLEEP_PAST);
+        assert!(
+            !clocks.slept(later.0, later.1),
+            "the clocks read a moment apart were told as a sleep"
+        );
+        let past = Duration::from_millis(1);
+        assert!(
+            clocks.slept(later.0 + EACH, later.1 + EACH + ASLEEP_PAST + past),
+            "the boot clock moving past ASLEEP_PAST further than tokio's went untold"
+        );
+    }
+
+    #[test]
+    fn a_reading_after_a_sleep_forgets_what_was_measured_before_it() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        let mut kept = Measures::default();
+        let mut choosers = HashMap::new();
+        echoed(&mut kept, DESK, start, &[Some(500), Some(500)]);
+        let woke = (start + EACH, booted + EACH + Duration::from_mins(20));
+
+        assert!(
+            awake_at(&mut clocks, woke, &mut kept, &mut choosers) == woke,
+            "the reading judged with was not the reading checked for a sleep"
+        );
+        assert!(
+            kept.of(DESK, woke.0).is_none(),
+            "what was measured before the sleep was kept to be judged with"
+        );
+    }
+
+    #[test]
+    fn a_reading_awake_keeps_what_was_measured() {
+        let (start, booted) = (Instant::now(), boot::Instant::now());
+        let mut clocks = Clocks::read(start, booted);
+        let mut kept = Measures::default();
+        let mut choosers = HashMap::new();
+        echoed(&mut kept, DESK, start, &[Some(500), Some(500)]);
+        let awake = (start + EACH, booted + EACH);
+
+        awake_at(&mut clocks, awake, &mut kept, &mut choosers);
+        assert!(
+            kept.of(DESK, awake.0).is_some(),
+            "a second awake was taken for a sleep, forgetting what was measured"
         );
     }
 

@@ -273,6 +273,17 @@ in
         ceiling; none samples nothing.
       '';
     };
+    askRulings = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether the hour asks each sender claiming a rule or wish of
+        Joel's with no word of when he said it for his dated words. Off,
+        the card still counts the claims and asks no one, and the asks
+        already open close by their age within the day, so the asks stop
+        without a revert.
+      '';
+    };
     path = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.package lib.types.str);
       default = [ ];
@@ -542,7 +553,9 @@ in
         # The feed cadence-site samples, so the hour measures the site only
         # where it's sampled, and every hour it is, a sample come or not.
         # Named even when empty, for the same reason as the origins.
-        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ];
+        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ]
+        # Off stops the asks about claims of his rule, as ruled.rs reads it.
+        ++ lib.optional (!cfg.askRulings) "CADENCE_RULINGS_ASK=off";
         Slice = "background.slice";
         # The hour's ten days of journals and World's history pass through
         # this unit as file pages: at 23:10 on 19 November it peaked at
