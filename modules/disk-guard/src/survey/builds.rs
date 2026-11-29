@@ -26,7 +26,9 @@ impl Walks {
     }
 
     /// What a walk of `root` found, walking it only the first time asked.
-    /// None when the root is on no device or won't read.
+    /// None when the root is on no device or won't read. The targets a
+    /// walk that finished found are kept in `world` for the marks, which
+    /// then needn't walk the root again while it's unchanged.
     pub(super) fn under(
         &mut self,
         root: &Path,
@@ -37,6 +39,9 @@ impl Walks {
         let walked = self.0.entry((root.clone(), depth)).or_insert_with(|| {
             let device = device(&root)?;
             world.walked += 1;
+            // Read before the walk, so a root written while it walks is
+            // stamped otherwise by the next look, which walks it again.
+            let stamp = crate::sizes::stamp(&root);
             let found = discover::walk_until(
                 &root,
                 depth.map(|depth| depth as usize),
@@ -44,6 +49,9 @@ impl Walks {
                 world.stop,
             )
             .ok()?;
+            world
+                .targets
+                .keep((&root, depth), (stamp, world.now), &found);
             Some((device, found))
         });
         walked
@@ -258,7 +266,8 @@ pub const BUDGET_UNHEARD: f64 = 3600.0;
 
 /// How often a builds disk still past its budget makes upkeep due, since
 /// one whose builds are all recent stays past it after the pass, and a
-/// survey reads every build.
+/// survey reads every build. That upkeep still waits out a survey's
+/// spacing, which may be up to three hours.
 pub const BUDGET_LOOKS_EVERY: f64 = 3600.0;
 
 /// The bytes a cargo source's budget allows, in its first root's disk.

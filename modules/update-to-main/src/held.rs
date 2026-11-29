@@ -12,11 +12,13 @@
 //! someone was at the machine.
 
 use crate::config::Config;
-use crate::follows::Followed;
+use crate::follows::{self, Followed};
 use crate::git::{self, Repo};
 use crate::hosted;
+use crate::read;
 use crate::run::Failure;
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -196,69 +198,204 @@ pub fn paused(config: &Config) -> Option<String> {
     held.paused.is_some().then(|| said_of(&held))
 }
 
-/// Why main at `head`, with `followed`, mustn't be switched to: it, or a
-/// followed input's head, holds a commit that is held. A hold neither can
-/// be seen to hold or not stops it too, since a hold is only ever asked
-/// for to keep a change off the machine.
+/// Why main at `head`, with `followed`, mustn't be switched to: it, or an
+/// input as the build reads it, holds a commit that is held. A hold
+/// neither can be seen to hold or not stops it too, since a hold is only
+/// ever asked for to keep a change off the machine.
 #[must_use]
 pub fn stops(config: &Config, head: &str, followed: &Followed) -> Option<String> {
-    for hold in &read(config).commits {
-        // A commit is one repository's, and a followed input's copy is
-        // fetched before this asks, so a commit one of them has is judged
-        // there alone. Main's host doesn't know another repository's
-        // commits, and asking it would refuse every head.
-        let theirs: Vec<(&String, &String)> = followed
-            .iter()
-            .filter(|(name, _)| {
-                config.follows.get(*name).is_some_and(|follow| {
-                    git::has(&Repo::followed(config, name, follow), &hold.commit)
-                })
-            })
-            .collect();
-        let mut unknown = None;
-        let mut judged = |seen: Result<bool, Failure>| match seen {
-            Ok(true) => true,
-            Ok(false) => false,
-            Err(failure) => {
-                unknown = Some(failure.why);
-                false
-            }
-        };
-        let in_main = theirs.is_empty()
-            && judged(match &config.hosted {
-                Some(hosted) => hosted::holds(config, hosted, &hold.commit, head),
-                None => git::descends(&Repo::main(config), &hold.commit, head),
-            });
-        let in_followed = theirs.into_iter().any(|(name, commit)| {
-            config.follows.get(name).is_some_and(|follow| {
-                judged(git::descends(
-                    &Repo::followed(config, name, follow),
-                    &hold.commit,
-                    commit,
-                ))
-            })
-        });
-        if in_main || in_followed {
+    let holds = read(config).commits;
+    let first = holds.first()?;
+    // Each input is judged at the commit the build reads, its followed one
+    // or its lock's pin, so one the lock dropped is neither asked nor
+    // fetched: its repository may have gone with it. A lock that can't be
+    // read stops every update until it can, so the stop says how to let
+    // the hold through, as an untold one does.
+    let built = match follows::built(config, head, followed) {
+        Ok(built) => built,
+        Err(failure) => {
             return Some(format!(
-                "{} is held, and main at {} holds it; `update-to-main {LIFT} {}` lets it through",
-                git::short(&hold.commit),
+                "{} is held, and what main at {} builds couldn't be read: {}; \
+                 `update-to-main {LIFT} {}` lets it through",
+                git::short(&first.commit),
                 git::short(head),
-                hold.commit
+                failure.why,
+                first.commit
             ));
         }
-        if let Some(why) = unknown {
-            // A hold that can't be told stops every update until it can, so
-            // the stop says how to let it through, as one main holds does.
-            return Some(format!(
-                "{} is held, and whether main at {} holds it couldn't be told: {why}; \
-                 `update-to-main {LIFT} {}` lets it through",
-                git::short(&hold.commit),
-                git::short(head),
-                hold.commit
-            ));
+    };
+    let mut copies = Copies::default();
+    holds
+        .iter()
+        .find_map(|hold| stopped_by(config, head, &built, hold, &mut copies))
+}
+
+/// What one judgement of the holds has fetched into each input's copy, so
+/// each is fetched at most once however many holds there are: a
+/// repository out of reach would otherwise cost each hold its fetch's
+/// tries again.
+#[derive(Default)]
+struct Copies {
+    /// Whether each input's copy has what the build reads of it, once
+    /// fetched for it if it hadn't, or why not.
+    readied: BTreeMap<String, Result<(), String>>,
+    /// The inputs whose main has been fetched, or tried.
+    fetched: BTreeSet<String>,
+}
+
+impl Copies {
+    /// Whether the copy of `name` has `commit`, which the build reads,
+    /// fetched first when it lacks it: its main, then, for a lock pinning a
+    /// commit off its main, that commit by its id.
+    fn readied(&mut self, repo: &Repo, name: &str, commit: &str) -> Result<(), String> {
+        if let Some(readied) = self.readied.get(name) {
+            return readied.clone();
+        }
+        let readied = if git::has(repo, commit) {
+            Ok(())
+        } else {
+            self.fetched.insert(name.to_owned());
+            git::fetch(repo)
+                .and_then(|_| {
+                    if git::has(repo, commit) {
+                        Ok(())
+                    } else {
+                        git::fetch_commit(repo, commit)
+                    }
+                })
+                .map_err(|failure| failure.why)
+                .and_then(|()| {
+                    if git::has(repo, commit) {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "{} hasn't got {}, which the build reads",
+                            repo.called,
+                            git::short(commit)
+                        ))
+                    }
+                })
+        };
+        self.readied.insert(name.to_owned(), readied.clone());
+        readied
+    }
+
+    /// Fetches the main of `name` once, so a commit landed there since its
+    /// copy's last fetch is seen to be its own. Its failure is only said in
+    /// the journal, since the copy still proves what it builds.
+    fn look_again(&mut self, repo: &Repo, name: &str) {
+        if !self.fetched.insert(name.to_owned()) {
+            return;
+        }
+        if let Err(failure) = git::fetch_once(repo) {
+            eprintln!(
+                "looking for held commits in {} failed, so its copy is judged as it was: {}",
+                repo.called, failure.why
+            );
         }
     }
-    None
+}
+
+/// Whether a hold names `commit` of the input `name`, or one it holds, as
+/// its copy reads it. Fetches nothing: a copy has a commit it built.
+#[must_use]
+pub fn keeps_off(config: &Config, name: &str, commit: &str) -> bool {
+    let Some(follow) = config.follows.get(name) else {
+        return false;
+    };
+    let repo = Repo::followed(config, name, follow);
+    read(config).commits.iter().any(|hold| {
+        git::has(&repo, &hold.commit) && git::descends(&repo, &hold.commit, commit).unwrap_or(true)
+    })
+}
+
+/// Why `hold` stops main at `head`, its inputs at `built`, if it does.
+fn stopped_by(
+    config: &Config,
+    head: &str,
+    built: &Followed,
+    hold: &Hold,
+    copies: &mut Copies,
+) -> Option<String> {
+    let main = Repo::main(config);
+    // A commit is judged in main and in every input the build reads, and
+    // held if any of them builds it: anyone who can push to one repository,
+    // signed or not, can put another's commit in it, so no copy having it
+    // or lacking it settles whose it is. Each input is judged in its own
+    // copy alone, fetched first when it lacks the commit the build reads:
+    // its main, then, for a lock pinning a commit off its main, that commit
+    // by its id. One holding that commit holds its whole history, so lacking
+    // the held one proves the input doesn't build it, and nothing another
+    // copy holds spares the fetch. So a repository out of reach fails a hold
+    // only when its copy is behind what the build reads of it. A copy that
+    // lacks the held commit fetches its main once more, so one landed there
+    // since its last fetch is seen to be its own: an input moved only when
+    // asked is otherwise never fetched, and a hosted main's 404 for the
+    // commit would then leave every update refused as untold. That fetch
+    // failing changes nothing, since the copy still proves what it builds,
+    // so it is tried once, and each copy is fetched at most once for all
+    // the holds (`Copies`).
+    let mut unknown = None;
+    let mut theirs = false;
+    let mut in_followed = false;
+    for (name, commit) in built {
+        let Some(follow) = config.follows.get(name) else {
+            continue;
+        };
+        let repo = Repo::followed(config, name, follow);
+        if let Err(why) = copies.readied(&repo, name, commit) {
+            unknown.get_or_insert(why);
+            continue;
+        }
+        if !git::has(&repo, &hold.commit) {
+            copies.look_again(&repo, name);
+        }
+        if git::has(&repo, &hold.commit) {
+            theirs = true;
+            in_followed |= judged(git::descends(&repo, &hold.commit, commit), &mut unknown);
+        }
+    }
+    // A copy of main reads a commit it lacks as not in main, so it is
+    // always asked. Main's host is asked too, since a hosted copy may lack
+    // main's latest merges. It answers 404 for a commit it doesn't know, as
+    // another repository's is; only that, for a commit an input's copy has,
+    // says main doesn't hold it, and only once the same token is shown
+    // main's head, since one that can't see the repository is answered 404
+    // for every commit. A rate limit or a host that's down leaves it untold.
+    let in_main = match &config.hosted {
+        Some(hosted) => match hosted::holds(config, hosted, &hold.commit, head) {
+            Err(failure) if theirs && read::unknown_to_host(&failure) => false,
+            seen => judged(seen, &mut unknown),
+        },
+        None => judged(git::descends(&main, &hold.commit, head), &mut unknown),
+    };
+    if in_main || in_followed {
+        return Some(format!(
+            "{} is held, and main at {} holds it; `update-to-main {LIFT} {}` lets it through",
+            git::short(&hold.commit),
+            git::short(head),
+            hold.commit
+        ));
+    }
+    // A hold that can't be told stops every update until it can, so the
+    // stop says how to let it through, as one main holds does.
+    unknown.map(|why| {
+        format!(
+            "{} is held, and whether main at {} holds it couldn't be told: {why}; \
+             `update-to-main {LIFT} {}` lets it through",
+            git::short(&hold.commit),
+            git::short(head),
+            hold.commit
+        )
+    })
+}
+
+/// What `seen` says, with a failure kept in `unknown` and read as no.
+fn judged(seen: Result<bool, Failure>, unknown: &mut Option<String>) -> bool {
+    seen.unwrap_or_else(|failure| {
+        unknown.get_or_insert(failure.why);
+        false
+    })
 }
 
 #[cfg(test)]

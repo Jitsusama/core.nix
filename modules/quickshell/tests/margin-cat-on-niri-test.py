@@ -29,6 +29,7 @@ import math
 import os
 import struct
 import time
+import warnings
 import zlib
 from collections import Counter
 from datetime import timedelta
@@ -37,7 +38,7 @@ from typing import TYPE_CHECKING, TypeGuard
 
 import launcher_on_niri
 import pytest
-from launcher_on_niri import placed
+from launcher_on_niri import layout_now, placed
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -696,6 +697,17 @@ def test_keys_back_on_its_column_ride_it_back_with_its_window(shell: Shell) -> N
     ]
     rode = [at for at in back_on if abs(at["drawn"]["x"] - at["x"]) >= 1]
     if not rode:
+        # Every walk set off before the keys came back leaves no ride to read, and the run still
+        # passes on the seat alone, so it says so for whoever reads the log, without failing:
+        # as a warning, which pytest's summary shows on a passing run, where a print is
+        # captured and dropped.
+        departed = [at for at in places if at is not None and at.get("departing")]
+        if departed:
+            warnings.warn(
+                f"no ride back was seen: {len(departed)} report(s) of a walk set off before the"
+                " keys came back, so only the seat was checked",
+                stacklevel=1,
+            )
         seated_as_heard_late(back_on, held, sent)
         return
     # Drawn short of its seat by what's left of the scroll back, as its window is, from where
@@ -1857,12 +1869,6 @@ def test_a_click_beside_the_cat_reaches_the_window(shell: Shell) -> None:
         # Closed even on a failure, so the cases after start with no float over the columns.
         for window in (floated, beside):
             shell.close(window)
-
-
-def layout_now(shell: Shell, window: Json) -> Json:
-    """Give where niri lays this window out now, its target as it slides there."""
-    layout: Json = next(one for one in shell.windows() if one["id"] == window["id"])["layout"]
-    return layout
 
 
 def laid_out(shell: Shell, window: Json) -> Json:

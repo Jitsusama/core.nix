@@ -68,6 +68,12 @@ pub fn ended(s: &Snapshot, key_of: &str) -> bool {
     still_found(s) && s.net_held_since.as_ref().map(key).as_deref() != Some(key_of)
 }
 
+/// The hold on the machine the net still finds, as it last wrote it.
+#[must_use]
+pub fn standing(s: &Snapshot) -> Option<&NetHeld> {
+    s.net_held_since.as_ref().filter(|_| still_found(s))
+}
+
 /// The net held by one hold past [`STALLED_MIN`] while main gained merges
 /// since it began, said once for each holder, keyed by when the net first
 /// found the stop and who holds it, and naming what it says. The net keeps
@@ -76,7 +82,7 @@ pub fn ended(s: &Snapshot, key_of: &str) -> bool {
 /// no sender for, as the pause file, is keyed `unnamed`, which no mesh
 /// address is. Only a hold the net still finds counts.
 pub fn stalled(s: &Snapshot) -> Option<Breach> {
-    let hold = s.net_held_since.as_ref().filter(|_| still_found(s))?;
+    let hold = standing(s)?;
     let minutes = (s.now - hold.since) / 60;
     let merged = s
         .landings

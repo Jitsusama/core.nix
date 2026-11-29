@@ -54,6 +54,10 @@ pub struct Presence {
     /// What it waits to be answered on, when it asked; null otherwise.
     #[serde(default)]
     pub wanting: serde_json::Value,
+    /// The machine it runs on, when the mesh mirrored it from another: its
+    /// pid and boot are that machine's, so only its state says it's there.
+    #[serde(default)]
+    pub machine: Option<String>,
 }
 
 /// The pi hosts' rosters, by host: the sessions each holds, or none when
@@ -371,6 +375,17 @@ impl Mesh {
         self.files_since(from_ms)
             .iter()
             .filter_map(|p| read_json::<Message>(p))
+            .collect()
+    }
+
+    /// Every message sent at `from_ms` or later that `keep` keeps, each
+    /// let go as soon as it's read otherwise, so a day of them isn't held.
+    #[must_use]
+    pub fn sent_since_kept(&self, from_ms: i64, keep: impl Fn(&Message) -> bool) -> Vec<Message> {
+        self.files_since(from_ms)
+            .iter()
+            .filter_map(|p| read_json::<Message>(p))
+            .filter(|m| keep(m))
             .collect()
     }
 
@@ -693,6 +708,7 @@ mod tests {
             hosted: None,
             doing: serde_json::Value::Null,
             wanting: serde_json::Value::Null,
+            machine: None,
         };
         assert!(alive(Some(&parked), |_| false));
         let gone = Presence {

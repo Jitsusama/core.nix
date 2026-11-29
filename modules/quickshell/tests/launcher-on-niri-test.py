@@ -271,6 +271,33 @@ def test_return_goes_into_an_answer_with_parts_and_y_copies_it(shell: Shell) -> 
     copied(shell, "12*7", "84")
 
 
+def test_ctrl_y_puts_in_a_sums_place_what_its_return_copies(shell: Shell) -> None:
+    """Ctrl+Y puts in a sum's place what its Return copies, not the headline it shows.
+
+    A sum has no rows and asks no question, so no row is selected: its answer stands above
+    them, said in the field's grey, grouped as it's shown but bare as it's copied. Ctrl+Y puts
+    in what's copied (KeyActs.answerPut), so the sum can be carried on as a number.
+    """
+    shell.answer("1000*1000")
+    with shell.told("parted copied"):
+        shell.send_key("ret")
+    shell.launcher_closed()
+    copy = shell.copied()
+    assert copy not in {"", "1,000,000"}, f"Return on 1000*1000 copied {copy!r}"
+    shell.answer("1000*1000")
+    shell.launcher_until(
+        lambda shown: shown["current"] == -1 and shown["completion"] == " = 1,000,000"
+    )
+    shell.send_key("ctrl-y")
+    try:
+        shell.launcher_until(lambda shown: shown["typed"] == copy)
+    except AssertionError as failed:
+        typed = shell.showing()["typed"]
+        message = f"{failed}\nCtrl+Y put {typed!r} in, where Return copied {copy!r}"
+        raise AssertionError(message) from failed
+    shell.close_launcher()
+
+
 def test_arming_goes_as_the_launcher_shuts(shell: Shell) -> None:
     """A row armed is let go as the launcher shuts, by a key the line never takes.
 
@@ -2874,12 +2901,16 @@ def test_emoji_says_how_many_it_found_past_those_it_answers(shell: Shell) -> Non
     shown, found = (int(part) for part in counted.groups())
     # N and M are both counted from the launcher's own list, so each is held to the history's
     # answer instead: M past N is what it found past the keys it gave, every one made a row.
-    # M past what it found is what the launcher listed beside the answer, less the rows kept
-    # dimmed from an answer let go (Steady.kept), which M counts too. Emoji's words name no parts,
+    # M past what it found is what the launcher listed beside the answer. A row kept dimmed from an
+    # answer let go (Steady.kept) is no longer found, so N and M both leave it out (Found.js's
+    # foundSaid), and N is the answer's keys alone. Emoji's words name no parts,
     # the history finds no group (clipboard/src/search.rs keeps only emoji), and nothing was
     # acted on to be still offered (Launcher.qml's stillActed), so there are none.
     went = cast("int", head["went"])
-    past, beside = answer["foundAll"] - answer["keysHeld"], found - answer["foundAll"] - went
+    past, beside = answer["foundAll"] - answer["keysHeld"], found - answer["foundAll"]
+    assert shown == answer["keysHeld"], (
+        f"the head should count the answer's keys and not the {went} kept gone: {said}, {answer}"
+    )
     assert found - shown == past, f"the head said {said}, the history {answer}"
     assert beside == 0, (
         f"the head listed {beside} beside the answer and {went} kept gone: {said}, {answer}"
@@ -4609,10 +4640,14 @@ def none_drawn_cut(shell: Shell, where: str, *, selection_in_view: bool = True) 
     and the selection's ground from where it's drawn (groundCut), not from the rule's own
     extents, so a row the rule took for whole and drew cut is caught; and the selection against
     where its row's band is drawn (laidOut's selection), so one wholly in view on the wrong row
-    is caught too. A key keeps the selection in view; the wheel moves the view alone, so it
-    may leave the selected row out of it (`selection_in_view`), when only a drawn one is held
-    to its row. Where the view rests is `restsOnARow`'s, from the rows' tops. A row's name
-    reading on is clipped across, never down, so it's no cut.
+    is caught too. A row's mark is the exception: it's judged by its glyph's ink as its Mark
+    says it stands (Mark.qml's inkFrom and inkTo), the numbers the rule takes too, rather than
+    by its box, which stands empty above and below that ink. Those numbers are held to the ink
+    as measured and drawn in tests/rows.qml and tests/turned-mark.qml. A key keeps the
+    selection in view; the wheel moves the view alone, so it may leave the selected row out of
+    it (`selection_in_view`), when only a drawn one is held to its row. Where the view rests is
+    `restsOnARow`'s, from the rows' tops. A row's name reading on is clipped across, never
+    down, so it's no cut.
     """
     cut = rows_drawn_cut(shell)
     assert cut == [], f"{where}: drawn cut: {cut}"
@@ -4679,10 +4714,16 @@ def test_the_home_network_rests_whole_where_the_wheel_leaves_it(shell: Shell) ->
     """The wheel leaves the Home Network's list on a row's top, no row drawn cut at its foot.
 
     The wheel moves the view by pixels, so it can stop inside a row; once it stops, the list
-    rests on the top of the first row at or below where it stopped (Launcher.qml's
-    onMovementEnded, Headings.rested). The selection stays on the first row, which the wheel
-    can take out of view, and where the turn back up rests depends on the rows' heights, so
-    whether the selection is in view isn't asked here.
+    rests on a row's top the way the wheel went: down on the first row at or below where it
+    stopped, up on the last at or above it (Launcher.qml's onMovementEnded, Headings.rested).
+    The selection stays on the first row, which the wheel can take out of view, and where the
+    turn back up rests depends on the rows' heights, so whether the selection is in view isn't
+    asked here.
+
+    It rests at every place a small turn reaches, down to the list's end and back up to its
+    top, then by larger turns: two turns, at one place in thirty, once left an eero whose mark
+    stood whole at the view's foot judged cut by its glyph's box, which is taller than its
+    ink (Mark.qml's inkFrom), so one rest alone passed by chance (2026-11-27).
     """
     home_network_in_normal(shell)
     card = shell.showing()["card"]
@@ -4690,19 +4731,38 @@ def test_the_home_network_rests_whole_where_the_wheel_leaves_it(shell: Shell) ->
     shell.as_account(f"{wlrctl} pointer move -100000 -100000")
     middle = ((card["left"] + card["right"]) // 2, (card["top"] + card["foot"]) // 2)
     shell.as_account(f"{wlrctl} pointer move {middle[0]} {middle[1]}")
-    # Down and back up by a turn that isn't a whole number of rows, so the view can stop
-    # inside one.
-    for by in [70, -70]:
-        was = shell.showing()["scrolled"]
+    # Turns that aren't a whole number of rows, so the view can stop inside one: small ones
+    # down to the list's foot and back to its top, then larger ones down and up. A turn may
+    # come to rest where it set off (one from 156 did, 2026-11-27): it stopped inside the row
+    # above, taller than the turn, and rested back on the top it left. So a turn up that didn't
+    # move is followed by one twice as far, until one passes that row. The case's turns up by
+    # 70 always moved the view before, so one by 140 passes any row it draws today: no row
+    # takes more than three turns up, and the way back up at most three times the turns down.
+    places: list[int] = []
+
+    # Where each turn sent came to rest, and whether it was sent: one toward the bound the view
+    # stands at isn't, and rests nowhere, so the climb ends on it rather than taking it for a
+    # turn that rested where it set off.
+    def turn(by: int) -> tuple[int, bool]:
+        shown = shell.showing()
+        was, heard = shown["scrolled"], shown["movements"]
+        # At the bound it turns toward, the wheel can't move the view, so it isn't sent: a
+        # turn heard late there would come to rest during the next turn and be counted as it.
+        at_its_bound = shown["atFoot"] if by > 0 else shown["atTop"]
+        if at_its_bound:
+            print(f"the wheel by {by} from {was} isn't sent: the view is at its bound")
+            return int(was), False
         # Said, so a wait that runs out names which way the wheel went and from where.
         print(f"the wheel by {by} from {was}")
         shell.as_account(f"{wlrctl} pointer scroll {by} 0")
 
-        # Once the view has stopped, so one the wheel only passed through doesn't count.
-        def rested(shown: Json, was: int = was, by: int = by) -> bool:
+        # Once the view has come to rest from this turn, as the list counts its rests, so one
+        # the wheel only passed through doesn't count, one heard late is waited for, and one
+        # that rested where it set off isn't taken for one not yet heard.
+        def rested(shown: Json) -> bool:
             return bool(
-                not shown["moving"]
-                and (shown["scrolled"] - was) * by > 0
+                shown["movements"] > heard
+                and not shown["moving"]
                 and shown["restsOnARow"]
                 and shown["cut"] == []
             )
@@ -4710,8 +4770,64 @@ def test_the_home_network_rests_whole_where_the_wheel_leaves_it(shell: Shell) ->
         shell.launcher_until(rested)
         shown = shell.showing()
         print(f"the wheel by {by} rested at {shown['scrolled']}")
-        assert rested(shown), (by, shown["scrolled"], shown["restsOnARow"], shown["cut"])
-        none_drawn_cut(shell, f"the wheel by {by}", selection_in_view=False)
+        # Every condition the wait held, so a failure here names the one that let go.
+        assert rested(shown), {
+            "by": by,
+            "scrolled": shown["scrolled"],
+            "restsOnARow": shown["restsOnARow"],
+            "cut": shown["cut"],
+            "moving": shown["moving"],
+            "movements": shown["movements"],
+            "heard": heard,
+        }
+        none_drawn_cut(shell, f"the wheel by {by} from {was}", selection_in_view=False)
+        places.append(shown["scrolled"])
+        return int(shown["scrolled"]), True
+
+    # Small turns down until the list says it stands at its foot, which turn() reads before it
+    # sends one, so every place between is rested at. A turn down rests on the top of the first
+    # row at or below where it stopped, so each passes a row's top, and the foot comes within
+    # as many turns as the list has rows.
+    rows = shell.showing()["count"]
+    down = 0
+    while turn(35)[1]:
+        down += 1
+        assert down <= rows, (
+            f"{down} turns by 35 passed the {rows} rows' tops short of the foot, at {places[-1]}: "
+            f"{places}"
+        )
+    # A list that fits its view stands at both bounds, so no turn is sent and nothing after
+    # this tests the wheel; it's said here rather than as an empty `places` further on.
+    assert down > 0, f"the list never left its top, so it fits its view: {rows} rows"
+    # Twice the turns up by 70 that always moved the view, so it passes any row drawn today.
+    passes_any_row = -140
+    up = 0
+    at = int(shell.showing()["scrolled"])
+    by = -35
+    # Up until the list says it stands at its top, which turn() reads before it sends one, so
+    # the climb ends there wherever the top rests, not only at a contentY of 0.
+    while True:
+        rest, sent = turn(by)
+        if not sent:
+            break
+        up += 1
+        assert by > passes_any_row or rest < at, f"a turn up by {by} from {at} stayed put"
+        assert up <= 3 * down, f"{up} small turns up never reached the top: {places}"
+        by = by * 2 if rest == at else -35
+        at = rest
+    assert shell.showing()["atTop"], f"the turns up ended off the top: {places}"
+    # The larger turns move the view too: down from the top always, since a view rests on
+    # the row at or below where it stopped, and back up from wherever that left it.
+    for by in [70] * 3:
+        was = int(shell.showing()["scrolled"])
+        rest, sent = turn(by)
+        assert rest > was or not sent, f"a turn by {by} from {was} rested at {rest}"
+    lowest = shell.showing()
+    for by in [-70] * 3:
+        turn(by)
+    assert places[-1] < lowest["scrolled"] or lowest["atTop"], (
+        f"turns up by 70 from {lowest['scrolled']}: {places}"
+    )
     shell.close_launcher()
 
 
@@ -6517,6 +6633,198 @@ def on_charge(shell: Shell, machine: StandIn) -> None:
         drawers = [report for report in said if "drawer" in report][-12:]
         message = f"{failed}\nwatched of the stand-in: {watches}\nsaid of drawers: {drawers}"
         raise AssertionError(message) from failed
+
+
+# The stops a settable Charge Limit offers inside, and the keys they go by once it isn't.
+STOPS = (80, 100)
+LIMIT_STOPS = [f"row:power:limit:{stop}" for stop in STOPS]
+
+
+def charge_limit(name: str, *, settable: bool) -> list[Json]:
+    """Give Power's Charge Limit row named `name`, a holder or a figure as power_rows.rs's is.
+
+    Where Joel's account may set it, it's a holder with a row inside for each stop, stepped into
+    by its more; otherwise it's a figure with no acts and nothing inside, so a step held into it
+    offers nothing once it's served so. That much is chosen to force the step's leave, and is no
+    copy of the daemon's: its stops are choices keyed row:power:limit:stop:N, 60% to 100% in
+    fives, and its firmware figure carries a copy act and a note.
+    """
+    key = "row:power:limit"
+    row: Json = {
+        "key": key,
+        "thing": "power:limit",
+        "place": "power",
+        "kind": "holder" if settable else "figure",
+        "order": 4,
+        "depth": 0,
+        "name": name,
+        "side": [{"said": "stops at 80%"}],
+        "acts": [{"key": "verb:more", "step": "rows"}] if settable else [],
+    }
+    if not settable:
+        return [{"key": key, "kind": "row", "row": row}]
+    stops = [
+        {
+            "key": f"{key}:{stop}",
+            "kind": "row",
+            "row": {
+                "key": f"{key}:{stop}",
+                "thing": f"power:limit:{stop}",
+                "place": "power",
+                "kind": "figure",
+                "parent": key,
+                "order": 5 + nth,
+                "depth": 1,
+                "name": f"{stop}%",
+                "side": [],
+                "acts": [{"key": "verb:copy", "copy": f"{stop}%"}],
+            },
+        }
+        for nth, stop in enumerate(STOPS)
+    ]
+    return [{"key": key, "kind": "row", "row": row}, *stops]
+
+
+def into_the_limit(shell: Shell, machine: StandIn, *, found: str = "") -> None:
+    """Serve a settable Charge Limit and step through Machine into it, holding its stops.
+
+    Into Battery by moving; then to the Charge Limit by moving too, or, `found` given, by typing
+    that into Battery's find and moving to it there, so the step is one entered from a find
+    that may hold other rows beside it.
+    """
+    machine.told(charge_limit("Charge Limit", settable=True), [])
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("machine", selecting="Machine")
+    # Battery's place is where Power's rows are served, its Charge Limit among them.
+    walk = (("Machine", "Power"), ("Power", "Battery"), ("Battery", "Charge Limit"))
+    for step, holding in walk:
+        shell.down_to(step)
+        shell.step_in()
+        shell.launcher_until(holds(holding))
+    if found:
+        shell.type_in(found)
+    shell.down_to("Charge Limit")
+    shell.step_in()
+    shell.launcher_until(holds("80%"))
+
+
+def launcher_said(shell: Shell, since: int) -> list[str]:
+    """Give the launcher's own log lines since the mark, as a held step's are said."""
+    logged = launcher_on_niri.logged_since(shell, since)
+    return [line.rstrip() for line in logged.splitlines() if "launcher: " in line]
+
+
+# What the launcher's journal says of a step that closed under Joel by itself (Launcher.qml's
+# heldAgain), and of a Return it held for it (Launcher.qml's heldUnder).
+LEFT_BY_ITSELF = "by itself, as what "
+RETURN_HELD = "launcher: Return held, as the step closed by itself under it"
+
+# What the foot says of a Return held so (launcher/words/frame.json's closedUnder, as heldUnder
+# says it), looked for in the foot alone.
+CLOSED_UNDER = "again acts here, as the step closed by itself"
+
+
+def told_past_the_last_key(machine: StandIn, changed: list[Json], gone: list[str]) -> None:
+    """Tell the launcher a change only once it can't be taken for the last key's act.
+
+    A change heard within Launcher.qml's keyedWithin (50 ms) of an acting key is that key's act
+    (Held.changeDoes), whoever made it, so its leave holds nothing whatever it lands on. The
+    last such key here is the Return that stepped in, and what's between is only a few looks at
+    the launcher, so the gap is made sure of rather than left to how quick they are.
+    """
+    # Twice keyedWithin past the stepping Return, so the change is the machine's alone.
+    time.sleep(0.1)
+    machine.told(changed, gone)
+
+
+def pressed_return(shell: Shell) -> Json:
+    """Press Return and give what the launcher says it did (`returned`), once it's said anew."""
+    before = shell.showing()["returned"].get("done")
+    shell.send_key("ret")
+    shell.launcher_until(lambda shown: shown["returned"].get("done") != before)
+    return cast("Json", shell.showing()["returned"])
+
+
+def test_a_step_whose_row_offers_nothing_now_closes_onto_its_row_holding_nothing(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A step whose row now offers nothing closes by itself, onto that row, holding no Return.
+
+    The Charge Limit served again as the firmware's offers no stops, so the step into it is left
+    as a session's verbs are once it ends, rather than kept showing what it offered (Held.js's
+    remade). Entered by moving, it lands back on its own row, which Joel chose, so nothing is
+    guessed (Held.landedAfter), the journal says it closed and that nothing holds, and the next
+    Return goes on through the field's own path rather than being held.
+    """
+    into_the_limit(shell, machine)
+    depth = len(shell.showing()["held"])
+    since = shell.mark()
+    told_past_the_last_key(machine, charge_limit("Charge Limit", settable=False), LIMIT_STOPS)
+    try:
+        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Charge Limit")
+        guessed = shell.showing()["guessed"]
+        returned = pressed_return(shell)
+    except AssertionError as failed:
+        message = f"{failed}\nthe launcher said: {launcher_said(shell, since)}"
+        raise AssertionError(message) from failed
+    said = launcher_said(shell, since)
+    shell.close_launcher()
+    left = [line for line in said if LEFT_BY_ITSELF in line]
+    assert len(left) == 1, f"the step never said once it closed by itself: {said}"
+    assert left[0].endswith("; nothing holds"), left[0]
+    assert guessed["keys"] == -1, f"landing on its own row guessed one: {guessed}"
+    assert returned["act"] != "waited", f"the Return after was held: {returned}"
+    assert not any(RETURN_HELD in line for line in said), f"a Return was held: {said}"
+
+
+def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A step entered from a find that closes by itself off its row holds the next Return once.
+
+    Entered from Battery's find for "charge", which holds the Charge row beside it, and served
+    again renamed Cap with no stops, the Charge Limit's step is left back to that find, which
+    no longer finds it, so the selection stands on Charge, a row Joel never chose. The Return he
+    pressed meaning the step that went holds, its foot saying why, rather than acting on Charge
+    (Held.returnUnder). A Return past the key language's wait (300 ms) is no doubled press, so
+    it acts there, as the hold is for one Return only.
+    """
+    into_the_limit(shell, machine, found="charge")
+    depth = len(shell.showing()["held"])
+    since = shell.mark()
+    # Cap, as the row must leave the find while Charge stays: renamed Limit, it still answers
+    # "charge limit", so the find settled on [Charge, Limit] with Limit selected, its own row,
+    # and nothing held; renamed Charge Stop, the find for "limit" settled on no rows at all. For
+    # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
+    told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
+    try:
+        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        landed = shell.showing()
+        returned = pressed_return(shell)
+        held = shell.showing()
+        # Past language.toml's wait of 300 ms, so the next Return is no doubled press.
+        time.sleep(1)
+        again = pressed_return(shell)
+    except AssertionError as failed:
+        message = f"{failed}\nthe launcher said: {launcher_said(shell, since)}"
+        raise AssertionError(message) from failed
+    said = launcher_said(shell, since)
+    shell.close_launcher()
+    left = [line for line in said if LEFT_BY_ITSELF in line]
+    assert len(left) == 1, f"the step never said once it closed by itself: {said}"
+    rows = landed["rows"]
+    assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
+    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
+    chose = (landed["selected"] or {}).get("name")
+    assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
+    assert returned["act"] == "waited", f"the Return wasn't held: {returned}"
+    assert any(CLOSED_UNDER in key for key in held["saying"]), held["saying"]
+    assert sum(RETURN_HELD in line for line in said) == 1, f"the Return wasn't held once: {said}"
+    assert held["open"], "the held Return closed the launcher"
+    assert len(held["held"]) == depth - 1, f"the held Return moved the launcher: {held}"
+    assert again["act"] != "waited", f"the Return after the held one was held too: {again}"
 
 
 def agent_window(address: str, window: Json, title: str) -> Json:
