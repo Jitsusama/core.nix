@@ -142,10 +142,14 @@ pub fn owe(ledger: &mut Vec<Entry>, owed: Owed, date: &str, now: i64) {
         entry.back = None;
         entry.fixed = None;
         entry.closed = None;
-        entry.shown = Shown::default();
-        // The questions of its closed run asked of that run, so a reply to
-        // one would read as the word of this run's fix and close it at once.
-        entry.asked.clear();
+        // A reply sent before now spoke of its closed run, so it would read
+        // as the word of this run's fix and close it at once: only one sent
+        // since is heard. Its questions stay, since they tell cadence's
+        // hourly questions from a stranger's.
+        entry.shown = Shown {
+            fell_at: Some(now),
+            ..Shown::default()
+        };
         return;
     }
     ledger.push(Entry {

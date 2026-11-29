@@ -224,3 +224,93 @@ fn after_a_fall_only_a_reply_sent_since_names_the_fix() {
         "a pain back in didn't close on the fix named after its fall"
     );
 }
+
+/// A line reopened keeps the question of its closed run, so the ledger
+/// still tells it for cadence's own, and its owner's reply to it after
+/// the reopening names this run's fix, though the reply before doesn't.
+#[test]
+fn a_reopened_line_keeps_its_question_and_hears_only_since() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let reply = |at: i64, text: &str| message(at, "OWNER", "CADENCE", Some(&questions[0].id), text);
+    let before = reply(NOW + 600, "None: a holiday.");
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&before),
+        NOW + 3600,
+    );
+    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[red("slips")], "2026-11-16", NOW + 2 * DAY);
+    let text: Vec<String> = ledger
+        .iter()
+        .map(|e| serde_json::to_string(e).expect("an entry as JSON"))
+        .collect();
+    assert!(
+        ledger[0].reopened == 1
+            && crate::findings::asked_in(&text.join("\n")).contains(&questions[0].id),
+        "a reopened line lost its question, so it reads as a stranger's: {:?}",
+        ledger[0].asked
+    );
+    let since = reply(NOW + 2 * DAY + 600, "None: a second holiday.");
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        &[before, since],
+        NOW + 2 * DAY + 3600,
+    );
+    assert_eq!(
+        ledger[0].shown.word.as_ref().map(|word| word.at),
+        Some(NOW + 2 * DAY + 600),
+        "a reopened line didn't take only the reply sent since as its word"
+    );
+}
+
+/// A line that falls twice while back passes over a reply sent between
+/// the falls, since the second fall disproved it as the first did the
+/// reply before.
+#[test]
+fn a_second_fall_passes_over_the_reply_between_the_falls() {
+    let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
+    let owner = ledger[0].owner.clone().expect("the pain's owner");
+    let between = message(
+        NOW + 8000,
+        &owner,
+        "CADENCE",
+        Some(&questions[0].id),
+        "Fixed: core #7577.",
+    );
+    let replies = std::slice::from_ref(&between);
+    file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
+    file(
+        &mut ledger,
+        &[pains(2.0), red("slips")],
+        "2026-11-14",
+        NOW + 7200,
+    );
+    let _ = hear(&mut ledger, &questions, replies, NOW + 10_800);
+    file(
+        &mut ledger,
+        &[pains(0.0), back("slips")],
+        "2026-11-14",
+        NOW + 10_800,
+    );
+    assert!(
+        ledger[0].open && ledger[0].back.is_some() && ledger[0].shown.word.is_some(),
+        "a pain back in after its first fall didn't hold the fix named since, unshown"
+    );
+    file(
+        &mut ledger,
+        &[pains(2.0), red("slips")],
+        "2026-11-14",
+        NOW + 14_400,
+    );
+    let _ = hear(&mut ledger, &questions, replies, NOW + 14_400);
+    assert_eq!(
+        (ledger[0].open, ledger[0].shown.word.as_ref()),
+        (true, None),
+        "a reply between two falls was heard again after the second"
+    );
+}

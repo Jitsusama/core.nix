@@ -4,7 +4,7 @@ use super::super::super::put::asks;
 use super::super::{Class, Measure, file};
 use super::*;
 use crate::findings::hubs::put_late;
-use crate::findings::shown::LIVE_WITHIN;
+use crate::findings::shown::{LIVE_WITHIN, Shown};
 
 mod hearing;
 
@@ -301,6 +301,15 @@ fn a_line_needing_no_fix_closes_once_back_counted_apart() {
     );
 }
 
+/// What a line reopened at `at` has shown of its fix: nothing, but when
+/// it reopened, so a reply before isn't heard as this run's word.
+fn reopened_at(at: i64) -> Shown {
+    Shown {
+        fell_at: Some(at),
+        ..Shown::default()
+    }
+}
+
 #[test]
 fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
     let mut ledger = Vec::new();
@@ -325,7 +334,7 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
             ledger.len(),
             ledger[0].open,
             ledger[0].reopened,
-            ledger[0].shown.is_empty()
+            ledger[0].shown == reopened_at(NOW + 8 * DAY)
         ),
         (1, true, 1, true),
         "a fall after closing unexplained didn't reopen its own line, counted"
@@ -356,7 +365,7 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
             ledger[0].open,
             ledger[0].reopened,
             ledger[0].back.is_none(),
-            ledger[0].shown.is_empty(),
+            ledger[0].shown == reopened_at(NOW + 7200),
             ledger[0].due > NOW + 7200,
             asked.len(),
         ),

@@ -309,8 +309,8 @@ fn to_whom(question: &Message) -> impl Iterator<Item = String> + '_ {
 /// `now`, as by a sender's clock running ahead, is heard only once an hour
 /// reaches its stamp: taken as said at `now`, each hour would say it again
 /// later, and it would outstand every word after it, `--done` included.
-/// A reply sent before the line last fell while back is passed over, as
-/// the fall disproved it, though each hour hears it again.
+/// A reply sent before the line last fell while back, or reopened, is
+/// passed over, as that undid it, though each hour hears it again.
 #[must_use]
 pub fn hear(
     ledger: &mut [Entry],

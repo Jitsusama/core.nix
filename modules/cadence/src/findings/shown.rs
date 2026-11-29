@@ -29,9 +29,9 @@ pub struct Shown {
     /// of how lately it was red, since an open line isn't filed again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub red_at: Option<i64>,
-    /// When it last fell while marked back, in seconds, which disproved
-    /// what was said of its fix, so only a reply sent after counts as its
-    /// word: its questions stay, and a reply before would bring it back.
+    /// When it last fell while marked back, or reopened, in seconds, which
+    /// undid what was said of its fix, so only a reply sent after counts as
+    /// its word: its questions stay, and a reply before would bring it back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fell_at: Option<i64>,
 }
