@@ -32,7 +32,7 @@ pub mod journal;
 mod shown;
 
 pub use shown::leave_runs;
-use shown::{SHOW, shown_from};
+use shown::{SHOW, emptied, shown_from};
 
 /// How far back restarts are counted.
 pub const WITHIN: i64 = 15 * 60;
@@ -462,14 +462,17 @@ pub fn read_from(journal: &str, at: i64, now: bool, runtime: Option<&Path>) -> R
         .unwrap_or_default()
         .lines()
         .filter_map(|line| line.split_whitespace().next())
-        .map(|unit| {
+        .filter_map(|unit| {
             let shown = run("systemctl", &[&SHOW[..], &[unit]].concat()).unwrap_or_default();
+            if emptied(unit, &shown) {
+                return None;
+            }
             let (since, run) = shown_from(unit, &shown);
-            Failed {
+            Some(Failed {
                 unit: unit.to_owned(),
                 since,
                 run,
-            }
+            })
         })
         .collect();
     let sockets = runtime.and_then(|r| r.join("daemons").read_dir().ok());

@@ -16,6 +16,7 @@ November can't creep back unseen.
 
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -35,8 +36,10 @@ from playwright.sync_api import (
     Page,
     Request,
     WebSocket,
+    expect,
     sync_playwright,
 )
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -75,6 +78,8 @@ SERVER_GONE = [
 # What the server answers a file the browser already holds unchanged.
 NOT_MODIFIED = 304
 OK = 200
+# The mark index.html sets on a page held unseen, which goes once it is shown.
+_WAITS = re.compile(r"\bwaits\b")
 # The tags a page draws most of, most first, to say what grew past a budget.
 MOST_DRAWN = """() => {
   const counts = {};
@@ -83,8 +88,68 @@ MOST_DRAWN = """() => {
   }
   return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
 }"""
+# The longest a page held unseen until it draws (index.html's `waits`) stays so, as its
+# site.css alone holds it, read as the length its cap is set to rather than timed, and how
+# long one that never draws may take to be seen before it counts as never shown. That is
+# long, since a loaded builder's frames come late, and says nothing of when the cap came.
+UNSEEN_MS = 1000
+CAPPED_MS = 10_000
+# A page's cap held still, so only what a test does can show a page held unseen, however
+# slowly a loaded builder runs it, and a page shown anyway was shown by the act and not the
+# clock. Kept on the document itself, so it holds from the first paint.
+CAP_HELD = """const held = new CSSStyleSheet();
+held.replaceSync(".waits body { animation-play-state: paused !important; }");
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, held];
+globalThis.capHeld = true;"""
+# How a page held unseen until it draws meets the reader's first Tab:
+# whether it still waited and when, read before the page's own listeners hear the key, then on
+# the frame after, once focus has moved, the body's opacity, what took focus, whether its ring
+# is drawn and whether it stands in the window.
+TABBED = """addEventListener("keydown", (event) => {
+  if (event.key !== "Tab" || globalThis.tabbed !== undefined) {
+    return;
+  }
+  const waits = document.documentElement.classList.contains("waits");
+  globalThis.tabbed = { waits, at: performance.now() };
+  requestAnimationFrame(() => {
+    const focused = document.activeElement;
+    const ring = getComputedStyle(focused);
+    const box = focused.getBoundingClientRect();
+    globalThis.seen = {
+      at: performance.now(),
+      opacity: getComputedStyle(document.body).opacity,
+      focused: focused.textContent.trim(),
+      ring: ring.outlineStyle !== "none" && Number.parseFloat(ring.outlineWidth) > 0,
+      inView: box.width > 0 && box.top >= 0 && box.bottom <= innerHeight,
+    };
+  });
+}, { capture: true });"""
+# When a page held unseen is first seen: each frame reads the body's opacity until it is whole.
+# Also the cap the page loaded under, and whether that cap ran out, so what showed the page
+# is read from the page rather than from the clock.
+FIRST_SEEN = """document.addEventListener("DOMContentLoaded", () => {
+  const body = getComputedStyle(document.body);
+  globalThis.capped = { name: body.animationName, delay: body.animationDelay };
+});
+addEventListener("animationend", (event) => {
+  if (event.animationName === "shown") {
+    globalThis.capRan = true;
+  }
+});
+const seeing = () => {
+  if (document.body !== null && getComputedStyle(document.body).opacity === "1") {
+    globalThis.seenAt = performance.now();
+  } else {
+    requestAnimationFrame(seeing);
+  }
+};
+requestAnimationFrame(seeing);"""
 # The web-design skill's checks a published page passes, each answering [] when it does.
 PAGE_CHECKS = ["gate.js", "layout.js", "svgtext.js"]
+# What each first visit cost in this run, said in its summary whether it passed or
+# not (pytest_terminal_summary), since a passing assert says nothing. Each line
+# names the test it came from, since two tests of one page visit the same path.
+MEASURED: list[str] = []
 # A desk as wide as the laptop's monitor, past SIZES' desk, for a page whose head is still
 # fluid there.
 WIDE_DESK = (1920, 1080)
@@ -189,13 +254,25 @@ class Budget:
 
     Each is set a little above what the page costs now, measured under its test's
     stand-in, so a page that grows past it says so and its owner decides whether
-    the cost is worth it, raising the budget in the same change if it is. Bytes
-    are the bodies the server sent, which a build fixes, so they don't vary.
+    the cost is worth it, raising the budget in the same change if it is. The
+    map, which many changes grow at once, holds a stated room instead, as its
+    test says. Every run's summary says what each first visit cost, so a budget
+    is set from a measure. Bytes are the bodies the server sent, which a build
+    fixes, so they don't vary, and each visit says them beside its kilobytes,
+    since 695.0 KB can be a few bytes past a budget of 695.
     """
 
     files: int
     kilobytes: int
     elements: int
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    """Say what each first visit in the run cost, passed or not, so its budget is set from that."""
+    if MEASURED:
+        terminalreporter.section("first visits", sep="-")
+    for cost in MEASURED:
+        terminalreporter.write_line(cost)
 
 
 def a_free_port() -> int:
@@ -225,20 +302,46 @@ def serving(
         "feeds": feeds,
     }
     (folder / "config.json").write_text(json.dumps(config))
-    server = subprocess.Popen([os.environ["LOCAL_SITES"], "--config", str(folder / "config.json")])
-    deadline = time.monotonic() + STARTING_S
-    while True:
-        try:
-            socket.create_connection(("127.0.0.1", port), timeout=1).close()
-            break
-        except OSError:
-            assert time.monotonic() < deadline, f"the sites' server never listened on {port}"
-            time.sleep(0.05)
+    server = _listening(folder, port)
     try:
         yield f"http://sites.localhost:{port}/", server
     finally:
         server.kill()
         server.wait()
+
+
+@contextmanager
+def serving_again(folder: Path, root: str) -> Iterator[subprocess.Popen[bytes]]:
+    """Run the sites' server again at `root` on what `serving` wrote in `folder`, as on a restart.
+
+    For a test that took the server away (Opened.loses) and has its pages
+    find it back where they left it.
+    """
+    port = urlsplit(root).port
+    assert port is not None, f"{root} names no port to serve on again"
+    server = _listening(folder, port)
+    try:
+        yield server
+    finally:
+        server.kill()
+        server.wait()
+
+
+def _listening(folder: Path, port: int) -> subprocess.Popen[bytes]:
+    """Start the sites' server on the config in `folder`, once it listens on `port`."""
+    server = subprocess.Popen([os.environ["LOCAL_SITES"], "--config", str(folder / "config.json")])
+    deadline = time.monotonic() + STARTING_S
+    while True:
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=1).close()
+        except OSError:
+            if time.monotonic() >= deadline:
+                server.kill()
+                server.wait()
+                pytest.fail(f"the sites' server never listened on {port}")
+            time.sleep(0.05)
+        else:
+            return server
 
 
 @pytest.fixture
@@ -258,6 +361,163 @@ def browser() -> Iterator[Browser]:
         launched.close()
 
 
+def readied(
+    *scripts: str, silent: bool = False, emptied: str | None = None
+) -> Callable[[Page], None]:
+    """Ready a tab, as Opened's `before`, to run each of `scripts` before the page's own.
+
+    `silent` answers every socket the page opens with one that never speaks, so
+    no feed draws and the page stands as it would with its daemons all slow.
+    `emptied` names a file, as a route's pattern, sent as an empty module, as
+    if the page's script never ran but without the error a refused file logs.
+    """
+
+    def ready(page: Page) -> None:
+        for script in scripts:
+            page.add_init_script(script)
+        if silent:
+            page.route_web_socket("**", lambda _socket: None)
+        if emptied is not None:
+            page.route(
+                emptied,
+                lambda route: route.fulfill(status=200, content_type="text/javascript", body=""),
+            )
+
+    return ready
+
+
+def shows_at_a_tab(page: Page, link: str) -> None:
+    """Press Tab on `page` while it's held unseen, finding it shown with `link` and its ring.
+
+    The tab must be readied with TABBED and CAP_HELD, and its feeds kept silent,
+    so only the Tab can show the page.
+    """
+    _holds_its_cap(page)
+    page.keyboard.press("Tab")
+    page.wait_for_function("() => globalThis.seen !== undefined")
+    tabbed = page.evaluate("() => globalThis.tabbed")
+    at = tabbed["at"]
+    assert tabbed["waits"], f"the Tab came at {at:.0f} ms, once the page was shown"
+    seen = page.evaluate("() => globalThis.seen")
+    assert seen["focused"] == link, f"the first Tab went to {seen}, not {link}"
+    opacity = seen["opacity"]
+    assert opacity == "1", f"the page stayed at opacity {opacity} once Tab focused {seen}"
+    assert seen["ring"], f"the link took focus with no ring drawn: {seen}"
+    assert seen["inView"], f"the link took focus out of the window: {seen}"
+
+
+def shows_at_a_key(page: Page) -> None:
+    """Press j on `page` while it's held unseen, finding it shown with focus left where it was.
+
+    A key that moves no focus is the reader's act all the same, so the page
+    hears the key itself and not the focus it would move. The tab must be
+    readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.keyboard.press("j")
+    expect(
+        page.locator("html"), "a key pressed while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    focused = page.evaluate("() => document.activeElement.localName")
+    assert focused == "body", f"j moved focus to {focused}, so the key itself went unread"
+
+
+def shows_at_a_press(page: Page, still: str) -> None:
+    """Press on `still`, which takes no focus, while `page` waits, finding the page shown.
+
+    A press on what takes no focus moves none, so the page hears the press
+    itself. The tab must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.locator(still).click()
+    expect(
+        page.locator("html"), f"a press on {still} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    focused = page.evaluate("() => document.activeElement.localName")
+    assert focused == "body", f"a press on {still} moved focus to {focused}, not to nothing"
+
+
+def first_press_only_shows(page: Page, pressed: str, acted: str) -> None:
+    """Press `pressed` twice while `page` waits: the first only shows it, the second acts.
+
+    What the first press lands on was never seen, so nothing it would do is
+    done. `acted` is a script answering whether the press has acted. The tab
+    must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    address = page.url
+    page.locator(pressed).click()
+    expect(
+        page.locator("html"), f"a press on {pressed} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    # A click would act on the frame it lands in, so a frame later shows whether it did.
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => done(null)))")
+    assert not page.evaluate(acted), f"the press that showed the page acted on {pressed} unseen"
+    assert page.url == address, f"the press that showed the page went to {page.url} unseen"
+    page.locator(pressed).click()
+    page.wait_for_function(acted)
+
+
+def a_press_with_no_click_lets_a_key_act(page: Page, still: str, link: str, acted: str) -> None:
+    """Show `page` by a press on `still` that ends in no click, then find Enter on `link` acts.
+
+    Only the click of the press that shows the page is let go, so a press that
+    makes none, as a right button's, leaves the reader's next key its own: Enter
+    on a link follows it. `acted` is a script answering whether the link has
+    acted. The tab must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.locator(still).click(button="right")
+    expect(
+        page.locator("html"), f"a press on {still} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    page.locator(link).focus()
+    page.keyboard.press("Enter")
+    # A click acts on the frame it lands in, so a frame later shows whether it did.
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => done(null)))")
+    assert page.evaluate(acted), (
+        f"Enter on {link} after a press that made no click did nothing, so its click was let go"
+    )
+
+
+def _holds_its_cap(page: Page) -> None:
+    held = page.evaluate("() => globalThis.capHeld === true")
+    assert held, "the tab wasn't readied with CAP_HELD, so the cap could show the page instead"
+    waits = page.evaluate("() => document.documentElement.classList.contains('waits')")
+    assert waits, "the page was shown before the test acted, so no act of it was read"
+
+
+def shown_by_its_cap(page: Page, drawn: str, how: str) -> None:
+    """Hold `page`, which never draws, to its cap: unseen as it loads, then seen at the cap.
+
+    The tab must be readied with FIRST_SEEN, and with a script setting
+    `globalThis.loaded` to what the page held at DOMContentLoaded. `drawn` finds
+    what the page draws, so a draw can't pass for the cap, and `how` says how
+    the page came to draw nothing. When the cap came is read as its length and
+    its having run out, not timed, since a loaded builder's frames come late.
+    """
+    loaded = page.evaluate("() => globalThis.loaded")
+    assert loaded is not None, f"the page {how} was never read as it loaded"
+    assert loaded["opacity"] == "0", f"the page {how} was at {loaded} as it loaded"
+    capped = page.evaluate("() => globalThis.capped")
+    cap = {"name": "shown", "delay": f"{UNSEEN_MS / 1000:g}s"}
+    assert capped == cap, f"the page {how} loaded under the cap {capped}, not {cap}"
+    try:
+        page.wait_for_function("() => globalThis.seenAt !== undefined", timeout=CAPPED_MS)
+    except PlaywrightTimeoutError:
+        seen = page.evaluate("() => getComputedStyle(document.body).opacity")
+        message = f"the page {how} was still at opacity {seen} past its cap, {CAPPED_MS} ms"
+        raise AssertionError(message) from None
+    at = page.evaluate("() => globalThis.seenAt")
+    # A frame only comes later on a loaded builder, never sooner, so the cap's length is the
+    # earliest the page may be seen at.
+    assert at >= UNSEEN_MS, f"the page {how} was seen at {at:.0f} ms, before its cap"
+    ran = page.evaluate("() => globalThis.capRan === true")
+    assert ran, f"the page {how} was seen at {at:.0f} ms with its cap still running"
+    found = page.evaluate("(drawn) => document.querySelector(drawn) !== null", drawn)
+    assert not found, f"the page {how} drew {drawn}, so its cap went unread"
+
+
 def _crashed(error: Exception) -> bool:
     # Playwright's own error says a crash in its message. A failed expect says
     # it on a line of its own, after the text the page drew, so only that line
@@ -274,9 +534,21 @@ class Opened:
     context: BrowserContext
     page: Page
 
-    def __init__(self, browser: Browser, address: str, size: tuple[int, int], look: str) -> None:
-        """Open `address` at `size` in `look`, listening before it loads."""
+    def __init__(
+        self,
+        browser: Browser,
+        address: str,
+        size: tuple[int, int],
+        look: str,
+        before: Callable[[Page], None] | None = None,
+    ) -> None:
+        """Open `address` at `size` in `look`, listening before it loads.
+
+        `before` readies each tab before it loads, as a script to run first or
+        a route, so a tab opened once more after a crash is readied alike.
+        """
         self.size, self.look = size, look
+        self.before = before
         self.logged: list[str] = []
         # Words a test expects the page to log from some line on, each with
         # where in the log it began expecting them (see expecting).
@@ -343,6 +615,8 @@ class Opened:
         self.page.on("websocket", self._opened)
         self.page.on("console", self._heard)
         self.page.on("pageerror", lambda error: self.logged.append(f"thrown: {error}"))
+        if self.before is not None:
+            self.before(self.page)
         self.page.goto(address)
 
     def _asked(self, request: Request) -> None:
@@ -413,8 +687,8 @@ class Opened:
         """Hold the drawn page to `budget`, then visit it again and find nothing sent twice.
 
         A first visit asks only the sites' server, files and sockets alike, for
-        no more files and bytes than the budget says, and draws no more
-        elements. A second visit asks only that server too, and the server
+        each file once and no more files and bytes than the budget says, and
+        draws no more elements. A second visit asks only that server too, and the server
         answers every file it asks for as unchanged (304), so no body comes
         again. Each visit is counted once the network has gone quiet, so a file
         asked for late is counted, and none of the first visit's runs into the
@@ -422,23 +696,7 @@ class Opened:
         """
         self.page.wait_for_load_state("networkidle")
         self._stays_home("a first visit")
-        asked = [request.url for request in self.asked]
-        assert len(asked) <= budget.files, (
-            f"a first visit asked for {len(asked)} files, past its budget of {budget.files}: "
-            f"{asked}"
-        )
-        sent = sum(
-            request.sizes()["responseBodySize"] for request in self.asked if request.response()
-        )
-        assert sent <= budget.kilobytes * KILOBYTE, (
-            f"a first visit was sent {sent / KILOBYTE:.1f} KB, past its budget of "
-            f"{budget.kilobytes} KB"
-        )
-        elements = self.page.evaluate("document.getElementsByTagName('*').length")
-        assert elements <= budget.elements, (
-            f"the page drew {elements} elements, past its budget of {budget.elements}, "
-            f"most of them {self.page.evaluate(MOST_DRAWN)}"
-        )
+        self._first_visit_keeps_to(budget)
         self.asked.clear()
         self.sockets.clear()
         self.page.reload(wait_until="load")
@@ -449,6 +707,39 @@ class Opened:
         assert again == [], (
             f"a second visit had these files answered other than as unchanged: {again}"
         )
+
+    def _first_visit_keeps_to(self, budget: Budget) -> None:
+        """Measure a first visit's files, bytes and elements, all three, against `budget`.
+
+        Every measure is taken before any is judged, so a failure names each one
+        past its budget beside all three figures, and the run's summary keeps
+        them when it passes, so a budget is set again from a single run. A file
+        asked for twice is refused rather than counted once, since the second
+        asking is a cost the page pays and a count of files apart would hide it.
+        """
+        asked = [request.url for request in self.asked]
+        twice = sorted({url for url in asked if asked.count(url) > 1})
+        sent = sum(
+            request.sizes()["responseBodySize"] for request in self.asked if request.response()
+        )
+        elements = self.page.evaluate("document.getElementsByTagName('*').length")
+        cost = (
+            f"{urlsplit(self.page.url).path} cost a first visit {len(asked)} files, "
+            f"{sent / KILOBYTE:.1f} KB ({sent} bytes) and {elements} elements, against a "
+            f"budget of {budget.files} files, {budget.kilobytes} KB "
+            f"({budget.kilobytes * KILOBYTE} bytes) and {budget.elements} elements"
+        )
+        MEASURED.append(f"{_this_test()}: {cost}")
+        past: list[str] = []
+        if twice:
+            past.append(f"files asked for more than once, {twice}")
+        if len(asked) > budget.files:
+            past.append(f"files, asking for {asked}")
+        if sent > budget.kilobytes * KILOBYTE:
+            past.append("kilobytes")
+        if elements > budget.elements:
+            past.append(f"elements, most of them {self.page.evaluate(MOST_DRAWN)}")
+        assert past == [], f"{cost}: past its budget in {'; and in '.join(past)}"
 
     @staticmethod
     def _sent_again(request: Request) -> tuple[str, int | None, int] | None:
@@ -478,3 +769,25 @@ class Opened:
         self.context.close()
         unexpected = [line for at, line in enumerate(self.logged) if not self._expected(at, line)]
         assert unexpected == [], f"the page logged {unexpected}"
+
+
+def close_every(*tabs: Opened | None) -> None:
+    """Close every tab in `tabs` not None, then fail saying what each that failed said.
+
+    A test holding two tabs closes both whatever the first's close found, so
+    what the second logged is said too rather than left behind.
+    """
+    failed: list[str] = []
+    for tab in tabs:
+        if tab is None:
+            continue
+        try:
+            tab.close()
+        except (AssertionError, Error) as error:
+            failed.append(f"{tab.address} at {tab.size} in {tab.look}: {error}")
+    assert failed == [], "closing, " + "; and ".join(failed)
+
+
+def _this_test() -> str:
+    # pytest names the test running as "its node id (its phase)".
+    return os.environ.get("PYTEST_CURRENT_TEST", "no test").rsplit(" ", 1)[0]

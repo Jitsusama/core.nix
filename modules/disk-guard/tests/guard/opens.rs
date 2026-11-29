@@ -19,7 +19,7 @@ fn seen(watch: &Watch, wanted: impl Fn(&[Seen]) -> bool, within: Duration) -> Ve
 /// A watch. Where the kernel refuses this account one the guard works
 /// without it, but these tests then fail, since a test that can't watch
 /// proves nothing by passing.
-fn watch() -> Watch {
+pub(crate) fn watch() -> Watch {
     Watch::new().unwrap_or_else(|error| panic!("no fanotify here, which these tests need: {error}"))
 }
 

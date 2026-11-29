@@ -270,6 +270,22 @@ mod tests {
     }
 
     #[test]
+    fn an_access_point_asked_of_before_its_age_was_said_reads_the_age_said() {
+        let mut properties = access_point(b"Lantern", &["wpa-psk"], true, -58).properties;
+        properties.insert("Age".into(), owned(&Value::from(4u32)));
+        let said = Instant::now() + Duration::from_secs(30);
+        let lantern = AccessPoint::said_at(properties, said);
+
+        let before = said - Duration::from_secs(30);
+
+        assert_eq!(
+            lantern.heard_at(before).unwrap().age,
+            4,
+            "an age asked of before it was said didn't read as said, so it wrapped or grew"
+        );
+    }
+
+    #[test]
     fn an_access_point_s_age_grows_until_a_look_hears_it_again() {
         let mut lantern = access_point(b"Lantern", &["wpa-psk"], true, -58);
         let said = Instant::now();

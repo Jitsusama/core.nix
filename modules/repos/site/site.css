@@ -43,7 +43,6 @@ code,
 .meta,
 .n,
 .when,
-.eyebrow,
 .cell-name,
 .num {
   font-family: var(--mono);
@@ -56,7 +55,7 @@ code,
   font-size: var(--step-small);
 }
 
-/* ---- The sentence over the work. Where the grove stands beside it is in grove.css. ---- */
+/* ---- The kit's head (head.css) over the work. Where the grove stands beside it is in grove.css. ---- */
 
 .head {
   padding: var(--groups) var(--inset) var(--items);
@@ -86,89 +85,19 @@ code,
   color: var(--strong);
 }
 
-.eyebrow {
-  margin: 0 0 var(--tie);
-  font-size: var(--step-small);
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--leaf-words);
-}
-
-.title {
-  margin: 0;
-  font-family: var(--serif);
-  font-weight: 540;
-  font-size: clamp(2.5rem, 1.5rem + 3.4vw, 4.5rem);
-  line-height: 0.98;
-  letter-spacing: -0.018em;
-  font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144;
-  color: var(--strong);
-}
-
-/* Balanced and pretty wrapping are asked for where a browser has them; one without them
-   wraps the sentence as it always has. */
-@supports (text-wrap: balance) {
-  .title,
-  .eyebrow {
-    text-wrap: balance;
-  }
-}
-
+/* Pretty wrapping is asked for where a browser has it; one without it wraps the sentence as
+   it always has. */
 @supports (text-wrap: pretty) {
-  .lede {
+  .page-head .lede {
     text-wrap: pretty;
   }
 }
 
-.title em {
-  font-weight: 400;
-  color: var(--leaf-words);
-}
-
-.title a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.title a:hover {
-  text-decoration: underline 1px;
-  text-underline-offset: 0.12em;
-}
-
-.lede {
-  max-inline-size: 40rem;
-  margin: var(--items) 0 0;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: clamp(1.1rem, 1rem + 0.3vw, 1.25rem);
-  line-height: 1.5;
-  color: var(--text);
-}
-
-.lede .rn {
+.page-head .lede .rn {
   font-style: normal;
 }
 
-/* A repository's name is said whole, never broken at its dash. */
-.lede a {
-  white-space: nowrap;
-}
-
-.standing {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--tie) var(--groups);
-  margin-block-start: var(--items);
-}
-
-.keys {
-  margin: 0;
-  font-size: var(--step-small);
-  color: var(--muted);
-}
-
-.keys kbd {
+.page-head .keys kbd {
   cursor: pointer;
 }
 
@@ -224,6 +153,21 @@ code,
 .places .n {
   font-size: var(--step-small);
   color: var(--muted);
+}
+
+/* A repository's name and each count in the lede are said whole, never broken at a dash or a
+   space, and underlined by a hairline until pointed at, since each leads to its place. They
+   come after the place switches' links, which are less specific, so each rule reads in order. */
+.page-head .lede a {
+  color: inherit;
+  white-space: nowrap;
+  text-decoration: underline 1px;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 0.12em;
+}
+
+.page-head .lede a:hover {
+  text-decoration-color: currentColor;
 }
 
 .find {
@@ -370,7 +314,8 @@ code,
   }
 }
 
-.quiet {
+/* Only the work's empty places: the head's quiet row is the kit's. */
+:is(.work, .drawer) p.quiet {
   padding: var(--items) 0 var(--items) var(--gutter);
   font-family: var(--serif);
   font-style: italic;
@@ -379,14 +324,21 @@ code,
 
 /* ---- The room the feeds draw into, held from the last visit until they draw (page.ts). ---- */
 
-/* With no room kept, as on a first visit, the head holds the two lines its opening and usual
-   live words take, so the page doesn't move as the feeds arrive. */
-#title {
-  min-block-size: var(--room-title, 2lh);
-}
-
 #lede {
   min-block-size: var(--room-lede, 2lh);
+}
+
+/* The lede opens on the counts, and on a phone and in the desk's narrow column beside the grove
+   the longest the head writes takes three lines. Each step comes a little past where it takes
+   two, since another browser breaks the words a few pixels later. */
+@media (max-width: 35rem), (min-width: 75rem) and (max-width: 87.5rem) {
+  #lede {
+    min-block-size: var(--room-lede, 3lh);
+  }
+}
+
+#standing {
+  min-block-size: var(--room-standing, auto);
 }
 
 #grove {
@@ -402,7 +354,8 @@ code,
 }
 
 /* A visit with no room kept stays unseen until the repositories draw (page.ts), and a second
-   at most, so a script that never runs can't leave it blank.
+   at most, so a script that never runs can't leave it blank. This second is the only cap:
+   index.html takes the mark away as it ends, so no script holds a timer of its own to agree.
    Faded out rather than hidden, so a link keeps its focus while it waits. */
 .waits body {
   opacity: 0;
@@ -413,28 +366,6 @@ code,
   to {
     opacity: 1;
   }
-}
-
-/* ---- The standing line. ---- */
-
-.foot {
-  inline-size: var(--page);
-  margin: var(--groups) auto;
-  padding-inline: calc(var(--inset) + var(--gutter)) var(--inset);
-  box-sizing: border-box;
-}
-
-.asof {
-  margin: 0;
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: var(--step-small);
-  color: var(--muted);
-}
-
-.asof[data-state="broken"],
-.asof[data-state="stale"] {
-  color: var(--sap-words);
 }
 
 /* ---- Narrower windows: the drawer follows the list, the gutter tightens. ---- */
@@ -482,7 +413,7 @@ code,
 
   .caption,
   .list-head,
-  .quiet {
+  :is(.work, .drawer) p.quiet {
     padding-inline-start: 0;
   }
 

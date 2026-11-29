@@ -4,6 +4,7 @@
 //! each, walking the roots the survey had just walked.
 
 use crate::daemon::{CALM, Home, tick, walks, wall};
+use crate::opens::watch;
 use disk_guard::clock::Tick;
 use disk_guard::daemon::Guard;
 use disk_guard::marks::WALK_AGAIN_AFTER;
@@ -30,25 +31,21 @@ struct Marked {
 }
 
 /// A home holding one build under its cargo root, settled, so a walk of
-/// the root keeps a stamp that can match the next; nothing when there's
-/// no fanotify here.
-fn settled_build() -> Option<(Watch, Home, Guard, PathBuf)> {
-    let Ok(watch) = Watch::new() else {
-        eprintln!("no fanotify here, so nothing to check");
-        return None;
-    };
+/// the root keeps a stamp that can match the next.
+fn settled_build() -> (Watch, Home, Guard, PathBuf) {
+    let watch = watch();
     let home = Home::new();
     let (config, deps) = home.replaced_build("0%");
     // Past the time a stamp must settle for, so the walk keeps one.
     std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
     let guard = home.guard(config);
-    Some((watch, home, guard, deps))
+    (watch, home, guard, deps)
 }
 
 /// A guard listening on a settled build, after the step that first marked
 /// it.
-fn marked() -> Option<Marked> {
-    let (watch, home, mut guard, deps) = settled_build()?;
+fn marked() -> Marked {
+    let (watch, home, mut guard, deps) = settled_build();
     guard.listen(Arc::new(watch));
     guard.step(&tick(), &CALM).unwrap();
     let walked = walks(&home, "marks");
@@ -57,7 +54,7 @@ fn marked() -> Option<Marked> {
         1,
         "the first marks didn't walk the root once: {walked:?}"
     );
-    Some(Marked { home, guard, deps })
+    Marked { home, guard, deps }
 }
 
 /// Whether the guard hears the profile and `deps` of the build `deps`
@@ -69,14 +66,11 @@ fn hears_build(guard: &Guard, deps: &std::path::Path) -> bool {
 
 #[test]
 fn an_hour_on_an_unchanged_root_is_marked_again_without_a_walk() {
-    let Some(Marked {
+    let Marked {
         home,
         mut guard,
         deps,
-    }) = marked()
-    else {
-        return;
-    };
+    } = marked();
     // Cleaned and built again three levels below the root, where its stamp
     // doesn't read: only marking every target kept puts the mark back.
     fs::remove_dir_all(&deps).unwrap();
@@ -97,12 +91,9 @@ fn an_hour_on_an_unchanged_root_is_marked_again_without_a_walk() {
 
 #[test]
 fn a_target_made_in_a_changed_root_is_walked_and_marked_at_the_next_marks() {
-    let Some(Marked {
+    let Marked {
         home, mut guard, ..
-    }) = marked()
-    else {
-        return;
-    };
+    } = marked();
     let other = home.replaced_crate("other");
     guard.step(&after(3601.0), &CALM).unwrap();
     let walked = walks(&home, "marks");
@@ -120,14 +111,11 @@ fn a_target_made_in_a_changed_root_is_walked_and_marked_at_the_next_marks() {
 
 #[test]
 fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
-    let Some(Marked {
+    let Marked {
         home,
         mut guard,
         deps,
-    }) = marked()
-    else {
-        return;
-    };
+    } = marked();
     guard.step(&after(WALK_AGAIN_AFTER + 1.0), &CALM).unwrap();
     let walked = walks(&home, "marks");
     assert_eq!(
@@ -144,9 +132,7 @@ fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
 
 #[test]
 fn a_survey_s_finished_walk_spares_the_next_marks_their_walk() {
-    let Some((watch, home, mut guard, deps)) = settled_build() else {
-        return;
-    };
+    let (watch, home, mut guard, deps) = settled_build();
     // Not yet listening, so only the survey walks.
     guard.step(&tick(), &CALM).unwrap();
     guard.listen(Arc::new(watch));
@@ -165,9 +151,7 @@ fn a_survey_s_finished_walk_spares_the_next_marks_their_walk() {
 
 #[test]
 fn a_survey_a_stop_cut_short_spares_the_marks_nothing() {
-    let Some((watch, home, mut guard, deps)) = settled_build() else {
-        return;
-    };
+    let (watch, home, mut guard, deps) = settled_build();
     // The survey asks once before the source, and its walk once for each
     // folder it reads, so the third ask stops the walk after the root.
     let asked = std::rc::Rc::new(std::cell::Cell::new(0));

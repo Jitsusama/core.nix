@@ -306,7 +306,10 @@ fn the_last_hour_kept_says_whether_a_day_went_by_with_none() {
         .into_iter()
         .collect(),
         out_from: Some(NOW - 9 * DAY),
-        red: vec![ran(NOW - 2 * HOUR), ran(NOW - HOUR)],
+        // The week of hours the machine keeps, oldest first, so reading
+        // any hour but the newest would find a day gone by (#7498's round,
+        // F72).
+        red: (1..=7 * 24).rev().map(|h| ran(NOW - h * HOUR)).collect(),
         ..Kept::default()
     };
     let week = a_week(&unread, &measures, NOW, &TimeZone::UTC);

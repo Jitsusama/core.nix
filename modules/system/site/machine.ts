@@ -6,6 +6,7 @@
 import {
   capital,
   type Health,
+  isHere,
   numbered,
   type System,
   type Thing,
@@ -146,7 +147,7 @@ function kindOf(thing: Thing, here: string): string | undefined {
   const { model, system } = thing.ties.figures;
   const words = [model, systemSaid(system)];
   const said = words.filter((word) => word !== undefined);
-  const itself = thing.name === here;
+  const itself = isHere(thing, here);
   if (said.length === 0) {
     return itself ? "This machine" : undefined;
   }

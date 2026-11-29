@@ -771,6 +771,14 @@ mod tests {
             )],
             "what a file read again forgot was lost with a write that failed"
         );
+        let said = warned
+            .warned("wlan2", DESK, until, (now, start))
+            .expect("kept");
+        assert_eq!(
+            said,
+            Vec::<String>::new(),
+            "what a file read again forgot was said again with a later warning"
+        );
     }
 
     #[test]

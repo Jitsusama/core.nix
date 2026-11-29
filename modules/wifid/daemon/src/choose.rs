@@ -40,7 +40,6 @@ use std::collections::{HashMap, VecDeque};
 use tokio::time::Duration;
 
 use crate::boot::Instant;
-
 use crate::fading;
 use crate::measure::{Measured, SPAN};
 
@@ -416,10 +415,13 @@ pub struct Chooser {
     /// (`refused`), so a refusal that lasts, as wifid's keeping the point
     /// off does, isn't asked again each second the call fades.
     refusal_holds: Option<Instant>,
-    /// The access point a give-way was last refused to, and when: a call
-    /// keeps off it a `fading::BETWEEN`, so the next try goes to the next
-    /// best rather than asking the same one every `fading::WINDOW`.
-    refused_to: Option<(String, Instant)>,
+    /// Each access point a give-way was refused to, and when: a call keeps
+    /// off each a `fading::BETWEEN` of its own, so the next try goes to the
+    /// next best rather than asking the same one every `fading::WINDOW`. A
+    /// refusal can last, as wifid's keeping a point off does, so with one
+    /// slot the next refusal, a `fading::WINDOW` on, would free the first to
+    /// be asked again before its `fading::BETWEEN` was out.
+    refused_to: HashMap<String, Instant>,
     /// Whether the call's link was last found fading with nowhere to give
     /// way to, so that's said once a spell.
     stranded: bool,
@@ -1039,8 +1041,8 @@ impl Chooser {
             .is_some_and(|kept| !gone || now < kept.firm);
         let refused = self
             .refused_to
-            .as_ref()
-            .is_some_and(|(to, at)| to == point && now.duration_since(*at) < fading::BETWEEN);
+            .get(point)
+            .is_some_and(|at| now.duration_since(*at) < fading::BETWEEN);
         kept || refused || self.left_lately(point, now)
     }
 
@@ -1208,7 +1210,9 @@ impl Chooser {
             self.moved = gave.moved_before;
             self.left.remove(&gave.from);
             self.refusal_holds = Some(now + fading::WINDOW);
-            self.refused_to = Some((gave.to, now));
+            self.refused_to
+                .retain(|_, at| now.duration_since(*at) < fading::BETWEEN);
+            self.refused_to.insert(gave.to, now);
             return Refusal::Undone;
         }
         if self
@@ -1227,6 +1231,21 @@ impl Chooser {
             Refusal::WayBack
         } else {
             Refusal::Stale
+        }
+    }
+
+    /// Takes in that the machine woke: a give-way not yet found where it
+    /// went is forgotten as never asked, as one refused is, with no miss
+    /// counted and no point kept off for it. The boot clock counts the
+    /// sleep, so the first look after waking would judge it waited out
+    /// (`followed`), though the card had no time awake to get there, and
+    /// it woke wherever wpa_supplicant rejoined.
+    pub fn slept(&mut self) {
+        if self.gave.as_ref().is_some_and(|gave| !gave.stood)
+            && let Some(gave) = self.gave.take()
+        {
+            self.moved = gave.moved_before;
+            self.left.remove(&gave.from);
         }
     }
 
@@ -3455,6 +3474,75 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_give_way_the_machine_slept_through_is_taken_as_never_asked() {
+        let mut chooser = Chooser::default();
+        let start = Instant::now();
+        chooser.gave_way(start, (DESK, HALL), LOSING);
+        chooser.answered(start, HALL, start);
+        let first = start + fading::BETWEEN;
+        chooser.followed(first, DESK);
+        assert!(
+            chooser.unreached().is_some(),
+            "the give-way missed before the sleep wasn't said to be never reached"
+        );
+        // The next give-way is answered, and the machine sleeps twenty
+        // minutes before the card is looked at again, back on the desk.
+        let again = first + fading::BETWEEN;
+        chooser.gave_way(again, (DESK, NEAR), LOSING);
+        chooser.answered(again, NEAR, again);
+        chooser.slept();
+        let woke = again + Duration::from_mins(20);
+        chooser.followed(woke, DESK);
+
+        assert_eq!(
+            chooser.unreached(),
+            None,
+            "a give-way the machine slept through was said to be never reached"
+        );
+        assert!(
+            !chooser.keeps_off(NEAR, woke),
+            "the point a give-way the machine slept through went to was kept off"
+        );
+        assert!(
+            chooser.may_give_way(woke, false),
+            "a give-way the machine slept through counted as a second miss, holding the call"
+        );
+    }
+
+    #[test]
+    fn each_point_a_give_way_was_refused_to_is_kept_off_its_own_between() {
+        let mut chooser = Chooser::default();
+        let start = Instant::now();
+        chooser.gave_way(start, (DESK, HALL), LOSING);
+        let first = start + Duration::from_secs(1);
+        chooser.refused(first, HALL, start);
+        // The next best, asked once the first refusal's hold is past, is
+        // refused too.
+        let again = first + fading::WINDOW;
+        chooser.gave_way(again, (DESK, NEAR), LOSING);
+        let second = again + Duration::from_secs(1);
+        chooser.refused(second, NEAR, again);
+
+        let held = second + fading::WINDOW;
+        assert!(
+            chooser.call_keeps_off(HALL, held, false),
+            "the second refusal freed the first point before its own `fading::BETWEEN`"
+        );
+        assert!(
+            chooser.call_keeps_off(NEAR, held, false),
+            "the point refused second wasn't kept off"
+        );
+        assert!(
+            !chooser.call_keeps_off(HALL, first + fading::BETWEEN, false),
+            "the first point was kept off past its own `fading::BETWEEN`"
+        );
+        assert!(
+            chooser.call_keeps_off(NEAR, first + fading::BETWEEN, false),
+            "the second point's `fading::BETWEEN` ended with the first's"
+        );
+    }
+
+    #[test]
     fn a_trial_refused_before_it_began_is_forgotten_and_holds_a_span() {
         let mut chooser = after_a_bad_minute(DESK);
         let start = Instant::now();
@@ -3702,6 +3790,38 @@ pub(crate) mod tests {
         assert!(
             chooser.may_give_way(third + SETTLE, true),
             "a third miss held a gone link's give-ways past a settle"
+        );
+    }
+
+    #[test]
+    fn a_third_give_way_missed_within_an_hour_of_the_second_alone_lets_a_gone_link_go() {
+        let mut chooser = Chooser::default();
+        let start = Instant::now();
+        chooser.gave_way(start, (DESK, HALL), LOSING);
+        chooser.answered(start, HALL, start);
+        let first = start + fading::BETWEEN;
+        chooser.followed(first, DESK);
+        // The second misses with the hour since the first nearly out, and
+        // the third a settle on, past the hour from the first.
+        let again = first + SPURNED - fading::BETWEEN - Duration::from_secs(60);
+        chooser.gave_way(again, (DESK, NEAR), LOSING);
+        chooser.answered(again, NEAR, again);
+        let second = again + fading::BETWEEN;
+        chooser.followed(second, DESK);
+        let gone = second + SETTLE;
+        chooser.gave_way(gone, (DESK, STAIRS), LOSING);
+        chooser.answered(gone, STAIRS, gone);
+        let third = gone + fading::BETWEEN;
+        chooser.followed(third, DESK);
+
+        assert!(
+            !chooser.may_give_way(third + fading::BETWEEN, false),
+            "a third miss within an hour of the second held nothing"
+        );
+        assert!(
+            chooser.may_give_way(third + fading::BETWEEN, true),
+            "a third miss an hour past the first held a gone link, as though all three \
+             missed within the hour"
         );
     }
 
@@ -4029,14 +4149,20 @@ pub(crate) mod tests {
         let read = Instant::now();
         let boot = read - read.since_boot();
         let now = boot + Duration::from_mins(2);
-        let spanned = now.checked_sub(SETTLE.saturating_sub(SPAN));
+        let mut chooser = after_a_bad_minute(DESK);
+        let on = (DESK, &carried(119, 0.5), -50, CH52);
+        let tried = chooser.choose(now, on, &[hall(-53, Some(20), None)], false);
+        assert_eq!(tried, Choice::Try(HALL.into()), "the hall is tried");
 
-        let held = unmade(now, None, spanned);
+        chooser.refused(now, HALL, now);
 
-        assert_eq!(
-            held.map(|moved| moved + SETTLE),
-            Some(now + SPAN),
-            "a move never made two minutes after boot held other than a span"
+        assert!(
+            !chooser.settled(now + SPAN - Duration::from_secs(1)),
+            "a move never made two minutes after boot held less than a span"
+        );
+        assert!(
+            chooser.settled(now + SPAN),
+            "a move never made two minutes after boot held more than a span"
         );
     }
 

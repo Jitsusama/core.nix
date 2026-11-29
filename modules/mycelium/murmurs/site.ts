@@ -12,10 +12,10 @@
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { type Actions, listen, toggle } from "../../local-sites/kit/keys.ts";
 import type { Held, Moved } from "../../local-sites/kit/records.ts";
-import { said } from "../../local-sites/kit/status.ts";
+import { show, tell } from "../../local-sites/kit/status.ts";
 import { pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { headlineOf, murmurRow, skyOf } from "./draw.ts";
+import { escaped, headlineOf, murmurRow, skyOf } from "./draw.ts";
 import { headline, lede, type Murmur, murmursOf, UNHEARD } from "./model.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
@@ -31,7 +31,6 @@ function found<T extends Element>(selector: string, kind: new () => T): T {
 const AGES_EVERY = 30_000;
 
 const list = found("#murmurs", HTMLDivElement);
-const title = found("#headline", HTMLHeadingElement);
 const ledeLine = found("#lede", HTMLParagraphElement);
 const sky = found("#sky", HTMLDivElement);
 const asof = found("#asof", HTMLSpanElement);
@@ -87,14 +86,18 @@ function troubles(): readonly string[] {
 function sayWhen(): void {
   const problems = troubles();
   const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
-  asof.textContent = `${standing === undefined ? "Reaching the mycelium node." : said(standing)}${trouble}`;
-  asof.setAttribute("data-state", standing?.state ?? "connecting");
+  // Through the kit, which writes the line only when its words change, so a
+  // screen reader isn't told the same standing at every reading.
+  if (standing === undefined) {
+    tell(asof, `Reaching the mycelium node.${trouble}`, "connecting");
+  } else {
+    show(asof, standing, trouble);
+  }
   // A broken node the page never heard live has said nothing, whatever empty
   // list the server held for it.
   if (!fromLive && murmurs.length === 0 && standing?.state === "broken") {
     // Beside the "Listening to the mycelium node." it opens on, in as many lines.
-    title.textContent = UNHEARD.headline;
-    ledeLine.textContent = UNHEARD.lede;
+    ledeLine.innerHTML = `<span id="counted">${escaped(UNHEARD.headline)}</span> ${escaped(UNHEARD.lede)}`;
   }
 }
 
@@ -173,10 +176,13 @@ function draw(): void {
   select();
 }
 
-/** The headline, its counts leading to what they count, and the lede under it. */
+/**
+ * The lede, saying what stands now: the counts, then the newest murmur still
+ * in the air. The title above it names the page and never moves, as every
+ * live page's head does.
+ */
 function sayWhole(): void {
-  title.innerHTML = headlineOf(headline(murmurs));
-  ledeLine.textContent = lede(murmurs);
+  ledeLine.innerHTML = `<span id="counted">${headlineOf(headline(murmurs))}</span> ${escaped(lede(murmurs))}`;
 }
 
 function heardAll(held: Held, moved: Moved): void {
@@ -275,7 +281,7 @@ list.addEventListener("click", (event) => {
   list.focus();
 });
 
-title.addEventListener("click", (event) => {
+ledeLine.addEventListener("click", (event) => {
   const asked = event.target instanceof Element ? event.target.closest("a[data-show]") : null;
   if (!(asked instanceof HTMLAnchorElement)) {
     return;
@@ -309,4 +315,4 @@ themeSwitch();
 // A tap on a key the head shows does what typing it does, for a reader with
 // no keyboard, and leaves the list holding the keys as a typed one does.
 const taps = { j: () => move(1), k: () => move(-1), "?": () => toggle(keys) };
-pressable(".hero .keys kbd", taps, () => list.focus());
+pressable(".page-head .keys kbd", taps, () => list.focus());

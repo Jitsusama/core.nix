@@ -108,6 +108,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         world_here(false),
         measures::mapped(None, "", "OWNER"),
         measures::cited::unread(""),
+        measures::ruled::unsourced(&[], NOW),
         measures::cited::answered::answered(&[], &[], "OWNER"),
         super::super::falling::falling(&[], falling_hour(NOW, 0)),
         super::super::falling::falling(&[falling_hour(NOW - 7 * 86_400, 3)], falling_hour(NOW, 0)),

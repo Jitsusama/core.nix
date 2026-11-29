@@ -18,7 +18,21 @@ type Health = "good" | "watch" | "bad" | "unread";
 interface Thing {
   /** Its kind, as its key opens: machine or builder. */
   readonly kind: string;
+  /**
+   * Its record's key, which no other thing's is: its kind and the node's own
+   * name for it, encoded as `keyOf` encodes one, or its place among those the
+   * node named none (the daemon's keys.rs). Two shown by one name are told
+   * apart by it, so every row drawn of a thing is keyed by it.
+   */
+  readonly key: string;
+  /** The name it is shown by, the node's made plain. */
   readonly name: string;
+  /**
+   * The name the node gave it, where the daemon shows it by another made
+   * plain: the map knows a machine or a builder by the node's own, so a link
+   * there goes by this one. Never shown.
+   */
+  readonly called?: string;
   readonly health: Health;
   readonly says: string;
   /** What in it is worth a look, worded for a side, worst first. */
@@ -209,6 +223,7 @@ function thingOf(held: Holds, key: string, unread: string[]): Thing | undefined 
   // are a record caught between its two fields, either way round, so the side
   // says them, as the machine's health is read beside it. A side the page
   // can't read is no tear: the list is then all there is to go by.
+  const called = text(record, "called");
   const torn =
     listed !== undefined && sided !== undefined && (listed.length === 0) !== (sided.length === 0);
   const looksLost =
@@ -230,7 +245,9 @@ function thingOf(held: Holds, key: string, unread: string[]): Thing | undefined 
   }
   return {
     kind: kindOf(key),
+    key,
     name,
+    ...(called === undefined ? {} : { called }),
     health: healthOf(text(record, "health")),
     says: text(record, "says") ?? "",
     // A side absent, null or unreadable is said from the looks listed beside it, so the
@@ -260,6 +277,56 @@ function thingsHeld(machines: Held, builders: Held): Holds {
 /** The kind a thing's key names, as `machine:kestrel` opens. */
 function kindOf(key: string): string {
   return key.slice(0, Math.max(0, key.indexOf(":")));
+}
+
+/** The bytes a key holds as they are, as the daemon's does (its homes.rs). */
+const UNRESERVED = /^[A-Za-z0-9._~-]$/u;
+
+/**
+ * The key of a thing of `kind` the node named `name`, as the daemon keys one
+ * (its keys.rs): each byte of the name but letters, digits and `-._~`
+ * percent-encoded, so an address naming a machine as its node does finds
+ * the one so named and no other shown alike. One the node named none is
+ * keyed by its place, so no name finds it.
+ */
+function keyOf(kind: string, name: string): string {
+  const encoded = [...new TextEncoder().encode(name)].map((byte) => {
+    const char = String.fromCodePoint(byte);
+    return UNRESERVED.test(char) ? char : `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
+  });
+  return `${kind}:${encoded.join("")}`;
+}
+
+/**
+ * Whether `thing` is the machine `here` names, the one the summary says it
+ * was read on, by its key rather than the name shown: a peer whose node
+ * name differs from this one's only by a hidden character is shown by the
+ * same plain name, a second given one name is keyed past it (`kite#2`),
+ * and one the node named none is keyed by its place, so none is this one.
+ */
+function isHere(thing: Pick<Thing, "key">, here: string): boolean {
+  return thing.key === keyOf("machine", here);
+}
+
+/**
+ * A thing's key past its kind, which no other thing of its kind holds, for a
+ * row drawn of it to be told from one drawn of another shown alike.
+ */
+function keyName(thing: Pick<Thing, "key">): string {
+  return thing.key.slice(thing.key.indexOf(":") + 1);
+}
+
+/**
+ * The name the map knows `thing` by, the node's own: the one it is called by
+ * where it is shown by another, its shown one where the two agree. None for
+ * a thing the node named none, keyed by its place (`machine:#1`), which has
+ * no place on the map to open, while the unnamed it is shown as may open
+ * the one the node named so. Two the node gave one name share it, and the
+ * map, which finds a machine by the node's name, can't tell them apart, so
+ * the second's link opens the map where it finds the first (`kite#2`).
+ */
+function mapName(thing: Pick<Thing, "key" | "name" | "called">): string | undefined {
+  return keyName(thing).startsWith("#") ? undefined : (thing.called ?? thing.name);
 }
 
 /** The things of the kind `kind` in `part`, in its order. */
@@ -342,4 +409,17 @@ function allTold(
 }
 
 export type { Deeper, Health, Part, System, Thing, ThingLook };
-export { allTold, capital, named, numbered, systemOf, thingsHeld, thingsOf, WORDS };
+export {
+  allTold,
+  capital,
+  keyName,
+  isHere,
+  keyOf,
+  mapName,
+  named,
+  numbered,
+  systemOf,
+  thingsHeld,
+  thingsOf,
+  WORDS,
+};

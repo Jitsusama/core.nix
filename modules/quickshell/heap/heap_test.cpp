@@ -45,8 +45,9 @@
 // what's resident. And where it stands, read without a
 // walk, is where weigh() says the collector starts, and says a collection
 // under way while one is left between its slices, and none once it's
-// ended. It exits 0 once all of it holds, and otherwise 1, saying what
-// didn't. Long because each case reads one
+// ended; and one asked in slices starts no second while it runs and says
+// it's ended once, run out or finished by gc(). It exits 0 once all of it
+// holds, and otherwise 1, saying what didn't. Long because each case reads one
 // engine's heap through the same helpers, in the one program linked with
 // Qt's private engine and jemalloc as the shell is: split, each part would
 // build and link that again.
@@ -1730,6 +1731,62 @@ bool saysOneUnderWay() {
     return said;
 }
 
+// Delivers what the event loop has queued until no collection is under way,
+// as the shell's loop would between its own work, at most so many times.
+constexpr int MOST_TURNS = 100000;
+void turnUntilCollected(const QV4::MemoryManager &manager) {
+    for (int turn = 0; turn < MOST_TURNS && manager.gcStateMachine->inProgress(); ++turn)
+        QCoreApplication::processEvents();
+    // A cycle gc() finished leaves its next slice's call queued, which says
+    // it's ended, queued in turn, outside the call it came in.
+    QCoreApplication::processEvents();
+    QCoreApplication::processEvents();
+}
+
+// Whether collectInSlices() starts a collection left between its slices,
+// refuses a second while it runs, so the launcher's idle collection never
+// starts two, and says it's ended once, with each slice timed, whether the
+// event loop runs it to its end or gc() finishes it, as a closing's
+// collection does one left running.
+bool collectsInSlices() {
+    QJSEngine engine;
+    Heap heap(&engine);
+    const QJSValue few = keepScattered(engine);
+    QV4::MemoryManager *manager = engine.handle()->memoryManager;
+    const std::chrono::microseconds slice = manager->gcStateMachine->timeLimit;
+    manager->gcStateMachine->timeLimit = A_MOMENT;
+    int ended = 0;
+    QObject::connect(&heap, &Heap::slicesEnded, [&ended] { ++ended; });
+    const bool started = heap.collectInSlices();
+    const bool running = manager->gcStateMachine->inProgress();
+    const bool again = heap.collectInSlices();
+    const int endedEarly = ended;
+    turnUntilCollected(*manager);
+    const QVariantMap sliced = heap.slices();
+    const int endedOnce = ended;
+    const bool restarted = heap.collectInSlices();
+    engine.collectGarbage();
+    const bool finished = !manager->gcStateMachine->inProgress();
+    turnUntilCollected(*manager);
+    manager->gcStateMachine->timeLimit = slice;
+    const double total = sliced.value(QStringLiteral("total")).toDouble();
+    const double longest = sliced.value(QStringLiteral("longest")).toDouble();
+    const int count = sliced.value(QStringLiteral("slices")).toInt();
+    const bool held = started && running && !again && endedEarly == 0 && endedOnce == 1 &&
+                      count > 1 && longest > 0 && total >= longest && restarted && finished &&
+                      ended == 2;
+    if (!held)
+        std::fprintf(stderr,
+                     "FAIL collectInSlices() starts one collection left between its slices, "
+                     "refuses a second and says each ended once: started %s, left running %s, "
+                     "a second started %s, ended %d then %d times, %d slices, the longest "
+                     "%.3f of %.3f ms, started again %s, finished by gc() %s, ended %d in all\n",
+                     started ? "yes" : "no", running ? "yes" : "no", again ? "yes" : "no",
+                     endedEarly, endedOnce, count, longest, total, restarted ? "yes" : "no",
+                     finished ? "yes" : "no", ended);
+    return held;
+}
+
 // How many items the holders test's largest property keeps, a dictionary
 // another object holds, and its smallest.
 constexpr int HOLDS_MOST = 40000;
@@ -2576,6 +2633,7 @@ int main(int argc, char **argv) {
     const bool placed = placesWhatMadeIt();
     const bool stands = standsAsWeighed();
     const bool underWay = saysOneUnderWay();
+    const bool sliced = collectsInSlices();
     const bool holdsIt = namesWhatHoldsIt();
     const bool waitsItOut = waitsOutACollection();
     const bool stray = leavesAStrayMark();
@@ -2587,8 +2645,8 @@ int main(int argc, char **argv) {
                    roomyOutside && lasting && lastingOutside && stillCollectsOutside &&
                    reckoned && ownLimits && burstPaced && litterPaced && capped && follows &&
                    given && lent && fits && whole && fullest && inOrder && emptied && census &&
-                   covered && placed && stands && underWay && holdsIt && waitsItOut && stray &&
-                   alone && aloneOutside && swept && chained
+                   covered && placed && stands && underWay && sliced && holdsIt && waitsItOut &&
+                   stray && alone && aloneOutside && swept && chained
                ? 0
                : 1;
 }

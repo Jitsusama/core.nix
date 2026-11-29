@@ -721,6 +721,68 @@ onLinux {
         bash ${./site-reads-each-order.sh} ${./site.sh}
         touch "$out"
       '';
+  # The site option refuses at evaluation each feed the sites' door would
+  # refuse, read from the option's own type, and takes the ones it opens,
+  # so a type that stopped refusing, or refused too much, fails. The hour's
+  # unit names CADENCE_SITE every time, empty where nothing is sampled,
+  # since an hour with no such variable is one run by hand, which measures
+  # whatever was sampled instead.
+  cadence-site-takes-only-a-feed-it-opens =
+    let
+      # The option is read from cadence's module evaluated alone, since a
+      # home-manager user's options are those of the shared modules only,
+      # and cadence is imported per machine. Only its declaration is read,
+      # so what it sets for options declared elsewhere goes unchecked.
+      alone = lib.evalModules {
+        modules = [
+          (import ./home.nix { quickshell = { }; })
+          {
+            _module.check = false;
+            _module.args = { inherit pkgs; };
+          }
+        ];
+      };
+      inherit (alone.options.jitsusama.cadence.site) type;
+      taken = [
+        null
+        "ws://sites.localhost:8484/feed/node"
+        "ws://127.0.0.1:8484"
+      ];
+      refused = [
+        "wss://sites.localhost:8484/feed/node"
+        "ws://sites.localhost/feed/node"
+        "ws://joel@sites.localhost:8484/feed/node"
+        "ws://[::1]:8484/feed/node"
+        "http://sites.localhost:8484/feed/node"
+      ];
+      # What the hour's unit names CADENCE_SITE as on a machine, against
+      # what it should: the feed it samples, or nothing.
+      namesItsFeed =
+        machine:
+        let
+          user = machine.config.home-manager.users.joel;
+          sampled = user.jitsusama.cadence.site;
+          environment = user.systemd.user.services.cadence-hour.Service.Environment or [ ];
+          site = lib.filter (lib.hasPrefix "CADENCE_SITE=") environment;
+        in
+        map builtins.unsafeDiscardStringContext site
+        == [ "CADENCE_SITE=${if sampled == null then "" else sampled}" ];
+      # The example laptop names a feed, so the same machine with none
+      # proves the empty half.
+      unsampled = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.site = lib.mkForce null; } ];
+      };
+    in
+    holds "cadence-site-takes-only-a-feed-it-opens"
+      "The site option takes a feed the sites' door refuses, or refuses one it opens, or the hour's unit leaves CADENCE_SITE out, with a feed or with none, so a timed hour reads as one run by hand."
+      (
+        lib.all type.check taken
+        && !lib.any type.check refused
+        && exampleLaptop.config.home-manager.users.joel.jitsusama.cadence.site != null
+        && namesItsFeed exampleLaptop
+        && unsampled.config.home-manager.users.joel.jitsusama.cadence.site == null
+        && namesItsFeed unsampled
+      );
   cadence-reads-the-keys-spend-watch-writes =
     pkgs.runCommand "cadence-reads-the-keys-spend-watch-writes" { }
       ''

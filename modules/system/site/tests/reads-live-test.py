@@ -14,7 +14,10 @@ saying why it matters with its one act, the launcher's row, at both widths,
 and a good part read
 from a kept answer never among them, its note said where it belongs. Its keys and
 places must move the cursor from section to section, a machine's address
-must put it on that machine, and nothing may shift as it draws. Anything the page
+must put it on that machine, and nothing may shift as it draws. Held unseen until it
+draws, it must be shown at a reader's first key, press or Tab, the press only showing it,
+and a press making no click must leave the next key its own.
+Anything the page
 logs fails it, since that is how it drew four empty parts unseen on 16 November.
 The server, the browser and the tab are modules/local-sites/tests/live_page.py's.
 Long because every case reads the one page against the one stand-in daemon and its
@@ -28,7 +31,25 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import LOOKS, SIZES, Budget, Opened, Served, serving
+from live_page import (
+    CAP_HELD,
+    CAPPED_MS,
+    FIRST_SEEN,
+    LOOKS,
+    SIZES,
+    TABBED,
+    Budget,
+    Opened,
+    Served,
+    a_press_with_no_click_lets_a_key_act,
+    first_press_only_shows,
+    readied,
+    serving,
+    shown_by_its_cap,
+    shows_at_a_key,
+    shows_at_a_press,
+    shows_at_a_tab,
+)
 from playwright.sync_api import Browser, Page, expect
 from stand_in_daemon import StandIn
 
@@ -42,14 +63,21 @@ PACE_MS = 6000
 RETRY_MS = 35000
 # What system.json comes to: two machines, each worth a look for what it says of itself.
 COUNTED = "Two machines, both worth a look."
+# A clock time, which moves each minute, and so never in a live region a reader hears.
+CLOCK = re.compile(r"\d\d:\d\d")
 # What a first visit to the page may cost, drawn from system.json: 25 files,
 # about 437 KB and 397 elements since the list of what is worth a look, six to a row,
 # and since no comment is sent, its styles' included; about 445 KB since machines
 # out of reach are named apart, a cost worth the page reading well with many down;
 # 403 elements since each machine's look carries its act, opening it in the launcher;
 # 413 elements since the builders' card, which the fixture's one good builder always
-# draws, and its code, about 4.4 KB of source on main's.
-BUDGET = Budget(files=25, kilobytes=455, elements=416)
+# draws, and its code, about 4.4 KB of source on main's; about 457 KB since a page held unseen
+# tells the reader's first act from its own focus and lets the press that shows it only show it,
+# about 1.9 KB of index.html, most of it the comments saying why; about 458 KB since a thing
+# the node named none has its name drawn unlinked rather than leading to another on the map.
+# One file more is the kit's head.css, the head every live page shares, which the gate
+# measured at about 1.7 KB and four elements more; 460 KB and 420 elements are those added.
+BUDGET = Budget(files=26, kilobytes=460, elements=420)
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
 # swapping in stays under, and a machine's places or looks arriving don't.
 STILL = 0.01
@@ -60,11 +88,6 @@ new PerformanceObserver((list) => {
     globalThis.shifted += each.hadRecentInput ? 0 : each.value;
   }
 }).observe({ type: "layout-shift", buffered: true });"""
-# The longest the page is held unseen for its first draw, as site.ts's UNSEEN_MS and site.css's
-# fallback hold it. The still test passes only if the stand-in draws inside it: past it, the
-# page is shown before it has drawn, so neither its stillness nor its draw showing it is what
-# the test reads.
-UNSEEN_MS = 1000
 # What site.css makes of the body's opacity while the page is held, and once it is shown.
 UNSEEN = "0"
 SEEN = "1"
@@ -119,7 +142,12 @@ def system_opened(browser: Browser, system_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def system_page(system_opened: Opened) -> Page:
-    return system_opened.page
+    """Hand over the page once shown, since a first press on a page still waiting only shows it."""
+    page = system_opened.page
+    expect(page.locator("html"), "the page was never shown").not_to_have_class(
+        WAITS, timeout=PACE_MS
+    )
+    return page
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
@@ -165,6 +193,10 @@ def test_the_system_page_draws_every_machine_live(system_page: Page) -> None:
     expect(system_page.locator("#standing-words"), "the page didn't say where").to_contain_text(
         "kestrel"
     )
+    expect(
+        system_page.locator("#standing-words"), "the line a reader hears said the minute"
+    ).not_to_contain_text(CLOCK)
+    expect(system_page.locator("#read-at"), "the page didn't say when").to_contain_text(CLOCK)
     for machine in ["kestrel", "osprey"]:
         row = system_page.locator(f'#parts a[data-row="machine:{machine}"]')
         expect(row, f"the page drew no row for {machine}").to_be_visible()
@@ -838,13 +870,10 @@ def test_the_system_page_holds_still_as_it_draws(
     browser: Browser, system_served: Served, size: tuple[int, int]
 ) -> None:
     root, _ = system_served
-    width, height = size
-    context = browser.new_context(viewport={"width": width, "height": height})
-    try:
-        page = context.new_page()
-        page.add_init_script(SHIFTS)
-        page.add_init_script(HELD)
-        page.goto(f"{root}system/")
+    width, _ = size
+    opened = Opened(browser, f"{root}system/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
+
+    def reading(page: Page) -> None:
         says_it_stands(page, "live")
         counted(page)
         html = page.locator("html")
@@ -857,16 +886,95 @@ def test_the_system_page_holds_still_as_it_draws(
         assert opacity == UNSEEN, f"the page was at opacity {opacity} before it drew"
         shown = page.evaluate("() => globalThis.shown")
         assert shown is not None, "the page's mark went before the page had loaded"
-        at = shown["at"]
-        assert at < UNSEEN_MS, f"the page was shown at {at:.0f} ms, by the cap, not its draw"
         assert shown["drawn"], "the page was shown before its machines drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"the page was at opacity {opacity} once shown"
         page.wait_for_timeout(1000)
         shifted = page.evaluate("() => globalThis.shifted")
         assert shifted < STILL, f"the page at {width} px shifted {shifted} as it drew"
-    finally:
-        context.close()
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_tab_while_the_page_waits_shows_it_and_its_ring(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(TABBED, CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_tab(page, "Skip to each machine"))
+    opened.close()
+
+
+def test_a_key_while_the_page_waits_shows_it(browser: Browser, system_served: Served) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened.first(shows_at_a_key)
+    opened.close()
+
+
+def test_a_press_while_the_page_waits_shows_it(browser: Browser, system_served: Served) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_press(page, ".wordmark"))
+    opened.close()
+
+
+def test_the_press_that_shows_the_page_only_shows_it(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    acted = "() => document.getElementById('keys').open"
+    opened.first(lambda page: first_press_only_shows(page, "#help", acted))
+    opened.close()
+
+
+def test_a_press_with_no_click_that_shows_the_page_lets_a_key_act(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    skipped = "() => location.hash === '#parts'"
+    opened.first(
+        lambda page: a_press_with_no_click_lets_a_key_act(page, ".wordmark", ".skip", skipped)
+    )
+    opened.close()
+
+
+def test_a_page_whose_feeds_are_silent_is_shown_at_its_cap(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(HELD, FIRST_SEEN, silent=True)
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+
+    def reading(page: Page) -> None:
+        shown_by_its_cap(page, "#places a[data-place]", "with its feeds silent")
+        # Shown, the mark is gone too, so what reads it reads the page as it is.
+        expect(page.locator("html"), "the page kept its mark once shown").not_to_have_class(
+            WAITS, timeout=CAPPED_MS
+        )
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_page_whose_script_never_runs_is_shown_at_its_cap(
+    browser: Browser, system_served: Served
+) -> None:
+    root, _ = system_served
+    ready = readied(HELD, FIRST_SEEN, emptied="**/system/site.js")
+    opened = Opened(browser, f"{root}system/", SIZES[-1], "dark", before=ready)
+    opened.first(
+        lambda page: shown_by_its_cap(page, "#places a[data-place]", "whose script never ran")
+    )
+    opened.close()
 
 
 @pytest.mark.parametrize("look", LOOKS)

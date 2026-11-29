@@ -242,8 +242,11 @@ in
         The checkouts whose mains say which of the misses' checks merged,
         by the name a check calls each by, beside the core and harness
         mirrors cadence keeps itself: a miss naming `mycelium #177` closes
-        once that pull request merged on the checkout's `origin/main`, or
-        its `main`. Only the hourly card fetches, and only mycelium's
+        once that pull request merged on the checkout's main: its
+        prefetched `origin/main` where `git maintenance` keeps one that
+        holds its `origin/main`, else its `origin/main`, else a lone
+        prefetched one, else its `main`.
+        Only the hourly card fetches, and only mycelium's
         `origin/main`, with `--no-write-fetch-head` so the checkout's
         `FETCH_HEAD` stays its own; every other main is read as it stands.
       '';
@@ -271,6 +274,17 @@ in
         samples every ten minutes, as site.sh says, for the hour to hold
         the median wait for the watches the page waits on to its
         ceiling; none samples nothing.
+      '';
+    };
+    askRulings = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether the hour asks each sender claiming a rule or wish of
+        Joel's with no word of when he said it for his dated words. Off,
+        the card still counts the claims and asks no one, and the asks
+        already open close by their age within the day, so the asks stop
+        without a revert.
       '';
     };
     path = lib.mkOption {
@@ -542,7 +556,9 @@ in
         # The feed cadence-site samples, so the hour measures the site only
         # where it's sampled, and every hour it is, a sample come or not.
         # Named even when empty, for the same reason as the origins.
-        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ];
+        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ]
+        # Off stops the asks about claims of his rule, as ruled.rs reads it.
+        ++ lib.optional (!cfg.askRulings) "CADENCE_RULINGS_ASK=off";
         Slice = "background.slice";
         # The hour's ten days of journals and World's history pass through
         # this unit as file pages: at 23:10 on 19 November it peaked at

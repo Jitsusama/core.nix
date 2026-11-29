@@ -937,17 +937,16 @@ mod tests {
         // or not.
         let went = exits_soon(&pidfd_open(pid));
         let mut status = 0;
-        // SAFETY: it takes only numbers and the one int written, and
-        // waits for nothing.
-        let reaped = unsafe { libc::waitpid(pid, &raw mut status, libc::WNOHANG) };
-        child.reaped.set(reaped == pid);
+        let reaped = child.waited(&mut status, libc::WNOHANG);
 
         assert!(
             went,
             "a child whose parent went before it asked kept running"
         );
         assert!(
-            reaped == pid && libc::WIFEXITED(status) && libc::WEXITSTATUS(status) == 3,
+            reaped.is_ok_and(|reaped| reaped == pid)
+                && libc::WIFEXITED(status)
+                && libc::WEXITSTATUS(status) == 3,
             "a child whose parent went before it asked didn't exit 3, status {status:#x}"
         );
     }
@@ -1031,7 +1030,7 @@ mod tests {
     /// A child a case forked, killed and reaped by `gone`, or when dropped,
     /// so a test that fails leaves no child paused, and killed by the
     /// kernel should the thread that forked it end first (`dies_with`).
-    /// Dropped, it kills its pid unless `gone` or `left` reaped it, which
+    /// Dropped, it kills its pid unless a wait reaped it (`waited`), which
     /// is safe only while no test waits on any child or ignores `SIGCHLD`:
     /// one that did could reap it first and let its pid go to another.
     struct Forked {
@@ -1042,25 +1041,31 @@ mod tests {
     impl Forked {
         /// Kill the child, and reap it.
         fn gone(&self) {
+            // SAFETY: it takes only numbers.
+            let killed = unsafe { libc::kill(self.pid, libc::SIGKILL) };
             let mut status = 0;
-            // SAFETY: they take only numbers and the one int written.
-            let (killed, reaped) = unsafe {
-                (
-                    libc::kill(self.pid, libc::SIGKILL),
-                    libc::waitpid(self.pid, &raw mut status, 0),
-                )
+            let reaped = self.waited(&mut status, 0);
+            assert!(
+                killed == 0 && reaped.as_ref().is_ok_and(|reaped| *reaped == self.pid),
+                "the child wasn't killed and reaped: kill {killed}, wait {reaped:?}"
+            );
+        }
+
+        /// Waits on the child with `flags`, taking it as reaped once the
+        /// wait reaps it or finds it no child of this process's (`reaped`),
+        /// so the drop never kills a pid that may since be another's.
+        fn waited(&self, status: &mut libc::c_int, flags: libc::c_int) -> io::Result<libc::pid_t> {
+            // SAFETY: it takes only numbers and the one int written.
+            let waited = unsafe { libc::waitpid(self.pid, status, flags) };
+            let waited = if waited < 0 {
+                Err(io::Error::last_os_error())
+            } else {
+                Ok(waited)
             };
-            // A wait that fails, as it does on a child reaped elsewhere, is
-            // taken as reaped too, as `left` takes it: the pid may since be
-            // another process's, which the drop mustn't kill.
-            if reaped == self.pid || reaped < 0 {
+            if reaped(self.pid, &waited) {
                 self.reaped.set(true);
             }
-            assert_eq!(
-                (killed, reaped),
-                (0, self.pid),
-                "the child wasn't killed and reaped"
-            );
+            waited
         }
 
         /// Fails the test if the child has exited, with how it did, as a
@@ -1069,16 +1074,15 @@ mod tests {
         /// as one reaped elsewhere would otherwise cost the whole wait.
         fn left(&self) {
             let mut status = 0;
-            // SAFETY: it takes only numbers and the one int written, and
-            // waits for nothing.
-            let reaped = unsafe { libc::waitpid(self.pid, &raw mut status, libc::WNOHANG) };
-            if reaped < 0 {
-                let error = io::Error::last_os_error();
-                self.reaped.set(true);
-                panic!("the child can't be waited on, so another reaped it: {error}");
+            let reaped = self.waited(&mut status, libc::WNOHANG);
+            if let Err(error) = reaped {
+                assert!(
+                    !self.reaped.get(),
+                    "the child is no child of this process's, so another reaped it: {error}"
+                );
+                panic!("the child can't be waited on: {error}");
             }
-            if reaped == self.pid {
-                self.reaped.set(true);
+            if self.reaped.get() {
                 let how = if libc::WIFEXITED(status) {
                     format!(
                         "exit {} (1: no socket, 2: refused)",
@@ -1089,6 +1093,41 @@ mod tests {
                 };
                 panic!("the child exited before it connected, {how}");
             }
+        }
+    }
+
+    /// Whether a wait on `pid` that came to `waited` leaves it reaped: the
+    /// wait reaped it, or failed for no such child (ECHILD), as it does on
+    /// one reaped elsewhere. Any other failure, an interrupt or flags
+    /// refused, leaves it a child still to be killed and reaped.
+    fn reaped(pid: libc::pid_t, waited: &io::Result<libc::pid_t>) -> bool {
+        match waited {
+            Ok(waited) => *waited == pid,
+            Err(error) => error.raw_os_error() == Some(libc::ECHILD),
+        }
+    }
+
+    #[test]
+    fn only_a_wait_that_reaps_or_finds_no_such_child_is_taken_as_reaped() {
+        let pid = 4242;
+        let failed = |errno| Err(io::Error::from_raw_os_error(errno));
+        assert!(
+            reaped(pid, &Ok(pid)),
+            "a wait that reaped the child left it a child"
+        );
+        assert!(
+            reaped(pid, &failed(libc::ECHILD)),
+            "a wait that found no such child left it a child, so its pid would be killed"
+        );
+        assert!(
+            !reaped(pid, &Ok(0)),
+            "a wait that found the child running took it as reaped"
+        );
+        for errno in [libc::EINTR, libc::EINVAL] {
+            assert!(
+                !reaped(pid, &failed(errno)),
+                "a wait failed with errno {errno} took the child as reaped, so it's never killed"
+            );
         }
     }
 
@@ -1192,21 +1231,23 @@ mod tests {
         };
         assert_eq!(reaped, child.pid, "the child wasn't reaped out of band");
 
-        // Its kill and its wait each fail on a child already reaped, so
-        // `gone` fails the case it's in, which this one catches.
-        let gone = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| child.gone()));
+        // The wait alone, as `gone`'s kill would signal a pid that may
+        // since be another process's.
+        let waited = child.waited(&mut status, 0);
         let taken = child.reaped.get();
-        // Set whatever `gone` did, so one that forgets never has the drop
-        // kill a pid that may since be another process's.
+        // Set whatever the wait did, so one that forgets never has the drop
+        // kill that pid either.
         child.reaped.set(true);
 
         assert!(
-            gone.is_err(),
-            "a child reaped elsewhere was said killed and reaped"
+            waited
+                .as_ref()
+                .is_err_and(|error| error.raw_os_error() == Some(libc::ECHILD)),
+            "the wait on a child reaped elsewhere didn't find it no child: {waited:?}"
         );
         assert!(
             taken,
-            "a child whose wait failed wasn't taken as reaped, so the drop would kill its pid"
+            "a child reaped elsewhere wasn't taken as reaped, so the drop would kill its pid"
         );
     }
 

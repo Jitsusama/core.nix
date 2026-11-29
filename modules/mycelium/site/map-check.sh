@@ -4,10 +4,14 @@
 # (tests/live-reach-test.py). As text it says how many cells the map
 # reaches and names each it misses; with --json it prints what the map
 # said as one line, {"at","cells","count","failures":[{"cell",
-# "orchestration","owner","why"}]}, each why "alone", "unnamed network" or
-# "unreachable", and the owner left out for a cell with no name and no
-# orchestration, which names nobody to tell. It exits 0 when it misses none, 1 when it misses some,
-# 69 when the map never read the node and 70 when the check itself broke.
+# "orchestration","owner","why"}]}, each why "alone", "unnamed network",
+# "unreachable", "unnamed" or "ungrouped", the owner the lead of its
+# orchestration, else for a session named only by where it runs or drawn
+# in no network with only its machine's cells its starter, each a mesh
+# address, and left out for such a session with no starter and for a cell
+# with no name and no orchestration,
+# which names nobody to tell. It exits 0 when it misses none, 1 when it
+# misses some, 69 when the map never read the node and 70 when the check itself broke.
 # The browser's own words go to standard error only when the check broke,
 # and a name a peer gave is printed as text with its control characters
 # made spaces. Its help and failures take the shape every command of ours
@@ -38,7 +42,9 @@ mycelium-map-check  whether the map reaches every cell
   Opens the mycelium map this machine serves in a headless
   browser and asks its drawing which cells no step in, fold
   or find reaches, which cells of a network it draws alone,
-  and which networks it names by address alone.
+  which networks it names by address alone, which sessions
+  it can name only by where they run, and which it draws in
+  no network with only its machine's cells.
 
 EXAMPLES
   mycelium-map-check          how many cells it reaches

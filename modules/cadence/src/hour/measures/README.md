@@ -1,7 +1,9 @@
 # What the Hour Measures
 
 Each measure the hour reads, each against its target, from text the machine
-already keeps. The module beside this folder holds what every measure
+already keeps, such as `ruled.rs`, which counts claims of Joel's rule with
+no word of when he said it, and a few parts that several measures share,
+such as `owner.rs`. The module beside this folder holds what every measure
 shares: reading a list unread, choosing the drag and the measures too small
 for a file of their own.
 

@@ -21,7 +21,9 @@
 // things whose stamp moved (launcher/Spots.js). y's flash starts its
 // time a turn after the frame that draws it, only for the newest yank
 // (launcher/Flash.js). An opening the collector stalled says where the
-// heap stood at the ask its felt record began with (launcher/Collector.js).
+// heap stood at the ask its felt record began with, and an open launcher
+// collects once nobody's been at it a while and its chunks have grown
+// (launcher/Collector.js).
 // Long because its cases
 // share one check's qml run, so each part split from it would need a check
 // and a run of its own.
@@ -79,6 +81,92 @@ QtObject {
         const readFirst = (at) => () => at + 10 * clocksRead++;
         check(failures, "a delay between the clocks' reads lengthens the chord's figure",
             Presented.chordBefore(1000, 5040, readFirst(5070), readFirst(1070)), 50);
+    }
+
+    // Of niri's answers kept, an opening takes its own frame's, though it
+    // came before the shell heard that frame swapped, and the next only
+    // where niri dropped it, never an earlier one (Presented.shownFirst).
+    // That every frame is answered at all is following's, which only the
+    // shell shows.
+    function openingShownFirst(failures) {
+        const kept = [{ frame: 40, at: 990 }, { frame: 41, at: 1006.7 },
+            { frame: 42, at: 1023.3 }];
+        check(failures, "its own frame's answer is taken, though it came first",
+            Presented.shownFirst(kept, 41)?.at, 1006.7);
+        check(failures, "its frame dropped, the next one niri showed is taken",
+            Presented.shownFirst([kept[0], kept[2]], 41)?.frame, 42);
+        check(failures, "an earlier frame is never taken for it",
+            Presented.shownFirst(kept.slice(0, 1), 41), null);
+        check(failures, "with none answered, none is taken",
+            Presented.shownFirst([], 41), null);
+        let answers = [];
+        for (let frame = 1; frame <= 12; frame += 1)
+            answers = Presented.answersWith(answers, { frame, at: frame * 16 });
+        check(failures, "only the newest answers are kept", answers.length, 8);
+        check(failures, "the newest kept is the last answered", answers[7].frame, 12);
+        check(failures, "the oldest kept is the eighth from the end", answers[0].frame, 5);
+    }
+
+    // A frame dropped while an opening waits asks for one more only when
+    // it was the opening's own or after it, none was begun after it, and
+    // again only for a frame begun since its last ask, within a second of
+    // the opening being asked up (Presented.asksAgain).
+    function openingDroppedAsks(failures) {
+        const waits = { from: 39, frame: 41, asked: -1, shown: false, waited: 20 };
+        check(failures, "dropped as a later frame replaced it, nothing is asked",
+            Presented.asksAgain(41, 42, waits), false);
+        check(failures, "its own dropped with none begun after it, one more is asked",
+            Presented.asksAgain(41, 41, waits), true);
+        check(failures, "one after its own dropped with none after it, one more is asked",
+            Presented.asksAgain(43, 43, waits), true);
+        check(failures, "a frame before its own dropped with none after it asks nothing",
+            Presented.asksAgain(40, 40, waits), false);
+        const askedAt43 = Object.assign({}, waits, { asked: 43 });
+        check(failures, "the frame one more drew dropped in turn, one more again is asked",
+            Presented.asksAgain(44, 44, askedAt43), true);
+        check(failures, "a frame begun before the last ask dropped asks nothing again",
+            Presented.asksAgain(43, 43, askedAt43), false);
+        check(failures, "its frame taken, a drop after it asks nothing",
+            Presented.asksAgain(43, 43, Object.assign({}, waits, { shown: true })), false);
+        check(failures, "read as the frames begun when timed, the frame before isn't its own",
+            Presented.asksAgain(39, 39, Object.assign({}, waits, { frame: 39 })), false);
+        check(failures, "with its own frame not yet known, the drop waits to be weighed",
+            Presented.asksAgain(40, 40, Object.assign({}, waits, { frame: -1 })), false);
+        check(failures, "its own dropped just inside a second of the ask, one more is asked",
+            Presented.asksAgain(41, 41, Object.assign({}, waits, { waited: 999 })), true);
+        check(failures, "a second after the ask, a screen showing nothing asks no more",
+            Presented.asksAgain(44, 44, Object.assign({}, askedAt43, { waited: 1000 })), false);
+    }
+
+    // A frame dropped while keys, drawers or changes wait asks for one
+    // more only while one of them waits within a second of its own ask, so
+    // a screen showing nothing isn't asked forever (Presented.stillAsks).
+    function waitingDroppedAsks(failures) {
+        check(failures, "with nothing waiting, nothing is asked",
+            Presented.stillAsks([], 5000), false);
+        check(failures, "a key waiting just inside a second of its ask asks again",
+            Presented.stillAsks([{ asked: 4001 }], 5000), true);
+        check(failures, "a key waiting a second since its ask asks no more",
+            Presented.stillAsks([{ asked: 4000 }], 5000), false);
+        check(failures, "one newer key waiting asks again for every one waiting",
+            Presented.stillAsks([{ asked: 1000 }, { asked: 4900 }], 5000), true);
+    }
+
+    // An opening's figure goes onto its own record, and one shut before it
+    // was timed leaves the record before it as it was
+    // (Presented.openingsPresented).
+    function openingPresentedOwn(failures) {
+        const records = [{ took: 30 }, { took: 40, presented: 52 }];
+        check(failures, "a timed opening's figure goes onto its own record",
+            Presented.openingsPresented(records, true, 61)[1].presented, 61);
+        check(failures, "a timed opening leaves the records before it",
+            Presented.openingsPresented(records, true, 61)[0].presented, undefined);
+        check(failures, "one shut before it was timed leaves the last record's figure",
+            Presented.openingsPresented(records, false, -1)[1].presented, 52);
+        check(failures, "timed, then shut before niri showed it, its own record says so",
+            Presented.openingsPresented(records, true, -1)[1].presented, -1);
+        check(failures, "with no records, a figure makes none",
+            Presented.openingsPresented([], true, 61).length, 0);
     }
 
     // An opening says what its own work went on, slowest first, so the
@@ -250,6 +338,7 @@ QtObject {
         check(failures, "once usable, a later stall changes nothing",
             tick(freed, [5000]).usable, 1500);
         collector(failures, pace);
+        idling(failures);
         threaded(failures, pace);
         stalled(failures);
         framed(failures);
@@ -349,6 +438,58 @@ QtObject {
             + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
+    }
+
+    // An open launcher collects once nobody's pressed, clicked or scrolled
+    // for 700 ms and its chunks have grown 8 MB since the room was left, so
+    // a collection lands between keys rather than inside one: Qt's own came
+    // inside keys, 107 ms of them over 20 openings walking drawers, and
+    // none did once these came (2026-11-28).
+    function idling(failures) {
+        check(failures, "a launcher quiet 700 ms with chunks grown 8 MB collects",
+            Collector.idleCollectionDue(5700, 5000, 48, 40), true);
+        check(failures, "one heard from in the last 700 ms waits, however far they've grown",
+            Collector.idleCollectionDue(5699, 5000, 90, 40), false);
+        check(failures, "one quiet long since waits until its chunks have grown 8 MB",
+            Collector.idleCollectionDue(60000, 5000, 47.9, 40), false);
+        check(failures, "and chunks gone down since the room was left never collect",
+            Collector.idleCollectionDue(60000, 5000, 30, 40), false);
+        // The chord that opens it reaches niri, not the shell, so the last
+        // key the shell heard may be minutes before the first typed after it.
+        check(failures, "one shown in the last 700 ms waits, however long since the last key",
+            Collector.idleCollectionDue(60699, Collector.idleQuietFrom(5000, 60000), 90, 40),
+            false);
+        check(failures, "as one heard from since it was shown waits from what it heard",
+            Collector.idleQuietFrom(61000, 60000), 61000);
+        const cycle = { began: 9000, end: 9042, total: 30.6, longest: 5.84, slices: 7,
+            before: 66.4, after: 43.5, quiet: 776.2, finishedBy: "" };
+        check(failures, "a collection while nobody's at it is said with its slices and when",
+            Collector.idleCollectedSaid(cycle),
+            "launcher: collected idle in an opening in 31 ms over 7 slices, the longest 5.8 ms,"
+            + " 42 ms from its start to its end, chunks 66 MB before it and 44 after, 776 ms"
+            + " after the last input or its showing");
+        check(failures, "and one a closing finished says so",
+            Collector.idleCollectedSaid(Object.assign({}, cycle, { finishedBy: "its closing" }))
+                .endsWith(" or its showing, finished by its closing"), true);
+        // A key pressed into one collected all at once waited all of it
+        // before it was heard, and its share, counted from its hearing, was
+        // none (#7457's council, 2026-11-28).
+        check(failures, "a key pressed while one ran says how far into it",
+            Collector.idleIntoSaid(Collector.idleInto(cycle, 9012.6)),
+            ", pressed 13 ms into an idle collection");
+        check(failures, "as one pressed as it ended does",
+            Collector.idleInto(cycle, 9042), 42);
+        check(failures, "and one pressed while it still runs",
+            Collector.idleInto(Object.assign({}, cycle, { end: -1 }), 60000), 51000);
+        check(failures, "but one pressed before it or after it says nothing",
+            Collector.idleIntoSaid(Collector.idleInto(cycle, 8999))
+            + Collector.idleIntoSaid(Collector.idleInto(cycle, 9042.1))
+            + Collector.idleIntoSaid(Collector.idleInto(null, 9010)), "");
+        check(failures, "the closing counts such keys, even none",
+            Collector.keysIntoIdleSaid(0) + Collector.keysIntoIdleSaid(1)
+            + Collector.keysIntoIdleSaid(2),
+            "; 0 keys pressed into an idle collection; 1 key pressed into an idle collection"
+            + "; 2 keys pressed into an idle collection");
     }
 
     // What the shell's thread did in an opening's longest stall, from its
@@ -1965,6 +2106,10 @@ QtObject {
         drawers(failures);
         drawersFromTheirKeys(failures);
         chordBefore(failures);
+        openingShownFirst(failures);
+        openingDroppedAsks(failures);
+        waitingDroppedAsks(failures);
+        openingPresentedOwn(failures);
 
         const first = Pacing.heard(Pacing.rested(), 1000, every);
         check(failures, "the first change is taken at once", first.now, true);

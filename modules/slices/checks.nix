@@ -313,7 +313,8 @@
   # as far as agents.slice keeps one as large beside the mycelium node's and
   # the 1.5 GiB jobs-sorter holds hard for three windows Joel is at, 512M on
   # the pi or conversation of each (src/holds.rs), and the rest of that
-  # slice's stays soft.
+  # slice's stays soft. A further unit's hard floor in agents.slice fails
+  # this until it's named here too, so no floor joins the slice unseen.
   the-sessions-kitty-comes-before-its-sessions =
     let
       inherit (graphical.config) home-manager systemd;
@@ -347,7 +348,8 @@
   # keeps a floor only as far as each slice above claims one, and a floor
   # nobody below claims is shared among the sessions by use, where hard
   # floors kept for idle sessions ended work from 4 to 6 November. A floor
-  # added beside a unit in agents.slice must raise it, or this fails.
+  # added beside a unit in agents.slice raises that slice's, and so the
+  # share this holds the account's to.
   the-account-covers-its-hard-floors =
     let
       inherit (graphical.config) systemd;
