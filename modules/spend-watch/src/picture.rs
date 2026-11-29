@@ -190,6 +190,27 @@ struct Weeks {
 }
 
 impl Kept {
+    /// What a picture read for its spend alone takes as read already: no
+    /// waste, no work and no share rebuilt, which a period cut one way
+    /// never reads. They were four fifths of what a whole picture read off
+    /// the disk, 15,600 of 19,270 pages of the Mac's history on 28
+    /// November, so a cut read from the history with no watch to ask
+    /// reads a fifth of it.
+    pub fn spend_alone(zone: &Zone, now: f64) -> Kept {
+        let today = zone.day(now);
+        Kept {
+            waste_before: Some((today, Vec::new())),
+            weeks: Some(Weeks {
+                at: now,
+                week_start: zone.day_start(today - 6),
+                waste: Waste::default(),
+                work: Vec::new(),
+            }),
+            rebuilt: Some((now, today, BTreeMap::new())),
+            ..Kept::default()
+        }
+    }
+
     fn waste_before(
         &mut self,
         history: &History,
@@ -252,6 +273,14 @@ impl Picture {
     /// How things stand now, read whole.
     pub fn read(history: &History, config: &Config, now: f64) -> Result<Picture, String> {
         Picture::read_keeping(history, config, now, &mut Kept::default())
+    }
+
+    /// How things stand now, but for the waste, the work and the shares
+    /// rebuilt, which are left empty (`Kept::spend_alone`): enough for a
+    /// period cut one way, and nothing else.
+    pub fn read_spend(history: &History, config: &Config, now: f64) -> Result<Picture, String> {
+        let mut kept = Kept::spend_alone(&config.zone()?, now);
+        Picture::read_keeping(history, config, now, &mut kept)
     }
 
     /// How things stand now, taking what `kept` holds that can't have moved

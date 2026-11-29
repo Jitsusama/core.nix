@@ -31,7 +31,7 @@ import {
 } from "./draw.ts";
 import { keptOf, looksOf } from "./looks.ts";
 import { machineHeadline, whenSaid } from "./machine.ts";
-import { allTold, type System, systemOf, type Thing, thingsHeld } from "./model.ts";
+import { allTold, type System, systemOf, thingsHeld } from "./model.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function element<T extends Element>(selector: string, kind: new () => T): T {
@@ -70,10 +70,8 @@ const told = new Set<string>();
 // How long the page waits for every watch before it draws what it has, so
 // one stuck connecting never leaves it blank.
 const PATIENCE = 5000;
-// The longest the page stays unseen for its first draw, as site.css's fallback does.
-const UNSEEN_MS = 1000;
+// The page is shown once it first draws, or at site.css's cap, which index.html reads.
 const show = (): void => document.documentElement.classList.remove("waits");
-setTimeout(show, UNSEEN_MS);
 let waiting = true;
 setTimeout(() => {
   waiting = false;
@@ -284,8 +282,7 @@ function landAsked(read: System, overdue = Date.now() - askedSince >= PATIENCE):
     return;
   }
   const records = recordsOf(read, machineWatch(), overdue);
-  const names = (things: readonly Thing[]): string[] => things.map((thing) => thing.name);
-  const landing = landingOf(names(reachedOf(read)), asked, records, names(awayOf(read)));
+  const landing = landingOf(reachedOf(read), asked, records, awayOf(read));
   if (landing.waits) {
     return;
   }

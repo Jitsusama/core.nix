@@ -16,6 +16,7 @@ November can't creep back unseen.
 
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -35,8 +36,10 @@ from playwright.sync_api import (
     Page,
     Request,
     WebSocket,
+    expect,
     sync_playwright,
 )
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -75,6 +78,8 @@ SERVER_GONE = [
 # What the server answers a file the browser already holds unchanged.
 NOT_MODIFIED = 304
 OK = 200
+# The mark index.html sets on a page held unseen, which goes once it is shown.
+_WAITS = re.compile(r"\bwaits\b")
 # The tags a page draws most of, most first, to say what grew past a budget.
 MOST_DRAWN = """() => {
   const counts = {};
@@ -83,6 +88,62 @@ MOST_DRAWN = """() => {
   }
   return Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
 }"""
+# The longest a page held unseen until it draws (index.html's `waits`) stays so, as its
+# site.css alone holds it, read as the length its cap is set to rather than timed, and how
+# long one that never draws may take to be seen before it counts as never shown. That is
+# long, since a loaded builder's frames come late, and says nothing of when the cap came.
+UNSEEN_MS = 1000
+CAPPED_MS = 10_000
+# A page's cap held still, so only what a test does can show a page held unseen, however
+# slowly a loaded builder runs it, and a page shown anyway was shown by the act and not the
+# clock. Kept on the document itself, so it holds from the first paint.
+CAP_HELD = """const held = new CSSStyleSheet();
+held.replaceSync(".waits body { animation-play-state: paused !important; }");
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, held];
+globalThis.capHeld = true;"""
+# How a page held unseen until it draws meets the reader's first Tab:
+# whether it still waited and when, read before the page's own listeners hear the key, then on
+# the frame after, once focus has moved, the body's opacity, what took focus, whether its ring
+# is drawn and whether it stands in the window.
+TABBED = """addEventListener("keydown", (event) => {
+  if (event.key !== "Tab" || globalThis.tabbed !== undefined) {
+    return;
+  }
+  const waits = document.documentElement.classList.contains("waits");
+  globalThis.tabbed = { waits, at: performance.now() };
+  requestAnimationFrame(() => {
+    const focused = document.activeElement;
+    const ring = getComputedStyle(focused);
+    const box = focused.getBoundingClientRect();
+    globalThis.seen = {
+      at: performance.now(),
+      opacity: getComputedStyle(document.body).opacity,
+      focused: focused.textContent.trim(),
+      ring: ring.outlineStyle !== "none" && Number.parseFloat(ring.outlineWidth) > 0,
+      inView: box.width > 0 && box.top >= 0 && box.bottom <= innerHeight,
+    };
+  });
+}, { capture: true });"""
+# When a page held unseen is first seen: each frame reads the body's opacity until it is whole.
+# Also the cap the page loaded under, and whether that cap ran out, so what showed the page
+# is read from the page rather than from the clock.
+FIRST_SEEN = """document.addEventListener("DOMContentLoaded", () => {
+  const body = getComputedStyle(document.body);
+  globalThis.capped = { name: body.animationName, delay: body.animationDelay };
+});
+addEventListener("animationend", (event) => {
+  if (event.animationName === "shown") {
+    globalThis.capRan = true;
+  }
+});
+const seeing = () => {
+  if (document.body !== null && getComputedStyle(document.body).opacity === "1") {
+    globalThis.seenAt = performance.now();
+  } else {
+    requestAnimationFrame(seeing);
+  }
+};
+requestAnimationFrame(seeing);"""
 # The web-design skill's checks a published page passes, each answering [] when it does.
 PAGE_CHECKS = ["gate.js", "layout.js", "svgtext.js"]
 # What each first visit cost in this run, said in its summary whether it passed or
@@ -300,6 +361,163 @@ def browser() -> Iterator[Browser]:
         launched.close()
 
 
+def readied(
+    *scripts: str, silent: bool = False, emptied: str | None = None
+) -> Callable[[Page], None]:
+    """Ready a tab, as Opened's `before`, to run each of `scripts` before the page's own.
+
+    `silent` answers every socket the page opens with one that never speaks, so
+    no feed draws and the page stands as it would with its daemons all slow.
+    `emptied` names a file, as a route's pattern, sent as an empty module, as
+    if the page's script never ran but without the error a refused file logs.
+    """
+
+    def ready(page: Page) -> None:
+        for script in scripts:
+            page.add_init_script(script)
+        if silent:
+            page.route_web_socket("**", lambda _socket: None)
+        if emptied is not None:
+            page.route(
+                emptied,
+                lambda route: route.fulfill(status=200, content_type="text/javascript", body=""),
+            )
+
+    return ready
+
+
+def shows_at_a_tab(page: Page, link: str) -> None:
+    """Press Tab on `page` while it's held unseen, finding it shown with `link` and its ring.
+
+    The tab must be readied with TABBED and CAP_HELD, and its feeds kept silent,
+    so only the Tab can show the page.
+    """
+    _holds_its_cap(page)
+    page.keyboard.press("Tab")
+    page.wait_for_function("() => globalThis.seen !== undefined")
+    tabbed = page.evaluate("() => globalThis.tabbed")
+    at = tabbed["at"]
+    assert tabbed["waits"], f"the Tab came at {at:.0f} ms, once the page was shown"
+    seen = page.evaluate("() => globalThis.seen")
+    assert seen["focused"] == link, f"the first Tab went to {seen}, not {link}"
+    opacity = seen["opacity"]
+    assert opacity == "1", f"the page stayed at opacity {opacity} once Tab focused {seen}"
+    assert seen["ring"], f"the link took focus with no ring drawn: {seen}"
+    assert seen["inView"], f"the link took focus out of the window: {seen}"
+
+
+def shows_at_a_key(page: Page) -> None:
+    """Press j on `page` while it's held unseen, finding it shown with focus left where it was.
+
+    A key that moves no focus is the reader's act all the same, so the page
+    hears the key itself and not the focus it would move. The tab must be
+    readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.keyboard.press("j")
+    expect(
+        page.locator("html"), "a key pressed while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    focused = page.evaluate("() => document.activeElement.localName")
+    assert focused == "body", f"j moved focus to {focused}, so the key itself went unread"
+
+
+def shows_at_a_press(page: Page, still: str) -> None:
+    """Press on `still`, which takes no focus, while `page` waits, finding the page shown.
+
+    A press on what takes no focus moves none, so the page hears the press
+    itself. The tab must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.locator(still).click()
+    expect(
+        page.locator("html"), f"a press on {still} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    focused = page.evaluate("() => document.activeElement.localName")
+    assert focused == "body", f"a press on {still} moved focus to {focused}, not to nothing"
+
+
+def first_press_only_shows(page: Page, pressed: str, acted: str) -> None:
+    """Press `pressed` twice while `page` waits: the first only shows it, the second acts.
+
+    What the first press lands on was never seen, so nothing it would do is
+    done. `acted` is a script answering whether the press has acted. The tab
+    must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    address = page.url
+    page.locator(pressed).click()
+    expect(
+        page.locator("html"), f"a press on {pressed} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    # A click would act on the frame it lands in, so a frame later shows whether it did.
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => done(null)))")
+    assert not page.evaluate(acted), f"the press that showed the page acted on {pressed} unseen"
+    assert page.url == address, f"the press that showed the page went to {page.url} unseen"
+    page.locator(pressed).click()
+    page.wait_for_function(acted)
+
+
+def a_press_with_no_click_lets_a_key_act(page: Page, still: str, link: str, acted: str) -> None:
+    """Show `page` by a press on `still` that ends in no click, then find Enter on `link` acts.
+
+    Only the click of the press that shows the page is let go, so a press that
+    makes none, as a right button's, leaves the reader's next key its own: Enter
+    on a link follows it. `acted` is a script answering whether the link has
+    acted. The tab must be readied with CAP_HELD, and its feeds kept silent.
+    """
+    _holds_its_cap(page)
+    page.locator(still).click(button="right")
+    expect(
+        page.locator("html"), f"a press on {still} while the page waited didn't show it"
+    ).not_to_have_class(_WAITS)
+    page.locator(link).focus()
+    page.keyboard.press("Enter")
+    # A click acts on the frame it lands in, so a frame later shows whether it did.
+    page.evaluate("() => new Promise((done) => requestAnimationFrame(() => done(null)))")
+    assert page.evaluate(acted), (
+        f"Enter on {link} after a press that made no click did nothing, so its click was let go"
+    )
+
+
+def _holds_its_cap(page: Page) -> None:
+    held = page.evaluate("() => globalThis.capHeld === true")
+    assert held, "the tab wasn't readied with CAP_HELD, so the cap could show the page instead"
+    waits = page.evaluate("() => document.documentElement.classList.contains('waits')")
+    assert waits, "the page was shown before the test acted, so no act of it was read"
+
+
+def shown_by_its_cap(page: Page, drawn: str, how: str) -> None:
+    """Hold `page`, which never draws, to its cap: unseen as it loads, then seen at the cap.
+
+    The tab must be readied with FIRST_SEEN, and with a script setting
+    `globalThis.loaded` to what the page held at DOMContentLoaded. `drawn` finds
+    what the page draws, so a draw can't pass for the cap, and `how` says how
+    the page came to draw nothing. When the cap came is read as its length and
+    its having run out, not timed, since a loaded builder's frames come late.
+    """
+    loaded = page.evaluate("() => globalThis.loaded")
+    assert loaded is not None, f"the page {how} was never read as it loaded"
+    assert loaded["opacity"] == "0", f"the page {how} was at {loaded} as it loaded"
+    capped = page.evaluate("() => globalThis.capped")
+    cap = {"name": "shown", "delay": f"{UNSEEN_MS / 1000:g}s"}
+    assert capped == cap, f"the page {how} loaded under the cap {capped}, not {cap}"
+    try:
+        page.wait_for_function("() => globalThis.seenAt !== undefined", timeout=CAPPED_MS)
+    except PlaywrightTimeoutError:
+        seen = page.evaluate("() => getComputedStyle(document.body).opacity")
+        message = f"the page {how} was still at opacity {seen} past its cap, {CAPPED_MS} ms"
+        raise AssertionError(message) from None
+    at = page.evaluate("() => globalThis.seenAt")
+    # A frame only comes later on a loaded builder, never sooner, so the cap's length is the
+    # earliest the page may be seen at.
+    assert at >= UNSEEN_MS, f"the page {how} was seen at {at:.0f} ms, before its cap"
+    ran = page.evaluate("() => globalThis.capRan === true")
+    assert ran, f"the page {how} was seen at {at:.0f} ms with its cap still running"
+    found = page.evaluate("(drawn) => document.querySelector(drawn) !== null", drawn)
+    assert not found, f"the page {how} drew {drawn}, so its cap went unread"
+
+
 def _crashed(error: Exception) -> bool:
     # Playwright's own error says a crash in its message. A failed expect says
     # it on a line of its own, after the text the page drew, so only that line
@@ -322,13 +540,15 @@ class Opened:
         address: str,
         size: tuple[int, int],
         look: str,
-        before: str | None = None,
+        before: Callable[[Page], None] | None = None,
     ) -> None:
         """Open `address` at `size` in `look`, listening before it loads.
 
-        A script given as `before` runs in the tab ahead of the page's own.
+        `before` readies each tab before it loads, as a script to run first or
+        a route, so a tab opened once more after a crash is readied alike.
         """
-        self.size, self.look, self.before = size, look, before
+        self.size, self.look = size, look
+        self.before = before
         self.logged: list[str] = []
         # Words a test expects the page to log from some line on, each with
         # where in the log it began expecting them (see expecting).
@@ -382,8 +602,6 @@ class Opened:
             viewport={"width": width, "height": height},
             color_scheme="dark" if self.look == "dark" else "light",
         )
-        if self.before is not None:
-            self.context.add_init_script(self.before)
         self.page = self.context.new_page()
         self.address = address
         # Whether the skill's checks have opened the page's folds, after which
@@ -397,6 +615,8 @@ class Opened:
         self.page.on("websocket", self._opened)
         self.page.on("console", self._heard)
         self.page.on("pageerror", lambda error: self.logged.append(f"thrown: {error}"))
+        if self.before is not None:
+            self.before(self.page)
         self.page.goto(address)
 
     def _asked(self, request: Request) -> None:

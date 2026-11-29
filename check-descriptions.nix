@@ -253,6 +253,16 @@
     two rows, and draws afresh only a row new to the list, the same rows taking no step and a row
     falling or rising any way taking one
   '';
+  a-safe-word-stop-offers-open-only-with-a-link = ''
+    a safe-word stop in For You, as pineapple serve serves it, names Return in the launcher's foot
+    only where it has a web link to open, one whose where is words, a stranger's quest stop or
+    Joel's own Pause All as pineapple writes it, naming none and keeping its other keys, while
+    another kind's foot, a still row's included, is as the launcher made it; each stop's row draws
+    a drawer, the linked one's offering Open by Return, as its body says, Return opening its link
+    through xdg-open, and an unlinked one's only its verbs, Joel's only Resume, Return on it
+    opening nothing; and each of the five alerts, asked, joke, no tag, unopened and resume,
+    draws a drawer saying what it tells, with Open by Return and its verbs
+  '';
   a-hosted-viewer-reopens-where-it-was = ''
     Reopen Them All opens only the viewer of a session pi's host brought back, never its pi,
     quietly where the last boot kept it, and keeps the place of one no host serves yet, opens none
@@ -620,7 +630,9 @@
     and of each test the net quarantined for a merge it couldn't revert, naming the owner's PR,
     and tells a merge's owner once when no Mac compared its Mac checks, saying how to run them,
     and says how far the machines' loads spread over the hour, each machine's share busiest first
-    and the minutes each of balance's flags was held, from the newer definition alone
+    and the minutes each of balance's flags was held, from the newer definition alone, and a
+    file it keeps is named in one of its files outside its tests, or listed with the files that
+    name it until it is
   '';
   cadence-hour-finds-nix-store = ''
     the hour's unit has the Nix of the user's config on its PATH, so it can list the closure of
@@ -655,8 +667,14 @@
   cadence-site-reads-each-order = ''
     the site's sampler times a watch live then records, or records then live, to its records;
     waits through a broken watch that comes live again; leaves records then broken, a refusal
-    and a failed connection unanswered, each saying why in the feed's or websocat's words; and
-    refuses a wss, portless, user-named or bracketed feed, writing it as a failed sample
+    and a failed connection unanswered, each saying why in the feed's or websocat's words, a
+    server refusing the hello among them; refuses a wss, portless, user-named or bracketed feed,
+    writing it as a failed sample; and refuses a feed of another scheme without writing it
+  '';
+  cadence-site-takes-only-a-feed-it-opens = ''
+    the site option takes no feed or a ws feed naming its port, and refuses at evaluation a wss,
+    portless, user-named, bracketed or http one; and the hour's unit always names CADENCE_SITE,
+    empty where no feed is sampled, so the hour tells a timed run from one by hand
   '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
@@ -3404,14 +3422,18 @@
   '';
   passwords-copier-check-reads-are-bounded = ''
     the copier check's reads of a copier each answer within its patience, a child holding the
-    copier's standard error open, a copier never ending, a reader never reading, a copier saying
+    copier's standard error open, a copier never ending, killed with its group, and a child it
+    left outside that group holding its pipes, a reader never reading, a copier saying
     nothing, one saying half a line and holding on and one pouring out a line with no end
     included; a line is read whole and exactly, as the daemon reads it, so one said in pieces
-    is joined, two said at once are answered in turn, 'ready ' is never 'ready', and a half
-    line is answered as said only once the copier closed its standard output, and finished by
-    the next read if it was held open; what was read past a line comes
-    first in how the copier ended, a refusal keeps none of it, a copier with no pipe to read is
-    refused by name, and a read that raised fails saying what it raised
+    is joined, two said at once are answered in turn, 'ready ' is never 'ready', nor is
+    'ready' and a carriage return said last, one past a cap is answered no further than it,
+    the next read reading on and never answering its rest as a word, and a half line is
+    answered as said only once the copier closed its standard output, and finished by the
+    next read if it was held open; what was read past a line comes first in how the copier
+    ended, a refusal keeps none of it, a copier with no pipe to read raises as the check's own
+    wiring fault, and a read or a case that raised fails saying what it raised, the cases
+    after it still run
   '';
   passwords-copier-keeps-a-secret-in-memory-on-niri = ''
     on a nested niri, Passwords' copier, given a secret on its standard input as the daemon gives
@@ -3436,8 +3458,14 @@
     into the niri window it was asked for once the launcher has let go of the keys and while
     that window still has them, refusing a second while one is under way, never into one an
     agent's process is behind, above or below (pi, pi-spawner,
-    mycelium, the hosted runtime, or the agents' or jobs' slices), nor a kitty whose foreground
-    runs one or a multiplexer or that can't say, and writes one journal line for each type
+    mycelium, the hosted runtime, or the agents' or jobs' slices, kitty or not, whatever its
+    scope is named), nor one whose program is gone or can't be read,
+    nor a kitty listening where another program could answer for it, nor a kitty whose
+    abstract address another program holds or nothing listens at, nor a kitty whose
+    foreground runs one or a multiplexer or that can't say, nor a kitty window another may lie
+    over or that isn't the one the first look found, nor more than 5 s after it was asked, and
+    writes one journal line
+    for each type
     naming no secret, can't be read through /proc by the
     account's other processes nor write a core dump, says nothing of its own on the shell's pipe
     whether it ends well, fails or panics, ends once whatever ran it closes its end,
@@ -3805,9 +3833,13 @@
   '';
   pi-conversations-read-says-what-it-read = ''
     what the pi host VM test's failures read from the machine is said on one line, blank lines
-    dropped, an empty read and a failed one saying so with its exit, one cut short by its
-    timeout naming its own seconds, and every character a terminal would act on but a newline
-    written as its escape within its line, readable words kept as they are
+    dropped but a line holding only a control code kept, an empty read and a failed one saying
+    so with its exit, one cut short by its timeout naming its own seconds, one that raised
+    saying what it raised, and every character that isn't printable but a newline, invisible
+    ones such as a no-break space among them, written as its escape within its line, readable
+    words and a byte the driver replaced kept as they are; a host's backslash, pipe and backtick
+    are escaped, so a read reads back one way, and a failed wait quotes each read in backticks,
+    so its message splits back one way whatever the host wrote
   '';
   pi-conversations-set-heap-growth = ''
     a realm's conversationHeapGrowingPercent reaches each of its conversations' own processes,
@@ -4257,6 +4289,11 @@
   rhythm-passes-clippy = ''
     clippy finds nothing in rhythm or its tests
   '';
+  rules-here-fails-a-broken-rule = ''
+    rules-here runs a rule that's a script over the tree as its check's own command, passing a
+    tree that keeps it and failing, with the rule named and what it found printed, one with an
+    assert! planted that says nothing, and names and counts a rule whose check builds as not run
+  '';
   run-subtests-keeps-what-is-named = ''
     run-subtests runs a VM test whole with pytest picking the tests named, refusing a word pytest
     would read as more and a script that doesn't hand its tests to pytest, refuses a check that
@@ -4700,6 +4737,12 @@
     budget of files, bytes and elements, both visits reaching only the sites' server and the second
     answered unchanged, and nothing logged
   '';
+  systemd-reads-each-span-as-core-does = ''
+    every timeout spelling timed.nix reads or refuses, loose, side by side, in micro signs or
+    misspelt, is read or refused the same way by the systemd nixpkgs ships, through
+    systemd-analyze timespan, and each comes to a microsecond or more, so bounds a start,
+    just when systemd's does, so core's copy of parse_time can't drift from it unseen
+  '';
   forage-feed-passes-what-its-page-reads = ''
     the node's feed, as a machine in a realm declares it, passes every field the forage page reads
     off a forage record, so nothing the page draws goes missing live
@@ -4810,13 +4853,13 @@
   mycelium-links-open-in-the-launcher = ''
     xdg-open and gio send mycelium: links to mycelium-link's entry, registered for them in the
     profile's applications so the portal opens them without asking, which asks the launcher to talk
-    to the cell or show the network a link names, by its name alone, a notice's whole cell link
-    by its address wherever it says the cell runs, and new work a sprout link offers with its words
-    decoded and its cell only as an address, each after a fixed word, on the machine it names
-    through newWorkOn, and asks nothing for a link naming none of them, an address not in
-    capitals, a name qs could take for a flag, a sprout's words missing or said twice, or a second
-    link within a few seconds, and calls only functions the launcher's IpcHandler has, each
-    taking as many arguments as it passes
+    to the cell or show the network or the look a link names, by its name alone, a notice's whole
+    cell link by its address wherever it says the cell runs, and new work a sprout link offers
+    with its words decoded and its cell only as an address, each after a fixed word, on the
+    machine it names through newWorkOn, and asks nothing for a link naming none of them, an
+    address not in capitals, a name qs could take for a flag, a sprout's words missing or said
+    twice, or a second link within a few seconds, and calls only functions the launcher's
+    IpcHandler has, each taking as many arguments as it passes
   '';
   mycelium-link-passes-clippy = ''
     clippy finds nothing in mycelium-link, which opens a mycelium: link in the launcher, or its
@@ -5206,12 +5249,16 @@
     Return sends, while Ctrl+] still steps into every act either has; a drawer names the repo
     its record says over the folder it works in; a paused one's glyph is never drawn in a
     listening one's colour; and an orchestration's waiting sessions fold into one row after its
-    own, which Return steps into and typing still finds each in; and a look's choice in For You
-    steers its answer to the session that left it and, once taken, moves to History saying it
+    own, which Return steps into and typing still finds each in; a look's choice in For You
+    steers its answer to the session that left it and, once taken, moves to History saying it;
+    and a look link followed before For You has heard its looks walks to the look once they're
+    heard, keeping beside it what was told while shut, and walks nowhere once a key took the
+    cursor
   '';
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
-    colours and copies them, says once and quietly what needs a network couldn't, holds an
+    colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
+    and quietly what needs a network couldn't, holds an
     answer's row from the keystroke, finds the power acts by their names and the names they had
     and asks before they act, draws nothing closed as a minute turns though it says the new time
     as it opens, draws nothing left open and still, its caret steady, makes no window's rows
@@ -5359,6 +5406,10 @@
     so an opening right after a closing stays open as the closing's late focus arrives; held, a
     click on a window closes it, and a notice held over it leaves it open
   '';
+  the-launcher-collects-while-idle-in-an-opening-on-niri = ''
+    an open launcher whose drawers are walked collects once nobody's pressed a key for 700 ms
+    and its chunks have grown 8 MB, saying so, and the key after it gives the collector no share
+  '';
   the-launcher-holds-a-key-for-its-answers = ''
     a key whose search awaits a daemon's answer is held for it, a key typed over it drops its
     search, and Return or anything else that reads what was found searches it at once; the next
@@ -5435,6 +5486,11 @@
     state's included, measuring each distinct action once, keeping the earlier of two as wide,
     never less than connect, and leaving out an action that isn't a string
   '';
+  a-word-told-shut-waits-beside-the-others = ''
+    what an act came to, told while the launcher is shut, is said as it next opens beside what
+    others' acts came to, a newer word about the same session or act takes the older's place,
+    and a word told more than a quarter hour before the opening lapses unsaid
+  '';
   an-act-shows-before-its-daemon-answers = ''
     a row an act asked a daemon to change is drawn as it will be, keeping what the launcher made
     of it, until its source's row reads the same; one to go is left out until it's gone; a hold
@@ -5459,7 +5515,8 @@
     and a chord into a kept place draws the rows it kept only once niri has said nothing casts
     the screen, unless its source, a mark or what it's led to lists them afresh, and a share
     begun before a kept opening is filled in, or before home is found after it, is judged to
-    do it at once
+    do it at once; and an open launcher collects only once nobody's been at it 700 ms and its
+    chunks have grown 8 MB since the room was left, saying how long after the last input
   '';
   the-launcher-places-each-row-it-is-served = ''
     the rows a daemon serves ready are kept in the order each says, each a change names placed
@@ -5743,6 +5800,11 @@
     the launcher's journal names what counted most, the most first and a tie by name, no more
     than it's asked for, none that counted nothing, and nothing for none
   '';
+  the-launcher-says-what-you-asked-for = ''
+    the launcher's Asked For reads what the cadence-spec daemon serves: still asking before it
+    answers, two asks in the order served under a warning head, the unread head with no rows when
+    cadence can't read the list, and no answer of its own once the daemon stops
+  '';
   the-launcher-says-the-page-zathura-is-on = ''
     zathura's provider reads open-now's lines as each zathura's document, page and page count,
     says the page beside a document only one zathura has open, and its drawer says each one's
@@ -5774,6 +5836,8 @@
     and For You, asked again, makes none of its rows again, its looks, its to-dos, the sessions
     wanting Joel and To Look At's own, only one whose file or what it says changed, a session
     wanting Joel making only the look it left again and to-dos said anew as they were none; and a
+    link to a look walks through the rows For You makes to its own, through To Look At while it
+    waits and History once it's done with, and nowhere for a look For You doesn't hold; and a
     piece of what's on that moved is the only one whose row and acts are made again, a kept one
     running its piece's act as it is now; and Now's Desktop holds the notices unread as the
     notices' own rows, and its History those read, stepping in again after one is read making
@@ -6151,7 +6215,8 @@
     at once, and yG or dG over 400 rows
     within half a key's 4 ms, u and Ctrl+R taking back and doing again as many changes as counted,
     a page's search by smartcase, and which keys act: a letter, a caret move, an edit, a count or
-    a sequence begun on the line acting on nothing, Backspace leaving an empty find acting
+    a sequence begun on the line acting on nothing, Backspace leaving an empty find acting,
+    and Ctrl+Y answering only what Launcher.qml's switch has a case for
   '';
   the-queue-is-heard-from-the-node = ''
     the machine queue is the harness's file as the node's record holds it, none of a version it
@@ -7434,7 +7499,8 @@
     program and a pi with the host's patches, holding a parked and an idle conversation, is
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
-    drawn each one's screen
+    drawn each one's screen; a wait that fails says how the unit stands and quotes its manager's
+    journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''
     every USB 2 and 1.1 root hub may wake the machine, so a cable plugged into a sleeping laptop

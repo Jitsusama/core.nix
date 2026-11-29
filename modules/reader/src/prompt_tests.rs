@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_folder::TestFolder;
 
 #[test]
 fn the_key_lists_groups_share_two_columns_as_evenly_as_they_can() {
@@ -212,8 +213,7 @@ fn labels_set_one_page_each_in_the_themes_ink() {
 
 #[test]
 fn a_labels_letters_stand_on_its_links_baseline_within_a_pixel() {
-    let dir = std::env::temp_dir().join(format!("reader-label-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("label");
     let file = dir.join("page.md");
     std::fs::write(
         &file,
@@ -223,7 +223,6 @@ fn a_labels_letters_stand_on_its_links_baseline_within_a_pixel() {
     let (page, _) = page::Setter::new(file.to_str().expect("a path"))
         .set()
         .expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     let found = crate::links::links(&page.frame);
     assert_eq!(found.len(), 2);
     // Each link's baseline is its words' own, as search reads them.

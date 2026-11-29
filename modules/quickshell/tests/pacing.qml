@@ -21,7 +21,9 @@
 // things whose stamp moved (launcher/Spots.js). y's flash starts its
 // time a turn after the frame that draws it, only for the newest yank
 // (launcher/Flash.js). An opening the collector stalled says where the
-// heap stood at the ask its felt record began with (launcher/Collector.js).
+// heap stood at the ask its felt record began with, and an open launcher
+// collects once nobody's been at it a while and its chunks have grown
+// (launcher/Collector.js).
 // Long because its cases
 // share one check's qml run, so each part split from it would need a check
 // and a run of its own.
@@ -250,6 +252,7 @@ QtObject {
         check(failures, "once usable, a later stall changes nothing",
             tick(freed, [5000]).usable, 1500);
         collector(failures, pace);
+        idling(failures);
         threaded(failures, pace);
         stalled(failures);
         framed(failures);
@@ -340,12 +343,67 @@ QtObject {
         check(failures, "a limit it doesn't know is left unsaid, the cap kept",
             Collector.limitSaid({ roomsCapAt: 310.2, collectsBy: "later" }),
             " (the rooms 310 MB)");
+        check(failures, "as is a name every object has, not one of the limits",
+            Collector.limitSaid({ roomsCapAt: 310.2, collectsBy: "constructor" }),
+            " (the rooms 310 MB)");
         check(failures, "and a cap that isn't a number says nothing",
             Collector.limitSaid({ roomsCapAt: NaN, collectsBy: "kept" })
             + Collector.limitSaid({ roomsCapAt: "310", collectsBy: "kept" })
             + Collector.limitSaid(null), "");
         check(failures, "a tick without a count keeps the last",
             Pacing.feltTicked(Pacing.feltBegun(0, { collected: 5 }), 16, pace).collected, 5);
+    }
+
+    // An open launcher collects once nobody's pressed, clicked or scrolled
+    // for 700 ms and its chunks have grown 8 MB since the room was left, so
+    // a collection lands between keys rather than inside one: Qt's own came
+    // inside keys, 107 ms of them over 20 openings walking drawers, and
+    // none did once these came (2026-11-28).
+    function idling(failures) {
+        check(failures, "a launcher quiet 700 ms with chunks grown 8 MB collects",
+            Collector.idleCollectionDue(5700, 5000, 48, 40), true);
+        check(failures, "one heard from in the last 700 ms waits, however far they've grown",
+            Collector.idleCollectionDue(5699, 5000, 90, 40), false);
+        check(failures, "one quiet long since waits until its chunks have grown 8 MB",
+            Collector.idleCollectionDue(60000, 5000, 47.9, 40), false);
+        check(failures, "and chunks gone down since the room was left never collect",
+            Collector.idleCollectionDue(60000, 5000, 30, 40), false);
+        // The chord that opens it reaches niri, not the shell, so the last
+        // key the shell heard may be minutes before the first typed after it.
+        check(failures, "one shown in the last 700 ms waits, however long since the last key",
+            Collector.idleCollectionDue(60699, Collector.idleQuietFrom(5000, 60000), 90, 40),
+            false);
+        check(failures, "as one heard from since it was shown waits from what it heard",
+            Collector.idleQuietFrom(61000, 60000), 61000);
+        const cycle = { began: 9000, end: 9042, total: 30.6, longest: 5.84, slices: 7,
+            before: 66.4, after: 43.5, quiet: 776.2, finishedBy: "" };
+        check(failures, "a collection while nobody's at it is said with its slices and when",
+            Collector.idleCollectedSaid(cycle),
+            "launcher: collected idle in an opening in 31 ms over 7 slices, the longest 5.8 ms,"
+            + " 42 ms from its start to its end, chunks 66 MB before it and 44 after, 776 ms"
+            + " after the last input or its showing");
+        check(failures, "and one a closing finished says so",
+            Collector.idleCollectedSaid(Object.assign({}, cycle, { finishedBy: "its closing" }))
+                .endsWith(" or its showing, finished by its closing"), true);
+        // A key pressed into one collected all at once waited all of it
+        // before it was heard, and its share, counted from its hearing, was
+        // none (#7457's council, 2026-11-28).
+        check(failures, "a key pressed while one ran says how far into it",
+            Collector.idleIntoSaid(Collector.idleInto(cycle, 9012.6)),
+            ", pressed 13 ms into an idle collection");
+        check(failures, "as one pressed as it ended does",
+            Collector.idleInto(cycle, 9042), 42);
+        check(failures, "and one pressed while it still runs",
+            Collector.idleInto(Object.assign({}, cycle, { end: -1 }), 60000), 51000);
+        check(failures, "but one pressed before it or after it says nothing",
+            Collector.idleIntoSaid(Collector.idleInto(cycle, 8999))
+            + Collector.idleIntoSaid(Collector.idleInto(cycle, 9042.1))
+            + Collector.idleIntoSaid(Collector.idleInto(null, 9010)), "");
+        check(failures, "the closing counts such keys, even none",
+            Collector.keysIntoIdleSaid(0) + Collector.keysIntoIdleSaid(1)
+            + Collector.keysIntoIdleSaid(2),
+            "; 0 keys pressed into an idle collection; 1 key pressed into an idle collection"
+            + "; 2 keys pressed into an idle collection");
     }
 
     // What the shell's thread did in an opening's longest stall, from its

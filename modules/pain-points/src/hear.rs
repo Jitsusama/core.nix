@@ -7,7 +7,8 @@
 //! are read: a pain they carry goes to no one again, and the keeper of
 //! the ledgers hears of each new one. Each pain sent is written into his
 //! misses ledger too (missed.rs), and stays open there and here until a
-//! landing a switch carried closes it. Nothing is ever sent to the void,
+//! landing a switch carried closes it, or its owner says on its misses
+//! line why it was no pain. Nothing is ever sent to the void,
 //! and nothing is posted anywhere.
 //!
 //! Unlike `read`, which keeps kinds and timings alone, `hear` keeps his
@@ -63,8 +64,17 @@ const HOUR_MS: i64 = 3_600_000;
 
 /// A pain first heard longer than this after he said it goes to the
 /// ledgers' keeper alone: its cell has moved on, and a first run over a
-/// day of logs would otherwise send every cell a day of old pains.
+/// day of logs would otherwise send every cell a day of old pains. One
+/// said in a cell kept apart, which has no keeper, has `APART_MS`.
 pub const FRESH_MS: i64 = 2 * HOUR_MS;
+
+/// How long after he said it a pain in a cell kept apart from the keeper
+/// is still sent to that cell, since no keeper carries it after: longer,
+/// it's given up and said so. Bounded, so a first run, or a listener
+/// back after hours down, sends no such cell a day of old pains. A stall
+/// keeps `FRESH_MS`, as anywhere else, since one heard late has nothing
+/// for anyone to carry.
+pub const APART_MS: i64 = 6 * HOUR_MS;
 
 /// How long a quick question of the machine, its time zone, may take.
 const ASK_AT_MOST: Duration = Duration::from_secs(5);
@@ -74,6 +84,12 @@ const ASK_AT_MOST: Duration = Duration::from_secs(5);
 /// send that went but read as failed would otherwise ask a cell the same
 /// question every five minutes.
 pub const SEND_TRIES: u32 = 3;
+
+/// The longest a pain said in a cell kept apart waits after a try that
+/// failed or ran late before it's tried again: its tries spread over its
+/// `APART_MS`, as no keeper takes it after, so a node stalled for a
+/// while spends one of them, not all.
+pub const APART_TRY_GAP_MS: i64 = 2 * HOUR_MS;
 
 /// Where a run listens and what it knows of the time.
 pub struct Ears {
@@ -355,6 +371,39 @@ fn said(hour: &Hour) -> String {
     )
 }
 
+/// Closes each of `kept` whose owner said at its line of the misses
+/// ledger at `misses` that it was no pain, at `at` when first seen so.
+/// Before, only a landing closed a pain, so one heard wrongly stayed open
+/// in the hour, and its owner was asked of it again, until it aged out.
+/// A ledger that can't be read closes none, as nobody's word is read.
+/// Its word is read afresh each run, as cadence reads it, so a reason
+/// reworded is kept as reworded, and a none taken back, by naming a test
+/// in its place, opens the pain again unless a landing closed it.
+fn close_said_none(misses: &Path, at: i64, kept: &mut [Heard]) {
+    // Unread, nobody's word that a pain was none is read, so none closes.
+    let Ok(text) = fs::read_to_string(misses) else {
+        return;
+    };
+    let said = heard::said_none(&text);
+    for h in kept.iter_mut() {
+        match said.iter().find(|(key, _)| *key == h.key) {
+            Some((_, why)) => {
+                if !h.closed() {
+                    h.closed_at = Some(at);
+                }
+                h.none = Some(why.clone());
+            }
+            None if h.none.is_some() => {
+                h.none = None;
+                if h.closed_by.is_none() {
+                    h.closed_at = None;
+                }
+            }
+            None => {}
+        }
+    }
+}
+
 /// Writes what it heard whole, so what was sent stays marked sent however
 /// the run ends.
 fn keep(heard_at: &Path, kept: &[Heard]) -> Result<(), String> {
@@ -386,16 +435,22 @@ pub fn hear(
 /// The lines of the keeper's ledgers, with each pain in `kept` they carry
 /// marked so. A pain the keeper has carried since it was heard is closed,
 /// though it was open on an earlier run, and one still open is looked for
-/// however old, as the keeper may carry it any day.
-fn ledgers_carrying(ears: &Ears, kept: &mut [Heard]) -> Vec<heard::Line> {
+/// however old, as the keeper may carry it any day. One said in a cell
+/// kept `apart` the keeper never hears of, so a ledger line with its
+/// words is another's, and its own cell is still sent it.
+fn ledgers_carrying(
+    ears: &Ears,
+    kept: &mut [Heard],
+    apart: &dyn Fn(&Heard) -> bool,
+) -> Vec<heard::Line> {
     let ledgers: Vec<heard::Line> = ears
         .ledgers
         .iter()
         .flat_map(|path| heard::ledger(&fs::read_to_string(path).unwrap_or_default()))
         .collect();
     for h in kept {
-        let looked = h.at >= ears.at - DAY_MS || h.closed_by.is_none();
-        if !h.carried && !stalled::is(h) && looked {
+        let looked = h.at >= ears.at - DAY_MS || !h.closed();
+        if !h.carried && !stalled::is(h) && looked && !apart(h) {
             h.carried = heard::carried(&h.words, &ledgers);
         }
     }
@@ -423,9 +478,13 @@ pub fn hear_putting(
         .and_then(|text| serde_json::from_slice(&text).ok())
         .unwrap_or_default();
     let heard_at = ears.state.join("heard.jsonl");
-    let mut kept = still_kept(&heard_at, ears.at);
-    let ledgers = ledgers_carrying(ears, &mut kept);
+    let mut kept = still_kept(&heard_at, ears, &routes);
     let cells = route::cells(cells_printed);
+    mark_apart(&mut kept, &cells, &routes, ears.at);
+    let apart = |h: &Heard| is_apart(h, &cells, &routes);
+    let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
+    let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
+    close_said_none(&ears.misses, ears.at, &mut kept);
     hear_logs(
         ears,
         &mut following,
@@ -489,20 +548,14 @@ pub fn hear_putting(
     );
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
+    let (waiting, given_up) = unsent(&mut kept, ears.at, &apart);
     keep(&heard_at, &kept)?;
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
     }
-    // A listener nobody set up writes nothing of his.
-    let (offset_s, from) = (ears.offset_s, ears.misses_from);
-    let owning = missed::owning(&ledgers, &routes);
-    let ledgered = routes
-        .sends()
-        .then(|| missed::write(&ears.misses, &kept, &owning, offset_s, from).err())
-        .flatten();
+    let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
-    let (waiting, given_up) = unsent(&kept, ears.at);
     hour.cellless_since = cellless_since(&ears.state, ears.at, cells.is_empty() && waiting);
     hour.troubles = troubles(
         &ears.state,
@@ -529,20 +582,113 @@ pub fn hear_putting(
     Ok(hour)
 }
 
-/// The pains `heard_at` keeps that are still kept at `at`: those heard
+/// The pains `heard_at` keeps that are still kept as `ears` hear: those heard
 /// within [`heard::KEPT_MS`], each miss still open, and each closed within
-/// the day.
-fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
+/// the day. One found said in a cell `routes` still keep apart goes with
+/// its age, open or not, as its fix may never be one a landing here
+/// closes (#6842's round, F102), unless the misses ledger holds its
+/// line, written before its cell was kept apart, which only a landing
+/// closing it here can check (F131, F142). Routes judge it, not its
+/// mark, so a cell let out of apart while no run came keeps its misses
+/// (F132); and a ledger that can't be read lets none go.
+fn still_kept(heard_at: &Path, ears: &Ears, routes: &Routes) -> Vec<Heard> {
+    let at = ears.at;
+    let ledgered = missed::ledgered(&ears.misses);
+    let gone_apart = |h: &Heard| {
+        h.apart_in
+            .as_deref()
+            .is_some_and(|cell| routes.keeps_apart(cell))
+            && ledgered.as_ref().is_some_and(|keys| !keys.contains(&h.key))
+    };
     fs::read_to_string(heard_at)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .filter(|h: &Heard| {
             h.at >= at - heard::KEPT_MS
-                || (h.is_miss() && h.closed_by.is_none())
+                || (h.is_miss() && !h.closed() && !gone_apart(h))
                 || h.closed_at.is_some_and(|closed| closed >= at - DAY_MS)
         })
         .collect()
+}
+
+/// Marks each of `kept` that a run over `cells` finds said in a cell the
+/// routes keep apart, at `at` when first found so, so a later run whose
+/// node names other cells, or carries it on into another, still keeps it
+/// from the keeper. One unsent that a ledger line was taken to carry
+/// before its cell was found is its own cell's again, as that line is
+/// another's (#6842's rounds, F74), and so is one a ledger came to carry
+/// while its cell wasn't kept apart, once it is again (F100). The mark
+/// goes once the routes keep its cell apart no longer, so its open miss
+/// is kept as any other's is (F117), but only by routes that send: ones
+/// that can't be read, or aren't there, stop the run's sends and take no
+/// mark away, as one carried on into another cell couldn't be marked
+/// again (F130, F135, F139).
+fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
+    for h in kept {
+        if routes.sends()
+            && h.apart_in
+                .as_deref()
+                .is_some_and(|cell| !routes.keeps_apart(cell))
+        {
+            h.apart_at = None;
+            h.apart_in = None;
+        }
+        if h.apart_at.is_none()
+            && let Some(cell) = route::apart_in(&h.session, h.void, cells, routes)
+        {
+            h.apart_at = Some(at);
+            h.apart_in = Some(cell);
+        }
+        if h.routed_at.is_none() && is_apart(h, cells, routes) {
+            h.carried = false;
+        }
+    }
+}
+
+/// Whether `pain` is kept apart from the keeper: marked so by an earlier
+/// run in a cell the routes still keep apart, said in a cell `cells`
+/// names that the routes keep apart, or sent to one, whatever cells this
+/// run's node named. A marked one stays so under routes that don't send,
+/// which can't say its cell was let out, so no ledger carries it then
+/// (#6842's round, F149).
+fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
+    (pain.apart_at.is_some()
+        && pain
+            .apart_in
+            .as_deref()
+            .is_some_and(|cell| !routes.sends() || routes.keeps_apart(cell)))
+        || route::apart(&pain.session, pain.void, cells, routes)
+        || pain.to.as_deref().is_some_and(|to| routes.keeps_apart(to))
+}
+
+/// Whether `pain`, unsent and said where the run at `now` can't yet tell,
+/// may be a cell's kept apart, so nobody's line carries it and the
+/// keeper's ledger doesn't hold it while a blink is waited out.
+fn unplaced(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes, now: i64) -> bool {
+    pain.to.is_none() && route::unplaced((&pain.session, pain.void, pain.at), now, cells, routes)
+}
+
+/// Writes each of `kept` owed to an owner into the misses ledger, but
+/// those `apart` keeps from the keeper, and says why it couldn't. A
+/// listener nobody set up writes nothing of his.
+fn ledger_misses(
+    ears: &Ears,
+    routes: &Routes,
+    ledgers: &[heard::Line],
+    kept: &[Heard],
+    apart: &dyn Fn(&Heard) -> bool,
+) -> Option<String> {
+    if !routes.sends() {
+        return None;
+    }
+    let mut owning = missed::owning(ledgers, routes);
+    owning.apart = kept
+        .iter()
+        .filter(|h| apart(h))
+        .map(|h| h.key.clone())
+        .collect();
+    missed::write(&ears.misses, kept, &owning, ears.offset_s, ears.misses_from).err()
 }
 
 /// Hears what's new in each session log written since `since`, keeping
@@ -577,13 +723,24 @@ fn hear_logs(
                 continue;
             }
             let hits = heard::hits(&said.words, kept);
+            let apart_in = route::apart_in(&log.session, log.void, cells, routes);
+            let apart = apart_in.is_some();
             kept.push(Heard {
                 key,
                 session: log.session.clone(),
                 entry: said.entry,
                 at: said.at,
                 void: log.void,
-                carried: heard::carried(&said.words, ledgers),
+                // A pain said in a cell kept apart is that cell's own
+                // errand, never the keeper's, whatever a ledger quotes.
+                // Nor is one heard where the node didn't name its session
+                // carried, as it may be said in such a cell.
+                carried: !apart
+                    && !route::unplaced((&log.session, log.void, said.at), ears.at, cells, routes)
+                    && heard::carried(&said.words, ledgers),
+                apart_at: apart.then_some(ears.at),
+                apart_in,
+                given_up_at: None,
                 words: said.words,
                 kinds: kinds.iter().map(|k| (*k).to_string()).collect(),
                 looking_at: said.looking_at,
@@ -593,6 +750,7 @@ fn hear_logs(
                 to: None,
                 routed_at: None,
                 tries: 0,
+                tried_at: None,
                 sends_failed_at: Vec::new(),
                 sent_late_at: None,
                 unnoted_since: None,
@@ -603,6 +761,7 @@ fn hear_logs(
                 thread: Vec::new(),
                 shared: false,
                 landed: Vec::new(),
+                none: None,
             });
         }
         // An answer read while the node names no cell for the session
@@ -649,16 +808,52 @@ fn answered(kept: &mut [Heard], session: &str, (from, at): (i64, i64), by: &str)
 /// Whether any pain of the day waits to be sent, since a node naming no
 /// sessions is a trouble only then, and how many were given up on: their
 /// owner's tries spent while they were fresh, or the keeper's after them.
-fn unsent(kept: &[Heard], at: i64) -> (bool, usize) {
-    let unsent = || {
-        kept.iter()
-            .filter(move |h| h.routed_at.is_none() && h.at >= at - DAY_MS)
-    };
-    let waiting = unsent().any(|h| !h.carried);
-    let given_up = unsent()
-        .filter(|h| h.tries >= 2 * SEND_TRIES || (h.tries >= SEND_TRIES && h.at >= at - FRESH_MS))
-        .count();
+/// One said in a cell kept `apart` from the keeper has no keeper after
+/// its owner, so it's given up once its owner's tries are spent or its
+/// time to be sent has passed. It's marked given up when first so, and
+/// said so for an hour from then, as nothing more can be done for it, so
+/// it doesn't fail the unit all day (#6842's round, F75).
+fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, usize) {
+    let unsent = |h: &Heard| h.routed_at.is_none() && h.at >= at - DAY_MS;
+    let waiting = kept.iter().any(|h| unsent(h) && !h.carried);
+    let mut given_up = 0;
+    for h in kept.iter_mut().filter(|h| unsent(h)) {
+        if apart(h) {
+            let aged = !h.carried && !stalled::is(h) && h.at < at - fresh_for(h, true);
+            if h.tries >= SEND_TRIES || aged {
+                let since = *h.given_up_at.get_or_insert(at);
+                given_up += usize::from(since > at - HOUR_MS);
+            }
+        } else if h.tries >= 2 * SEND_TRIES || (h.tries >= SEND_TRIES && h.at >= at - FRESH_MS) {
+            given_up += 1;
+        }
+    }
     (waiting, given_up)
+}
+
+/// Whether a pain kept apart, which has no keeper after its cell, waits
+/// at `at` to be tried again after a send that failed or ran late, so its
+/// tries are spread over its time rather than spent in a stall (#6842's
+/// round, F110): what's left of the time it's sent in, `APART_MS` or a
+/// stall's `FRESH_MS` (F116), is cut into one share more than the tries
+/// it has left, so the last falls well inside it rather than on the edge
+/// a five-minute timer steps past (F115), `APART_TRY_GAP_MS` at most.
+fn between_tries(pain: &Heard, at: i64) -> bool {
+    let shares = i64::from(SEND_TRIES.saturating_sub(pain.tries)) + 1;
+    let ends = pain.at + fresh_for(pain, true);
+    pain.tried_at
+        .is_some_and(|tried| tried > at - ((ends - tried) / shares).clamp(0, APART_TRY_GAP_MS))
+}
+
+/// How long after he said it `pain` is still sent to its own cell: while
+/// fresh, or for a pain said in a cell kept `apart`, `APART_MS`, as no
+/// keeper carries it after. A stall is sent only while fresh either way.
+fn fresh_for(pain: &Heard, apart: bool) -> i64 {
+    if apart && !stalled::is(pain) {
+        APART_MS
+    } else {
+        FRESH_MS
+    }
 }
 
 /// Points a pain heard again in a carried-on log at the session carrying
@@ -721,6 +916,10 @@ struct Through {
 /// holder of its subject, else the fallback. A pain said in a session the
 /// mycelium doesn't know has none yet, nor, while `hubs_wait`, one only a
 /// hub would take. No session of `voids`, heard in the void, holds one.
+/// One said in a cell kept apart goes to that cell alone, for `APART_MS`,
+/// and to no one once it has ended. Each is tried `SEND_TRIES` times at
+/// most, so a send that went but read as failed asks no cell the same
+/// question more than that.
 fn owners_for(
     ears: &Ears,
     routes: &Routes,
@@ -736,7 +935,13 @@ fn owners_for(
     // another's pain, even where the routes forgot its address (#6774's
     // round, F10), nor one heard in the void whose pains are all gone
     // from what's kept (j176, F6).
-    let mut holders = live.clone();
+    // Nor does a cell kept apart hold another's pain, which would then be
+    // hidden from the keeper as its own (#6842's round, F83).
+    let mut holders: BTreeSet<String> = live
+        .iter()
+        .filter(|a| !routes.keeps_apart(a))
+        .cloned()
+        .collect();
     let void_sessions = kept
         .iter()
         .filter(|h| h.void)
@@ -752,7 +957,7 @@ fn owners_for(
     let mut held: BTreeMap<String, usize> = BTreeMap::new();
     for to in kept
         .iter()
-        .filter(|h| h.closed_by.is_none())
+        .filter(|h| !h.closed())
         .filter_map(|h| h.to.clone())
     {
         *held.entry(to).or_default() += 1;
@@ -761,11 +966,7 @@ fn owners_for(
     let mut through: BTreeMap<usize, Through> = BTreeMap::new();
     let mut for_want_of_hubs = BTreeSet::new();
     for (n, pain) in kept.iter().enumerate() {
-        if pain.carried
-            || pain.routed_at.is_some()
-            || pain.tries >= SEND_TRIES
-            || pain.at < ears.at - FRESH_MS
-        {
+        if pain.carried || pain.routed_at.is_some() {
             continue;
         }
         // One said in a session the mycelium doesn't know waits, as it
@@ -773,12 +974,23 @@ fn owners_for(
         let Some(cell) = cells.get(&pain.session) else {
             continue;
         };
+        let apart = is_apart(pain, cells, routes);
+        if pain.tries >= SEND_TRIES
+            || pain.at < ears.at - fresh_for(pain, apart)
+            || (apart && between_tries(pain, ears.at))
+        {
+            continue;
+        }
         // A stall the provider caused goes by its subject, not to the cell
-        // it hit.
-        let own = (!route::the_providers(pain))
+        // it hit, unless that cell is kept apart, whose pains never leave it.
+        let own = (apart || !route::the_providers(pain))
             .then(|| route::own(&pain.session, pain.void, cells, routes))
             .flatten();
         let owner = own.or_else(|| {
+            // Kept apart, it is its own cell's alone, live or not.
+            if apart {
+                return None;
+            }
             // Never back to its own cell, which the void's or a refused
             // one may be, live as it is.
             let mut takers = holders.clone();
@@ -918,6 +1130,7 @@ fn route_waiting(
             Sent::Late => {
                 for n in pains {
                     kept[n].tries += 1;
+                    kept[n].tried_at = Some(ears.at);
                     kept[n].sent_late_at = Some(owner.clone());
                 }
             }
@@ -927,6 +1140,7 @@ fn route_waiting(
             Sent::Failed => {
                 for n in pains {
                     kept[n].tries += 1;
+                    kept[n].tried_at = Some(ears.at);
                     if kept[n].sent_late_at.as_ref() == Some(&owner) {
                         kept[n].sent_late_at = None;
                     }
@@ -968,6 +1182,7 @@ fn note_for_keeper(
             // would for its owner.
             !pain.carried
                 && !stalled::is(pain)
+                && !is_apart(pain, cells, routes)
                 && route::owner(&pain.session, pain.void, cells, routes).is_some()
                 && pain.routed_at.is_none()
                 && pain.tries < 2 * SEND_TRIES
@@ -984,7 +1199,10 @@ fn note_for_keeper(
                 h.to.as_ref()
                     .is_some_and(|to| to.eq_ignore_ascii_case(keeper));
             let waits = owned.contains(&h.key) || h.unnoted_since.is_some();
-            (waits && !stalled::is(h) && !to_keeper) || late.contains(n)
+            // Nor of what was said in, or went to, a cell whose work the
+            // ledgers don't hold.
+            let apart = is_apart(h, cells, routes);
+            (waits && !stalled::is(h) && !to_keeper && !apart) || late.contains(n)
         })
         // A late one went to no owner, so the keeper is asked of it,
         // whoever's cell it was heard in.

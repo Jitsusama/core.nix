@@ -11,11 +11,14 @@
 //! nothing a day found is lost and nobody is asked twice. A must a
 //! quest owes, filed with `cadence owe` (owe.rs), is kept here too, and
 //! stays open until its owner says it's done.
+//!
+//! Long because over half of it is its cases, each a way the ledger is
+//! read, kept, filed, closed or told, beside the rules they hold.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -137,15 +140,87 @@ pub fn asked_in(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The ledger kept at `path`, a line each; a line that isn't an entry is
-/// left out rather than failing the run.
-#[must_use]
-pub fn read(path: &Path) -> Vec<Entry> {
-    fs::read_to_string(path)
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
-        .collect()
+/// The ledger kept at `path`, a line each, or none when no ledger is
+/// there yet. A line that isn't an entry, torn by a write or kept in a
+/// shape this cadence can't read, as one lacking a field it needs, is set
+/// aside as it stood, appended to
+/// `findings.unread.jsonl` beside the ledger, and said on stderr, before
+/// the ledger is returned: each caller keeps the ledger whole after, so a
+/// line only left out would be lost at that keep. A line that isn't text,
+/// as one stray byte makes it, is set aside the same way, so it stops no
+/// run, and a line already set aside, by a run that read and didn't
+/// keep, isn't set aside again. A line with fields this cadence doesn't
+/// know, written by a newer one, is read without them, and kept so.
+///
+/// # Errors
+///
+/// When the ledger is there but can't be read, so its caller stops rather
+/// than reading it as empty and keeping that over every finding, or when
+/// a line that isn't an entry can't be set aside, each naming the file.
+pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
+    let bytes = match fs::read(path) {
+        Ok(bytes) => bytes,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => return Err(naming(path, &err)),
+    };
+    let mut ledger = Vec::new();
+    let mut unread = Vec::new();
+    // A ledger kept empty is one blank line, which is nothing to set aside.
+    for line in lines(&bytes).filter(|line| !line.trim_ascii().is_empty()) {
+        if let Ok(entry) = serde_json::from_slice::<Entry>(line) {
+            ledger.push(entry);
+        } else {
+            unread.push(line);
+        }
+    }
+    if !unread.is_empty() {
+        let aside = unread_at(path);
+        set_aside(&aside, &unread).map_err(|err| naming(&aside, &err))?;
+    }
+    Ok(ledger)
+}
+
+/// `err`, saying it was at `path`, so the journal names the file to fix.
+fn naming(path: &Path, err: &io::Error) -> io::Error {
+    io::Error::new(err.kind(), format!("{}: {err}", path.display()))
+}
+
+/// The lines of `bytes`, text or not.
+fn lines(bytes: &[u8]) -> impl Iterator<Item = &[u8]> {
+    bytes.split(|&byte| byte == b'\n')
+}
+
+/// Appends to `aside` each of `unread` not set aside there already, and
+/// says on stderr how many it set aside.
+fn set_aside(aside: &Path, unread: &[&[u8]]) -> io::Result<()> {
+    // Unread, nothing is set aside there yet, so every line is new to it.
+    let before = fs::read(aside).unwrap_or_default();
+    let already: BTreeSet<&[u8]> = lines(&before).collect();
+    let new: Vec<&[u8]> = unread
+        .iter()
+        .copied()
+        .filter(|line| !already.contains(line))
+        .collect();
+    if new.is_empty() {
+        return Ok(());
+    }
+    let mut text = new.join(&b'\n');
+    text.push(b'\n');
+    let mut file = fs::File::options().create(true).append(true).open(aside)?;
+    io::Write::write_all(&mut file, &text)?;
+    let lines = if new.len() == 1 { "line" } else { "lines" };
+    eprintln!(
+        "cadence: findings: {} {lines} unread, set aside in {}",
+        new.len(),
+        aside.display()
+    );
+    Ok(())
+}
+
+/// Where the lines of the ledger at `path` that aren't entries are set
+/// aside: `findings.unread.jsonl` beside `findings.jsonl`.
+fn unread_at(path: &Path) -> PathBuf {
+    path.with_extension("unread.jsonl")
 }
 
 /// Holds the ledger at `path` for one writer until what it returns is
@@ -415,6 +490,123 @@ pub(crate) mod tests {
         [("crashes", "A"), ("crashes:chrome", "B"), ("switch", "C")]
             .map(|(k, v)| (k.to_owned(), v.to_owned()))
             .into()
+    }
+
+    /// Where a test keeps its ledger, in a folder of its own.
+    fn ledger_in(folder: &tempfile::TempDir) -> PathBuf {
+        folder.path().join("findings.jsonl")
+    }
+
+    #[test]
+    fn a_ledger_that_isnt_text_is_set_aside_before_its_keep() {
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = ledger_in(&folder);
+        fs::write(&path, [0xff, 0xfe]).expect("a ledger that isn't text");
+        let read_back = read(&path).expect("a ledger that isn't text reads");
+        keep(&path, &read_back).expect("the ledger kept");
+        assert_eq!(
+            fs::read(unread_at(&path)).expect("what it held set aside"),
+            vec![0xff, 0xfe, b'\n'],
+            "a ledger that isn't text wasn't set aside, so the keep after its read wrote \
+             over all it held"
+        );
+    }
+
+    #[test]
+    fn a_missing_or_empty_ledger_reads_as_none_set_aside() {
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = ledger_in(&folder);
+        assert!(
+            read(&path).expect("a missing ledger reads").is_empty(),
+            "a ledger not yet kept held findings"
+        );
+        keep(&path, &[]).expect("an empty ledger kept");
+        assert!(
+            read(&path).expect("an empty ledger reads").is_empty(),
+            "a ledger kept empty held findings"
+        );
+        assert!(
+            !unread_at(&path).exists(),
+            "a missing or empty ledger set a line aside as unread"
+        );
+    }
+
+    #[test]
+    fn a_torn_line_is_set_aside_once_and_its_neighbours_kept() {
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = ledger_in(&folder);
+        let mut ledger = Vec::new();
+        let worse = [found("crashes:tec"), found("oom.machine")];
+        update(&mut ledger, &day("d1", DAY), &worse, &owners());
+        let [first, second] = [&ledger[0], &ledger[1]]
+            .map(|entry| serde_json::to_string(entry).expect("an entry as a line"));
+        let torn = r#"{"key":"#;
+        fs::write(&path, format!("{first}\n{torn}\n{second}\n")).expect("a torn ledger");
+        let read_back = read(&path).expect("a ledger with a torn line reads");
+        assert_eq!(
+            read_back, ledger,
+            "the entries either side of a torn line weren't both read"
+        );
+        let aside = unread_at(&path);
+        assert_eq!(
+            fs::read_to_string(&aside).expect("the torn line set aside"),
+            format!("{torn}\n"),
+            "the torn line wasn't set aside as it stood"
+        );
+        keep(&path, &read_back).expect("the ledger kept");
+        assert_eq!(
+            read(&path).expect("the kept ledger reads"),
+            ledger,
+            "the keep after a torn line lost an entry"
+        );
+        assert_eq!(
+            fs::read_to_string(&aside).expect("the torn line still set aside"),
+            format!("{torn}\n"),
+            "a read after the keep set more aside, or the torn line was lost"
+        );
+    }
+
+    #[test]
+    fn a_line_that_isn_t_text_is_set_aside_and_the_ledger_still_read() {
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = ledger_in(&folder);
+        let mut ledger = Vec::new();
+        let worse = [found("crashes:tec"), found("oom.machine")];
+        update(&mut ledger, &day("d1", DAY), &worse, &owners());
+        let [first, second] = [&ledger[0], &ledger[1]]
+            .map(|entry| serde_json::to_string(entry).expect("an entry as a line"));
+        let stray: &[u8] = b"{\"key\":\"\xff\"}";
+        let mut bytes = format!("{first}\n").into_bytes();
+        bytes.extend_from_slice(stray);
+        bytes.extend_from_slice(format!("\n{second}\n").as_bytes());
+        fs::write(&path, &bytes).expect("a ledger with a stray byte");
+        assert_eq!(
+            read(&path).expect("a ledger with a stray byte reads"),
+            ledger,
+            "a byte that isn't text stopped the read or lost its neighbours"
+        );
+        let mut aside = stray.to_vec();
+        aside.push(b'\n');
+        assert_eq!(
+            fs::read(unread_at(&path)).expect("the stray line set aside"),
+            aside,
+            "the line that isn't text wasn't set aside as it stood"
+        );
+    }
+
+    #[test]
+    fn a_line_read_again_before_a_keep_is_set_aside_once() {
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = ledger_in(&folder);
+        let torn = r#"{"key":"#;
+        fs::write(&path, format!("{torn}\n")).expect("a torn ledger");
+        read(&path).expect("the first read");
+        read(&path).expect("a second read, no keep between");
+        assert_eq!(
+            fs::read_to_string(unread_at(&path)).expect("the torn line set aside"),
+            format!("{torn}\n"),
+            "a run that read and didn't keep set the same line aside again"
+        );
     }
 
     #[test]

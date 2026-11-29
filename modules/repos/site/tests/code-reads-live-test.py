@@ -15,10 +15,13 @@ row or tree as the cursor steps, keep focus where it was through a redraw, let
 Tab reach the head's keys once, open on a headline and lede holding two lines,
 the lines the live ones take and those head.ts writes for counts up to 999
 repositories and for one thing worth a look of each kind but a gone folder,
-not shift as its feeds arrive on a first visit or a reload, nor hold room for what a reload
-forgets or at another width, draw a second's burst of records a few times
-rather than each, draw a thread for each cell joining two repositories on the
-map under the work and walk it by keys, and pass the web-design skill's page
+not shift as its feeds arrive on a first visit or a reload, nor hold room for
+what a reload forgets or at another width, show a first visit held unseen at a
+reader's first key, press or Tab, the press only showing it and one making no
+click leaving the next key its own, but not at its own
+landing on a deep link, draw a second's burst of records a few times rather
+than each, draw a thread for each cell joining two repositories on the map
+under the work and walk it by keys, and pass the web-design skill's page
 checks, its homes check and its walked map's check at a phone's width and a
 desk's in both looks. Anything the page logs fails it, but for the browser's
 own lines once the test takes the server away. The server, the browser and
@@ -38,17 +41,40 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import HEAD_HEIGHTS, LOOKS, SIZES, WIDE_DESK, Budget, Opened, Served, serving
-from playwright.sync_api import Browser, BrowserContext, Locator, Page, expect
+from live_page import (
+    CAP_HELD,
+    CAPPED_MS,
+    FIRST_SEEN,
+    HEAD_HEIGHTS,
+    LOOKS,
+    SIZES,
+    TABBED,
+    WIDE_DESK,
+    Budget,
+    Opened,
+    Served,
+    a_press_with_no_click_lets_a_key_act,
+    first_press_only_shows,
+    readied,
+    serving,
+    shown_by_its_cap,
+    shows_at_a_key,
+    shows_at_a_press,
+    shows_at_a_tab,
+)
+from playwright.sync_api import Browser, BrowserContext, Locator, Page, WebSocketRoute, expect
 from stand_in_daemon import StandIn, standing_in
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Callable, Iterator
 
 HERE = Path(__file__).parent
 # Code draws on the frame after a record moves, then at most twice a second while records keep
 # coming, so a change must show well inside this.
 PACE_MS = 6000
+# Longer than any paced draw waits once asked for, at most 2 s after the last (pace.ts), with
+# room for the frames it measures across.
+SETTLED_MS = 5000
 # Long enough for Code to ask three times again for a cell with no home, 14 s, with room.
 ASKED_AGAIN_MS = 20_000
 # How far the page may shift unasked: a tenth of the web's "good" bound, which a font
@@ -56,11 +82,6 @@ ASKED_AGAIN_MS = 20_000
 STILL = 0.01
 # How long page.ts holds the last visit's room before letting it go anyway.
 ROOM_HELD_MS = 3000
-# The longest a first visit is held unseen, as page.ts's ROOM_WAIT_MS and site.css's fallback
-# hold it. The first visit's still test passes only if the stand-in draws inside it: past it,
-# the page is shown before it has drawn, so neither its stillness nor its draw showing it is
-# what the test reads.
-UNSEEN_MS = 1000
 # What site.css makes of the body's opacity while a first visit is held, and once it is shown.
 UNSEEN = "0"
 SEEN = "1"
@@ -87,12 +108,15 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # the foot's reasons. One kilobyte is the theme's 12 px floor on each step of its type, which
 # every page reads, one keeps a name with nowhere to wrap inside its stand and the find's
 # placeholder upright under more contrast, one is the head's opening words and the lines it
-# holds for its live ones, and one is what holds a first visit unseen until it draws. One file,
-# two of the kilobytes and four elements are the kit's head, which every live page shares:
-# head.css less the page's own head rules, and the head itself, its title's emphasis, the
-# eyebrow's mark, the standing line's glyph and the quiet row, less the foot the standing line
-# came from.
-BUDGET = Budget(files=38, kilobytes=541, elements=280)
+# holds for its live ones, and one is what holds a first visit unseen until it draws. One more
+# shows it at a reader's first act, lets the cap be site.css's alone and waits for a part kept
+# no room. Two more, about 1.9 KB of index.html, tell the reader's first act from the page's own
+# focus, as its landing on a deep link moves, and let the press that shows a first visit only
+# show it. One file, two of the kilobytes and four elements are the kit's head, which every
+# live page shares: head.css less the page's own head rules, and the head itself, its title's
+# emphasis, the eyebrow's mark, the standing line's glyph and the quiet row, less the foot the
+# standing line came from.
+BUDGET = Budget(files=38, kilobytes=544, elements=280)
 CELLS_SITE = "cells/"
 
 
@@ -195,7 +219,10 @@ def code_opened(browser: Browser, code_served: Served) -> Iterator[Opened]:
 
 @pytest.fixture
 def code_page(code_opened: Opened) -> Page:
-    return code_opened.page
+    """Hand over Code once shown, since a first press on a page still waiting only shows it."""
+    page = code_opened.page
+    expect(page.locator("html"), "Code was never shown").not_to_have_class(WAITS, timeout=PACE_MS)
+    return page
 
 
 def says_it_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
@@ -516,6 +543,17 @@ def test_ages_move_on_while_nothing_is_written(
         page.locator(".head .keys").get_by_text("Return", exact=True).focus()
         page.keyboard.press("Enter")
         expect(stepped_in, "Return didn't step into the tree").to_be_focused()
+        # A draw still owed when the tree is marked lands in the fast-forward and draws the tree
+        # anew, ages and all, which reads as the minute redrawing it. So the feeds' last answers
+        # are let draw first, the cell's home and core's use, then every paced draw they owe.
+        expect(
+            page.locator(f'#open a[href="../{CELL_HOME}"]'), "the cell's home wasn't linked"
+        ).to_be_visible(timeout=PACE_MS)
+        expect(row(page, "github:owl/core"), "what works in core wasn't said").to_contain_text(
+            "of memory", timeout=PACE_MS
+        )
+        page.clock.run_for(SETTLED_MS)
+        expect(stepped_in, "the draws owed took focus off the tree").to_be_focused()
         stepped_in.evaluate("tree => { tree.kept = true; }")
         page.clock.fast_forward("02:00:00")
         expect(when, "an age stood still while nothing was written").to_have_text(
@@ -750,13 +788,10 @@ def test_a_first_visit_holds_the_page_still(
     browser: Browser, code_served: Served, size: tuple[int, int]
 ) -> None:
     root, _ = code_served
-    width, height = size
-    context = browser.new_context(viewport={"width": width, "height": height})
-    try:
-        page = context.new_page()
-        page.add_init_script(SHIFTS)
-        page.add_init_script(HELD)
-        page.goto(f"{root}code/")
+    width, _ = size
+    opened = Opened(browser, f"{root}code/", size, "dark", before=readied(SHIFTS, HELD, CAP_HELD))
+
+    def reading(page: Page) -> None:
         says_it_stands(page, "live")
         expect(row(page, "github:owl/core"), "a first visit drew no row").to_be_visible()
         html = page.locator("html")
@@ -769,16 +804,139 @@ def test_a_first_visit_holds_the_page_still(
         assert opacity == UNSEEN, f"a first visit was at opacity {opacity} before it drew"
         shown = page.evaluate("() => globalThis.shown")
         assert shown is not None, "a first visit's mark went before the page had loaded"
-        at = shown["at"]
-        assert at < UNSEEN_MS, f"a first visit was shown at {at:.0f} ms, by the cap, not its draw"
         assert shown["drawn"], "a first visit was shown before its repositories drew"
         opacity = shown["opacity"]
         assert opacity == SEEN, f"a first visit was at opacity {opacity} once shown"
         page.wait_for_timeout(1000)
         shifted = page.evaluate("() => globalThis.shifted")
         assert shifted < STILL, f"a first visit at {width} px shifted {shifted} as it drew"
-    finally:
-        context.close()
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_tab_while_a_first_visit_waits_shows_it_and_its_ring(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(TABBED, CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_tab(page, "Skip to the repositories"))
+    opened.close()
+
+
+def test_a_key_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(shows_at_a_key)
+    opened.close()
+
+
+def test_a_press_while_a_first_visit_waits_shows_it(browser: Browser, code_served: Served) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shows_at_a_press(page, "#lede"))
+    opened.close()
+
+
+def test_the_press_that_shows_a_first_visit_only_shows_it(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    growing = '[data-place="growing"]'
+    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
+    opened.first(lambda page: first_press_only_shows(page, growing, acted))
+    opened.close()
+
+
+def test_a_press_with_no_click_that_shows_a_first_visit_lets_a_key_act(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(CAP_HELD, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    growing = '[data-place="growing"]'
+    acted = f"() => document.querySelector('{growing}').getAttribute('aria-current') === 'true'"
+    opened.first(lambda page: a_press_with_no_click_lets_a_key_act(page, "#lede", growing, acted))
+    opened.close()
+
+
+# The kinds a deep link lands by, a repository named in the reading, let through to a first visit
+# while the rest are held, so it lands before the repositories have drawn whole.
+LANDS_BY = {"reading", "repository"}
+
+
+def holding_all_but(kinds: set[str]) -> Callable[[WebSocketRoute], None]:
+    """Route each of the repos feed's sockets to the server, holding every watch not of `kinds`."""
+
+    def route(socket: WebSocketRoute) -> None:
+        server = socket.connect_to_server()
+
+        def asked(message: str | bytes) -> None:
+            kind = json.loads(message).get("kind")
+            if kind is None or kind in kinds:
+                server.send(message)
+
+        socket.on_message(asked)
+
+    return route
+
+
+def test_a_deep_link_landing_leaves_a_first_visit_waiting(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+
+    def ready(page: Page) -> None:
+        page.add_init_script(CAP_HELD)
+        page.route_web_socket("**/feed/repos", holding_all_but(LANDS_BY))
+
+    opened = Opened(browser, f"{root}code/#repo=owl%2Fcore", SIZES[-1], "dark", before=ready)
+
+    def reading(page: Page) -> None:
+        expect(
+            row(page, "github:owl/core"), "the deep link's repository never drew"
+        ).to_be_visible()
+        # Landing puts the cursor on the repository and focus on the list, the page's own move.
+        page.wait_for_function("() => document.activeElement?.id === 'list'", timeout=PACE_MS)
+        expect(
+            page.locator("html"), "the page's own landing focus showed a first visit half drawn"
+        ).to_have_class(WAITS)
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_first_visit_whose_feeds_are_silent_is_shown_at_its_cap(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(HELD, FIRST_SEEN, silent=True)
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+
+    def reading(page: Page) -> None:
+        shown_by_its_cap(page, "#list .row", "with its feeds silent")
+        # Shown, the mark is gone too, so what reads it reads the page as it is.
+        expect(page.locator("html"), "a first visit kept its mark once shown").not_to_have_class(
+            WAITS, timeout=CAPPED_MS
+        )
+
+    opened.first(reading)
+    opened.close()
+
+
+def test_a_first_visit_whose_script_never_runs_is_shown_at_its_cap(
+    browser: Browser, code_served: Served
+) -> None:
+    root, _ = code_served
+    ready = readied(HELD, FIRST_SEEN, emptied="**/code/site.js")
+    opened = Opened(browser, f"{root}code/", SIZES[-1], "dark", before=ready)
+    opened.first(lambda page: shown_by_its_cap(page, "#list .row", "whose script never ran"))
+    opened.close()
 
 
 # What the stand-in's grove holds worth a look, its one change failing, as the live lede says it.
@@ -916,6 +1074,20 @@ def test_a_reload_holds_the_page_still(code_page: Page) -> None:
     assert room == "", f"the list's room, {room}, was held after every feed had drawn"
 
 
+def test_a_reload_with_its_room_kept_is_seen_at_once(code_page: Page) -> None:
+    says_it_stands(code_page, "live")
+    expect(row(code_page, "github:owl/core"), "Code drew no row for core").to_be_visible()
+    code_page.add_init_script(HELD)
+    code_page.reload()
+    says_it_stands(code_page, "live")
+    loaded = code_page.evaluate("() => globalThis.loaded")
+    assert loaded is not None, "the reload was never read as it loaded"
+    # Every part's room is held from the first paint, so nothing is gained by waiting unseen.
+    assert not loaded["waits"], "a reload with its room kept was marked to wait as it loaded"
+    opacity = loaded["opacity"]
+    assert opacity == SEEN, f"a reload with its room kept was at opacity {opacity} as it loaded"
+
+
 # What a page holds at DOMContentLoaded of each part's room, before any feed can draw.
 HELD_ROOM = """document.addEventListener("DOMContentLoaded", () => {
   const style = document.documentElement.style;
@@ -963,6 +1135,34 @@ def test_a_reload_holds_no_room_for_a_name_it_forgets(code_page: Page) -> None:
     assert held["standing"] != "", "the reload held no room for the standing line"
     # The reload forgets what was found, so the list it draws is every repository.
     assert held["list"] == "", f"the reload held {held['list']} for a list it won't draw"
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_a_reload_whose_list_kept_no_room_holds_the_page_still(
+    browser: Browser, code_served: Served, size: tuple[int, int]
+) -> None:
+    root, _ = code_served
+    width, _ = size
+    opened = Opened(browser, f"{root}code/", size, "dark")
+
+    def reading(page: Page) -> None:
+        says_it_stands(page, "live")
+        # What was found is forgotten on a reload, so its list keeps no room while the rest do.
+        page.locator("#find").fill("notes")
+        expect(page.locator("#list .row"), "finding didn't narrow the list").to_have_count(1)
+        page.add_init_script(SHIFTS + HELD_ROOM)
+        page.reload()
+        says_it_stands(page, "live")
+        expect(row(page, "github:owl/core"), "the reload drew no row").to_be_visible()
+        held = page.evaluate("() => globalThis.held")
+        assert held["lede"] != "", "the reload held no room at all, so proves nothing"
+        assert held["list"] == "", f"the reload held {held['list']} for a list it forgot"
+        page.wait_for_timeout(1000)
+        shifted = page.evaluate("() => globalThis.shifted")
+        assert shifted < STILL, f"a reload at {width} px shifted {shifted} as its list drew"
+
+    opened.first(reading)
+    opened.close()
 
 
 def test_a_reload_holds_no_room_for_a_place_the_address_left(
@@ -1151,10 +1351,11 @@ def test_a_phone_reads_every_word_code_draws(
 def test_a_name_stays_inside_its_stand_at_every_width(
     browser: Browser, code_served: Served, size: tuple[int, int]
 ) -> None:
-    """No name spills past its stand, however long, and one that fits a phone keeps one line.
+    """No name spills past its stand or widens it, however long, and one that fits keeps a line.
 
     A name wraps at its dots and dashes, and one with neither breaks wherever it must
-    only when it is wider than the room it has, so it is never cut and never spills.
+    only when it is wider than the room it has, so it is never cut and never spills. Each
+    stand keeps the width the grove gives it, so a stand grown to hold its name fails too.
     """
     root, _ = code_served
     opened = Opened(browser, f"{root}code/", size, LOOKS[0])
@@ -1164,13 +1365,20 @@ def test_a_name_stays_inside_its_stand_at_every_width(
         expect(named, "Code drew no stand's name in its grove").to_be_visible(timeout=PACE_MS)
         opened.page.evaluate("document.fonts.ready.then(() => true)")
         for name in (LONG_NAME, WIDER_THAN_A_PHONE):
-            said = opened.page.evaluate(SPILT, name)
+            said = opened.page.evaluate(SPILT, [name, STAND_PX])
             assert said["stands"] > 0, f"Code drew no stand in its grove at {size}"
             assert said["named"] == said["stands"], f"a stand drew no name at {size}: {said}"
             assert said["spilt"] == [], f"{name} spilt past its stand at {size}: {said}"
+            assert said["resized"] == [], f"{name} resized its stand at {size}: {said}"
         if size == SIZES[0]:
-            said = opened.page.evaluate(SPILT, LONG_NAME)
+            said = opened.page.evaluate(SPILT, [LONG_NAME, STAND_PX])
             assert said["lines"] == 1, f"{LONG_NAME} broke though a phone has room: {said}"
+        else:
+            fitting = opened.page.evaluate(FITTING, [STAND_PX - FIT_SPARE, STAND_PX])
+            assert fitting is not None, f"no name could be made to just fit a stand: {size}"
+            said = opened.page.evaluate(SPILT, [fitting["name"], STAND_PX])
+            assert said["lines"] == 1, f"a name that fits its stand broke at a desk: {fitting}"
+            assert said["spilt"] == [], f"a name that fits spilt past its stand: {said}"
     finally:
         opened.close()
 
@@ -1181,11 +1389,51 @@ LONG_NAME = "infrastructure"
 # A name with nowhere to wrap that is wider than a phone, so no stand can
 # hold it on one line and only breaking it keeps it inside.
 WIDER_THAN_A_PHONE = LONG_NAME * 6
+# How wide grove.css sets each stand at a desk.
+STAND_PX = 100
+# How far under its stand's width a name that fits may be drawn: one wider than the 96 px a name
+# was once held to, yet narrower than its stand, drew on one line before names were let break,
+# so it must still.
+FIT_SPARE = 4
 
-# Each stand's name set to `name`, then how many stands and names there are,
-# each name drawn past its stand, and the most lines any name took.
-SPILT = """(name) => {
+# A name with nowhere to wrap, made of the long name's letters, that on one line draws more
+# than `least` and less than `most` pixels wide in the first stand's type, with its width, or
+# null when no such name could be made.
+FITTING = """([least, most]) => {
+  const nm = document.querySelector(".grove .stand .nm");
+  const was = nm.textContent;
+  nm.style.whiteSpace = "nowrap";
+  const words = document.createRange();
+  const width = (name) => {
+    nm.textContent = name;
+    words.selectNodeContents(nm);
+    return words.getBoundingClientRect().width;
+  };
+  const letters = "infrastructure".repeat(4);
+  let found = null;
+  for (let length = 1; length <= letters.length && found === null; length += 1) {
+    for (let narrow = 0; narrow < 8 && found === null; narrow += 1) {
+      const name = letters.slice(0, length) + "i".repeat(narrow);
+      const drawn = width(name);
+      if (drawn > least && drawn < most) {
+        found = { name, width: drawn };
+      }
+    }
+  }
+  nm.style.whiteSpace = "";
+  nm.textContent = was;
+  return found;
+}"""
+
+# Each stand's name set to `name`, then how many stands and names there are, each name drawn
+# past its stand, each stand not as wide as the grove gives it, and the most lines any name
+# took. A grid of stands, as on a phone, gives each its column, every column alike; otherwise
+# each stand is `given` wide.
+SPILT = """([name, given]) => {
   const spilt = [];
+  const resized = [];
+  const grove = getComputedStyle(document.querySelector(".grove"));
+  const width = grove.display === "grid" ? Number.parseFloat(grove.gridTemplateColumns) : given;
   const stands = document.querySelectorAll(".grove .stand");
   let named = 0;
   let lines = 0;
@@ -1203,8 +1451,11 @@ SPILT = """(name) => {
     if (drawn.left < room.left - 0.5 || drawn.right > room.right + 0.5) {
       spilt.push(`${Math.round(drawn.width)} px in ${Math.round(room.width)}`);
     }
+    if (Math.abs(room.width - width) > 0.5) {
+      resized.push(`${Math.round(room.width)} px for ${Math.round(width)}`);
+    }
   }
-  return { stands: stands.length, named, lines, spilt };
+  return { stands: stands.length, named, lines, spilt, resized };
 }"""
 
 
@@ -1238,6 +1489,68 @@ def test_more_contrast_sets_the_finds_placeholder_upright_beside_its_italic_word
         said = opened.page.evaluate(SLANTS)
         assert said["saidInk"] == said["ink"], f"more contrast left the placeholder faint: {said}"
         assert said["said"] == "normal", f"the placeholder read as typed words: {said}"
+    finally:
+        opened.close()
+
+
+# WCAG's least contrast for what isn't text but must be seen to be used, such
+# as the edge that shows where a field is.
+NON_TEXT = 3
+
+# The find's underline against the page behind it, as the browser paints
+# both: each ground from the root down to the find laid on a pixel, then the
+# underline over them, so a faded colour reads as it shows. The underline is
+# the colour leading the find's computed shadow, as Chromium writes it.
+UNDERLINE = """() => {
+  const find = document.querySelector("#find");
+  const shadow = getComputedStyle(find).boxShadow;
+  const colour = shadow.match(/^[a-z-]+\\([^)]*\\)|^[a-z]+/i)?.[0] ?? null;
+  const grounds = [];
+  for (let at = find; at !== null; at = at.parentElement) {
+    grounds.unshift(getComputedStyle(at).backgroundColor);
+  }
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const painted = (colours) => {
+    pixel.clearRect(0, 0, 1, 1);
+    for (const each of colours) {
+      pixel.fillStyle = each;
+      pixel.fillRect(0, 0, 1, 1);
+    }
+    return [...pixel.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  };
+  const luminance = (rgb) => {
+    const [red, green, blue] = rgb.map((value) => {
+      const part = value / 255;
+      return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const ground = painted(grounds);
+  const line = painted([...grounds, colour]);
+  const [light, dark] = [luminance(line), luminance(ground)].sort((a, b) => b - a);
+  return { shadow, colour, ground, line, ratio: (light + 0.05) / (dark + 0.05) };
+}"""
+
+
+@pytest.mark.parametrize("look", LOOKS)
+def test_more_contrast_draws_the_finds_underline_where_it_can_be_seen(
+    browser: Browser, code_served: Served, look: str
+) -> None:
+    """Under more contrast the find's underline, its only edge, stands out from the page.
+
+    The kit raises the rule and the field's border under more contrast but not the edge, so an
+    underline drawn in the edge kept the theme's faint line for the reader who asked for more.
+    """
+    root, _ = code_served
+    opened = Opened(browser, f"{root}code/", SIZES[1], look)
+    try:
+        says_it_stands(opened.page, "live")
+        opened.page.emulate_media(contrast="more")
+        said = opened.page.evaluate(UNDERLINE)
+        assert said["colour"] is not None, f"the find drew no underline to measure: {said}"
+        assert said["ratio"] >= NON_TEXT, (
+            f"more contrast left the find's underline faint in the {look} look: {said}"
+        )
     finally:
         opened.close()
 

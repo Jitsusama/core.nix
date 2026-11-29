@@ -15,7 +15,8 @@
 // by what changes for one reason as it is rewritten in TypeScript on the
 // kit (modules/mycelium/site/README.md says what remains). What each key
 // asks is decided in keys.ts, which network grows out of which in
-// lineage.ts, what each thing is in words in words.ts, the tree beside the
+// lineage.ts, what each thing is in words in words.ts, what each cell is
+// called and where one in no network gathers in names.ts, the tree beside the
 // map, its rows and their walk, in outline.ts, how a time is said in
 // when.ts, how each thing stands and why in health.ts, what each is doing
 // in doing.ts, what each spent in spend.ts, and what waits on each and what
@@ -74,6 +75,9 @@ import { askedOf, cellActs } from "./acts.js";
 import { grewWords, grownOf, oneCopyEach, originsOf, splitSaid } from "./lineage.js";
 import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
+// The page keeps its own homeOf, a drawn cell's group's key, so the starter's
+// network is read under a name of its own.
+import { cut, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -279,21 +283,8 @@ import {
     String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   const collate = new Intl.Collator("en-CA").compare;
-  const SMALL = new Set(["a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
-
-  // Words of `text` up to `room` characters, cut at a whole word and never
-  // ending on a small one.
-  const cut = (text, room) => {
-    const kept = [];
-    let length = 0;
-    for (const w of text.split(/\s+/)) {
-      if (length + w.length > room && kept.length > 0) break;
-      kept.push(w);
-      length += w.length + 1;
-    }
-    while (kept.length > 1 && SMALL.has(kept[kept.length - 1].toLowerCase())) kept.pop();
-    return kept.join(" ").replace(/[:,;]$/, "");
-  };
+  // Words cut at a whole word, and the small ones a cut never ends on,
+  // are names.ts's, which names cells by them.
 
   // A name as drawn on the map: at most `room` characters, cut between
   // words, since the panel and the tree carry it whole.
@@ -319,27 +310,13 @@ import {
     return out;
   };
 
-  // A session's short name: the one its window goes by ("Git upkeep" of
-  // "π - Git upkeep - kestrel"), else its project's title cut short where
-  // the window's own was cut mid-word.
-  const shortName = (s) => {
-    const parts = (s.window || "").split(" - ");
-    const middle = parts.length >= 3 ? parts.slice(1, -1).join(" - ") : "";
-    if (middle && !/\u2026|\.\.\./.test(middle)) return middle;
-    if (s.purpose) return cut(s.purpose, 26);
-    // A cell that has said nothing of itself yet goes by where it runs,
-    // never by its code.
-    return middle.replace(/\u2026|\.\.\./g, "").trim() || `Unnamed cell on ${s.machine || "no machine"}`;
-  };
-
   // The receptors stand together at the realm's edge, as one group of
   // their own: the sources the network hears from, never a network.
   const OUTSIDE = "#outside";
-  // The names of the page's own groups, the receptors and the cells
-  // working alone, which a network is told apart from as from another.
+  // The name of the page's own group of receptors, which a network is
+  // told apart from as from another, as from the groups of cells in no
+  // network (names.ts).
   const RECEPTORS = "Receptors";
-  const ALONE = "Working alone";
-  const aloneOn = (machine) => `${ALONE} on ${machine}`;
   // What a receptor heard, in the node's own counts: how much came in
   // today and this hour, and how much of it was addressed to him.
   const sensedWords = (n) => {
@@ -510,20 +487,6 @@ import {
         cells: [],
       });
     }
-    // No two networks read alike (words.ts), nor on the map, where a name
-    // is clipped and what told it apart could be cut off.
-    const named = [...hubs.values()].map(({ key, name, carries }) => ({ key, name, carries }));
-    // The groups of cells working alone are named by the machines they run
-    // on, so a network is told from each that could be drawn.
-    const runOn = new Set(
-      now.cells.map((c) => standOf.get(c.machine) ?? c.machine).filter(Boolean),
-    );
-    const told = toldApart(named, [RECEPTORS, ALONE, ...[...runOn].map(aloneOn)]);
-    const labels = labelsApart(named, told, clipped, NAME_ROOM);
-    for (const h of hubs.values()) {
-      h.label = labels.get(h.key) ?? clipped(h.name);
-      h.name = told.get(h.key) ?? h.name;
-    }
     for (const h of hubs.values()) if (h.within) hubs.get(h.within)?.children.push(h);
     const depth = (h) => (h.within ? 1 + depth(hubs.get(h.within)) : 0);
     // A cell moving between machines can arrive from both for a while,
@@ -542,6 +505,9 @@ import {
       }
       return null;
     };
+    // Who started each cell, from its own record, else its forage
+    // (lineage.ts): a cell saying nothing else of itself is named by it.
+    const startedBy = new Map(now.started.map((x) => [x.cell, x.by]));
     const cells = once.map((c) => {
       const on = [...new Set(c.networks.map(orchestrationOf).filter(Boolean))];
       const own = on.find((h) => c.quest && c.quest.toLowerCase().endsWith(`-${h.key.split(".").pop()}`));
@@ -552,7 +518,7 @@ import {
       const s = {
         id: c.id || c.name,
         // A receptor is where the outside comes in (mail, calls, the
-        // calendar): a cell of the realm's edge, never one working alone.
+        // calendar): a cell of the realm's edge, never one in no network.
         kind: receptor ? "receptor" : "session",
         senses: receptor ? c.counts || {} : null,
         address: c.name,
@@ -573,6 +539,14 @@ import {
         // the one line `asks` holds.
         asked: typeof c.asked === "string" ? c.asked : null,
         repo: c.repo || null,
+        // What else it says of itself, which names a cell saying nothing
+        // above (names.ts): its plan, subjects, trees and folder, as the
+        // node said them, and who started it.
+        plan: c.plan ?? null,
+        subjects: c.subjects ?? null,
+        trees: c.trees ?? null,
+        cwd: c.cwd ?? null,
+        starter: startedBy.get(c.name) ?? null,
         usage: c.usage || {},
         standing: receptor ? (c.state === "reading" ? "moving" : "quiet") : STANDING_OF_CELL[c.standing] || "quiet",
         hub,
@@ -580,11 +554,24 @@ import {
         networks: c.networks,
         leads: (c.leads || []).filter((l) => hubs.has(l)),
       };
-      return { ...s, short: shortName(s) };
+      // Its short name, and what that was read from, which reach.ts reads.
+      const { short, from } = nameOf(s);
+      return { ...s, short, named: from };
     });
-    // A cell no network counts works alone, which is no fault: it gathers
-    // with the others like it on its own machine, so each cell stays under
-    // the machine it runs on.
+    // A cell no network counts is drawn in the network of the cell that
+    // started it, where that one, or whoever started it, is in one, as a
+    // cell of its own there; else it gathers with the others of its
+    // repository, else of its machine, each group named as what it is
+    // (names.ts), so every cell is drawn with what it works on or beside.
+    // Each home is found before any is given, so none depends on the order.
+    const cellAt = new Map(cells.map((s) => [s.address, s]));
+    const networkOf = (address) => (cellAt.get(address)?.kind === "session" && cellAt.get(address).hub) || null;
+    const homes = new Map(
+      cells
+        .filter((s) => s.kind === "session" && !s.hub)
+        .map((s) => [s, startersNetwork(s.address, startedBy, networkOf)]),
+    );
+    const forms = new Map(machines.map((x) => [x.name, machineForm(x)]));
     const loose = new Map();
     const outside = { key: OUTSIDE, name: RECEPTORS, carries: "", shape: "circle", within: null, children: [], cells: [], edge: true };
     for (const s of cells) {
@@ -594,17 +581,29 @@ import {
         outside.cells.push(s);
         continue;
       }
+      if (!s.hub && homes.get(s)) {
+        s.hub = homes.get(s);
+        s.withStarter = true;
+      }
       if (s.hub) {
         s.hub.cells.push(s);
         continue;
       }
-      const on = s.machine || "";
-      if (!loose.has(on)) loose.set(on, { key: on ? `#loose.${on}` : "#loose", name: on ? aloneOn(on) : ALONE, carries: "cells that work alone, in no network", shape: "circle", within: null, children: [], cells: [], alone: true });
-      s.loose = loose.get(on);
+      const group = gatheringOf(s, forms.get(s.machine));
+      if (!loose.has(group.key)) loose.set(group.key, { ...group, shape: "circle", within: null, children: [], cells: [], gathered: true });
+      s.loose = loose.get(group.key);
       s.loose.cells.push(s);
     }
-    // Where they run is said only to tell two such groups apart.
-    if (loose.size === 1) for (const h of loose.values()) h.name = ALONE;
+    // No two networks read alike (words.ts), nor on the map, where a name
+    // is clipped and what told it apart could be cut off, nor like a group
+    // of cells in no network drawn beside them.
+    const named = [...hubs.values()].map(({ key, name, carries }) => ({ key, name, carries }));
+    const told = toldApart(named, [RECEPTORS, ...[...loose.values()].map((h) => h.name)]);
+    const labels = labelsApart(named, told, clipped, NAME_ROOM);
+    for (const h of hubs.values()) {
+      h.label = labels.get(h.key) ?? clipped(h.name);
+      h.name = told.get(h.key) ?? h.name;
+    }
     // A network the node sets within none grows out of the network whose
     // cells started or split more of its cells than any other, as a hypha
     // branches from another: who started each cell comes from its own
@@ -612,11 +611,13 @@ import {
     // counting toward its own network, and which grows out of which is
     // lineage.ts's to say. A starter is known only while it is drawn, since
     // its network is where it is drawn.
-    const startedBy = new Map(now.started.map((x) => [x.cell, x.by]));
     const splitFrom = new Map((now.split || []).map((x) => [x.cell, x.from]));
     const cellNamed = new Map(cells.map((s) => [s.address, s]));
-    const hubOf = new Map(cells.filter((s) => s.hub).map((s) => [s.address, s.hub.key]));
-    const networks = [...hubs.values()].map((h) => ({ key: h.key, name: h.name, within: h.within, cells: h.cells.map((s) => s.address) }));
+    // A cell drawn with its starter is no cell the node counts there, so
+    // it grows no branch.
+    const counted = (s) => s.hub && !s.withStarter;
+    const hubOf = new Map(cells.filter(counted).map((s) => [s.address, s.hub.key]));
+    const networks = [...hubs.values()].map((h) => ({ key: h.key, name: h.name, within: h.within, cells: h.cells.filter(counted).map((s) => s.address) }));
     for (const [key, grown] of grownOf(networks, hubOf, originsOf(now.started, now.split || []))) {
       const h = hubs.get(key);
       const parent = hubs.get(grown.from);
@@ -631,7 +632,7 @@ import {
       outside.carries = `where ${senses.length > 1 ? `${senses.slice(0, -1).join(", ")} and ${senses.at(-1)}` : senses[0]} come in from outside, each listened to for the cells that read it`;
       hubs.set(OUTSIDE, outside);
     }
-    // The groups working alone and the outside joined the hubs after the
+    // The groups of cells in no network and the outside joined the hubs after the
     // networks were told apart, so they are labelled by their own name.
     for (const h of hubs.values()) h.label ??= clipped(h.name);
     for (const h of hubs.values()) h.lead = cells.find((s) => s.leads.includes(h.key)) || null;
@@ -1087,13 +1088,13 @@ import {
   };
   // A network's hub is a knot: its ring, spokes out of it where its
   // hyphae leave, and its own shape solid in the middle. The receptors'
-  // edge holds a dish instead, and a group working alone a bare ring,
+  // edge holds a dish instead, and a group of cells in no network a bare ring,
   // since neither is a network.
   const hubMarkup = (h, [x, y]) => {
     const middle = h.edge ? `<path class="m-hub-dish" d="${dishPath(HUB_R * 0.55)}"/>` : `<path class="m-hub-shape" d="${SHAPES[h.shape](HUB_R * 0.5)}"/>`;
     return (
       `<g class="${hubClass(h)}" data-key="h:${esc(h.key)}" data-level="${TOP_LEVEL}" data-within=""${h.within ? ` data-branch-of="${esc(h.within)}"` : ""} transform="translate(${x.toFixed(1)},${y.toFixed(1)})">` +
-      `<circle class="m-hit" r="${HUB_R + 6}"/>${h.edge || h.alone ? "" : `<path class="m-spokes" d="${spokesPath(HUB_R)}"/>`}<circle class="m-hub" r="${HUB_R}"/>` +
+      `<circle class="m-hit" r="${HUB_R + 6}"/>${h.edge || h.gathered ? "" : `<path class="m-spokes" d="${spokesPath(HUB_R)}"/>`}<circle class="m-hub" r="${HUB_R}"/>` +
       `${middle}</g>`
     );
   };
@@ -2115,7 +2116,7 @@ import {
   const levelWords = (key) => {
     const { hub } = levelOf(key);
     if (key?.[0] !== "c") return `Arrows walk the ${machinesShown ? "machines and networks" : "networks"}; Return goes in.`;
-    return `Arrows walk ${hub?.edge ? "the receptors" : hub ? `the cells of ${hub.name}` : "the cells working alone"}; - comes back out.`;
+    return `Arrows walk ${hub?.edge ? "the receptors" : hub ? `the cells of ${hub.name}` : "the cells in no network"}; - comes back out.`;
   };
   // Into a network: the keys land on its cell nearest `around`, by
   // default the middle of the view, which is where the eye already is.
@@ -3104,13 +3105,13 @@ import {
   const unreadHint = () => `<p class="hint" data-unread>${unreadWords()}</p>`;
   // Where the node serves no waits, who owes an answer is guessed from the
   // messages (owing), so until they are read nobody owing one is unknown,
-  // not all clear.
-  const owedUnknown = `<h3>Answers Owed</h3><p class="hint">Not known until the node's latest messages are read: the page guesses who owes an answer from them.</p>`;
+  // not all clear, said as the messages stand, and moved with them.
+  const owedUnknown = () => `<h3>Answers Owed</h3><p class="hint">Not known: <span data-unread>${unreadWords()}</span> The page guesses who owes an answer from them.</p>`;
   const heldUp = (cells) => {
     const held = heldFirst(cells);
     const holding = holdingFirst(cells);
     return (
-      (held.length ? `<h3>Answers Owed</h3><ul class="rows">${held.map(heldRow).join("")}</ul>` : !current.judged && !current.messagesHeard ? owedUnknown : "") +
+      (held.length ? `<h3>Answers Owed</h3><ul class="rows">${held.map(heldRow).join("")}</ul>` : !current.judged && !current.messagesHeard ? owedUnknown() : "") +
       (holding.length ? `<h3>Holds Standing</h3><ul class="rows">${holding.map(holdRow).join("")}</ul>` : "")
     );
   };
@@ -3220,7 +3221,7 @@ import {
   const overview = () => {
     const m = current;
     const used = new Set(m.cells.map((s) => s.host));
-    const tops = [...m.hubs.values()].filter((h) => !h.within && !h.alone && !h.edge);
+    const tops = [...m.hubs.values()].filter((h) => !h.within && !h.gathered && !h.edge);
     const sensing = m.hubs.get(OUTSIDE)?.cells.length || 0;
     const levels = m.machines.filter((x) => cellsOn(x.name).length).map((x) => healthRow(x.name, cellsOn(x.name), `machine=${x.name}`));
     // What needs him leads, then what holds the flow, so the drawer he
@@ -3319,11 +3320,14 @@ import {
       ["Made of", what],
       ["Power", power],
     ].filter(([, v]) => v);
-    const alone = [...m.hubs.values()].filter((h) => h.alone && h.machine === name);
+    // A repository's group gathers its cells from every machine they run on
+    // and is placed by only one, so each machine counts its own cells in each.
+    const here = (h) => h.cells.filter((s) => s.machine === name).length;
+    const gathered = [...m.hubs.values()].filter((h) => h.gathered && here(h));
     // Every network it feeds, most of its cells first: its cord runs to
     // each, weighted by what it runs there, and none of them is its own.
     const feeds = [...m.hubs.values()]
-      .filter((h) => !h.within && !h.alone && !h.edge)
+      .filter((h) => !h.within && !h.gathered && !h.edge)
       .map((h) => [h, h.feeds.find(([x]) => x === name)?.[1] || 0])
       .filter(([, n]) => n)
       .sort((a, b) => b[1] - a[1] || collate(a[0].name, b[0].name));
@@ -3332,13 +3336,13 @@ import {
       const fact = rest.length ? `${plural(n, "cell")} here, ${NUMBER.format(rest.length)} on ${machinesOf(rest)}` : `${plural(n, "cell")}, all here`;
       return `<li><button type="button" class="row" data-go="net=${esc(h.key)}">${glyph(h.shape, 10)}<span class="what"><span class="name">${esc(h.name)}</span><span class="fact">${esc(fact)}</span></span></button></li>`;
     };
-    const lone = alone.reduce((sum, h) => sum + h.cells.length, 0);
+    const lone = gathered.reduce((sum, h) => sum + here(h), 0);
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(name)}</h2>` +
       `<p class="carries">${esc(`${says} runs from it to each network with cells here, heavier where more of them run.`)}</p>` +
       glance(
-        esc(`Runs ${plural(cells.length, "cell")}, feeding ${feeds.length ? plural(feeds.length, "network") : "no network"}${lone ? `, with ${NUMBER.format(lone)} working alone` : ""}.`),
+        esc(`Runs ${plural(cells.length, "cell")}, feeding ${feeds.length ? plural(feeds.length, "network") : "no network"}${lone ? `, with ${NUMBER.format(lone)} in no network` : ""}.`),
         esc(groupDoing(cells)),
         `<ul class="rows health">${health}${healthRow(`Its ${plural(cells.length, "cell")}`, cells)}</ul>`,
       ) +
@@ -3357,7 +3361,7 @@ import {
       factList(facts) +
       spendBlock(cells, [["network", hubSpendRows([...m.hubs.values()].filter((h) => !h.within), name)]]) +
       (feeds.length ? `<h3>Its Networks</h3><ul class="rows">${feeds.map(feedRow).join("")}</ul>` : `<p class="hint">It feeds no network.</p>`) +
-      (alone.length ? `<h3>Working Alone</h3><ul class="rows">${alone.map((h) => hubRow(h)).join("")}</ul>` : "")
+      (gathered.length ? `<h3>In No Network</h3><ul class="rows">${gathered.map((h) => hubRow(h)).join("")}</ul>` : "")
     );
   };
 
@@ -3417,7 +3421,7 @@ import {
     const named = box?.members ? `${s.host}, in the ${box.basin} basin` : s.machine || "no machine";
     const on = `${named}${isSandbox(runs) ? `, ${sandboxWords(runs)}` : ""}`;
     const home =
-      s.kind === "receptor" ? `at the network's edge, on ${on}, where ${s.purpose || "the outside"} comes in` : s.hub ? `in the ${s.hub.name} network, on ${on}` : `working alone on ${on}`;
+      s.kind === "receptor" ? `at the network's edge, on ${on}, where ${s.purpose || "the outside"} comes in` : s.hub ? `in the ${s.hub.name} network${s.withStarter ? ", with the cell that started it" : ""}, on ${on}` : `in no network, with ${s.loose.name}, on ${on}`;
     const receptor = s.kind === "receptor";
     const purpose = receptor ? `Brings ${s.purpose || "what it hears"} in from outside, for the cells that read it.` : s.purpose || NO_PURPOSE;
     // What a receptor fed it, or what it fed, in the last ten minutes.
@@ -3572,7 +3576,7 @@ import {
     const all = allCells(h);
     const more = all.length - h.cells.length;
     const branches = h.children.length ? `, with ${more ? `${NUMBER.format(more)} more` : "none"} in ${plural(h.children.length, "branch", "branches")}` : "";
-    if (h.alone) return `${plural(all.length, "cell")} working alone on ${machinesOf(all)}, in no network.`;
+    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries}.`;
     if (h.edge) return `${plural(all.length, "receptor")} at the network's edge, on ${machinesOf(all)}: cells that hear the outside and work in no network.`;
     // Fed by, never on: a network belongs to no machine, and its drawer
     // lists every one that feeds it.
@@ -3595,7 +3599,7 @@ import {
     return [`Grown out of ${outOf}`, ...grewWords(h.grown, h.cells.length, whoOf)];
   };
   const networkPurpose = (h) => {
-    if (h.alone) return "Each its own: these cells work alone, and each one's drawer says what it is for.";
+    if (h.gathered) return "Gathered here as no network holds them, and each one's drawer says what it is for.";
     const work = (h.carries || "").replace(/[.\s]+$/, "");
     if (!work) return NO_PURPOSE;
     return `${work[0].toUpperCase()}${work.slice(1)}.`;
@@ -3629,11 +3633,11 @@ import {
         glance(esc(networkPurpose(h)), esc(h.edge ? sensesDoing(h.cells) : groupDoing(allCells(h))), networkHealth(h)) +
         (h.lead ? `<p class="led">Led by <button type="button" class="inline" data-go="cell=${esc(h.lead.address)}">${esc(h.lead.short)}</button></p>` : "") +
         (h.grown && up ? grownWords(h, up).map((line) => `<p class="led">${line}</p>`).join("") : "") +
-        (h.alone || h.edge ? "" : launcherLink("network", h.key, "Open It in the Launcher")) +
+        (h.gathered || h.edge ? "" : launcherLink("network", h.key, "Open It in the Launcher")) +
         heldUp(h.cells) +
         talkLine(touching(h.cells, h.key), true) +
         spendBlock(allCells(h), [["branch", ownSpendRow(h).concat(hubSpendRows(h.children))]]) +
-        (h.alone || h.within ? "" : `<h3>Its Machines</h3><ul class="rows">${h.feeds.map(feederRow).join("")}</ul>`) +
+        (h.gathered || h.within ? "" : `<h3>Its Machines</h3><ul class="rows">${h.feeds.map(feederRow).join("")}</ul>`) +
         (h.children.length ? `<h3>Its Branches</h3><ul class="rows">${h.children.map((c) => hubRow(c)).join("")}</ul>` : "") +
         `<h3>Its ${h.edge ? "Receptors" : "Cells"}</h3><ul class="rows">${[...h.cells].sort(worstFirst).map(cellRow).join("")}</ul>`
       );
@@ -4011,8 +4015,8 @@ import {
     if (!current) return;
     const chain = [];
     // A network belongs to no machine, so its trail starts at Networks; a
-    // machine's, and the cells working alone on it, at Machines.
-    const trailUp = (key) => (key[0] === "h" && !current.hubs.get(key.slice(2))?.alone && !current.hubs.get(key.slice(2))?.within ? null : treeUp(key));
+    // machine's, and the groups of cells in no network on it, at Machines.
+    const trailUp = (key) => (key[0] === "h" && !current.hubs.get(key.slice(2))?.gathered && !current.hubs.get(key.slice(2))?.within ? null : treeUp(key));
     for (let key = viewKey(); key && current && (key[0] !== "h" || current.hubs.has(key.slice(2))); key = trailUp(key)) chain.unshift(key);
     const step = (key, words, here) => `<li><button type="button" class="step" data-trail="${esc(key)}"${here ? ' aria-current="location"' : ""}>${words}</button></li>`;
     // A shared network has no place of its own on the map, so it is named

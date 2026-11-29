@@ -18,14 +18,19 @@
 //! records, and `reviews` the harness's review records.
 //!
 //! Long because the run reads each record the measures need and keeps the
-//! hour, its ledger and its sends in order, and its tests sit beside it.
+//! hour, its ledger and its sends in order, it gathers every measure the
+//! hour reads into one list, so a measure is added in one place, and its
+//! tests sit beside it.
 
 mod card;
 mod falling;
 mod good;
+// The axes read the asks list whole, and judge each of its lines a record,
+// by the hour's rule.
 pub(crate) mod ledger;
 mod lines;
-mod measures;
+// The axes read an ask's dates as the hour's measures do.
+pub(crate) mod measures;
 mod met;
 mod moved;
 mod net;
@@ -69,6 +74,10 @@ const NET_RULES: &str = "80ECO2";
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
 
+/// Where the machine's switches are kept, under the state folder, named
+/// here alone so the hour and its measures read the one record.
+const SWITCHES: &str = "integration/switches.jsonl";
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
 /// prints the hour's card, and sends it to the address given, the
 /// orchestrator's; one without `--to` is a look, keeping nothing. Each
@@ -96,10 +105,13 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
     hour(to.as_deref(), &checkouts, &realms).map_err(failed)
 }
 
+/// What the hour kept, in its folder; the axes read it there too.
+pub(crate) const KEPT: &str = "hour.json";
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (_, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
-    let kept_at = folder.join("hour.json");
+    let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
     // Read once, so the misses measured and the words told for them come
     // from the same ledger; one not read whole leaves the misses unjudged.
@@ -141,6 +153,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // The kit's reader, which every tool matching mycelium's names shares.
         let here = terminal_kit::environment::machine();
         measures.push(measures::carried(&sessions, &answers, &here));
+        measures.push(measures::world_here(&sessions, &answers, &here));
         measures.extend(measures::cells(
             &sessions,
             quests.as_deref(),
@@ -195,44 +208,66 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     print!("{card}");
     // A look by hand lacks the timer's checkouts, so it can read a closed
     // miss as open: only the run sending the card keeps the hour and owes.
-    let Some(to) = to else {
-        return Ok(());
-    };
-    let ledger_at = folder.join("findings.jsonl");
-    let _held = findings::lock(&ledger_at)?;
-    let mut ledger = findings::read(&ledger_at);
-    let before = ledger.clone();
-    let date = today(now);
-    let told = file(&mut ledger, &measures, &date, now);
+    let Some(to) = to else { return Ok(()) };
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
+    // Each line and the card go to a session the mesh reaches, a gone
+    // owner's passed on.
+    let presences = mesh.all();
+    let reached = reaching(&mesh, &presences, now);
+    let ledger_at = folder.join("findings.jsonl");
+    let _held = findings::lock(&ledger_at)?;
+    let mut ledger = match findings::read(&ledger_at) {
+        Ok(ledger) => ledger,
+        // The card doesn't need the ledger, so one that can't be read
+        // stops only the filing, never kept over as empty, and the run
+        // fails once the card has gone (#7269's round, F46).
+        Err(err) => {
+            send_card(&mesh, &reached, &state_home, to, &card)?;
+            write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+            return Err(err);
+        }
+    };
+    let before = ledger.clone();
+    let date = today(now);
+    let told = file(&mut ledger, &measures, &date, now);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
     // kept before the card or any failure is said, so their ids stand
     // though a send fails or the run is stopped: asked again, each would
     // wake its owner a second time and count against collaboration as a
     // question of nobody's. Every other line waits on the card.
-    // Each goes to a session the mesh reaches, a gone owner's passed on.
-    let presences = mesh.all();
-    let reached = reaching(&mesh, &presences, now);
     let whom = |owner: &str, text: &str| {
         let over = orchestrator_of(&presences, owner);
         put::reach(owner, text, &reached, over.as_deref(), to)
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    // A keeper gone leaves the card to the orchestrator alone, rather than
-    // a question waiting on no one.
-    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
-    for (whom, intent) in card_to(to, keeper.as_deref()) {
-        mesh.send(&message(whom, intent, card.clone()))?;
-    }
+    send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never.
     findings::keep(&ledger_at, &ledger)?;
     write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+    Ok(())
+}
+
+/// Sends `card` to `to`, and to the keeper the pain listener's routes
+/// under `state_home` name where `reached` says the mesh reaches it: a
+/// keeper gone leaves the card to the orchestrator alone, rather than a
+/// question waiting on no one.
+fn send_card(
+    mesh: &Mesh,
+    reached: &impl Fn(&str) -> bool,
+    state_home: &Path,
+    to: &str,
+    card: &str,
+) -> io::Result<()> {
+    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
+    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
+    for (whom, intent) in card_to(to, keeper.as_deref()) {
+        mesh.send(&message(whom, intent, card.to_owned()))?;
+    }
     Ok(())
 }
 
@@ -354,7 +389,7 @@ fn gather(
     // hour has this one's count to read against.
     let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
-    let switches = text(&state_home.join("integration/switches.jsonl"));
+    let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.
     let findings = measures::findings(
@@ -381,7 +416,7 @@ fn gather(
     ];
     all.extend(net::read_both(folder, state_home, &core, &quarantine, now));
     all.extend(measures::said_none(misses, now));
-    all.push(measures::cited::read(
+    all.extend(measures::cited::read(
         state_home,
         now,
         &today(now),
@@ -393,6 +428,14 @@ fn gather(
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
     all.extend(parted::dates_at_risk(state_home, &core, &asks, now));
+    all.push(measures::unproven::read(
+        state_home,
+        folder,
+        checkouts,
+        &asks,
+        now,
+        Path::new("/"),
+    ));
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
@@ -940,7 +983,7 @@ mod tests {
         let folder = dir.path().join("mesh-workflow/messages");
         let at = dir.path().join("findings.jsonl");
         let to = |owner: &str, text: &str| (owner.to_owned(), text.to_owned());
-        let kept = || findings::read(&at);
+        let kept = || findings::read(&at).expect("the ledger read");
 
         // With nowhere to send, no question goes and nothing is kept.
         let mut ledger = filed();

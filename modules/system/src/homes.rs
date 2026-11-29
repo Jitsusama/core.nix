@@ -167,10 +167,15 @@ impl Homes {
     }
 
     /// Gives each thing in `system` the address of its home, where it has
-    /// one.
+    /// one. A home finds a thing by the name its node gave it, as the map
+    /// draws it, not the plain one it is shown by, which another may share,
+    /// or by its key past its kind where another was given its name first
+    /// (`keys::name`); one the node gave no name has no home that could find
+    /// it.
     pub fn place(&self, system: &mut System) {
         for thing in system.parts.iter_mut().flat_map(|part| &mut part.things) {
-            thing.address = self.address(thing.kind, &thing.name);
+            thing.address =
+                crate::keys::name(thing).and_then(|name| self.address(thing.kind, &name));
         }
     }
 }
@@ -214,8 +219,8 @@ fn plain(address: &str) -> bool {
 
 /// A name as it may sit in an address: every byte but the unreserved ones
 /// percent-encoded, so a name with a slash, a space or an ampersand still
-/// reaches the page whole.
-fn encoded(name: &str) -> String {
+/// reaches the page whole. A thing's key holds its name so too (keys.rs).
+pub(crate) fn encoded(name: &str) -> String {
     name.bytes()
         .map(|byte| {
             if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
@@ -1035,6 +1040,8 @@ mod tests {
             says: String::new(),
             side: Vec::new(),
             looks: Vec::new(),
+            own: Some(name.to_owned()),
+            key: format!("machine:{name}"),
             address: Some("stale/".to_owned()),
             ties: serde_json::Value::Null,
         };
