@@ -253,6 +253,16 @@
     two rows, and draws afresh only a row new to the list, the same rows taking no step and a row
     falling or rising any way taking one
   '';
+  a-safe-word-stop-offers-open-only-with-a-link = ''
+    a safe-word stop in For You, as pineapple serve serves it, names Return in the launcher's foot
+    only where it has a web link to open, one whose where is words, a stranger's quest stop or
+    Joel's own Pause All as pineapple writes it, naming none and keeping its other keys, while
+    another kind's foot, a still row's included, is as the launcher made it; each stop's row draws
+    a drawer, the linked one's offering Open by Return, as its body says, Return opening its link
+    through xdg-open, and an unlinked one's only its verbs, Joel's only Resume, Return on it
+    opening nothing; and each of the five alerts, asked, joke, no tag, unopened and resume,
+    draws a drawer saying what it tells, with Open by Return and its verbs
+  '';
   a-hosted-viewer-reopens-where-it-was = ''
     Reopen Them All opens only the viewer of a session pi's host brought back, never its pi,
     quietly where the last boot kept it, and keeps the place of one no host serves yet, opens none
@@ -620,7 +630,9 @@
     and of each test the net quarantined for a merge it couldn't revert, naming the owner's PR,
     and tells a merge's owner once when no Mac compared its Mac checks, saying how to run them,
     and says how far the machines' loads spread over the hour, each machine's share busiest first
-    and the minutes each of balance's flags was held, from the newer definition alone
+    and the minutes each of balance's flags was held, from the newer definition alone, and a
+    file it keeps is named in one of its files outside its tests, or listed with the files that
+    name it until it is
   '';
   cadence-hour-finds-nix-store = ''
     the hour's unit has the Nix of the user's config on its PATH, so it can list the closure of
@@ -2666,7 +2678,8 @@
   '';
   mycelium-runs-among-the-sessions = ''
     on Linux, every realm's node runs in the agents' slice, beside Joel's programs rather than among
-    them, and keeps what it swaps out compressed in memory, never writing it to disk
+    them, and keeps what it swaps out compressed in memory, never writing it to disk; the machine's
+    own node keeps a hard memory floor, which the agents' slice's own hard floor covers
   '';
   mycelium-site-holds = ''
     the mycelium map typechecks on the kit at its strictest and builds, its tests passing: the
@@ -3393,14 +3406,18 @@
   '';
   passwords-copier-check-reads-are-bounded = ''
     the copier check's reads of a copier each answer within its patience, a child holding the
-    copier's standard error open, a copier never ending, a reader never reading, a copier saying
+    copier's standard error open, a copier never ending, killed with its group, and a child it
+    left outside that group holding its pipes, a reader never reading, a copier saying
     nothing, one saying half a line and holding on and one pouring out a line with no end
     included; a line is read whole and exactly, as the daemon reads it, so one said in pieces
-    is joined, two said at once are answered in turn, 'ready ' is never 'ready', and a half
-    line is answered as said only once the copier closed its standard output, and finished by
-    the next read if it was held open; what was read past a line comes
-    first in how the copier ended, a refusal keeps none of it, a copier with no pipe to read is
-    refused by name, and a read that raised fails saying what it raised
+    is joined, two said at once are answered in turn, 'ready ' is never 'ready', nor is
+    'ready' and a carriage return said last, one past a cap is answered no further than it,
+    the next read reading on and never answering its rest as a word, and a half line is
+    answered as said only once the copier closed its standard output, and finished by the
+    next read if it was held open; what was read past a line comes first in how the copier
+    ended, a refusal keeps none of it, a copier with no pipe to read raises as the check's own
+    wiring fault, and a read or a case that raised fails saying what it raised, the cases
+    after it still run
   '';
   passwords-copier-keeps-a-secret-in-memory-on-niri = ''
     on a nested niri, Passwords' copier, given a secret on its standard input as the daemon gives
@@ -4843,6 +4860,11 @@
   terminal-kit-passes-clippy = ''
     clippy finds nothing in terminal-kit, the library every command takes its shape from
   '';
+  the-account-covers-its-hard-floors = ''
+    the account's hard memory floor covers app.slice's, session.slice's and agents.slice's hard
+    floors on the 62 GiB machine they were measured on, by under a point more, so a floor added
+    inside them is kept rather than shared away
+  '';
   the-apple-silicon-stick-evaluates = ''
     the stick for an Apple silicon Mac, aarch64-linux on Asahi's kernel and booted as BOOTAA64.EFI,
     evaluates
@@ -5180,8 +5202,9 @@
   '';
   the-sessions-kitty-comes-before-its-sessions = ''
     the kitty every session's window is drawn by sits in agents.slice above its sessions' weight,
-    with a hard memory floor agents.slice keeps beside the 1.5 GiB jobs-sorter holds for the
-    windows Joel is at, so a session opening never starves the window Joel types in
+    with a hard memory floor agents.slice keeps beside the mycelium node's and the 1.5 GiB
+    jobs-sorter holds for the windows Joel is at, so a session opening never starves the window
+    Joel types in
   '';
   a-paste-lands-while-the-shell-is-busy-on-niri = ''
     on niri, Return on a copy in the launcher pastes it into the terminal under, though the

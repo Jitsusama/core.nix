@@ -5,7 +5,8 @@
 // ones, so nothing shows while it's in shadow. Its rows are To Do's, as
 // Sound's offer is, read whole from the daemon's records, which hold every
 // fact and a title in the launcher's own words; nothing here words a stop.
-// Return opens where it was said; its verbs ask the daemon back on the
+// Return opens where it was said, where that's a web link, and the foot
+// names no Return where it isn't; its verbs ask the daemon back on the
 // same socket, and the daemon acts only for this shell's own process and
 // only on a row it serves now, so a press here is the one way in.
 import qs
@@ -124,6 +125,9 @@ Provider {
             glyph: Words.glyph("for-you:source:pineapple"),
             hue: one.what === "stop" ? "strong" : "action",
             stays: true,
+            // Return opens nothing without a web link, so the foot names no
+            // Return there (launcher/FootReturn.js), rather than "open".
+            returnsNothing: !provider.opens(one),
             // A thing, so the launcher draws its drawer (Launcher.qml's
             // detailed): what was said, where, and the acts (actsOf).
             thing: true,

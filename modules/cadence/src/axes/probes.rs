@@ -31,6 +31,10 @@ pub struct Probed {
     pub by: String,
 }
 
+/// Where the probe runs are kept, under the state folder, named here
+/// alone so every reader of them reads the one record.
+pub(crate) const RECORD: &str = "mission/probes.jsonl";
+
 /// The record whole, or nothing before any probe has run; or why it's
 /// unread: it couldn't be read, or a line of it isn't text or isn't a run.
 /// Any line lost may be an ask's newest run, so reading the rest would
@@ -41,7 +45,7 @@ pub struct Probed {
 ///
 /// Why the record is unread, in words that follow "as".
 pub fn gather(state_home: &Path) -> Result<String, String> {
-    let bytes = match fs::read(state_home.join("mission/probes.jsonl")) {
+    let bytes = match fs::read(state_home.join(RECORD)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
         Err(error) => return Err(format!("it couldn't be read: {error}")),

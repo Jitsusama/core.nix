@@ -62,6 +62,7 @@
   "launcher/Collector.js"
   "launcher/Weighing.js"
   "launcher/WidestVerb.js"
+  "launcher/FootReturn.js"
   "launcher/Flash.js"
   "launcher/Makings.js"
   "launcher/Presented.js"

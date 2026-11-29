@@ -101,6 +101,7 @@ import "launcher/PlaceRow.js" as PlaceRow
 import "launcher/SystemPart.js" as SystemPart
 import "launcher/Weighing.js" as Weighing
 import "launcher/WidestVerb.js" as WidestVerb
+import "launcher/FootReturn.js" as FootReturn
 import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
@@ -3424,6 +3425,13 @@ Scope {
                 [":", hints.commands ?? ""]]
                 .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
         }
+        // A row whose Return does nothing says no Return, its other keys
+        // kept (FootReturn.js), as a safe-word stop with no link.
+        return FootReturn.keysOf(choice, rowKeys(choice));
+    }
+
+    // A row's keys, as the foot says them outside a drawer and visual.
+    function rowKeys(choice) {
         // The row landed on says the act a second Return does, its verb in
         // strong and its key in text, as the selected row's name and note
         // are, since it's the one key that changes something now and rank
@@ -13502,7 +13510,11 @@ Scope {
             }
             // A name from holders() is filtered for the journal, so it's
             // safe to say when freedBy() won't say it, its holder emptied.
+            // What's outside the heap leaves out text shared with a string
+            // no collection has freed yet (Heap.freedBy), which letting go
+            // may free too, so the line says so rather than claiming it all.
             console.info("launcher: " + (freed.held ? freed.said
+                + "; text shared with a string no collection has freed yet isn't counted"
                 : name + " holds nothing now"));
             if (Weighing.countsTurn(root.heapWeighed) === "weigh")
                 freedLater.restart();

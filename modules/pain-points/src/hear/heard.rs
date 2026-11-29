@@ -56,6 +56,20 @@ pub struct Heard {
     pub hits: usize,
     /// Whether a ledger line already carries it.
     pub carried: bool,
+    /// When a run first found it said in a cell kept apart, kept so a run
+    /// whose node names other cells but not its session, or that carried
+    /// it on into another cell, still keeps it from the keeper, while the
+    /// routes keep `apart_in` apart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart_at: Option<i64>,
+    /// The address of the cell it was found kept apart in, so it is kept
+    /// apart only while that cell is, not while any other is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart_in: Option<String>,
+    /// When a run first gave it up, said in a cell kept apart, so the
+    /// hour says so for an hour from then and no longer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given_up_at: Option<i64>,
     /// The cell it was sent to, and when.
     #[serde(default)]
     pub to: Option<String>,
@@ -64,6 +78,9 @@ pub struct Heard {
     /// How many sends of it the node never took.
     #[serde(default)]
     pub tries: u32,
+    /// When its last send the node never took was tried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tried_at: Option<i64>,
     /// The holders a send of it failed at, so a retry goes to another
     /// while one fits, however the holders' counts have moved since.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -228,9 +245,13 @@ mod tests {
             failed: Vec::new(),
             hits: 1,
             carried: false,
+            apart_at: None,
+            apart_in: None,
+            given_up_at: None,
             to: None,
             routed_at: None,
             tries: 0,
+            tried_at: None,
             sends_failed_at: Vec::new(),
             sent_late_at: None,
             unnoted_since: None,
