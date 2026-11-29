@@ -1776,4 +1776,21 @@ mod tests {
             "and cut, so its errors can't swamp the node's log"
         );
     }
+
+    #[test]
+    fn pi_carry_failing_escapes_c1_controls_and_delete() {
+        // U+009B is a terminal's one-character escape, as `\u{1b}[` is.
+        let failed = ExitStatus::from_raw(1 << 8);
+        let line = json!({"kind": "failed", "why": "harbour\u{9b}2J\u{7f}"}).to_string();
+        assert_eq!(
+            failed_why(line.as_bytes(), b"", failed),
+            "harbour\\u{9b}2J\\u{7f}",
+            "in its why"
+        );
+        assert_eq!(
+            failed_why(b"", "node:\u{9b}2J\u{7f}".as_bytes(), failed),
+            "node:\\u{9b}2J\\u{7f}",
+            "and in its errors"
+        );
+    }
 }
