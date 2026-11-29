@@ -3052,8 +3052,7 @@ mod tests {
         let first = ask_claims(&mut ledger, read, "2026-11-26", 1000, true);
         assert_eq!(first.len(), 1, "the claim's sender wasn't asked: {first:?}");
         assert_eq!(
-            ledger[0].evidence,
-            "filed by cadence's hour from its rulings-unsourced measure",
+            ledger[0].evidence, "filed by cadence's hour from its rulings-unsourced measure",
             "an ask the hour filed reads as its owner's own"
         );
         let later = 1000 + DAY + 1;

@@ -1195,7 +1195,11 @@ mod tests {
     fn the_config_folder_is_home_s_unless_xdg_names_an_absolute_one() {
         let home = Path::new("/home/t");
         let fallback = home.join(".config");
-        assert_eq!(config_home(home, None), fallback, "unset didn't fall back to home");
+        assert_eq!(
+            config_home(home, None),
+            fallback,
+            "unset didn't fall back to home"
+        );
         assert_eq!(
             config_home(home, Some("".into())),
             fallback,

@@ -1179,7 +1179,10 @@ fn senders_are_asked_unless_the_switch_is_there_or_the_folder_cant_be_read() {
     fs::create_dir_all(off.parent().expect("the switch has a folder"))
         .expect("the switch's folder couldn't be made");
     fs::write(&off, "").expect("the switch couldn't be made");
-    assert!(!asking(dir.path()), "the switch was there, yet senders were asked");
+    assert!(
+        !asking(dir.path()),
+        "the switch was there, yet senders were asked"
+    );
     // A file where the config folder should be can't be read through, for
     // root as for anyone, so it stands for a folder that can't be read.
     let blocked = dir.path().join("not-a-folder");
@@ -1203,7 +1206,10 @@ fn the_count_says_no_sender_is_asked_only_when_asks_are_off() {
     };
     let mut asked = vec![count.clone()];
     unasked(&mut asked, true);
-    assert_eq!(asked[0].says, "claims", "asking, the count still said no one is asked");
+    assert_eq!(
+        asked[0].says, "claims",
+        "asking, the count still said no one is asked"
+    );
     let mut spared = vec![count];
     unasked(&mut spared, false);
     assert_eq!(
