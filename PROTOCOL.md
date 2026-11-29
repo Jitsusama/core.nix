@@ -245,10 +245,13 @@ same code, each line a JSON value:
    under it) lives, as the presences that end sent say; where it
    answers (`re`) a message from a peer there; or where its addressing
    can't be judged, as when it names no target, a target that is
-   neither, or a peer no presence this end holds names. The rest are
-   held back, and judged again each minute and when a presence there
-   arrives that is a session's first or moves its `addresses`,
-   `groups` or `stops`; one goes at once when a message from
+   neither, or a peer no presence this end holds names. A group is
+   judged only over a link to a worker, which passes no message on;
+   over any other link a message for a group goes, since presences
+   cross one link and that end may pass it to members this end never
+   heard of. The rest are held back, and judged again each minute and
+   when a presence there arrives that is a session's first or moves
+   its `addresses` or `groups`; one goes at once when a message from
    there answers it, and a Have gets every message within reach it
    didn't list, held back or not. An older end sent every message.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:

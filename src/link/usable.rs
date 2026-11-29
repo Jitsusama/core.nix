@@ -4,6 +4,13 @@
 //! from there, or where its addressing can't be judged. A message is held
 //! back only when every peer it names is known to live elsewhere, so one
 //! for a peer no presence names goes everywhere, as it did before.
+//!
+//! A group is judged only over a link to a worker, which keeps only its
+//! own sessions' messages and passes none on. Presences cross a single
+//! link, so any other far end may pass a message on to members this end
+//! never heard of, as a node does for the machines linked only to it; a
+//! message for a group always goes there. An address is judged over
+//! every link, since a peer known at all is known on a direct link.
 
 use std::collections::HashSet;
 
@@ -95,6 +102,9 @@ fn within(member: &str, group: &str) -> bool {
 /// Where the sessions a link's far end and every machine known live.
 #[derive(Debug, Default)]
 pub struct Lives {
+    /// Whether the far end is a worker, which passes no message on, so
+    /// a group can be judged by its members there.
+    worker: bool,
     /// Those whose presences the link's far end sent.
     there: Members,
     /// Those of every presence this machine holds, its own included.
@@ -103,10 +113,13 @@ pub struct Lives {
 
 impl Lives {
     /// Where the sessions of `presences` live, those `there` sent standing
-    /// for the link's far end.
+    /// for the link's far end, a `worker` or not.
     #[must_use]
-    pub fn of(presences: &[Presence], there: &str) -> Self {
-        let mut lives = Self::default();
+    pub fn of(presences: &[Presence], there: &str, worker: bool) -> Self {
+        let mut lives = Self {
+            worker,
+            ..Self::default()
+        };
         for presence in presences {
             if presence.elsewhere.as_deref() == Some(there) {
                 lives.there.add(&presence.body);
@@ -118,8 +131,8 @@ impl Lives {
 
     /// Whether the far end can use `body`, a message: some peer it is
     /// sent to lives there, or is known nowhere, or it is sent to what
-    /// can't be judged, or it answers a message, as `earlier` finds it,
-    /// from a peer there.
+    /// can't be judged, or to a group over a link not a worker's, or it
+    /// answers a message, as `earlier` finds it, from a peer there.
     #[must_use]
     pub fn use_for(&self, body: &Value, earlier: impl Fn(&str) -> Option<Value>) -> bool {
         let Some(to) = body.get("to").and_then(Value::as_array) else {
@@ -132,6 +145,9 @@ impl Lives {
             let Some(target) = Target::of(target) else {
                 return true;
             };
+            if !self.worker && matches!(target, Target::Group(_)) {
+                return true;
+            }
             if self.there.named(&target) || !self.anywhere.named(&target) {
                 return true;
             }
@@ -162,7 +178,9 @@ mod tests {
         }
     }
 
-    fn lives() -> Lives {
+    /// Where kestrel's, osprey's and this machine's sessions live, as a
+    /// link to kestrel, a `worker` or not, judges them.
+    fn lives_as(worker: bool) -> Lives {
         Lives::of(
             &[
                 presence(
@@ -178,7 +196,12 @@ mod tests {
                 presence("here-1", None, json!({"addresses": ["7ARV2T"]})),
             ],
             "kestrel",
+            worker,
         )
+    }
+
+    fn lives() -> Lives {
+        lives_as(true)
     }
 
     #[test]
@@ -196,6 +219,21 @@ mod tests {
         assert!(lives.use_for(&json!({"to": ["@16V6F4", "@CIJMZQ"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@16V6F4"]}), none));
         assert!(!lives.use_for(&json!({"to": ["@7ARV2T", "#harness"]}), none));
+    }
+
+    #[test]
+    fn a_group_is_judged_only_over_a_link_to_a_worker() {
+        // Proves a message for a group whose only known member lives on
+        // osprey still goes to kestrel when kestrel is no worker, since it
+        // may pass it on to members never heard of here, and is held back
+        // from kestrel only as a worker; an address is judged either way.
+        let unknown = |_: &str| None;
+        let node = lives_as(false);
+        let worker = lives_as(true);
+
+        assert!(node.use_for(&json!({"to": ["#harness"]}), unknown));
+        assert!(!worker.use_for(&json!({"to": ["#harness"]}), unknown));
+        assert!(!node.use_for(&json!({"to": ["@16V6F4"]}), unknown));
     }
 
     #[test]

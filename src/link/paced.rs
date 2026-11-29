@@ -59,6 +59,11 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 /// The fields of a presence a far end routes messages by.
 const ROUTED: [&str; 3] = ["addresses", "groups", "stops"];
 
+/// The fields of a presence a link judges what it holds back by: its
+/// addresses and groups. Its stops it leaves to the far end, which
+/// reads them only as a message reaches it.
+const JUDGED: [&str; 2] = ["addresses", "groups"];
+
 /// The fields of a presence a far end acts on as soon as they move,
 /// beside those it routes by: what wakes a parked session, and the fence
 /// and quest far authorisation reads.
@@ -176,12 +181,12 @@ pub fn read(body: &Value) -> Value {
     read
 }
 
-/// What of `body` a far end routes messages by: its addresses, groups
-/// and stops, each null where it says none.
+/// What of `body` a link judges the messages it holds back by: its
+/// addresses and groups, each null where it says none.
 #[must_use]
 pub fn routed(body: &Value) -> Value {
     Value::Array(
-        ROUTED
+        JUDGED
             .iter()
             .map(|field| body.get(field).cloned().unwrap_or(Value::Null))
             .collect(),

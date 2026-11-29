@@ -3062,8 +3062,9 @@ impl<S: Store> End<S> {
                 continue;
             }
             if judged {
-                let lives = lives
-                    .get_or_insert_with(|| usable::Lives::of(&self.store.presences(), &self.other));
+                let lives = lives.get_or_insert_with(|| {
+                    usable::Lives::of(&self.store.presences(), &self.other, self.worker)
+                });
                 if !lives.use_for(&body, |earlier| self.store.message(earlier)) {
                     self.held_back.insert(id);
                     continue;
@@ -3089,8 +3090,8 @@ impl<S: Store> End<S> {
 
     /// Sends the messages held back from the other end that it can use
     /// now, once a presence of a session there arrived that `moved` what
-    /// messages reach it by: its first, or one whose addresses, groups
-    /// or stops moved.
+    /// messages reach it by: its first, or one whose addresses or groups
+    /// moved.
     async fn send_held_back(
         &mut self,
         moved: bool,
