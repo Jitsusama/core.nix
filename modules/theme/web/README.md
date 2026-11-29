@@ -36,8 +36,10 @@ What the theme module gives a website, on every machine:
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,
   and `pixels-test.py` holds `pixels.js`, `floor.js`, `words.js` and `names.js` to theirs, as
   `pixels-probe-holds-every-pixel` does; every probe's test reads its pages
-  in the one Chromium `probe_browser.py` opens. `checks.nix` holds their
-  checks, apart from the theme's own, since they change with the probes.
+  in the one Chromium `probe_browser.py` opens, and `gate-test.py` and
+  `svgtext-test.py` read theirs in the tab it gives at a desk's width.
+  `checks.nix` holds their checks, apart from the theme's own, since they
+  change with the probes.
 
 A rule every site would need goes in `base.css`; a value every site would
 need goes in `theme.css` through `web.nix`; a verdict of his on a site goes in

@@ -9,19 +9,15 @@ the mark, since a page this small lacks much else the probe asks for. The
 cases pin that rule from both sides: a mark in the head or just before it
 passes, and one only further up, or only in the switch's icons, fails. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
-its browser from probe_browser.py, loaded as a plugin.
+its browser and tab from probe_browser.py, loaded as a plugin.
 """
 
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pytest
-
 if TYPE_CHECKING:
-    from collections.abc import Iterator
-
-    from playwright.sync_api import Browser, Page
+    from playwright.sync_api import Page
 
 PROBE = (Path(os.environ["WEB_SKILL"]) / "gate.js").read_text()
 ORIGIN = "http://gate.test/"
@@ -30,14 +26,6 @@ NO_MARK = "the site's mark, drawn as inline SVG in the first <header> or just be
 MARK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/></svg>'
 SWITCH = f'<div role="radiogroup" aria-label="Theme"><button role="radio">{MARK}</button></div>'
 SKIP = '<a class="skip" href="#main">Skip to the page</a>'
-
-
-@pytest.fixture
-def tab(browser: Browser) -> Iterator[Page]:
-    """Open a fresh tab at a desk's width."""
-    opened = browser.new_page(viewport={"width": 1024, "height": 640})
-    yield opened
-    opened.close()
 
 
 def probed(tab: Page, body: str) -> list[str]:
