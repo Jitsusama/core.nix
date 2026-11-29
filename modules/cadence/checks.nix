@@ -736,9 +736,11 @@ onLinux {
       alone = lib.evalModules {
         modules = [
           (import ./home.nix { quickshell = { }; })
-          { _module.check = false; }
+          {
+            _module.check = false;
+            _module.args = { inherit pkgs; };
+          }
         ];
-        specialArgs = { inherit pkgs; };
       };
       inherit (alone.options.jitsusama.cadence.site) type;
       taken = [
