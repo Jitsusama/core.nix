@@ -30,7 +30,9 @@ out="${folder}/$(date +%F).jsonl"
 
 # Says why the feed it was given can't be sampled and stops, writing that
 # as the sample's failure too, so the hour reads a red with its reason
-# rather than an hour gone quiet.
+# rather than an hour gone quiet. Only a ws or wss feed is written so,
+# since a feed of another kind is a hand's slip rather than a sampler's
+# setting, which the site's type in home.nix holds to ws.
 refused() {
   mkdir -p "${folder}"
   local now
@@ -75,7 +77,9 @@ EOF
     exit 64
     ;;
   *)
-    refused "takes a ws feed, not ${1}" "cadence-site --help"
+    printf '%s\n' "cadence-site takes a ws feed, not ${1}" \
+      "  try  cadence-site --help" >&2
+    exit 64
     ;;
 esac
 
@@ -84,8 +88,8 @@ feed=$1
 # feed's host under the page's scheme.
 rest=${feed#ws://}
 # The host ends in its port, so neither a bracketed IPv6 host nor a user's
-# name before an @ passes for one.
-if [[ ! ${rest%%/*} =~ ^[^@]+:[0-9]+$ ]] || [[ ${rest%%/*} == *@* ]]; then
+# name before an @ passes for one, as the site's type in home.nix holds.
+if [[ ! ${rest%%/*} =~ ^[^@/[]+:[0-9]+$ ]]; then
   refused "takes a feed with its port, as the sites' door admits: ${feed}" "cadence-site --help"
 fi
 origin="http://${rest%%/*}"
