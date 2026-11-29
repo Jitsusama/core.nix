@@ -1307,12 +1307,24 @@ impl Exchange {
         self.owed.extend(wants);
     }
 
+    /// Takes up again, once a look, the quests refused here whose wait is
+    /// over ([`Self::take_up_refused_when_due`]), or, where the hold on the
+    /// quests above has lifted, all the other end shares, the refused with
+    /// the rest ([`Self::take_up_held_back`]), answering what that replay
+    /// asks for.
+    fn retake(&mut self) -> Option<Vec<Say>> {
+        if self.above == Above::Lifted {
+            return Some(self.take_up_held_back());
+        }
+        self.take_up_refused_when_due();
+        None
+    }
+
     /// Looks at every shared quest as [`Self::look`] does, asking for no
     /// file in its turn.
     fn look_quests(&mut self) -> io::Result<Vec<Say>> {
         self.cloning.reap();
-        self.take_up_refused_when_due();
-        let replay = (self.above == Above::Lifted).then(|| self.take_up_held_back());
+        let replay = self.retake();
         let ledgers = self.places.ledgers();
         let mut shares = BTreeMap::new();
         let mut holds = Vec::new();
@@ -3579,6 +3591,25 @@ mod tests {
             Some("# Other\n"),
             "tried again, it crosses with what skiff said it holds"
         );
+    }
+
+    #[test]
+    fn a_refused_quest_is_tried_once_a_look_as_a_hold_lifts() {
+        // Proves a look that both tries the refused quests again, their
+        // wait over, and takes up what a lifted hold kept back tries each
+        // refused quest once, not once for each.
+        let (_skiff, _kestrel, mut near, mut far, mover) = kestrel_moving(Errno::ACCESS);
+        talk(&mut near, &mut far);
+        assert!(far.refused.contains(QUEST), "refused");
+        far.withhold_above(true);
+        far.withhold_above(false);
+        far.take_up_again = Some(Instant::now());
+        let before = mover.tried();
+
+        far.watch.hear_anything();
+        far.look().expect("kestrel looks");
+
+        assert_eq!(mover.tried() - before, 1, "its notes are tried once");
     }
 
     #[test]
