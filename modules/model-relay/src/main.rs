@@ -819,9 +819,10 @@ struct ItsReload {
 /// to run with pi's socket and the network. Being in the unit's cgroup
 /// proves nothing, since the account may move any process of its own
 /// there; only systemd names its reload. Told no systemctl and unit, it
-/// takes no ask at all. Where systemctl can't say, the answer opens with
-/// `KEPT`, so a reload keeps the build it runs rather than failing the
-/// switch, as it does where nothing answers.
+/// takes no ask at all. Where systemctl can't say, or the reload's ask
+/// isn't what it runs, the answer opens with `KEPT`, so a reload keeps the
+/// build it runs rather than failing the switch, as it does where nothing
+/// answers.
 async fn asked_by_its_reload(
     stream: &tokio::net::UnixStream,
     ask: &[u8],
@@ -867,9 +868,13 @@ async fn asked_by_its_reload(
     match (shown.status.success(), named) {
         (true, Some(named)) if named == pid.unsigned_abs() => match what_it_runs(named) {
             Ok(runs) if runs == ask => Ok(()),
+            // The reload is a later build than this relay, so the two may put
+            // an ask together apart, as where a later build renames a flag;
+            // its reload then keeps the build it runs rather than failing the
+            // switch. Nothing named is started either way.
             Ok(_) => Err(format!(
-                "its ask isn't the build and flags systemd runs {unit}'s reload with, so it \
-                 may not hand it over"
+                "{KEPT}its ask isn't the build and flags systemd runs {unit}'s reload with, so \
+                 it may not hand it over"
             )),
             Err(why) => Err(format!("{KEPT}what {unit}'s reload runs is unknown, {why}")),
         },
@@ -892,8 +897,10 @@ async fn asked_by_its_reload(
 /// The ask the process `pid` sends, read from what it runs: the build it
 /// was started as and its flags but `--hand-over`, as `hand_over` puts
 /// them. Read from the process rather than trusted from the ask, so an
-/// asker whose pid systemd gave its reload once it had left can start no
-/// build but the one the reload runs. It's read from the command line
+/// ask agrees with what the reload runs. It binds nothing a process on
+/// that pid chose for itself, since its command line is its own: what
+/// keeps any other process from asking is systemd naming the asker as the
+/// reload at the moment it asks. It's read from the command line
 /// systemd started the reload with, not the link to its program: each of
 /// the unit's processes runs in a user namespace of its own, and on
 /// 2026-11-29 the relay's sandbox was refused that link of its reload with

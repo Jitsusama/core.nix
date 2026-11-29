@@ -1704,12 +1704,12 @@ async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_c
     );
 }
 
-/// A process systemd names as the reload, as a pid reused once its asker
-/// left would be, may ask only for the build and flags it runs itself, so
-/// an ask naming its own build with other flags, or another build with its
-/// own flags, is refused and nothing it names starts.
+/// A process systemd names as the reload may ask only for the build and
+/// flags it runs itself, so an ask naming its own build with other flags,
+/// or another build with its own flags, is kept rather than taken: its
+/// reload passes, and nothing it names starts.
 #[tokio::test(flavor = "current_thread")]
-async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_carries_on() {
+async fn a_hand_over_naming_what_the_reload_doesnt_run_is_kept_and_the_relay_carries_on() {
     let origin = origin().await;
     let host = origin.address.to_string();
     let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
@@ -1732,6 +1732,11 @@ async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_
         [other_flags, other_build].map(|other| {
             let mut stream = std::os::unix::net::UnixStream::connect(&asked)
                 .expect("the control socket answers");
+            // A relay that stops answering fails the test rather than
+            // hanging it; 30 s allows for a loaded machine.
+            stream
+                .set_read_timeout(Some(Duration::from_secs(30)))
+                .expect("the answer's wait is set");
             stream
                 .write_all(&other)
                 .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
@@ -1749,10 +1754,12 @@ async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_
 
     assert!(
         answers.iter().all(|answer| {
-            answer.contains("isn't the build and flags systemd runs") && !answer.contains("taken")
+            answer.starts_with("kept: ")
+                && answer.contains("isn't the build and flags systemd runs")
+                && !answer.contains("taken")
         }),
         "an ask naming its build with other flags, or another build with its flags, wasn't \
-         refused as such: {answers:?}"
+         kept as such: {answers:?}"
     );
     assert_eq!(
         (after.status, after.body.as_slice()),
