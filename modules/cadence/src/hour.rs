@@ -242,7 +242,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // wake its owner a second time and count against collaboration as a
     // question of nobody's. Every other line waits on the card.
     let whom = |owner: &str, text: &str| {
-        let over = orchestrator_of(&presences, owner);
+        let over = orchestrator_of(&presences, owner, now);
         put::reach(owner, text, &reached, over.as_deref(), to)
     };
     let asks = put::asks(told);
@@ -825,9 +825,9 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
 /// Whether the mesh reaches the session going by an address, as
 /// `put::reaches` reads it from `presences`, one of this machine's by
 /// `reachable` in this boot. While a pi host resumes, its sessions' pids
-/// are dead until their presences are written again, so every session is
-/// reached: a line passed on stays asked, and its owner wouldn't be asked
-/// it while it's red.
+/// are dead until their presences are written again, so each of this
+/// machine's sessions not ended is reached: a line passed on stays asked,
+/// and its owner wouldn't be asked it while it's red (#7498's round, F70).
 fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
     let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
     // A boot that couldn't be read is said as none, which `reached_here`
@@ -857,9 +857,13 @@ fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&st
 
 /// Whether `address` is reached, as `put::reaches` says with `local`
 /// judging this machine's sessions: while a host here is `resuming`, each
-/// of this machine's is, since their pids are dead until their presences
-/// are written again. Another machine's session, and an address no session
-/// goes by, are judged as ever, so a gone owner's lines are still passed on
+/// of this machine's not ended is, since their pids are dead until their
+/// presences are written again. One ended is judged as ever, since no
+/// resume writes it again, and asked, its lines would wait a day on nobody
+/// (#7498's round, F73, F66, F86); should a host stopping mark ended one it
+/// resumes, that one's lines go to its orchestrator for the window
+/// instead. Another machine's session, and an address no session goes by,
+/// are judged as ever, so a gone owner's lines are still passed on
 /// (#7498's third round, F56).
 fn reached(
     address: &str,
@@ -869,7 +873,9 @@ fn reached(
     resuming: bool,
     local: impl Fn(&Presence) -> bool,
 ) -> bool {
-    put::reaches(address, presences, here, now, |p| resuming || local(p))
+    put::reaches(address, presences, here, now, |p| {
+        (resuming && p.state != "ended") || local(p)
+    })
 }
 
 /// Whether a session of this machine's is reached, as `reachable` says in
@@ -885,9 +891,9 @@ fn reached_here(
 }
 
 /// The cell orchestrating the session going by `address`, by its newest
-/// presence, when it names one.
-fn orchestrator_of(presences: &[Presence], address: &str) -> Option<String> {
-    put::newest(presences, address)
+/// presence, none stamped far ahead of `now`, when it names one.
+fn orchestrator_of(presences: &[Presence], address: &str, now: i64) -> Option<String> {
+    put::newest(presences, address, now)
         .and_then(|p| p.orchestrated_by.clone())
         // A peer's word, so only one that reads as an address is asked.
         .filter(|o| owing::address(o))
@@ -1030,6 +1036,7 @@ mod tests {
     fn a_host_resuming_here_reaches_this_machines_sessions_alone() {
         let presences: Vec<Presence> = [
             serde_json::json!({"addresses": ["HERE01"], "state": "busy", "machine": "here"}),
+            serde_json::json!({"addresses": ["ENDED1"], "state": "ended", "machine": "here"}),
             serde_json::json!({
                 "addresses": ["THERE1"], "state": "ended", "machine": "there",
                 "at": "2026-11-27T05:00:00Z",
@@ -1050,6 +1057,20 @@ mod tests {
             "a host resuming here reached another machine's ended session, or an address no \
              session goes by"
         );
+        // No resume writes an ended session again, so asked, its lines would
+        // wait a day on nobody (#7498's round, F73).
+        assert!(
+            !reached_now("ENDED1"),
+            "a host resuming here reached one of its sessions already ended"
+        );
+        // With no host resuming, this machine's sessions are as `local`
+        // judges them (F74).
+        let alive = |p: &Presence| p.state == "busy";
+        assert!(
+            !reached("HERE01", &presences, "here", now, false, dead)
+                && reached("HERE01", &presences, "here", now, false, alive),
+            "with no host resuming, a session here wasn't judged as its pid says"
+        );
     }
 
     #[test]
@@ -1060,7 +1081,8 @@ mod tests {
                 "at": "2026-11-27T05:00:00Z", "orchestratedBy": over,
             }))
             .expect("a presence the test writes");
-            orchestrator_of(&[presence], "GONE01")
+            // 2026-11-27T05:00:00Z, when the presence says it was written.
+            orchestrator_of(&[presence], "GONE01", 1_795_755_600)
         };
         assert_eq!(
             by("ORCH01").as_deref(),
