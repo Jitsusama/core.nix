@@ -241,7 +241,8 @@
       faults.push(`reach: the sentence counts ${counted} cells and the map marks ${drawn}`);
     }
     // Each group once, however many of its marks the map draws.
-    const groups = new Set(marks('[data-key^="h:#repository."], [data-key^="h:#machine"]').map((hub) => hub.dataset.key.slice(2)));
+    const gathered = marks('[data-key^="h:#repository."], [data-key^="h:#machine"]');
+    const groups = new Set(gathered.map((hub) => hub.dataset.key.slice(2)));
     for (const key of groups) {
       await open(`#net=${encodeURIComponent(key)}`);
       if (document.querySelector("#panel .rows .m-receptor")) {

@@ -140,7 +140,7 @@ it("a session said to have started itself has no starter to tell", () => {
   ]);
 });
 
-it("a session named by its place in a led orchestration is told of to its lead, its starter first", () => {
+it("a placeless session of a led orchestration is told to its starter, else its lead", () => {
   const now = reading([
     { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
     { name: "TERN15", type: "session", networks: ["orchestration.kestrl"] },

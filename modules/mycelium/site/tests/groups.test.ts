@@ -113,7 +113,7 @@ it("draws a cell in no network in the network of the cell that started it", () =
   assert.deepEqual(homes, ["orchestration.skiff1", "orchestration.skiff1", null, null, null, null]);
 });
 
-it("counts a group's cells on one machine as that machine's own, in its glance and its rows", () => {
+it("counts a group's cells on one machine as its own, in its glance and rows", () => {
   // A repository's group gathers cells from every machine they run on, and
   // a machine's drawer says how many of its own are in no network: the
   // rows under it count the same cells, or the two disagree.
