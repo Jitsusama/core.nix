@@ -2946,10 +2946,10 @@ in
         # drain by a minute for the links' ends; a node lending nothing
         # still restarts when what it serves changes.
         && lendingNode.Unit.X-SwitchMethod or null == "keep-old"
-        && !(lendingNode.Unit ? X-Restart-Triggers)
+        && lendingNode.Unit.X-Restart-Triggers or [ ] == [ ]
         && stopsIn lendingNode >= drainOf lendingNode + 60
-        && !(home.systemd.user.services.mycelium-other.Unit ? X-SwitchMethod)
-        && !(bothLinux.mycelium.Unit ? X-SwitchMethod)
+        && home.systemd.user.services.mycelium-other.Unit.X-SwitchMethod or null == null
+        && bothLinux.mycelium.Unit.X-SwitchMethod or null == null
         && lib.any refusesOnMac onMac.assertions
         && after onMac.launchd.agents.mycelium.config.ProgramArguments == null
         && joins
