@@ -4120,7 +4120,9 @@ mod tests {
         // Proves the links over one store share one reading of presence a
         // change: skiff's two ends, to kestrel and to tern, told of one
         // session's presence written, list skiff's presence folder once
-        // between them, not once each.
+        // between them, not once each, and read what the one presence
+        // written says of its session once, not once each for every
+        // presence.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff =
             store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
@@ -4164,14 +4166,19 @@ mod tests {
         until(&kestrel, carried("s-first")).await;
         until(&tern, carried("s-first")).await;
 
-        let before = skiff.presence_listings();
+        let (listed, parsed) = (skiff.presence_listings(), skiff.facts_parsed());
         write("s-new");
         until(&kestrel, carried("s-new")).await;
         until(&tern, carried("s-new")).await;
         assert_eq!(
-            skiff.presence_listings() - before,
+            skiff.presence_listings() - listed,
             1,
             "two links told of one change list the folder once between them"
+        );
+        assert_eq!(
+            skiff.facts_parsed() - parsed,
+            1,
+            "two links told of one change read the facts of the one written once"
         );
     }
 
