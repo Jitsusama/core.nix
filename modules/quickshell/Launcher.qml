@@ -11803,6 +11803,8 @@ Scope {
         // takes forever to load).
         let lapped = KeyTimes.now();
         const parts = { before: open && openAsked >= 0 ? lapped - openAsked : 0 };
+        if (open)
+            leaveOpeningRoom();
         // A link's hold on the first keys lasts only the opening it made,
         // and a key listed without answers is late only while its
         // opening waits on them: kept, the next unheld answer, maybe hours
@@ -12110,25 +12112,33 @@ Scope {
     property var openWorkedClocks: null
     property var openingsTimed: []
     property int openingsDrawn: 0
+    // Leaves the opening's room over the one left while shut, as an opening
+    // is asked and again as `open` turns, since a walk from outside (a
+    // link, the terminal, the catalogue's run) opens without an ask and
+    // would otherwise open on shutRoom (#7587's council, 2026-11-29). A
+    // second ask moves no ceiling (heap.h's leaveRoom). An idle collection
+    // still running from before a closing whose own collection hasn't come
+    // yet leaves no room of its own over this one (idleCycleEnded). What
+    // the time shut cost is said at the first of them (shutFrom).
+    function leaveOpeningRoom() {
+        if (shutFrom !== null) {
+            console.info(Collector.shutSaid(shutFrom, KeyTimes.now(), Heap.collected(),
+                Heap.standing().chunks));
+            shutFrom = null;
+        }
+        Heap.leaveRoom(openingRoom);
+        if (idleCycle !== null && idleCycle.end < 0)
+            idleCycle = Object.assign({}, idleCycle, { leaves: false });
+    }
     function askedToOpen() {
         toldFromOutside += 1;
         // A chord into a place while it's open asks here and does the
         // place's work without opening again, so it counts as heard.
         idleShown = KeyTimes.now();
         if (!open && !opening) {
-            Heap.leaveRoom(openingRoom);
-            // An idle collection still running from before a closing whose
-            // own collection hasn't come yet leaves no room of its own over
-            // this one (idleCycleEnded).
-            if (idleCycle !== null && idleCycle.end < 0)
-                idleCycle = Object.assign({}, idleCycle, { leaves: false });
+            leaveOpeningRoom();
             openAskedHeap = Heap.standing();
             idleChunksFrom = openAskedHeap.chunks;
-            const shut = Collector.shutSaid(shutFrom, KeyTimes.now(), Heap.collected(),
-                openAskedHeap.chunks);
-            if (shut !== "")
-                console.info(shut);
-            shutFrom = null;
             openAsked = KeyTimes.now();
             openAskedClocks = feltClocks();
             openWorkedClocks = null;
@@ -13381,7 +13391,8 @@ Scope {
     // opening still asks its own room, so its allocations start none.
     readonly property real shutRoom: 4
     // Where the last closing's collection left the heap, read as the next
-    // opening is asked to say what the time shut cost (Collector.shutSaid).
+    // opening is asked, or opens unasked, to say what the time shut cost
+    // (Collector.shutSaid).
     property var shutFrom: null
     // While the launcher is open and nobody's at it, it collects once its
     // chunks have grown far enough past where the room was last left, at
