@@ -1,7 +1,9 @@
 //! The command line's tests: each refusal and exit, run through the kit
 //! as a caller would see them.
 
-use super::cut::{READ_WITHIN, cut_off, given_when_cut_off, last_written, told_report};
+use super::cut::{
+    READ_WITHIN, TOLD_WITHIN, cut_off, given_when_cut_off, last_written, told_report,
+};
 use super::*;
 use std::time::Duration;
 use terminal_kit::{Ending, Environment};
@@ -213,7 +215,13 @@ fn the_sessions_are_the_week_by_session() {
 
 /// A watch on `dir`'s socket that answers its one connection's ask with
 /// `told`, and what it was asked.
-fn telling(dir: &Path, told: Value) -> std::thread::JoinHandle<String> {
+fn telling(dir: &Path, told: &Value) -> std::thread::JoinHandle<String> {
+    telling_as(dir, format!("{told}\n"))
+}
+
+/// A watch on `dir`'s socket that answers its one connection's ask with
+/// `answer` as it's given, and what it was asked.
+fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
     use std::io::{BufRead, Write};
     let socket = config_in(dir).socket();
     // A watch told before leaves its socket behind, as a stopped one does.
@@ -225,10 +233,16 @@ fn telling(dir: &Path, told: Value) -> std::thread::JoinHandle<String> {
         std::io::BufReader::new(&stream)
             .read_line(&mut asked)
             .expect("an ask");
-        writeln!(stream, "{told}").expect("told");
+        stream.write_all(answer.as_bytes()).expect("told");
         asked
     })
 }
+
+/// How long a stand-in watch is given to answer where it does: its thread
+/// may wait its turn past the command's half second on a machine busy with
+/// other tests, and a tally refused for being late would pass a test of
+/// one refused for its age or its days.
+const ANSWERED: Duration = Duration::from_secs(10);
 
 fn tally_at(at: f64) -> Value {
     tally_of(at, crate::time::Zone::utc().day(at))
@@ -236,8 +250,13 @@ fn tally_at(at: f64) -> Value {
 
 /// A tally summed at `at` for the one day `day`.
 fn tally_of(at: f64, today: i64) -> Value {
+    tally_over(at, today, today)
+}
+
+/// A tally summed at `at` for the days `from` to `to`.
+fn tally_over(at: f64, from: i64, to: i64) -> Value {
     json!({"id": 1, "tally": {
-        "at": at, "from": today, "to": today, "total": 3.0, "estimated": false,
+        "at": at, "from": from, "to": to, "total": 3.0, "estimated": false,
         "source": "billed",
         "names": [["orchard", 1.0, false, 0], ["proxy", 2.0, false, 0]],
     }})
@@ -252,8 +271,9 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     let dir = tempfile::tempdir().expect("a folder");
     let config = config_in(dir.path());
     let now = crate::time::now();
-    let asked = telling(dir.path(), tally_at(now));
-    let report = told_report(&config, Period::Today, Cut::Budget, now).expect("a report told");
+    let asked = telling(dir.path(), &tally_at(now));
+    let report =
+        told_report(&config, Period::Today, Cut::Budget, now, ANSWERED).expect("a report told");
     let asked: Value = serde_json::from_str(&asked.join().expect("the watch")).expect("JSON");
     assert_eq!(asked["ask"], "tally", "{asked}");
     assert_eq!(asked["report"], "today/budget", "{asked}");
@@ -274,7 +294,7 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     // Through the command, a watch telling it answers at once, though the
     // history is held so that a read of it would be cut off.
     let holder = holding(&config.history());
-    let _asked = telling(dir.path(), tally_at(now));
+    let _asked = telling(dir.path(), &tally_at(now));
     let began = std::time::Instant::now();
     let ran = ran(dir.path(), &["report", "today", "by", "budget", "--json"]);
     drop(holder);
@@ -291,15 +311,41 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     );
 }
 
+// A watch that answers and closes its end before the command has read
+// it all is still heard: macOS refuses a socket's timeout once its peer
+// has gone, which once left a whole answer unread. An answer without its
+// line break is read to the close, so it's always read past that point.
+#[test]
+fn a_tally_told_and_closed_is_heard() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = config_in(dir.path());
+    let now = crate::time::now();
+    for _ in 0..20 {
+        let asked = telling_as(dir.path(), tally_at(now).to_string());
+        let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
+        asked.join().expect("the watch");
+        assert!(
+            told.is_some(),
+            "an answer whose watch had closed was dropped"
+        );
+    }
+}
+
 // A watch whose last pass is older than its word is trusted for is
 // passed over for a read of the history.
 #[test]
 fn a_cut_from_a_pass_long_gone_is_read_again() {
     let dir = tempfile::tempdir().expect("a folder");
     let long_gone = crate::time::now() - WRITTEN_LASTS - 60.0;
-    let asked = telling(dir.path(), tally_at(long_gone));
+    let asked = telling(dir.path(), &tally_at(long_gone));
     let config = config_in(dir.path());
-    let told = told_report(&config, Period::Today, Cut::Budget, crate::time::now());
+    let told = told_report(
+        &config,
+        Period::Today,
+        Cut::Budget,
+        crate::time::now(),
+        ANSWERED,
+    );
     asked.join().expect("the watch");
     assert!(told.is_none(), "a pass long gone was laid out");
     // Nor is a watch that says nothing waited on long.
@@ -308,7 +354,14 @@ fn a_cut_from_a_pass_long_gone_is_read_again() {
         std::os::unix::net::UnixListener::bind(config.socket()).expect("a socket to listen on");
     let began = std::time::Instant::now();
     assert!(
-        told_report(&config, Period::Today, Cut::Budget, crate::time::now()).is_none(),
+        told_report(
+            &config,
+            Period::Today,
+            Cut::Budget,
+            crate::time::now(),
+            TOLD_WITHIN
+        )
+        .is_none(),
         "a watch that said nothing was laid out"
     );
     assert!(
@@ -329,10 +382,25 @@ fn a_tally_of_other_days_is_read_again() {
     let config = config_in(dir.path());
     let now = crate::time::now();
     let yesterday = crate::time::Zone::utc().day(now) - 1;
-    let asked = telling(dir.path(), tally_of(now - 120.0, yesterday));
-    let told = told_report(&config, Period::Today, Cut::Budget, now);
+    let asked = telling(dir.path(), &tally_of(now - 120.0, yesterday));
+    let told = told_report(&config, Period::Today, Cut::Budget, now, ANSWERED);
     asked.join().expect("the watch");
     assert!(told.is_none(), "yesterday's tally was laid out as today's");
+    // A week's first day stays at the day's turn and only its last moves,
+    // so a week summed to yesterday is passed over for one to today, and
+    // one that is to today is laid out.
+    let today = crate::time::Zone::utc().day(now);
+    let monday = crate::time::Zone::week_start(today);
+    for (to, laid_out) in [(today - 1, false), (today, true)] {
+        let asked = telling(dir.path(), &tally_over(now - 120.0, monday, to));
+        let told = told_report(&config, Period::ThisWeek, Cut::Budget, now, ANSWERED);
+        asked.join().expect("the watch");
+        assert_eq!(
+            told.is_some(),
+            laid_out,
+            "a week's tally from {monday} to {to} on {today}"
+        );
+    }
 }
 
 /// A connection holding the history at `path` as a writer keeps it, so
@@ -351,6 +419,13 @@ fn holding(path: &Path) -> rusqlite::Connection {
 #[test]
 fn a_wait_with_nothing_to_wait_for_is_refused() {
     let dir = tempfile::tempdir().expect("a folder");
+    let waited = ran(dir.path(), &["report", "today", "by", "budget", "--wait"]);
+    assert_eq!(
+        waited.exit,
+        Exit::Done,
+        "a period cut one way refused its wait: {}",
+        waited.stderr
+    );
     for line in [
         &["report", "waste", "--wait"][..],
         &["--wait"],
@@ -411,7 +486,11 @@ fn a_cut_off_report_gives_what_the_watch_last_wrote() {
     assert_eq!(nothing.exit, Exit::TryAgain, "{}", nothing.stderr);
     assert_eq!(last_written(&config, "today/budget"), None);
     assert!(nothing.stderr.contains("nothing"), "{}", nothing.stderr);
-    let written = json!({"reports": {"today/budget": {"markdown": "## Spend today by budget\n"}}});
+    // A name the watch wrote as a log gave it may hold the terminal's
+    // escapes, and they're left out of what's given.
+    let written = json!({"reports": {"today/budget": {
+        "markdown": "## Spend today by budget\u{1b}]0;owned\u{7}\u{1b}[2J\n",
+    }}});
     std::fs::write(dir.path().join("collection.json"), written.to_string())
         .expect("the collection is written");
     let given = cut_short();
@@ -425,7 +504,7 @@ fn a_cut_off_report_gives_what_the_watch_last_wrote() {
     // reader's stdout, which would take the markdown for its own shape.
     let words =
         |format: Format| given_when_cut_off(&format, &config, "today/budget").map(|(w, _)| w);
-    let markdown = Some("## Spend today by budget\n".to_owned());
+    let markdown = Some("## Spend today by budget]0;owned[2J\n".to_owned());
     assert_eq!(words(Format::Text), markdown);
     assert_eq!(words(Format::Own("markdown".into())), markdown);
     assert_eq!(words(Format::Own("csv".into())), None);
@@ -569,6 +648,50 @@ fn a_read_while_the_daemon_moves_the_history_is_to_try_again() {
         History::older(&path),
         Some(9),
         "the read moved the history from under the daemon"
+    );
+}
+
+// A period's cut of a history of an older shape goes past the deadline
+// to the read that moves it, so a move isn't cut off partway: with no
+// daemon it moves the history itself, and beside one that's moving it,
+// it's to try again for that rather than for a slow read.
+#[test]
+fn a_cut_of_a_history_of_an_older_shape_moves_it() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let path = config_in(dir.path()).history();
+    History::open(&path)
+        .expect("a history is made")
+        .db
+        .execute_batch(
+            "DROP TRIGGER waste_hours_add; DROP TRIGGER waste_hours_take; DROP TABLE waste_hours;
+             DROP TRIGGER hour_moves_add; DROP TRIGGER hour_moves_take; DROP TABLE hour_moves;
+             DROP INDEX turns_once; DROP INDEX refusals_once; DROP INDEX unresolved_once;
+             ALTER TABLE sessions DROP COLUMN machine;
+             UPDATE meta SET value = '9' WHERE key = 'schema';",
+        )
+        .expect("the history is set back to the ninth shape");
+    let held = crate::daemon::lock(&dir.path().join("state")).expect("the lock is free");
+    let beside = ran(dir.path(), &["report", "today", "by", "budget"]);
+    drop(held);
+    assert_eq!(beside.exit, Exit::TryAgain, "{}", beside.stderr);
+    assert!(
+        beside
+            .stderr
+            .contains("systemctl --user status spend-watch"),
+        "cut off for another reason: {}",
+        beside.stderr
+    );
+    assert_eq!(
+        History::older(&path),
+        Some(9),
+        "moved from under the daemon"
+    );
+    let alone = ran(dir.path(), &["report", "today", "by", "budget"]);
+    assert_eq!(alone.exit, Exit::Done, "{}", alone.stderr);
+    assert_eq!(
+        History::older(&path),
+        None,
+        "the cut left the history in its old shape"
     );
 }
 
