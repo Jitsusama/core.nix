@@ -1375,7 +1375,9 @@ fn started_live(options: &Options) -> live::Live {
     live
 }
 
-fn run(options: &Options) -> Result<(), Failure> {
+/// Makes the state and runtime folders, and takes away what earlier
+/// shapers kept there that nothing reads now.
+fn start_afresh(options: &Options) {
     let _ = fs::create_dir_all(&options.state);
     let _ = fs::create_dir_all(&options.runtime);
     // Where each network's rates were kept from one stay to the next, by
@@ -1384,6 +1386,10 @@ fn run(options: &Options) -> Result<(), Failure> {
     for kept in ["connections.json", "learned.json", "learned.json.new"] {
         let _ = fs::remove_file(options.state.join(kept));
     }
+}
+
+fn run(options: &Options) -> Result<(), Failure> {
+    start_afresh(options);
     let (send, echoes): (_, Receiver<Echo>) = channel();
     let mut shaped: BTreeMap<String, Shaped> = BTreeMap::new();
     let began = Instant::now();
