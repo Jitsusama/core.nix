@@ -143,6 +143,13 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
                     how: How::Fell,
                     at: now,
                 });
+                // What was said of its fix didn't hold, so it goes with
+                // the run, and so do the run's questions, whose replies
+                // would read as its word again, as a run filed again
+                // drops both; a line kept open unfiled would otherwise
+                // close fixed on the fix its fall disproved.
+                entry.shown.word = None;
+                entry.asked.clear();
             }
             return;
         }
@@ -209,8 +216,9 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
 /// Keeps open each line of `ledger` that [`close`] ended on a fall at
 /// `now`, in seconds, which the same hour didn't file again, as it doesn't
 /// a pain while another measure leads. Such a line goes on as it was
-/// before it came back: open, red and owed, rather than closed and
-/// uncounted while its figure is still past its target.
+/// before it came back, open, red and owed, rather than closed and
+/// uncounted while its figure is still past its target; without the word
+/// and questions its fall dropped.
 pub(super) fn keep_the_unfiled_fallen(ledger: &mut [Entry], now: i64) {
     for e in ledger
         .iter_mut()
