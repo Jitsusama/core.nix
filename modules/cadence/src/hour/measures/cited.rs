@@ -75,6 +75,18 @@ const TIMED: [&str; 6] = [
     "switching",
 ];
 
+/// The words before a clock time that make it when something was said,
+/// as "what I said at 04:45": a time that tells when, not a live or switch
+/// time any citation must back (WCJQSG's question of 29 Nov).
+const SAYINGS: [&str; 6] = [
+    "said at ",
+    "wrote at ",
+    "sent at ",
+    "asked at ",
+    "told you at ",
+    "posted at ",
+];
+
 /// What a line says when the points listed under it need Joel.
 const NEEDED: [&str; 5] = [
     "need you",
@@ -485,7 +497,7 @@ fn timed_uncited<'a>(
 ) -> Vec<(&'a str, String)> {
     let mut uncited = Vec::new();
     for sentence in sentences(text) {
-        let clocks = clock_times(sentence);
+        let clocks = clock_times(&unsaid(sentence));
         let said = words(sentence);
         if clocks.is_empty() || !said.iter().any(|w| TIMED.contains(&w.as_str())) {
             continue;
@@ -960,6 +972,28 @@ impl Clock {
                 || self.dial && other.hour == turned(self.hour)
                 || other.dial && self.hour == turned(other.hour))
     }
+}
+
+/// `sentence` with each clock time naming when something was said, by
+/// `SAYINGS` as whole words, blanked, so only the times it gives are left.
+fn unsaid(sentence: &str) -> String {
+    let lower = sentence.to_ascii_lowercase();
+    let mut bytes = sentence.as_bytes().to_vec();
+    for saying in SAYINGS {
+        for (at, _) in lower.match_indices(saying) {
+            if at > 0 && bytes[at - 1].is_ascii_alphanumeric() {
+                continue;
+            }
+            let from = at + saying.len();
+            let to = bytes[from..]
+                .iter()
+                .position(|b| !b.is_ascii_digit() && *b != b':')
+                .map_or(bytes.len(), |n| from + n);
+            bytes[from..to].fill(b' ');
+        }
+    }
+    // Only ASCII digits and colons were blanked, so it is still UTF-8.
+    String::from_utf8(bytes).unwrap_or_else(|_| sentence.to_owned())
 }
 
 /// Each clock time in `text`, as `9:05`, `10:06`, `22:45` or `10:45 pm`,

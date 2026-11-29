@@ -236,6 +236,38 @@ fn a_time_with_no_live_word_or_a_live_word_with_no_time_is_no_timed_line() {
     assert!(m.behind.is_empty(), "a line counted: {:?}", m.behind);
 }
 
+/// A time naming when something was said tells when, not a live time, so
+/// only the times a line gives need citing (WCJQSG's line of 29 Nov).
+#[test]
+fn a_time_naming_when_something_was_said_needs_no_citation() {
+    let correction = "A correction to what I said at 04:45: the budget fix won't go live \
+                      at the next laptop update.";
+    let m = judged(&said(correction), "", "", &BTreeMap::new());
+    assert!(
+        m.behind.is_empty(),
+        "a time naming when something was said counted: {:?}",
+        m.behind
+    );
+    let given = said("What I said at 04:45 holds: it goes live at 12:00.");
+    let m = judged(&given, "", "", &BTreeMap::new());
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a live time given beside a time something was said went uncounted"
+    );
+    let cites = cited(&[(NOW - 300, "80ECO2", "aa11bb22", "12:00")]);
+    let by = sent(&[("aa11bb22", "80ECO2", "live at 12:00")]);
+    assert!(
+        judged(&given, "", &cites, &by).behind.is_empty(),
+        "a line whose live time was cited counted for when something was said"
+    );
+    let unsaid = said("It goes unsaid at 04:45 and live at 12:00.");
+    assert!(
+        !judged(&unsaid, "", &cites, &by).behind.is_empty(),
+        "a time after a word only ending in a saying was read as when it was said"
+    );
+}
+
 #[test]
 fn a_clock_time_is_its_hour_and_minute_and_whether_either_half_of_the_day() {
     let said = "at 10:06:44 pm, then 9:05, 22:45, 09:05 a.m., 12:30 and 0:30, 12:10am, \
