@@ -526,7 +526,9 @@ fn kept_withdrawals(withdrawn: &BTreeSet<String>, now: i64) -> BTreeSet<String> 
 /// keeper, each with when this machine wrote it, in ms, dated when its
 /// message was sent, or written where its stamp is later, and naming it.
 /// One message counts at most `UNFOLDED_PER_MESSAGE` unfolded classes,
-/// and `MESSAGE_CHANGES_AT_MOST` changes.
+/// and `MESSAGE_CHANGES_AT_MOST` changes. A case takes a place under
+/// either only once both let it in, so one the other refuses spends
+/// neither.
 fn said(heard: &[(Message, i64)]) -> Vec<Case> {
     let to_keeper = format!("@{KEEPER}");
     heard
@@ -540,15 +542,20 @@ fn said(heard: &[(Message, i64)]) -> Vec<Case> {
                 .lines()
                 .flat_map(|line| cause_line(line, at))
                 .filter(|case| {
-                    !case.class.starts_with(folds::UNFOLDED)
+                    let folded = !case.class.starts_with(folds::UNFOLDED);
+                    let class_in = folded
                         || unfolded.contains(&case.class)
-                        || (unfolded.len() < UNFOLDED_PER_MESSAGE
-                            && unfolded.insert(case.class.clone()))
-                })
-                .filter(|case| {
-                    named.contains(&case.change)
-                        || (named.len() < MESSAGE_CHANGES_AT_MOST
-                            && named.insert(case.change.clone()))
+                        || unfolded.len() < UNFOLDED_PER_MESSAGE;
+                    let change_in =
+                        named.contains(&case.change) || named.len() < MESSAGE_CHANGES_AT_MOST;
+                    if !(class_in && change_in) {
+                        return false;
+                    }
+                    if !folded {
+                        unfolded.insert(case.class.clone());
+                    }
+                    named.insert(case.change.clone());
+                    true
                 })
                 .map(|case| Case {
                     said_in: Some(m.id.clone()),

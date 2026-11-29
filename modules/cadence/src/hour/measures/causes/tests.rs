@@ -220,6 +220,39 @@ fn one_message_counts_only_so_many_changes_across_its_lines() {
     }
 }
 
+/// Unfolded lines on new changes past the change cap are dropped by it,
+/// so they spend none of the message's unfolded places, and a later
+/// unfolded line on a change already counted still counts.
+#[test]
+fn a_case_the_change_cap_drops_spends_no_unfolded_place() {
+    let numbers: Vec<usize> = (1..=MESSAGE_CHANGES_AT_MOST).collect();
+    let mut text: Vec<String> = numbers
+        .chunks(CHANGES_PER_LINE)
+        .map(|chunk| {
+            let changes: Vec<String> = chunk.iter().map(|n| format!("core.nix#{n}")).collect();
+            format!("cause: flaky gate | change: {}", changes.join(", "))
+        })
+        .collect();
+    for n in 0..UNFOLDED_PER_MESSAGE {
+        text.push(format!("cause: junk {n} | change: core.nix#{}", 100 + n));
+    }
+    text.push("cause: junk last | change: core.nix#1".to_owned());
+    let cases = said(&[heard(sent(&text.join("\n"), 60, "@1JQPPC"))]);
+    assert!(
+        cases
+            .iter()
+            .any(|c| c.said == "junk last" && c.change == "core.nix#1"),
+        "an unfolded line on a change counted was refused, its place spent on cases the \
+         change cap dropped"
+    );
+    assert!(
+        cases
+            .iter()
+            .all(|c| !c.said.starts_with("junk ") || c.said == "junk last"),
+        "an unfolded line on a change past the cap was counted"
+    );
+}
+
 #[test]
 fn a_change_is_read_by_its_repository_however_it_is_written() {
     assert_eq!(
