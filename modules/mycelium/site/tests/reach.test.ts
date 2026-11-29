@@ -177,13 +177,44 @@ it("a session named by nothing but where it runs is named, with nobody to tell",
 });
 
 it("a session drawn in its starter's network, named by its plan, misses nothing", () => {
+  // TERN10 hears no network, and only the starter the page holds puts it
+  // in KESTRL's: the same session the map left with its machine's cells
+  // would be ungrouped, with that starter to tell.
   const now = reading([
     { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
-    { name: "TERN10", machine: "skiff", type: "session", started_by: "KESTRL", networks: [] },
+    { name: "TERN10", machine: "skiff", type: "session", networks: [] },
   ]);
   const named = { TERN10: "plan" };
-  const model = drew({ KESTRL: "orchestration.kestrl", TERN10: "orchestration.kestrl" }, named);
-  assert.deepEqual(reachOf(now, model).failures, []);
+  const startedBy = { TERN10: "KESTRL" };
+  const homed = drew(
+    { KESTRL: "orchestration.kestrl", TERN10: "orchestration.kestrl" },
+    named,
+    startedBy,
+  );
+  assert.deepEqual(reachOf(now, homed).failures, []);
+  const left = drew({ KESTRL: "orchestration.kestrl", TERN10: "#machine.skiff" }, named, startedBy);
+  assert.deepEqual(reachOf(now, left).failures, [
+    { cell: "TERN10", orchestration: null, owner: "KESTRL", why: "ungrouped" },
+  ]);
+});
+
+it("a cell of an orchestration the map fails to place is alone, whoever started it", () => {
+  // The map draws a cell with its starter only when it is in no network
+  // (view.js), and keeps such a cell out of what grows one network from
+  // another; a starter never excuses a cell of an orchestration left with
+  // its machine's cells.
+  const now = reading([
+    { name: "KESTRL", type: "session", networks: ["orchestration.kestrl"] },
+    { name: "TERN17", type: "session", started_by: "KESTRL", networks: ["quest.kestrl.tern17"] },
+  ]);
+  const model = drew(
+    { KESTRL: "orchestration.kestrl", TERN17: "#machine.skiff" },
+    {},
+    { TERN17: "KESTRL" },
+  );
+  assert.deepEqual(reachOf(now, model).failures, [
+    { cell: "TERN17", orchestration: "kestrl", owner: "KESTRL", why: "alone" },
+  ]);
 });
 
 it("a cell in a network with nothing but its address to go by is named", () => {
