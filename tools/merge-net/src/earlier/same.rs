@@ -346,13 +346,15 @@ fn same_or_past_tests(
     past
 }
 
-/// The paths A210E4CA's ruling of 29 November counts as tests: anything
-/// under a `tests` folder, a `tests.rs` or `*_tests.rs`, a `*.test.ts` or
-/// a `test_*.py`, as pathspecs leaving them out of a diff.
-const NOT_TESTS: [&str; 5] = [
-    ":(exclude,glob)**/tests/**",
+/// The paths counted as tests, as pathspecs leaving them out of a diff: a
+/// `tests.rs`, a `*.test.ts` or a `test_*.py`. A210E4CA's ruling of 29
+/// November also named a `tests` folder and `*_tests.rs`, but core's
+/// `lib.*` outputs and the repository's own rules are read from files
+/// under `tests/`, and code-health ships a `terraform_tests` module, so
+/// both stay code that a round must read. Every `mod tests;` in core is
+/// built for tests alone.
+const NOT_TESTS: [&str; 3] = [
     ":(exclude,glob)**/tests.rs",
-    ":(exclude,glob)**/*_tests.rs",
     ":(exclude,glob)**/*.test.ts",
     ":(exclude,glob)**/test_*.py",
 ];
@@ -360,10 +362,7 @@ const NOT_TESTS: [&str; 5] = [
 /// Whether `path` is a test path by [`NOT_TESTS`]' rules.
 fn is_test(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    path.starts_with("tests/")
-        || path.contains("/tests/")
-        || name == "tests.rs"
-        || name.ends_with("_tests.rs")
+    name == "tests.rs"
         || name.ends_with(".test.ts")
         || (name.starts_with("test_") && name.ends_with(".py"))
 }
