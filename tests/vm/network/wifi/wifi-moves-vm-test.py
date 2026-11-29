@@ -731,12 +731,14 @@ def test_a_card_whose_whole_network_drops_it_may_join_any_point_again(
     """A card warned its whole network drops it is let go of its point."""
     machine.succeed("systemctl start lantern-two")
     since = wifid.journal_now()
-    # What an earlier subtest kept, so the restart below is seen to take in this one's warning.
-    kept_before = machine.succeed("cat /run/wifid/kept/warned 2>/dev/null || true")
+    # Made just before the warning, so the file read past the stop below is seen to be written
+    # since, by this subtest's warning, and not left by an earlier subtest's.
+    marker = ""
     try:
         warning(machine, wifid)
         station = machine.succeed("wpa_cli -i wlan2 status | sed -n 's/^address=//p'").strip()
         since = wifid.journal_now()
+        marker = machine.succeed("mktemp").strip()
         machine.succeed(
             "hostapd_cli -p /run/hostapd-lantern-two -i wlan5"
             f" ess_disassoc {station} 300 https://api.lantern/ | grep -qx OK"
@@ -774,8 +776,9 @@ def test_a_card_whose_whole_network_drops_it_may_join_any_point_again(
         still_on_second(machine, "the restart")
         since = wifid.journal_now()
         machine.succeed("systemctl stop wifid")
+        written = machine.succeed(f"find /run/wifid/kept/warned -newer {marker}").strip()
         kept_now = machine.succeed("cat /run/wifid/kept/warned")
-        assert kept_now != kept_before, f"the warning wasn't kept past the stop:\n{kept_now}"
+        assert written, f"the warning wasn't kept past the stop, only an earlier:\n{kept_now}"
         assert json.loads(kept_now)["wlan2"]["point"].lower() == SECOND, (
             f"the warning kept past the stop names another point than {SECOND}:\n{kept_now}"
         )
@@ -813,6 +816,8 @@ def test_a_card_whose_whole_network_drops_it_may_join_any_point_again(
         )
     finally:
         machine.log(machine.succeed(f"journalctl -o short-precise --after-cursor='{since}'"))
+        if marker:
+            machine.succeed(f"rm -f {marker}")
         machine.succeed("systemctl stop lantern-two")
 
 

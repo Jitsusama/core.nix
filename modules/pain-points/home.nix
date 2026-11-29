@@ -15,9 +15,13 @@
 # in mycelium's command line while it runs. A pain no live cell of its own
 # takes, said to the void or in a session that has ended, goes with his
 # words to a live holder of its subject that the subject's hub names, and
-# only with no hub to take it to the fallback routes.json names. It reads
-# the asks and misses ledgers, and writes into the misses ledger a line for
-# each pain it sent, with his words, kept until its fix runs, and into the
+# only with no hub to take it to the fallback routes.json names. A pain
+# said in a cell routes.json's `apart` names goes to that cell alone, and
+# to no one once it has ended; the ledgers' keeper never hears of it. A
+# build older than `apart` refuses a routes.json naming it, so take it out
+# before rolling back. It reads the asks and misses ledgers, and writes
+# into the misses ledger a line for each pain it sent but those kept
+# apart, with his words, kept until its fix runs, and into the
 # harness's needs folder a need for each pain put to a hub, holding the
 # subject's words and never his; it never sends to the void, and sends
 # and writes nothing until routes.json, beside its state, names who it

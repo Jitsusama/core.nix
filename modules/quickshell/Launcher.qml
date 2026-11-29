@@ -101,6 +101,7 @@ import "launcher/PlaceRow.js" as PlaceRow
 import "launcher/SystemPart.js" as SystemPart
 import "launcher/Weighing.js" as Weighing
 import "launcher/WidestVerb.js" as WidestVerb
+import "launcher/FootReturn.js" as FootReturn
 import "launcher/CommandRow.js" as CommandRow
 import "launcher/KeysHeld.js" as KeysHeld
 import "launcher/Awaited.js" as Awaited
@@ -3424,6 +3425,13 @@ Scope {
                 [":", hints.commands ?? ""]]
                 .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
         }
+        // A row whose Return does nothing says no Return, its other keys
+        // kept (FootReturn.js), as a safe-word stop with no link.
+        return FootReturn.keysOf(choice, rowKeys(choice));
+    }
+
+    // A row's keys, as the foot says them outside a drawer and visual.
+    function rowKeys(choice) {
         // The row landed on says the act a second Return does, its verb in
         // strong and its key in text, as the selected row's name and note
         // are, since it's the one key that changes something now and rank
