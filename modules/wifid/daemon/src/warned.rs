@@ -11,10 +11,16 @@
 //! where the laptop has been, which a folder on the disk would hold on
 //! to past every boot. Each is kept by the boot clock (`Boot`), which
 //! the folder never outlives, as an `Instant` means nothing to the next
-//! wifid, and is read back as the time it has left. A warning run out stays in the file until the
-//! next is kept, but is never read back. A file that can't be read as
-//! wifid starts is read again before a warning is first kept over it, as
-//! the warning, written whole, would otherwise take every other card's.
+//! wifid, and is read back as the time it has left. A warning run out
+//! stays in the file until the next is kept: read back, it keeps no point
+//! off, but a keep-off timed again by it as the machine wakes ends then
+//! (`Warned::ends`). A file that can't be read as wifid starts, or whose
+//! warnings can't be timed then as the boot clock can't be read, is read
+//! again before a warning is first kept over it, as the warning, written
+//! whole, would otherwise take every other card's.
+//!
+//! Long because its cases, over half of it, stay beside the private
+//! steps they prove, as every module in wifid keeps them.
 //!
 //! A warning the chooser forgot as its card came back to the point
 //! (`State::warned_off`) is still kept here, so a wifid started again
@@ -26,6 +32,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
+use std::mem;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -46,19 +53,15 @@ pub struct Boot(Duration);
 impl Boot {
     /// Now, on the boot clock.
     pub fn now() -> io::Result<Boot> {
-        let mut now = libc::timespec {
-            tv_sec: 0,
-            tv_nsec: 0,
-        };
-        // SAFETY: the call writes only the time it's handed, which
-        // outlives it.
-        let read = unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &raw mut now) };
-        if read != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        let seconds = u64::try_from(now.tv_sec).map_err(io::Error::other)?;
-        let nanos = u32::try_from(now.tv_nsec).map_err(io::Error::other)?;
-        Ok(Boot(Duration::new(seconds, nanos)))
+        Boot::read_by(clock_now)
+    }
+
+    /// Now, on the boot clock, as `read` reads the clock of an id. The
+    /// tests read through it, as on a machine that never slept the
+    /// monotonic clock reads as the boot clock does, so only the id a
+    /// read asks for tells them apart.
+    fn read_by(read: impl FnOnce(libc::clockid_t) -> io::Result<Duration>) -> io::Result<Boot> {
+        read(libc::CLOCK_BOOTTIME).map(Boot)
     }
 
     /// Milliseconds since the machine started.
@@ -83,6 +86,10 @@ pub struct Warned {
     /// Whether the file couldn't be read as wifid started, so is read
     /// again before a warning is first kept over it.
     unread: bool,
+    /// What reading the file again forgot, said once a warning is next
+    /// written: a write that fails keeps it to say with the one after,
+    /// as the file isn't read again.
+    untold: Vec<String>,
 }
 
 impl Warned {
@@ -92,6 +99,18 @@ impl Warned {
             file: file.to_path_buf(),
             kept: BTreeMap::new(),
             unread: false,
+            untold: Vec::new(),
+        }
+    }
+
+    /// None taken in from this file, which is read again before a warning
+    /// is first kept over it, as the boot clock its warnings are timed by
+    /// couldn't be read as wifid started. Begun as `none`, the first
+    /// warning kept would write over every other card's still lasting.
+    pub fn unread(file: &Path) -> Warned {
+        Warned {
+            unread: true,
+            ..Warned::none(file)
         }
     }
 
@@ -107,7 +126,10 @@ impl Warned {
     /// same forgetting at every start until the next warning, as if it
     /// were new. A file it couldn't read is never written over, as it may
     /// read later with other cards' warnings still lasting in it; it's
-    /// read again before the first warning is kept over it instead.
+    /// read again before the first warning is kept over it instead. So
+    /// each forgetting is said once but a file's that can't be read: each
+    /// start that can't read it says so again, as each forgets anew what
+    /// the file may hold.
     pub fn kept_in(file: &Path, now: Boot) -> (Warned, Vec<String>) {
         let (warned, mut forgotten) = Warned::found_in(file, now);
         if !forgotten.is_empty()
@@ -215,7 +237,8 @@ impl Warned {
     /// then, in place of the card's warning before, and forgets every
     /// warning that has run out, `now` being `boot` on the boot clock.
     /// Says, for the journal, what it forgot of a file read again as it
-    /// couldn't be read when wifid started.
+    /// couldn't be read when wifid started, once a warning is written over
+    /// it: a write that fails says it with the next that doesn't.
     pub fn warned(
         &mut self,
         card: &str,
@@ -223,11 +246,10 @@ impl Warned {
         until: Instant,
         (now, boot): (Instant, Boot),
     ) -> io::Result<Vec<String>> {
-        let said = if self.unread {
-            self.read_again(boot)
-        } else {
-            Vec::new()
-        };
+        if self.unread {
+            let forgotten = self.read_again(boot);
+            self.untold.extend(forgotten);
+        }
         let since = boot.millis();
         self.kept.retain(|_, kept| kept.ends > since);
         let kept = Kept {
@@ -236,7 +258,7 @@ impl Warned {
         };
         self.kept.insert(card.to_owned(), kept);
         self.keep()?;
-        Ok(said)
+        Ok(mem::take(&mut self.untold))
     }
 
     /// Writes the warnings whole or not at all, readable by wifid alone.
@@ -285,6 +307,23 @@ fn warnings_in(file: &Path) -> Result<BTreeMap<String, Kept>, Unkept> {
         Err(error) => return Err(Unkept::Unreadable(error)),
     };
     serde_json::from_slice(&read).map_err(Unkept::Unlike)
+}
+
+/// The time on the clock of that id, since its start.
+fn clock_now(clock: libc::clockid_t) -> io::Result<Duration> {
+    let mut now = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: the call writes only the time it's handed, which outlives
+    // it.
+    let read = unsafe { libc::clock_gettime(clock, &raw mut now) };
+    if read != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let seconds = u64::try_from(now.tv_sec).map_err(io::Error::other)?;
+    let nanos = u32::try_from(now.tv_nsec).map_err(io::Error::other)?;
+    Ok(Duration::new(seconds, nanos))
 }
 
 /// A duration in whole milliseconds, as many as a `u64` holds.
@@ -691,6 +730,50 @@ mod tests {
     }
 
     #[test]
+    fn what_a_file_read_again_forgot_is_said_once_a_warning_is_written_over_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("warned");
+        fs::create_dir(&file).expect("a folder where the file goes");
+        let (now, start) = (Instant::now(), boot(600));
+        let (mut warned, _) = Warned::kept_in(&file, start);
+        // Readable again, with a warning past any keep-off, which reading
+        // it again forgets.
+        fs::remove_dir(&file).expect("the folder gone");
+        let past = BTreeMap::from([(
+            "wlan3",
+            Kept {
+                point: HALL.to_owned(),
+                ends: start.millis() + millis_of(LONGEST) + 1,
+            },
+        )]);
+        fs::write(&file, serde_json::to_vec(&past).expect("json")).expect("a file");
+        // A folder where the warnings are first written whole, which no
+        // file can be opened as, even by root.
+        let partial = file.with_extension("partial");
+        fs::create_dir(&partial).expect("a folder in the way");
+        let until = now + Duration::from_secs(60);
+        let failed = warned.warned("wlan2", DESK, until, (now, start));
+        assert!(
+            failed.is_err(),
+            "a warning was written past a folder in its way: {failed:?}"
+        );
+        fs::remove_dir(&partial).expect("the folder gone");
+
+        let said = warned
+            .warned("wlan2", DESK, until, (now, start))
+            .expect("kept");
+
+        assert_eq!(
+            said,
+            vec![format!(
+                "forgets wlan3's warning from {HALL}, as it would outlast any keep-off; wlan3 \
+                 isn't kept off it"
+            )],
+            "what a file read again forgot was lost with a write that failed"
+        );
+    }
+
+    #[test]
     fn no_file_says_nothing_forgotten() {
         let folder = tempfile::tempdir().expect("a folder");
 
@@ -699,6 +782,26 @@ mod tests {
         assert!(
             warned.kept.is_empty() && forgotten.is_empty(),
             "a boot with no warning yet said one was forgotten: {forgotten:?}"
+        );
+    }
+
+    #[test]
+    fn the_boot_clock_is_the_one_that_counts_a_sleep() {
+        // On a machine that never slept the monotonic clock reads as the
+        // boot clock does, so each is read here as it would be once the
+        // machine had slept a quarter of an hour.
+        let up = Duration::from_secs(3);
+        let slept = Duration::from_mins(15);
+
+        let read = Boot::read_by(|clock| match clock {
+            libc::CLOCK_BOOTTIME => Ok(up + slept),
+            _ => Ok(up),
+        });
+
+        assert_eq!(
+            read.ok(),
+            Some(Boot(up + slept)),
+            "the boot clock wasn't the clock that counts the time asleep"
         );
     }
 

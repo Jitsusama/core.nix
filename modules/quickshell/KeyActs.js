@@ -36,11 +36,14 @@ function saysOnly(act, line) {
 // ("start", Launcher.qml's fill, out at the top) where the selected row
 // has one (`fills`); a question only started finished first ("question"),
 // with no row selected or an answer's; what's typed finished
-// ("rest") on any other row, or with no answer; and with only an answer,
-// the answer in the question's place ("answer"), unless it does something
-// or says nothing, which leaves nothing to put there. A command's row is
-// never an answer's, which has no start, so "start" and "question" never
-// both apply and their order changes nothing.
+// ("rest") on any other row; and with only an answer, the answer in the
+// question's place ("answer"), unless it does something or says nothing,
+// which leaves nothing to put there. A command's row is never an
+// answer's, which has no start, so "start" and "question" never both
+// apply and their order changes nothing. With neither a row nor an
+// answer it finishes what's typed too, only as a guard: the launcher
+// shows no completion then (Launcher.qml's completion), so never asks,
+// but completing still never reads an answer that isn't there.
 function completing(field) {
     if (field.completion === "") {
         return "";
@@ -69,8 +72,8 @@ function answerPut(answer) {
 
 // Everything completing answers, each a case of Launcher.qml's
 // onCompleted, so tests/query-keys.qml can hold that its cases answer
-// only these and reach every one. A function, as everything else this
-// file gives is.
+// only these and reach every one, and that Launcher.qml's case labels
+// are these. A function, as everything else this file gives is.
 function completions() {
     return ["", "start", "question", "rest", "answer"];
 }
