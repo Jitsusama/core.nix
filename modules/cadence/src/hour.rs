@@ -196,9 +196,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     print!("{card}");
     // A look by hand lacks the timer's checkouts, so it can read a closed
     // miss as open: only the run sending the card keeps the hour and owes.
-    let Some(to) = to else {
-        return Ok(());
-    };
+    let Some(to) = to else { return Ok(()) };
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
