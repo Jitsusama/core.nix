@@ -274,12 +274,13 @@ def opened_home(
     was kept, as every opening but a shell's first does. Given LAB_WHOLE=first, the shell starts
     again first and home opens once niri says nothing sees the screen, before warming keeps it,
     so each is whole and the first since the shell started, as two of Joel's three whole
-    openings were (2026-11-27), with copies and asks shown. One that warming kept first fails, rather than being timed as kept among the whole; and the first word
-    is typed, and LAB_STEP's place stepped into, untimed again after it, as the restart threw
-    away the shell that was warmed, so no round's step is timed on a shell never stepped. Given
-    LAB_ROWS, it gives too how many rows each kind asked for made, from the ask until the line
-    was said, the shell's tally read after the restart and once the line is out, so neither read
-    lands inside the opening; none asked, None.
+    openings were (2026-11-27), with copies and asks shown. One that warming kept first fails,
+    rather than being timed as kept among the whole; and the first word is typed, and
+    LAB_STEP's place stepped into, untimed again after it, as the restart threw away the shell
+    that was warmed, so no round's step is timed on a shell never stepped. Given LAB_ROWS, it
+    gives too how many rows each kind asked for made, from the ask until the line was said, the
+    shell's tally read after the restart and once the line is out, so neither read lands inside
+    the opening; none asked, None.
     """
     if whole == "first":
         restarted(shell, profiling)
