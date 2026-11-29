@@ -7,7 +7,8 @@ mark or doesn't, runs the probe on it as a live page's test does
 (live_page.py's PAGE_CHECKS), and reads only whether its answer asks for
 the mark, since a page this small lacks much else the probe asks for. The
 cases pin that rule from both sides: a mark in the head or just before it
-passes, and one only further up, or only in the switch's icons, fails. The
+passes, and one only further up, only in a skip link just before the head,
+or only in the switch's icons, fails. The
 probe's path comes from WEB_SKILL, as the check running this sets it, and
 its browser and tab from probe_browser.py, loaded as a plugin.
 """
@@ -68,6 +69,34 @@ def test_an_element_just_before_the_head_with_no_mark_fails(tab: Page) -> None:
     sits ahead of it, as a banner's would.
     """
     assert NO_MARK in probed(tab, masthead(MARK + SKIP, ""))
+
+
+def test_a_mark_two_elements_before_the_head_fails(tab: Page) -> None:
+    """A drawing with a banner between it and the head is no mark of the head's."""
+    assert NO_MARK in probed(tab, masthead(f"{SKIP}{MARK}<p>A banner</p>", ""))
+
+
+def test_a_mark_only_in_a_skip_link_just_before_the_head_fails(tab: Page) -> None:
+    """A skip link's icon is no mark, though the skip link is the element just before the head.
+
+    A page built to the skill with no wrapper puts its skip link there.
+    """
+    skip = f'<a class="skip" href="#main">{MARK}Skip to the page</a>'
+    assert NO_MARK in probed(tab, masthead(skip, ""))
+
+
+def test_a_mark_only_in_an_in_page_link_just_before_the_head_fails(tab: Page) -> None:
+    """A link to a part of the page skips to it, whatever its class, so its icon is no mark."""
+    skip = f'<a href="#main">{MARK}Skip to the page</a>'
+    assert NO_MARK in probed(tab, masthead(skip, ""))
+
+
+def test_a_mark_only_in_a_skip_link_inside_the_element_before_the_head_fails(
+    tab: Page,
+) -> None:
+    """A wrapper just before the head lends no mark to a skip link's icon it holds."""
+    wrapper = f'<div class="top"><a class="skip" href="#main">{MARK}Skip</a></div>'
+    assert NO_MARK in probed(tab, masthead(wrapper, ""))
 
 
 def test_the_switchs_icons_are_no_mark(tab: Page) -> None:

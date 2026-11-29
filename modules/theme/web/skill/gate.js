@@ -78,14 +78,24 @@
   // page on the live sites' head draws its mark just before the head rather
   // than in it, since the head holds only its parts (sites.md), so what
   // comes just before the first <header> counts as its masthead too: only
-  // that one element, so a skip link's icon or a banner further up can't
-  // stand in for a mark the head lacks.
+  // that one element, and nothing in it that skips to a part of the page,
+  // so a banner further up, or a skip link's icon where the skip link (or
+  // the wrapper holding it) comes just before the head, can't stand in for
+  // a mark the head lacks.
   const head = page.querySelector("header");
-  const masthead = head === null ? [] : [head, head.previousElementSibling].filter(Boolean);
+  const justBefore = head?.previousElementSibling ?? null;
+  const masthead = head === null ? [] : [head, justBefore].filter(Boolean);
+  const skipsHere = 'a.skip, a[href^="#"]';
   const marks = [];
   for (const part of masthead) {
     const drawings = part.matches("svg") ? [part] : [...part.querySelectorAll("svg")];
-    marks.push(...drawings.filter((drawing) => drawing.closest('[role="radiogroup"]') === null));
+    marks.push(
+      ...drawings.filter(
+        (drawing) =>
+          drawing.closest('[role="radiogroup"]') === null &&
+          (part !== justBefore || drawing.closest(skipsHere) === null),
+      ),
+    );
   }
   if (marks.length === 0) {
     missing.push("the site's mark, drawn as inline SVG in the first <header> or just before it");
