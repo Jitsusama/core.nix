@@ -83,7 +83,14 @@ pub(super) fn cut_command(
         if let Some(reading) = reading {
             let _ = reading.failed("no thread to read with");
         }
-        return cut_off(context, config, &id, period, cut);
+        return cut_off(
+            context,
+            config,
+            &id,
+            period,
+            cut,
+            "no thread could be made to read the history in time",
+        );
     }
     match heard.recv_timeout(READ_WITHIN) {
         Ok(read) => {
@@ -106,7 +113,7 @@ pub(super) fn cut_command(
             if let Some(reading) = reading {
                 let _ = reading.failed("cut off");
             }
-            cut_off(context, config, &id, period, cut)
+            cut_off(context, config, &id, period, cut, &slow())
         }
         // The read ended without a word, as only a panic ends it, which
         // is a fault of ours and not the history being slow.
@@ -215,28 +222,31 @@ fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<V
     }
 }
 
-/// What a report cut off before the history was read gives: the words the
-/// watch last wrote for it, for a person, and a try-again saying so.
+/// Why a read of the history past `READ_WITHIN` was cut off.
+pub(super) fn slow() -> String {
+    format!(
+        "the history took longer than {} s to read",
+        READ_WITHIN.as_secs()
+    )
+}
+
+/// What a report cut off before the history was read, for the reason
+/// `why`, gives: the words the watch last wrote for it, for a person, and
+/// a try-again saying so.
 pub(super) fn cut_off(
     context: &Context,
     config: &Config,
     id: &str,
     period: Period,
     cut: Cut,
+    why: &str,
 ) -> Result<(), Failure> {
     let asked = format!(
         "spend-watch report {} by {} --wait",
         period.words()[0],
         cut.id()
     );
-    let failure = Failure::new(
-        Exit::TryAgain,
-        format!(
-            "the history took longer than {} s to read",
-            READ_WITHIN.as_secs()
-        ),
-    )
-    .try_this(asked);
+    let failure = Failure::new(Exit::TryAgain, why).try_this(asked);
     match given_when_cut_off(context.format(), config, id) {
         Some((words, at)) => {
             wrote(context.say(&words))?;
