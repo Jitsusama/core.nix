@@ -74,6 +74,10 @@ const NET_RULES: &str = "80ECO2";
 const NET: &str = "D5QEKR";
 const BUMPS: &str = "0FX11G";
 
+/// Where the machine's switches are kept, under the state folder, named
+/// here alone so the hour and its measures read the one record.
+const SWITCHES: &str = "integration/switches.jsonl";
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
 /// prints the hour's card, and sends it to the address given, the
 /// orchestrator's; one without `--to` is a look, keeping nothing. Each
@@ -385,7 +389,7 @@ fn gather(
     // hour has this one's count to read against.
     let (asks, asks_unread) = ledger::whole(&mission.join("asks.jsonl"), &mut kept.asks, now);
     let asks_unread = kept.unread.clone().or(asks_unread);
-    let switches = text(&state_home.join("integration/switches.jsonl"));
+    let switches = text(&state_home.join(SWITCHES));
     // The work system's findings count against their owners, and one
     // naming none is the orchestrator's to assign.
     let findings = measures::findings(
