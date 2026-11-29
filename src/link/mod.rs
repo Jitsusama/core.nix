@@ -52,6 +52,7 @@ mod declared_heard;
 pub mod dial;
 pub mod discovery;
 pub mod hands;
+mod held_once;
 pub mod membership;
 mod paced;
 pub mod refused;
@@ -3027,11 +3028,18 @@ impl<S: Store> End<S> {
     /// is started again for what is sent to it, so its address stands on
     /// every machine, not only this one, while it waits.
     fn living(&self) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
-        let held = self.held.as_deref().map(hold::held).unwrap_or_default();
+        // One reading of presence, and of holds, shared by every link told
+        // of the same change.
+        let reading = self.store.reading();
+        let held = self
+            .held
+            .as_deref()
+            .map(|dir| held_once::held(dir, &reading))
+            .unwrap_or_default();
         let boot = self.said.parks.then(store::folders::boot_id);
-        self.store
-            .presences()
-            .into_iter()
+        reading
+            .presences
+            .iter()
             .filter(|presence| {
                 presence.elsewhere.is_none()
                     && (presence.lives
@@ -3040,8 +3048,8 @@ impl<S: Store> End<S> {
                             .is_some_and(|boot| parked_in(&presence.body, boot.as_deref())))
             })
             .map(|presence| {
-                let id = mesh::held_by(&presence, &held).map(|one| one.id.clone());
-                (presence.session, (presence.body, id))
+                let id = mesh::held_by(presence, &held).map(|one| one.id.clone());
+                (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
     }

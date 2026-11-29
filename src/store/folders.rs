@@ -39,8 +39,9 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::ends::Ends;
-use super::folder::{Folder, Kind, Stamp};
-use super::{Change, Changes, Claim, Presence, Store};
+use super::folder::{Folder, Kind, Stamp, stamp_at};
+use super::reading::{Made, Shared};
+use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
@@ -115,11 +116,15 @@ pub struct Folders {
     ended: Arc<Mutex<BTreeSet<i32>>>,
     /// Each reader of this store's changes, told of an end said here.
     told: Arc<Mutex<Vec<mpsc::UnboundedSender<Change>>>>,
-    /// Each presence as last read, by its path, kept until its file is
-    /// another: each session rewrites its own every 30 seconds, and the
+    /// Each presence as last read, by its file's name, kept until its file
+    /// is another: each session rewrites its own every 30 seconds, and the
     /// node reads them all as any one changes, so reading only those that
-    /// changed keeps an idle node from reading 150 files a second.
-    kept: Arc<Mutex<BTreeMap<PathBuf, Kept>>>,
+    /// changed keeps an idle node from reading 150 files a second. Kept by
+    /// name, not path, so walking it compares no path's parts.
+    kept: Arc<Mutex<BTreeMap<String, Kept>>>,
+    /// The one reading of every presence the links share, made again only
+    /// once presence has changed.
+    reading: Arc<Shared>,
     /// Whether each session's process lives, as last judged.
     judged: Arc<Judged>,
     /// The machines a link last said it reached as a worker since this
@@ -186,11 +191,14 @@ struct Verdict {
     times: u32,
 }
 
-/// A presence as it was read, and the stamp of the file it was read from.
+/// A presence as it was read, what it says of its session, and the stamp
+/// of the file it was read from: its facts are read from its body once,
+/// not at every reading of the store.
 #[derive(Debug)]
 struct Kept {
     stamp: Stamp,
     body: Option<Arc<Value>>,
+    facts: Option<Arc<Facts>>,
 }
 
 impl Folders {
@@ -209,6 +217,7 @@ impl Folders {
             ended: Arc::default(),
             told: Arc::default(),
             kept: Arc::default(),
+            reading: Arc::default(),
             judged: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
@@ -250,10 +259,20 @@ impl Folders {
             .unwrap_or_default()
     }
 
-    /// Each presence in the folder, read again only where its file changed
-    /// since it was last read, and none kept of one gone; each shared, not
-    /// copied, with what reads it.
+    /// Each presence in the folder, as [`Self::presence_records`] reads it.
+    #[cfg(test)]
     fn presence_bodies(&self) -> Vec<Arc<Value>> {
+        self.presence_records()
+            .into_iter()
+            .map(|(body, _)| body)
+            .collect()
+    }
+
+    /// Each presence in the folder, with what it says of its session where
+    /// that reads, read again only where its file changed since it was last
+    /// read, and none kept of one gone; each shared, not copied, with what
+    /// reads it.
+    fn presence_records(&self) -> Vec<(Arc<Value>, Option<Arc<Facts>>)> {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
@@ -262,7 +281,6 @@ impl Folders {
             kept.clear();
             return Vec::new();
         };
-        let dir = self.presence();
         #[cfg(test)]
         self.counted.listed.fetch_add(1, Ordering::Relaxed);
         // Each file is only looked at, never opened, unless its stamp moved:
@@ -273,18 +291,110 @@ impl Folders {
             let Ok(Some(stamp)) = folder.stamp(&name) else {
                 continue;
             };
-            let path = dir.join(&name);
-            let one = match kept.remove(&path).filter(|one| one.stamp == stamp) {
+            let one = match kept.remove(&name).filter(|one| one.stamp == stamp) {
                 Some(same) => same,
                 None => match kept_from(stamp, folder.read(&name)) {
-                    Some(read) => read,
+                    Some(read) => {
+                        #[cfg(test)]
+                        if read.body.is_some() {
+                            self.counted.parsed.fetch_add(1, Ordering::Relaxed);
+                        }
+                        read
+                    }
                     None => continue,
                 },
             };
-            seen.insert(path, one);
+            seen.insert(name, one);
         }
         *kept = seen;
-        kept.values().filter_map(|one| one.body.clone()).collect()
+        kept.values()
+            .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
+            .collect()
+    }
+
+    /// Every presence as it stands now, read from the folder, its owners
+    /// judged, and when the first verdict it holds is due again.
+    fn read_presences(&self) -> Made {
+        let boot = boot_id();
+        let ended = self.ended_processes().clone();
+        let read: Vec<(Arc<Facts>, Arc<Value>)> = self
+            .presence_records()
+            .into_iter()
+            .filter_map(|(body, facts)| Some((facts?, body)))
+            .collect();
+        let owners = read
+            .iter()
+            .filter(|(facts, _)| facts.machine.is_none())
+            .filter_map(|(facts, _)| facts.owner.as_ref())
+            .collect();
+        self.forget_judged(&owners);
+        let presences = read
+            .iter()
+            .map(|(facts, body)| {
+                let elsewhere = facts.machine.clone();
+                let lives = elsewhere.is_some() || self.own_lives(facts, &ended, boot.as_deref());
+                Presence {
+                    session: facts.session.clone(),
+                    unreachable_since: elsewhere.as_ref().and(facts.unreachable_since),
+                    elsewhere,
+                    lives,
+                    body: Arc::clone(body),
+                }
+            })
+            .collect();
+        Made {
+            reading: Reading::new(presences),
+            until: self.judged_until(),
+        }
+    }
+
+    /// When `reading`'s verdicts are due again, where an end told since it
+    /// was made has ended none of the sessions it holds as living here:
+    /// each is judged again, once for every clone, as the verdicts are
+    /// shared. Those it holds as ended stay so, since an ended process
+    /// never lives again, and a process said present again moves the
+    /// generation.
+    fn still_judged(&self, reading: &Reading) -> Option<Instant> {
+        let boot = boot_id();
+        let unmoved = reading
+            .presences
+            .iter()
+            .filter(|presence| presence.elsewhere.is_none() && presence.lives)
+            .all(|presence| {
+                // The owner of one judged living was read from its body.
+                presence
+                    .body
+                    .get("owner")
+                    .and_then(|owner| Owner::deserialize(owner).ok())
+                    .is_some_and(|owner| self.lives(&owner, boot.as_deref()))
+            });
+        unmoved.then(|| self.judged_until())
+    }
+
+    /// When the earliest verdict kept on a process is due to be judged
+    /// again, or [`JUDGED_FOR`] from now where none is kept.
+    fn judged_until(&self) -> Instant {
+        let verdicts = self
+            .judged
+            .verdicts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        verdicts
+            .values()
+            .map(|verdict| verdict.at)
+            .min()
+            .unwrap_or_else(Instant::now)
+            + JUDGED_FOR
+    }
+
+    /// Says the node itself wrote the presence `file`, once the write has
+    /// landed, whether or not it took: no clone reads presence as it stood
+    /// before from here, and a watch that sees the write after finds it
+    /// seen.
+    fn wrote(&self, file: &str) {
+        let stamp = stamp_at(&self.presence().join(file)).ok().flatten();
+        self.reading.saw(file, stamp);
+        self.reading.moved();
     }
 
     /// Whether `owner`'s process lives, judged again only once an end may
@@ -475,37 +585,14 @@ impl Store for Folders {
         write_in(&messages, &file, body).map(|()| true)
     }
 
-    fn presences(&self) -> Vec<Presence> {
-        let boot = boot_id();
-        let ended = self.ended_processes().clone();
-        let read: Vec<(Facts, Arc<Value>)> = self
-            .presence_bodies()
-            .into_iter()
-            .filter_map(|body| {
-                #[cfg(test)]
-                self.counted.parsed.fetch_add(1, Ordering::Relaxed);
-                Some((Facts::deserialize(&*body).ok()?, body))
-            })
-            .collect();
-        let owners = read
-            .iter()
-            .filter(|(facts, _)| facts.machine.is_none())
-            .filter_map(|(facts, _)| facts.owner.as_ref())
-            .collect();
-        self.forget_judged(&owners);
-        read.into_iter()
-            .map(|(facts, body)| {
-                let lives =
-                    facts.machine.is_some() || self.own_lives(&facts, &ended, boot.as_deref());
-                Presence {
-                    session: facts.session,
-                    unreachable_since: facts.machine.as_ref().and(facts.unreachable_since),
-                    elsewhere: facts.machine,
-                    lives,
-                    body,
-                }
-            })
-            .collect()
+    fn reading(&self) -> Arc<Reading> {
+        // One reading a generation, shared by every clone: the links told
+        // of one change read the folder once between them.
+        self.reading.reading(
+            &self.judged.ends,
+            || self.read_presences(),
+            |reading| self.still_judged(reading),
+        )
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
@@ -629,7 +716,9 @@ impl Store for Folders {
         fields.remove(UNREACHABLE_SEEN);
         fields.remove(UNREACHABLE_SEEN_FOR);
         fields.insert(MACHINE.to_owned(), Value::String(machine.to_owned()));
-        write_in(&presence, &file, &body)
+        let written = write_in(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn mark_unreachable(
@@ -665,7 +754,9 @@ impl Store for Folders {
                 fields.insert(UNREACHABLE.to_owned(), Value::from(since));
             }
         }
-        rewrite_mark(&presence, &file, &body)
+        let written = rewrite_mark(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn put_away_unreachable(&self, session: &str, machine: &str, at: i64) -> io::Result<()> {
@@ -690,14 +781,18 @@ impl Store for Folders {
             .unwrap_or(0);
         let all = earlier.saturating_add(at.saturating_sub(seen).max(0));
         fields.insert(UNREACHABLE_SEEN_FOR.to_owned(), Value::from(all));
-        rewrite_mark(&presence, &file, &body)
+        let written = rewrite_mark(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn keep_presence(&self, session: &str, machine: &str) -> io::Result<()> {
-        match self.carried(session, machine)? {
-            Some((presence, file)) => presence.touch(&file, SystemTime::now()),
-            None => Ok(()),
-        }
+        let Some((presence, file)) = self.carried(session, machine)? else {
+            return Ok(());
+        };
+        let touched = presence.touch(&file, SystemTime::now());
+        self.wrote(&file);
+        touched
     }
 
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {
@@ -711,7 +806,9 @@ impl Store for Folders {
         {
             eprintln!("couldn't keep {session} from {machine} as gone: {error}");
         }
-        presence.remove(&file)?;
+        let removed = presence.remove(&file);
+        self.wrote(&file);
+        removed?;
         self.put_leases(session, machine, &[])
     }
 
@@ -754,14 +851,20 @@ impl Store for Folders {
                 "startTicks": mine.start_ticks,
             }),
         );
-        write_in(&presence, &file, &body)
+        let written = write_in(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn remove_own_presence(&self, session: &str) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let presence = self.folder("presence")?;
         match read_in::<Facts>(&presence, &file) {
-            Some(held) if held.owner == Some(Owner::mine()) => presence.remove(&file),
+            Some(held) if held.owner == Some(Owner::mine()) => {
+                let removed = presence.remove(&file);
+                self.wrote(&file);
+                removed
+            }
             _ => Ok(()),
         }
     }
@@ -963,11 +1066,14 @@ impl Store for Folders {
             ended.retain(|&each| process_exists(each));
             ended.insert(pid);
         }
+        // Before telling, so no clone told reads the reading from before.
+        self.reading.moved();
         self.tell_presence();
     }
 
     fn present(&self, pid: i32) {
         if self.ended_processes().remove(&pid) {
+            self.reading.moved();
             self.tell_presence();
         }
     }
@@ -989,7 +1095,11 @@ impl Store for Folders {
             move |only: Option<Vec<String>>| watch_ends(&ends, &root, only)
         };
         watching(None);
+        let reading = Arc::clone(&self.reading);
         let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
+            // Before any change is told, so no link told reads presence as
+            // it stood before it.
+            moves(&reading, &presence, &event);
             let written: Vec<String> = event.as_ref().map_or_else(
                 |_| Vec::new(),
                 |event| {
@@ -1074,10 +1184,37 @@ impl Store for Folders {
                 folders[at].display()
             )));
         }
+        // Only now does a reading stand to be kept: this watch tells it
+        // of every change to presence the node doesn't make itself.
+        let watch = self.reading.watch();
         Ok(Changes {
             changes,
-            keep: Box::new((watcher, ends)),
+            keep: Box::new((watcher, ends, watch)),
         })
+    }
+}
+
+/// Moves `reading`'s generation where `event` may have changed a presence
+/// in `presence`, the folder: once for every watch that sees it, as each
+/// presence's stamp is new to only the first. A failed or overflowing
+/// watch may have missed one, so moves it outright. A stamp given new
+/// permissions moves it too, as a presence the store can't read reads as
+/// none.
+fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
+    match event {
+        Err(_) => reading.moved(),
+        Ok(event) if event.need_rescan() => reading.moved(),
+        Ok(event) if matches!(event.kind, EventKind::Access(_)) => {}
+        Ok(event) => {
+            for path in &event.paths {
+                if path.parent() != Some(presence) || !is_record(path) {
+                    continue;
+                }
+                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+                    reading.saw(name, stamp_at(path).ok().flatten());
+                }
+            }
+        }
     }
 }
 
@@ -1092,7 +1229,7 @@ const fn alters(kind: EventKind) -> bool {
 }
 
 /// What a presence says of where its session runs and what holds it.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 struct Facts {
     session: String,
     owner: Option<Owner>,
@@ -1169,11 +1306,20 @@ fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
 /// open.
 fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
     match read {
-        Ok(Some(bytes)) => Some(Kept {
+        Ok(Some(bytes)) => {
+            let body: Option<Value> = serde_json::from_slice(&bytes).ok();
+            let facts = body.as_ref().and_then(|body| Facts::deserialize(body).ok());
+            Some(Kept {
+                stamp,
+                body: body.map(Arc::new),
+                facts: facts.map(Arc::new),
+            })
+        }
+        Err(error) if fails_for_the_file(&error) => Some(Kept {
             stamp,
-            body: serde_json::from_slice(&bytes).ok().map(Arc::new),
+            body: None,
+            facts: None,
         }),
-        Err(error) if fails_for_the_file(&error) => Some(Kept { stamp, body: None }),
         Ok(None) | Err(_) => None,
     }
 }
