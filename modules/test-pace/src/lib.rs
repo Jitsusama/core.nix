@@ -29,8 +29,10 @@
 //! a build sandbox doesn't hide; a Mac says it to `getloadavg(3)`, read in
 //! the process, as Python's `os.getloadavg`, which `vm_helpers` reads,
 //! takes it on each. Where it can't be read the pace is one and the bound
-//! is the idle one plus the slack.
+//! is the idle one plus the slack, and the test says why on stderr once,
+//! so a failure on a busy host isn't taken for one on an idle host.
 
+use std::sync::Once;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -48,6 +50,10 @@ pub const SLACK: Duration = Duration::from_millis(250);
 /// minute first.
 #[cfg(not(target_os = "macos"))]
 const LOAD_AVERAGE: &str = "/proc/loadavg";
+
+/// Whether a load that couldn't be read has been said, so a test of many
+/// steps says it once.
+static UNREAD_SAID: Once = Once::new();
 
 /// A timed step of a test, begun when it was started.
 #[derive(Debug, Clone, Copy)]
@@ -159,31 +165,40 @@ pub fn pace(busy: f64) -> f64 {
 }
 
 /// How many tasks the host has had ready to run each minute, per
-/// processor, or none where that can't be read.
+/// processor, or none where that can't be read, which is said on stderr
+/// the first time.
 #[must_use]
 pub fn busyness() -> f64 {
     let processors = thread::available_parallelism()
         .ok()
         .and_then(|count| u32::try_from(count.get()).ok())
         .unwrap_or(1);
-    ready_last_minute().map_or(0.0, |ready| ready / f64::from(processors))
+    match ready_last_minute() {
+        Ok(ready) => ready / f64::from(processors),
+        Err(why) => {
+            UNREAD_SAID.call_once(|| {
+                eprintln!("test-pace: {why}, so each bound is paced as on an idle host");
+            });
+            0.0
+        }
+    }
 }
 
-/// How many tasks were ready to run over the last minute, or none where
-/// the host won't say.
+/// How many tasks were ready to run over the last minute, or why the
+/// host won't say, as a sandbox without /proc.
 #[cfg(not(target_os = "macos"))]
-fn ready_last_minute() -> Option<f64> {
-    // A host with no load average to read, as a sandbox without /proc,
-    // says nothing of its load, so the bound keeps its idle value.
-    ready_each_minute(&std::fs::read_to_string(LOAD_AVERAGE).ok()?)
+fn ready_last_minute() -> Result<f64, String> {
+    let said = std::fs::read_to_string(LOAD_AVERAGE)
+        .map_err(|error| format!("couldn't read {LOAD_AVERAGE}: {error}"))?;
+    ready_each_minute(&said).ok_or_else(|| format!("{LOAD_AVERAGE} said no load: {said:?}"))
 }
 
-/// How many tasks were ready to run over the last minute, or none where
-/// the host won't say. A Mac says it to `getloadavg(3)`, from inside the
+/// How many tasks were ready to run over the last minute, or why the
+/// host won't say. A Mac says it to `getloadavg(3)`, from inside the
 /// process, so a build sandbox that can't run `sysctl` still reads it and
 /// a step judged every few milliseconds starts no process to do so.
 #[cfg(target_os = "macos")]
-fn ready_last_minute() -> Option<f64> {
+fn ready_last_minute() -> Result<f64, String> {
     unsafe extern "C" {
         fn getloadavg(averages: *mut f64, count: std::ffi::c_int) -> std::ffi::c_int;
     }
@@ -191,7 +206,11 @@ fn ready_last_minute() -> Option<f64> {
     // SAFETY: getloadavg writes at most `count` doubles into `averages`,
     // which holds exactly one, and keeps no pointer past the call.
     let said = unsafe { getloadavg(averages.as_mut_ptr(), 1) };
-    (said == 1).then_some(averages[0])
+    if said == 1 {
+        Ok(averages[0])
+    } else {
+        Err(format!("getloadavg(3) gave {said} loads, not one"))
+    }
 }
 
 /// The tasks ready to run over the last minute, from what Linux's

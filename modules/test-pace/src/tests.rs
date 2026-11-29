@@ -53,6 +53,20 @@ fn the_last_minutes_ready_tasks_come_first_in_the_load_average() {
 }
 
 #[test]
+fn the_host_says_how_many_tasks_were_ready() {
+    // Linux's build sandbox leaves /proc/loadavg, and a Mac's getloadavg(3)
+    // answers in one, so a bound paced as on an idle host is a fault here.
+    let ready = ready_last_minute();
+
+    assert!(
+        ready
+            .as_ref()
+            .is_ok_and(|ready| ready.is_finite() && *ready >= 0.0),
+        "the host's load: {ready:?}"
+    );
+}
+
+#[test]
 fn a_step_shorter_than_its_bound_is_within_it() {
     let timed = Timed::start();
 
