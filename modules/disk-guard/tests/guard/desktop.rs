@@ -54,8 +54,8 @@ fn upower(profile: &'static str) -> Connection {
 
 #[test]
 fn saving_power_is_read_from_the_power_profile() {
-    assert!(saver(&upower("power-saver")));
-    assert!(!saver(&upower("balanced")));
+    assert!(saver(&upower("power-saver")), "power-saver saves nothing");
+    assert!(!saver(&upower("balanced")), "balanced saves power");
     let old = peer(|builder| {
         builder
             .serve_at("/net/hadess/PowerProfiles", OldProfiles("power-saver"))
@@ -68,14 +68,15 @@ fn saving_power_is_read_from_the_power_profile() {
 fn a_desktop_that_never_answers_is_given_up_on() {
     // Serving nothing, this peer never replies, as a wedged service wouldn't.
     let silent = peer(|builder| builder);
-    let started = std::time::Instant::now();
+    let started = test_pace::Timed::start();
     assert!(!saver(&silent), "no answer saves nothing");
     let mut notifier = Notifier::new(silent);
-    assert!(notifier.tell(&show("filling", Urgency::Normal)).is_err());
+    let told = notifier.tell(&show("filling", Urgency::Normal));
+    told.expect_err("a desktop that never answers was told");
     assert!(
-        started.elapsed() < std::time::Duration::from_secs(10),
-        "{:?}",
-        started.elapsed()
+        started.within(std::time::Duration::from_secs(10)),
+        "{}",
+        started.said(std::time::Duration::from_secs(10))
     );
 }
 

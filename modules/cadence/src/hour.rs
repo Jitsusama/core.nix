@@ -18,7 +18,9 @@
 //! records, and `reviews` the harness's review records.
 //!
 //! Long because the run reads each record the measures need and keeps the
-//! hour, its ledger and its sends in order, and its tests sit beside it.
+//! hour, its ledger and its sends in order, it gathers every measure the
+//! hour reads into one list, so a measure is added in one place, and its
+//! tests sit beside it.
 
 mod card;
 mod falling;
@@ -141,6 +143,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // The kit's reader, which every tool matching mycelium's names shares.
         let here = terminal_kit::environment::machine();
         measures.push(measures::carried(&sessions, &answers, &here));
+        measures.push(measures::world_here(&sessions, &answers, &here));
         measures.extend(measures::cells(
             &sessions,
             quests.as_deref(),
@@ -198,49 +201,66 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     print!("{card}");
     // A look by hand lacks the timer's checkouts, so it can read a closed
     // miss as open: only the run sending the card keeps the hour and owes.
-    let Some(to) = to else {
-        return Ok(());
-    };
-    let ledger_at = folder.join("findings.jsonl");
-    let _held = findings::lock(&ledger_at)?;
-    let mut ledger = findings::read(&ledger_at);
-    let before = ledger.clone();
-    let date = today(now);
-    let told = file(&mut ledger, &measures, &date, now);
+    let Some(to) = to else { return Ok(()) };
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
+    // Each line and the card go to a session the mesh reaches, a gone
+    // owner's passed on.
+    let presences = mesh.all();
+    let reached = reaching(&mesh, &presences, now);
+    let ledger_at = folder.join("findings.jsonl");
+    let _held = findings::lock(&ledger_at)?;
+    let mut ledger = match findings::read(&ledger_at) {
+        Ok(ledger) => ledger,
+        // The card doesn't need the ledger, so one that can't be read
+        // stops only the filing, never kept over as empty, and the run
+        // fails once the card has gone (#7269's round, F46).
+        Err(err) => {
+            send_card(&mesh, &reached, &state_home, to, &card)?;
+            write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+            return Err(err);
+        }
+    };
+    let before = ledger.clone();
+    let date = today(now);
+    let told = file(&mut ledger, &measures, &date, now);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
     // kept before the card or any failure is said, so their ids stand
     // though a send fails or the run is stopped: asked again, each would
     // wake its owner a second time and count against collaboration as a
     // question of nobody's. Every other line waits on the card.
-    // Each goes to a session the mesh reaches, a gone owner's passed on.
-    // While a pi host resumes, its sessions' pids are dead until their
-    // presences are written again, so none is judged gone: a line passed
-    // on stays asked, and its owner wouldn't be asked it while it's red.
-    let presences = mesh.all();
-    let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
-    let live = reaching(&mesh, &presences, now);
-    let reached = |address: &str| resuming || live(address);
     let whom = |owner: &str, text: &str| {
         let over = orchestrator_of(&presences, owner);
-        put::reach(owner, text, reached, over.as_deref(), to)
+        put::reach(owner, text, &reached, over.as_deref(), to)
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    // A keeper gone leaves the card to the orchestrator alone, rather than
-    // a question waiting on no one.
-    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
-    for (whom, intent) in card_to(to, keeper.as_deref()) {
-        mesh.send(&message(whom, intent, card.clone()))?;
-    }
+    send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never.
     findings::keep(&ledger_at, &ledger)?;
     write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+    Ok(())
+}
+
+/// Sends `card` to `to`, and to the keeper the pain listener's routes
+/// under `state_home` name where `reached` says the mesh reaches it: a
+/// keeper gone leaves the card to the orchestrator alone, rather than a
+/// question waiting on no one.
+fn send_card(
+    mesh: &Mesh,
+    reached: &impl Fn(&str) -> bool,
+    state_home: &Path,
+    to: &str,
+    card: &str,
+) -> io::Result<()> {
+    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
+    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
+    for (whom, intent) in card_to(to, keeper.as_deref()) {
+        mesh.send(&message(whom, intent, card.to_owned()))?;
+    }
     Ok(())
 }
 
@@ -389,7 +409,7 @@ fn gather(
     ];
     all.extend(net::read_both(folder, state_home, &core, &quarantine, now));
     all.extend(measures::said_none(misses, now));
-    all.push(measures::cited::read(
+    all.extend(measures::cited::read(
         state_home,
         now,
         &today(now),
@@ -401,6 +421,14 @@ fn gather(
     let keeps = orchestrator.is_some();
     all.push(measures::causes::read(state_home, folder, now, keeps));
     all.extend(parted::dates_at_risk(state_home, &core, &asks, now));
+    all.push(measures::unproven::read(
+        state_home,
+        folder,
+        checkouts,
+        &asks,
+        now,
+        Path::new("/"),
+    ));
     all.extend(found);
     let per_merge = rounds_per_merge(state_home, &core, &core_log, &harness_log, now);
     all.extend(per_merge);
@@ -748,8 +776,12 @@ fn measure(key: &str, class: Class, now: f64, target: Option<f64>) -> Measure {
 
 /// Whether the mesh reaches the session going by an address, as
 /// `put::reaches` reads it from `presences`, one of this machine's by
-/// `reachable` in this boot.
+/// `reachable` in this boot. While a pi host resumes, its sessions' pids
+/// are dead until their presences are written again, so every session is
+/// reached: a line passed on stays asked, and its owner wouldn't be asked
+/// it while it's red.
 fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&str) -> bool + 'a {
+    let resuming = measures::resuming(measures::hosts_started(now).as_deref(), now);
     // A boot that couldn't be read is said as none, which `reached_here`
     // takes as every session here reached but those that said they ended,
     // not as every one gone: each owner is asked directly, as before gone
@@ -767,12 +799,29 @@ fn reaching<'a>(mesh: &Mesh, presences: &'a [Presence], now: i64) -> impl Fn(&st
     let rosters = mesh.rostered(now);
     let here = terminal_kit::environment::machine();
     move |address: &str| {
-        put::reaches(address, presences, &here, now, |p| {
+        reached(address, presences, &here, now, resuming, |p| {
             reached_here(p, boot.as_deref(), &rosters, |pid| {
                 Path::new(&format!("/proc/{pid}")).exists()
             })
         })
     }
+}
+
+/// Whether `address` is reached, as `put::reaches` says with `local`
+/// judging this machine's sessions: while a host here is `resuming`, each
+/// of this machine's is, since their pids are dead until their presences
+/// are written again. Another machine's session, and an address no session
+/// goes by, are judged as ever, so a gone owner's lines are still passed on
+/// (#7498's third round, F56).
+fn reached(
+    address: &str,
+    presences: &[Presence],
+    here: &str,
+    now: i64,
+    resuming: bool,
+    local: impl Fn(&Presence) -> bool,
+) -> bool {
+    put::reaches(address, presences, here, now, |p| resuming || local(p))
 }
 
 /// Whether a session of this machine's is reached, as `reachable` says in
@@ -939,6 +988,32 @@ mod tests {
     }
 
     #[test]
+    fn a_host_resuming_here_reaches_this_machines_sessions_alone() {
+        let presences: Vec<Presence> = [
+            serde_json::json!({"addresses": ["HERE01"], "state": "busy", "machine": "here"}),
+            serde_json::json!({
+                "addresses": ["THERE1"], "state": "ended", "machine": "there",
+                "at": "2026-11-27T05:00:00Z",
+            }),
+        ]
+        .into_iter()
+        .map(|said| serde_json::from_value(said).expect("a presence the test writes"))
+        .collect();
+        let now = 1_795_000_000;
+        let dead = |_: &Presence| false;
+        let reached_now = |address: &str| reached(address, &presences, "here", now, true, dead);
+        assert!(
+            reached_now("HERE01"),
+            "a session here, its pid dead while its host resumes, wasn't reached"
+        );
+        assert!(
+            !reached_now("THERE1") && !reached_now("NOBODY"),
+            "a host resuming here reached another machine's ended session, or an address no \
+             session goes by"
+        );
+    }
+
+    #[test]
     fn only_an_orchestrator_that_reads_as_an_address_is_asked_for_a_gone_owner() {
         let by = |over: &str| -> Option<String> {
             let presence: Presence = serde_json::from_value(serde_json::json!({
@@ -994,7 +1069,7 @@ mod tests {
         let folder = dir.path().join("mesh-workflow/messages");
         let at = dir.path().join("findings.jsonl");
         let to = |owner: &str, text: &str| (owner.to_owned(), text.to_owned());
-        let kept = || findings::read(&at);
+        let kept = || findings::read(&at).expect("the ledger read");
 
         // With nowhere to send, no question goes and nothing is kept.
         let mut ledger = filed();

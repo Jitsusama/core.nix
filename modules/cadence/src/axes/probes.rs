@@ -111,8 +111,9 @@ pub fn read(text: &str) -> BTreeMap<String, Probed> {
 const SECONDS_UNDER: i64 = 100_000_000_000;
 
 /// A run's time in seconds: written as a time, or as a number of
-/// milliseconds, as the first runs were, or of seconds.
-fn seconds(at: &Value) -> Option<i64> {
+/// milliseconds, as the first runs were, or of seconds. Every reader of
+/// the record times its runs by this, so none refuses a run another reads.
+pub(crate) fn seconds(at: &Value) -> Option<i64> {
     if let Some(number) = at.as_i64() {
         return Some(if number < SECONDS_UNDER {
             number

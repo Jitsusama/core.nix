@@ -78,9 +78,17 @@ pub fn track(out: &mut BTreeMap<String, Out>, measures: &[Measure], now: i64) {
 /// Carries `kept`'s runs to `now`, and names on `card` the measures out
 /// three days running, on the day's first card that has one. The day is
 /// kept once they are named, so a measure that turns three days later
-/// that day is named the next.
+/// that day is named the next. A day or more with no hour breaks them
+/// all: the hour can't say any stayed out unseen, so it keeps them anew
+/// from `now`, and the week is unjudged until a week of them is kept again
+/// (#7498's round, F2). A week begun after `now`, by a clock set back,
+/// begins at `now`, or it would stay unjudged past a week.
 pub fn daily(card: &mut String, kept: &mut Kept, measures: &[Measure], now: i64, tz: &TimeZone) {
-    kept.out_from = kept_from(kept).or(Some(now));
+    if unseen(kept, now) {
+        kept.out.clear();
+        kept.out_from = None;
+    }
+    kept.out_from = Some(kept_from(kept).map_or(now, |from| from.min(now)));
     track(&mut kept.out, measures, now);
     let day = date(now, tz);
     if kept.out_told.as_deref() == Some(day.as_str()) {
@@ -102,7 +110,11 @@ pub fn daily(card: &mut String, kept: &mut Kept, measures: &[Measure], now: i64,
 pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Measure {
     let due = now - A_WEEK + SLACK;
     let mut out: BTreeMap<&str, String> = BTreeMap::new();
-    for m in measures.iter().filter(|m| m.key != A_WEEK_KEY) {
+    // Runs from before a day with no hour are let go here too, since the
+    // week is judged on last hour's before `daily` carries them on
+    // (#7498's second round, F26).
+    let gone = unseen(kept, now);
+    for m in measures.iter().filter(|m| m.key != A_WEEK_KEY && !gone) {
         let (Some(target), Some(_)) = (m.target, m.past()) else {
             continue;
         };
@@ -120,7 +132,7 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
             )
         });
     }
-    let from = kept_from(kept);
+    let from = kept_from(kept).filter(|_| !gone);
     let judged = from.is_some_and(|from| from <= due);
     #[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
     let count = out.len() as f64;
@@ -145,6 +157,21 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
         owner: crate::KEEPER.to_owned(),
         behind,
     }
+}
+
+/// Whether the last hour `kept` ran a day or more before `now`: no hour
+/// ran between, so no run is carried across (#7498's round, F2). It's
+/// read from the hours kept, not the runs, since a lone run whose measure
+/// went unread for most of a day says nothing of the hours, nor do no runs
+/// at all; only with no hour kept, as from before hours were, do the runs
+/// stand for them (#7498's third round, F42, F48, F54).
+fn unseen(kept: &Kept, now: i64) -> bool {
+    kept.red
+        .iter()
+        .map(|hour| hour.at)
+        .max()
+        .or_else(|| kept.out.values().map(|run| run.seen).max())
+        .is_some_and(|at| at <= now - DAY)
 }
 
 /// Since when `kept` has kept the runs out, as far as it shows: when it

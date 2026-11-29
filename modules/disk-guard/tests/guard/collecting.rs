@@ -404,9 +404,14 @@ impl Store {
     /// Steps `guard` until `done` holds, as the listing runs apart: for
     /// as long as a loaded machine takes to run its few shell stand-ins.
     fn step_until(&self, guard: &mut Guard, done: impl Fn(&Store) -> bool) {
-        let started = Instant::now();
+        let started = test_pace::Timed::start();
         while !done(self) {
-            assert!(started.elapsed() < AT_IDLE, "{:?}", self.log());
+            assert!(
+                started.within(AT_IDLE),
+                "{}: {:?}",
+                started.said(AT_IDLE),
+                self.log()
+            );
             guard.step(&tick(), &CALM).unwrap();
             std::thread::sleep(Duration::from_millis(20));
         }
@@ -789,14 +794,15 @@ fn step_later_until(
         wall: later(seconds),
         ..tick()
     };
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     while !done(store, at.wall) {
         // What the guard kept and said, since this has given up seven
         // times on a loaded builder with no word of why no listing began.
         let read = |path: &str| fs::read_to_string(store.root.join(path)).unwrap_or_default();
         assert!(
-            started.elapsed() < AT_IDLE,
-            "{seconds} s on: {:?}\nkept: {}\nstatus: {}",
+            started.within(AT_IDLE),
+            "{seconds} s on, {}: {:?}\nkept: {}\nstatus: {}",
+            started.said(AT_IDLE),
             store.log(),
             read("state/garbage.json"),
             read("status.json")
@@ -839,15 +845,16 @@ fn heard_later(guard: &mut Guard, seconds: f64, senses: &Senses) {
         wall: later(seconds),
         ..tick()
     };
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     loop {
         guard.step(&at, senses).unwrap();
         if !guard.lists_garbage() {
             return;
         }
         assert!(
-            started.elapsed() < AT_IDLE,
-            "the listing let go was still unheard {seconds} s on"
+            started.within(AT_IDLE),
+            "the listing let go was still unheard {seconds} s on, {}",
+            started.said(AT_IDLE)
         );
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -1754,15 +1761,25 @@ fn a_run_stops_when_the_moment_ends_and_isnt_counted_done() {
     fs::write(store.root.join("slow"), "").unwrap();
     let mut guard = store.guard(store.config("0%", "0%"));
     store.step_until(&mut guard, |store| !store.linked().is_empty());
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     while !store.linked().contains(&"stopped".to_owned()) {
-        assert!(started.elapsed() < AT_IDLE, "{:?}", store.linked());
+        assert!(
+            started.within(AT_IDLE),
+            "{}: {:?}",
+            started.said(AT_IDLE),
+            store.linked()
+        );
         steps(&mut guard, &SAVING);
     }
     // The run is at idle priority, so on a busy machine it can be a while
     // between saying it stopped and exiting, which is when it's journaled.
     while store.deduped().is_empty() {
-        assert!(started.elapsed() < AT_IDLE, "{:?}", store.linked());
+        assert!(
+            started.within(AT_IDLE),
+            "{}: {:?}",
+            started.said(AT_IDLE),
+            store.linked()
+        );
         steps(&mut guard, &SAVING);
     }
     let stopped = store.deduped();
@@ -1809,9 +1826,14 @@ fn a_run_stops_when_its_hours_end_and_isnt_counted_done() {
         wall: now() + 3.0 * 3600.0,
         ..tick()
     };
-    let started = Instant::now();
+    let started = test_pace::Timed::start();
     while store.deduped().is_empty() {
-        assert!(started.elapsed() < AT_IDLE, "{:?}", store.linked());
+        assert!(
+            started.within(AT_IDLE),
+            "{}: {:?}",
+            started.said(AT_IDLE),
+            store.linked()
+        );
         guard.step(&past, &CALM).unwrap();
         std::thread::sleep(Duration::from_millis(20));
     }
@@ -1870,6 +1892,38 @@ fn garbage_goes_once_the_process_holding_it_ends() {
     fs::remove_file(&holding).unwrap();
     // Long before the next upkeep, six hours on.
     step_later_until(&store, &mut guard, 10.0, &BUSY, |_, _| !built.exists());
+}
+
+#[test]
+fn garbage_alone_leaves_the_next_upkeep_due_when_it_was() {
+    // Garbage alone judges no build, so it isn't upkeep: one counted as
+    // upkeep put off a survey's spaced upkeep by six hours more.
+    let store = Store::new();
+    let built = store.dead("aaa-built", 2.0 * 3600.0, 4096);
+    let holding = store.root.join("temproots/4242");
+    fs::write(&holding, format!("{}\0", built.display())).unwrap();
+    let mut guard = store.guard(store.config_as_given("0%", "0%"));
+    listed_later(&store, &mut guard, 0.0, &CALM);
+    step_later(&mut guard, 1.0, &CALM);
+    let upkept = || {
+        let path = store.root.join("state/memory.json");
+        let memory: disk_guard::state::Memory = disk_guard::state::load(&path).unwrap().unwrap();
+        memory.upkept
+    };
+    let before = upkept();
+    assert!(before.is_some(), "the first start did no upkeep");
+    fs::remove_file(&holding).unwrap();
+    step_later_until(&store, &mut guard, 10.0, &BUSY, |_, _| !built.exists());
+    assert!(
+        store.passes().iter().any(|pass| pass["why"] == "garbage"),
+        "no pass collected the garbage alone: {:?}",
+        store.passes()
+    );
+    assert_eq!(
+        upkept(),
+        before,
+        "a pass of garbage alone counted as the disk's upkeep"
+    );
 }
 
 // From 21:59 to 22:07 on 16 November a machine's guard ran 16 passes on a

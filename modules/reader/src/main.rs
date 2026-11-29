@@ -43,6 +43,7 @@ mod search;
 mod select;
 mod showing;
 mod start;
+mod test_folder;
 mod text;
 mod theme;
 mod tiles;

@@ -7,7 +7,7 @@ use disk_guard::dedupe::{Deduped, due, freed, optimise};
 use disk_guard::hours::Hours;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const DAY: f64 = 86400.0;
 const GIB: u64 = 1 << 30;
@@ -34,13 +34,22 @@ fn a_run_is_due_weekly_or_monthly_after_one_that_freed_little() {
         freed,
     };
     assert!(due(None, now, every, total), "never run");
-    assert!(!due(Some(&ran(6.0, 50 * GIB)), now, every, total));
-    assert!(due(Some(&ran(8.0, 50 * GIB)), now, every, total));
+    assert!(
+        !due(Some(&ran(6.0, 50 * GIB)), now, every, total),
+        "within the week"
+    );
+    assert!(
+        due(Some(&ran(8.0, 50 * GIB)), now, every, total),
+        "over a week on"
+    );
     assert!(
         !due(Some(&ran(8.0, 9 * GIB)), now, every, total),
         "under 1% of the filesystem waits a month"
     );
-    assert!(due(Some(&ran(31.0, 9 * GIB)), now, every, total));
+    assert!(
+        due(Some(&ran(31.0, 9 * GIB)), now, every, total),
+        "over a month on, freeing little"
+    );
 }
 
 #[test]
@@ -156,7 +165,9 @@ fn a_stopped_run_frees_nothing_it_knows_of() {
     // bound failed on a Mac building at a load average of 66.
     let (run, nix) = fakes(dir.path(), "sleep 900 & wait\n");
     let stop = AtomicBool::new(false);
-    let started = Instant::now();
+    // Held short of the fifteen minutes the run takes, which one the stop
+    // didn't end runs out.
+    let started = test_pace::Timed::start().short_of(Duration::from_mins(15));
     let stopped = std::thread::scope(|scope| {
         scope.spawn(|| {
             std::thread::sleep(Duration::from_millis(200));
@@ -166,9 +177,9 @@ fn a_stopped_run_frees_nothing_it_knows_of() {
     });
     assert_eq!(stopped, Ok(None));
     assert!(
-        started.elapsed() < Duration::from_mins(5),
-        "a stopped run went on for {:?}",
-        started.elapsed()
+        started.within(Duration::from_mins(5)),
+        "a stopped run went on: it {}",
+        started.said(Duration::from_mins(5))
     );
 }
 

@@ -2,7 +2,8 @@
 //! of its queues carried each way, and what the shaper spent of the
 //! processor. Each way's tins are a table the terminal kit sets, so every
 //! label sits over its own column and each unit is said once, in its
-//! label; set by hand, the labels drifted off their figures.
+//! label; set by hand, the labels drifted off their figures. Long because
+//! its tests build whole links' statuses to read the lines said of them.
 
 use std::fs;
 use std::io::Write as _;
@@ -13,7 +14,7 @@ use terminal_kit::layout::{self, Align, Room};
 use terminal_kit::{Context, Exit, Failure, Pen};
 
 use crate::rate::{float, whole};
-use crate::{LinkStatus, cpu, lanes, mbit, qdisc, sh, words};
+use crate::{LinkStatus, cpu, lanes, mbit, qdisc, realtime, sh, words};
 
 /// CAKE's four tins, in the order `tc` gives them.
 const TINS: [&str; 4] = ["bulk", "best effort", "video", "voice"];
@@ -109,8 +110,8 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
     if let Some(leader) = &link.follows {
         say(format!("at {leader}'s rate: both reach the same router"));
     }
-    if link.live {
-        say("real-time traffic flows: a call's or a screen share's".to_owned());
+    if let Some(flowing) = realtime::Flowing::of(link.live, link.live_typed).said() {
+        say(flowing.to_owned());
     }
     let found = link.heard.as_ref().and_then(|heard| heard.plateau);
     if let Some(plateau) = found {
@@ -404,6 +405,7 @@ mod tests {
             agents: 1_460,
             waiting_vpn,
             waiting_direct,
+            ..lanes::Said::default()
         }
     }
 
@@ -457,6 +459,7 @@ mod tests {
             ],
             follows: Some("enp0s13f0u1u4".to_owned()),
             live: true,
+            live_typed: false,
             straight: false,
             heard: Some(crate::live::Heard {
                 why: Some(
