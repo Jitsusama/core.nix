@@ -5,14 +5,17 @@ pragma ComponentBehavior: Bound
 // the launcher and niri stood in. Only a stop with a web link names Return
 // in the foot: one whose where is words opens nothing on Return, so its
 // foot names no Return and keeps its other keys, while another kind's
-// foot is as the launcher made it (launcher/FootReturn.js). Every case
-// runs, each said PASS or FAIL by name, and it exits 0 only once every one
-// holds, so a case broken on purpose shows alone.
+// foot is as the launcher made it (launcher/FootReturn.js). Each stop is
+// a thing with a drawer, and only the linked one's offers Open by Return.
+// Every case runs, each said PASS or FAIL by name, and it exits 0 only
+// once every one holds, so a case broken on purpose shows alone.
+import qs
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
 import "launcher" as Launcher
 import "launcher/FootReturn.js" as FootReturn
+import "launcher/Showing.js" as Showing
 
 ShellRoot {
     id: root
@@ -77,6 +80,29 @@ ShellRoot {
         return row;
     }
 
+    // A row's drawer as the launcher draws it (Launcher.qml's detailed and
+    // drawerOf): a thing opening nothing and in no category, whose plate
+    // says more than its row, with the acts the plate gives kept.
+    function drawn(row) {
+        Expect.expect(`${row.key} is a thing the launcher draws a drawer for`,
+            row.thing === true && !row.opens && !row.category,
+            JSON.stringify({ thing: row.thing, opens: row.opens, category: row.category }));
+        const plate = row.drawer();
+        Expect.expect(`${row.key}'s drawer says more than its row`, Showing.adds(plate, row),
+            JSON.stringify(plate));
+        return Showing.acted(plate, row);
+    }
+
+    // What the drawer's acts are named and keyed, as Drawer.qml lists them.
+    function actsSaid(plate) {
+        return (plate.acts ?? []).map(act => [act.name, act.key]);
+    }
+
+    // A fact of a drawer, by its label's id, or undefined.
+    function factOf(plate, id) {
+        return ((plate.facts ?? []).find(one => one.label === Words.name(id)) ?? {}).value;
+    }
+
     // The cases, by what each holds.
     readonly property var cases: [
         ["a linked stop's foot names Return", () => {
@@ -92,6 +118,38 @@ ShellRoot {
                 row.returnsNothing === true, String(row.returnsNothing));
             Expect.same("an unlinked stop's foot drops only Return",
                 FootReturn.keysOf(row, root.foot), root.foot.slice(1));
+        }],
+        ["a linked stop's drawer opens and offers Open by Return", () => {
+            const row = root.served(root.linked);
+            const plate = root.drawn(row);
+            Expect.same("a linked stop's drawer says what was said",
+                root.factOf(plate, "pineapple:fact:said"), "pineapple override");
+            Expect.same("a linked stop's drawer says where, its link",
+                root.factOf(plate, "pineapple:fact:where"),
+                "https://example.slack.com/archives/C1/p1");
+            Expect.same("a linked stop's drawer says Return opens where it was said",
+                plate.body, Words.of("for-you:source:pineapple").tells.stop);
+            Expect.same("a linked stop's drawer offers Open by Return, then its verbs",
+                root.actsSaid(plate), [[Words.name("pineapple:act:open"), "\u21b5"],
+                    [Words.name("verb:pineapple:resume"), ""],
+                    [Words.name("verb:pineapple:widen"), ""]]);
+        }],
+        ["an unlinked stop's drawer offers no Open, its Return opening nothing", () => {
+            const row = root.served(root.unlinked);
+            const plate = root.drawn(row);
+            Expect.same("an unlinked stop's drawer says where in words",
+                root.factOf(plate, "pineapple:fact:where"), "pineapple stop all on vm");
+            Expect.same("an unlinked stop's drawer says nothing of Return opening",
+                plate.body, Words.of("for-you:source:pineapple").tells["stop:unlinked"]);
+            Expect.same("an unlinked stop's drawer offers only its verbs, Resume first",
+                root.actsSaid(plate), [[Words.name("verb:pineapple:resume"), ""],
+                    [Words.name("verb:pineapple:widen"), ""]]);
+            // Return on a row that stays only runs it (Launcher.qml's run),
+            // and this one's run opens nothing, so the foot names no Return.
+            const before = Niri.spawned.length;
+            row.run();
+            Expect.same("Return on an unlinked stop opens nothing",
+                Niri.spawned.slice(before), []);
         }],
         ["another kind's foot is unchanged", () => {
             // A row Return opens, as a program's, and a still one, as the
