@@ -34,6 +34,13 @@ struct Ask {
     missed: bool,
 }
 
+/// Where the asks are kept under `state_home`, for the hour and each axis
+/// that reads them, so one module names the list.
+#[must_use]
+pub fn list(state_home: &Path) -> PathBuf {
+    state_home.join("mission/asks.jsonl")
+}
+
 /// The record as written, beside why it's unread when it is; or nothing
 /// before it's started. Each ask is read from its latest line, so a line
 /// left out could stand an earlier one in its place, landed as not, or a
@@ -42,13 +49,6 @@ struct Ask {
 /// its lines, and the journal says so. The hour also leaves a list unread
 /// while it holds fewer asks than it has; the axes keep no count of what
 /// they've seen, so a list written over reads here as it stands.
-/// Where the asks are kept under `state_home`, for each axis that reads
-/// them, so one module names the list.
-#[must_use]
-pub fn list(state_home: &Path) -> PathBuf {
-    state_home.join("mission/asks.jsonl")
-}
-
 #[must_use]
 pub fn gather(state_home: &Path) -> (String, Option<String>) {
     let path = list(state_home);
