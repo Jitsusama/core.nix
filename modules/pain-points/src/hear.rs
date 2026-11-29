@@ -442,12 +442,7 @@ pub fn hear_putting(
     let cells = route::cells(cells_printed);
     mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
-    // Unsent and said where this run can't tell, a pain may be a cell's
-    // kept apart, so nobody's line carries it and the keeper's ledger
-    // doesn't hold it until a run names its cell.
-    let withheld = |h: &Heard| {
-        apart(h) || (h.to.is_none() && route::unplaced(&h.session, h.void, &cells, &routes))
-    };
+    let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
     let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
     hear_logs(
         ears,
@@ -582,6 +577,13 @@ fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bo
         || pain.to.as_deref().is_some_and(|to| routes.keeps_apart(to))
 }
 
+/// Whether `pain`, unsent and said where the run at `now` can't yet tell,
+/// may be a cell's kept apart, so nobody's line carries it and the
+/// keeper's ledger doesn't hold it while a blink is waited out.
+fn unplaced(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes, now: i64) -> bool {
+    pain.to.is_none() && route::unplaced((&pain.session, pain.void, pain.at), now, cells, routes)
+}
+
 /// Writes each of `kept` owed to an owner into the misses ledger, but
 /// those `apart` keeps from the keeper, and says why it couldn't. A
 /// listener nobody set up writes nothing of his.
@@ -648,7 +650,7 @@ fn hear_logs(
                 // Nor is one heard where the node didn't name its session
                 // carried, as it may be said in such a cell.
                 carried: !apart
-                    && !route::unplaced(&log.session, log.void, cells, routes)
+                    && !route::unplaced((&log.session, log.void, said.at), ears.at, cells, routes)
                     && heard::carried(&said.words, ledgers),
                 apart_at: apart.then_some(ears.at),
                 words: said.words,

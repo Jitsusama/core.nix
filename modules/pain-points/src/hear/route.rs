@@ -14,6 +14,7 @@
 //! it opens the rest.
 
 use crate::hear::heard::Heard;
+use crate::hear::troubles::CELLLESS_AT_MOST_MS;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -299,18 +300,24 @@ pub fn apart(session: &str, void: bool, cells: &BTreeMap<String, Cell>, routes: 
             .is_some_and(|cell| routes.keeps_apart(&cell.address))
 }
 
-/// Whether a run over `cells` can't tell if a pain said in `session` is
-/// kept apart: the routes keep some cell apart and the node didn't name
-/// this session, having blinked or not listed it yet, so the pain would
-/// read as the keeper's until a run names its cell. The void's pains are
-/// never kept apart, so always placed.
+/// Whether a run over `cells` at `now` can't yet tell if a pain said in
+/// `session` at `at` is kept apart: the routes keep some cell apart and
+/// the node didn't name this session, having blinked or not listed it
+/// yet, so the pain would read as the keeper's before a run names its
+/// cell. Only for as long as a node's blink is waited out: a session
+/// never named past that, ended or another realm's, is judged as it was
+/// before cells were kept apart, so its pains still reach the keeper.
+/// The void's pains are never kept apart, so always placed.
 pub fn unplaced(
-    session: &str,
-    void: bool,
+    (session, void, at): (&str, bool, i64),
+    now: i64,
     cells: &BTreeMap<String, Cell>,
     routes: &Routes,
 ) -> bool {
-    !void && !routes.apart.is_empty() && !cells.contains_key(session)
+    !void
+        && now - at < CELLLESS_AT_MOST_MS
+        && !routes.apart.is_empty()
+        && !cells.contains_key(session)
 }
 
 /// His local time of day for a moment, as HH:MM.

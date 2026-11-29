@@ -178,9 +178,35 @@ const UNPLACED: [(&str, &str); 2] = [
 ];
 
 #[test]
+fn a_session_never_named_past_a_blink_is_carried_as_before_cells_were_kept_apart() {
+    for (n, (cells, how)) in UNPLACED.iter().enumerate() {
+        // Half an hour before the run, past the wait for a blink.
+        let said = [user(
+            "e1",
+            "2026-11-16T19:30:00.000Z",
+            "the budget sheet is broken again",
+        )];
+        let place = apart_place(&format!("never-named-{n}"), &said);
+        fs::write(
+            place.root.join("asks.jsonl"),
+            r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
+        )
+        .expect("a ledger");
+        run(&place, cells, true);
+        assert!(
+            place.heard().iter().any(|h| h.carried),
+            "a pain half an hour old, said where the node {how}, wasn't carried by the ledger \
+             line quoting it: {:?}",
+            place.heard()
+        );
+    }
+}
+
+#[test]
 fn a_run_not_naming_its_session_writes_no_pain_sent_to_a_cell_kept_apart() {
     for (n, (cells, how)) in UNPLACED.iter().enumerate() {
-        let said = [user("e1", "2026-11-16T19:30:00.000Z", "no, that's broken")];
+        // Ten minutes before the run, inside the wait for a blink.
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
         let place = apart_place(&format!("blink-after-apart-{n}"), &said);
         let (_, sent) = run(&place, CELLS, true);
         assert!(
@@ -200,9 +226,10 @@ fn a_run_not_naming_its_session_writes_no_pain_sent_to_a_cell_kept_apart() {
 #[test]
 fn a_run_not_naming_its_session_leaves_a_pain_kept_apart_its_own_cells() {
     for (n, (cells, how)) in UNPLACED.iter().enumerate() {
+        // Ten minutes before the run, inside the wait for a blink.
         let said = [user(
             "e1",
-            "2026-11-16T19:30:00.000Z",
+            "2026-11-16T19:50:00.000Z",
             "the budget sheet is broken again",
         )];
         let place = apart_place(&format!("blink-before-apart-{n}"), &said);
