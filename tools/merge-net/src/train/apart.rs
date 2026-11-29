@@ -190,6 +190,15 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         .ok_or_else(|| "a failed derivation is no check its gate built".to_owned())?;
     checks.sort();
     checks.dedup();
+    // A quarantined check failing beside another says nothing of the
+    // other, so it's left out before anything is counted, as the gate's
+    // judge leaves it out, rather than a quarantined VM test leaving the
+    // whole red unbuilt.
+    let listed = riders.listed.as_ref().map_err(Clone::clone)?;
+    checks.retain(|check| !listed.contains(check));
+    if checks.is_empty() {
+        return Err("every failed check is on main's quarantine list".to_owned());
+    }
     if checks.len() > MOST_CHECKS {
         return Err(format!("more than {MOST_CHECKS} checks failed"));
     }
@@ -200,13 +209,6 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         return Err(format!(
             "{check} is new with the riders, so the base has none to build"
         ));
-    }
-    // A quarantined check failing beside another says nothing of the
-    // other, so it's left out rather than leaving the whole red unbuilt.
-    let listed = riders.listed.as_ref().map_err(Clone::clone)?;
-    checks.retain(|check| !listed.contains(check));
-    if checks.is_empty() {
-        return Err("every failed check is on main's quarantine list".to_owned());
     }
     if !checks.iter().all(|check| flaky::plainly_named(check)) {
         return Err("a failed check isn't plainly named".to_owned());

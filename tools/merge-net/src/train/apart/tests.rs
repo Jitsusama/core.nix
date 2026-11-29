@@ -309,17 +309,18 @@ fn a_red_in_a_quarantined_check_or_an_unread_list_is_left_to_the_halving_unbuilt
 
 /// A quarantined check failing beside a real red is known to fail by
 /// chance, so it's left out of the builds, and the real red's rider is
-/// still found.
+/// still found: a quarantined VM test too, which would refuse the red
+/// were it counted before it's left out.
 #[test]
 fn a_quarantined_check_failing_beside_a_real_red_is_left_out_of_the_builds() {
     let riding = [rider("a1"), rider("b2"), rider("c3")];
     let said = words(
-        &["the-site-reads-live", "by-chance"],
-        &["the-site-reads-live", "by-chance"],
+        &["the-site-reads-live", "vm-by-chance"],
+        &["the-site-reads-live", "vm-by-chance"],
     );
     let checkout = Checkout::new(&[]);
     let case = Case {
-        listed: Ok(BTreeSet::from(["by-chance".to_owned()])),
+        listed: Ok(BTreeSet::from(["vm-by-chance".to_owned()])),
         ..Case::new("beside", &said, &riding, &["b2"])
     };
     let (found, asked) = found_in(&case, &checkout);
