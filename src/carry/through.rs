@@ -1793,4 +1793,31 @@ mod tests {
             "and in its errors"
         );
     }
+
+    #[test]
+    fn pi_carry_failing_escapes_the_marks_that_reorder_a_line() {
+        // Each turns or isolates the direction text runs in, so a why
+        // holding one could show the node's own words in another order.
+        let marks = [
+            '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
+            '\u{2068}', '\u{2069}', '\u{200e}', '\u{200f}', '\u{61c}',
+        ];
+        let said: String = marks.iter().collect();
+        let escaped: String = marks
+            .iter()
+            .map(|mark| format!("\\u{{{:x}}}", u32::from(*mark)))
+            .collect();
+        let failed = ExitStatus::from_raw(1 << 8);
+        let line = json!({"kind": "failed", "why": format!("harbour{said}")}).to_string();
+        assert_eq!(
+            failed_why(line.as_bytes(), b"", failed),
+            format!("harbour{escaped}"),
+            "in its why"
+        );
+        assert_eq!(
+            failed_why(b"", format!("node:{said}").as_bytes(), failed),
+            format!("node:{escaped}"),
+            "and in its errors"
+        );
+    }
 }
