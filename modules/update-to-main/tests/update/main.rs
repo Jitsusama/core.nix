@@ -5563,6 +5563,34 @@ fn a_followed_input_s_follows_that_lead_nowhere_stop_the_update() {
     );
 }
 
+/// An unsigned main's lock is anyone's word, so main is refused as
+/// unsigned before its follows are read: a bad follows in it would
+/// otherwise be said in place of the signature it lacks.
+#[test]
+fn an_unsigned_main_with_a_bad_follows_is_refused_as_unsigned() {
+    let world = following();
+    let pinned = world.core_commit("pinned", true);
+    let nodes = serde_json::json!({
+        "root": { "inputs": { "core": ["core"] } },
+        "node": { "locked": { "type": "github", "rev": pinned } },
+    });
+    let lock = serde_json::json!({ "nodes": nodes, "root": "root", "version": 7 });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.unsigned("unsigned");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {pinned}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("an unsigned main with a bad follows wasn't refused: {ending:?}")
+    };
+    assert!(
+        why.contains("isn't signed by a key this machine trusts"),
+        "an unsigned main with a bad follows was refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), 0, "an unsigned main was built");
+}
+
 /// A chain of as many follows as `FOLLOWS_AT_MOST` still reads the input
 /// at the node it ends at; one more fails (above).
 #[test]
