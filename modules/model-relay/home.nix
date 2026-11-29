@@ -206,8 +206,9 @@ in
         ];
         ExecStart = lib.escapeShellArgs ([ (lib.getExe package) ] ++ flags);
         # The new build, run as the reload, asks the running one to hand
-        # over to it, and fails the reload saying why if the hand-over is
-        # refused; a relay that can't be asked keeps its build, saying so.
+        # over to it; where it's refused, or the relay can't be asked, the
+        # relay keeps its build and the reload passes saying why, since a
+        # failed reload fails the switch.
         ExecReload = lib.escapeShellArgs (
           [
             (lib.getExe package)

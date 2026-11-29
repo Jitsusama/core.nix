@@ -17,10 +17,11 @@
 //! it listens, tells systemd the new one is the service's main process
 //! now, and leaves as src/lib.rs says. Should the new build not say so
 //! within `READY_WITHIN`, it's stopped, the running relay carries on, and
-//! the reload fails saying why, so a build that can't serve never takes
+//! the reload passes saying why, so a build that can't serve never takes
 //! pi's socket from one that can. A relay that can't be asked, as one
-//! started before it could hand over, keeps its build, and the reload
-//! passes saying to restart it, since a failed reload fails the switch.
+//! started before it could hand over, keeps its build too, and the reload
+//! passes saying so, since a failed reload fails the switch. Only a reload
+//! not started by its absolute path fails.
 //! Only an ask from the very process systemd runs the unit's reload as is
 //! taken, as `--systemctl` says it for the unit `--unit` names.
 //!
@@ -185,7 +186,7 @@ fn help() -> Help {
     .exit(
         Exit::Failed,
         "it couldn't listen or hear its stop, its roots couldn't be read, or a hand-over \
-         was refused",
+         wasn't started by its absolute path",
     )
 }
 
@@ -538,11 +539,15 @@ fn hand_over(control: &str) -> Result<(), Failure> {
         // where this build couldn't start under it or the relay is
         // stopping, so the reload passes and says so rather than failing
         // the switch and every one after it.
+        // A restart would start this very build, so it's told to find why
+        // first rather than to restart.
         None => {
-            kept(&format!(
-                "the relay at {control} didn't take this build: {}",
+            eprintln!(
+                "model-relay: the relay at {control} didn't take this build: {}; the relay \
+                 keeps the build it runs, and a restart would run this one in its place, so \
+                 find why it was refused before restarting it",
                 answer.trim()
-            ));
+            );
             Ok(())
         }
     }
