@@ -141,7 +141,15 @@ fn net(out: &mut String, s: &Snapshot, clock: &impl Fn(i64) -> String) {
                 .from
                 .as_deref()
                 .map_or_else(String::new, |from| format!(" by {from}"));
-            let why: String = hold.why.trim().chars().take(HELD_WHY_CHARS).collect();
+            // A peer's words, so a newline in them can't start a line that
+            // reads as the card's own.
+            let why: String = hold
+                .why
+                .trim()
+                .chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .take(HELD_WHY_CHARS)
+                .collect();
             let why = if why.is_empty() {
                 String::new()
             } else {
@@ -310,7 +318,9 @@ mod tests {
             net_held: Some(100_000 - 60),
             net_held_since: Some(crate::watch::held::NetHeld {
                 since: 100_000 - 17 * 3600,
-                why: "hold merge-net's watch until #7367 lands".into(),
+                // A hold's words break no card line (#7485's second
+                // round, F42).
+                why: "hold merge-net's watch\nuntil #7367 lands".into(),
                 from: Some("A210E4CA".into()),
             }),
             ..Snapshot::default()

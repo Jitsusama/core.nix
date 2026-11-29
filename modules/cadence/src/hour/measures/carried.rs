@@ -138,7 +138,8 @@ const WORLD: &str = "repo.world";
 /// answers as [`carried`]: held to none here while a World node is live,
 /// a worker of the realm (one its node reached as a worker, or one that
 /// costs money or leaves) whose node says it's ready,
-/// and shown unjudged while none is. On 27 November 30 World cells were
+/// and shown unjudged while none is, while no node's machines can be
+/// read, or while a realm's sessions can't be. On 27 November 30 World cells were
 /// busy here all evening and none on the World node, and nothing said so
 /// (WCJQSG, 764e2e74), against A210E4CA's bar of under 40 here.
 #[must_use]
@@ -169,6 +170,9 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         }
     });
     let live = !nodes.is_empty();
+    let machines_read = machines
+        .iter()
+        .any(|answer| crate::elsewhere::machines(answer).is_some());
     let mut against = Vec::new();
     if live {
         against.push(format!("{on_nodes} on World nodes"));
@@ -176,10 +180,17 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
     against.push(format!("{elsewhere} elsewhere"));
     let when = if live {
         " while a World node is live"
-    } else {
+    } else if machines_read {
         " (no World node is live, so unjudged)"
+    } else {
+        " (no node's machines could be read, so unjudged)"
     };
-    let unsure = silent(&unread).map_or_else(String::new, |why| format!(" ({why})"));
+    // A realm unread may hold cells busy here, so none counted is no pass.
+    let judged = live && unread.is_empty();
+    let unsure = silent(&unread).map_or_else(String::new, |why| {
+        let so = if live { ", so unjudged" } else { "" };
+        format!(" ({why}{so})")
+    });
     let mut behind = vec![format!("{here}: {mine} busy World cells")];
     behind.extend(
         nodes
@@ -204,7 +215,7 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
             against.join(" and ")
         ),
         now: count(mine),
-        target: live.then_some(0.0),
+        target: judged.then_some(0.0),
         owner: OWNER.to_owned(),
         behind,
     }

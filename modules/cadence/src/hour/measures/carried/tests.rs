@@ -381,6 +381,35 @@ fn world_cells_unread_are_said_rather_than_counted_none() {
 }
 
 #[test]
+fn a_realm_or_the_nodes_unread_leave_world_cells_unjudged_and_say_so() {
+    // A realm unread may hold the cells busy here, and machines unread
+    // say nothing of whether a node is live (#7485's second round, F36,
+    // F49).
+    let work = answer(&[world("a", "here"), world("b", "v2s-gcp-1")]);
+    let sessions = [
+        ("work".to_owned(), work.clone()),
+        ("home".to_owned(), String::new()),
+    ];
+    let partial = world_here(&sessions, &[with_node("v2s-gcp-1", "ready")], "here");
+    assert_eq!(judged(&partial), ("1".to_owned(), None), "{}", partial.says);
+    assert!(
+        partial.says.contains("the home realm's node didn't answer"),
+        "an unread realm wasn't said: {}",
+        partial.says
+    );
+    let sessions = [("work".to_owned(), work)];
+    let blind = world_here(&sessions, &["not json".to_owned()], "here");
+    assert_eq!(judged(&blind), ("1".to_owned(), None), "{}", blind.says);
+    assert!(
+        blind
+            .says
+            .contains("no node's machines could be read, so unjudged"),
+        "machines unread read as no World node live: {}",
+        blind.says
+    );
+}
+
+#[test]
 fn a_session_with_no_id_counts_once_per_listing_and_never_folds_into_another() {
     let blank = alone(&[
         session("", "here", "busy", "busy"),

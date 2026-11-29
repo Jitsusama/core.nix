@@ -90,13 +90,20 @@ fn an_answer_from_the_writer_a_question_too_old_or_after_answers_nothing() {
         ),
         machines_gone(ANSWERED_WITHIN + 1),
         machines_gone(-1),
+        heard(
+            "CADENCE",
+            53,
+            "fyi",
+            "aaaa0005",
+            "The card: joel4 and fresh4 are gone.",
+        ),
     ];
     let m = answered(&said(ASKED), &none, "WCJQSG");
     assert_eq!(
         m.behind,
         Vec::<String>::new(),
-        "the writer's own word, a cell's question, or a message from outside the hours before \
-         was read as an answer"
+        "the writer's own word, a cell's question, cadence's own card, or a message from \
+         outside the hours before was read as an answer"
     );
 }
 

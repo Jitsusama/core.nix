@@ -4,8 +4,9 @@
 //! 9R6RA6 had said on the mesh, to two other cells, what the
 //! orchestrator's question to him about joel4 and fresh4 asked. So each
 //! line to him ending in a question counts here when, in the hours before
-//! it, a cell other than the writer sent a message, not itself a
-//! question, naming what the line names: two of its names, or its one.
+//! it, a cell other than the writer or cadence itself sent a message,
+//! not itself a question, naming what the line names: two of its names,
+//! or its one.
 //!
 //! A name is a word holding a letter and a digit, as `joel4`, `S5O7Z5` or
 //! a commit, or a number after `#`, as `#7485`; a count with its unit
@@ -51,8 +52,10 @@ pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
             }
             let needed = named.len().min(SHARED);
             let since = message.at - ANSWERED_WITHIN;
+            // Cadence's own card and questions are no cell's answer.
             let answer = heard.iter().find(|m| {
                 !m.from.eq_ignore_ascii_case(writer)
+                    && !m.from.eq_ignore_ascii_case(crate::FROM)
                     && m.intent != "question"
                     && sent_at(m).is_some_and(|at| (since..=message.at).contains(&at))
                     && names(&m.text).intersection(&named).count() >= needed

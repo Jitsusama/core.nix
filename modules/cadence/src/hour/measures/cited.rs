@@ -12,6 +12,11 @@
 //! a time only when that message says it. Which cell owns a piece of work
 //! is the orchestrator's to say, so only a switch time is held to one
 //! cell: the one running the switches.
+//!
+//! Long because reading a line's times, asks and the needs it heads is
+//! one reading of the orchestrator's words, each part leaning on the
+//! others' sentences, points and plain text; split, each would carry
+//! the same helpers.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -548,27 +553,43 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 }
 
 /// Whether `line` says the points listed under it need Joel, or that the
-/// work is blocked. A need denied earlier in its clause, as "Nothing
-/// here needs you" or "I don't need you", heads nothing; a denial
-/// before a comma, as "No rush, but these need you", is another's.
+/// work is blocked. A need denied heads nothing: by "not", "never" or a
+/// word ending in "n't" in the two words just before it, as "I don't
+/// need you" or "This doesn't really need you", or by "no", "nothing"
+/// or "none" anywhere in its clause, as "Nothing here needs you". So
+/// "These can't wait and need you" heads its list, and a denial before
+/// a comma or a spaced dash, as "No rush, but these need you", is
+/// another clause's.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
     let needed = NEEDED.iter().any(|need| {
         said.match_indices(need).any(|(at, _)| {
             let clause = said[..at].rsplit(['.', ',', ';', ':', '!', '?']).next();
-            !clause.is_some_and(|clause| {
-                clause.contains("n't")
-                    || clause
-                        .split(|c: char| !c.is_alphanumeric())
-                        .any(|word| DENIED.contains(&word))
-            })
+            let clause = clause.and_then(|clause| clause.rsplit(" - ").next());
+            !clause.is_some_and(denies)
         })
     });
     needed || said.starts_with("blocked:")
 }
 
-/// The words that deny a need said after them in its clause.
-const DENIED: [&str; 5] = ["no", "not", "nothing", "none", "never"];
+/// Whether `clause`, the words of its clause before a need, denies it.
+fn denies(clause: &str) -> bool {
+    let words: Vec<&str> = clause.split_whitespace().collect();
+    let just_before = &words[words.len().saturating_sub(2)..];
+    let negated = just_before
+        .iter()
+        .any(|word| word.ends_with("n't") || NEGATING.contains(word));
+    negated
+        || clause
+            .split(|c: char| !c.is_alphanumeric())
+            .any(|word| DENIED.contains(&word))
+}
+
+/// The words that deny a need said just after them.
+const NEGATING: [&str; 2] = ["not", "never"];
+
+/// The words that deny a need said after them anywhere in its clause.
+const DENIED: [&str; 3] = ["no", "nothing", "none"];
 
 /// A point's words after its label, as "**Scale:** the views ..." or
 /// "Small fixes: no stuck text ..." gives what follows; none when it

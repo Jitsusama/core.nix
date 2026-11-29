@@ -320,6 +320,36 @@ fn a_need_after_a_comma_heads_its_list_and_a_labelled_question_asks() {
 }
 
 #[test]
+fn a_need_is_denied_only_by_a_word_denying_it() {
+    // A "can't" about something else, or a denial before a dash, is no
+    // denial of the need; a denial just before it, or a "nothing" or a
+    // "none" in its clause, is (#7485's second round, F37, F43, F44).
+    let text = "These can't wait and need you:\n\
+                - Approve the flag.\n\n\
+                Two I can't settle alone need you:\n\
+                - Pick the slot.\n\n\
+                No rush - these need you:\n\
+                - Sign the form.\n\n\
+                There's nothing here that needs you:\n\
+                - The views moved left.\n\n\
+                This doesn't really need you:\n\
+                - The footer text is fixed.\n\n\
+                None of these need you:\n\
+                - The lock moved.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = ["Approve the flag", "Pick the slot", "Sign the form"];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a need was taken as denied by a word about something else, or a denied one \
+         headed its list"
+    );
+}
+
+#[test]
 fn plain_labelled_descriptions_are_no_asks_but_one_asking_after_its_label_is() {
     // WCJQSG's own backlog lines of 28 November, its labels unbolded
     // (d564e06d): asks restated, not asks or dates.
