@@ -85,10 +85,7 @@ impl Discovery for Filed {
                     Ok(said) => said,
                     Err(error) => {
                         if misread.insert(error.to_string()) {
-                            eprintln!(
-                                "the links file {} can't be read: {error}",
-                                file.display()
-                            );
+                            eprintln!("the links file {} can't be read: {error}", file.display());
                         }
                         continue;
                     }

@@ -3117,19 +3117,22 @@ own asker the same way. Each node names a session's `owner` and
 `starter_quest` from its own book as it names its `title`, and a third
 machine names neither. A node older than `owner` passes over it.
 
-Each minute a node tells the cell owning a lane that sat idle. A
-session counts as such a lane where it is held, idle, waiting on
-nothing its person must answer (no `wants`), and idle for 30 minutes
-by its `since`, or else by its `at`, since an idle presence says no
-`since`; its cell is its `owner`, else its `started_by`, where either
-reads as an address. The node tells only a cell running as a session
-on its own machine, so a start relayed and booked on two machines is
-told once. It tells each cell in one finding from
-`mycelium@<machine>`, listing at most 20 lanes, each by its address,
-machine, held id and idle minutes, and counting the rest, with how to
-end one: `mycelium holds <held> end`. A lane is told once per idle
-stretch: it is told again only once it has been busy and gone idle
-afresh, or the node has started again.
+Each minute a node tells the cells that started and own a lane that
+sat idle. A session counts as such a lane where it is held, idle,
+waiting on nothing its person must answer (no `wants`), and idle for
+30 minutes or more since its last turn ended, by its presence's
+`usage.turns.last.at`, else its `since`, else its `at`. Its cells are
+its `started_by` and its `owner`, each where it reads as an address.
+The node tells only a cell running as a session on its own machine,
+so a start relayed and booked on two machines is told once, and an
+owner named on a third machine is not told. It tells each cell in one
+finding from `mycelium@<machine>`, listing at most 20 lanes, each by
+its address, machine, held id and idle minutes, and counting the
+rest, with how to end one: `mycelium holds <held> end`. A lane is told
+once per idle stretch, keyed by when its last turn ended and kept a
+day: it is told again only once it has run a turn and gone idle
+afresh, or the node has started again. A notice that can't be sent is
+tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under

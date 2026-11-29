@@ -4823,25 +4823,34 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Tells each cell running here of the lanes it started that sat idle
-    /// past the mark, once each stretch (`idle`).
+    /// Tells each cell running here of the lanes it started or owns that
+    /// sat idle past the mark, once each stretch (`idle`); a notice that
+    /// can't be sent is tried again the next minute.
     fn tell_idle(&self) {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now();
         for notice in idle::notices(&sessions, &self.machine, now, &self.idle_told) {
-            let draft = peer(&notice.owner).map(|session| Draft {
+            let draft = peer(&notice.cell).map(|session| Draft {
                 from: self.speaker(),
                 groups: vec![session],
                 intent: Some(Intent::Finding),
-                text: notice.text,
+                text: notice.text.clone(),
                 re: None,
                 realm: None,
             });
-            if let Err(error) = draft.and_then(|draft| self.send(&draft)) {
-                eprintln!(
+            match draft.and_then(|draft| self.send(&draft)) {
+                Ok(_) => {
+                    self.idle_told.sent(&notice);
+                    eprintln!(
+                        "told {} of {} idle lanes",
+                        notice.cell.escape_debug(),
+                        notice.stretches.len()
+                    );
+                }
+                Err(error) => eprintln!(
                     "{} can't be told of its idle lanes: {error}",
-                    notice.owner.escape_debug()
-                );
+                    notice.cell.escape_debug()
+                ),
             }
         }
     }
