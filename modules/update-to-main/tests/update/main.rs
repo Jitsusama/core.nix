@@ -5264,6 +5264,45 @@ fn a_nested_input_following_its_parent_s_own_input_is_judged_at_the_parent_s_pin
     );
 }
 
+/// Core's flake at the commit followed may point its mycelium at its own
+/// kit though main's lock, written from an older core, still gives core's
+/// mycelium a node of its own: the build reads core's lock at the commit
+/// followed, so the follows there sends the hold to core's kit pin.
+#[test]
+fn a_follows_only_the_parent_s_own_lock_holds_is_judged_through_it() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "mycelium": ["kit"], "kit": "kit" } },
+            "kit": { "locked": { "type": "github", "rev": newer } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    let core_at_newer = world.core_commit("kit at newer", true);
+    fs::write(
+        world.origin.join("flake.lock"),
+        pinning_nested(&core_at_newer, &older),
+    )
+    .unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let Line::Refused { why, .. } = world.update().1 else {
+        panic!("a hold of what core's own follows builds let main through at main's stale pin")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of what core's own follows builds wasn't said held by it: {why}"
+    );
+}
+
 #[test]
 fn building_elsewhere_sends_only_the_heavy_pieces_away() {
     let mut world = World::new();
