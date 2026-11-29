@@ -22,11 +22,8 @@
   "modules/passwords/tests/types/mod.rs" = 1;
   "modules/people/tests/daemon.rs" = 2;
   "modules/pi/github-door/tests/door.rs" = 1;
-  "modules/quickshell/tests/agents-on-niri-test.py" = 3;
-  "modules/quickshell/tests/launcher_on_niri.py" = 3;
   "modules/quickshell/tests/margin-cat-on-niri-test.py" = 1;
   "modules/quickshell/tests/margin-cat-plays-on-niri-test.py" = 2;
-  "modules/quickshell/tests/opening-on-niri-test.py" = 1;
   "modules/quickshell/timers/tests/daemon.rs" = 1;
   "modules/slack/sign-in-program/tests/printed.rs" = 1;
   "modules/update-to-main/tests/update/main.rs" = 1;
