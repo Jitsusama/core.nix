@@ -2558,10 +2558,12 @@ mod tests {
         holds.owner = "HOLDER".to_owned();
         holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
         let mut ledger = Vec::new();
-        file(&mut ledger, &[holds.clone()], "2026-11-29", 1000);
-        holds.owner = "KEEPER".to_owned();
-        holds.behind = vec!["no mesh messages folder here, so no hold could be read".to_owned()];
-        file(&mut ledger, &[holds], "2026-11-29", 4600);
+        file(&mut ledger, &[holds], "2026-11-29", 1000);
+        // As `read` makes it, so a line naming its keeper as owners are
+        // named would fail here (#7532's whole round, F81).
+        let home = tempfile::tempdir().expect("a home with no mesh");
+        let blind = holds::read(home.path(), "", 4600);
+        file(&mut ledger, &[blind], "2026-11-29", 4600);
         assert!(
             ledger
                 .iter()
