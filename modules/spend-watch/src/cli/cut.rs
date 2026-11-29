@@ -64,16 +64,27 @@ pub(super) fn cut_command(
     let owned = config.clone();
     // Even learning the history's shape opens it, which a writer holding
     // it keeps waiting ten seconds, so that is timed with the read.
-    std::thread::spawn(move || {
-        if History::older(&owned.history()).is_some() {
-            let _ = said.send(None);
-            return;
+    let started = std::thread::Builder::new()
+        .name("history read".to_owned())
+        .spawn(move || {
+            if History::older(&owned.history()).is_some() {
+                let _ = said.send(None);
+                return;
+            }
+            let read = History::open(&owned.history())
+                .and_then(|history| Picture::read_spend(&history, &owned, now))
+                .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
+            let _ = said.send(Some(read));
+        });
+    // A host that can't make the thread can't time the read, so the
+    // report is cut off as a slow one is; the try-again's --wait reads on
+    // this thread and needs none.
+    if started.is_err() {
+        if let Some(reading) = reading {
+            let _ = reading.failed("no thread to read with");
         }
-        let read = History::open(&owned.history())
-            .and_then(|history| Picture::read_spend(&history, &owned, now))
-            .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
-        let _ = said.send(Some(read));
-    });
+        return cut_off(context, config, &id, period, cut);
+    }
     match heard.recv_timeout(READ_WITHIN) {
         Ok(read) => {
             if let Some(reading) = reading {
@@ -153,11 +164,17 @@ fn told_tally(config: &Config, id: &str, now: f64, within: Duration) -> Option<r
     // connect, which waits on a watch that has stopped accepting once its
     // queue is full; a watch answering a byte at a time would hold the
     // command as long as it liked too. So the whole exchange is waited on
-    // from here, and an exchange past it is left to its timeouts.
+    // from here. An exchange past it is left behind, and it ends when a
+    // read or the write outlasts its timeout, at the cap, or when the
+    // command exits, whichever comes first. A host that can't make the
+    // thread goes on to the history, as it would for a watch that's down.
     let (said, heard) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = said.send(asked_of(&socket, &ask, within));
-    });
+    std::thread::Builder::new()
+        .name("tally ask".to_owned())
+        .spawn(move || {
+            let _ = said.send(asked_of(&socket, &ask, within));
+        })
+        .ok()?;
     let line = heard.recv_timeout(within).ok()??;
     let told: Value = serde_json::from_slice(&line).ok()?;
     let tally: report::Tally = serde_json::from_value(told.get("tally")?.clone()).ok()?;
@@ -175,7 +192,10 @@ fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<V
     stream.set_write_timeout(Some(within)).ok()?;
     writeln!(stream, "{ask}").ok()?;
     // Said in full, so the watch ends the connection once it's answered.
-    stream.shutdown(std::net::Shutdown::Write).ok()?;
+    // macOS refuses this once the watch has answered and closed, which
+    // leaves that answer still waiting to be read, so a refusal is no
+    // reason to drop it.
+    let _ = stream.shutdown(std::net::Shutdown::Write);
     let mut answer = Vec::new();
     let mut chunk = [0_u8; 8 << 10];
     loop {
