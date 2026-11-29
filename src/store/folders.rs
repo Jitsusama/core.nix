@@ -730,6 +730,30 @@ impl Store for Folders {
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
+    fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String> {
+        let Ok(name) = safe(machine) else {
+            return BTreeSet::new();
+        };
+        let Ok(text) = fs::read_to_string(self.claims.join(format!("{name}.held"))) else {
+            return BTreeSet::new();
+        };
+        serde_json::from_str::<BTreeSet<String>>(&text)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|id| sent_since(id, since))
+            .collect()
+    }
+
+    fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {
+        let file = format!("{}.held", safe(machine)?);
+        let kept: Vec<String> = ids
+            .iter()
+            .filter(|id| sent_since(id, since))
+            .cloned()
+            .collect();
+        write_whole(&self.claims, &file, &Value::from(kept))
+    }
+
     fn mark_ended(&self, machine: &str, at: i64) -> io::Result<()> {
         let file = format!("{}.ended", safe(machine)?);
         // Written whole, the last day's alone, so a link dropping each
@@ -1540,6 +1564,12 @@ pub fn safe(name: &str) -> io::Result<&str> {
 /// When a message was sent, from the milliseconds its id starts with.
 pub(crate) fn sent_at(id: &str) -> Option<i64> {
     id.split('-').next()?.parse().ok()
+}
+
+/// Whether message `id` was sent at or after `since`, as its id says; one
+/// whose id says no time is taken as sent long ago.
+pub(crate) fn sent_since(id: &str, since: i64) -> bool {
+    sent_at(id).is_some_and(|at| at >= since)
 }
 
 /// The UTC day `at`, in milliseconds, falls on, as a day folder is named.
@@ -3175,6 +3205,51 @@ mod tests {
             store.superseded("kestrel").expect("the second ask reads") > first,
             "the second ask's mark is later than the first's"
         );
+    }
+
+    /// Keeps four messages held back from kestrel, as of `now`: two sent
+    /// within the week, one before it and one naming no time, and checks
+    /// what `store` gives back.
+    fn keeps_held_back_within_the_week(store: &impl Store) {
+        let now = 1_793_046_604_647;
+        let since = now - 7 * 24 * 60 * 60 * 1000;
+        let fresh = format!("{}-16V6F4-1-0", now - 1000);
+        let aging = format!("{}-16V6F4-1-1", since + 1000);
+        let stale = format!("{}-16V6F4-1-2", since - 1000);
+        let ids = BTreeSet::from([fresh.clone(), aging.clone(), stale, "unnamed".to_owned()]);
+        store
+            .keep_held_back("kestrel", &ids, since)
+            .expect("what was held back is kept");
+
+        assert_eq!(
+            store.held_back("kestrel", since),
+            BTreeSet::from([fresh.clone(), aging]),
+            "those sent within the week are kept, and the rest dropped"
+        );
+        assert_eq!(
+            store.held_back("kestrel", since + 2000),
+            BTreeSet::from([fresh]),
+            "one the week has passed since drops as it is read"
+        );
+        assert!(
+            store.held_back("tern", since).is_empty(),
+            "nothing is kept for a machine nothing was held back from"
+        );
+    }
+
+    #[test]
+    fn what_was_held_back_from_a_machine_is_kept_within_the_week() {
+        // Proves the messages held back from a machine are kept for its
+        // next link, a file of their own beside its mark, and that one sent
+        // before the week, or naming no time, drops as they are kept and
+        // as they are read, as the memory fake keeps them too.
+        let (_dir, store) = store();
+        keeps_held_back_within_the_week(&store);
+        assert!(
+            store.linked_until("kestrel").is_none(),
+            "apart from the mark"
+        );
+        keeps_held_back_within_the_week(&crate::store::memory::Memory::default());
     }
 
     #[test]
