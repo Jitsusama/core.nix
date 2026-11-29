@@ -12124,6 +12124,11 @@ Scope {
                 idleCycle = Object.assign({}, idleCycle, { leaves: false });
             openAskedHeap = Heap.standing();
             idleChunksFrom = openAskedHeap.chunks;
+            const shut = Collector.shutSaid(shutFrom, KeyTimes.now(), Heap.collected(),
+                openAskedHeap.chunks);
+            if (shut !== "")
+                console.info(shut);
+            shutFrom = null;
             openAsked = KeyTimes.now();
             openAskedClocks = feltClocks();
             openWorkedClocks = null;
@@ -13341,10 +13346,11 @@ Scope {
     // resident, and freed but kept, since only the shell can read it and
     // its memory outside the heap is the larger part (heap.cpp).
     property bool collectDue: false
-    // How many megabytes the heap may grow by from an opening's ask, until
-    // the closing's collection leaves shutRoom, before a miss in its free
-    // lists starts the collector. Qt starts one at any miss while what's held is over twice
-    // what's live, which it always is once the launcher has closed, so
+    // How many megabytes the heap may grow by, from an opening's ask to its
+    // closing's collection, before a miss in its free lists starts the
+    // collector; the closing then leaves shutRoom. Qt starts one at any
+    // miss while what's held is over twice what's live, which it always is
+    // once the launcher has closed, so
     // Emoji's openings ran one to six passes, 47 to 204 ms of them, and
     // this leaves what the opening makes to the next closing's collection
     // (modules/quickshell/heap/heap.cpp). An opening grows what's held by
@@ -13374,13 +13380,17 @@ Scope {
     // collection while shut comes before much new heap is taken. The
     // opening still asks its own room, so its allocations start none.
     readonly property real shutRoom: 4
+    // Where the last closing's collection left the heap, read as the next
+    // opening is asked to say what the time shut cost (Collector.shutSaid).
+    property var shutFrom: null
     // While the launcher is open and nobody's at it, it collects once its
     // chunks have grown far enough past where the room was last left, at
     // the ask or its last such collection, so a long opening's collection
-    // comes between keys rather than inside one, and leaves the room again
-    // as collectClosed does (Collector.idleCollectionDue says when, and why
-    // then). KeyTimes hears every key, click and scroll however it reaches
-    // the launcher, so nothing here marks them, but not the chord that
+    // comes between keys rather than inside one, and leaves the opening's
+    // room again, where collectClosed leaves shutRoom
+    // (Collector.idleCollectionDue says when, and why then). KeyTimes hears
+    // every key, click and scroll however it reaches the launcher, so
+    // nothing here marks them, but not the chord that
     // opens it, a chord into a place while it's open, nor : in a viewer,
     // so its being shown and every ask count as heard too (idleShown).
     // Never while it opens or parts, nor until the opening's felt record
@@ -13438,9 +13448,9 @@ Scope {
         }
     }
     // An idle collection has ended, by its own slices or finished by what
-    // `finishedBy` names, so it leaves the room once, unless the room was
-    // left over it since by an ask or a closing (`leaves`), whose own room
-    // it would leave again, and says its line. Heard again for the same
+    // `finishedBy` names, so it leaves the opening's room once, unless a
+    // room was left over it since by an ask or a closing (`leaves`), whose
+    // own room, the opening's or shutRoom, stands, and says its line. Heard again for the same
     // one, as its end is heard after a closing finished it, it does nothing.
     function idleCycleEnded(finishedBy) {
         const cycle = idleCycle;
@@ -13480,6 +13490,8 @@ Scope {
         gc();
         Heap.leaveRoom(shutRoom);
         idleCycleEnded(reached.collecting ? "its closing" : "");
+        shutFrom = { at: KeyTimes.now(), collected: Heap.collected(),
+            chunks: Heap.standing().chunks };
         const collected = KeyTimes.now();
         const weight = Heap.weigh();
         const allocator = Heap.allocator();
@@ -13548,7 +13560,7 @@ Scope {
     // against 85 live at 09:00 on 17 Nov, in lines that called it all
     // live), so the first says what was made since the last sweep, and only
     // the second what's live (heap.cpp). The collection between them leaves
-    // the opening's room again, as the closing's does, and says how long it
+    // shutRoom again, as the closing's does, and says how long it
     // took, since a key pressed in those 200 or so milliseconds waits for
     // them, once an hour; no opening can begin between the three, which run
     // in one turn of the shell's thread. Mid-collection it counts nothing,
