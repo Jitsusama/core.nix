@@ -205,7 +205,9 @@ pub fn paused(config: &Config) -> Option<String> {
 #[must_use]
 pub fn stops(config: &Config, head: &str, followed: &Followed) -> Option<String> {
     let holds = read(config).commits;
-    let first = holds.first()?;
+    if holds.is_empty() {
+        return None;
+    }
     // Each input is judged at the commit the build reads, its followed one
     // or its lock's pin, so one the lock dropped is neither asked nor
     // fetched: its repository may have gone with it. A lock that can't be
