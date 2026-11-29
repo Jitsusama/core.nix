@@ -1,6 +1,7 @@
 //! The holds measure: which holds still live, and which an ask dates.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 
 use serde_json::Value;
 
@@ -192,6 +193,22 @@ fn the_hour_reads_holds_from_the_mesh_and_says_when_there_is_none() {
     let dating = list(&[ask("0000000a", Some(NOW + 600))]);
     let m = read(home.path(), &dating, NOW);
     assert!(m.now < 0.5, "a dated hold on disk counted: {:?}", m.behind);
+    // One there that can't be read is no more read than one missing, so
+    // closes no holder's ask (#7532's whole round, F63). Run as root, the
+    // lock doesn't hold, so there's nothing to read as unreadable.
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o000)).expect("it locks");
+    let holds = fs::read_dir(&folder).is_err();
+    let locked = read(home.path(), "", NOW);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).expect("it unlocks");
+    assert!(
+        !holds
+            || (locked.past().is_some()
+                && locked.owner == KEEPER
+                && locked.behind.len() == 1
+                && !locked.behind[0].contains(" · ")),
+        "a mesh folder it couldn't read read as no holds, or named a holder: {:?}",
+        locked.behind
+    );
 }
 
 /// On 29 November the hour counted the two holds Joel's safe word had

@@ -62,18 +62,27 @@ const KEPT: &str = "mesh-workflow/pineapple";
 
 /// The measure, from the mesh's messages of the last two hours under
 /// `state_home`'s harness folder and the asks list `asks`. With no
-/// messages folder there, the measure is past its target, rather than
-/// reading no holds as none undated.
+/// messages folder there, or one that can't be read, the measure is past
+/// its target, rather than reading no holds as none undated.
 #[must_use]
 pub fn read(state_home: &Path, asks: &str, now: i64) -> Measure {
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
-    if !mesh.root.join("mesh-workflow/messages").is_dir() {
+    // One there that can't be read is read as one missing, not as no
+    // holds, which would close every holder's ask (#7532's whole round,
+    // F63). The line names no holder, so it closes none.
+    if let Err(error) = fs::read_dir(mesh.root.join("mesh-workflow/messages")) {
+        let why = if error.kind() == io::ErrorKind::NotFound {
+            "no mesh messages folder here".to_owned()
+        } else {
+            let error = error.to_string().replace(char::is_control, " ");
+            format!("the mesh messages folder couldn't be read, {error}")
+        };
         return Measure {
             now: 1.0,
             owner: KEEPER.to_owned(),
-            behind: vec!["no mesh messages folder here, so no hold could be read".to_owned()],
+            behind: vec![format!("{why}, so no hold could be read")],
             ..holds_while(&[], "", now, &BTreeSet::new())
         };
     }
