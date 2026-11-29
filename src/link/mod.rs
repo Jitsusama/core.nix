@@ -394,10 +394,11 @@ pub async fn run(
     know_how_it_runs(starting.as_ref(), &other.machine);
     let (claim, asked_before) = takeover::claimed(&store, &other.machine).await?;
     let reach = reach_start(&store, &other.machine);
-    // What the last link held back is judged again, however long ago the
-    // last link was, within the hour of its sending.
+    // What the last link held back or let go is judged again, however long
+    // ago that link was: it kept what it held within the hour of its
+    // sending, and what it let go within the week ([`End::keep_held_back`]).
     let held_back = store
-        .held_back(&other.machine, now() - millis(HELD_FOR))
+        .held_back(&other.machine, now() - millis(REACH))
         .into_iter()
         .collect();
     // As it stood before admission, which marks a machine never linked
@@ -468,6 +469,7 @@ pub async fn run(
         held_back,
         released: HashSet::new(),
         held_changed: false,
+        aged: HashSet::new(),
         routes: HashMap::new(),
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
@@ -1368,6 +1370,10 @@ struct End<S> {
     /// Whether what is held back moved since its record was last kept,
     /// which is kept each minute and as the link ends, not at each hold.
     held_changed: bool,
+    /// The messages held back past [`HELD_FOR`], which this link judges
+    /// no more, so each minute's catch-up neither reads them again nor
+    /// holds them back again.
+    aged: HashSet<String>,
     /// What each session the other end sent says messages reach it by,
     /// as it last said, so the messages held back are judged again only
     /// when that moves.
@@ -3079,6 +3085,9 @@ impl<S: Store> End<S> {
         let mut lives = None;
         let mut moved = false;
         for id in ids {
+            if self.aged.contains(&id) {
+                continue;
+            }
             if self.has.contains(&id) {
                 // The far end holds it, so it is held back no more.
                 moved |= self.held_back.remove(&id);
@@ -3364,18 +3373,29 @@ impl<S: Store> End<S> {
     }
 
     /// Keeps the messages held back from the other end for the next link
-    /// to it, within the hour, so one whose peer comes there later is still
-    /// judged again once a link stands, while the mark stays the last word
-    /// heard. Those let go on this link are kept with them, since the far
-    /// end may not hold what was sent as the link dropped; the next link
-    /// takes each off once its Have says the far end holds it. Those sent
-    /// more than [`HELD_FOR`] ago are let go here first, and the record is
-    /// written only when what is held moved, each minute and as the link
-    /// ends, so a node killed outright loses at most a minute's holds.
+    /// to it, so one whose peer comes there later is still judged again
+    /// once a link stands, while the mark stays the last word heard. One
+    /// held past [`HELD_FOR`] is set aside here, judged no more on this
+    /// link and left out of the record at its next writing. Those let go
+    /// on this link are kept with them within the week, since the far end
+    /// may not hold what was sent as the link dropped, however late in its
+    /// hour it went; the next link takes each off once its Have says the
+    /// far end holds it. The record is written only when what is held or
+    /// let go moved, each minute and as the link ends, so a node killed
+    /// outright loses at most a minute's holds.
     fn keep_held_back(&mut self) {
-        let since = now() - millis(HELD_FOR);
-        self.held_back
-            .retain(|id| store::folders::sent_since(id, since));
+        let held_since = now() - millis(HELD_FOR);
+        let aged: Vec<String> = self
+            .held_back
+            .iter()
+            .filter(|id| !store::folders::sent_since(id, held_since))
+            .cloned()
+            .collect();
+        for id in aged {
+            self.held_back.remove(&id);
+            self.aged.insert(id);
+        }
+        let since = now() - millis(REACH);
         self.released
             .retain(|id| store::folders::sent_since(id, since));
         if !self.held_changed {
@@ -5065,8 +5085,8 @@ mod tests {
         // comes, is still judged again by the next link, though sent long
         // before the last word heard, since the link that sent it dropped
         // and the far end's Have doesn't list it, even beside a later hold
-        // the record keeps; and that a Have listing it takes it off what
-        // is kept.
+        // the record keeps, and though it was sent over an hour ago; and
+        // that a Have listing it takes it off what is kept.
         let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
         skiff
             .put_presence(
@@ -5082,7 +5102,7 @@ mod tests {
             held: None,
             started_by: None,
         };
-        let held = recent(1_800_000, "16V6F4", 0);
+        let held = recent(5_400_000, "16V6F4", 0);
         said(&skiff, &held, "@20KSI7");
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
