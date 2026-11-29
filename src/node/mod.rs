@@ -4840,7 +4840,7 @@ impl<S: Store> Shared<S> {
             });
             match draft.and_then(|draft| self.send(&draft)) {
                 Ok(_) => {
-                    self.idle_told.sent(&notice);
+                    self.idle_told.sent(&notice, now);
                     eprintln!(
                         "told {} of {} idle lanes",
                         notice.cell.escape_debug(),

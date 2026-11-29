@@ -508,8 +508,11 @@ Three seams shape a link:
   (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
   node reads again every 30 seconds and dials each line it hasn't
   dialled yet, so a machine added there links without the node
-  starting again; a line taken out stays linked until it does, and
-  blank lines and lines starting `#` are passed over), for a machine
+  starting again; a line taken out stays linked until it does, blank
+  lines and lines starting `#` are passed over, a last line with no
+  newline is dialled once two reads find it the same, and a file
+  another user owns, or its group or anyone may write, is refused,
+  since each line names a program the node runs), for a machine
   SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
   input and output to `mycelium link` on that machine, and run as
@@ -3129,9 +3132,9 @@ owner named on a third machine is not told. It tells each cell in one
 finding from `mycelium@<machine>`, listing at most 20 lanes, each by
 its address, machine, held id and idle minutes, and counting the
 rest, with how to end one: `mycelium holds <held> end`. A lane is told
-once per idle stretch, keyed by when its last turn ended and kept a
-day: it is told again only once it has run a turn and gone idle
-afresh, or the node has started again. A notice that can't be sent is
+once per idle stretch, keyed by when its last turn ended: it is told
+again only once it has run a turn and gone idle afresh, a day after
+it was told while it stays idle, or once the node has started again. A notice that can't be sent is
 tried again the next minute.
 
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held

@@ -14,14 +14,15 @@
 //! this machine: one finding a cell, listing each such lane with its held
 //! id and the words that end it. A lane is told again only once it has
 //! run a turn and gone idle afresh, since its stretch is keyed by when
-//! its last turn ended, or once the node starts again.
+//! its last turn ended, once a day while it stays idle, or once the node
+//! starts again.
 //!
 //! Only the node of the machine where a cell runs tells it, so a start
 //! relayed from one machine and booked on both is told once. An owner
 //! named on a third machine is not told. The notice is a finding, never
 //! an order: the cell gives the lane work or ends it.
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::sync::{Mutex, PoisonError};
 
@@ -32,8 +33,8 @@ use crate::record::{Session, State};
 /// mark past which hubs treat a quiet lane as stalled.
 pub const IDLE_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(30);
 
-/// How long a stretch told is remembered, from when it began: a day,
-/// past which a lane still idle has long been told.
+/// How long a stretch told is remembered, from when it was told: a day,
+/// after which a lane still idle is told once more.
 const KEPT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(24);
 
 /// The most lanes one notice lists; past it, the rest are counted.
@@ -42,23 +43,24 @@ const LISTED_MOST: usize = 20;
 /// A lane's idle stretch: its session and when its last turn ended.
 type Stretch = (String, jiff::Timestamp);
 
-/// The stretches already told, by the cell told, kept for the node's life
-/// and let go a day after each began. A lane that drops out of sight for
-/// a while, as over a link's drop, is not told again when it comes back.
+/// The stretches already told, by the cell told, each with when it was
+/// told, kept for the node's life and let go a day after. A lane that
+/// drops out of sight for a while, as over a link's drop, is not told
+/// again when it comes back.
 #[derive(Debug, Default)]
 pub struct Told {
-    stretches: Mutex<HashSet<(String, Stretch)>>,
+    stretches: Mutex<HashMap<(String, Stretch), jiff::Timestamp>>,
 }
 
 impl Told {
-    /// Marks `notice`'s lanes told to its cell, once it was sent.
-    pub fn sent(&self, notice: &Notice) {
+    /// Marks `notice`'s lanes told to its cell at `now`, once it was sent.
+    pub fn sent(&self, notice: &Notice, now: jiff::Timestamp) {
         let mut stretches = self
             .stretches
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         for stretch in &notice.stretches {
-            stretches.insert((notice.cell.clone(), stretch.clone()));
+            stretches.insert((notice.cell.clone(), stretch.clone()), now);
         }
     }
 
@@ -67,15 +69,15 @@ impl Told {
         self.stretches
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .contains(&(cell.to_owned(), stretch.clone()))
+            .contains_key(&(cell.to_owned(), stretch.clone()))
     }
 
-    /// Lets go of each stretch begun over [`KEPT_FOR`] before `now`.
+    /// Lets go of each stretch told over [`KEPT_FOR`] before `now`.
     fn trim(&self, now: jiff::Timestamp) {
         self.stretches
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .retain(|(_, (_, since))| now.duration_since(*since) <= KEPT_FOR);
+            .retain(|_, told| now.duration_since(*told) < KEPT_FOR);
     }
 }
 
@@ -154,14 +156,18 @@ fn idle(session: &Session, now: jiff::Timestamp) -> Option<Idle<'_>> {
 
 /// When `session` went idle: when its last turn ended, as its presence's
 /// usage says, else its own `since`, else when its presence was last
-/// written, which an idle presence leaves as its turn ended.
+/// written, which an idle presence leaves as its turn ended; the first of
+/// them that reads as a time.
 fn idle_since(session: &Session) -> Option<jiff::Timestamp> {
     let turn_ended = session.presence["usage"]["turns"]["last"]["at"].as_str();
-    turn_ended
-        .or(session.since.as_deref())
-        .unwrap_or(&session.at)
-        .parse()
-        .ok()
+    [
+        turn_ended,
+        session.since.as_deref(),
+        Some(session.at.as_str()),
+    ]
+    .into_iter()
+    .flatten()
+    .find_map(|said| said.parse().ok())
 }
 
 /// The cells told of `session`: the cell the book says started it, and
@@ -198,11 +204,11 @@ fn told_of(lanes: &[Idle], now: jiff::Timestamp) -> String {
         let title = lane.session.title.as_deref().unwrap_or("untitled");
         let _ = write!(
             text,
-            "\n- {} on {}, held {}, idle {minutes} min: {}",
-            lane.session.address.escape_debug(),
-            lane.session.machine.escape_debug(),
-            lane.held.escape_debug(),
-            title.escape_debug(),
+            "\n- {} on {}, held {}, idle {minutes} min, titled \"{}\"",
+            forage::one_line(&lane.session.address),
+            forage::one_line(&lane.session.machine),
+            forage::one_line(lane.held),
+            forage::one_line(title),
         );
     }
     if count > LISTED_MOST {
@@ -282,9 +288,14 @@ mod tests {
 
     /// The notices for `sessions` on kestrel, each marked sent.
     fn sent(sessions: &[Session], told: &Told) -> Vec<Notice> {
-        let notices = notices(sessions, "kestrel", now(), told);
+        sent_at(sessions, told, now())
+    }
+
+    /// The notices for `sessions` on kestrel at `at`, each marked sent.
+    fn sent_at(sessions: &[Session], told: &Told, at: jiff::Timestamp) -> Vec<Notice> {
+        let notices = notices(sessions, "kestrel", at, told);
         for notice in &notices {
-            told.sent(notice);
+            told.sent(notice, at);
         }
         notices
     }
@@ -302,8 +313,8 @@ mod tests {
         assert!(
             first[0]
                 .text
-                .contains("A1B2C3D4 on tern, held 0a1b2c3d, idle 45 min"),
-            "it names the lane, its machine, hold and idle time: {}",
+                .contains("A1B2C3D4 on tern, held 0a1b2c3d, idle 45 min, titled \"lane A1B2C3D4\""),
+            "it names the lane, its machine, hold, idle time and title: {}",
             first[0].text
         );
         assert!(again.is_empty(), "told once: {again:?}");
@@ -362,6 +373,66 @@ mod tests {
         ];
 
         assert!(notices(&sessions, "kestrel", now(), &Told::default()).is_empty());
+    }
+
+    #[test]
+    fn a_lane_still_idle_is_told_once_a_day_not_each_minute() {
+        let told = Told::default();
+        let minute = jiff::SignedDuration::from_mins(1);
+        let day = jiff::SignedDuration::from_hours(24);
+        let sessions = [hub("P9R1KI"), lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45)];
+
+        let first = sent_at(&sessions, &told, now());
+        let a_day_less = sent_at(&sessions, &told, now() + day - minute);
+        let a_day_on = sent_at(&sessions, &told, now() + day);
+        let a_minute_after = sent_at(&sessions, &told, now() + day + minute);
+
+        assert_eq!(
+            (
+                first.len(),
+                a_day_less.len(),
+                a_day_on.len(),
+                a_minute_after.len()
+            ),
+            (1, 0, 1, 0)
+        );
+    }
+
+    #[test]
+    fn a_busy_lane_is_not_told() {
+        let mut busy = lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45);
+        busy.state = State::Busy;
+        let sessions = [hub("P9R1KI"), busy];
+
+        assert!(notices(&sessions, "kestrel", now(), &Told::default()).is_empty());
+    }
+
+    #[test]
+    fn idleness_falls_back_to_since_then_the_presences_time() {
+        let mut by_since = lane("A1B2C3D4", "0a1b2c3d", "P9R1KI", 45);
+        by_since.presence = json!({"usage": {"turns": {"last": {"at": "not a time"}}}}).into();
+        by_since.since = Some(ago(40));
+        let mut by_at = lane("E5F6A7B8", "1b2c3d4e", "P9R1KI", 45);
+        by_at.presence = json!({}).into();
+        by_at.at = ago(35);
+        let sessions = [hub("P9R1KI"), by_since, by_at];
+
+        let told = notices(&sessions, "kestrel", now(), &Told::default());
+
+        assert!(
+            told[0]
+                .text
+                .contains("A1B2C3D4 on tern, held 0a1b2c3d, idle 40 min"),
+            "{}",
+            told[0].text
+        );
+        assert!(
+            told[0]
+                .text
+                .contains("E5F6A7B8 on tern, held 1b2c3d4e, idle 35 min"),
+            "{}",
+            told[0].text
+        );
     }
 
     #[test]
