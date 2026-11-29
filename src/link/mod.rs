@@ -2835,7 +2835,10 @@ impl<S: Store> End<S> {
     /// end holds all it said: frames cross in the order they are said, so
     /// every file it holds has been heard of, and asked for if wanted.
     fn heard_handed_over(&mut self) {
-        let lacking = self.exchange.as_ref().map_or(0, Exchange::waiting);
+        let (lacking, quests) = self
+            .exchange
+            .as_ref()
+            .map_or((0, Vec::new()), Exchange::waiting_on);
         if self.handover.skipped_shares.load(Ordering::Relaxed) {
             eprintln!(
                 "{} has handed over, but sent shares of a kind this node can't read, so it can't \
@@ -2846,8 +2849,9 @@ impl<S: Store> End<S> {
             self.handover.done = true;
         } else {
             eprintln!(
-                "{} has handed over, but {lacking} of its files haven't reached this machine yet",
-                self.other
+                "{} has handed over, but {lacking} of its files aren't taken here yet, of {}",
+                self.other,
+                quests.join(", ")
             );
         }
     }
