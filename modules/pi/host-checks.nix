@@ -100,28 +100,29 @@ in
     let
       runtime = "/nix/store/00000000000000000000000000000000-pi-host-runtime-1.5.0";
       calls = ''/home/someone/100% "Calls" \ kept'';
-      services =
-        (account (bareNixos [
-          self.nixosModules.workstation
-          {
-            home-manager.users.someone.jitsusama.pi = {
-              hosts.one = {
-                pi = "${runtime}/lib/node_modules/pi";
-                node = "${pkgs.emptyDirectory}/node";
-                proof = proofOf { inherit runtime; };
-              };
-              hostRestartWaitsWhile = [
-                {
-                  command = [
-                    "/bin/a-meeting-is-near"
-                    calls
-                  ];
-                  why = ''a "meeting" is near'';
-                }
-              ];
+      inherit (someone) home;
+      services = someone.systemd.user.services;
+      someone = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.pi = {
+            hosts.one = {
+              pi = "${runtime}/lib/node_modules/pi";
+              node = "${pkgs.emptyDirectory}/node";
+              proof = proofOf { inherit runtime; };
             };
-          }
-        ])).systemd.user.services;
+            hostRestartWaitsWhile = [
+              {
+                command = [
+                  "/bin/a-meeting-is-near"
+                  calls
+                ];
+                why = ''a "meeting" is near'';
+              }
+            ];
+          };
+        }
+      ]);
       # The variable's quoted entry in a kind's unit, or null with none.
       named =
         kind:
@@ -161,8 +162,10 @@ in
         && lib.length probes == 2
         && (lib.head probes)."while" == "a call is on"
         && lib.hasSuffix "/bin/a-call-is-on" (lib.head (lib.head probes).run)
-        # By the profile's link, so a new store path for it restarts no host.
-        && !(lib.hasPrefix builtins.storeDir (lib.head (lib.head probes).run))
+        # By the root-written profile's link, so a new store path for it
+        # restarts no host, and the profile holds what the link names.
+        && lib.hasPrefix "/etc/profiles/per-user/someone/bin/" (lib.head (lib.head probes).run)
+        && lib.any (p: (p.meta.mainProgram or null) == "a-call-is-on") home.packages
         && lib.length (lib.head probes).run == 1
         &&
           lib.last probes == {
@@ -174,7 +177,7 @@ in
           };
     in
     holds "pi-hosts-restart-waits-on-calls"
-      "A pi host's own restart doesn't wait out a call, asked by the profile's link rather than a store path, or what a machine adds, or names it in another order, unescaped for systemd, or in words the host can't read."
+      "A pi host's own restart doesn't wait out a call, asked by the root-written profile's link, which holds it, rather than a store path, or what a machine adds, or names it in another order, unescaped for systemd, or in words the host can't read."
       (
         lib.all waitsRight [
           "attended"

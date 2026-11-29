@@ -182,6 +182,7 @@ in
     ./fence.nix
     ./harness-settings.nix
     ./host.nix
+    ./host-calls.nix
     ./state-subvolumes/home.nix
     ./timers
     ./timers/compressed-logs.nix
