@@ -212,11 +212,14 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
 /// its prefetched `origin/main`, which git's background prefetch keeps
 /// fresh while plain fetches fail, where that holds its `origin/main`;
 /// else its `origin/main`; with only a prefetch, that; with neither, its
-/// own `main`. The prefetch is taken only as a descendant of origin's
-/// main, as update-to-main takes a fetched main, since committer dates
+/// own `main`. The prefetch is taken over origin's only as a descendant
+/// of it, as update-to-main takes a fetched main, since committer dates
 /// say nothing of order: a prefetch that stopped before a push rewrote
-/// main would otherwise outrank the main that dropped its merges, and a
-/// miss could close on a fix main no longer holds.
+/// main can't outrank a fetched main that dropped its merges. Where the
+/// two have diverged, the checkout can't say which is fresher, so
+/// origin's is read, as it was before the prefetch was, and the
+/// divergence is said, since a fetch would settle it; where both have
+/// stopped, nothing here can tell that main was rewritten.
 fn main_of(path: &str) -> &'static str {
     let git = |args: &[&str]| command("git", &[&["-C", path], args].concat()).is_ok();
     let has = |name: &str| {
@@ -227,11 +230,19 @@ fn main_of(path: &str) -> &'static str {
             &format!("{name}^{{commit}}"),
         ])
     };
+    let holds = |newer: &str, older: &str| git(&["merge-base", "--is-ancestor", older, newer]);
     match (has(PREFETCHED_MAIN), has(ORIGIN_MAIN)) {
-        (true, true) if git(&["merge-base", "--is-ancestor", ORIGIN_MAIN, PREFETCHED_MAIN]) => {
-            PREFETCHED_MAIN
+        (true, true) if holds(PREFETCHED_MAIN, ORIGIN_MAIN) => PREFETCHED_MAIN,
+        (true, true) => {
+            if !holds(ORIGIN_MAIN, PREFETCHED_MAIN) {
+                eprintln!(
+                    "cadence: {path}'s prefetched main and origin/main have diverged, so \
+                     origin/main is read; a fetch would settle it"
+                );
+            }
+            ORIGIN_MAIN
         }
-        (_, true) => ORIGIN_MAIN,
+        (false, true) => ORIGIN_MAIN,
         (true, false) => PREFETCHED_MAIN,
         (false, false) => OWN_MAIN,
     }

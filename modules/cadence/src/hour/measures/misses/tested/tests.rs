@@ -207,8 +207,9 @@ fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
 /// A checkout's main is its prefetched main where that holds its
 /// origin's, so a fetch that fails while the prefetch goes on doesn't hold
 /// it back; else its origin's, so a prefetch that stopped, even one dated
-/// after a push that rewrote main, can't outrank it; then its own. Each is
-/// judged by the commit it reads, not how it's spelled.
+/// after a push that rewrote main, can't outrank it, and a checkout with
+/// no prefetch reads its origin's; then its own. Each is judged by the
+/// commit it reads, not how it's spelled.
 #[test]
 fn a_checkouts_main_is_its_prefetch_only_where_that_holds_its_origins() {
     let scratch = tempfile::tempdir().expect("a folder for the scratch history");
@@ -265,5 +266,12 @@ fn a_checkouts_main_is_its_prefetch_only_where_that_holds_its_origins() {
         reads(),
         rewritten,
         "a stopped prefetch outranked the main a push rewrote, keeping a merge main dropped"
+    );
+    point(origin, &ahead);
+    git(repo, &["update-ref", "-d", prefetched]);
+    assert_eq!(
+        reads(),
+        ahead,
+        "a checkout with no prefetch wasn't read at its origin's main"
     );
 }
