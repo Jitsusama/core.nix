@@ -406,21 +406,37 @@ def namesakes() -> dict[str, list[dict[str, object]]]:
     return {**reading, "unanswered": [{**asked, "waiting_on": list(NAMESAKES)}]}
 
 
-# A network titled as one of the page's own groups, the receptors at the
-# realm's edge, and what tells the two apart: its id after its title.
+# A network titled as one of the page's own groups, and what tells the two
+# apart: its id after its title. The groups are the receptors at the realm's
+# edge, and the sessions in no network gathered by a machine, as LONER is on
+# osprey, so the page tells a network from each it draws. Every cell of
+# node.json's own is in a network, so the page draws no machine's group
+# without LONER.
 OWN_TITLED = "orchestration.tern01"
-OWN_GROUP = "Receptors"
-OWN_TOLD = "Receptors (TERN01)"
+LONER = "TERN09"
+OWN_GROUPS = {
+    "Receptors": "Receptors (TERN01)",
+    "Sessions on osprey": "Sessions on osprey (TERN01)",
+}
 
 
-def own_titled() -> dict[str, list[dict[str, object]]]:
-    """Node.json's realm with OWN_TITLED titled as the page's own group of receptors."""
+def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with OWN_TITLED titled as the page's own `group`, and LONER."""
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
     networks = copy.deepcopy(reading["network"])
     for network in networks:
         if network["name"] == OWN_TITLED:
-            network["title"] = OWN_GROUP
-    return {**reading, "network": networks}
+            network["title"] = group
+    on_osprey = next(cell for cell in reading["cell"] if cell["name"] == "GULL01")
+    loner = {
+        **copy.deepcopy(on_osprey),
+        "key": f"cell:{LONER}",
+        "id": "01a1a877-0000-7000-8000-200000000001",
+        "name": LONER,
+        "networks": [],
+        "leads": [],
+    }
+    return {**reading, "network": networks, "cell": [*reading["cell"], loner]}
 
 
 # Sessions in no network that say nothing of themselves but one thing each,
@@ -573,8 +589,8 @@ def namesakes_served(tmp_path: Path, namesakes_node: StandIn) -> Iterator[Served
 
 
 @pytest.fixture
-def own_titled_node(tmp_path: Path) -> Iterator[StandIn]:
-    stand_in = StandIn(tmp_path / "own-titled.sock", "node", own_titled()).start()
+def own_titled_node(tmp_path: Path, request: pytest.FixtureRequest) -> Iterator[StandIn]:
+    stand_in = StandIn(tmp_path / "own-titled.sock", "node", own_titled(request.param)).start()
     yield stand_in
     stand_in.leave()
 
@@ -1615,8 +1631,11 @@ def test_cells_sharing_a_title_that_move_are_drawn_moving(
         opened.close()
 
 
+@pytest.mark.parametrize(
+    ("own_titled_node", "told_as"), OWN_GROUPS.items(), indirect=["own_titled_node"]
+)
 def test_a_network_titled_as_the_pages_own_group_carries_its_id(
-    browser: Browser, own_titled_served: Served
+    browser: Browser, own_titled_served: Served, told_as: str
 ) -> None:
     root, _ = own_titled_served
     opened = Opened(browser, f"{root}mycelium/#net={OWN_TITLED}", SIZES[-1], "dark")
@@ -1624,8 +1643,8 @@ def test_a_network_titled_as_the_pages_own_group_carries_its_id(
         page = opened.page
         the_map_stands(page, "live")
         expect(
-            page.locator("#panel-title"), "a network titled as the receptors read as them"
-        ).to_have_text(OWN_TOLD)
+            page.locator("#panel-title"), "a network titled as the page's own group read as it"
+        ).to_have_text(told_as)
     finally:
         opened.close()
 
