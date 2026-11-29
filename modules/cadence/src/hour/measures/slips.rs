@@ -11,6 +11,12 @@ use crate::tracking::{self, Tracking};
 /// extend.
 pub const SLIPS: &str = "slips";
 
+/// Who a slipped date naming no owner goes to: the cell keeping the
+/// list's dates, which can name its owner. Filed to no owner, its line
+/// would be put to nobody, and following the oldest slip's owner, it
+/// would move whenever that one did (#7532's second round, F25, F26).
+pub const KEEPER: &str = "J7XHQN";
+
 /// A date that slipped: when it was due, the ask's words and its owner.
 type Slip = (i64, String, String);
 
@@ -67,10 +73,15 @@ pub fn slips(text: &str, now: i64, which: Tracking) -> Measure {
             let key = [at, words, expected.to_string()];
             let first = latest.get(&key).map_or(order, |(first, _)| *first);
             let slip = late.then(|| {
+                let owner = first_owner(ask["owner"].as_str().unwrap_or_default());
                 (
                     expected,
                     ask["words"].as_str().unwrap_or_default().to_owned(),
-                    first_owner(ask["owner"].as_str().unwrap_or_default()),
+                    if owner.is_empty() {
+                        KEEPER.to_owned()
+                    } else {
+                        owner
+                    },
                 )
             });
             latest.insert(key, (first, slip));
