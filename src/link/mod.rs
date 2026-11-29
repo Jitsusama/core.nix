@@ -5011,9 +5011,17 @@ mod tests {
         // Proves a message held back, then let go as its peer's presence
         // comes, is still judged again by the next link, though sent long
         // before the last word heard, since the link that sent it dropped
-        // and the far end's Have doesn't list it; and that a Have listing
-        // it takes it off what is kept.
+        // and the far end's Have doesn't list it, even once a later hold on
+        // that link writes the record again; and that a Have listing it
+        // takes it off what is kept.
         let (skiff, skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        skiff
+            .put_presence(
+                "tern-1",
+                "tern",
+                &json!({"session": "tern-1", "addresses": ["2AF2DH"]}),
+            )
+            .expect("a memory store puts");
         let kestrel = Frame::Presence {
             session: "kestrel-1".to_owned(),
             body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
@@ -5028,6 +5036,15 @@ mod tests {
         heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
         says(&mut far_writing, std::slice::from_ref(&kestrel)).await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+        let for_tern = recent(0, "16V6F4", 2);
+        said(&skiff, &for_tern, "@2AF2DH");
+        let rewritten = recent(0, "16V6F4", 3);
+        said(&skiff, &rewritten, "@CIJMZQ");
+        heard_until(&mut lines, |frame| message_of(frame, &rewritten)).await;
+        assert!(
+            skiff.held_back("kestrel", 0).contains(&for_tern),
+            "the later hold wrote the record again"
+        );
         drop((far_writing, lines));
         let _ = skiff_end.await;
 
@@ -5056,7 +5073,9 @@ mod tests {
         );
 
         let (_held_now, _far_writing, mut lines) = linked(vec![held.clone()], None).await;
-        let heard = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let after = recent(0, "16V6F4", 4);
+        said(&skiff, &after, "@CIJMZQ");
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
         assert!(
             !heard.iter().any(|frame| message_of(frame, &held)),
             "a message the far end holds isn't sent again: {heard:?}"
