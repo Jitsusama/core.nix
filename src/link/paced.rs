@@ -3,9 +3,11 @@
 //! seconds, the latest body going when the time comes. A change of only
 //! what no far end reads goes too, but no oftener than every minute, so
 //! a far session's `at`, which readers there judge it heard by, lags by
-//! at most about a minute. A worker's link sends such a change only with
-//! the next move it reads, since nothing on a worker reads a far `at`:
-//! its node's records go to no launcher.
+//! at most about a minute. A worker's link sends such a change no oftener
+//! than every ten minutes, since nothing on a worker acts on a far `at`:
+//! there it only dates and orders the node's records and health's count
+//! of presences left saying they run, which no launcher reads and which
+//! ten minutes' lag leaves true enough.
 //!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another
@@ -17,7 +19,8 @@
 //!   the launcher take it as when a far session was last heard, which a
 //!   minute's lag leaves true enough, and the harness reads it only of
 //!   presences with an owner, which far ones lack. It goes in each body
-//!   sent, and at least each minute while it moves.
+//!   sent, and at least each minute while it moves, or each ten minutes
+//!   to a worker.
 //! - Of `usage`, only what the launcher's lists read is compared, as the
 //!   networks' `kept::PRESENCE` names it, so a field they come to read is
 //!   compared too; the harness reads only its own session's usage.
@@ -54,6 +57,10 @@ pub const PACE: Duration = Duration::from_secs(10);
 /// link, when only what no far end reads has moved, so its `at` there
 /// lags by at most about this.
 pub const REFRESH: Duration = Duration::from_secs(60);
+
+/// [`REFRESH`] over a link to a worker, whose machine acts on no far
+/// `at`, so a far `at` there lags by at most about this.
+pub const WORKER_REFRESH: Duration = Duration::from_secs(10 * 60);
 
 /// The fields of a presence no far reader takes as news.
 const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
@@ -147,20 +154,22 @@ pub enum Going {
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
-    /// When a minute since it last went allows, since only what no far
-    /// end reads moved.
+    /// When a minute since it last went allows, or ten minutes to a
+    /// worker, since only what no far end reads moved.
     Refresh,
     /// Not at all, since nothing moved.
     Not,
 }
 
 impl Going {
-    /// How long after the last send this may go.
+    /// How long after the last send this may go, over a link to a worker
+    /// where `worker` says so.
     #[must_use]
-    pub const fn after(&self) -> Duration {
+    pub const fn after(&self, worker: bool) -> Duration {
         match self {
             Self::AtOnce | Self::Not => Duration::ZERO,
             Self::Paced => PACE,
+            Self::Refresh if worker => WORKER_REFRESH,
             Self::Refresh => REFRESH,
         }
     }
@@ -357,7 +366,9 @@ mod tests {
         assert_eq!(stepped.after(Some(&sent)), Going::Paced);
         assert_eq!(leased.after(Some(&sent)), Going::AtOnce);
         assert_eq!(grouped.after(Some(&sent)), Going::AtOnce);
-        assert_eq!(Going::Refresh.after(), REFRESH);
+        assert_eq!(Going::Refresh.after(false), REFRESH);
+        assert_eq!(Going::Refresh.after(true), WORKER_REFRESH);
+        assert_eq!(Going::Paced.after(true), PACE);
     }
 
     #[test]

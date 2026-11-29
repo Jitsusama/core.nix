@@ -3277,25 +3277,17 @@ impl<S: Store> End<S> {
             );
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
-            // allows, and one that only ticked when a minute does, each
-            // as it then reads; one the same as sent goes not.
+            // allows, and one that only ticked when a minute does, or ten
+            // to a worker, which acts on no far `at`, each as it then
+            // reads; one the same as sent goes not.
             match said.after(self.sent.get(&session)) {
                 paced::Going::Not => {
                     self.pacing.settled(&session);
                     continue;
                 }
-                // A worker reads nothing of what only ticked, `at` among
-                // it: its node's records go to no launcher, and its
-                // harness reads `at` only of presences with an owner,
-                // which far ones lack. So that goes with the next move a
-                // worker reads, and the body is kept as judged, so the
-                // next pass knows it by pointer.
-                paced::Going::Refresh if self.worker => {
-                    self.pacing.settled(&session);
-                    self.sent.insert(session, said);
+                going if !self.pacing.allows(&session, now, going.after(self.worker)) => {
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after()) => continue,
                 _ => {}
             }
             send(
@@ -4729,10 +4721,11 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_worker_hears_a_presence_that_only_ticked_with_its_next_move() {
-        // Proves a worker's link sends a presence whose fields only
-        // ticked not even each minute, and sends its latest `at` with the
-        // next move a worker reads.
+    async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
+        // Proves a worker's link holds a presence whose fields only ticked
+        // past the minute, sends a move it reads within the pace all the
+        // same, and sends a tick again only once ten minutes have passed
+        // since the last send, with its latest `at`.
         let skiff = Memory::default();
         let saying = |at: &str, state: &str| json!({"session": "16V6F4", "at": at, "state": state});
         skiff.start_here("16V6F4", saying("2026-11-28T18:00:00Z", "idle"), true);
@@ -4764,10 +4757,20 @@ mod tests {
         let ticked = heard_until(&mut lines, |frame| presence_of(frame, "7ARV2T")).await;
         skiff.start_here("16V6F4", saying("2026-11-28T18:01:30Z", "busy"), true);
         let moved = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let sent_at = tokio::time::Instant::now();
+        skiff.start_here("16V6F4", saying("2026-11-28T18:02:00Z", "busy"), true);
+        tokio::time::advance(paced::WORKER_REFRESH.saturating_sub(paced::PACE)).await;
+        skiff.start_here("20KSI7", json!({"session": "20KSI7"}), true);
+        let early = heard_until(&mut lines, |frame| presence_of(frame, "20KSI7")).await;
+        let refreshed = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let gone_at = tokio::time::Instant::now();
 
         assert!(
-            !ticked.iter().any(|frame| presence_of(frame, "16V6F4")),
-            "a presence that only ticked went to a worker: {ticked:?}"
+            !ticked
+                .iter()
+                .chain(&early)
+                .any(|frame| presence_of(frame, "16V6F4")),
+            "a presence that only ticked went to a worker early: {ticked:?} {early:?}"
         );
         assert!(
             matches!(
@@ -4776,6 +4779,17 @@ mod tests {
                     if body["at"] == "2026-11-28T18:01:30Z" && body["state"] == "busy"
             ),
             "the move went with the latest `at`: {moved:?}"
+        );
+        assert!(
+            gone_at >= sent_at + paced::WORKER_REFRESH,
+            "it went before ten minutes"
+        );
+        assert!(
+            matches!(
+                refreshed.last(),
+                Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:02:00Z"
+            ),
+            "the latest `at` went: {refreshed:?}"
         );
     }
 
