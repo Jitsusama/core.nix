@@ -3,6 +3,7 @@
 # cut from the folder holding both.
 {
   lib,
+  runtimeShell,
   rustPlatform,
 }:
 rustPlatform.buildRustPackage rec {
@@ -21,6 +22,9 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/model-relay";
   cargoLock.lockFile = ./Cargo.lock;
+  # The stand-in systemctl and the askers run under the build's own shell,
+  # since a sandbox may have no /bin/sh.
+  env.STAND_IN_SHELL = runtimeShell;
   meta = {
     description = "Carries pi's model requests to their origin over a few shared connections";
     license = lib.licenses.mit;
