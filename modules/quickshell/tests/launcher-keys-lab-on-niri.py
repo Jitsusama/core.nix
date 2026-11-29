@@ -272,9 +272,9 @@ def opened_home(
 
     Home is no place a chord steps into, so nothing is stepped out of. Kept, it opens from what
     was kept, as every opening but a shell's first does. Given LAB_WHOLE=first, the shell starts
-    again first and home opens at once, before warming keeps it, so each is whole and the first
-    since the shell started, as two of Joel's three whole openings were (2026-11-27). One that
-    warming kept first fails, rather than being timed as kept among the whole; and the first word
+    again first and home opens once niri says nothing sees the screen, before warming keeps it,
+    so each is whole and the first since the shell started, as two of Joel's three whole
+    openings were (2026-11-27), with copies and asks shown. One that warming kept first fails, rather than being timed as kept among the whole; and the first word
     is typed, and LAB_STEP's place stepped into, untimed again after it, as the restart threw
     away the shell that was warmed, so no round's step is timed on a shell never stepped. Given
     LAB_ROWS, it gives too how many rows each kind asked for made, from the ask until the line
@@ -283,6 +283,9 @@ def opened_home(
     """
     if whole == "first":
         restarted(shell, profiling)
+        # Until niri says nothing sees the screen, home opens with copies and asks hidden, a
+        # lighter opening than an unshared one; one kept while this waits is refused below.
+        shell.unshared()
     else:
         shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
     rows = rows_asked()
@@ -500,31 +503,36 @@ def say_profiled(
             # The traces this run wrote, as the others are.
             ranges = sum(lab_traces.ranges_in(trace) for trace, _ in read)
             print(f"lab-profile: no search profiled, of {ranges} ranges", flush=True)
-        each = sorted(
-            (span for span in spans if span.startswith("before#")),
-            key=lambda span: sum(spent.own for spent in spans[span].values()),
-            reverse=True,
-        )
-        for span in [span for span in spans if "#" not in span] + each[:SLOWEST]:
-            places = spans[span]
-            ordered = sorted(places.items(), key=lambda one: one[1].own, reverse=True)
-            for place, spent in ordered[: COSTLIEST if "#" not in span else COSTLIEST // 2]:
+        say_spans(spans)
+
+
+def say_spans(spans: lab_traces.Spans) -> None:
+    """Print each whole span's costliest places, then the SLOWEST keys' own spans."""
+    each = sorted(
+        (span for span in spans if span.startswith("before#")),
+        key=lambda span: sum(spent.own for spent in spans[span].values()),
+        reverse=True,
+    )
+    for span in [span for span in spans if "#" not in span] + each[:SLOWEST]:
+        places = spans[span]
+        ordered = sorted(places.items(), key=lambda one: one[1].own, reverse=True)
+        for place, spent in ordered[: COSTLIEST if "#" not in span else COSTLIEST // 2]:
+            print(
+                f"lab-profile {span}: own {spent.own:.2f} ms, whole {spent.whole:.2f}"
+                f" over {spent.count}, {place}",
+                flush=True,
+            )
+        # A step's showing and each named function's span are said by whole time too, so
+        # what holds the rest is named, as keep holds laying the rows out and each row's
+        # acts made within it.
+        if span == "search-step" or span.startswith("within-"):
+            wholes = sorted(places.items(), key=lambda one: one[1].whole, reverse=True)
+            for place, spent in wholes[:COSTLIEST]:
                 print(
-                    f"lab-profile {span}: own {spent.own:.2f} ms, whole {spent.whole:.2f}"
-                    f" over {spent.count}, {place}",
+                    f"lab-profile {span} whole: {spent.whole:.2f} ms over {spent.count},"
+                    f" own {spent.own:.2f}, {place}",
                     flush=True,
                 )
-            # A step's showing and each named function's span are said by whole time too, so
-            # what holds the rest is named, as keep holds laying the rows out and each row's
-            # acts made within it.
-            if span == "search-step" or span.startswith("within-"):
-                wholes = sorted(places.items(), key=lambda one: one[1].whole, reverse=True)
-                for place, spent in wholes[:COSTLIEST]:
-                    print(
-                        f"lab-profile {span} whole: {spent.whole:.2f} ms over {spent.count},"
-                        f" own {spent.own:.2f}, {place}",
-                        flush=True,
-                    )
 
 
 def flushed(profiler: subprocess.Popen[bytes], trace: Path) -> None:
