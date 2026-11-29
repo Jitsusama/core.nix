@@ -511,11 +511,15 @@ pub(super) async fn end_start(
     held: String,
     (cell, orphaned): (String, Option<crate::hold::end::Orphaned>),
 ) -> Reply {
-    let ending = Request::EndStart {
-        held,
-        from,
-        cell,
-        orphaned,
+    // An orphan's end is a request of its own, which a node too old to
+    // bar it refuses rather than taking as the starter's own end.
+    let ending = match orphaned {
+        Some(orphaned) => Request::EndOrphan {
+            held,
+            from,
+            orphaned,
+        },
+        None => Request::EndStart { held, from, cell },
     };
     let asked = tokio::task::spawn_blocking(move || Client::connect(&node)?.ask(&ending)).await;
     match asked {

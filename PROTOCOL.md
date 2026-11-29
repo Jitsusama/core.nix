@@ -436,9 +436,11 @@ same code, each line a JSON value:
     own book took that start as an agent's relayed from this end's
     machine, refusing one the person started there, as its log says.
     An orphan's end is sent only where both hellos say `ends_orphans`,
-    and is ended as a starter's, but refused while the session held is
-    at work or steers wait unread for it, as `holds <id> end` below
-    says.
+    and its link hands it to its node as `EndOrphan`, which a node too
+    old to bar it refuses. It is ended as a starter's, but only where
+    that node's own book names `starter` as the hold's, and refused
+    while the session held is at work or steers wait unread for it, as
+    `holds <id> end` below says.
     It ends the hold itself, as `"End"` on the socket does.
     No time limits the answer, since the session has ten seconds to
     save what it holds and what is killed past them two more to go.
@@ -1803,7 +1805,8 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
-| `{"EndStart": {"held", "from", "cell", "orphaned"?}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there, or, with `orphaned`, for that ended cell's orchestrator (A Held Session) |
+| `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
+| `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, which this node's book must name (A Held Session) |
 | `{"Run": {"work", "folder", "command", "by", "from", "asked_by"}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"Hands": {"from", "hands"}}` | `"Handed"`, from a link the node keeps to the machine this one borrows from, asked by the node's own process alone, taking its lend as this machine's own (Borrowing a Lend) |
@@ -5093,7 +5096,9 @@ only over a link whose far key proved it, as one this machine dials
 to that machine by ssh is, never over one that machine dialled.
 
 Once the cell the book names as a hold's starter has ended, no
-session on any machine standing at any address it goes by, that
+session on any machine standing at any address it goes by, nor as a
+session its open quest's record attaches, since a carried session
+runs under a new address, that
 hold's end passes to the starter's own orchestrator, and past it
 only to the person, who ends any already. A starter last seen on a
 machine out of reach isn't taken as ended. The orchestrator is the
@@ -5101,7 +5106,9 @@ one this node's record of orchestrations names first above the one
 open quest whose id ends in the starter's address, never one higher,
 which the quests' record must name too; or, where no open quest goes
 by it, the one the record of ended quests names. Where more than one
-open quest goes by it, nobody but the person ends it. Either way the
+open quest goes by it, or none does and more than one ended quest
+does, nobody but the person ends it. A hold two living sessions
+claim has no one starter, as every reader of the book holds it. Either way the
 asker must be that orchestrator by every record, as an ordered carry's
 is proved: this node's record says its session goes by that address
 and heads that orchestrator's open quest, whose record holds the
@@ -5115,11 +5122,14 @@ the session's log. The machine holding it refuses while any session
 in the hold is at work, out of reach or waiting on the person, or
 steers wait unread in the inbox of any address it goes by, or that
 inbox can't be read, since only there are its presences and inboxes
-at hand. Each refusal opens with its word, as a link's answer is
+at hand. A session whose presence has ended, parked or with its pi
+quit, still bars it by its unread steers, since its holder starts it
+again on them. Each refusal opens with its word, as a link's answer is
 plain text: `no_word:` where the tree's standing goes unsaid, `busy:`,
 `unreachable:` (for the starter or the held session),
 `waits_on_person:` and `unread_steers:`. Over a link, the end crosses
-as `{"Orphaned": ...}` (`End` above).
+as `{"Orphaned": ...}` (`End` above), and the link hands it to its
+node as `EndOrphan`.
 Anyone else is refused, saying why. An id held here is ended here;
 one held on more than one other machine is refused. Another
 machine's hold is known by the presence of the session running in

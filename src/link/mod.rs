@@ -6598,7 +6598,9 @@ mod tests {
         // what this is about.
         let mut ended = None;
         while let Ok(request) = heard.try_recv() {
-            if let crate::wire::Request::EndStart { .. } = request {
+            if let crate::wire::Request::EndStart { .. } | crate::wire::Request::EndOrphan { .. } =
+                request
+            {
                 ended = Some(request);
             }
         }
@@ -6629,11 +6631,10 @@ mod tests {
         );
         assert_eq!(
             ended,
-            Some(crate::wire::Request::EndStart {
+            Some(crate::wire::Request::EndOrphan {
                 held: "h-1".to_owned(),
                 from: "kestrel".to_owned(),
-                cell: "OSPREY".to_owned(),
-                orphaned: Some(orphaned.clone()),
+                orphaned: orphaned.clone(),
             })
         );
         let by = hold::end::Asker::Orphaned(orphaned);
@@ -6665,7 +6666,6 @@ mod tests {
                 held: "h-1".to_owned(),
                 from: "kestrel".to_owned(),
                 cell: "OSPREY".to_owned(),
-                orphaned: None,
             })
         );
         let (reply, ended) = a_starters_end_as_handed_on(realm("skiff")).await;

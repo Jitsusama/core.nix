@@ -140,11 +140,22 @@ pub enum Request {
         from: String,
         /// The cell whose start it is, as that node proved it asks.
         cell: String,
-        /// Where that cell has ended, the orchestrator that node proved
-        /// asks it in its place, the quest the work returns to and what
-        /// the orchestrator says of its tree; `cell` is then its starter.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        orphaned: Option<crate::hold::end::Orphaned>,
+    },
+    /// End the session held here as `held` for good, as [`Request::EndStart`]
+    /// does for its starter, where that starter has ended and the node of
+    /// `from` proved its orchestrator asks in its place. A variant of its
+    /// own, since a node too old to know it refuses it, where one would
+    /// drop a field it didn't know and end the hold as the starter's own
+    /// end, past every bar on an orphan's.
+    EndOrphan {
+        /// Its held id, as `holds` lists it.
+        held: String,
+        /// The machine whose node asks it.
+        from: String,
+        /// The ended starter, the orchestrator that node proved asks in
+        /// its place, the quest the work returns to and what the
+        /// orchestrator says of its tree.
+        orphaned: crate::hold::end::Orphaned,
     },
     /// The latest messages to the groups `groups` hears, oldest first.
     Messages {
