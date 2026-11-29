@@ -199,6 +199,10 @@ pub struct Kept {
     /// it for the cell its own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
+    /// What its cell is called on the map in place of its window's name,
+    /// as the start named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -370,17 +374,51 @@ impl Starters {
     /// can't say which of its claimants it started.
     #[must_use]
     pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
-        let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-        for claim in claims {
-            *claimed.entry(claim).or_default() += 1;
-        }
-        self.0.retain(|(machine, held), _| {
-            claimed
-                .get(&(machine.as_str(), held.as_str()))
-                .is_none_or(|claimants| *claimants < 2)
-        });
+        unshared(&mut self.0, claims);
         self
     }
+}
+
+/// What each session a node's book of starts names is called on the
+/// map, as [`Starts::titles`] read it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Titles(BTreeMap<(String, String), String>);
+
+impl Titles {
+    /// The title the start of the session held as `held` on `machine`
+    /// named, if the book keeps one.
+    #[must_use]
+    pub fn of(&self, machine: &str, held: &str) -> Option<&str> {
+        self.0
+            .get(&(machine.to_owned(), held.to_owned()))
+            .map(String::as_str)
+    }
+
+    /// These titles but for each hold that more than one of `claims`
+    /// names, as [`Starters::but_shared`] holds starters, since the
+    /// book can't say which of its claimants it started.
+    #[must_use]
+    pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        unshared(&mut self.0, claims);
+        self
+    }
+}
+
+/// `booked` but for each hold that more than one of `claims`, each a
+/// living session's machine and hold, names.
+fn unshared<'a, V>(
+    booked: &mut BTreeMap<(String, String), V>,
+    claims: impl IntoIterator<Item = (&'a str, &'a str)>,
+) {
+    let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    for claim in claims {
+        *claimed.entry(claim).or_default() += 1;
+    }
+    booked.retain(|(machine, held), _| {
+        claimed
+            .get(&(machine.as_str(), held.as_str()))
+            .is_none_or(|claimants| *claimants < 2)
+    });
 }
 
 /// The node's book of starts.
@@ -461,6 +499,12 @@ fn bounded(mut asked: Kept) -> Kept {
     asked.relayed_from = asked
         .relayed_from
         .map(|from| from.chars().take(PROGRAM_MOST).collect());
+    // A title only as a start may name one, since a refused start's
+    // line keeps what was asked, and one past the bound would grow the
+    // book or break its line.
+    asked.title = asked
+        .title
+        .filter(|title| crate::wire::title_refused(title).is_none());
     asked
 }
 
@@ -885,6 +929,26 @@ impl Starts {
         Starters(starters)
     }
 
+    /// The title each session this node started was given, as its book
+    /// says, by the machine and held id it landed as: the newest line
+    /// for each, as [`Self::starters`] reads them, so a start again
+    /// under the same hold that names none leaves it its window's name.
+    #[must_use]
+    pub fn titles(&self) -> Titles {
+        let mut titles = BTreeMap::new();
+        for one in &self.lock().kept {
+            let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
+                continue;
+            };
+            let landed = (machine.clone(), held.clone());
+            match &one.title {
+                Some(title) => titles.insert(landed, title.clone()),
+                None => titles.remove(&landed),
+            };
+        }
+        Titles(titles)
+    }
+
     /// The machine that relayed the newest start the book keeps as `held`
     /// landed on `here`, where that start was an agent's it let go ahead
     /// as relayed from there: none for the person's, one refused, one
@@ -1181,6 +1245,7 @@ mod tests {
             again: false,
             declared: None,
             relayed_from: None,
+            title: None,
         }
     }
 
@@ -2091,6 +2156,7 @@ mod tests {
         let (dir, starts) = book();
         let relayed = |by, from: &str| Kept {
             relayed_from: Some(from.to_owned()),
+            title: None,
             ..asked(by, Some("OSPREY"), NOW)
         };
         let fenced = By::Agent(Kind::Fence);

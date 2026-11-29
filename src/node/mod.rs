@@ -619,6 +619,14 @@ fn stands(session: &Session) -> bool {
     matches!(session.state, SessionState::Busy | SessionState::Idle) || parked_presence(session)
 }
 
+/// Why a start's `title` can't name its cell, where it names one that
+/// can't, as the command refuses it before asking: a node is asked by
+/// whatever writes to its socket or relays to it, not by the command
+/// alone.
+fn title_unfit(title: Option<&str>) -> Option<String> {
+    title.and_then(crate::wire::title_refused)
+}
+
 /// Why a start bringing back a session its holder brings back itself is
 /// refused: one `parked`, which a steer wakes, or one `turning`, whose
 /// holder opens its log as its turn comes; either started again would
@@ -3978,6 +3986,28 @@ fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
         .filter_map(|session| Some((session.machine.as_str(), session.held.as_deref()?)))
 }
 
+/// `sessions` named as this node's book of `starts` names them: the cell
+/// that started each and the title its start gave it, by its machine
+/// and hold. The book names the starts this node was asked, on this
+/// machine or relayed to another; past it, a session elsewhere keeps
+/// the starter its own machine's book told the link, and its window's
+/// name. A hold two sessions claim is named by neither, since the book
+/// can't say which of them it started. Only the presences and the book
+/// are read, so it runs wherever the sessions are judged.
+fn named_by_book(sessions: &mut [Session], starts: &starts::Starts) {
+    let starters = starts.starters().but_shared(claims(sessions));
+    let titles = starts.titles().but_shared(claims(sessions));
+    for session in sessions {
+        let Some(held) = session.held.as_deref() else {
+            continue;
+        };
+        let started_by = starters.of(&session.machine, held).map(str::to_owned);
+        let title = titles.of(&session.machine, held).map(str::to_owned);
+        session.started_by = started_by.or(session.started_by.take());
+        session.title = title.or(session.title.take());
+    }
+}
+
 /// The cells of `machine` that work on a quest, each with what its forage
 /// is made of, ordered by address. A cell was started by the cell this
 /// node's book of `starts` says asked for its hold, by the session that
@@ -4330,22 +4360,7 @@ impl<S: Store> Shared<S> {
                 Some(session)
             })
             .collect();
-        // This node's own book names the starts it was asked, on this
-        // machine or relayed to another; past it, a session elsewhere is
-        // told its starter by its own machine's book, as the link carried
-        // it. A hold two sessions claim is named by neither, since the
-        // book can't say which of them it started.
-        let starters = self.starts.starters().but_shared(claims(&sessions));
-        let booked: Vec<Option<String>> = sessions
-            .iter()
-            .map(|session| {
-                let held = session.held.as_deref()?;
-                starters.of(&session.machine, held).map(str::to_owned)
-            })
-            .collect();
-        for (session, booked) in sessions.iter_mut().zip(booked) {
-            session.started_by = booked.or(session.started_by.take());
-        }
+        named_by_book(&mut sessions, &self.starts);
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
         if !events.is_empty() {
@@ -8370,13 +8385,16 @@ impl<S: Store> Shared<S> {
             again: again.is_some(),
             declared: asked.work.fence,
             relayed_from: relayed_from.map(str::to_owned),
+            title: asked.title.clone(),
         };
         // After the join, so an ask again under its name is answered the
         // first's start rather than refused for it; and kept, as every
         // refusal is. A start asked here holds the sessions it names only
         // while it starts here ([`Self::start_on`]), never as it waits
         // for room or a machine.
-        let admitted = match left_to_its_holder(parked, turning) {
+        let admitted = match left_to_its_holder(parked, turning)
+            .or_else(|| title_unfit(kept.title.as_deref()))
+        {
             Some(why) => Err(self.starts.refuse(kept, why)),
             None => self.admitted(kept, waits).await,
         };
@@ -9436,7 +9454,9 @@ impl<S: Store> Shared<S> {
             parked,
             turning,
         } = self.weighed((by, charged), &asked, Whither::Placed);
-        if let Some(why) = left_to_its_holder(parked, turning) {
+        if let Some(why) =
+            left_to_its_holder(parked, turning).or_else(|| title_unfit(asked.title.as_deref()))
+        {
             return Err(why);
         }
         let started_by = started_by.filter(|_| by != By::Person);
@@ -9474,6 +9494,7 @@ impl<S: Store> Shared<S> {
             again: false,
             declared: asked.work.fence,
             relayed_from: None,
+            title: asked.title.clone(),
         };
         Ok((asked, kept))
     }
@@ -12433,6 +12454,7 @@ mod tests {
         let refused = ask(
             near_socket.to_owned(),
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("kestrel".to_owned())]),
                 folder: Some(missing.clone()),
                 strict: true,
@@ -13166,6 +13188,7 @@ esac
     /// asks, as written to `told`.
     async fn told_asker(socket: &Path, told: &Path) -> String {
         let asked = Request::Start(Start {
+            title: None,
             work: work(vec![Need::Reach("basin".to_owned())]),
             folder: None,
             strict: false,
@@ -16673,6 +16696,7 @@ esac
         asks_below(socket, pi);
         for _ in 0..starts::CELL_AN_HOUR {
             let plain = Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -19138,6 +19162,162 @@ esac
         );
     }
 
+    // KP0L6A (2026-11-28): a start skiff relayed to tern is drawn on
+    // skiff's map with the cell that asked it and the title it named, from
+    // skiff's own book, and a far end that says neither still shows the
+    // session by its window's name.
+    #[tokio::test]
+    async fn a_start_relayed_to_tern_shows_its_starter_and_title_on_skiff() {
+        let line = json!({
+            "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
+            "started_by": "OAR001", "machine": "tern", "held": "5e551011",
+            "title": "Draws the lane",
+        });
+        let listed = skiff_lists_what_it_relayed_to_tern(Some(&line), |one| {
+            one.title.as_deref() == Some("Draws the lane")
+        })
+        .await;
+        assert_eq!(listed.started_by.as_deref(), Some("OAR001"), "{listed:?}");
+        assert_eq!(listed.held.as_deref(), Some("5e551011"), "{listed:?}");
+    }
+
+    #[tokio::test]
+    async fn a_session_an_older_far_end_names_nothing_of_is_still_shown() {
+        let listed = skiff_lists_what_it_relayed_to_tern(None, |_| true).await;
+        assert_eq!(listed.started_by, None, "{listed:?}");
+        assert_eq!(listed.title.as_deref(), Some("pi - lane"), "{listed:?}");
+    }
+
+    #[tokio::test]
+    async fn a_later_start_of_the_hold_naming_no_title_leaves_its_windows() {
+        let at = jiff::Timestamp::now().as_millisecond();
+        let first = json!({
+            "at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
+            "machine": "tern", "held": "5e551011", "title": "Draws the lane",
+        });
+        let again = json!({
+            "at": at + 1, "by": {"Agent": "fence"}, "started_by": "OAR001",
+            "machine": "tern", "held": "5e551011",
+        });
+        let book = format!("{first}\n{again}");
+        let listed =
+            skiff_lists_what_it_relayed_to_tern(Some(&json!(book)), |one| one.started_by.is_some())
+                .await;
+        assert_eq!(listed.title.as_deref(), Some("pi - lane"), "{listed:?}");
+    }
+
+    #[tokio::test]
+    async fn the_machine_a_start_landed_on_shows_its_title_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("kestrel").join("work.sock");
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir.path().join("kestrel"))
+            .expect("the node's folder");
+        let relayed = json!({
+            "at": jiff::Timestamp::now().as_millisecond(), "by": {"Agent": "fence"},
+            "started_by": "OAR001", "machine": "kestrel", "held": "5e551011",
+            "relayed_from": "skiff", "title": "Draws the lane",
+        });
+        fs::write(
+            socket.with_file_name("starts.jsonl"),
+            format!("{relayed}\n"),
+        )
+        .expect("a book");
+        let store = Memory::default();
+        let held = hold_a_session(dir.path(), &store);
+        std::os::unix::fs::symlink(&held, held_of(&socket)).expect("the holds are linked");
+        let _node = alone(&store, "kestrel", &socket);
+        let listed = listed_as(socket, "0e50", |one| one.held.is_some()).await;
+        assert_eq!(
+            listed.title.as_deref(),
+            Some("Draws the lane"),
+            "{listed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_whose_title_breaks_the_maps_line_is_refused_and_kept_untitled() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let _node = alone(&store, "skiff", &socket);
+        asks_as_person(&socket);
+        let asked = Request::Start(Start {
+            work: work(Vec::new()),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            title: Some("two\nlines".to_owned()),
+        });
+        let refused = ask(socket.clone(), asked)
+            .await
+            .expect_err("a title of two lines is refused");
+        assert!(refused.contains("one line"), "{refused}");
+        let newest = booked(socket).await;
+        let kept = newest.last().expect("its refusal is kept");
+        assert_eq!(kept["refused"], refused.as_str(), "{kept}");
+        assert!(
+            kept.get("title").is_none(),
+            "an unfit title isn't kept: {kept}"
+        );
+    }
+
+    /// Session `0e50` as skiff lists it once `holds` says, held on tern as
+    /// `5e551011` with the window's title `pi - lane`, tern's book naming
+    /// nothing of it and skiff's holding `book`: a line, or a string of
+    /// lines as written.
+    async fn skiff_lists_what_it_relayed_to_tern(
+        book: Option<&Value>,
+        holds: fn(&Session) -> bool,
+    ) -> Session {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let far_socket = dir.path().join("tern").join("work.sock");
+        let near_socket = dir.path().join("skiff").join("work.sock");
+        for machine in ["tern", "skiff"] {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir.path().join(machine))
+                .expect("the node's folder");
+        }
+        if let Some(book) = book {
+            let lines = book
+                .as_str()
+                .map_or_else(|| book.to_string(), str::to_owned);
+            fs::write(
+                near_socket.with_file_name("starts.jsonl"),
+                format!("{lines}\n"),
+            )
+            .expect("a book");
+        }
+        let far_store = Memory::default();
+        let held = hold_a_session(dir.path(), &far_store);
+        let presence = json!({
+            "session": "0e50", "addresses": ["SAK9FZ"], "title": "pi - lane",
+            "at": "2026-10-29T06:00:00Z", "owner": {"pid": 4242},
+        });
+        far_store.start_here("0e50", presence, true);
+        std::os::unix::fs::symlink(&held, held_of(&far_socket)).expect("the holds are linked");
+        let _far = alone(&far_store, "tern", &far_socket);
+        let dial = Piped {
+            store: far_store,
+            socket: far_socket,
+            held,
+            proven: false,
+            asks_back: false,
+            shares: None,
+        };
+        let near_store = Memory::default();
+        let _near = node(&near_store, "skiff", vec![dial], None, &near_socket);
+        known_to(&near_store, "tern").await;
+        listed_as(near_socket, "0e50", holds).await
+    }
+
     // KP0L6A for XUBK2E (2026-11-22): a cell's starter, as the book of the
     // node that started it says, is told on every machine's cell records,
     // so a map of the realm draws who started whom across machines.
@@ -19295,6 +19475,7 @@ esac
 
         let there = Need::Machine("kestrel".to_owned());
         let asked = Request::Start(Start {
+            title: None,
             work: work(vec![there]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -19381,6 +19562,7 @@ esac
         known_to(&near_store, "kestrel").await;
         asks_below(&near_socket, 7001);
         let asked = Request::Start(Start {
+            title: None,
             work: work(vec![Need::Machine("kestrel".to_owned())]),
             folder: None,
             strict: false,
@@ -19478,6 +19660,7 @@ esac
         asks_below(&near_socket, 7001);
         holds_log(&near_socket, 7001, "s-asker");
         let asked = Request::Start(Start {
+            title: None,
             work: work(vec![Need::Machine("kestrel".to_owned())]),
             folder: None,
             strict: false,
@@ -19667,6 +19850,7 @@ esac
         // through.
         let there = Need::Machine("skiff".to_owned());
         let asked = Request::Start(Start {
+            title: None,
             work: work(vec![there]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -20307,6 +20491,7 @@ esac
         let refused = ask(
             socket,
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: Some(missing.clone()),
                 strict: true,
@@ -20767,6 +20952,7 @@ esac
             placement::said(&misses)
         );
         let held = Start {
+            title: None,
             work: on_tern,
             folder: None,
             command: vec!["pi".to_owned()],
@@ -20876,6 +21062,7 @@ esac
             "an agent's run still goes there, through the Mac's launcher"
         );
         let held = Start {
+            title: None,
             work: on_osprey,
             folder: None,
             command: vec!["pi".to_owned()],
@@ -20946,6 +21133,7 @@ esac
         declares_runs(&socket, true);
         asks_below(&socket, 7001);
         let held = Start {
+            title: None,
             work: work(vec![Need::Machine("osprey".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -21011,6 +21199,7 @@ esac
         declares_runs(&socket, true);
         asks_below(&socket, 7001);
         let new_work = || Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -21182,6 +21371,7 @@ esac
         // node declares no launcher: it would run looser than its asker.
         let held = |needs| {
             Request::Start(Start {
+                title: None,
                 work: work(needs),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -21350,6 +21540,7 @@ esac
         // Here runs a command in its fence, so only tern's ground is judged.
         declares_runs(&socket, true);
         let start = |needs: Vec<Need>, prefers: Vec<Need>| Start {
+            title: None,
             work: Work {
                 prefers,
                 ..work(needs)
@@ -21401,6 +21592,7 @@ esac
             .expect("what it said is kept");
         let start = |command: &[&str], needs: Vec<Need>| {
             Request::Start(Start {
+                title: None,
                 work: work(needs),
                 folder: None,
                 strict: false,
@@ -21500,6 +21692,7 @@ esac
             .expect("what it said is kept");
         let reopen = |session: &str| {
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 folder: None,
                 strict: false,
@@ -21565,6 +21758,7 @@ esac
         listed(socket.clone(), "s-near").await;
         asks_below(&socket, 7001);
         let reopen = Request::Start(Start {
+            title: None,
             work: work(vec![Need::Machine("osprey".to_owned())]),
             folder: None,
             strict: false,
@@ -21603,6 +21797,7 @@ esac
         // build's sandbox may send an unpinned one to tern.
         let start = |from| {
             Request::Start(Start {
+                title: None,
                 work: Work {
                     fence: Some(declared(from)),
                     ..work(vec![Need::Machine("skiff".to_owned())])
@@ -21714,6 +21909,7 @@ esac
                 // The start itself, pinned here, is judged and booked
                 // raised, not only placed so.
                 let pinned = Start {
+                    title: None,
                     work: Work {
                         needs: vec![Need::Machine("skiff".to_owned())],
                         ..toward_tern(FenceKind::Strict)
@@ -21780,6 +21976,7 @@ esac
         );
         asks_below(&socket, 7001);
         let start = Start {
+            title: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Fence,
@@ -21829,6 +22026,7 @@ esac
             .expect("what it said is kept");
         let start_in = |needs: Vec<Need>| {
             Request::Start(Start {
+                title: None,
                 work: work(needs),
                 folder: None,
                 strict: false,
@@ -21989,6 +22187,7 @@ esac
         declares_runs(&socket, true);
         let start = |command: &[&str], needs: Vec<Need>| {
             Request::Start(Start {
+                title: None,
                 work: work(needs),
                 folder: None,
                 strict: false,
@@ -22072,6 +22271,7 @@ esac
     #[test]
     fn a_counted_start_bringing_a_session_back_goes_to_its_machine_in_its_folder() {
         let mut asked = Start {
+            title: None,
             work: work(Vec::new()),
             folder: Some(PathBuf::from("/elsewhere")),
             command: ["pi", "--session", "s-other"].map(str::to_owned).to_vec(),
@@ -22138,6 +22338,7 @@ esac
             .expect("what it said is kept");
         let foldered = |command: &[&str], needs: Vec<Need>, folder: Option<PathBuf>| {
             Request::Start(Start {
+                title: None,
                 work: work(needs),
                 folder,
                 command: command.iter().map(|&word| word.to_owned()).collect(),
@@ -22213,7 +22414,6 @@ esac
         )
         .await
         .expect_err("on another machine it counts");
-        let full = format!("WCJQSG started {}", starts::CELL_AN_HOUR);
         assert!(refused.starts_with(&full), "{refused}");
         let newest = booked(socket).await;
         let there = newest.last().expect("its start is kept");
@@ -22280,6 +22480,7 @@ esac
         // another machine, out of reach here.
         let start = |session: &str| {
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
@@ -22364,6 +22565,7 @@ esac
         asks_below(&socket, 7001);
         let start = |session: &str| {
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: ["pi", "--session", session].map(str::to_owned).to_vec(),
@@ -22462,6 +22664,7 @@ esac
             .expect("what it said is kept");
         let start = || {
             Request::Start(Start {
+                title: None,
                 work: work(Vec::new()),
                 folder: None,
                 strict: false,
@@ -22504,6 +22707,7 @@ esac
             .put_machine(&fenced("tern", &["remote", "cloud"]))
             .expect("what it said is kept");
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -22640,6 +22844,7 @@ esac
         }
         let reopen = |session: &str| {
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 folder: None,
                 strict: false,
@@ -22731,6 +22936,7 @@ esac
         Request::Relayed {
             from: "tern".to_owned(),
             start: Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 strict: false,
@@ -23772,6 +23978,7 @@ esac
         asks_below(&socket, 7001);
         let start = || {
             Request::Start(Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: ["pi", "--session", "s-closed"].map(str::to_owned).to_vec(),
@@ -25715,6 +25922,7 @@ esac
             let mut start = |needs, folder| {
                 let command = vec!["pi".to_owned(), "--continue".to_owned()];
                 let asked = Request::Start(Start {
+                    title: None,
                     work: work(needs),
                     folder,
                     strict: false,
@@ -25829,6 +26037,7 @@ esac
             let mut client = Client::connect(&socket).expect("the client connects");
             client
                 .ask(&Request::Start(Start {
+                    title: None,
                     work: work(Vec::new()),
                     folder: None,
                     strict: false,
@@ -25950,6 +26159,7 @@ esac
     /// A start of pi here, under the asker's name `once` for it.
     fn once_here(once: Option<&str>) -> Request {
         Request::Start(Start {
+            title: None,
             work: work(Vec::new()),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -26043,6 +26253,7 @@ esac
         let relayed = |once: &str| Request::Relayed {
             from: "tern".to_owned(),
             start: Start {
+                title: None,
                 work: work(Vec::new()),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -28041,6 +28252,7 @@ esac
         );
         let resumed = |session: &str| {
             let asked = Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: Some("/nowhere/quest".into()),
                 command: vec!["pi".to_owned(), "--session".to_owned(), session.to_owned()],
@@ -28085,6 +28297,7 @@ esac
         // The node's own process relays, as a linked node's does.
         link.client = i32::try_from(std::process::id()).ok();
         let strict = Start {
+            title: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -28178,6 +28391,7 @@ esac
         fs::create_dir(&closed).expect("made");
         fs::set_permissions(&closed, fs::Permissions::from_mode(0o600)).expect("closed");
         let asked = |folder: &Path| Start {
+            title: None,
             work: Work {
                 fence: Some(DeclaredFence {
                     kind: FenceKind::Strict,
@@ -28514,6 +28728,7 @@ esac
         // A `mycelium link` SSH started, never the node's own process.
         link.client = Some(1);
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             // An agent's start runs strictly here, so it names its work's
             // folder, as the strict fence's launcher needs.
@@ -28587,6 +28802,7 @@ esac
         link.runs = Arc::new(runs_of(&socket));
         link.client = Some(1);
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -28647,6 +28863,7 @@ esac
             let mut link = holding_skiff(dir.path(), Memory::default(), None, processes);
             link.client = Some(1);
             let start = Start {
+                title: None,
                 work: work(vec![Need::Machine("skiff".to_owned())]),
                 folder: None,
                 command: vec!["pi".to_owned()],
@@ -28693,6 +28910,7 @@ esac
             .hold_reopenings(&["s-held".to_owned()], None, &[])
             .expect("another start holds it");
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -28758,6 +28976,7 @@ esac
     /// A start pinned to skiff that names no folder, as a hold's tests ask it.
     fn start_of_skiff() -> Start {
         Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -28799,6 +29018,7 @@ esac
             ),
         );
         let asked = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -28855,6 +29075,7 @@ esac
         runs_commands(&mut link, dir.path());
         link.client = Some(1);
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -28921,6 +29142,7 @@ esac
         link.runs = Arc::new(runs_of(&socket));
         link.client = Some(1);
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -28967,6 +29189,7 @@ esac
         };
         lead.ends(now, &Ok(landed.clone()));
         let again = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned(), "--session".to_owned(), "s-back".to_owned()],
@@ -29008,6 +29231,7 @@ esac
             .unanswered(&name.there("skiff"), "tern", true, false);
         lead.ends(now, &Err("tern didn't answer within 30s".to_owned()));
         let start = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             command: vec!["pi".to_owned()],
@@ -29052,6 +29276,7 @@ esac
             ),
         );
         let asked = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29110,6 +29335,7 @@ esac
             ),
         );
         let asked = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29156,6 +29382,7 @@ esac
         // Asked as a start is, so a start losing its hold fails here
         // (followup 470).
         let asked = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: None,
             strict: false,
@@ -29227,6 +29454,7 @@ esac
             .hold_reopenings(&["s-gone".to_owned()], None, &[])
             .expect("a relayed start holds the session");
         let asked = Start {
+            title: None,
             work: work(vec![Need::Machine("tern".to_owned())]),
             folder: None,
             strict: false,
@@ -29262,6 +29490,7 @@ esac
             .state
             .set_sessions(vec![on_quest("s-x", "KESTRL1", "skiff", "ended", quest)]);
         let asked = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: false,
@@ -29314,6 +29543,7 @@ esac
         lead.ends(now, &Err("tern didn't answer within 30s".to_owned()));
         for command in [&["pi"][..], &["pi", "--session", "s-gone"]] {
             let start = Start {
+                title: None,
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 folder: None,
                 strict: false,
@@ -29459,6 +29689,7 @@ esac
             );
             skiff.providers = Arc::from(vec![provider.display().to_string()]);
             let start = Start {
+                title: None,
                 work: work(
                     [Need::Reach("basin".to_owned())]
                         .into_iter()
@@ -29526,6 +29757,7 @@ esac
     #[test]
     fn the_cloud_is_asked_strictly_for_a_folder_and_judged_for_an_hour() {
         let mut asked = Start {
+            title: None,
             work: work(Vec::new()),
             folder: None,
             strict: false,
@@ -30098,6 +30330,7 @@ esac
         let processes = Processes::Folder("/nowhere/proc".into());
         let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
         let pinned = Start {
+            title: None,
             work: work(vec![Need::Machine("skiff".to_owned())]),
             folder: Some(dir.path().to_owned()),
             strict: true,
@@ -30135,6 +30368,7 @@ esac
     fn a_placed_sprout_whose_machine_hasnt_its_folder_begins_here_instead() {
         let folder = Path::new("src/rows");
         let asked = |needs: Vec<Need>| Start {
+            title: None,
             work: work(needs),
             folder: Some(folder.to_owned()),
             strict: true,

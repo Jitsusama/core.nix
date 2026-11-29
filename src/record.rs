@@ -97,7 +97,8 @@ pub struct Session {
     pub address: String,
     /// The machine it runs on.
     pub machine: String,
-    /// Its window's title.
+    /// Its window's title, or the title its start named where its
+    /// node's book keeps one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// The line it tells its peers about its work.

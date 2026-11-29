@@ -41,6 +41,7 @@ use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
     Answer, Draft, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start, StartsAct,
+    title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 
@@ -1090,7 +1091,9 @@ struct Holds {
     id: Option<String>,
     /// What is done to it: `attach` joins it from this terminal, `again`
     /// names the program after `--` as its next start, and `end` ends it
-    /// for good, on whichever machine holds it.
+    /// for good, on whichever machine holds it. `self end` ends the hold
+    /// this command runs in, through the worker socket, as a fenced
+    /// session that isn't told its hold's id may.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `add`: the folder it starts in, if not this one.
@@ -1143,6 +1146,9 @@ enum Tree {
     Again { id: String, command: Vec<String> },
     /// The session held by this id, here or elsewhere, ended for good.
     End(String),
+    /// The hold this command runs in, ended for good by the node whose
+    /// worker socket it reaches, which finds it by the kernel's word.
+    EndOwn,
 }
 
 /// What `action` asks of the machines or the holds, its old spellings
@@ -1212,6 +1218,7 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
             Err("a program after -- is for holds add and holds ID again".to_owned())
         }
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
+        (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
         (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone())),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
@@ -1264,6 +1271,12 @@ struct Starting {
     /// twice.
     #[arg(long)]
     once: Option<String>,
+    /// What its cell is called on the map in place of its window's
+    /// name: one line of at most 120 characters, with no control
+    /// characters. It is kept with the start, and goes with it to the
+    /// machine it starts on.
+    #[arg(long, value_parser = title)]
+    title: Option<String>,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true)]
     command: Vec<String>,
@@ -1996,6 +2009,7 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
         } => hold(realm, folder, detached, &command),
         Tree::Attach(id) => attach(&held, &id),
         Tree::End(id) => print_reply(socket, &Request::End { held: id }),
+        Tree::EndOwn => end_own(),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
     }
@@ -3065,6 +3079,7 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         may_cost: asked.may_cost,
         carries: false,
         once: asked.once,
+        title: asked.title,
     };
     print_reply(socket, &Request::Start(start))
 }
@@ -3678,6 +3693,25 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&Client::connect(socket)?.ask(request)?)
 }
 
+/// Asks the node whose worker socket this command was told to end the
+/// hold the command runs in, and prints its answer, failing where it
+/// refuses. The node judges the ask by the process the kernel names alone.
+fn end_own() -> io::Result<()> {
+    use std::io::BufRead as _;
+    let socket = std::env::var_os(hold::start::WORKER_SOCKET_SAID).ok_or_else(|| {
+        io::Error::other("no worker socket is named here, so no hold ends itself; use holds ID end")
+    })?;
+    let mut stream = std::os::unix::net::UnixStream::connect(&socket)?;
+    stream.write_all(b"{\"EndOwn\":{}}\n")?;
+    let mut answer = String::new();
+    io::BufReader::new(&stream).read_line(&mut answer)?;
+    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
+    match answer.get("Err").and_then(serde_json::Value::as_str) {
+        Some(why) => Err(io::Error::other(why.to_owned())),
+        None => print_line(&answer),
+    }
+}
+
 /// Prints the node's answer to a request a flow may refuse.
 fn print_answer(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&Client::connect(socket)?.answer(request)?)
@@ -3781,6 +3815,12 @@ fn need(said: &str) -> Result<Need, String> {
     };
     let (kind, value) = said.split_once('=').ok_or_else(not_one)?;
     serde_json::from_value(serde_json::json!({ kind: value })).map_err(|_| not_one())
+}
+
+/// A start's title as said, refused as the node would refuse it, so a
+/// title that breaks the map's line is refused here, before any node.
+fn title(said: &str) -> Result<String, String> {
+    title_refused(said).map_or_else(|| Ok(said.to_owned()), Err)
 }
 
 /// A kit's folder as it can go on a path: whole, since every session

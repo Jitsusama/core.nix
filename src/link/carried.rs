@@ -145,11 +145,10 @@ struct Answered {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 enum ToLink {
-    Handed(Handed),
+    /// Boxed, since a start it hands grows it far past an unlend.
+    Handed(Box<Handed>),
     /// Let the lend of this ask go, as its reader hung up or stalled.
-    Unlend {
-        unlend: u64,
-    },
+    Unlend { unlend: u64 },
 }
 
 /// A line the link writes to the node.
@@ -218,7 +217,7 @@ pub async fn to_link<R, W>(
                         continue;
                     }
                 };
-                let handed = ToLink::Handed(Handed { ask: next, asked });
+                let handed = ToLink::Handed(Box::new(Handed { ask: next, asked }));
                 if write(&mut writing, &handed).await.is_err() {
                     return;
                 }
@@ -416,7 +415,7 @@ async fn carry(
                 let said = serde_json::from_str(&line)
                     .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
                 let Handed { ask, asked } = match said {
-                    ToLink::Handed(handed) => handed,
+                    ToLink::Handed(handed) => *handed,
                     ToLink::Unlend { unlend } => {
                         // Dropping its reader lets the lend go there.
                         if let Some(reader) = lends.remove(&unlend) {
@@ -524,6 +523,7 @@ mod tests {
     /// A bare reopening of `s-gone`, asked of no machine in particular.
     fn reopening() -> Start {
         Start {
+            title: None,
             work: crate::placement::Work {
                 needs: Vec::new(),
                 prefers: Vec::new(),
@@ -676,10 +676,13 @@ mod tests {
         /// Takes the lend the node hands it, answering that it is lent.
         async fn lent(&mut self) -> u64 {
             let line = self.heard().await;
-            let Ok(ToLink::Handed(Handed {
+            let Ok(ToLink::Handed(handed)) = serde_json::from_str(&line) else {
+                panic!("the node handed what isn't a lend: {line}");
+            };
+            let Handed {
                 ask,
                 asked: Carried::Lend(asked),
-            })) = serde_json::from_str(&line)
+            } = *handed
             else {
                 panic!("the node handed what isn't a lend: {line}");
             };
@@ -807,10 +810,10 @@ mod tests {
             .await
             .expect("the link hears in time")
             .expect("the link hears its node takes its asks");
-        let handed = ToLink::Handed(Handed {
+        let handed = ToLink::Handed(Box::new(Handed {
             ask: 7,
             asked: Carried::Lend(lend()),
-        });
+        }));
         write(&mut writing, &handed)
             .await
             .expect("the node hands it");

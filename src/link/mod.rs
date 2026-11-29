@@ -4668,6 +4668,7 @@ mod tests {
     #[test]
     fn a_reopening_is_asked_only_of_an_end_whose_node_judges_one() {
         let start = || Start {
+            title: None,
             work: crate::placement::Work {
                 needs: Vec::new(),
                 prefers: Vec::new(),

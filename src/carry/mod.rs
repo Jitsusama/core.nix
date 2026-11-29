@@ -1274,6 +1274,7 @@ pub(crate) fn arriving(
         command.extend([ordered.by.clone(), ordered.why.clone()]);
     }
     Start {
+        title: None,
         work: Work {
             needs: vec![Need::Machine(to.to_owned())],
             prefers: Vec::new(),

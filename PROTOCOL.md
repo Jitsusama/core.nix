@@ -1692,7 +1692,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Offers"` | `{"Offers": {"offers", "unanswered"}}`, asked of each provider now |
 | `{"Place": work}` | `{"Placement": placement}`, where the work goes |
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
-| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
+| `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title"}}` | `{"Started": {"machine", "held", "folder", "attach"}}` |
 | `{"Takes": {"starts", "ordered"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
 | `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs"}}` | `{"Started": {"machine", "held", "folder", "attach"}}`, as for `"Start"`, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut"}]}`, where work can begin, as the asker sees the disk |
@@ -2922,6 +2922,20 @@ older than `once` starts each ask; asked again where it went, one far
 node that old starts it again, and that start counts nothing here,
 as the first counted.
 
+A start may carry `title`, what its cell is called on the map in place
+of its window's name, as `mycelium start --title TEXT` gives it: one
+line of at most 120 characters, with no control character. A node
+refuses a start whose title is empty, longer or holds one, as the
+command does before asking. Its line in `starts.jsonl` keeps it as
+`"title"`, and a start relayed to another machine carries it whole, so
+the node that relayed it and the node it started on each name the
+session's `title` from their own book once it landed, as they name its
+`started_by`; the newest line for a hold says, and one with no title
+leaves the session its window's name. A third machine hears the
+session's window's name, as the link carries no title. A node older
+than `title` passes over it and starts the session as before, its
+window's name its title.
+
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
@@ -3655,8 +3669,13 @@ A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
 "Present"}` or `{"Err": "why"}`, which closes it. The node keeps the
 presence as its own, owned by its own process, without `owner`,
-`machine`, `unreachableSince`, `heldAs` or `startedByAs`, and lets it
-go as the connection closes. It refuses a session, or any address,
+`machine`, `unreachableSince`, `heldAs`, `startedByAs` or `wake`, and
+with `wake` naming the wake file of the one hold the kernel shows the
+connection's process below here, where it shows one, so the session
+is listed as held there and a node that relayed its start finds its
+starter. A presence's own `wake` is never taken, since the presence
+proves nothing. It lets the presence go as the connection closes. It
+refuses a session, or any address,
 that a session living or parked here or elsewhere answers to, and a
 session another connection holds. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
@@ -3667,6 +3686,15 @@ below that hold's program here, refusing any other with `{"Err":
 "why"}`, since the presence proves nothing, and answers `{"Ok":
 "Ending"}` before it begins, as the person's own end does, its
 ending said on the node's log. An end opening a connection is refused.
+`{"EndOwn": {}}` ends whichever hold the kernel shows the connection's
+process below here, naming none, since a fenced session isn't told
+its hold's id and nothing it said would prove one: answered `{"Ok":
+"Ending"}` as `End` is, or `{"Err": "why"}` where the process runs in
+no hold here or in more than one, its ending said on the node's log
+as by the session in that hold. It may open a connection, as
+`mycelium holds self end` asks, so a command the session runs ends the
+hold it runs in though it holds no presence, and it ends that
+connection either way. A session can't end another's hold by it.
 
 The node writes a message again with only the fields the mesh reads,
 keeping it only when its id is of the mesh's shape, names its sender
@@ -4699,7 +4727,10 @@ that quest's record, and the mesh must put the ended quest's sessions
 and the asker in that orchestrator's group. Only that orchestrator
 ends them so, never one above it. A session also ends the hold it
 runs in, here, once the kernel shows its process below that hold's
-program; a parked hold runs none. The cell this node's book of
+program; a parked hold runs none. A fenced session, told no hold's id,
+asks `mycelium holds self end`, which asks the worker socket
+`{"EndOwn": {}}` (The Worker Socket) and ends only the hold the kernel
+shows it below. The cell this node's book of
 starts names as having asked a start that landed on another machine,
 proved to be that cell, ends it there as its starter: the link sends
 it as such, and that machine's node ends it only where its own book
