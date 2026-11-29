@@ -66,8 +66,8 @@ fn start_of(date: &str) -> i64 {
 }
 
 /// A change counts as a line's fix only where the answer opens with it, or
-/// with `Fixed:` and it, since one named anywhere else is more often the
-/// line's history than its fix.
+/// with `Fixed:` or `Fixed` and a word before it, since one named anywhere
+/// else is more often the line's history than its fix.
 #[test]
 fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
     let change = |text: &str| {
@@ -82,6 +82,8 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "**core #7196** stops it.",
         "Fixed: core #7196.",
         "fixed: went red after core #6865, and core #7196 stops it.",
+        "Fixed by core #7196.",
+        "fixed in core#7196",
     ] {
         let said = fix.trim_start_matches('*');
         assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
@@ -93,6 +95,8 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "core # 7196",
         "Fixed: not yet.",
         "Fixed",
+        "Fixed by restarting it.",
+        "Fixed-ish, see #7196",
     ] {
         assert_eq!(word_of(history), None, "{history:?} was read as a fix");
     }

@@ -438,7 +438,8 @@ fn items(reply: &str) -> Vec<(usize, String)> {
 
 /// The word an item of a reply says of its line's fix: none needed, as
 /// `None:` and why, or the change that fixed it, the item opening with it,
-/// as `core #123`, or with `Fixed:` before it. A change named anywhere
+/// as `core #123`, or with `Fixed:` before it, or `Fixed` and a word, as
+/// "Fixed by core #123", as an owner may write it. A change named anywhere
 /// else, as "went red after core #6865", is the line's history, not its
 /// fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words,
 /// rid of backticks, since an owner often quotes a change as code, and a
@@ -455,7 +456,8 @@ fn word_of(item: &str) -> Option<Said> {
     }
     let fixed = item
         .get(..6)
-        .is_some_and(|opens| opens.eq_ignore_ascii_case("fixed:"));
+        .and_then(|opens| opens.strip_suffix([':', ' ']))
+        .is_some_and(|opens| opens.eq_ignore_ascii_case("fixed"));
     let names_its_fix = if fixed {
         names_a_change(&item[6..])
     } else {
