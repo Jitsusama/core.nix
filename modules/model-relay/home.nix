@@ -75,7 +75,11 @@ let
   connections = 16;
   # What it serves with, started or handed over to: a reload runs the new
   # build with these, so whatever flags a switch changes come with it.
+  # systemctl is how it asks which process runs its unit's reload, the one
+  # asker it takes a hand-over from.
   flags = [
+    "--systemctl"
+    config.systemd.user.systemctlPath
     "--connections"
     (toString connections)
     "--drain-within"
@@ -135,8 +139,12 @@ in
       Install.WantedBy = [ "sockets.target" ];
     };
 
-    # Only the reload asks here, as the relay's own new build; another of
-    # the account's could, but it could ptrace any pi just as well.
+    # Only the reload asks here, as the relay's own new build. Any process
+    # of the account's that sees the runtime folder could connect, even one
+    # kept off the network, so the relay takes an ask only from the process
+    # its user manager says runs the unit's reload, which nothing else can
+    # be; being in the unit's cgroup proves nothing, as the account may move
+    # its own processes there.
     systemd.user.sockets.model-relay-control = {
       Unit.Description = "Where the model relay is asked to hand over to a new build";
       Socket = {
@@ -221,8 +229,9 @@ in
         # fails the unit, and its socket, after a few tries, refuses pi, who
         # then goes direct. Its sockets come from systemd, so of the runtime
         # folder it hides it sees only systemd's notify socket, to say a
-        # build it hands over to is the main process now, and its control
-        # socket, for the reload to ask on. That one may be missing, as on
+        # build it hands over to is the main process now, the user manager's
+        # own socket, to ask it which process runs the reload, and its
+        # control socket, for the reload to ask on. That one may be missing, as on
         # the first switch to a build with it, if the reload runs before
         # its socket starts; the reload then says nothing answers there
         # and to restart the relay, leaving it on the build it runs, rather
@@ -231,6 +240,7 @@ in
         ProtectHome = "tmpfs";
         BindPaths = [
           "%t/systemd/notify"
+          "%t/systemd/private"
           "-${control}"
         ];
         PrivateTmp = true;

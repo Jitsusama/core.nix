@@ -133,6 +133,9 @@ onLinux {
           (lib.findFirst (lib.hasPrefix "const ${name}:") "")
           (lib.match ".*= ([0-9]+);")
         ];
+      askedBy = lib.match ".*--systemctl [^ ]*/bin/systemctl .*" (
+        lib.concatStringsSep " " (lib.toList service.ExecStart)
+      );
       default = sourced "CONNECTIONS";
       most = sourced "MOST_CONNECTIONS";
       # Left past those for the relay to end its connections and say its
@@ -191,15 +194,20 @@ onLinux {
         # It holds every agent's key while it carries a request, so it
         # sees no more of the machine than reaching the origin needs.
         && service.ProtectSystem or null == "strict"
-        # Of the runtime folder it sees only systemd's notify socket and
-        # its control socket, the latter bound only where it's there, so
-        # a relay started before the control socket existed still starts.
+        # Of the runtime folder it sees only systemd's notify socket, the
+        # user manager's own, to ask which process runs its reload, and its
+        # control socket, the latter bound only where it's there, so a
+        # relay started before the control socket existed still starts.
         && service.ProtectHome or null == "tmpfs"
         &&
           service.BindPaths or null == [
             "%t/systemd/notify"
+            "%t/systemd/private"
             "-${controls.ListenStream}"
           ]
+        # It takes a hand-over only from the process the user manager says
+        # runs its reload, so it's told the systemctl to ask.
+        && askedBy != null
         && service.PrivateTmp or null == true
         && service.CapabilityBoundingSet or null == ""
         && service.RestrictNamespaces or null == true

@@ -21,7 +21,8 @@
 //! pi's socket from one that can. A relay that can't be asked, as one
 //! started before it could hand over, keeps its build, and the reload
 //! passes saying to restart it, since a failed reload fails the switch.
-//! Only an ask from inside the relay's own unit is taken.
+//! Only an ask from the very process systemd runs the unit's reload as is
+//! taken, as `--systemctl` says it.
 //!
 //! Long because telling handed sockets apart, the hand-over's two sides
 //! and their tests each need the others close: the sockets a hand-over
@@ -32,7 +33,7 @@ use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, FileTypeExt, PermissionsExt};
 use std::os::unix::io::AsRawFd;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{ExitCode, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,7 +48,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::signal::unix::SignalKind;
 
 /// The named flags it reads, every one taking a value.
-const FLAGS: [&str; 11] = [
+const FLAGS: [&str; 12] = [
     "--origin",
     "--socket",
     "--connections",
@@ -59,12 +60,15 @@ const FLAGS: [&str; 11] = [
     "--control-socket",
     "--hand-over",
     "--taken-over",
+    "--systemctl",
 ];
 
 /// Where `--hand-over` sits in `FLAGS`.
 const HAND_OVER: usize = 9;
 /// Where `--taken-over` sits in `FLAGS`.
 const TAKEN_OVER: usize = 10;
+/// Where `--systemctl` sits in `FLAGS`.
+const SYSTEMCTL: usize = 11;
 
 /// The name systemd gives the lend's socket (`FileDescriptorName`).
 const LEND: &str = "lend";
@@ -143,6 +147,10 @@ fn help() -> Help {
     .option(
         "--taken-over agents=FD,...",
         "serve the sockets a relay handing over left open at these descriptors",
+    )
+    .option(
+        "--systemctl PATH",
+        "take a hand-over only from the reload this systemctl names, else none",
     )
     .option(
         "--roots FILE",
@@ -685,13 +693,15 @@ impl Drop for Starting {
 
 /// Answers asks to hand over on `control` until one is taken, then says so
 /// on `handed_over`. One that comes once it's `stopping` is refused, as a
-/// relay that's stopped may not start another.
+/// relay that's stopped may not start another, and so is one from any
+/// process but the reload `systemctl` names.
 async fn answer_hand_overs(
     control: tokio::net::UnixListener,
     shared: Shared,
     stopping: Arc<AtomicBool>,
     stay: Stay,
     handed_over: tokio::sync::oneshot::Sender<()>,
+    systemctl: Option<PathBuf>,
 ) {
     loop {
         let mut stream = match control.accept().await {
@@ -708,7 +718,13 @@ async fn answer_hand_overs(
             (&mut stream).take(ASK_AT_MOST).read_to_end(&mut ask),
         )
         .await;
-        let taken = match (read, asked_from_its_unit(&stream)) {
+        // Only an ask is worth asking systemd about, not a look.
+        let asker = if matches!(read, Ok(Ok(length)) if length > 0) {
+            asked_by_its_reload(&stream, systemctl.as_deref()).await
+        } else {
+            Ok(())
+        };
+        let taken = match (read, asker) {
             // Asked nothing, as by a look at whether it listens.
             (Ok(Ok(0)), _) => continue,
             (Ok(Ok(_)), _) if stopping.load(Ordering::SeqCst) => {
@@ -759,28 +775,76 @@ async fn answer_hand_overs(
     }
 }
 
-/// Whether the ask on `stream` came from inside this relay's own unit, as
-/// its reload runs, or says why not. The control socket sits in the
-/// account's runtime folder, which units of the account kept off the
-/// network see too, and an ask names the program to run with pi's socket
-/// and the network; only systemd starts anything in the unit's cgroup.
-fn asked_from_its_unit(stream: &tokio::net::UnixStream) -> Result<(), String> {
+/// Whether the ask on `stream` came from the very process systemd runs
+/// this relay's unit's reload as, by `systemctl`'s word, or says why not.
+/// The control socket sits in the account's runtime folder, which units of
+/// the account kept off the network see too, and an ask names the program
+/// to run with pi's socket and the network. Being in the unit's cgroup
+/// proves nothing, since the account may move any process of its own
+/// there; only systemd names its reload. With no `systemctl` it takes no
+/// ask at all.
+async fn asked_by_its_reload(
+    stream: &tokio::net::UnixStream,
+    systemctl: Option<&Path>,
+) -> Result<(), String> {
     let pid = stream
         .peer_cred()
         .map_err(|why| format!("its asker couldn't be told: {why}"))?
         .pid()
         .ok_or_else(|| "its asker's process couldn't be told".to_owned())?;
-    let cgroup = |of: &str| {
-        std::fs::read(format!("/proc/{of}/cgroup"))
-            .map_err(|why| format!("the cgroup of {of} couldn't be read: {why}"))
+    let Some(systemctl) = systemctl else {
+        return Err(format!(
+            "this relay was named no {} to ask which process runs its reload, so it takes \
+             no hand-over",
+            FLAGS[SYSTEMCTL]
+        ));
     };
-    if cgroup(&pid.to_string())? == cgroup("self")? {
+    let unit = its_unit()?;
+    let shown = tokio::time::timeout(
+        ASKED_WITHIN,
+        tokio::process::Command::new(systemctl)
+            .args(["--user", "show", "--property=ControlPID", "--value", &unit])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .output(),
+    )
+    .await
+    .map_err(|_| {
+        format!(
+            "{} didn't say within {} s which process runs {unit}'s reload",
+            systemctl.display(),
+            ASKED_WITHIN.as_secs()
+        )
+    })?
+    .map_err(|why| {
+        format!(
+            "{} couldn't be asked which process runs {unit}'s reload: {why}",
+            systemctl.display()
+        )
+    })?;
+    let reload = String::from_utf8_lossy(&shown.stdout).trim().to_owned();
+    if reload == pid.to_string() {
         Ok(())
     } else {
         Err(format!(
-            "its asker, pid {pid}, runs outside this relay's unit, so it may not hand it over"
+            "its asker, pid {pid}, isn't the process systemd runs {unit}'s reload as \
+             ({reload:?}), so it may not hand it over"
         ))
     }
+}
+
+/// The unit this relay runs in, the last part of its cgroup's path, as
+/// `systemctl` names it.
+fn its_unit() -> Result<String, String> {
+    let cgroup = std::fs::read_to_string("/proc/self/cgroup")
+        .map_err(|why| format!("its own cgroup couldn't be read: {why}"))?;
+    Ok(cgroup
+        .lines()
+        .last()
+        .and_then(|line| line.rsplit('/').next())
+        .unwrap_or_default()
+        .to_owned())
 }
 
 /// A number of seconds a flag was given, or `default` when it wasn't.
@@ -875,6 +939,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
         .transpose()
         .map_err(|why| unlistened(&why))?;
     let taking_over = given[TAKEN_OVER].is_some();
+    let systemctl = given[SYSTEMCTL].as_deref().map(PathBuf::from);
     let Handed {
         agents: listener,
         lend,
@@ -904,6 +969,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 Arc::clone(&stopping),
                 relay.stay(),
                 handed_over,
+                systemctl,
             ));
         }
         // systemd stops it with SIGTERM, which it takes as its word to

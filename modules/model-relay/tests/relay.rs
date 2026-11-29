@@ -22,7 +22,8 @@
 //! ends its answers whole and sends the rest direct, within its drain time
 //! or at once at a second stop, handed over to a new build it ends its
 //! answers whole while the new build takes the next, a build that can't
-//! serve is refused and it carries on, its socket
+//! serve is refused and it carries on, as is an ask from any process but
+//! the one its systemctl says runs its reload, its socket
 //! is the account's alone and never taken from a relay that answers it,
 //! and nothing of a header or a body reaches the relay's log, a failure
 //! included.
@@ -634,19 +635,38 @@ impl Relay {
     }
 
     /// Starts the relay as `start` does, over one connection, answering
-    /// hand-overs at the control socket it hands back too.
+    /// hand-overs at the control socket it hands back too. Its systemctl
+    /// is a stand-in naming as the reload the pid in `reload_of(control)`,
+    /// which holds no asker's until one writes its own there.
     fn start_handing(origin: &str, roots: &Path) -> (Relay, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().expect("a folder for the sockets");
         let socket = folder.path().join("agents.sock");
         let control = folder.path().join("control.sock");
+        let reload = reload_of(&control);
+        std::fs::write(&reload, "1\n").expect("the reload's pid is written");
+        let systemctl = folder.path().join("systemctl");
+        std::fs::write(
+            &systemctl,
+            format!("#!{}\ncat '{}'\n", stand_in_shell(), reload.display()),
+        )
+        .expect("the stand-in systemctl is written");
+        std::fs::set_permissions(&systemctl, std::fs::Permissions::from_mode(0o755))
+            .expect("the stand-in systemctl may run");
         let control_flag = control.to_str().expect("a path in words").to_owned();
+        let systemctl_flag = systemctl.to_str().expect("a path in words").to_owned();
         let relay = Relay::start_at(
             folder,
             socket,
             origin,
             roots,
             1,
-            &["--control-socket", control_flag.as_str()],
+            &[
+                "--control-socket",
+                control_flag.as_str(),
+                "--systemctl",
+                systemctl_flag.as_str(),
+            ],
         );
         // The control socket is bound after pi's, so it's waited on too.
         listened_at(&control, "its control socket");
@@ -1476,17 +1496,42 @@ impl Drop for Successor {
     }
 }
 
+/// The file whose pid the relay `start_handing` started takes for its
+/// unit's reload, beside its control socket.
+fn reload_of(control: &Path) -> PathBuf {
+    control.with_file_name("reload.pid")
+}
+
+/// The shell the tests' stand-in programs run in, which a check names
+/// where there's no `/bin/sh`.
+fn stand_in_shell() -> String {
+    std::env::var("STAND_IN_SHELL").unwrap_or_else(|_| "/bin/sh".to_owned())
+}
+
 /// Runs this build as a reload does, asking the relay answering `control`
 /// to hand over to it, serving `origin` and trusting `roots`, with `more`
 /// flags; and what it said, with the build that took over when one did.
+/// `as_reload` has it write its pid where the relay's stand-in systemctl
+/// reads its unit's reload from, as systemd would name it.
 async fn hand_over(
     control: &Path,
     origin: &str,
     roots: &Path,
     more: &[&str],
+    as_reload: bool,
 ) -> (std::process::Output, Option<Successor>) {
-    let mut asked = Command::new(env!("CARGO_BIN_EXE_model-relay"));
+    let mut asked = Command::new(stand_in_shell());
+    // The shell writes its pid, then becomes the build, which keeps it.
     asked
+        .arg("-c")
+        .arg(r#"[ -z "$1" ] || echo $$ > "$1"; shift; exec "$@""#)
+        .arg("sh")
+        .arg(if as_reload {
+            reload_of(control)
+        } else {
+            PathBuf::new()
+        })
+        .arg(env!("CARGO_BIN_EXE_model-relay"))
         .arg("--hand-over")
         .arg(control)
         .args(["--origin", origin, "--connections", "1", "--roots"])
@@ -1513,8 +1558,14 @@ async fn a_hand_over_ends_the_answer_in_hand_whole_and_the_next_ask_goes_to_the_
     let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
     let (_pi, _first, body) = longer_begun(&relay, &host).await;
 
-    let (handed, successor) =
-        hand_over(&control, &format!("https://{host}"), &origin.roots, &[]).await;
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &[],
+        true,
+    )
+    .await;
     let next = ask(&relay.socket, request(&host, "/echo", b"next")).await;
     let rest = body.collect().await.expect("the rest").to_bytes();
 
@@ -1569,6 +1620,7 @@ async fn a_hand_over_to_a_build_that_cant_serve_is_refused_and_the_relay_carries
         &format!("https://{host}"),
         &origin.roots,
         &["--connections", "17"],
+        true,
     )
     .await;
     let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
@@ -1587,6 +1639,52 @@ async fn a_hand_over_to_a_build_that_cant_serve_is_refused_and_the_relay_carries
         (after.status, after.body.as_slice()),
         (StatusCode::CREATED, b"after".as_slice()),
         "the relay didn't carry on once the hand-over was refused"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as the hand-over was refused"
+    );
+}
+
+/// The account may put any of its processes in the relay's cgroup, so an
+/// ask from one systemd doesn't run as the unit's reload is refused, and
+/// nothing it names is started.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+
+    let (handed, successor) = hand_over(
+        &control,
+        &format!("https://{host}"),
+        &origin.roots,
+        &[],
+        false,
+    )
+    .await;
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        !handed.status.success() && successor.is_none(),
+        "an ask from outside the reload was handed over to: {}",
+        said_of(&handed)
+    );
+    assert!(
+        said_of(&handed).contains("isn't the process systemd runs"),
+        "the refusal didn't say why: {}",
+        said_of(&handed)
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once the hand-over was refused"
+    );
+    // Only the relay's own connection: the asker's build never started.
+    assert_eq!(
+        origin.connections.load(Ordering::SeqCst),
+        1,
+        "the refused asker's build reached the origin"
     );
     assert!(
         relay.left().is_none(),
