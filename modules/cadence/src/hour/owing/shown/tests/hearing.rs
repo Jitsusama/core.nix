@@ -155,3 +155,72 @@ fn a_word_counts_from_whoever_the_line_was_put_to_or_its_question_went_to() {
         );
     }
 }
+
+/// A line kept open after a fall the hour didn't file again keeps its
+/// question, so its owner can still name the real fix; the reply before
+/// the fall, which each hour hears again, never brings back the fix the
+/// fall disproved, and the line closes on the one named after.
+#[test]
+fn after_a_fall_only_a_reply_sent_since_names_the_fix() {
+    let pains = |past: f64| measure("pains-open", Class::Pains, past, Some(0.0));
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
+    let owner = ledger[0].owner.clone().expect("the pain's owner");
+    let reply = |at: i64, fix: &str| {
+        let text = format!("Fixed: {fix}.");
+        message(at, &owner, "CADENCE", Some(&questions[0].id), &text)
+    };
+    let (before, since) = (
+        reply(NOW + 600, "core #7196"),
+        reply(NOW + 8000, "core #7577"),
+    );
+    file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&before),
+        NOW + 3600,
+    );
+    file(
+        &mut ledger,
+        &[pains(2.0), red("slips")],
+        "2026-11-14",
+        NOW + 7200,
+    );
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&before),
+        NOW + 7200,
+    );
+    assert_eq!(
+        (ledger[0].open, ledger[0].shown.word.as_ref()),
+        (true, None),
+        "a reply before the fall brought back the fix the fall disproved"
+    );
+    let _ = hear(&mut ledger, &questions, &[before, since], NOW + 10_800);
+    let Some(Word {
+        said: Said::Change { text, live },
+        ..
+    }) = ledger[0].shown.word.as_mut()
+    else {
+        panic!("the fix named after the fall wasn't heard");
+    };
+    assert!(
+        text.contains("#7577"),
+        "the word heard isn't the fix named after the fall: {text}"
+    );
+    // The hour judges a named change against the switches before it files.
+    *live = Live::Runs;
+    file(
+        &mut ledger,
+        &[pains(0.0), back("slips")],
+        "2026-11-14",
+        NOW + 10_800,
+    );
+    assert_eq!(
+        (ledger[0].open, ledger[0].shown.ended.map(|ended| ended.how)),
+        (false, Some(How::Fixed)),
+        "a pain back in didn't close on the fix named after its fall"
+    );
+}

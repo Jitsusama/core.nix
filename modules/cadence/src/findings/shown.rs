@@ -29,13 +29,21 @@ pub struct Shown {
     /// of how lately it was red, since an open line isn't filed again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub red_at: Option<i64>,
+    /// When it last fell while marked back, in seconds, which disproved
+    /// what was said of its fix, so only a reply sent after counts as its
+    /// word: its questions stay, and a reply before would bring it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fell_at: Option<i64>,
 }
 
 impl Shown {
     /// Whether nothing has been said or closed, so the ledger keeps nothing.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.word.is_none() && self.ended.is_none() && self.red_at.is_none()
+        self.word.is_none()
+            && self.ended.is_none()
+            && self.red_at.is_none()
+            && self.fell_at.is_none()
     }
 
     /// Whether the hour ended its run on a fall while it was back, so the

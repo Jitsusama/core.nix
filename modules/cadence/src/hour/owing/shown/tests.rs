@@ -402,7 +402,7 @@ fn a_fall_the_hour_files_not_again_keeps_its_line_open() {
 }
 
 /// A fall disproves the fix named while back, so a line kept open unfiled
-/// drops it, and the questions of its run, as one filed again does: the
+/// drops it, as one filed again does, though it keeps its questions: the
 /// next hour back in finds no fix shown and closes nothing.
 #[test]
 fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
@@ -421,9 +421,9 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
         NOW + 7200,
     );
     assert_eq!(
-        (ledger[0].shown.word.is_none(), ledger[0].asked.is_empty()),
-        (true, true),
-        "a fall kept unfiled kept the word or the questions of its run"
+        (ledger[0].shown.word.is_none(), ledger[0].asked.len()),
+        (true, 1),
+        "a fall kept unfiled kept the word it disproved, or lost its question"
     );
     file(
         &mut ledger,

@@ -143,13 +143,13 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
                     how: How::Fell,
                     at: now,
                 });
-                // What was said of its fix didn't hold, so it goes with
-                // the run, and so do the run's questions, whose replies
-                // would read as its word again, as a run filed again
-                // drops both; a line kept open unfiled would otherwise
-                // close fixed on the fix its fall disproved.
+                // What was said of its fix didn't hold, so it goes, as a
+                // run filed again drops it; a line kept open unfiled would
+                // otherwise close fixed on the fix its fall disproved. Its
+                // questions stay, so its owner can still name the real
+                // fix, and `hear` takes only a reply sent after the fall.
                 entry.shown.word = None;
-                entry.asked.clear();
+                entry.shown.fell_at = Some(now);
             }
             return;
         }
@@ -218,7 +218,7 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
 /// a pain while another measure leads. Such a line goes on as it was
 /// before it came back, open, red and owed, rather than closed and
 /// uncounted while its figure is still past its target; without the word
-/// and questions its fall dropped.
+/// its fall dropped.
 pub(super) fn keep_the_unfiled_fallen(ledger: &mut [Entry], now: i64) {
     for e in ledger
         .iter_mut()
@@ -309,6 +309,8 @@ fn to_whom(question: &Message) -> impl Iterator<Item = String> + '_ {
 /// `now`, as by a sender's clock running ahead, is heard only once an hour
 /// reaches its stamp: taken as said at `now`, each hour would say it again
 /// later, and it would outstand every word after it, `--done` included.
+/// A reply sent before the line last fell while back is passed over, as
+/// the fall disproved it, though each hour hears it again.
 #[must_use]
 pub fn hear(
     ledger: &mut [Entry],
@@ -333,6 +335,7 @@ pub fn hear(
                 && super::is_asked(e)
                 && held_to_a_fix(&e.key, &e.axis)
                 && e.asked.contains(&question.id)
+                && e.shown.fell_at.is_none_or(|fell| at > fell)
         }) {
             let Some(said) = item_for(&question.text, &reply.text, &reply.from, &entry.key)
                 .and_then(|item| word_of(&item))
