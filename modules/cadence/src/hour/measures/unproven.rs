@@ -128,7 +128,8 @@ fn read_on(
     };
     let repos = misses::checkouts_of(folder, checkouts);
     // Each main is read once, from a week before the oldest landing, as a
-    // merge comes before its ask is marked landed.
+    // merge comes before its ask is marked landed; what an hour before
+    // walked is kept, so only what the main gained since is read.
     let since = lines(asks)
         .filter_map(|ask| seconds(&ask["landed"]))
         .min()
@@ -150,7 +151,7 @@ fn read_on(
                     );
                     return None;
                 };
-                let read = misses::merges_since(path, since);
+                let read = walked::merges(path, name, since, now, folder);
                 if read.is_none() {
                     eprintln!(
                         "cadence: couldn't read {name}'s main at {}, so no ask of it is judged",
@@ -840,6 +841,8 @@ fn unset(field: &Value) -> bool {
 fn said(ask: &Value) -> String {
     format!("{}\n{}", ask["at"], ask["words"])
 }
+
+mod walked;
 
 #[cfg(test)]
 mod tests;

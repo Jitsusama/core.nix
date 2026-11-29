@@ -180,10 +180,43 @@ fn merged(
     (found, unread)
 }
 
-/// The merges on `path`'s main since `since`, by the pull request each
-/// merged as `merged_numbers` reads its subject, the first-parent log read
-/// once rather than walked for each; `None` where git couldn't read it.
-pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, String>> {
+/// The commit `path`'s main is at, so one walk reads one main however it
+/// moves meanwhile; `None` where git couldn't read it.
+pub(super) fn main_tip(path: &Path) -> Option<String> {
+    let path = path.to_string_lossy();
+    let main = format!("{}^{{commit}}", main_of(&path));
+    let tip = command("git", &["-C", &path, "rev-parse", "-q", "--verify", &main]).ok()?;
+    Some(tip.trim().to_owned())
+}
+
+/// The merges on `path`'s main at `tip` dated since `since`, by the pull
+/// request each merged as `merged_numbers` reads its subject, the
+/// first-parent log read once rather than walked for each; `None` where
+/// git couldn't read it.
+pub(super) fn merges_since(path: &Path, since: i64, tip: &str) -> Option<BTreeMap<u64, String>> {
+    first_parent(path, &format!("--since=@{since}"), tip)
+}
+
+/// The merges `path`'s main gained from `from` to `tip`, however long
+/// after its date each reached the main: `None` where `from` isn't on that
+/// main, as after a rewrite, or names no commit, or git couldn't read it,
+/// so the caller walks whole. One not written as a sha is never given to
+/// git (#7546's round, F1, F2, F23).
+pub(super) fn merges_after(path: &Path, from: &str, tip: &str) -> Option<BTreeMap<u64, String>> {
+    if from.is_empty() || !from.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let at = path.to_string_lossy();
+    command(
+        "git",
+        &["-C", &at, "merge-base", "--is-ancestor", from, tip],
+    )
+    .ok()?;
+    first_parent(path, &format!("^{from}"), tip)
+}
+
+/// The merges on the first-parent log of `tip` that `bound` leaves in.
+fn first_parent(path: &Path, bound: &str, tip: &str) -> Option<BTreeMap<u64, String>> {
     let path = path.to_string_lossy();
     let log = command(
         "git",
@@ -192,9 +225,9 @@ pub(super) fn merges_since(path: &Path, since: i64) -> Option<BTreeMap<u64, Stri
             &path,
             "log",
             "--first-parent",
-            &format!("--since=@{since}"),
+            bound,
             "--format=%H %s",
-            main_of(&path),
+            tip,
         ],
     )
     .ok()?;
