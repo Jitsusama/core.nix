@@ -1024,19 +1024,88 @@ impl Exchange {
     }
 
     /// How many files this end has asked of the other, or will ask in
-    /// their turn, or keeps for a refused quest's retry, and not yet taken.
-    /// Once the other end has said all it holds, none means this end holds
-    /// all of it, as frames cross in the order they are said.
+    /// their turn, or keeps to ask once a refused quest is taken up again
+    /// or a withheld quest above is let through, and not yet taken. Each
+    /// counts once, however many of these hold it, and one kept that this
+    /// end would no longer ask for isn't counted ([`Self::still_asks`]),
+    /// so a quest refused for good holds a leaving machine back only for
+    /// what this end truly lacks of it. Once the other end has said all it
+    /// holds, none means this end holds all of it, as frames cross in the
+    /// order they are said.
     #[must_use]
     pub fn waiting(&self) -> usize {
-        self.wanted.len()
-            + self.unanswered.len()
-            + self.to_want.values().map(BTreeSet::len).sum::<usize>()
-            + self
-                .refused_holds
-                .values()
-                .map(BTreeMap::len)
-                .sum::<usize>()
+        self.waited_on().len()
+    }
+
+    /// The quests whose files this end waits on ([`Self::waiting`]), each
+    /// with how many and whether it is refused here, for a handover held
+    /// back to say what holds it: a refused one waits on this machine's
+    /// fault and its retry, not on the link.
+    #[must_use]
+    pub fn waiting_on(&self) -> Vec<String> {
+        let mut quests: BTreeMap<&str, usize> = BTreeMap::new();
+        for (quest, _) in self.waited_on() {
+            *quests.entry(quest).or_default() += 1;
+        }
+        quests
+            .into_iter()
+            .map(|(quest, files)| {
+                if self.refused.contains(quest) {
+                    format!("{quest} ({files}, refused here and waiting on its retry)")
+                } else {
+                    format!("{quest} ({files})")
+                }
+            })
+            .collect()
+    }
+
+    /// Every file, by quest and key, that [`Self::waiting`] counts.
+    fn waited_on(&self) -> BTreeSet<(&str, &str)> {
+        let mut files: BTreeSet<(&str, &str)> = self
+            .wanted
+            .keys()
+            .chain(&self.unanswered)
+            .map(|(quest, file)| (quest.as_str(), file.as_str()))
+            .collect();
+        for (quest, queued) in &self.to_want {
+            files.extend(queued.iter().map(|file| (quest.as_str(), file.as_str())));
+        }
+        // A ledger that can't be read counts every file kept of its quest,
+        // so a fault here holds a machine rather than letting it go.
+        for (quest, kept) in self.refused_holds.iter().chain(&self.held_back) {
+            let ledger = self.places.ledgers().look(quest).ok();
+            files.extend(
+                kept.iter()
+                    .filter(|(file, theirs)| {
+                        ledger
+                            .as_deref()
+                            .is_none_or(|ledger| self.still_asks(ledger, file, theirs))
+                    })
+                    .map(|(file, _)| (quest.as_str(), file.as_str())),
+            );
+        }
+        files
+    }
+
+    /// Whether this end would still ask for file `key`, which the other
+    /// end holds at `theirs`, against what `ledger` holds of it here, as
+    /// [`Self::held_each`] settles one: not one this end holds as far or
+    /// newer, nor a deletion, taken here with nothing sent, nor a copy
+    /// older than a deletion forgotten here, which is refused, nor one
+    /// written apart while this end doesn't settle, nor what no quest
+    /// carries.
+    fn still_asks(&self, ledger: &Ledger, key: &str, theirs: &State) -> bool {
+        if theirs.hash.is_none() || ledger.forgotten_over(key, theirs).is_some() {
+            return false;
+        }
+        let Some(shared) = shared_of(key) else {
+            return false;
+        };
+        match settle(&shared, &ledger.state_of(key), theirs) {
+            Settled::Keep => false,
+            Settled::Merge(_) | Settled::Beside => self.settles(),
+            Settled::Take => true,
+        }
     }
 
     /// What the shared quests' sessions should hear since last asked, as
@@ -3634,6 +3703,89 @@ mod tests {
             "tried again, skiff's README is taken"
         );
         assert_eq!(far.waiting(), 0, "and nothing is waited on");
+    }
+
+    #[test]
+    fn a_refused_quest_is_waited_on_only_for_what_this_end_lacks_of_it() {
+        // Proves a quest refused, its record crossed and its notes unable
+        // to move aside, is waited on only for the notes, each counted
+        // once: what crossed holds no leaving machine back, so a quest
+        // refused for good can't keep a handover open until leave time.
+        let (_skiff, _kestrel, mut near, mut far, _mover) = kestrel_moving(Errno::ACCESS);
+        talk(&mut near, &mut far);
+        assert!(far.refused.contains(QUEST), "the quest is refused");
+        assert!(
+            far.refused_holds
+                .get(QUEST)
+                .is_some_and(|files| files.contains_key(PLAN.0)),
+            "keeping its record's files too for the retry"
+        );
+        assert_eq!(far.waiting(), 1, "only skiff's notes are waited on");
+        assert_eq!(
+            far.waiting_on(),
+            [format!(
+                "{QUEST} (1, refused here and waiting on its retry)"
+            )],
+            "and a handover held back says why"
+        );
+    }
+
+    #[test]
+    fn a_holds_kept_back_while_withheld_is_waited_on_until_taken() {
+        // Proves what a Holds kept back while the quests above are
+        // withheld names, and this end lacks, is waited on, so a machine
+        // handing over then isn't let go before it is asked for, and that
+        // it counts once as it is asked and none once taken.
+        let top = "QEST-20261007-WCJQSG";
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (mut near, readme, changed, body) = told_of_a_changed_parent(&kestrel, &skiff, top);
+        near.withhold_above(true);
+        near.hear(Say::Holds {
+            quest: top.to_owned(),
+            files: BTreeMap::from([(readme.to_owned(), changed.clone())]),
+        })
+        .expect("kestrel hears");
+        assert!(
+            near.held_back.contains_key(top),
+            "skiff's Holds is kept back"
+        );
+        assert_eq!(near.waiting(), 1, "the README it names is waited on");
+
+        near.withhold_above(false);
+        near.look().expect("kestrel looks");
+        assert_eq!(near.waiting(), 1, "asked for as the hold lifts, once");
+        near.hear(Say::File {
+            quest: top.to_owned(),
+            file: readme.to_owned(),
+            state: changed,
+            body: Some(STANDARD.encode(body)),
+            mode: None,
+        })
+        .expect("kestrel hears");
+        assert_eq!(near.waiting(), 0, "and none once it is taken");
+    }
+
+    #[test]
+    fn a_holds_kept_back_of_what_this_end_holds_is_not_waited_on() {
+        // Proves a Holds kept back naming only what this end holds already
+        // waits on nothing, so it never holds a handover open.
+        let top = "QEST-20261007-WCJQSG";
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let (mut near, readme, _, _) = told_of_a_changed_parent(&kestrel, &skiff, top);
+        let ours = kestrel.places.ledgers().look(top).expect("read").files[readme].state();
+        near.withhold_above(true);
+        near.hear(Say::Holds {
+            quest: top.to_owned(),
+            files: BTreeMap::from([(readme.to_owned(), ours)]),
+        })
+        .expect("kestrel hears");
+        assert!(
+            near.held_back.contains_key(top),
+            "skiff's Holds is kept back"
+        );
+        assert_eq!(near.waiting(), 0, "but nothing of it is waited on");
     }
 
     #[cfg(unix)]
