@@ -102,6 +102,29 @@ function runs(heard, now, lasts) {
     return heard !== null && heard.at !== null && now >= heard.at && now - heard.at < lasts;
 }
 
+// The motion `heard` (hears) as it tells of window `on` alone: when that
+// window's own word of it began, null for none, as runs() reads it. niri
+// puts a column's move on the tiles of each column it moves, so the cat
+// rides only the one it's carried by, and every window's word is heard,
+// each dated as it came, so a word asked of late keeps its own begin.
+function heardOf(heard, on) {
+    return { at: heard?.tiles?.[on]?.at ?? null };
+}
+
+// When the slide under the cat began, on the clock `now` is read from:
+// the later begin of the motions `heard` (hears, heardOf) that still run
+// `now` (runs), null where none does. niri draws a window by every motion
+// still running, the view's scroll and its column's move together, but
+// says only each tile's latest begun one, and the cat rides one spring.
+// From the later begin, a column's move begun inside a scroll's spring is
+// ridden as niri draws it and the scroll's rest late, by the time between
+// them; from the earlier, the move would be ridden early, the cat ahead of
+// its window, which reads as the cat leaving it.
+function slideBegan(heard, now, lasts) {
+    const running = heard.filter(one => runs(one, now, lasts)).map(one => one.at);
+    return running.length === 0 ? null : Math.max(...running);
+}
+
 // The tiles of a workspace's windows, each with its column and its row in
 // niri's scrolling layout, both null for a floating one, and its window's id.
 function of(windows, workspaceId) {

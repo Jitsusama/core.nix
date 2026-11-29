@@ -309,6 +309,16 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: "502" on his own screen mid-turn, as he saw at 16:38 on 26 November before
   anything else did.
 
+## The Node's Site Coming Live
+
+- Measures: `site:live`
+- Target: 2 seconds, the hour's median wait for the four watches the site's page waits on to
+  answer.
+- Joel, 26 Nov 16:42: "we need some set of cells maintaining the health of mycelium at all
+  timees"
+- Over costs him: the page he reads the mycelium by lays no map until the slowest of those
+  answers, as at 22:40 on 26 November, when the message watch took 3.5 s.
+
 ## Broken on Main
 
 - Measures: `broken`
@@ -406,6 +416,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: set where it's read: each measure's own, as code-health writes it in its hour.
 - Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
 - Over costs him: code that gets harder to change, so every later fix is slower to land.
+
+## Red Lines Falling
+
+- Measures: `red-lines-falling`
+- Target: set where it's read: fewer measures past their targets than at the hour nearest a
+  week back, or none where none were; unjudged until a week of hours is kept.
+- Joel, 26 Nov 11:30: "we need to make sure we have various self improvement loops built in"
+- Over costs him: a loop that only counts shows the same red lines every hour for a week, and
+  nothing he asked to get better does.
 
 ## Causes Recurring
 

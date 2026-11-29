@@ -5,11 +5,13 @@
 //! it started, which ends at once when told to.
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use test_pace::Timed;
 
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
@@ -48,7 +50,21 @@ impl StandIn {
     fn new(test: &str) -> Self {
         let folder =
             std::env::temp_dir().join(format!("shell-preview-{}-{test}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder);
+        if let Err(error) = fs::remove_dir_all(&folder) {
+            assert_eq!(
+                error.kind(),
+                std::io::ErrorKind::NotFound,
+                "{} should be cleared: {error}",
+                folder.display()
+            );
+        }
+        // Made afresh, and only this user's, so anything made or planted
+        // there since it was cleared fails the test rather than hold the
+        // stand-ins it runs.
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&folder)
+            .unwrap_or_else(|error| panic!("{} should be made afresh: {error}", folder.display()));
         let stand_in = Self { folder };
         for (name, script) in [
             ("git", GIT),
@@ -136,6 +152,12 @@ impl StandIn {
     }
 }
 
+impl Drop for StandIn {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.folder);
+    }
+}
+
 /// Say whether a process is still running.
 fn running(pid: i32) -> bool {
     // SAFETY: signal 0 only asks whether the process can be signalled.
@@ -156,7 +178,9 @@ fn a_stop_ends_the_preview_and_the_desktop_it_started() {
     );
 
     let pid = i32::try_from(preview.id()).expect("a pid");
-    let stopped = Instant::now();
+    // Held short of the five seconds' grace a desktop that ignores being
+    // asked waits out, so that one fails however busy the machine.
+    let stopped = Timed::start().short_of(Duration::from_secs(5));
     // SAFETY: kill only signals the preview this test started.
     unsafe { libc::kill(pid, libc::SIGTERM) };
     let status = preview.wait().expect("the preview ends");
@@ -165,8 +189,9 @@ fn a_stop_ends_the_preview_and_the_desktop_it_started() {
     // Asked, the desktop ends at once; only one that ignores being asked
     // waits out the preview's five seconds' grace to be killed.
     assert!(
-        stopped.elapsed() < Duration::from_secs(2),
-        "the desktop was killed, not asked"
+        stopped.within(Duration::from_secs(2)),
+        "the desktop was killed, not asked: it {}",
+        stopped.said(Duration::from_secs(2))
     );
     assert!(!running(sleep), "the desktop's sleep was left running");
     assert!(!own.exists(), "the preview's folder was left behind");

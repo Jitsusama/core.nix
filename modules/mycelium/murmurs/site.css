@@ -76,10 +76,28 @@ code {
   text-decoration-color: currentColor;
 }
 
-/* A cell's words may hold a long run with no space, which wraps anywhere
-   rather than widening the page. */
+/* The lede opens on the counts and quotes the newest murmur in the air, so how many lines it
+   takes turns on where its words wrap. The model trims the quote and its quest's name, and the
+   box holds the lines the longest lede then takes: six on the narrowest phone, five on a phone,
+   and four from a narrow window up. Each step comes a little past where one browser's ledes
+   take a line fewer, since another breaks them a few pixels later. So the head stays still as
+   the node answers and as murmurs settle, and nothing in it is cut away. A cell's words may
+   hold a long run with no space, which wraps anywhere rather than widening the page. */
 .page-head .lede {
+  min-block-size: 4lh;
   overflow-wrap: anywhere;
+}
+
+@media (max-width: 28.75rem) {
+  .page-head .lede {
+    min-block-size: 5lh;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .page-head .lede {
+    min-block-size: 6lh;
+  }
 }
 
 /* The keys act only through the page's script, so a page without one keeps

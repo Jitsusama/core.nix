@@ -172,6 +172,34 @@ is installed system-wide only when it's worth having outside any project.
   usual mistakes never land.
 - A check has to earn its place in the loop; see [Testing][1].
 
+## A Failed Read Says So
+
+A file that can't be read is not a file that holds nothing. Read as empty,
+one lost, torn or barred counts no slips, no failures and no answers, so
+what it feeds reads as met while nothing was looked at. A program says it
+couldn't read, as an error or as a measure left unjudged, and takes a
+failure as nothing only where that's true, such as a file not yet written,
+with a comment saying why. `every-failed-read-says-why` holds Rust to it:
+a `fs::read_to_string` or `fs::read` outside its tests whose failure its
+expression takes as nothing (a default, an option, an iterator, a false, a
+`let Ok(` whose `else` neither fails nor returns an error, or a match's
+own arm taking any error) says why on its statement, on a line of its own
+just above it, or on a `let else` block's first line. A default given in
+a later statement, or inside another call's argument, isn't seen. Those
+before the rule wait, counted by file, in
+`tests/rules/every-failed-read-says-why-waiting.nix`, and a count only
+falls.
+
+## Hardware Addresses Are Made Up
+
+A test, an example or a doc writes a hardware address no device has: one
+like 02:00:00:00:a0:00, which says it was set by hand, or RFC 7042's
+00:00:5e:00:53:01 for an example. A real one, beside the network a test
+names, says where a machine has been. An address that needs a real maker's
+prefix, so a vendor can be named from it, takes a device part plainly made
+up and goes on the list `every-hardware-address-is-made-up` keeps, saying
+why.
+
 ## Checks Before Switches
 
 Nothing is applied to a machine until the checks its change touched pass

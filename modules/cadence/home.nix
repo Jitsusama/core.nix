@@ -78,7 +78,9 @@
 # pi made and how they ended, from the tail of each session's log; the
 # model relay's counts from its journal; and, given `origins`, the path to
 # each, which cadence-path (./path.sh) samples every ten minutes, said
-# beside the calls so a red of them names the route.
+# beside the calls so a red of them names the route. Given `site`, it
+# reads how long the node's site took to come live, which cadence-site
+# (./site.sh) samples every ten minutes as the site's page opens its feed.
 #
 # cadence-spec (./spec) serves the axes to the launcher's Spec place over
 # $XDG_RUNTIME_DIR/daemons/cadence-spec.sock in the shell's daemon interface,
@@ -110,6 +112,16 @@ let
       pkgs.jq
     ];
     text = builtins.readFile ./path.sh;
+  };
+  # The site's sampler, shellcheck run on it as it builds.
+  watcher = pkgs.writeShellApplication {
+    name = "cadence-site";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.jq
+      pkgs.websocat
+    ];
+    text = builtins.readFile ./site.sh;
   };
   # Who Friday's review goes to: the orchestrator, and the owner of `review`.
   reviewed = lib.filter (address: address != null) [
@@ -244,6 +256,20 @@ in
         ten minutes over HTTPS, as path.sh says, for the hour to hold each
         one's median TLS setup to its ceiling and say it beside the
         sessions' failed model calls; none samples nothing.
+      '';
+    };
+    site = lib.mkOption {
+      # The sites' door admits only a page of http with its port, so a
+      # wss feed, or one without its port, is refused here rather than
+      # sampled as failing every run.
+      type = lib.types.nullOr (lib.types.strMatching "ws://[^/@[]+:[0-9]+(/.*)?");
+      default = null;
+      example = "ws://sites.localhost:8484/feed/node";
+      description = ''
+        The node's feed as the site's page opens it, which cadence-site
+        samples every ten minutes, as site.sh says, for the hour to hold
+        the median wait for the watches the page waits on to its
+        ceiling; none samples nothing.
       '';
     };
     path = lib.mkOption {
@@ -410,7 +436,7 @@ in
     # the tick's.
     systemd.user.services.cadence-spec = {
       Unit = {
-        Description = "Serves the axes to the launcher's Spec";
+        Description = "Serves the axes and what Joel asked for to the launcher";
         X-SwitchMethod = "restart";
         # Its socket is systemd's, handed to it as it starts.
         Requires = [ "cadence-spec.socket" ];
@@ -446,6 +472,12 @@ in
     jitsusama.quickshell.launcher.providers.spec = {
       order = 54;
       source = ./Spec.qml;
+    };
+    # Asked For, answering "asked" or "promised": what Joel asked for that
+    # hasn't landed, served by the same daemon as Spec.
+    jitsusama.quickshell.launcher.providers.asked = {
+      order = 55;
+      source = ./Asked.qml;
     };
 
     # Its socket, held by systemd whether or not the daemon runs, so the
@@ -500,7 +532,16 @@ in
               ]
             )
           }${lib.optionalString (realms != [ ]) ":${config.home.profileDirectory}/bin"}"
-        ];
+        ]
+        # The origins path.sh samples, so the hour measures each named one
+        # whether or not a sample came, a comma apart as systemd would split
+        # a space. Named even when empty, since an hour with no list at all
+        # is one run by hand, which measures what was sampled instead.
+        ++ [ "CADENCE_ORIGINS=${lib.concatStringsSep "," cfg.origins}" ]
+        # The feed cadence-site samples, so the hour measures the site only
+        # where it's sampled, and every hour it is, a sample come or not.
+        # Named even when empty, for the same reason as the origins.
+        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ];
         Slice = "background.slice";
         # The hour's ten days of journals and World's history pass through
         # this unit as file pages: at 23:10 on 19 November it peaked at
@@ -518,6 +559,8 @@ in
     };
     systemd.user.services.cadence-path = lib.mkIf (cfg.origins != [ ]) {
       Unit.Description = "Samples the path to each origin the sessions reach";
+      # A switch leaves a running sample be, as it does the tick.
+      Unit.X-SwitchMethod = "keep-old";
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs ([ (lib.getExe probe) ] ++ cfg.origins);
@@ -531,6 +574,35 @@ in
       Unit.Description = "Samples the path to each origin every ten minutes";
       Timer = {
         OnCalendar = "*:0/10";
+        AccuracySec = "30s";
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+    systemd.user.services.cadence-site = lib.mkIf (cfg.site != null) {
+      Unit.Description = "Samples how long the node's site takes to come live";
+      # A switch leaves a running sample be, as it does the tick.
+      Unit.X-SwitchMethod = "keep-old";
+      Service = {
+        Type = "oneshot";
+        ExecStart = lib.escapeShellArgs [
+          (lib.getExe watcher)
+          cfg.site
+        ];
+        Slice = "background.slice";
+        # The hello, then the watches together, wait 20 s each at most,
+        # so a minute and a half bounds a run.
+        TimeoutStartSec = "90s";
+      };
+    };
+    systemd.user.timers.cadence-site = lib.mkIf (cfg.site != null) {
+      Unit.Description = "Samples the node's site every ten minutes";
+      Timer = {
+        # At eight past each ten minutes: off the tick every five minutes,
+        # which asks the node about each realm's machines, the path's
+        # samples on the tens and the hour's run at ten past, so a sample
+        # rarely times the node under cadence's own load; a tick slow
+        # under load past three minutes still meets one.
+        OnCalendar = "*:08/10";
         AccuracySec = "30s";
       };
       Install.WantedBy = [ "timers.target" ];

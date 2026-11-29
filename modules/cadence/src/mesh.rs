@@ -54,6 +54,10 @@ pub struct Presence {
     /// What it waits to be answered on, when it asked; null otherwise.
     #[serde(default)]
     pub wanting: serde_json::Value,
+    /// The machine it runs on, when the mesh mirrored it from another: its
+    /// pid and boot are that machine's, so only its state says it's there.
+    #[serde(default)]
+    pub machine: Option<String>,
 }
 
 /// The pi hosts' rosters, by host: the sessions each holds, or none when
@@ -279,6 +283,20 @@ impl Mesh {
         json_files(&self.presences())
             .filter_map(|path| read_json::<Presence>(&path))
             .collect()
+    }
+
+    /// How many sessions on the mesh are there now, one each however many
+    /// addresses it goes by: each parked, or `running` as its caller judges
+    /// it. These are the cells a need's realm holds, as pain-points and the
+    /// harness count them (#6774's round, F6). `running` is the boot-aware
+    /// judge, since a presence left from another boot may carry a pid some
+    /// other process holds now (j176, F4).
+    #[must_use]
+    pub fn living(&self, running: impl Fn(&Presence) -> bool) -> usize {
+        self.all()
+            .iter()
+            .filter(|p| p.state == "parked" || running(p))
+            .count()
     }
 
     /// Every address a session on the mesh goes by, living or left
@@ -632,6 +650,38 @@ mod tests {
     }
 
     #[test]
+    fn the_living_are_counted_once_each_and_the_gone_not_at_all() {
+        let dir = tempfile::tempdir().unwrap();
+        let mesh = Mesh {
+            root: dir.path().to_owned(),
+        };
+        fs::create_dir_all(mesh.presences()).unwrap();
+        // The old one's pid is alive, but in another boot, so some other
+        // process holds it now.
+        for (name, pid, boot) in [
+            ("two", 7, "this"),
+            ("gone", 8, "this"),
+            ("old", 9, "before"),
+            ("one", 9, "this"),
+        ] {
+            let presence = serde_json::json!({
+                "session": name, "addresses": [format!("{name}-A"), format!("{name}-B")],
+                "state": "listening", "owner": {"pid": pid, "bootId": boot}});
+            fs::write(
+                mesh.presences().join(format!("{name}.json")),
+                presence.to_string(),
+            )
+            .unwrap();
+        }
+        let rosters = mesh.rostered(0);
+        assert_eq!(
+            mesh.living(|p| running(p, "this", &rosters, |pid| pid != 8)),
+            2,
+            "a session of two addresses counted twice, or a gone or old one counted"
+        );
+    }
+
+    #[test]
     fn a_parked_session_is_alive_and_a_gone_process_isnt() {
         let parked = Presence {
             session: "s".into(),
@@ -647,6 +697,7 @@ mod tests {
             hosted: None,
             doing: serde_json::Value::Null,
             wanting: serde_json::Value::Null,
+            machine: None,
         };
         assert!(alive(Some(&parked), |_| false));
         let gone = Presence {

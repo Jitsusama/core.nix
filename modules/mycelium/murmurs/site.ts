@@ -15,8 +15,8 @@ import type { Held, Moved } from "../../local-sites/kit/records.ts";
 import { show, tell } from "../../local-sites/kit/status.ts";
 import { pressable } from "../../local-sites/kit/steps.ts";
 import { themeSwitch } from "../../local-sites/kit/theme.ts";
-import { escaped, murmurRow, skyOf } from "./draw.ts";
-import { headline, lede, type Murmur, murmursOf } from "./model.ts";
+import { escaped, headlineOf, murmurRow, skyOf } from "./draw.ts";
+import { headline, lede, type Murmur, murmursOf, UNHEARD } from "./model.ts";
 
 /** The element `selector` finds, which the page's markup always holds. */
 function found<T extends Element>(selector: string, kind: new () => T): T {
@@ -96,9 +96,8 @@ function sayWhen(): void {
   // A broken node the page never heard live has said nothing, whatever empty
   // list the server held for it.
   if (!fromLive && murmurs.length === 0 && standing?.state === "broken") {
-    ledeLine.innerHTML =
-      '<span id="counted">Nothing to hear yet.</span> ' +
-      "The mycelium node didn't say what its sessions murmur; the line below says why.";
+    // Beside the "Listening to the mycelium node." it opens on, in as many lines.
+    ledeLine.innerHTML = `<span id="counted">${escaped(UNHEARD.headline)}</span> ${escaped(UNHEARD.lede)}`;
   }
 }
 
@@ -177,27 +176,13 @@ function draw(): void {
   select();
 }
 
-/** The counts, each leading to what it counts, as markup. */
-function counted(): string {
-  const whole = headline(murmurs);
-  const lead = escaped(whole.lead);
-  const turn = escaped(whole.turn);
-  if (whole.said === 0) {
-    return `${lead} <em>${turn}</em>`;
-  }
-  if (whole.open === 0 || whole.open === whole.said) {
-    return `<a href="#all" data-show="all">${lead}</a> <em>${turn}</em>`;
-  }
-  return `<a href="#all" data-show="all">${lead}</a> <em><a href="#air" data-show="air">${turn}</a></em>`;
-}
-
 /**
  * The lede, saying what stands now: the counts, then the newest murmur still
  * in the air. The title above it names the page and never moves, as every
  * live page's head does.
  */
 function sayWhole(): void {
-  ledeLine.innerHTML = `<span id="counted">${counted()}</span> ${escaped(lede(murmurs))}`;
+  ledeLine.innerHTML = `<span id="counted">${headlineOf(headline(murmurs))}</span> ${escaped(lede(murmurs))}`;
 }
 
 function heardAll(held: Held, moved: Moved): void {

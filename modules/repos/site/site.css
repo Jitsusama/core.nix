@@ -55,31 +55,7 @@ code,
   font-size: var(--step-small);
 }
 
-/* ---- The kit's head (head.css) over the work, and the grove beside it. ---- */
-
-.over {
-  inline-size: var(--page);
-  margin-inline: auto;
-}
-
-/* On a wide window the grove stands beside the sentence rather than under
-   it, so the list starts high enough to read a screen of it at once. */
-@media (min-width: 75rem) {
-  .over {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 44rem);
-    align-items: end;
-  }
-
-  .over .grove-figure {
-    inline-size: auto;
-    padding-block-end: var(--items);
-  }
-
-  .over .caption {
-    padding-inline-start: 0;
-  }
-}
+/* ---- The kit's head (head.css) over the work. Where the grove stands beside it is in grove.css. ---- */
 
 .head {
   padding: var(--groups) var(--inset) var(--items);
@@ -211,6 +187,14 @@ code,
   color: var(--text);
 }
 
+/* More contrast draws a placeholder in the text's ink and slants it, which on
+   this italic find reads as typed words, so here it stands upright instead. */
+@media (prefers-contrast: more) {
+  .find input {
+    --placeholder-slant: normal;
+  }
+}
+
 /* The list holds focus and the row chosen in it shows it, below. */
 .list:focus-visible {
   outline: none;
@@ -338,7 +322,16 @@ code,
 /* ---- The room the feeds draw into, held from the last visit until they draw (page.ts). ---- */
 
 #lede {
-  min-block-size: var(--room-lede, auto);
+  min-block-size: var(--room-lede, 2lh);
+}
+
+/* The lede opens on the counts, and on a phone and in the desk's narrow column beside the grove
+   the longest the head writes takes three lines. Each step comes a little past where it takes
+   two, since another browser breaks the words a few pixels later. */
+@media (max-width: 35rem), (min-width: 75rem) and (max-width: 87.5rem) {
+  #lede {
+    min-block-size: var(--room-lede, 3lh);
+  }
 }
 
 #standing {
@@ -355,6 +348,20 @@ code,
 
 #open {
   min-block-size: var(--room-open, auto);
+}
+
+/* A visit with no room kept stays unseen until the repositories draw (page.ts), and a second
+   at most, so a script that never runs can't leave it blank.
+   Faded out rather than hidden, so a link keeps its focus while it waits. */
+.waits body {
+  opacity: 0;
+  animation: shown 0s 1s forwards;
+}
+
+@keyframes shown {
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---- Narrower windows: the drawer follows the list, the gutter tightens. ---- */

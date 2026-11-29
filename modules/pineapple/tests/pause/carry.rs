@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 
 use pineapple::pause::Plan;
-use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away};
+use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away, unreached};
 use serde_json::{Value, json};
 
 use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
@@ -196,6 +196,16 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
         }],
         "the Mac's refusal is said, and it isn't asked again for the other stop"
     );
+    assert_eq!(
+        unreached(&state, "slack-C1-1.000000"),
+        ["mac"],
+        "the stop names the machine that couldn't take it, for Joel's row"
+    );
+    assert_eq!(
+        unreached(&state, "slack-C2-2.000000"),
+        ["mac"],
+        "the other stop names it too, though it waits out its minute untried"
+    );
     let early = carry(&mut carrier, &state, AGAIN_MS - 1, &mut here);
     assert!(
         early.is_empty(),
@@ -212,6 +222,45 @@ fn a_machine_that_cant_take_a_stop_is_tried_again_after_a_minute() {
             gave("slack-C2-2.000000", "mac", Gift::Stop),
         ],
         "after a minute it's tried again, and takes both"
+    );
+    assert!(
+        unreached(&state, "slack-C1-1.000000").is_empty()
+            && unreached(&state, "slack-C2-2.000000").is_empty(),
+        "and neither names it once it has taken both"
+    );
+}
+
+#[test]
+fn a_stop_goes_to_every_machine_lacking_it_at_once_so_one_out_of_reach_holds_none_up() {
+    let state = scratch("carry-at-once");
+    keep(&state, "slack-C1-1.000000", &heard("slack:C1:1.000000"));
+    let named = Plan {
+        machines: vec!["mac".to_owned(), "builder".to_owned(), "far".to_owned()],
+        ..plan()
+    };
+    // The last is out of reach, so an answer paired with the wrong machine
+    // fails another.
+    let mut here = Machine {
+        unreached: Some("machine=far"),
+        ..machine()
+    };
+
+    let (gives, _) = Carrier::default().carry(&named, &state, "here", 0, &mut here);
+
+    let failed: Vec<(&str, bool)> = gives
+        .iter()
+        .map(|one| (one.machine.as_str(), one.failed.is_some()))
+        .collect();
+    assert_eq!(
+        failed,
+        vec![("mac", false), ("builder", false), ("far", true)],
+        "each is given it, and only the one out of reach fails: {gives:?}"
+    );
+    assert_eq!(
+        here.batches,
+        vec![3],
+        "all three are asked in one batch, run together: {:?}",
+        here.asked
     );
 }
 
@@ -271,6 +320,64 @@ fn a_stop_kept_here_no_longer_is_taken_away_from_each_machine_given_it() {
     let again = carry(&mut carrier, &state, 20, &mut here);
     assert!(again.is_empty(), "nothing more is given: {again:?}");
     assert_eq!(here.asked.len(), asked, "nor asked: {:?}", here.asked);
+}
+
+#[test]
+fn a_stop_is_taken_away_from_every_machine_at_once_and_kept_noted_where_it_failed() {
+    let state = scratch("carry-gone-at-once");
+    let name = "slack-C1-1.000000";
+    keep(&state, name, &heard("slack:C1:1.000000"));
+    let named = Plan {
+        machines: vec!["mac".to_owned(), "builder".to_owned(), "far".to_owned()],
+        ..plan()
+    };
+    let mut here = machine();
+    let mut carrier = Carrier::default();
+    carrier.carry(&named, &state, "here", 0, &mut here);
+    fs::remove_file(state.join(format!("stops/{name}.json"))).expect("forgotten here");
+    // The last one fails, so answers paired in reverse would show.
+    here.unreached = Some("machine=far");
+
+    let (gives, _) = carrier.carry(&named, &state, "here", 10, &mut here);
+
+    let failed: Vec<(&str, bool)> = gives
+        .iter()
+        .map(|one| (one.machine.as_str(), one.failed.is_some()))
+        .collect();
+    assert_eq!(
+        failed,
+        vec![("mac", false), ("builder", false), ("far", true)],
+        "each is given its end, and only the one out of reach fails: {gives:?}"
+    );
+    assert_eq!(
+        here.batches.last(),
+        Some(&3),
+        "in one batch: {:?}",
+        here.batches
+    );
+    let noted = fs::read_to_string(state.join(format!("carried/{name}.json"))).unwrap_or_default();
+    assert!(
+        noted.contains("\"far\"") && !noted.contains("\"mac\"") && !noted.contains("\"builder\""),
+        "only the one still holding it is noted: {noted}"
+    );
+    let asked = here.asked.len();
+    let (early, _) = carrier.carry(&named, &state, "here", 20, &mut here);
+    assert!(
+        early.is_empty(),
+        "none is tried within the minute: {early:?}"
+    );
+    assert_eq!(here.asked.len(), asked, "nor asked: {:?}", here.asked);
+    here.unreached = None;
+    let (later, _) = carrier.carry(&named, &state, "here", 10 + AGAIN_MS, &mut here);
+    assert_eq!(
+        later,
+        vec![gave(name, "far", Gift::Removal)],
+        "after a minute only the one still holding it is asked again"
+    );
+    assert!(
+        !state.join(format!("carried/{name}.json")).exists(),
+        "and nothing is noted as held of it"
+    );
 }
 
 #[test]
