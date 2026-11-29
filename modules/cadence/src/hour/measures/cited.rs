@@ -532,8 +532,10 @@ fn timed_uncited<'a>(
 /// question for him to decide. Of the points under such a line, only
 /// those as shallow as its first are asks, the deeper carrying the one
 /// above; and one opening with a label, as "**Scale:** ..." or "Small
-/// fixes: ...", is a description unless its label names a decision, its
-/// words after the label ask, or it asks a question.
+/// fixes: ...", is a description unless its label names a decision or an
+/// ask, its words after the label ask or give an order, or it asks a
+/// question. A point not taken whole still asks by any sentence of it
+/// that asks, as a line outside such a list does.
 fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     let asking = |sentence: &&str| {
         let opening = plain(sentence).to_lowercase();
@@ -551,10 +553,13 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
                 let depth = line.len() - line.trim_start().len();
                 let shallow = *first.get_or_insert(depth) >= depth;
                 let says = listed.contains('?')
-                    || labelled(listed)
-                        .is_none_or(|(label, rest)| deciding(label) || asking(&rest));
+                    || labelled(listed).is_none_or(|(label, rest)| {
+                        deciding(label) || asking(&rest) || ordering(rest)
+                    });
                 if shallow && says {
                     asks.push(listed);
+                } else {
+                    asks.extend(sentences(listed).into_iter().filter(asking));
                 }
             } else {
                 asks.extend(sentences(listed).into_iter().filter(asking));
@@ -584,27 +589,37 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 /// "none" or "nobody" opening its clause with no "but" after it, as
 /// "Nothing here needs you" or "There's nothing that needs you". So
 /// "These can't wait and need you" and "Fixes with no owner need you"
-/// head their lists, and a denial before a comma or a spaced dash, as
-/// "No rush, but these need you", is another clause's.
+/// head their lists, and a denial before a comma, a dash or a "so", as
+/// "No rush, but these need you" or "No rush \u{2014} these need you", is
+/// another clause's.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
     let needed = NEEDED.iter().any(|need| {
         said.match_indices(need).any(|(at, _)| {
-            let clause = said[..at].rsplit(['.', ',', ';', ':', '!', '?']).next();
+            let ends = ['.', ',', ';', ':', '!', '?', '\u{2014}', '\u{2013}'];
+            let clause = said[..at].rsplit(ends).next();
             let clause = clause.and_then(|clause| clause.rsplit(" - ").next());
+            let clause = clause.and_then(|clause| clause.rsplit(" so ").next());
             !clause.is_some_and(denies)
         })
     });
     needed || said.starts_with("blocked:")
 }
 
-/// Whether `clause`, the words of its clause before a need, denies it.
+/// Whether `clause`, the words of its clause before a need, denies it:
+/// a denying word just before the need, or one across a word softening
+/// it, as "doesn't really need you", never one about another verb, as
+/// "Things I couldn't fix need you".
 fn denies(clause: &str) -> bool {
     let words: Vec<&str> = clause.split_whitespace().collect();
-    let just_before = &words[words.len().saturating_sub(2)..];
-    let negated = just_before.iter().any(|word| {
+    let denying = |word: &&str| {
         word.ends_with("n't") || word.ends_with("n\u{2019}t") || NEGATING.contains(word)
-    });
+    };
+    let negated = match words.as_slice() {
+        [.., before, last] => denying(last) || (denying(before) && softening(last)),
+        [last] => denying(last),
+        [] => false,
+    };
     let bare: Vec<&str> = clause
         .split(|c: char| !c.is_alphanumeric())
         .filter(|word| !word.is_empty())
@@ -620,6 +635,15 @@ const OPENING: [&str; 5] = ["there", "s", "is", "are", "here"];
 
 /// The words that deny a need said just after them.
 const NEGATING: [&str; 2] = ["not", "never"];
+
+/// Whether `word` softens a need rather than naming another verb, as
+/// "really" or "strictly" does, so a denial before it denies the need.
+fn softening(word: &str) -> bool {
+    word.ends_with("ly") || SOFTENING.contains(&word)
+}
+
+/// The words softening a need that don't end in "ly".
+const SOFTENING: [&str; 5] = ["even", "yet", "still", "quite", "ever"];
 
 /// The words that deny a need said after them in a clause they open.
 const DENIED: [&str; 4] = ["no", "nothing", "none", "nobody"];
@@ -649,9 +673,33 @@ fn labelled(listed: &str) -> Option<(&str, &str)> {
 /// Whether `label` names a decision for Joel, as "Decision" or "Your
 /// call", so the point under it asks one.
 fn deciding(label: &str) -> bool {
-    let label = label.trim_end_matches(':').to_lowercase();
-    DECIDING.iter().any(|word| label.contains(word))
+    let label = label.trim_end_matches(':').trim().to_lowercase();
+    DECIDING.iter().any(|word| label.contains(word)) || ASKING_LABELS.contains(&label.as_str())
 }
+
+/// The labels naming an ask for Joel, matched whole, so "Tasks" is none.
+const ASKING_LABELS: [&str; 8] = [
+    "ask",
+    "the ask",
+    "action",
+    "action needed",
+    "next step",
+    "to do",
+    "todo",
+    "merge",
+];
+
+/// Whether `rest`, a point's words after its label, opens with an order
+/// to Joel, as "Next step: approve the Chrome flag".
+fn ordering(rest: &str) -> bool {
+    let rest = plain(rest).to_lowercase();
+    ORDERS.iter().any(|order| rest.starts_with(order))
+}
+
+/// The openings of an order after a label.
+const ORDERS: [&str; 8] = [
+    "approve ", "merge ", "decide ", "choose ", "pick ", "confirm ", "sign ", "turn ",
+];
 
 /// The words of a label naming a decision.
 const DECIDING: [&str; 6] = [

@@ -590,6 +590,57 @@ fn a_need_is_denied_only_by_a_word_denying_it() {
 }
 
 #[test]
+fn asks_past_a_dash_a_so_a_label_or_a_nested_point_are_read() {
+    // A dash of any kind ends a denial's clause, as a "so" does; an n't
+    // word denies only just before the need or across a word like
+    // "really"; a label naming an ask, or one an order follows, asks; and
+    // an ask in a point not taken whole is read as anywhere else (#7485's
+    // fifth round, F131 to F135, F143, F145, F158, F160).
+    let text = "No rush \u{2014} these need you:\n\
+                - Approve the flag.\n\n\
+                Nothing else is urgent \u{2013} these need you:\n\
+                - Pick the slot.\n\n\
+                Things I couldn't fix need you:\n\
+                - Sign the form.\n\n\
+                Two that can't wait need you:\n\
+                - Merge the fix.\n\n\
+                No other cell can merge these so they need you:\n\
+                - Merge the patch.\n\n\
+                These need you:\n\
+                - **Ask:** turn the flag on.\n\
+                - Next step: approve the Chrome flag.\n\
+                - Merge: #7367 into main.\n\
+                - **Scale:** the views moved. Please say which slot suits.\n\
+                - Tasks: the logs rotated.\n\
+                - Value: could you merge it.\n\
+                - Two fixes:\n  - Please merge #7367.\n  - the docs moved";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = [
+        "Approve the flag",
+        "Pick the slot",
+        "Sign the form",
+        "Merge the fix",
+        "Merge the patch",
+        "Ask:** turn the flag on",
+        "Next step: approve the Chrome flag",
+        "Merge: #7367 into main",
+        "Please say which slot suits",
+        "Value: could you merge it",
+        "Two fixes",
+        "Please merge #7367",
+    ];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a need was read as denied across a dash, a so or a word about something else, \
+         or an ask past a label or in a nested point was missed"
+    );
+}
+
+#[test]
 fn plain_labelled_descriptions_are_no_asks_but_one_asking_after_its_label_is() {
     // WCJQSG's own backlog lines of 28 November, its labels unbolded
     // (d564e06d): asks restated, not asks or dates.
