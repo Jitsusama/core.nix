@@ -95,17 +95,31 @@ function onOfferIn(rows) {
 // time every session (the keys lab, 135 held, 2026-11-29). A place it
 // doesn't say again is listed afresh, since another's refresh can change
 // what it would list, as a step made again changes whether it's wanted.
-function listedOnce(refresh, source, kind, list) {
+// A listing holds only while the places `held` steps into stay those it
+// was listed under: what a place lists can turn on whether it's wanted,
+// which turns on them (Wanted.js), as Agents lists its own rows only while
+// they're read, so a step one place's refresh leaves lists the rest again.
+function listedOnce(refresh, source, kind, list, held) {
     if (refresh === null || !refresh.due.includes(source)) {
         return list();
     }
-    const known = refresh.listed.find(one => one.source === source && one.kind === kind);
-    if (known !== undefined) {
+    const under = held.map(step => step.row?.from ?? null);
+    const at = refresh.listed.findIndex(one => one.source === source && one.kind === kind);
+    const known = refresh.listed[at];
+    if (known !== undefined && sameAll(known.under, under)) {
         return known.rows;
     }
     const rows = list();
-    refresh.listed.push({ source, kind, rows });
+    if (known !== undefined) {
+        refresh.listed.splice(at, 1);
+    }
+    refresh.listed.push({ source, kind, rows, under });
     return rows;
+}
+
+// Whether two lists hold the same things in the same order.
+function sameAll(one, other) {
+    return one.length === other.length && one.every((thing, at) => thing === other[at]);
 }
 
 // The rows shown that are still offered (`offered`, a key's row now or

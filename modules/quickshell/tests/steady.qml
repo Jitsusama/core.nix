@@ -468,18 +468,35 @@ QtObject {
             listings += 1;
             return [place.name];
         };
+        const inAgents = [{ row: { from: agentsPlace } }];
         const refresh = { due: [agentsPlace], listed: [] };
         const listedRows = ["everything", "everything", "whole", "everything", "whole"]
-            .map(kind => Steady.listedOnce(refresh, agentsPlace, kind, lister(agentsPlace)));
+            .map(kind => Steady.listedOnce(refresh, agentsPlace, kind, lister(agentsPlace),
+                inAgents));
         if (listings !== 2 || listedRows.some(rows => rows[0] !== "agents"))
             failures.push(`a refresh listed its place ${listings} times, not once a listing`);
         listings = 0;
-        Steady.listedOnce(refresh, peoplePlace, "everything", lister(peoplePlace));
-        Steady.listedOnce(refresh, peoplePlace, "everything", lister(peoplePlace));
-        Steady.listedOnce(null, agentsPlace, "everything", lister(agentsPlace));
-        Steady.listedOnce(null, agentsPlace, "everything", lister(agentsPlace));
+        Steady.listedOnce(refresh, peoplePlace, "everything", lister(peoplePlace), inAgents);
+        Steady.listedOnce(refresh, peoplePlace, "everything", lister(peoplePlace), inAgents);
+        Steady.listedOnce(null, agentsPlace, "everything", lister(agentsPlace), inAgents);
+        Steady.listedOnce(null, agentsPlace, "everything", lister(agentsPlace), inAgents);
         if (listings !== 4)
             failures.push(`a place not said again was listed ${listings} times, not 4`);
+
+        // A listing holds only while the steps held stay in the places it
+        // was listed under, since whether a place is wanted, and so what
+        // Agents lists, turns on them: a step another place's refresh left
+        // lists it again, once, and a step made again in the same place
+        // keeps it.
+        listings = 0;
+        const relisted = { due: [agentsPlace], listed: [] };
+        const madeAgain = [{ row: { from: agentsPlace, key: "again" } }];
+        Steady.listedOnce(relisted, agentsPlace, "everything", lister(agentsPlace), inAgents);
+        Steady.listedOnce(relisted, agentsPlace, "everything", lister(agentsPlace), madeAgain);
+        Steady.listedOnce(relisted, agentsPlace, "everything", lister(agentsPlace), []);
+        Steady.listedOnce(relisted, agentsPlace, "everything", lister(agentsPlace), []);
+        if (listings !== 2 || relisted.listed.length !== 1)
+            failures.push(`a step left listed its place ${listings} times, not twice`);
 
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);

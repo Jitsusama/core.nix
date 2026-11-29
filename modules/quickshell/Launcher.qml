@@ -6143,7 +6143,7 @@ Scope {
     // A place's rows, all it holds, listed once a refresh (refreshListed).
     function everythingOf(source) {
         return Steady.listedOnce(refreshListed, source, "everything",
-            () => source.everything());
+            () => source.everything(), held);
     }
     // The source `enter` steps into, only while it puts the step in
     // `held`, when no step held that source before (Wanted.readByStep).
@@ -11501,7 +11501,7 @@ Scope {
     function listedWhole(from) {
         return Steady.listedOnce(refreshListed, from, "whole",
             () => Parts.withParts(everythingOf(from), partsOf(from),
-                Words.of(from.settings.name).lead === "parts"));
+                Words.of(from.settings.name).lead === "parts"), held);
     }
 
     // A kept place whose rows its source lists afresh (`keptListed`), as
