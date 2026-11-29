@@ -702,8 +702,9 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
 
     niri says a focus and a move of the focused column as two words, so the shell hears the
     keys leave its window, still where it was, before the move carries that window away. The
-    keys gone to another column end the visit then, as a key does (MarginCatScreen.qml's
-    endStroll, which moves the scene on, and stroll), and the move finds a cat that sits, so it
+    keys gone to another column end the visit then, in the turn that hears them go
+    (MarginCatScreen.qml's follow, through visitEnds), even where the shell reads both words
+    at once, as a loaded one can, and the move finds a cat that sits, so it
     rides that window as niri slides it aside (carried), and no visit is cut by the move. niri
     says that slide as the column's move (modules/niri/tiled-positions.patch's ColumnMove),
     which move-column-left gives the column it swaps past. Qt's engine holds which word is

@@ -456,9 +456,19 @@ PanelWindow {
             // window from where it's drawn (walkOnTo, Carried.caught). A
             // play plays on, as before: a key ends one (stroll), but for
             // a puppy's visit, which ends where niri carries its window
-            // away (takeMoved).
+            // away (takeMoved), or as the keys leave that window.
             takeMoved(saw, true);
-            if (going !== null || !resting.running || wanted !== waitingOn) {
+            const restarts = going !== null || !resting.running || wanted !== waitingOn;
+            // The keys gone from the window it visits over end the visit
+            // now, in the turn that heard them go, not as the scene moves
+            // on a turn or two later (endStroll, then sits' beat): the
+            // shell can read the keys' going and a move of that window in
+            // one read of niri's word, and the move then cut a visit the
+            // keys had already ended (margin-cat-plays-on-niri-test.py's
+            // column moved past, under load).
+            if (going?.kind === "puppy" && wanted !== sat)
+                visitEnds();
+            if (restarts) {
                 // Its wander forgotten a moment later, outside this
                 // change of `there`, which forgetting it changes again.
                 Qt.callLater(endStroll);
@@ -1143,6 +1153,31 @@ PanelWindow {
         sits();
     }
 
+    // The puppy's visit is his being away, so a key ends it, as does the
+    // keys going to another column (follow): the puppy fades where it is
+    // and the cat sits from where it's got to, never playing on while he
+    // types and wanting every tile. With nowhere to walk to, as niri says
+    // its column nowhere for a moment, the visit still ends where it is.
+    // With the keys gone to another column, it goes back over the window
+    // it sat on, and follow()'s rest sends it on once they rest there, as
+    // after any play, never at once to a column the focus passed through.
+    // Dozing off is still his being away, so the visit plays on.
+    function visitEnds(): void {
+        const home = wanted === sat ? there : seat(tile(sat));
+        const cut = going?.kind === "puppy" && window.scene.lively !== "asleep";
+        if (cut && !(wanted !== sat && home !== null && placedAt(home))) {
+            walkTo(true, null, home);
+            if (going !== null && going.kind !== "puppy" && wanted !== sat) {
+                goingTo = sat;
+                under = tile(sat);
+            }
+        }
+        if (cut && going?.kind === "puppy") {
+            tell("puppy");
+            halt();
+        }
+    }
+
     // A stroll's walk, where the scene says, taken only by the screen
     // whose cat sits still over the column the keys are in: a few
     // cells along the margin, then back over it, each with a thought and a
@@ -1151,28 +1186,7 @@ PanelWindow {
     function stroll(to: string): void {
         if (to === "") {
             handsBack = false;
-            // The puppy's visit is his being away, so a key ends it: the
-            // puppy fades where it is and the cat sits from where it's got
-            // to, never playing on while he types and wanting every tile.
-            // With nowhere to walk to, as niri says its column nowhere for
-            // a moment, the visit still ends where it is. With the keys gone
-            // to another column, it goes back over the window it sat on, and
-            // follow()'s rest sends it on once they rest there, as after any
-            // play, never at once to a column the focus passed through.
-            // Dozing off is still his being away, so the visit plays on.
-            const home = wanted === sat ? there : seat(tile(sat));
-            const cut = going?.kind === "puppy" && window.scene.lively !== "asleep";
-            if (cut && !(wanted !== sat && home !== null && placedAt(home))) {
-                walkTo(true, null, home);
-                if (going !== null && going.kind !== "puppy" && wanted !== sat) {
-                    goingTo = sat;
-                    under = tile(sat);
-                }
-            }
-            if (cut && going?.kind === "puppy") {
-                tell("puppy");
-                halt();
-            }
+            visitEnds();
             if (strolled !== null) {
                 roams = true;
                 strolled = null;
