@@ -374,13 +374,19 @@ def shell() -> Iterator[Shell]:
         assert rows.poll() is None, (logs / "agents.log").read_text()
         assert time.monotonic() < deadline, "the agents daemon never listened"
         time.sleep(0.1)
-    started = launcher_on_niri.started()
-    yield started
-    started.stop()
-    rows.terminate()
-    rows.wait()
-    node.terminate()
-    node.wait()
+    try:
+        with launcher_on_niri.running() as started:
+            yield started
+    finally:
+        # Ended however the shell's own start or end went, so one that fails leaves neither
+        # stand-in running behind it. Each logs by the name it's given here.
+        lingered = launcher_on_niri.ended_at_once({"agents": rows, "mycelium": node})
+        said = "".join(
+            f"\n\n{name} {how}, its log ending:\n"
+            + launcher_on_niri.last_lines(logs / f"{name}.log")
+            for name, how in lingered.items()
+        )
+        assert not lingered, f"stand-ins still running once asked to end: {said}"
 
 
 @pytest.fixture(autouse=True)

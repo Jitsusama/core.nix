@@ -139,11 +139,12 @@ def shell() -> Iterator[Shell]:
     serve(served_first())
     SPEND.mkdir(mode=0o700, exist_ok=True)
     budgets_written("$100 this month")
-    started = launcher_on_niri.started()
-    spec_daemon(started)
-    spend_daemon(started)
-    yield started
-    started.stop()
+    # Stopped even when a daemon fails to start, so the shell and each daemon started before
+    # are still ended: spend-watch is among them from its start, before its socket is waited on.
+    with launcher_on_niri.running() as started:
+        spec_daemon(started)
+        spend_daemon(started)
+        yield started
 
 
 @contextlib.contextmanager

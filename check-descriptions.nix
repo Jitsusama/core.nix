@@ -179,6 +179,11 @@
     a Mac whose account joins realms runs sessions-come-back as its login starts and each
     minute, on mycelium and every realm it joins, and a Mac in no realm runs none
   '';
+  a-niri-shell-stops-every-process-at-once = ''
+    a niri case's shell, stopped, asks itself and each daemon to end at once and waits for them
+    once, not once each: those that end do, and each deaf to the ask is killed and named with the
+    end of its own log, never the shell's
+  '';
   a-notice-comes-forward = ''
     once a notice is opened, its sender's window comes forward, the one used last, unless one of
     its own is in front already or it has none open

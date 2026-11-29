@@ -719,6 +719,23 @@
       touch $out
     '';
 
+  # What a niri case's shell does as its file's cases end, with daemons that
+  # never hear the ask, which on niri only a wedged session gives, worked out
+  # apart from any niri over stand-ins
+  # (modules/quickshell/tests/launcher-on-niri-stop-test.py). Only the two files
+  # are copied, so a change to a niri case rebuilds none of this.
+  a-niri-shell-stops-every-process-at-once =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "a-niri-shell-stops-every-process-at-once" { } ''
+      cp ${../tests/launcher_on_niri.py} launcher_on_niri.py
+      cp ${../tests/launcher-on-niri-stop-test.py} launcher-on-niri-stop-test.py
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet launcher-on-niri-stop-test.py
+      touch $out
+    '';
+
   # A meter's moment lasts from its first frame shown, or the last change once
   # seen, and at most so long unseen, as modules/quickshell/tests/meter-moment.qml
   # holds Moment.qml to, in Qt's engine.

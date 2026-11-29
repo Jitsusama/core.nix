@@ -90,6 +90,50 @@ KEYS = {
     "ctrl-bracketright": ["-M", "ctrl", "-k", "bracketright", "-m", "ctrl"],
 }
 
+# How long the shell and its daemons have to end once all are asked at once, before each still
+# running is killed, and how long one killed has to be gone before it's named as outliving it.
+ENDING = timedelta(seconds=10)
+KILLED = timedelta(seconds=5)
+# The name the shell itself goes by among its daemons as a stop names what lingered.
+SHELL = "the shell"
+# How many of a log's last lines say why a wait failed or what a process last said.
+LAST_LINES = 60
+
+
+def ended_at_once(
+    running: dict[str, subprocess.Popen[bytes]], ending: timedelta = ENDING
+) -> dict[str, str]:
+    """Ask each process to end, all at once, and give how each still running once `ending` was.
+
+    Each still running once it's past is killed, and one that outlives that by KILLED too is
+    said to, rather than waited on till the build's own time runs out.
+    """
+    for process in running.values():
+        process.terminate()
+    asked = time.monotonic() + ending.total_seconds()
+    lingered = [name for name, process in running.items() if not ended(process, asked)]
+    for name in lingered:
+        running[name].kill()
+    killed = time.monotonic() + KILLED.total_seconds()
+    return {
+        name: "killed" if ended(running[name], killed) else "still running once killed"
+        for name in lingered
+    }
+
+
+def ended(process: subprocess.Popen[bytes], deadline: float) -> bool:
+    """Wait for the process to end by this monotonic time, and say whether it did."""
+    try:
+        process.wait(timeout=max(0.0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        return False
+    return True
+
+
+def last_lines(log: Path) -> str:
+    """Give the end of a log, to say why a wait failed or what a process last said."""
+    return "\n".join(log.read_text(errors="replace").splitlines()[-LAST_LINES:])
+
 
 class Shell:
     """The account's shell, started on the nested niri, and what a test does with it."""
@@ -294,28 +338,41 @@ class Shell:
         socket = socket or Path(os.environ["XDG_RUNTIME_DIR"]) / "daemons" / f"{name}.sock"
         socket.unlink(missing_ok=True)
 
-    def stop(self) -> None:
-        """End the shell, and fail saying which never ended and what the shell last logged.
+    def stop(self, ending: timedelta = ENDING) -> None:
+        """End the shell and its daemons, and fail naming each that never ended, with its log.
 
-        One still running after 10 s is killed, and the rest are still ended, so a slow end
-        neither leaves processes behind it nor fails with no word of why.
+        All are asked to end at once and share the one wait (`ended_at_once`), so a wedged
+        session costs it once, not once a process, and the rest are still ended past one that
+        lingers, so a slow end neither leaves processes behind it nor fails with no word of why.
         """
-        lingered: list[str] = []
-        for process in (self.process, *self.daemons.values()):
-            if process is None:
-                continue
-            process.terminate()
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
-                lingered.append(str(process.args))
-        assert not lingered, f"still running 10 s after asked to end: {lingered}\n{self.tail()}"
+        running = dict(self.daemons)
+        if self.process is not None:
+            running = {SHELL: self.process, **running}
+        lingered = ended_at_once(running, ending)
+        said = "".join(
+            f"\n\n{name} (pid {running[name].pid}, {running[name].args!r}), {how}, its log ending:"
+            f"\n{self.logged(name)}"
+            for name, how in lingered.items()
+        )
+        assert not lingered, (
+            f"still running {ending.total_seconds():g} s after asked to end: {', '.join(lingered)}"
+            f"{said}"
+        )
+
+    def logged(self, name: str) -> str:
+        """Give the end of the log of what was started as `name`: the shell's, or a daemon's.
+
+        Each daemon writes its own beside the shell's, by its name, as `daemon` and `to_do`
+        open it.
+        """
+        if name == SHELL:
+            return self.tail()
+        log = self.log.parent / f"{name}.log"
+        return last_lines(log) if log.exists() else f"(no {log.name})"
 
     def tail(self) -> str:
         """Give the end of the shell's log, to say why a wait failed."""
-        return "\n".join(self.log.read_text(errors="replace").splitlines()[-60:])
+        return last_lines(self.log)
 
     def ipc(self, *words: str) -> str:
         """Give the command that calls the launcher's IPC with these words."""

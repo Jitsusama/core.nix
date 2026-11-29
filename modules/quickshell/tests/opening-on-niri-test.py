@@ -210,11 +210,11 @@ def shell() -> Iterator[Shell]:
     It waits for niri to have said its casts too (Shell.unshared), as each case does after
     restarting the shell before it times a kept chord.
     """
-    started = launcher_on_niri.started()
-    started.unshared()
-    started.launcher_until(lambda shown: shown.get("kept"))
-    yield started
-    started.stop()
+    # Stopped even when a wait before the cases fails, so that failure leaves nothing running.
+    with launcher_on_niri.running() as started:
+        started.unshared()
+        started.launcher_until(lambda shown: shown.get("kept"))
+        yield started
 
 
 @pytest.fixture(autouse=True)
@@ -971,7 +971,12 @@ class SystemdSocket:
         self.hearing.start()
 
     def heard(self) -> None:
-        """Take what systemd-notify says, closing the file it waits on, as systemd does."""
+        """Take what systemd-notify says, closing the file it waits on, as systemd does.
+
+        Each assignment is a line of its own, as systemd reads a message: one message may hold
+        several, as systemd-notify --pid sends MAINPID with MAINPIDFDID where the kernel gives
+        a pidfd an id, so a message kept whole would hide the MAINPID it holds.
+        """
         while self.listening.is_set():
             try:
                 message, files, _, _ = socket.recv_fds(self.socket, 4096, 8)
@@ -979,7 +984,7 @@ class SystemdSocket:
                 continue
             for each in files:
                 os.close(each)
-            self.told.append(message.decode())
+            self.told.extend(message.decode().splitlines())
 
     def close(self) -> None:
         """Stop listening, and take the socket away."""
