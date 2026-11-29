@@ -8,7 +8,7 @@
 //! took back the most it was held to ("i want to distribute load until
 //! we have the cloud ready"), so no count here is out of spec.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -143,7 +143,8 @@ const WORLD: &str = "repo.world";
 /// (WCJQSG, 764e2e74), against A210E4CA's bar of under 40 here.
 #[must_use]
 pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str) -> Measure {
-    let nodes: Vec<String> = machines
+    // A node each realm lists is one node, so a set.
+    let nodes: BTreeSet<String> = machines
         .iter()
         .filter_map(|answer| crate::elsewhere::machines(answer))
         .flatten()
@@ -160,8 +161,13 @@ pub fn world_here(sessions: &[(String, String)], machines: &[String], here: &str
         *each.entry(listing.machine).or_default() += 1;
     }
     let mine = each.remove(here).unwrap_or_default();
-    let on_nodes: usize = nodes.iter().filter_map(|n| each.get(n)).sum();
-    let elsewhere = each.values().sum::<usize>() - on_nodes;
+    let (on_nodes, elsewhere) = each.iter().fold((0, 0), |(on, off), (name, busy)| {
+        if nodes.contains(name) {
+            (on + busy, off)
+        } else {
+            (on, off + busy)
+        }
+    });
     let live = !nodes.is_empty();
     let mut against = Vec::new();
     if live {

@@ -347,6 +347,29 @@ fn busy_world_cells_here_are_held_to_none_once_a_world_node_is_live() {
 }
 
 #[test]
+fn a_world_node_two_realms_list_is_counted_once() {
+    let work = answer(&[
+        world("a", "here"),
+        world("b", "v2s-gcp-1"),
+        world("c", "v2s-gcp-1"),
+    ]);
+    let sessions = [("work".to_owned(), work)];
+    let node = with_node("v2s-gcp-1", "ready");
+    let twice = world_here(&sessions, &[node.clone(), node], "here");
+    assert_eq!(
+        twice.says,
+        "busy World cells on this machine while a World node is live, \
+         against 2 on World nodes and 0 elsewhere",
+        "a node two realms list was counted twice"
+    );
+    assert_eq!(
+        twice.behind,
+        ["here: 1 busy World cells", "v2s-gcp-1 (World node): 2"],
+        "a node two realms list was named twice"
+    );
+}
+
+#[test]
 fn world_cells_unread_are_said_rather_than_counted_none() {
     let read = world_here(&[("work".to_owned(), String::new())], &[], "here");
     assert_eq!(judged(&read), ("0".to_owned(), None), "{}", read.says);

@@ -503,7 +503,8 @@ fn timed_uncited<'a>(
 /// question for him to decide. Of the points under such a line, only
 /// those as shallow as its first are asks, the deeper carrying the one
 /// above; and one opening with a label, as "**Scale:** ..." or "Small
-/// fixes: ...", is a description unless its words after the label ask.
+/// fixes: ...", is a description unless its words after the label ask
+/// or it asks a question.
 fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
     let asking = |sentence: &&str| {
         let opening = plain(sentence).to_lowercase();
@@ -520,7 +521,8 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
             if under {
                 let depth = line.len() - line.trim_start().len();
                 let shallow = *first.get_or_insert(depth) >= depth;
-                let says = labelled(listed).is_none_or(|rest| asking(&rest));
+                let says =
+                    listed.contains('?') || labelled(listed).is_none_or(|rest| asking(&rest));
                 if shallow && says {
                     asks.push(listed);
                 }
@@ -547,12 +549,13 @@ fn asks_uncited(text: &str, cites: &[&Cite], counted: &[&str]) -> Vec<String> {
 
 /// Whether `line` says the points listed under it need Joel, or that the
 /// work is blocked. A need denied earlier in its clause, as "Nothing
-/// here needs you" or "I don't need you", heads nothing.
+/// here needs you" or "I don't need you", heads nothing; a denial
+/// before a comma, as "No rush, but these need you", is another's.
 fn heads(line: &str) -> bool {
     let said = plain(line).to_lowercase();
     let needed = NEEDED.iter().any(|need| {
         said.match_indices(need).any(|(at, _)| {
-            let clause = said[..at].rsplit(['.', ';', ':', '!', '?']).next();
+            let clause = said[..at].rsplit(['.', ',', ';', ':', '!', '?']).next();
             !clause.is_some_and(|clause| {
                 clause.contains("n't")
                     || clause

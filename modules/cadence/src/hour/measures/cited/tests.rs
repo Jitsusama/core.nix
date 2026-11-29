@@ -1,3 +1,7 @@
+//! The cited measure's cases. Long because each way an ask, a time or a
+//! citation is misread is a case of its own, most replayed from the line
+//! that misled.
+
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -292,6 +296,26 @@ fn labelled_descriptions_nested_points_and_a_need_denied_are_no_asks() {
         m.behind, expected,
         "a labelled description, a nested point or a list under a need denied was read \
          as an ask, or an ask under a need was missed"
+    );
+}
+
+#[test]
+fn a_need_after_a_comma_heads_its_list_and_a_labelled_question_asks() {
+    // A denial before a comma, as "No rush, but", isn't the need's; and a
+    // point asking a question past its label asks (#7485's round, F2, F3).
+    let text = "No rush, but these need you:\n\
+                - Approve the Chrome flag.\n\
+                - Pick a slot: 12:00 or 14:00?\n\
+                - Scale: the views handle thousands of machines.";
+    let m = judged(&said(text), "", "", &BTreeMap::new());
+    let asks = ["Approve the Chrome flag", "Pick a slot: 12:00 or 14:00"];
+    let expected: Vec<String> = asks
+        .iter()
+        .map(|ask| format!("{ask}, an ask citing no owner's word · WCJQSG"))
+        .collect();
+    assert_eq!(
+        m.behind, expected,
+        "a need after a comma headed nothing, or a labelled question wasn't an ask"
     );
 }
 
