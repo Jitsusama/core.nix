@@ -2610,7 +2610,6 @@ mod tests {
     #[test]
     fn an_ask_writes_over_a_mark_that_is_no_mark() {
         let (_dir, store) = store();
-        fs::create_dir_all(&store.claims).expect("the claims folder is made");
         fs::write(store.claims.join("kestrel.newer"), "torn").expect("a garbled mark");
         assert_eq!(
             store.superseded("kestrel").map_err(|error| error.kind()),
