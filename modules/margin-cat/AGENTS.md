@@ -493,4 +493,34 @@ once rather than fading.
   as its window is carried off, or what a key cutting a hop before niri's scroll is heard
   does.
 
+### Faster, Truer and More at Play
+
+Joel, 2026-11-28 14:04: "every part of omnipotus needs insane speed and
+reactivity. it needs more whimsy, it needs to lead to more joy. the cat needs
+more fidelity. better physics. it also needs to logically handle when i move
+left/right across windows, when a view on a window shifts left and right it
+stays pinned on the screen which makes no sense. it also seems to be sitting
+still too much. i need more play."
+
+On his machine the cat stayed where it was on the screen as niri scrolled
+its window's view left or right, though Walk the Strip says it rides that
+window. So it rides the window it's on as the view scrolls, off the edge and
+back in head first, wherever the scroll catches it. Its leaps fly as thrown
+things do under one gravity, its landings give, and its tail and ears follow
+it as springs, settling without a wobble. It draws in more frames, turns and
+expressions at the same pixel size, in the theme's roles alone. It rests
+less and plays more, each play still short; while he types it stays mild but
+not frozen; and it reacts within a frame to what happens around it.
+
+- Owed since 2026-11-28: on nested niri, a view scrolled left and then right under the
+  cat seated, walking and visited, each carrying it with its window and back in head
+  first, never left pinned on the screen.
+- Owed since 2026-11-28: Qt cases of a leap's path as a throw's, a landing that gives, and
+  a tail and ears that lag and settle as springs.
+- Owed since 2026-11-28: Qt cases of the new frames, turns and expressions, each drawn in
+  the theme's roles.
+- Owed since 2026-11-28: Qt cases of shorter rests at each idle level, a wider set of short
+  plays, small moves while he types, and a reaction within a frame to a window opening
+  beside it, a notice or a key held long.
+
 [design]: ../../docs/design.md
