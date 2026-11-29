@@ -12,6 +12,7 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
+use super::falling::Hour;
 use super::ledger::Seen;
 use super::lines::{figure, shown_lines};
 use super::measures::{Class, FINDINGS, HELD, Measure, UNRUN, UNSEEN, drag};
@@ -21,6 +22,15 @@ use super::stuck::Out;
 /// How many hours a drag may stay unmoved before the orchestrator is
 /// asked to steer it.
 const UNMOVED_FOR: u32 = 2;
+
+/// The words opening the card's list of his misses, each set in beneath
+/// in its owner's own words, so a cell passing the card on is read as
+/// passing them on rather than saying them.
+pub(super) const WHY_MISSED: &str = "Why didn't our checks catch these?";
+
+/// What the card tells him of a miss that's fixed, after the miss: the
+/// claims measure reads a line of it passed on as the card's own.
+pub(super) const FIXED: &str = ", is fixed, and a check now catches it if it comes back.";
 
 /// What the hour remembers until the next: its drag, and the misses that
 /// were open, so one that closes is told once.
@@ -49,6 +59,10 @@ pub struct Kept {
     /// read as unread rather than as none of his asks.
     #[serde(default)]
     pub asks: Seen,
+    /// How many measures were past their targets, and how many unjudged,
+    /// each hour of the last week, so the loop is judged by them falling.
+    #[serde(default)]
+    pub red: Vec<Hour>,
     /// Why what the last hour kept couldn't be read, so this hour says the
     /// asks list unread rather than read against nothing seen of it. Never
     /// kept: the hour after reads what this one saw.
@@ -92,11 +106,18 @@ pub struct Held {
 }
 
 /// The card's line naming the drag, due at `due`, and whom it goes to. The
-/// queues never lead, so one past isn't the drag, but the line mustn't say
-/// everything is in while one is out.
+/// queues, and the measures asked of their owners apart, as the claims of
+/// his rule, never lead, so one past isn't the drag, but the line mustn't
+/// say everything is in while one is out.
 fn drag_line(measures: &[Measure], due: &str) -> String {
     let Some(m) = drag(measures) else {
-        return if super::measures::queues::worst(measures).is_some() {
+        let queue = super::measures::queues::worst(measures).is_some();
+        let apart = measures
+            .iter()
+            .any(|m| m.class != Class::Queues && m.past().is_some());
+        return if apart {
+            "Drag: none leads; every judged measure out is asked of its owner apart.".to_owned()
+        } else if queue {
             "Drag: none, every judged measure but the queues is in; the worst queue's owner \
              is asked apart."
                 .to_owned()
@@ -170,8 +191,8 @@ pub fn compose(
     if !open.is_empty() {
         let _ = writeln!(
             card,
-            "Why didn't our checks catch these? Each stays open until its owner names the \
-             check that would have, it merges, and any measure it names judges it gone:"
+            "{WHY_MISSED} Each stays open until its owner names the check that would have, \
+             it merges, and any measure it names judges it gone:"
         );
         for miss in &open {
             let _ = writeln!(card, "  - {miss}");
@@ -217,6 +238,7 @@ pub fn compose(
         out: kept.out.clone(),
         out_told: kept.out_told.clone(),
         asks: kept.asks,
+        red: kept.red.clone(),
         unread: None,
     };
     (card, next)
@@ -250,11 +272,7 @@ fn tell_fixed(
             .get(what)
             .cloned()
             .unwrap_or_else(|| format!("something you ran into, {what}"));
-        let _ = writeln!(
-            card,
-            "For Joel: {thing}, is fixed, and a check now catches it if it comes back. \
-             Nothing to do."
-        );
+        let _ = writeln!(card, "For Joel: {thing}{FIXED} Nothing to do.");
     }
     told
 }
@@ -460,6 +478,17 @@ mod tests {
         assert!(
             card.contains("Drag: none, every judged measure but the queues is in"),
             "a queue out was said to be in: {card}"
+        );
+        let claims = measure(
+            crate::hour::measures::ruled::KEY,
+            Class::Cells,
+            2.0,
+            Some(0.0),
+        );
+        let (card, _) = compose("18:10", &[claims], &Kept::default(), &none(), "tomorrow");
+        assert!(
+            card.contains("Drag: none leads; every judged measure out is asked of its owner"),
+            "a measure out but asked apart was said to be in: {card}"
         );
         assert_eq!(
             next.drag.map(|d| d.unmoved),

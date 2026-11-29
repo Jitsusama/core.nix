@@ -84,6 +84,21 @@ function screensSaid(times) {
     return screens.length === 0 ? "" : `; on ${screens.join(" and ")}`;
 }
 
+// How many whole ms Joel's chord came before an opening's frame at `sized`, on the monotonic clock
+// (KeyTimes.now) that frame is read on; -1 with no chord (`chordAt` below 0). The chord is a wall
+// time (Date.now), so it's taken across by reading `mono` and `wall`, the two clocks, side by
+// side now, and the time since the frame, `mono - sized`, comes off: the frame is timed as the
+// shell's thread first heard it swapped, before the keys' and the acts' handlers ran, so their
+// work isn't said as the opening's (F47 on #6984). The monotonic clock is read first, so a delay
+// between the two reads lengthens the chord's figure and never flatters the 50 ms bar.
+function chordBefore(chordAt, sized, mono, wall) {
+    if (chordAt < 0) {
+        return -1;
+    }
+    const monoNow = mono();
+    return Math.round(wall() - chordAt - (monoNow - sized));
+}
+
 // Where a set's time went, each part's median over those stamped with when the shell heard it and
 // when its frame began, or "" where none was: a key from its press.
 function wentTo(times) {
@@ -128,6 +143,61 @@ function shownSaid(times, at) {
     const frames = `${count} ${count === 1 ? "frame" : "frames"} at ${hz} Hz`;
     return `; ${frames} from its swap to the screen`
         + ` (swapped ${tenths(times.swapped)}, shown ${tenths(at)} monotonic ms)`;
+}
+
+// The first of niri's answers, each `{frame, at}` in the order niri gave them, for `frame` or a
+// frame after it, or null: the frame an opening is first drawn at its size in. Niri answers
+// frames in order, so a frame it dropped is shown by the next. The opening's frame is known only
+// once the shell hears it swapped, and niri's answer for it can come first, so the answers are
+// kept until then (answersWith). Asked once and again on each answer, the frame was missed when the
+// shell's thread was busy after its sync, and the next one timed: Joel's 14:54 opening said
+// 269 ms from his chord by the drawer's frame, swapped 87 ms after its own (2026-11-27).
+function shownFirst(answers, frame) {
+    return answers.find(one => one.frame >= frame) ?? null;
+}
+
+// `answers` with `answer` after them, the newest `answersKept`. The shell's thread syncs every
+// frame the window draws, so it hears an opening's frame swapped within a frame or two of it.
+const answersKept = 8;
+function answersWith(answers, answer) {
+    return answers.concat([answer]).slice(-answersKept);
+}
+
+// How long after its ask a frame may ask niri for another: on a screen niri presents nothing to
+// (locked or blank, with the card up) each asked frame is dropped and would ask again. A second is
+// twice the slowest opening Joel has seen reach its frame (437 ms, 2026-11-10); one later is timed
+// by the frame next shown. A key's, drawer's or change's frame (`{asked}`) is held to it too.
+const askingFor = 1000;
+function stillAsks(waiting, now) {
+    return waiting.some(one => now - one.asked < askingFor);
+}
+
+// Whether a frame niri dropped while an opening waits to be shown asks for one more. Most are
+// dropped as a later commit replaced them, which following is told of, and asking would only draw
+// a frame more, each of which could be dropped in turn while Qt commits faster than niri presents.
+// Only the opening's own frame or one after it, dropped with no frame begun since, leaves the
+// opening timed by whatever the card next draws, so only that asks. The frame an ask draws can be
+// dropped in turn, so one begun after the last ask (`asked`, framesBegun when it asked, -1 before
+// any) asks again, and one begun before it never does: each ask follows a frame of its own, until
+// one is presented or it has waited (`waited`) `askingFor` ms. Once its frame is taken (`shown`)
+// nothing asks. A frame begun before the opening was asked up (`from`), as a key's, is never its
+// own, even where its own frame was read only as the frames begun when it was timed; with its frame
+// not yet known (`frame` -1), a drop is weighed once it is.
+function asksAgain(dropped, begun, opening) {
+    return !opening.shown && opening.waited < askingFor && opening.frame >= 0
+        && dropped > opening.from && dropped >= opening.frame && dropped > opening.asked
+        && begun <= dropped;
+}
+
+// `openings` with the newest one presented `ms` after its chord or ask, where the opening shown
+// was timed: only a timed opening has made its record, so one shut before it was timed leaves the
+// opening before it as it was, rather than writing its figure onto that one.
+function openingsPresented(openings, timed, ms) {
+    if (!timed || openings.length === 0) {
+        return openings;
+    }
+    const last = openings[openings.length - 1];
+    return openings.slice(0, -1).concat([Object.assign({}, last, { presented: ms })]);
 }
 
 // When each key was pressed, its frame swapped and niri showed it, in CLOCK_MONOTONIC ms as

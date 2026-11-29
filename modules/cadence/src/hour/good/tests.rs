@@ -5,11 +5,35 @@ use jiff::tz::TimeZone;
 
 const NOW: i64 = 1_795_600_000;
 
+const fn falling_hour(at: i64, red: usize) -> super::super::falling::Hour {
+    super::super::falling::Hour {
+        at,
+        red,
+        unjudged: 0,
+        seen: 0,
+    }
+}
+
 /// The dates at risk of the kind `which` in an empty asks list.
 fn at_risk(which: Tracking) -> Measure {
     let none = |_: u32| -> measures::at_risk::Shared { Ok(Vec::new()) };
     let no_branch = |_: &str| -> measures::at_risk::Shared { Ok(Vec::new()) };
     measures::at_risk::at_risk("", NOW, which, &none, &no_branch)
+}
+
+/// World cells here judged while a World node is `live`, and unjudged
+/// while none is.
+fn world_here(live: bool) -> Measure {
+    let state = if live { "ready" } else { "gone" };
+    let machines = serde_json::json!({"Ok": {"Machines": [
+        {"name": "world", "state": state, "declared": {"costs_money": true}},
+    ]}});
+    let sessions = serde_json::json!({"Ok": {"Sessions": []}});
+    measures::world_here(
+        &[("work".to_owned(), sessions.to_string())],
+        &[machines.to_string()],
+        "here",
+    )
 }
 
 /// A measure the hour would show under `key`, held to `target`.
@@ -53,8 +77,14 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::unbilled::unbilled(None, None, NOW, "OWNER"),
         measures::unresolved::unresolved(None, None, NOW, "OWNER"),
         measures::carried(&[], &[], "here"),
+        world_here(true),
+        world_here(false),
         measures::mapped(None, "", "OWNER"),
         measures::cited::unread(""),
+        measures::ruled::unsourced(&[], NOW),
+        measures::cited::answered::answered(&[], &[], "OWNER"),
+        super::super::falling::falling(&[], falling_hour(NOW, 0)),
+        super::super::falling::falling(&[falling_hour(NOW - 7 * 86_400, 3)], falling_hour(NOW, 0)),
         measures::holds::holds(&[], "", NOW),
         at_risk(Tracking::His),
         at_risk(Tracking::Derived),

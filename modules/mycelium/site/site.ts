@@ -37,6 +37,12 @@ const FLOOR_MS = 2000;
 /** The event the drawing hears each reading by. */
 const NOW_EVENT = "mycelium:now";
 
+/** The event the drawers hear the messages' unread words by, between readings. */
+const UNREAD_EVENT = "mycelium:unread";
+
+/** The event the drawing says a reading has drawn whole by; one that fails says nothing. */
+const DRAWN_EVENT = "mycelium:modelled";
+
 const KINDS = ["network", "cell", "machine", "message"] as const;
 type Kind = (typeof KINDS)[number];
 
@@ -45,6 +51,23 @@ const DRAWN_WITH: readonly Kind[] = ["network", "cell", "machine"];
 
 /** What the standing line adds while the map is drawn and its messages aren't read. */
 const READING_TALK = " Reading what passed between cells.";
+
+/** What it adds once they have taken longer than a busy node takes to answer. */
+const WAITING_TALK = " Still waiting on what passed between cells.";
+
+/**
+ * How long messages may take to first answer once the map is drawn before
+ * the line says it is waiting on them rather than reading them: a node
+ * took 14 s on 26 November, its machine at its busiest.
+ */
+const TALK_PATIENCE_MS = 10_000;
+
+/**
+ * What the drawers say of messages yet to answer, as the line says it:
+ * reading them, waiting on them past its patience, or unable to read them
+ * once their watch broke or the map went stale.
+ */
+type Unread = "reading" | "waiting" | "broken";
 
 const found = document.querySelector("#asof");
 if (!(found instanceof HTMLParagraphElement)) {
@@ -57,10 +80,19 @@ const standings = new Map<Kind, Standing>();
 // The last thing each watch couldn't read, said until it reads another.
 const unread = new Map<Kind, string>();
 
+// When the last reading was handed over, on the page's own clock, which never steps back:
+// on the wall clock, one set back would hold the next reading for as long as it went.
 let handed = Number.NEGATIVE_INFINITY;
 let waiting: number | undefined;
 let owed = false;
 let expires: number | undefined;
+// When the map was first drawn with its messages yet to answer, on its timer's clock:
+// a wall clock set back while the map waits would leave the words reading for good.
+let readingSince: number | undefined;
+// What the standing line last said, so a line the drawing wrote since is told apart.
+let saidLast: string | undefined;
+// What the drawers were last told of the messages, so they are told only when it moves.
+let told: Unread | undefined;
 
 /**
  * The worst of the watches' states, the one the map says. Messages still
@@ -104,28 +136,97 @@ function sayHow(): void {
   const now = standing();
   const problems = [...unread.values()];
   const trouble = problems.length > 0 ? ` Couldn't read: ${problems.join("; ")}.` : "";
-  // A message watch that broke is said by the standing, not as one reading.
-  const broke = standings.get("message")?.state === "broken";
-  const reading = readingTalk() && !broke ? READING_TALK : "";
-  asof.textContent = `${sayStanding(now)}${reading}${trouble}`;
+  const talk = unreadOf(now);
+  saidLast = `${sayStanding(now)}${talkWords(talk)}${trouble}`;
+  tellUnread(talk);
+  asof.textContent = saidLast;
   asof.dataset["state"] = now?.state ?? "connecting";
   // The drawing's own look for a map that isn't now.
   asof.classList.toggle("stale", now?.state === "stale" || now?.state === "broken");
+}
+
+/**
+ * How the messages the map is drawn without stand, for the line and the
+ * drawers alike, so the two never disagree: read for, and past the map's
+ * patience waited on, said again then so the words move without a reading
+ * to move them. A map that isn't live reads nothing, whichever watch is
+ * why, so the drawers say they couldn't read them while the line's own
+ * standing says why. Nothing once the messages have answered.
+ */
+function unreadOf(now: Standing | undefined): Unread | undefined {
+  if (!readingTalk()) {
+    return undefined;
+  }
+  if (now?.state !== "live") {
+    return "broken";
+  }
+  if (readingSince === undefined) {
+    readingSince = performance.now();
+    globalThis.setTimeout(sayPastPatience, TALK_PATIENCE_MS + 1);
+  }
+  return pastPatience() ? "waiting" : "reading";
+}
+
+/** What the line says of the messages: only that it reads or waits on them. */
+function talkWords(talk: Unread | undefined): string {
+  if (talk === "reading") {
+    return READING_TALK;
+  }
+  return talk === "waiting" ? WAITING_TALK : "";
+}
+
+/** Whether the map has been drawn without its messages for longer than its patience. */
+function pastPatience(): boolean {
+  return readingSince !== undefined && performance.now() - readingSince > TALK_PATIENCE_MS;
+}
+
+/**
+ * Tells the drawers how the messages stand when it moves. A drawer's words
+ * are all that move, so the drawing changes just those rather than being
+ * handed a reading, which would draw the whole map again. Messages that
+ * have answered come with a reading of their own.
+ */
+function tellUnread(now: Unread | undefined): void {
+  if (now === undefined || now === told) {
+    return;
+  }
+  told = now;
+  document.dispatchEvent(new CustomEvent(UNREAD_EVENT, { detail: now }));
+}
+
+/**
+ * Says how the map stands once its patience with messages has run out,
+ * and so tells the drawers, unless the drawing has written the line since,
+ * as when a reading couldn't draw: that stays until the next reading is
+ * handed over, and only the drawers are told.
+ */
+function sayPastPatience(): void {
+  if (asof.textContent === saidLast) {
+    sayHow();
+  } else {
+    tellUnread(unreadOf(standing()));
+  }
 }
 
 /** Hands the drawing the map as it stands now. */
 function handOver(): void {
   waiting = undefined;
   owed = false;
-  handed = Date.now();
-  const now = nowOf(heard, handed);
+  handed = performance.now();
+  const at = Date.now();
+  const now = { ...nowOf(heard, at), unread: unreadOf(standing()) };
+  // A line the drawing wrote of a reading it couldn't draw is that reading's alone:
+  // the drawing takes each reading as it's handed, so one that fails again says so again.
+  if (saidLast !== undefined && asof.textContent !== saidLast) {
+    sayHow();
+  }
   document.dispatchEvent(new CustomEvent(NOW_EVENT, { detail: now }));
   // A drawn balance goes stale, and a feeding's line has had its time, with
   // nothing else moving, as when the service stops or the node falls quiet,
   // so draw again the moment the first of them does.
   globalThis.clearTimeout(expires);
   const due = expiryOf(now);
-  expires = due === undefined ? undefined : globalThis.setTimeout(owe, due - handed + 1);
+  expires = due === undefined ? undefined : globalThis.setTimeout(owe, due - at + 1);
 }
 
 /**
@@ -149,7 +250,7 @@ function owe(): void {
   if (document.hidden || !drawable() || waiting !== undefined) {
     return;
   }
-  const wait = handed + FLOOR_MS - Date.now();
+  const wait = handed + FLOOR_MS - performance.now();
   if (wait <= 0) {
     handOver();
   } else {
@@ -208,6 +309,8 @@ function watch(kind: Kind): Held {
         owe();
       },
       stands: (now) => {
+        // Messages yet to answer are said in the drawers as well as the
+        // line, by how the map stands, so saying it tells the drawers too.
         standings.set(kind, now);
         sayHow();
       },
@@ -255,6 +358,11 @@ const heard: Heard = {
   },
 };
 
+// The drawers say a reading's unread words only once it has drawn: one that
+// fails leaves them as they were, so they are told again when the words move.
+document.addEventListener(DRAWN_EVENT, (event) => {
+  told = (event as CustomEvent<{ now: { unread?: Unread } }>).detail.now.unread;
+});
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && owed) {
     owe();

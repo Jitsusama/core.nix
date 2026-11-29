@@ -147,9 +147,20 @@ in
         StateDirectory = "wifid";
         StateDirectoryMode = "0700";
         # Each point that warned a card it drops it, which a restart must
-        # remember but the disk never keeps, as it says where the machine
-        # was. Beside the sockets in /run/wifid, and kept as wifid stops, so
-        # a stop and a start remember it as a restart does; a boot clears it.
+        # remember and a boot needn't, as no warning lasts past an hour.
+        # It's kept in memory, beside the sockets in /run/wifid, rather than
+        # with wifid's state on the disk, as the points and when each warned
+        # say where the laptop has been. The journal still says each as it
+        # comes, as it says each point wifid moves to, for as long as the
+        # journal keeps its lines. It's kept as wifid stops, so a
+        # switch, which restarts wifid in place, and a stop and start both
+        # remember it. Every keep-off ends at once with wifid stopped, its
+        # sockets with it so nothing starts it meanwhile, then
+        # /run/wifid/kept/warned deleted and wifid started:
+        # `systemctl stop wifid.socket wifid-rows.socket wifid`, the delete,
+        # then `systemctl start wifid`. Deleted while wifid runs, the file
+        # comes back whole with the next warning, which writes every
+        # keep-off wifid holds, so one heard before a restart undoes it.
         RuntimeDirectory = "wifid/kept";
         RuntimeDirectoryMode = "0700";
         RuntimeDirectoryPreserve = "yes";

@@ -16,6 +16,12 @@ const MISS: &str = r#"{"at": "2026-11-14T11:15:00-05:00", "words": "the notice s
 /// `cadence hour` with `args` over the account in `folder`, with nothing it
 /// reads by command able to run, so only the files there count.
 fn hour(folder: &Path, args: &[&str]) -> Output {
+    hour_set(folder, args, &[])
+}
+
+/// `cadence hour` as [`hour`] runs it, with each of `set` set as home.nix
+/// would set it in the unit.
+fn hour_set(folder: &Path, args: &[&str], set: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cadence"))
         .arg("hour")
         .args(args)
@@ -23,6 +29,7 @@ fn hour(folder: &Path, args: &[&str]) -> Output {
         .env("XDG_STATE_HOME", folder.join("state"))
         .env("XDG_DATA_HOME", folder.join("data"))
         .env("PATH", "")
+        .envs(set.iter().copied())
         .output()
         .expect("cadence runs")
 }
@@ -356,6 +363,37 @@ fn a_card_that_cant_be_sent_keeps_last_hour_as_it_was() {
     );
 }
 
+/// A ledger that can't be read stops the hour's filing rather than being
+/// kept as empty over every finding, but not its card, which doesn't need
+/// it; the run fails after, naming the ledger (#7269's round, F39, F46).
+#[test]
+fn a_ledger_that_cant_be_read_stops_the_filing_and_not_the_card() {
+    let account = account();
+    let ledger = account.path().join("state/cadence/findings.jsonl");
+    fs::create_dir_all(&ledger).expect("a ledger that can't be read as a file");
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success(),
+        "a ledger that couldn't be read was said to: {said}"
+    );
+    assert!(
+        said.contains(&ledger.display().to_string()),
+        "the failure didn't name the ledger: {said}"
+    );
+    assert!(
+        ledger.is_dir(),
+        "the ledger that couldn't be read was kept over"
+    );
+    let sent = files(account.path());
+    assert!(
+        sent.iter()
+            .any(|file| file.starts_with("state/pi/agentic-harness.pi/mesh-workflow/messages/")),
+        "the card wasn't sent: {sent:?}"
+    );
+}
+
 /// One of the work system's findings, two days open and sent to its
 /// owner, counts on the card beside Joel's misses rather than among them,
 /// and its owner is owed its drag, whatever else leads the hour.
@@ -407,6 +445,91 @@ fn a_finding_two_days_open_counts_apart_and_is_owed_to_its_owner() {
     assert!(
         ledger.contains("\"owner\":\"A2VLJN\""),
         "the finding's owner wasn't owed its drag: {ledger}"
+    );
+}
+
+/// The mesh's messages folder in `account`, holding one claim of Joel's
+/// rule from T6E7X6 an hour old, with no word of his.
+fn claimed(account: &Path) -> std::path::PathBuf {
+    let messages = account.join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    let ms = (std::time::SystemTime::now() - std::time::Duration::from_hours(1))
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("a clock past 1970")
+        .as_millis();
+    let id = format!("{ms}-T6E7X6-1-1f2e3d4c");
+    fs::write(
+        messages.join(format!("{id}.json")),
+        format!(
+            r##"{{"v": 1, "id": "{id}", "at": "", "from": "T6E7X6", "pid": 1,
+                "to": ["#quest/wcjqsg"], "intent": "fyi", "text": "I broke Joel's rule."}}"##
+        ),
+    )
+    .expect("a claim");
+    messages
+}
+
+/// How many of cadence's asks in `messages` went to T6E7X6 about its claim.
+fn asks(messages: &Path) -> usize {
+    files(messages)
+        .iter()
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .filter(|text| {
+            text.contains("\"@T6E7X6\"")
+                && text.contains("\"text\":\"cadence hour: your message 1f2e3d4c ")
+        })
+        .count()
+}
+
+/// A claim of Joel's rule an hour old, with no word of his, is named on
+/// the card and asked of its sender by the run sending the card; the next
+/// run, straight after, finds that ask open in the ledger it kept and asks
+/// no one again. That a sender is asked at most once a day, its ask open
+/// or closed, is owing.rs's to test, with a clock it can set.
+#[test]
+fn a_claim_of_his_rule_is_asked_of_its_sender_once_while_its_ask_is_open() {
+    let account = account();
+    let messages = claimed(account.path());
+    for run in ["first", "second"] {
+        let ran = hour(account.path(), &["--to", "WCJQSG"]);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(ran.status.success(), "cadence failed: {said}");
+        let card = String::from_utf8_lossy(&ran.stdout);
+        assert!(
+            card.contains("[1f2e3d4c] I broke Joel's rule. · T6E7X6"),
+            "the {run} hour didn't name the unanswered claim: {card}"
+        );
+        assert_eq!(
+            asks(&messages),
+            1,
+            "after the {run} hour its sender wasn't asked, or was asked again while its ask \
+             was open"
+        );
+    }
+}
+
+/// With the asks switched off, as home.nix's `askRulings = false` sets
+/// it, the run sending the card still names a claim of his rule there and
+/// asks its sender nothing.
+#[test]
+fn switched_off_the_hour_names_a_claim_of_his_rule_and_asks_no_one() {
+    let account = account();
+    let messages = claimed(account.path());
+    let ran = hour_set(
+        account.path(),
+        &["--to", "WCJQSG"],
+        &[("CADENCE_RULINGS_ASK", "off")],
+    );
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains("[1f2e3d4c] I broke Joel's rule. · T6E7X6"),
+        "the hour switched off didn't name the unanswered claim: {card}"
+    );
+    assert_eq!(
+        asks(&messages),
+        0,
+        "the hour switched off asked the claim's sender"
     );
 }
 

@@ -219,8 +219,12 @@ fn asked(kind: &str, declared: &Kind) -> Value {
     if let Some(deep) = &declared.deep {
         asked["deep"] = json!(deep);
     }
-    // A daemon that doesn't know `latest` passes over it and sends every
-    // record, as before, so asking it is safe of any daemon.
+    // docs/daemons.md says a daemon that doesn't know `latest` passes over it
+    // and tells every record, and daemon-serve's asks.rs takes a watch's
+    // fields by name, so a daemon-serve daemon that doesn't know it sends
+    // every record, as before. The node lives in the mycelium repository, and
+    // nothing here checks that it passes over `latest` too: that is for its
+    // own tests to say.
     if let Some(latest) = declared.latest {
         asked["latest"] = json!(latest);
     }

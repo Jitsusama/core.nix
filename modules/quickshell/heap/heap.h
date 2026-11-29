@@ -56,6 +56,24 @@ public:
     // collector's (Joel's slowest keys waited on it, 2026-11-12).
     Q_INVOKABLE double collected() const;
 
+    // Starts a collection in Qt's own slices, as a miss in its free lists
+    // starts one, rather than all at once, as gc() runs one, and says
+    // whether it did: none starts while one is under way, Qt's or one
+    // asked here, nor while Qt holds the collector off, so asking again
+    // mid-cycle starts no second. The first slice runs here, and the event
+    // loop runs the rest (heap.cpp), so a key heard between them waits for
+    // one slice, not the whole collection. slicesEnded() is emitted once
+    // it's ended, however it ends: by its own slices, by one a miss steps on
+    // (qtdeclarative-collector-keeps-up.patch), or finished by gc().
+    Q_INVOKABLE bool collectInSlices();
+
+    // The collection collectInSlices() last started, so far: `total`, the
+    // collector's milliseconds in it; `longest`, the most of them in one
+    // slice, its first or one the event loop ran, which is what a key heard
+    // between them may wait for; and `slices`, how many those were. A
+    // slice a miss stepped on inside other work is in the total only.
+    Q_INVOKABLE QVariantMap slices() const;
+
     // What jemalloc, which Quickshell allocates through, holds outside the
     // heap, in megabytes: `used`, what's allocated and not yet freed;
     // `resident`, its pages in memory; and `kept`, the pages it was handed
@@ -150,8 +168,10 @@ public:
     // that other. What an object nothing reaches holds, the sweep's
     // anyway, isn't counted. It counts the heap's own items, and the text
     // their strings keep outside the heap that letting go would really
-    // free: text only those strings share is counted once, and text a
-    // QString beyond them shares too isn't counted, since it isn't freed.
+    // free: text only those strings share is counted once, and text shared
+    // with a QString still reached beyond them, or one no collection has
+    // freed yet, isn't counted: the first keeps it, and the second can't
+    // be told apart from the first until a collection frees it.
     // So it differs from weigh()'s `outside`, Qt's own count, which charges
     // each string for its text whether it's shared or not. What C++ keeps
     // for an object the collector would delete isn't counted, nor is the
@@ -165,6 +185,23 @@ public:
     // it answers `busy`, and `marked`, as holders() does.
     Q_INVOKABLE QVariantMap freedBy(const QString &holder) const;
 
+signals:
+    // The collection collectInSlices() started has ended (slices()).
+    void slicesEnded();
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
+    // Times one slice the event loop runs of a collection asked here, and
+    // says it's ended once none is under way.
+    void sliceRun(double ms);
+
     QJSEngine *engine;
+    // The collection asked here: whether its slices are still being timed,
+    // the collector's count as it began, its longest slice and how many.
+    bool slicing = false;
+    double slicedFrom = 0;
+    double longestSlice = 0;
+    int slicesRun = 0;
 };

@@ -2599,7 +2599,7 @@ impl Sent<'_> {
     /// Copy what the run's base keeps evaluated on `ran`, the lent builder
     /// it ran on, to the other lent builder of the first two `stores`, so
     /// a run sent there next evaluates its own tree alone
-    /// ([`changed::sharing_kept`]): its checks, then each other record
+    /// ([`changed::reading_kept`]): its checks, then each other record
     /// kept, which is no use without them. A copy that fails costs the
     /// other an evaluation and nothing more, so it's said and the run goes
     /// on.
@@ -2633,7 +2633,10 @@ impl Sent<'_> {
     }
 
     /// Copy one `record` of what `base` keeps for `system` from `from` to
-    /// `to`, saying so when it fails, and whether `from` kept it to copy.
+    /// `to`, saying so when it fails, and whether `from` kept it whole to
+    /// copy. A record that isn't whole JSON is never copied: it was cut
+    /// short on `from`, or on its way here, and taken in it would fail
+    /// every run based on `base` on `to` as well.
     fn copy_kept(
         &self,
         from: &there::Builder,
@@ -2642,7 +2645,7 @@ impl Sent<'_> {
         system: &str,
         record: &str,
     ) -> bool {
-        let Some((read, take)) = changed::sharing_kept(base, system, record) else {
+        let Some(read) = changed::reading_kept(base, system, record) else {
             return false;
         };
         let short = base.get(..12).unwrap_or(base);
@@ -2654,6 +2657,16 @@ impl Sent<'_> {
         let kept = match there::printed_on(from, &reading, self.scratch, "ssh") {
             Ok((ran, kept)) if ran.status == 0 && !kept.is_empty() => kept,
             _ => return false,
+        };
+        if !changed::whole_json(&kept) {
+            eprintln!(
+                "nix-offload: {}'s kept {record} for {short} isn't whole, so it isn't copied",
+                from.host
+            );
+            return false;
+        }
+        let Some(take) = changed::taking_kept(base, system, record, kept.len()) else {
+            return false;
         };
         let copy = self
             .scratch

@@ -19,9 +19,10 @@
 # that has sat idle two hours, once for each idle spell, so a session that
 # finished its piece doesn't wait the night for its next. And it tells the
 # orchestrator, and the unit's owner, of any of the account's units
-# restarting in a loop (three restarts in fifteen minutes), failed, or a
-# daemon whose socket reads a source signed out, unreachable or refused, or
-# doesn't answer, once for each spell, with since when and its last error:
+# restarting in a loop (three restarts in fifteen minutes, other than
+# retries on a status the unit names for them), failed, or a daemon whose
+# socket reads a source signed out, unreachable or refused, or doesn't
+# answer, once for each spell, with since when and its last error:
 # on 13 November slack-unreads restarted 44 times and Google read signed out
 # for two hours before anyone knew. A unit's owner is the one `owners` names
 # for `unit:<unit>`, else for `unstamped:<unit>`, else the session whose mesh
@@ -259,7 +260,10 @@ in
       '';
     };
     site = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
+      # The sites' door admits only a page of http with its port, so a
+      # wss feed, or one without its port, is refused here rather than
+      # sampled as failing every run.
+      type = lib.types.nullOr (lib.types.strMatching "ws://[^/@[]+:[0-9]+(/.*)?");
       default = null;
       example = "ws://sites.localhost:8484/feed/node";
       description = ''
@@ -267,6 +271,17 @@ in
         samples every ten minutes, as site.sh says, for the hour to hold
         the median wait for the watches the page waits on to its
         ceiling; none samples nothing.
+      '';
+    };
+    askRulings = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Whether the hour asks each sender claiming a rule or wish of
+        Joel's with no word of when he said it for his dated words. Off,
+        the card still counts the claims and asks no one, and the asks
+        already open close by their age within the day, so the asks stop
+        without a revert.
       '';
     };
     path = lib.mkOption {
@@ -537,7 +552,10 @@ in
         ++ [ "CADENCE_ORIGINS=${lib.concatStringsSep "," cfg.origins}" ]
         # The feed cadence-site samples, so the hour measures the site only
         # where it's sampled, and every hour it is, a sample come or not.
-        ++ lib.optional (cfg.site != null) "CADENCE_SITE=${cfg.site}";
+        # Named even when empty, for the same reason as the origins.
+        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ]
+        # Off stops the asks about claims of his rule, as ruled.rs reads it.
+        ++ lib.optional (!cfg.askRulings) "CADENCE_RULINGS_ASK=off";
         Slice = "background.slice";
         # The hour's ten days of journals and World's history pass through
         # this unit as file pages: at 23:10 on 19 November it peaked at
@@ -555,6 +573,8 @@ in
     };
     systemd.user.services.cadence-path = lib.mkIf (cfg.origins != [ ]) {
       Unit.Description = "Samples the path to each origin the sessions reach";
+      # A switch leaves a running sample be, as it does the tick.
+      Unit.X-SwitchMethod = "keep-old";
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs ([ (lib.getExe probe) ] ++ cfg.origins);
@@ -574,6 +594,8 @@ in
     };
     systemd.user.services.cadence-site = lib.mkIf (cfg.site != null) {
       Unit.Description = "Samples how long the node's site takes to come live";
+      # A switch leaves a running sample be, as it does the tick.
+      Unit.X-SwitchMethod = "keep-old";
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs [
@@ -589,9 +611,12 @@ in
     systemd.user.timers.cadence-site = lib.mkIf (cfg.site != null) {
       Unit.Description = "Samples the node's site every ten minutes";
       Timer = {
-        # At five past each ten minutes, off the hour's run at ten past,
-        # so no sample is timed under the hour's own load.
-        OnCalendar = "*:05/10";
+        # At eight past each ten minutes: off the tick every five minutes,
+        # which asks the node about each realm's machines, the path's
+        # samples on the tens and the hour's run at ten past, so a sample
+        # rarely times the node under cadence's own load; a tick slow
+        # under load past three minutes still meets one.
+        OnCalendar = "*:08/10";
         AccuracySec = "30s";
       };
       Install.WantedBy = [ "timers.target" ];

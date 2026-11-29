@@ -27,15 +27,19 @@ drawing=$!
 trap "kill $drawing 2> /dev/null || true" EXIT
 
 says "Configuration Loaded"
-# That the line shows what's given, "notice" or "playing", or nothing while
-# it's quiet.
+# Waits until the line shows what's given, "notice" or "playing", or nothing
+# while it's quiet. What it shows is asked of it rather than read from the log,
+# since the line says "unlines" each time it goes down, and an earlier one
+# would answer for one still to come.
 shows() {
   local showing
-  showing=$(qs -p "$shell" ipc call notices shows)
-  if [ "$showing" != "$1" ]; then
-    echo "The arrival line shows '$showing' rather than '$1' $2." >&2
-    exit 1
-  fi
+  for _ in $(seq "$saying"); do
+    showing=$(qs -p "$shell" ipc call notices shows)
+    [ "$showing" = "$1" ] && return 0
+    sleep 0.1
+  done
+  echo "The arrival line shows '$showing' rather than '$1' $2." >&2
+  exit 1
 }
 # Whether niri lists the arrival line, an overlay layer that never takes the
 # keys, waiting while a loaded machine sends its first frame.
@@ -94,10 +98,12 @@ fi
 
 notify-send --urgency=critical Standup "in five minutes"
 says "report[shows card Standup]"
+# The cards went once already, when the first two rested, so only their going
+# after Super+Shift+N counts. The critical one keeps them up until then.
+gone=$(grep -c -F "report[gone notifications]" "$said" || true)
 "$@"
-says "report[gone notifications]"
+says_again "report[gone notifications]" "$gone"
 # Every notice put away, the arrival line shows nothing, still mapped.
-says "report[unlines notice"
 shows "" "with every notice put away"
 listed "once it's quiet again"
 # The history is written a moment after the cards go.

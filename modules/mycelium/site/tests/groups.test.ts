@@ -1,0 +1,80 @@
+// Where a cell in no network is drawn. Joel, 15 Nov: "things listed as
+// 'working alone on x'? it seems like our ability to organize and group is
+// falling apart." A cell in no network is drawn in its starter's network
+// where its starter is in one, else with its repository's cells, else with
+// its machine's, each group named as what it is.
+
+import assert from "node:assert/strict";
+import { test as it } from "node:test";
+// Read off the module, so a part it lacks fails its own case alone.
+const { gatheringOf, homeOf } = await import("../names.ts");
+
+/** What a group may never say of its cells. */
+const ALONE = /alone/iu;
+
+it("gathers a cell in no network with its repository's cells, named by the repository", () => {
+  assert.deepEqual(gatheringOf({ repo: "harbour", machine: "kestrel" }, "shut"), {
+    key: "#repository.harbour",
+    name: "harbour",
+    carries: "cells working in the harbour repository, in no network",
+  });
+  const tree = [{ key: "oars", repo: "github:jitsusama/oars", branch: "jsama/tides" }];
+  assert.equal(
+    gatheringOf({ trees: tree, machine: "kestrel" }, "lent").key,
+    "#repository.oars",
+    "a cell naming no repository should gather by its tree's",
+  );
+});
+
+it("gathers a cell with no repository on its machine, named as what the machine is", () => {
+  const named = (machine: string | null, form: "basin" | "lent" | "shut" | null) => {
+    const { key, name } = gatheringOf({ machine }, form);
+    return [key, name];
+  };
+  assert.deepEqual(named("node 2", "lent"), ["#machine.node 2", "Lanes on node 2"]);
+  assert.deepEqual(named("shoal basin", "basin"), ["#machine.shoal basin", "Lanes on shoal basin"]);
+  assert.deepEqual(named("osprey", "shut"), ["#machine.osprey", "Sessions on osprey"]);
+  assert.deepEqual(named("kestrel", null), ["#machine.kestrel", "Sessions on kestrel"]);
+  assert.deepEqual(named(null, null), ["#machine", "Sessions on no machine"]);
+});
+
+it("never says a group works alone, and keeps each group's key apart and the same each time", () => {
+  const cells = [
+    { repo: "harbour", machine: "kestrel" },
+    { repo: "kestrel", machine: "kestrel" },
+    { machine: "kestrel" },
+    { machine: "osprey" },
+    { machine: null },
+  ];
+  const groups = cells.map((cell) => gatheringOf(cell, "shut"));
+  for (const { name, carries } of groups) {
+    assert.doesNotMatch(`${name} ${carries}`, ALONE);
+  }
+  assert.equal(
+    new Set(groups.map((group) => group.key)).size,
+    cells.length,
+    "two groups share a key",
+  );
+  assert.deepEqual(
+    cells.map((cell) => gatheringOf(cell, "shut").key),
+    groups.map((group) => group.key),
+    "a group's key moved between readings",
+  );
+});
+
+it("draws a cell in no network in the network of the cell that started it", () => {
+  const networks = new Map([["SKIFF1", "orchestration.skiff1"]]);
+  const networkOf = (address: string) => networks.get(address) ?? null;
+  const startedBy = new Map([
+    ["LANE01", "SKIFF1"],
+    ["LANE02", "LANE01"],
+    ["LANE03", "GONE01"],
+    ["LOOP01", "LOOP02"],
+    ["LOOP02", "LOOP01"],
+    ["SELF01", "SELF01"],
+  ]);
+  const homes = ["LANE01", "LANE02", "LANE03", "LOOP01", "SELF01", "NOBODY"].map((cell) =>
+    homeOf(cell, startedBy, networkOf),
+  );
+  assert.deepEqual(homes, ["orchestration.skiff1", "orchestration.skiff1", null, null, null, null]);
+});

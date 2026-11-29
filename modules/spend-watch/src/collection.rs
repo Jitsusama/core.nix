@@ -218,6 +218,12 @@ pub struct Collection {
     pub periods: Vec<Words>,
     pub cuts: Vec<Words>,
     pub examples: Vec<String>,
+    /// Each period's spend under each cut, summed, by "<period>/<cut>",
+    /// for the socket to tell the command line (`report::Tally`). It's
+    /// kept out of `collection.json`, whose readers lay out the reports
+    /// ready made.
+    #[serde(skip)]
+    pub tallies: BTreeMap<String, report::Tally>,
 }
 
 /// Whether a line is a finding that wants a look, which comes first.
@@ -743,19 +749,30 @@ fn quiet_finding(finding: &Finding) -> Line {
 }
 
 /// Every report, by its id, as the collection keeps it.
-fn reports(picture: &Picture, config: &crate::config::Config) -> BTreeMap<String, (Report, Shown)> {
+type Reports = BTreeMap<String, (Report, Shown)>;
+
+/// Every report, by its id, as the collection keeps it, and each period's
+/// spend under each cut summed, which they're laid out from.
+fn reports(
+    picture: &Picture,
+    config: &crate::config::Config,
+) -> (Reports, BTreeMap<String, report::Tally>) {
     let mut reports = BTreeMap::new();
+    let mut tallies = BTreeMap::new();
     let mut keep = |id: String, words: &str, report: Report| {
         let made = shown(&id, words, &report);
         reports.insert(id, (report, made));
     };
     for period in Period::ALL {
         for cut in Cut::ALL {
+            let id = format!("{}/{}", period.id(), cut.id());
+            let tally = report::tally(picture, period, cut);
             keep(
-                format!("{}/{}", period.id(), cut.id()),
+                id.clone(),
                 &format!("{} by {}", period.words().join(" "), cut.words().join(" ")),
-                report::cut(picture, period, cut, TOP),
+                tally.report(period, cut, TOP),
             );
+            tallies.insert(id, tally);
         }
     }
     keep(
@@ -788,7 +805,7 @@ fn reports(picture: &Picture, config: &crate::config::Config) -> BTreeMap<String
             config.detectors.floor,
         ),
     );
-    reports
+    (reports, tallies)
 }
 
 /// The widest cap first: it's the one a week's work runs into.
@@ -1080,7 +1097,7 @@ pub fn collection(
     findings: &[Finding],
     config: &crate::config::Config,
 ) -> Collection {
-    let reports = reports(picture, config);
+    let (reports, tallies) = reports(picture, config);
     let standing = crate::standing::standing(picture, config, None);
     let now = now(picture, &reports, &standing);
     let mut more = Vec::new();
@@ -1164,6 +1181,7 @@ pub fn collection(
         ]
         .map(str::to_owned)
         .to_vec(),
+        tallies,
     }
 }
 
@@ -1260,6 +1278,7 @@ pub fn held(shape: i64) -> Collection {
         periods: Vec::new(),
         cuts: Vec::new(),
         examples: Vec::new(),
+        tallies: BTreeMap::new(),
     }
 }
 
@@ -1284,7 +1303,11 @@ mod tests {
         assert_eq!(held.now, [] as [crate::collection::Line; 0]);
         let ids: Vec<_> = held.reports.keys().collect();
         assert_eq!(ids, ["summary"]);
-        assert!(!held.reports["summary"].headline.contains('$'));
+        let headline = &held.reports["summary"].headline;
+        assert!(
+            !headline.contains('$'),
+            "a held watch gave a figure: {headline}"
+        );
     }
 
     fn config() -> crate::config::Config {
@@ -1504,15 +1527,27 @@ mod tests {
         // A period's cuts are behind it, after a day's caps, each standing
         // for its report.
         let today = &collected.now[0];
-        assert!(today.rows.iter().any(|row| row.name == "By model"));
+        let names: Vec<&str> = today.rows.iter().map(|row| row.name.as_str()).collect();
         assert!(
-            today
-                .rows
-                .iter()
-                .filter(|row| !row.key.starts_with("cap:"))
-                .all(|row| collected.reports.contains_key(&row.report))
+            names.contains(&"By model"),
+            "today has no cut by model: {names:?}"
         );
-        assert!(!today.rows.iter().any(|row| row.name == "By day"));
+        let unreported: Vec<&str> = today
+            .rows
+            .iter()
+            .filter(|row| !row.key.starts_with("cap:"))
+            .filter(|row| !collected.reports.contains_key(&row.report))
+            .map(|row| row.report.as_str())
+            .collect();
+        assert_eq!(
+            unreported,
+            [] as [&str; 0],
+            "cuts stand for reports not made"
+        );
+        assert!(
+            !names.contains(&"By day"),
+            "a single day was cut by day: {names:?}"
+        );
         // No row says where its figures came from beside them.
         for line in every(&collected.now) {
             assert!(!line.side.contains("billed"), "{line:?}");
@@ -1533,7 +1568,11 @@ mod tests {
         assert_eq!(down.side, "since 13:30");
         assert_eq!(down.note, "the warehouse couldn't be reached");
         assert_eq!(down.role, "found");
-        assert!(down.copy.contains("Name or service not known"));
+        assert!(
+            down.copy.contains("Name or service not known"),
+            "the copy lost the warehouse's error: {}",
+            down.copy
+        );
     }
 
     // Each pi session that spent today is there by its whole id, even two
@@ -1574,6 +1613,18 @@ mod tests {
         let config = config();
         let picture = Picture::read(&history, &config, NOW).unwrap();
         let collected = collection(&picture, &[], &config);
+        // The pass keeps a tally for every period under every cut, by the
+        // id the command line asks for it by, as a read of its own sums.
+        for period in report::Period::ALL {
+            for by in report::Cut::ALL {
+                let id = format!("{}/{}", period.id(), by.id());
+                assert_eq!(
+                    collected.tallies.get(&id),
+                    Some(&report::tally(&picture, period, by)),
+                    "the pass kept no tally {id} as a read sums it"
+                );
+            }
+        }
         assert_eq!(
             collected.sessions,
             BTreeMap::from([
@@ -1613,7 +1664,11 @@ mod tests {
         let picture = Picture::read(&History::memory(), &config, NOW).unwrap();
         let collected = collection(&picture, &[], &config);
         assert_eq!(collected.agents_today, "");
-        assert!(collected.sessions_today.is_empty());
+        assert!(
+            collected.sessions_today.is_empty(),
+            "a day with no spending named sessions: {:?}",
+            collected.sessions_today
+        );
     }
 
     // Each session's day is a spark of its hours since midnight, each over
@@ -1982,13 +2037,18 @@ mod tests {
             .collect();
         // A window no feed reads yet is named for its length.
         assert_eq!(windows, [("Five Hours", "85%"), ("Week", "not read yet")]);
-        assert!(plan.rows[1].copy.contains("nothing to copy"));
+        assert!(
+            plan.rows[1].copy.contains("nothing to copy"),
+            "a window not read yet gave copy: {}",
+            plan.rows[1].copy
+        );
         assert_eq!(plan.rows[0].note, "");
         // The budget's drawer and each window's come with their rows.
         let titled = |row: &Line| row.drawn.as_ref().map(|drawn| drawn.title.clone());
         assert_eq!(titled(plan).as_deref(), Some("Claude Pro"));
         assert_eq!(titled(&plan.rows[0]).as_deref(), Some("Five Hours"));
-        assert!(depth(&collected.now) <= 3);
+        let deep = depth(&collected.now);
+        assert!(deep <= 3, "rows nest {deep} deep, deeper than three");
     }
 
     // Each budget's row wears AI spend's mark and each window a clock, and
@@ -2084,7 +2144,9 @@ mod tests {
         assert!(
             days.facts
                 .iter()
-                .any(|fact| fact.id == "most-day" && fact.words)
+                .any(|fact| fact.id == "most-day" && fact.words),
+            "the week's drawer has no most-day fact in words: {:?}",
+            days.facts
         );
         let cap = every(&collected.now)
             .into_iter()
@@ -2290,6 +2352,6 @@ mod tests {
         cut.rows = vec![row("Build the shell", 0.31), row("Another", 0.2)];
         let quest = most(Cut::Quest, &cut).unwrap();
         assert_eq!(quest.value, "Build the shell \u{b7} 31%");
-        assert!(quest.words && quest.id == "most-quest");
+        assert_eq!((quest.id.as_str(), quest.words), ("most-quest", true));
     }
 }
