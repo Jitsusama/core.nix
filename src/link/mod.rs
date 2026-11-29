@@ -5026,7 +5026,7 @@ mod tests {
         let marker = recent(0, "16V6F4", 1);
         said(&skiff, &marker, "@CIJMZQ");
         heard_until(&mut lines, |frame| message_of(frame, &marker)).await;
-        says(&mut far_writing, &[kestrel.clone()]).await;
+        says(&mut far_writing, std::slice::from_ref(&kestrel)).await;
         heard_until(&mut lines, |frame| message_of(frame, &held)).await;
         drop((far_writing, lines));
         let _ = skiff_end.await;
