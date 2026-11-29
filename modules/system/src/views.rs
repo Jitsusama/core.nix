@@ -12,6 +12,7 @@ use serde_json::Value;
 use terminal_kit::Pen;
 use terminal_kit::layout::{self, Align, GAP, ITEMS, MARK, Room};
 
+use system::keys;
 use system::record::{Health, System, Thing};
 
 use crate::said::{self, Said};
@@ -164,7 +165,7 @@ fn tied(thing: &Thing, here: &str) -> Vec<Record> {
         ("network", said::network(&thing.ties)),
         (
             "code",
-            said::code(&thing.ties, &thing.name, thing.name == here),
+            said::code(&thing.ties, &thing.name, keys::here(thing, here)),
         ),
     ]
     .into_iter()
@@ -182,17 +183,24 @@ fn told(said: &Said) -> String {
 }
 
 /// One machine, whole: how it stands, its kind, its ties to the other
-/// parts, and what can be done with it; none when no part lists it by
-/// that name. `now` is the moment it's read at, in seconds since 1970.
+/// parts, and what can be done with it; none when no part lists one the
+/// node named so. It is asked for by the node's own name, as it is keyed,
+/// or by its key past its kind, `kite#2` for the second given one name
+/// (`keys::asked`), but said by its plain one, so no hidden character the
+/// node wrote reaches the terminal. `now` is the moment it's read at, in
+/// seconds since 1970.
 pub fn machine(system: &System, name: &str, pen: &Pen, room: Room, now: i64) -> Option<String> {
-    let thing = machines(system).find(|thing| thing.name == name)?;
+    let thing = keys::asked("machine", name)
+        .find_map(|key| machines(system).find(|thing| thing.key == key))?;
+    let shown = thing.name.as_str();
+    let here = keys::here(thing, &system.machine);
     let head = vec![format!(
         "{}{}",
-        pen.title(&format!("machine {name}")),
+        pen.title(&format!("machine {shown}")),
         pen.role("muted", &format!("{ITEMS}read on {}", system.machine))
     )];
     let stands = (
-        name.to_owned(),
+        shown.to_owned(),
         Some(thing.health),
         thing.says.clone(),
         None,
@@ -209,13 +217,10 @@ pub fn machine(system: &System, name: &str, pen: &Pen, room: Room, now: i64) -> 
                 .join(ITEMS)
         });
     let facts = [
-        ("kind", said::kind(ties, name, &system.machine)),
+        ("kind", said::kind(ties, here)),
         ("cells", Some(told(&said::cells(ties)))),
         ("network", Some(told(&said::network(ties)))),
-        (
-            "code",
-            Some(told(&said::code(ties, name, name == system.machine))),
-        ),
+        ("code", Some(told(&said::code(ties, shown, here)))),
         ("itself", Some(told(&said::itself(ties, now)))),
         ("home", home(thing)),
         (
@@ -284,6 +289,8 @@ mod tests {
                         says: "is short of memory, runs 3 busy sessions".to_owned(),
                         side: Vec::new(),
                         looks: Vec::new(),
+                        own: Some("laptop".to_owned()),
+                        key: "machine:laptop".to_owned(),
                         address: Some("mycelium/#machine=laptop".to_owned()),
                         ties: ties(),
                     }],
@@ -389,6 +396,78 @@ mod tests {
             machine(&whole(), "Laptop", &Pen::plain(), Room::Unbounded, NOW),
             None,
             "a machine is named as the node names it"
+        );
+    }
+
+    #[test]
+    fn a_machine_is_drawn_when_asked_for_by_the_node_s_own_name_and_shown_plainly() {
+        let realm = json!({"Ok": {"Machines": [
+            {"name": "kite", "state": "ready"},
+            {"name": "kite\u{200b}", "state": "unreachable"},
+        ]}});
+        let health = Err(String::new());
+        let system = System {
+            machine: "laptop".to_owned(),
+            read_at: "2026-11-15T19:00:00Z".to_owned(),
+            parts: vec![system::parts::machines(
+                &Ok(realm),
+                &health,
+                None,
+                None,
+                None,
+            )],
+        };
+        let drawn = |name: &str| machine(&system, name, &Pen::plain(), Room::Unbounded, NOW);
+        let hidden = drawn("kite\u{200b}").expect("the machine the node named so is drawn");
+        assert_eq!(
+            hidden.lines().next(),
+            Some("machine kite · read on laptop"),
+            "the machine is shown by its plain name, whatever name it was asked for by"
+        );
+        assert!(
+            hidden.contains("out of reach"),
+            "the machine drawn is the one the node named so: {hidden}"
+        );
+        let plain = drawn("kite").expect("the machine the node named kite is drawn");
+        assert!(
+            !plain.contains("out of reach"),
+            "a machine shown alike isn't drawn in place of the one asked for: {plain}"
+        );
+    }
+
+    #[test]
+    fn a_machine_given_a_name_twice_is_drawn_when_asked_for_by_its_key() {
+        let realm = json!({"Ok": {"Machines": [
+            {"name": "kite", "state": "ready"},
+            {"name": "kite", "state": "unreachable"},
+        ]}});
+        let system = System {
+            machine: "kite".to_owned(),
+            read_at: "2026-11-15T19:00:00Z".to_owned(),
+            parts: vec![system::parts::machines(
+                &Ok(realm),
+                &Err(String::new()),
+                None,
+                None,
+                None,
+            )],
+        };
+        let drawn = |name: &str| machine(&system, name, &Pen::plain(), Room::Unbounded, NOW);
+        let second = drawn("kite#2").expect("the second machine named kite is drawn");
+        assert!(
+            second.contains("out of reach") && second.contains("not read from here"),
+            "the machine drawn is the second the node named kite, not this one: {second}"
+        );
+        let first = drawn("kite").expect("the first machine named kite is drawn");
+        assert!(
+            !first.contains("out of reach") && first.contains("repos couldn't be had"),
+            "the name given twice draws the first, this machine: {first}"
+        );
+        let whole = super::system(&system, &Pen::plain(), Room::Unbounded);
+        assert_eq!(
+            whole.matches("not read from here").count(),
+            1,
+            "only the machine the node named as this one is read here: {whole}"
         );
     }
 

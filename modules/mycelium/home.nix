@@ -724,19 +724,7 @@ in
           Install.WantedBy = [ "default.target" ];
         };
       }
-      # Every session's socket goes through the machine's own node, so it
-      # keeps a hard floor among the sessions it serves, which agents.slice
-      # backs (modules/slices). On 2026-11-28 the sessions sat at their
-      # slice's 28.1 GB ceiling with 22.7 GB more in swap, reclaimed with
-      # the node among them: 2.63 million of its pages faulted back in its
-      # first two and a half hours. With these floors set at 14:56 it held
-      # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
-      # giving way 696 times while the hard one held. A further realm's
-      # node keeps none, since that day's held 6 MB.
-      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith cfg.realm {
-        MemoryMin = "2560M";
-        MemoryLow = "3G";
-      }
+      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith cfg.realm { }
       // lib.concatMapAttrs (
         realm: words:
         let

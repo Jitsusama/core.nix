@@ -22,6 +22,7 @@
 
 pub mod homes;
 pub mod kept;
+pub mod keys;
 pub mod parts;
 pub mod plain;
 pub mod power;

@@ -7,8 +7,9 @@
 # saying why; broken, then live and records within the wait, are answered,
 # timed through the outage; a refusal is unanswered with the error's
 # message; and a connection that fails is unanswered with what websocat
-# said. A feed the sites' door can't admit is refused, and written as a
-# failed sample, so the hour reads it.
+# said. A ws or wss feed the sites' door can't admit is refused, and
+# written as a failed sample, so the hour reads it; a feed of another kind
+# is a hand's slip, refused with nothing written.
 set -o errexit
 set -o nounset
 set -o pipefail
@@ -81,7 +82,8 @@ holds "didn't say why a watch's connection failed" \
 # Each feed the door can't admit is refused, its refusal written as a
 # failed sample the hour reads.
 for feed in wss://sites.localhost:8484/feed/node ws://sites.localhost/feed/node \
-  'ws://someone@sites.localhost:8484/feed/node' 'ws://[::1]/feed/node'; do
+  'ws://someone@sites.localhost:8484/feed/node' 'ws://[::1]/feed/node' \
+  'ws://[::1]:8484/feed/node'; do
   rm -f "${work}/state/cadence/site/"*.jsonl
   code=0
   bash "${site}" "${feed}" 2>/dev/null || code=$?
@@ -92,5 +94,35 @@ for feed in wss://sites.localhost:8484/feed/node ws://sites.localhost/feed/node 
   fi
   holds "wrote no failed sample for ${feed}" '.error | strings'
 done
+
+# A sites' server that refuses the hello, as its door does a page it won't
+# admit, leaves a failed sample saying why, in websocat's words.
+mkdir -p "${work}/refusing"
+cat >"${work}/refusing/websocat" <<EOF
+#!${BASH}
+cat >/dev/null
+printf '%s\n' 'websocat: WebSocketError: Received unexpected status code (403 Forbidden)' >&2
+exit 1
+EOF
+chmod +x "${work}/refusing/websocat"
+rm -f "${work}/state/cadence/site/"*.jsonl
+PATH="${work}/refusing:${PATH}" bash "${site}" ws://sites.localhost:8484/feed/node
+sample=$(cat "${work}/state/cadence/site/"*.jsonl)
+holds "didn't say why the server refused the hello" \
+  '.error | startswith("no hello naming its kinds") and contains("403 Forbidden")'
+
+# A feed that isn't ws at all is refused as asked wrongly, writing nothing,
+# so a slip by hand leaves no red in the day's file.
+rm -f "${work}/state/cadence/site/"*.jsonl
+code=0
+bash "${site}" http://sites.localhost:8484/feed/node 2>/dev/null || code=$?
+if ((code != 64)); then
+  printf '%s\n' "site.sh answered ${code}, not 64, for an http feed" >&2
+  failed=yes
+fi
+if compgen -G "${work}/state/cadence/site/*.jsonl" >/dev/null; then
+  printf '%s\n' "site.sh wrote a sample for an http feed, which isn't one" >&2
+  failed=yes
+fi
 
 [[ -z ${failed} ]]

@@ -2,7 +2,10 @@
 
 The same reading map-reads-live-test.py makes of a stand-in, made of the
 live page at MAP_CHECK_ROOT: the map opened with `?reach` says, once it
-has drawn the node's reading, which cells it misses and why (reach.ts).
+has drawn the node's reading, which cells it misses and why (reach.ts):
+alone, unnamed network, unreachable, unnamed (a session named only by
+where it runs) or ungrouped (a session drawn in no network of the node's,
+with only its machine's cells).
 What it said is written to MAP_CHECK_SAID, for mycelium-map-check
 (map-check.sh) to print; nothing is written when the map never read the
 node.

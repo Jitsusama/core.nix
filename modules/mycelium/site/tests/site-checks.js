@@ -19,7 +19,7 @@
 // - layer: the whole map draws no machine until "m" shows them, and "m"
 //   then draws at least one;
 // - reach: until the map folds, every cell the sentence counts has a
-//   mark, and no group of cells working alone lists a receptor;
+//   mark, and no group of cells in no network lists a receptor;
 // - screen: at the whole map and one and two zooms in, at most
 //   NAMES_ON_SCREEN names past the ones he's engaged with, no name over a
 //   cell or a network's mark, and every cell drawn at CELL_PX across or
@@ -182,7 +182,7 @@
   };
   // Every cell he can reach: each one the sentence counts has its mark,
   // until the map folds; and a receptor stands at the edge, never among
-  // the cells working alone.
+  // the cells in no network.
   // What the map shows at one zoom, judged on screen: a handful of names,
   // none over a cell or a network's mark, and every cell large enough to
   // read as its kind.
@@ -238,10 +238,10 @@
     if (counted <= FOLD_OVER && folds === 0 && drawn !== counted) {
       faults.push(`reach: the sentence counts ${counted} cells and the map marks ${drawn}`);
     }
-    for (const hub of marks('[data-key^="h:#loose"]')) {
+    for (const hub of marks('[data-key^="h:#repository."], [data-key^="h:#machine"]')) {
       await open(`#net=${encodeURIComponent(hub.dataset.key.slice(2))}`);
       if (document.querySelector("#panel .rows .m-receptor")) {
-        faults.push("reach: a receptor is listed among the cells working alone");
+        faults.push("reach: a receptor is listed among the cells in no network");
       }
     }
     await open("");

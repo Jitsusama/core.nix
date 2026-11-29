@@ -9,11 +9,10 @@ use std::net::Ipv4Addr;
 
 use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
-
-use crate::boot;
 use zlink::introspect::{CustomType, Type};
 
 use crate::air::Heard;
+use crate::boot;
 use crate::check::Verdict;
 use crate::detail::{self, Detail, Polled};
 use crate::link::Link;
@@ -710,7 +709,7 @@ impl State {
 
     /// Keeps the point that warned a card off its chooser until `until`
     /// instead, if it's still the one kept off, as the machine wakes and
-    /// the warning's end is timed again (`Wifid::retime_warnings`).
+    /// the warning's end is timed again (`retime_warnings`).
     pub fn retimed(&mut self, card: &str, point: &str, until: Instant) {
         if let Some(warning) = self.warned_off.get_mut(card)
             && warning.point.eq_ignore_ascii_case(point)
@@ -1662,8 +1661,8 @@ mod tests {
         );
     }
 
-    #[tokio::test(start_paused = true)]
-    async fn a_card_s_chooser_hears_each_point_s_age_as_of_when_it_chooses() {
+    #[test]
+    fn a_card_s_chooser_hears_each_point_s_age_as_of_when_it_chooses() {
         let mut state = at_the_inn();
         let mut aged = heard("Roadside Inn", -60);
         aged.bssid = "02:00:00:00:02:00".into();
@@ -1688,6 +1687,30 @@ mod tests {
             seconds_ago,
             [45, 43],
             "a point's age didn't grow from when it was taken in"
+        );
+    }
+
+    #[test]
+    fn a_card_s_chooser_asking_before_a_point_was_taken_in_hears_the_age_it_was_said() {
+        let mut state = at_the_inn();
+        let mut aged = heard("Roadside Inn", -60);
+        aged.bssid = "02:00:00:00:02:00".into();
+        aged.age = 3;
+        let booted = boot::Instant::now();
+        let taken = booted + Duration::from_secs(5);
+        state.heard("/Interfaces/0/BSSs/2", Some(aged), taken);
+
+        let read: Vec<u32> = state
+            .around_to_choose("wlan2", (Instant::now(), booted))
+            .into_iter()
+            .filter(|heard| heard.bssid == "02:00:00:00:02:00")
+            .map(|heard| heard.age)
+            .collect();
+
+        assert_eq!(
+            read,
+            [3],
+            "a point asked of before it was taken in didn't read the age it was said"
         );
     }
 
@@ -1897,9 +1920,13 @@ mod tests {
         state.retimed("wlan2", &warned.to_uppercase(), minute);
 
         assert_eq!(
-            state.warned_from("wlan2", minute),
-            None,
-            "a keep-off timed again to end at the minute still kept its point off then"
+            (
+                state.warned_from("wlan2", now + Duration::from_millis(59_999)),
+                state.warned_from("wlan2", minute)
+            ),
+            (Some(&*warned), None),
+            "a keep-off timed again to end sooner, at the minute, didn't last to then, or still \
+             kept its point off then"
         );
     }
 
@@ -1922,17 +1949,6 @@ mod tests {
             ),
             (Some(&*warned), None),
             "a keep-off timed again to end later didn't last to its new end, or outlasted it"
-        );
-        let minute = now + Duration::from_secs(60);
-        state.retimed("wlan2", &warned, minute);
-
-        assert_eq!(
-            (
-                state.warned_from("wlan2", last(minute)),
-                state.warned_from("wlan2", minute)
-            ),
-            (Some(&*warned), None),
-            "a keep-off timed again to end sooner didn't last to its new end, or outlasted it"
         );
     }
 

@@ -15,6 +15,14 @@ edition = "2024"
 license = "MIT"
 publish = false
 
+[features]
+# The daemon's tests run on build machines whose kernel may be older than
+# 6.5, which can't name who made kitty's socket listen; this lets holding
+# the socket stand alone there, for them only, so what typing refuses past
+# it is still proven. package.nix turns it on only for the build that runs
+# the tests; a machine's daemon refuses to type on such a kernel.
+tests-on-kernels-without-pidfds = []
+
 [dependencies]
 libc = "0.2"
 # The ready-row form every daemon shares: rows kept as last told with their
