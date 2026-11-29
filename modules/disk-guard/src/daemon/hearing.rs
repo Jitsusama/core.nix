@@ -316,13 +316,20 @@ impl Guard {
     /// its writes alone could not. A listing of a few hundred folders, not
     /// a walk, so it journals none. One that can't be marked leaves its
     /// entries dated by their writes, as before.
+    ///
+    /// Each quest's `tmp/` can be a subvolume of its own, needing a
+    /// fanotify group, so scratch claims groups only within half of what
+    /// the watch may hold: builds, marked first each walk, keep the rest,
+    /// as a build unheard is rebuilt while scratch unheard is only dated
+    /// by its writes.
     fn mark_scratch(&self, watch: &crate::opens::Watch) {
         let mut unmarked = 0_usize;
         let mut why = None;
+        let share = watch.most() / 2;
         for root in self.scratch_roots() {
             for dir in crate::scratch::heard_folders(&root) {
                 // One gone since it was listed has nothing left to date.
-                if let Err(error) = watch.watch(&dir)
+                if let Err(error) = watch.watch_within(&dir, share)
                     && dir.is_dir()
                 {
                     unmarked += 1;

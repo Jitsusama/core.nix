@@ -100,6 +100,14 @@ in
     environment.systemPackages = [ package ];
     environment.etc."disk-guard/config.json".source = configFile;
 
+    # An account's guard hears opens through a fanotify group for each Btrfs
+    # subvolume it marks under, and keeps to half the groups the account may
+    # hold. Work trees and quests' scratch folders can each be a subvolume,
+    # and the kernel's default of 128 would leave it 64, short of a machine
+    # with a few hundred of them. A group costs a descriptor and a queue
+    # that holds only what it hasn't read.
+    boot.kernel.sysctl."fs.fanotify.max_user_groups" = lib.mkDefault 1024;
+
     # The machine's chores yield to what Joel uses, as the account's guard
     # does in its own background.slice. In system.slice the guard had the
     # weight of every account together, and used 6,554 CPU-s in 17 h against
