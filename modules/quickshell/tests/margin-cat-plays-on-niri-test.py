@@ -700,19 +700,21 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
 ) -> None:
     """The keys gone to the column beside it end a visit; moved past its window, it rides.
 
-    niri says a focus and a move of the focused column as two words, so the shell hears the
-    keys leave its window, still where it was, before the move carries that window away. The
-    keys gone to another column end the visit then, in the turn that hears them go
-    (MarginCatScreen.qml's follow, through visitEnds), even where the shell reads both words
-    at once, as a loaded one can, and the move finds a cat that sits, so it
-    rides that window as niri slides it aside (carried), and no visit is cut by the move. niri
-    says that slide as the column's move (modules/niri/tiled-positions.patch's ColumnMove),
-    which move-column-left gives the column it swaps past. Qt's engine holds which word is
-    heard and where the cat goes; here, that niri's word of the move reached the shell and that
-    the cat comes to rest on its seat where the move put it. The shell may hear of the move
-    only once niri's spring is done, as a loaded builder's can, and then sits the cat there at
-    once, which its report says; the run says which it took, as a warning, so a builder that
-    only ever sits late is seen.
+    niri says a focus and a move of the focused column as two words, the focus first. The keys
+    gone to another column end the visit in the turn the shell hears them go
+    (MarginCatScreen.qml's follow, through visitEnds), so a move heard after finds no visit to
+    cut, and the cat rides that window as niri slides it aside (carried). The two words come
+    over two of the daemon's connections, so a loaded shell may take the move first, and then
+    cuts a visit the keys are still on as it heard them, which its report says (cutVisit's
+    keysOn); only a cut after the keys' going fails, and the run says which way it went.
+
+    niri says that slide as the column's move (modules/niri/tiled-positions.patch's
+    ColumnMove), which move-column-left gives the column it swaps past. Qt's engine holds
+    which word is heard and where the cat goes; here, that niri's word of the move reached the
+    shell and that the cat comes to rest on its seat where the move put it. The shell may hear
+    of the move only once niri's spring is done, as a loaded builder's can, and then sits the
+    cat there at once, which its report says; the run says which it took, as a warning, so a
+    builder that only ever sits late is seen.
 
     Both columns are half the screen and niri centres no column, so neither the focus nor
     the move scrolls the strip: only the column's move carries the cat's window.
@@ -758,8 +760,9 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     )
     carried = first_off_its_seat(shell, first, seat, since, resting=False)
     cut = carried.get("cutVisit")
-    # Cut by the move, the visit would have outlasted the keys' going, which ends it.
-    assert cut is None or cut["at"] < sent - CLOCKED, (
+    # Cut by the move after the shell heard the keys go, the visit would have outlasted their
+    # going, which ends it.
+    assert cut is None or cut["at"] < sent - CLOCKED or cut["keysOn"], (
         f"the column's move cut a visit the keys going before it should have ended: {carried}"
     )
     rested = first_off_its_seat(shell, first, seat, since, resting=True)
@@ -772,7 +775,9 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     )
     # A loaded builder may hear of every move late, which passes, so the run says which way it
     # took, where the summary of a passing run shows it.
-    warnings.warn(f"the column moved past {took_the_way}", stacklevel=1)
+    moved_first = cut is not None and cut["at"] >= sent - CLOCKED
+    heard = "the move first, cutting the visit" if moved_first else "the keys' going first"
+    warnings.warn(f"the column moved past {took_the_way}, heard {heard}", stacklevel=1)
 
 
 def first_off_its_seat(

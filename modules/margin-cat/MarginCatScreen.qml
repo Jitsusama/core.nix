@@ -461,11 +461,10 @@ PanelWindow {
             const restarts = going !== null || !resting.running || wanted !== waitingOn;
             // The keys gone from the window it visits over end the visit
             // now, in the turn that heard them go, not as the scene moves
-            // on a turn or two later (endStroll, then sits' beat): the
-            // shell can read the keys' going and a move of that window in
-            // one read of niri's word, and the move then cut a visit the
-            // keys had already ended (margin-cat-plays-on-niri-test.py's
-            // column moved past, under load).
+            // on a turn or two later (endStroll, then sits' beat): a
+            // loaded shell can take a move of that window in one of those
+            // turns, and the move then cut a visit the keys had already
+            // ended (margin-cat-plays-on-niri-test.py's column moved past).
             if (going?.kind === "puppy" && wanted !== sat)
                 visitEnds();
             if (restarts) {
@@ -493,7 +492,13 @@ PanelWindow {
         const tiles = tilesOf(space?.id);
         const moved = Carried.moveTaken(saw, tiles, movingAs(seated));
         if (moved?.how === "cuts") {
-            cutVisit = { window: moved.on, at: Date.now() };
+            // Whether the keys were still on the window it visited over,
+            // as the shell had heard them: niri's word of the keys and of
+            // its windows' tiles come over two of the daemon's connections
+            // (Niri.qml's placesHeard and tilesHeard), so a loaded shell
+            // may take a move before the focus niri said first, and a
+            // visit the keys had left can be cut only that way round.
+            cutVisit = { window: moved.on, at: Date.now(), keysOn: wanted === moved.on };
             tell("puppy");
             halt();
             // The screen read through `present`, since an event woke
@@ -1872,8 +1877,9 @@ PanelWindow {
             // way, as `scrolled` tells of a scroll.
             columnMoved: columnBegan === null ? null : Math.round(Date.now() - columnBegan),
             slides: window.slideMs,
-            // The window whose carrying away last cut a puppy's visit, and
-            // when, null for none, so a check can tell a ride that cut a
+            // The window whose carrying away last cut a puppy's visit,
+            // when, and whether the keys were on it as the shell had heard
+            // them, null for none, so a check can tell a ride that cut a
             // visit from one after a visit already over.
             cutVisit: window.cutVisit,
             // Whether it's held still under the launcher's card, which
