@@ -64,10 +64,10 @@ use rate::{Bounds, Direction, float};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::Write;
+use std::io::{self, Read, Write};
 use std::net::SocketAddrV4;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{Child, Command, ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread;
@@ -1180,30 +1180,38 @@ const CALL_EVERY: Duration = Duration::from_secs(2);
 /// until a-call-is-on answers again (download hold round 2's F2 and F20).
 const CALL_UNSURE: Duration = Duration::from_secs(60);
 
-/// Whether a call is on in any account, as a-call-is-on last said, when it
-/// was last asked, since when it hasn't answered, and whether a call was
-/// taken to have ended for its silence.
+/// How long a-call-is-on may take before it's stopped and taken as unable
+/// to answer. It takes about 40 ms, and two seconds more while something
+/// records, since it counts a recording that goes on (a-call-is-on's
+/// `STARTS_AFTER`), so one past ten has hung, as on a PipeWire that
+/// doesn't answer.
+const CALL_LONGEST: Duration = Duration::from_secs(10);
+
+/// Whether a call is on in any account, as a-call-is-on last said, since
+/// when it hasn't answered, whether a call was taken to have ended for its
+/// silence, and the asking under way.
 #[derive(Default)]
 struct Call {
     on: bool,
-    asked: Option<Instant>,
     unsure: Option<Instant>,
     unheard: bool,
+    asking: Asking,
 }
 
 impl Call {
-    /// Asks whether a call is on, by `ask` (`ask_here` but in tests), once
-    /// `CALL_EVERY` has passed, says so in the journal when the answer
-    /// changes, and gives the `calling` set's members. When it can't tell,
-    /// what was last known stands, for under `CALL_UNSURE`, after which a
-    /// call is taken to have ended, though typed turns go as if one may be
-    /// on until it answers (`may_be_on_for_typed`).
-    fn heed(&mut self, now: Instant, ask: impl FnOnce() -> Option<bool>) -> Vec<String> {
-        if self.asked.is_none_or(|at| now - at >= CALL_EVERY) {
-            self.asked = Some(now);
-            if let Some(said) = self.answered(ask(), now) {
-                eprintln!("{said}");
-            }
+    /// Takes what asking whether a call is on gave this step, `heard`:
+    /// none while no answer has come, and otherwise a-call-is-on's answer,
+    /// none within it where it couldn't tell. It says so in the journal
+    /// when the answer changes, and gives the `calling` set's members.
+    /// When it can't tell, what was last known stands, for under
+    /// `CALL_UNSURE`, after which a call is taken to have ended, though
+    /// typed turns go as if one may be on until it answers
+    /// (`may_be_on_for_typed`).
+    fn heed(&mut self, now: Instant, heard: Option<Option<bool>>) -> Vec<String> {
+        if let Some(on) = heard
+            && let Some(said) = self.answered(on, now)
+        {
+            eprintln!("{said}");
         }
         classes::calling(self.on)
     }
@@ -1277,23 +1285,115 @@ impl Call {
     }
 }
 
-/// Whether a call is on in any account, as a-call-is-on says, or none when
-/// it can't tell. It asks about this machine alone (`--here`), since the
-/// `calling` set holds this machine's own UDP: a call on a laptop beside it
-/// would only put this machine's traffic ahead of the laptop's call on the
-/// same uplink.
-fn ask_here(users: &Path) -> Option<bool> {
-    let asked = Command::new("a-call-is-on")
-        .arg("--here")
-        .arg(users)
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    match asked.map(|s| s.code()) {
-        Ok(Some(0)) => Some(true),
-        Ok(Some(1)) => Some(false),
+/// a-call-is-on while it runs, from when, when it was last started, and
+/// why it last couldn't answer. The shaper never waits for it: while a
+/// program records, a-call-is-on takes two seconds to answer, and waited
+/// on, it would hold the shaper's 200 ms steps through every call (shaper
+/// hears calls round 1's F13).
+#[derive(Default)]
+struct Asking {
+    running: Option<(Child, Instant)>,
+    started: Option<Instant>,
+    why: Option<String>,
+}
+
+impl Asking {
+    /// What asking gave at `now`: none while a-call-is-on still runs or
+    /// isn't due, and otherwise its answer, none within it where it
+    /// couldn't tell. It starts a-call-is-on, by `start`, once
+    /// `CALL_EVERY` has passed since it last started, and stops one that
+    /// has run `CALL_LONGEST`.
+    fn poll(
+        &mut self,
+        now: Instant,
+        start: impl FnOnce() -> io::Result<Child>,
+    ) -> Option<Option<bool>> {
+        if let Some((child, since)) = &mut self.running {
+            let heard = match child.try_wait() {
+                Ok(Some(status)) => Some(meaning(status.code())),
+                Ok(None) if now.saturating_duration_since(*since) < CALL_LONGEST => return None,
+                Ok(None) | Err(_) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    None
+                }
+            };
+            let why = match heard {
+                Some(Some(_)) => None,
+                Some(None) => Some(said_on(child)),
+                None => Some(format!("it ran past {}s", CALL_LONGEST.as_secs())),
+            };
+            self.running = None;
+            self.say_why(why);
+            return Some(heard.flatten());
+        }
+        if self
+            .started
+            .is_some_and(|at| now.saturating_duration_since(at) < CALL_EVERY)
+        {
+            return None;
+        }
+        self.started = Some(now);
+        match start() {
+            Ok(child) => {
+                self.running = Some((child, now));
+                None
+            }
+            Err(error) => {
+                self.say_why(Some(format!("it couldn't start: {error}")));
+                Some(None)
+            }
+        }
+    }
+
+    /// Says in the journal why a-call-is-on couldn't answer, once for each
+    /// reason, so the reason it never answered can't hide again (shaper
+    /// hears calls round 1's F18).
+    fn say_why(&mut self, why: Option<String>) {
+        if let Some(why) = &why
+            && self.why.as_ref() != Some(why)
+        {
+            eprintln!("a-call-is-on couldn't answer: {why}");
+        }
+        self.why = why;
+    }
+}
+
+/// What a-call-is-on's exit code says: a call is on, none is, or none
+/// where it couldn't tell.
+fn meaning(code: Option<i32>) -> Option<bool> {
+    match code {
+        Some(0) => Some(true),
+        Some(1) => Some(false),
         _ => None,
     }
+}
+
+/// What a-call-is-on said on its way out, its last line, or that it said
+/// nothing.
+fn said_on(child: &mut Child) -> String {
+    let mut said = String::new();
+    if let Some(err) = child.stderr.as_mut() {
+        let _ = err.take(4096).read_to_string(&mut said);
+    }
+    said.lines()
+        .rev()
+        .find(|line| !line.trim().is_empty())
+        .map_or_else(|| "it said nothing".into(), str::to_owned)
+}
+
+/// Starts a-call-is-on, which says whether a call is on in any account. It
+/// asks about this machine alone (`--here`), since the `calling` set holds
+/// this machine's own UDP: a call on a laptop beside it would only put
+/// this machine's traffic ahead of the laptop's call on the same uplink.
+fn ask_here(users: &Path) -> io::Result<Child> {
+    Command::new("a-call-is-on")
+        .arg("--here")
+        .arg(users)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
 }
 
 /// Each set's members at this step: the slices as they stand, the sessions
@@ -1308,13 +1408,14 @@ fn sorted(
     let mut sets = classes::read(&options.cgroups);
     let typed;
     (sets.bulk5, typed) = classes::by_typing(&options.cgroups, sessions);
-    place_for_the_call(&mut sets, typed, call, now, || ask_here(&options.users));
+    let heard = call.asking.poll(now, || ask_here(&options.users));
+    place_for_the_call(&mut sets, typed, call, now, heard);
     sets.first = first.heed(&options.cgroups, &options.users);
     sets
 }
 
-/// Hears whether a call is on, by `ask`, and puts the units running a
-/// typed turn, `typed`, where that says. It hears first, so a call that
+/// Hears whether a call is on, by what asking gave, `heard`, and puts the
+/// units running a typed turn, `typed`, where that says. It hears first, so a call that
 /// starts this step takes a typed turn out of the video tin this step too,
 /// and it places them by whether a call may be on, so a call a-call-is-on
 /// has gone silent on still keeps them out of it (model calls ahead round
@@ -1324,9 +1425,9 @@ fn place_for_the_call(
     typed: Vec<String>,
     call: &mut Call,
     now: Instant,
-    ask: impl FnOnce() -> Option<bool>,
+    heard: Option<Option<bool>>,
 ) {
-    sets.calling = call.heed(now, ask);
+    sets.calling = call.heed(now, heard);
     classes::place_typed(sets, typed, call.may_be_on_for_typed());
 }
 
@@ -3415,8 +3516,112 @@ mod tests {
     /// answer `heard` at `now`.
     fn placed(call: &mut Call, heard: Option<bool>, now: Instant) -> classes::Sets {
         let mut sets = classes::Sets::default();
-        place_for_the_call(&mut sets, vec![WINDOW.into()], call, now, || heard);
+        place_for_the_call(&mut sets, vec![WINDOW.into()], call, now, Some(heard));
         sets
+    }
+
+    /// Starts `script` in a shell, as a stand-in for a-call-is-on.
+    fn sh(script: &str) -> io::Result<Child> {
+        Command::new("sh")
+            .args(["-c", script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+
+    /// What asking gives at `now` once the stand-in already running has
+    /// exited, waiting for it at most five seconds of the test's own time.
+    fn answer(asking: &mut Asking, now: Instant) -> Option<Option<bool>> {
+        for _ in 0..100 {
+            if let Some(heard) = asking.poll(now, || unreachable!("started again")) {
+                return Some(heard);
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+        None
+    }
+
+    // A call being on makes a-call-is-on take two seconds, and waited on,
+    // it held every 200 ms step through the call; one that hangs held the
+    // shaper for good (shaper hears calls round 1's F13 and F20). Asking
+    // never waits, and one past CALL_LONGEST is stopped and can't answer.
+    #[test]
+    fn asking_never_waits_on_a_call_is_on() {
+        let start = Instant::now();
+        let mut asking = Asking::default();
+        let began = Instant::now();
+        assert_eq!(asking.poll(start, || sh("exec sleep 30")), None);
+        assert_eq!(
+            asking.poll(start + CALL_EVERY, || unreachable!("started again")),
+            None,
+            "a-call-is-on was taken as answering while it ran"
+        );
+        assert_eq!(
+            asking.poll(start + CALL_LONGEST, || unreachable!("started again")),
+            Some(None),
+            "a-call-is-on that hung wasn't stopped and taken as unable to answer"
+        );
+        assert!(
+            began.elapsed() < Duration::from_secs(5),
+            "asking waited {:?} on a-call-is-on",
+            began.elapsed()
+        );
+        assert!(asking.running.is_none(), "the hung a-call-is-on was kept");
+        assert_eq!(asking.why.as_deref(), Some("it ran past 10s"));
+    }
+
+    // Each answer is taken in the step after a-call-is-on exits, and it's
+    // started again only once CALL_EVERY has passed since it last was.
+    #[test]
+    fn asking_takes_each_answer_once_it_comes() {
+        let start = Instant::now();
+        let mut asking = Asking::default();
+        assert_eq!(asking.poll(start, || sh("exit 0")), None);
+        assert_eq!(
+            answer(&mut asking, start),
+            Some(Some(true)),
+            "a call wasn't heard"
+        );
+        assert_eq!(
+            asking.poll(start + CALL_EVERY / 2, || unreachable!("started early")),
+            None,
+            "a-call-is-on was asked again before CALL_EVERY"
+        );
+        assert_eq!(asking.poll(start + CALL_EVERY, || sh("exit 1")), None);
+        assert_eq!(
+            answer(&mut asking, start + CALL_EVERY),
+            Some(Some(false)),
+            "no call wasn't heard"
+        );
+        assert_eq!(asking.why, None, "an answer kept a reason it couldn't");
+    }
+
+    // a-call-is-on that couldn't tell says why on its way out, which the
+    // shaper threw away, so it never answered for a month unseen (shaper
+    // hears calls round 1's F18). Its last line is kept, and one that
+    // can't start can't answer at once.
+    #[test]
+    fn asking_keeps_why_a_call_is_on_couldn_t_answer() {
+        let start = Instant::now();
+        let mut asking = Asking::default();
+        let script = "echo reading >&2; echo pw-dump as 1000: not permitted >&2; exit 69";
+        assert_eq!(asking.poll(start, || sh(script)), None);
+        assert_eq!(answer(&mut asking, start), Some(None));
+        assert_eq!(
+            asking.why.as_deref(),
+            Some("pw-dump as 1000: not permitted")
+        );
+        let gone = || Err(io::Error::new(io::ErrorKind::NotFound, "no such program"));
+        assert_eq!(
+            asking.poll(start + CALL_EVERY, gone),
+            Some(None),
+            "a-call-is-on that couldn't start was waited for"
+        );
+        assert_eq!(
+            asking.why.as_deref(),
+            Some("it couldn't start: no such program")
+        );
     }
 
     // A call heard this step takes a typed turn out of the video tin this
