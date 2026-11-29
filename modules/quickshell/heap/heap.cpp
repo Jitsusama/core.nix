@@ -126,7 +126,9 @@
 
 #include "heap.h"
 
+#include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QEvent>
 #include <QFile>
 #include <QtLogging>
 #include <QHash>
@@ -344,6 +346,7 @@ QString collectsByName(QV4::MemoryManager::CollectsBy by) {
 
 Heap::Heap(QJSEngine *engine, QObject *parent) : QObject(parent), engine(engine) {
     engine->handle()->memoryManager->gcStateMachine->collectTimings = true;
+    QCoreApplication::instance()->installEventFilter(this);
 }
 
 Heap *Heap::create(QQmlEngine * /*qmlEngine*/, QJSEngine *engine) { return new Heap(engine); }
@@ -1287,4 +1290,64 @@ double Heap::collected() const {
     for (const auto &step : engine->handle()->memoryManager->gcStateMachine->executionTiming)
         microseconds += step.rolling_sum;
     return static_cast<double>(microseconds) / MICROSECONDS_PER_MS;
+}
+
+// A collection asked in slices is started as a miss starts one, by runGC(),
+// which runs its first slice and leaves the rest to the event loop: each
+// slice runs states until 5 ms have passed, Qt's default, and queues the
+// next as a call to the engine (GCStateMachine::transition). The deadline
+// is read only between states, so a long one, a sweep or the wrappers'
+// destruction, can run past it; slices() says what each took. runGC()
+// returns at once while a cycle runs, since Qt holds the collector off
+// from its start to its sweep's end (gcBlocked), so a second asked here
+// would start nothing; it's refused so the caller knows. gc() asked
+// mid-cycle finishes the cycle under way rather than starting another
+// (MemoryManager::runFullGC's tryForceGCCompletion), so a closing's
+// collection takes over one left running.
+bool Heap::collectInSlices() {
+    QV4::MemoryManager *manager = engine->handle()->memoryManager;
+    if (manager->gcStateMachine->inProgress() ||
+        manager->gcBlocked != QV4::MemoryManager::Unblocked)
+        return false;
+    const double from = collected();
+    manager->runGC();
+    slicing = true;
+    slicedFrom = from;
+    longestSlice = 0;
+    slicesRun = 0;
+    sliceRun(collected() - from);
+    return true;
+}
+
+QVariantMap Heap::slices() const {
+    return {{QStringLiteral("total"), collected() - slicedFrom},
+            {QStringLiteral("longest"), longestSlice},
+            {QStringLiteral("slices"), slicesRun}};
+}
+
+void Heap::sliceRun(double ms) {
+    if (ms > 0) {
+        longestSlice = std::max(longestSlice, ms);
+        ++slicesRun;
+    }
+    if (engine->handle()->memoryManager->gcStateMachine->inProgress())
+        return;
+    slicing = false;
+    // Queued, so the launcher hears of it outside the event it ended in.
+    QMetaObject::invokeMethod(this, &Heap::slicesEnded, Qt::QueuedConnection);
+}
+
+// Each slice the event loop runs is a call queued to the engine, so while
+// one asked here runs, each such call is delivered here, as Qt would
+// deliver it next, to time it alone: read from the next event's start
+// instead, the deletions a slice makes, which send events of their own,
+// would split it. A call to the engine that isn't a slice is timed too,
+// counting only if it collected.
+bool Heap::eventFilter(QObject *watched, QEvent *event) {
+    if (!slicing || watched != engine || event->type() != QEvent::MetaCall)
+        return QObject::eventFilter(watched, event);
+    const double from = collected();
+    watched->event(event);
+    sliceRun(collected() - from);
+    return true;
 }
