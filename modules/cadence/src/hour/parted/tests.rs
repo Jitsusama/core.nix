@@ -158,6 +158,40 @@ fn a_file_the_change_renamed_is_shared_under_its_old_name() {
 }
 
 #[test]
+fn every_change_asked_is_read_from_one_fetch_and_one_the_host_lacks_alone() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let (dir, clone, url) = &history(root.path());
+    change(dir, 14, &|| drop(commit(dir, "a", "ours\n")), &|| {
+        drop(commit(dir, "a", "theirs\n"));
+    });
+    change(dir, 15, &|| drop(commit(dir, "b", "ours\n")), &|| {
+        drop(commit(dir, "b", "theirs\n"));
+    });
+    let both = read_all(clone, url, &BTreeSet::from([14, 15]));
+    assert_eq!(
+        both,
+        BTreeMap::from([
+            (14, Ok(vec!["a".to_owned()])),
+            (15, Ok(vec!["b".to_owned()]))
+        ]),
+        "two changes fetched at once didn't read as each alone"
+    );
+    let one_lacking = read_all(clone, url, &BTreeSet::from([14, 404]));
+    assert_eq!(
+        one_lacking.get(&14),
+        Some(&Ok(vec!["a".to_owned()])),
+        "a change the host lacks kept the other from being read"
+    );
+    assert!(
+        one_lacking[&404]
+            .as_ref()
+            .is_err_and(|why| why.contains("fetching the change")),
+        "the change the host lacks read as {:?}",
+        one_lacking[&404]
+    );
+}
+
+#[test]
 fn a_change_that_cannot_be_fetched_or_no_clone_says_why() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let (_, clone, url) = &history(root.path());

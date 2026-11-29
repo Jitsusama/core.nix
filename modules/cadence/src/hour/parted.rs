@@ -2,7 +2,7 @@
 //! of cadence's own clone of core, so the hour can tell a date waiting on
 //! the change's merge that main has moved files beneath.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
@@ -18,34 +18,66 @@ use crate::tracking::Tracking;
 const FETCHING_AT_MOST: Duration = Duration::from_mins(5);
 
 /// Joel's dates at risk and the list's own, from the asks list `asks` at
-/// `now`: a core change asked of cadence's clone `core` once however many
-/// pieces wait on it, with main fetched until once it comes, and a branch
-/// of the zone's gate's record under `state_home`. The heads of changes
+/// `now`: every core change they wait on asked of cadence's clone `core`
+/// at once, and a branch of the zone's gate's record under `state_home`.
+/// The changes are found first by a pass that reads none, since which
+/// pieces wait doesn't hang on what a change shares. The heads of changes
 /// no longer asked of are let go after.
 pub(super) fn dates_at_risk(state_home: &Path, core: &Path, asks: &str, now: i64) -> [Measure; 2] {
     let refusals = fs::read_to_string(state_home.join(REFUSALS)).ok();
-    let asked: RefCell<BTreeMap<u32, Shared>> = RefCell::new(BTreeMap::new());
-    let started = Instant::now();
-    let main_fetched = Cell::new(false);
-    let of_core = |number: u32| {
-        if let Some(known) = asked.borrow().get(&number) {
-            return known.clone();
-        }
-        let read = if started.elapsed() > FETCHING_AT_MOST {
-            Err("the hour's time for fetching changes ran out".to_owned())
-        } else {
-            let read = shared(core, crate::CORE, number, !main_fetched.get());
-            main_fetched.set(main_fetched.get() || read.is_ok());
-            read
-        };
-        asked.borrow_mut().insert(number, read.clone());
-        read
-    };
     let of_world = |branch: &str| drifted(refusals.as_deref(), branch, now);
+    let wanted = RefCell::new(BTreeSet::new());
+    let wants = |number: u32| -> Shared {
+        wanted.borrow_mut().insert(number);
+        Ok(Vec::new())
+    };
+    for which in [Tracking::His, Tracking::Derived] {
+        // Only the changes it asks of are wanted from this pass.
+        let _ = at_risk(asks, now, which, &wants, &of_world);
+    }
+    let asked = read_all(core, crate::CORE, &wanted.into_inner());
+    let of_core = |number: u32| {
+        asked
+            .get(&number)
+            .cloned()
+            .unwrap_or_else(|| Err(format!("core change {number} wasn't asked with the rest")))
+    };
     let measures = [Tracking::His, Tracking::Derived]
         .map(|which| at_risk(asks, now, which, &of_core, &of_world));
-    let_go(core, &asked.borrow());
+    let_go(core, &asked);
     measures
+}
+
+/// What each core change in `numbers` shares with main, asked of `clone`
+/// from `origin` in one fetch of main and every head, since a fetch each,
+/// one after another, started git anew every ten seconds or so and grew
+/// the kernel's memory for the hour by 200 MB on 28 November. A head the host
+/// lacks fails that fetch whole, so then each is fetched on its own as
+/// before, main with the first, until the time for fetching runs out.
+fn read_all(clone: &Path, origin: &str, numbers: &BTreeSet<u32>) -> BTreeMap<u32, Shared> {
+    if numbers.is_empty() {
+        return BTreeMap::new();
+    }
+    if clone.exists() && fetch(clone, origin, numbers, true).is_ok() {
+        return numbers
+            .iter()
+            .map(|&number| (number, parted(clone, number)))
+            .collect();
+    }
+    let started = Instant::now();
+    let mut main_fetched = false;
+    numbers
+        .iter()
+        .map(|&number| {
+            let read = if started.elapsed() > FETCHING_AT_MOST {
+                Err("the hour's time for fetching changes ran out".to_owned())
+            } else {
+                shared(clone, origin, number, !main_fetched)
+            };
+            main_fetched |= read.is_ok();
+            (number, read)
+        })
+        .collect()
 }
 
 /// Where cadence keeps the heads of the changes it reads.
@@ -93,14 +125,36 @@ fn shared(clone: &Path, origin: &str, number: u32, with_main: bool) -> Shared {
     if !clone.exists() {
         return Err("cadence keeps no clone of core yet".to_owned());
     }
-    let head = format!("{HEADS}{number}");
-    let wanted = format!("+refs/pull/{number}/head:{head}");
+    fetch(clone, origin, &BTreeSet::from([number]), with_main)?;
+    parted(clone, number)
+}
+
+/// Fetches the heads of the core changes `numbers` into `clone` from
+/// `origin`, and main with them when `with_main`, in one fetch.
+fn fetch(
+    clone: &Path,
+    origin: &str,
+    numbers: &BTreeSet<u32>,
+    with_main: bool,
+) -> Result<(), String> {
+    let wanted: Vec<String> = numbers
+        .iter()
+        .map(|number| format!("+refs/pull/{number}/head:{HEADS}{number}"))
+        .collect();
     let mut fetch = vec!["fetch", "--quiet", "--no-write-fetch-head", origin];
     if with_main {
         fetch.push(MAIN);
     }
-    fetch.push(&wanted);
-    git(clone, "fetching the change", &fetch).map_err(|err| err.to_string())?;
+    fetch.extend(wanted.iter().map(String::as_str));
+    git(clone, "fetching the change", &fetch)
+        .map(drop)
+        .map_err(|err| err.to_string())
+}
+
+/// The files core change `number`, its head as last fetched into `clone`,
+/// shares with main as last fetched, since the two parted.
+fn parted(clone: &Path, number: u32) -> Shared {
+    let head = format!("{HEADS}{number}");
     let parting = ["merge-base", MAIN_HERE, head.as_str()];
     let base = git(clone, "finding where it parted", &parting).map_err(|err| err.to_string())?;
     let changed = |to: &str| {
