@@ -10,9 +10,9 @@
 //! - a card on a call gives way from a fading link (fading.rs): both ask
 //!   the main loop to move the card (`Ask::Roam`), saying which they are.
 //! - Joel moves it from the launcher, or joins a network there (acts.rs),
-//!   each asked of the main loop as well. A network he leaves is no change
-//!   of point: the card goes off the air as he asked, with no point to
-//!   reach (`Costs::left`).
+//!   each asked of the main loop as well. A network he leaves or forgets,
+//!   or the radio he turns off, is no change of point: the card goes off
+//!   the air as he asked, with no point to reach (`Costs::left`).
 //! - Its access point asks it to, by a BSS transition request, which
 //!   wpa_supplicant heeds itself or wifid heeds by a move of its own
 //!   (transition.rs), heard as `BSSTransitionRequested`.
@@ -23,8 +23,10 @@
 //! `MARKED`, and a change no mark names is wpa_supplicant's own. wifid's
 //! own asks are marked before they go, as the card can leave its point
 //! before the ask returns, and the mark is taken back where the ask is
-//! refused (`Costs::unasked`), so it names no change it didn't ask for. A
-//! point's ask is marked as it's heard, heeded or not.
+//! refused (`Costs::unasked`), putting back the one it replaced, so it
+//! names no change it didn't ask for. A point's ask is marked as it's
+//! heard, heeded or not. A mark is taken only by the change it names: a
+//! landing that changes nothing, as a rekey's, leaves it waiting.
 //!
 //! A change runs from the card's first step off its point
 //! (`arrive::has_left`), as wpa_supplicant says it, to its join landing,
@@ -45,12 +47,10 @@
 //! Long because its cases, over half of it, stay beside the private
 //! steps they prove, as every module in wifid keeps them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use tokio::sync::watch;
 use tokio::time::{Duration, Instant};
-
-use std::collections::HashSet;
 
 use crate::arrive;
 use crate::calling::Calling;
@@ -216,17 +216,29 @@ impl Away {
     }
 }
 
+/// The way a card's next change was asked, when, and the mark it
+/// replaced, put back where this one's ask is refused.
+struct Mark {
+    way: Way,
+    at: Instant,
+    before: Option<Box<Mark>>,
+}
+
 /// Each card's change under way, the way its next is marked, and the
 /// point it last landed on, by the card's name.
 pub struct Costs {
     /// Whether Joel's on a call, as his session says.
     calling: watch::Receiver<Calling>,
-    marked: HashMap<String, (Way, Instant)>,
+    marked: HashMap<String, Mark>,
     away: HashMap<String, Away>,
     on: HashMap<String, String>,
-    /// The cards Joel took off their network, whose steps off their point
-    /// begin no change until they next land.
-    off: HashSet<String>,
+    /// The cards Joel is taking off the air, from when he asked, whose
+    /// first step off their point begins no change. One that takes no
+    /// step within `GIVES_UP`, as one already off, is let go.
+    off: HashMap<String, Instant>,
+    /// The cards that went off the air as Joel asked, whose steps begin
+    /// no change until they next land.
+    dropped: HashSet<String>,
 }
 
 impl Costs {
@@ -236,39 +248,50 @@ impl Costs {
             marked: HashMap::new(),
             away: HashMap::new(),
             on: HashMap::new(),
-            off: HashSet::new(),
+            off: HashMap::new(),
+            dropped: HashSet::new(),
         }
     }
 
     /// Takes in that the card was asked to change point this way at `now`,
     /// so a change it begins within `MARKED` is taken as this one.
     pub fn asked(&mut self, card: &str, way: Way, now: Instant) {
-        self.marked.insert(card.to_owned(), (way, now));
+        let before = self.marked.remove(card).map(Box::new);
+        let mark = Mark {
+            way,
+            at: now,
+            before,
+        };
+        self.marked.insert(card.to_owned(), mark);
     }
 
     /// Takes back the mark `asked` made at `at`, as its ask was refused,
-    /// leaving a newer mark as it is.
+    /// putting back the mark it replaced, and leaving a newer mark as it
+    /// is.
     pub fn unasked(&mut self, card: &str, at: Instant) {
-        if self
-            .marked
-            .get(card)
-            .is_some_and(|(_, marked)| *marked == at)
-        {
-            self.marked.remove(card);
+        if !self.marked.get(card).is_some_and(|mark| mark.at == at) {
+            return;
+        }
+        let before = self.marked.remove(card).and_then(|mark| mark.before);
+        if let Some(before) = before {
+            self.marked.insert(card.to_owned(), *before);
         }
     }
 
-    /// Takes in that Joel is taking the card off its network, before it's
-    /// asked to go: its step off its point and its next landing are no
-    /// change of point, as it went off the air as he asked. A change
-    /// already under way runs on, as it began before.
-    pub fn left(&mut self, card: &str) {
+    /// Takes in that Joel is taking the card off the air at `now`, before
+    /// it's asked to go: its first step off its point, and its next
+    /// landing, are no change of point, as it went off the air as he
+    /// asked. A change already under way runs on, as it began before, and
+    /// a card already off the air stays so.
+    pub fn left(&mut self, card: &str, now: Instant) {
         self.marked.remove(card);
-        self.off.insert(card.to_owned());
+        if !self.dropped.contains(card) {
+            self.off.insert(card.to_owned(), now);
+        }
     }
 
-    /// Takes back `left`, as the card wouldn't leave, so its next change
-    /// of point is one again.
+    /// Takes back `left`, as the card wouldn't go, so its next change of
+    /// point is one again.
     pub fn unleft(&mut self, card: &str) {
         self.off.remove(card);
     }
@@ -278,7 +301,8 @@ impl Costs {
     fn mark(&mut self, card: &str, now: Instant) -> Option<(Way, Instant)> {
         self.marked
             .remove(card)
-            .filter(|(_, at)| now.saturating_duration_since(*at) <= MARKED)
+            .filter(|mark| now.saturating_duration_since(mark.at) <= MARKED)
+            .map(|mark| (mark.way, mark.at))
     }
 
     /// Takes in the step wpa_supplicant newly says the card is at, `at`
@@ -286,7 +310,11 @@ impl Costs {
     /// step off its point begins a change from the point it last landed
     /// on, or from `at` for one wifid hasn't seen land since it started.
     pub fn stepped(&mut self, card: &str, step: &str, at: Option<&str>, now: Instant) {
-        if !arrive::has_left(step) || self.away.contains_key(card) || self.off.contains(card) {
+        if !arrive::has_left(step) || self.away.contains_key(card) || self.dropped.contains(card) {
+            return;
+        }
+        if self.off.remove(card).is_some() {
+            self.dropped.insert(card.to_owned());
             return;
         }
         let from = self.on.get(card).map(String::as_str).or(at);
@@ -307,10 +335,10 @@ impl Costs {
     /// Takes in the card's join landing at `now` on `to`, or a point wifid
     /// can't name, and says the change it ends where one was begun during
     /// a call. One with no step off its point heard, a new point said at
-    /// once, is a change only where it's another point than the last.
+    /// once, is a change only where it's another point than the last, and
+    /// only that takes the card's mark.
     pub fn landed(&mut self, card: &str, to: Option<&str>, now: Instant) -> Option<Moved> {
-        let mark = self.mark(card, now);
-        let was_off = self.off.remove(card);
+        let was_dropped = self.dropped.remove(card);
         let before = match to {
             Some(to) => self.on.insert(card.to_owned(), to.to_owned()),
             None => self.on.remove(card),
@@ -331,16 +359,19 @@ impl Costs {
             let to = to.map(str::to_owned);
             return Some(away.into_moved(card, End::Landed { to, gap }));
         }
-        // A card Joel took off its network went off the air as he asked,
-        // so where it lands next is no change from the point it left.
-        if was_off {
+        // A card Joel took off the air went as he asked, so where it lands
+        // next is no change from the point it left. One landing before it
+        // went, as a try under way does, is going still. Either ends the
+        // join a mark names, as the one Joel asked after leaving.
+        if was_dropped || self.off.contains_key(card) {
+            self.marked.remove(card);
             return None;
         }
         let (from, to) = (before?, to?);
         if from.eq_ignore_ascii_case(to) || !call.on(now) {
             return None;
         }
-        let (way, gap) = match mark {
+        let (way, gap) = match self.mark(card, now) {
             Some((way, at)) => (way, Gap::AtMost(now.saturating_duration_since(at))),
             None => (Way::Own, Gap::Unseen),
         };
@@ -374,7 +405,9 @@ impl Costs {
             })
             .collect();
         self.marked
-            .retain(|_, (_, at)| now.saturating_duration_since(*at) <= MARKED);
+            .retain(|_, mark| now.saturating_duration_since(mark.at) <= MARKED);
+        self.off
+            .retain(|_, at| now.saturating_duration_since(*at) <= GIVES_UP);
         let mut said: Vec<Moved> = ended
             .into_iter()
             .filter_map(|(card, end)| {
@@ -393,6 +426,7 @@ impl Costs {
         self.marked.remove(card);
         self.on.remove(card);
         self.off.remove(card);
+        self.dropped.remove(card);
         let away = self.away.remove(card).filter(|away| away.in_call)?;
         let call = *self.calling.borrow();
         let gone = now.saturating_duration_since(away.left);
@@ -814,7 +848,7 @@ mod tests {
         let now = Instant::now();
         let (mut costs, calling) = on_the_desk(now);
         call(&calling, true, now);
-        costs.left("wlan0");
+        costs.left("wlan0", now);
         costs.stepped("wlan0", "disconnected", Some(DESK), now + ms(20));
 
         assert_eq!(
@@ -844,7 +878,7 @@ mod tests {
         let now = Instant::now();
         let (mut costs, calling) = on_the_desk(now);
         call(&calling, true, now);
-        costs.left("wlan0");
+        costs.left("wlan0", now);
         costs.unleft("wlan0");
 
         assert_eq!(
@@ -876,6 +910,90 @@ mod tests {
                 .map(|moved| moved.way),
             Some(Way::Steered),
             "taking back an older ask took a newer mark"
+        );
+    }
+
+    #[test]
+    fn a_refused_ask_puts_back_the_mark_it_replaced() {
+        let now = Instant::now();
+        let (mut costs, calling) = on_the_desk(now);
+        call(&calling, true, now);
+        costs.asked("wlan0", Way::Steered, now);
+        costs.asked("wlan0", Way::Fading, now + ms(5));
+        costs.unasked("wlan0", now + ms(5));
+
+        assert_eq!(
+            moved(&mut costs, None, now + ms(10)).map(|moved| moved.way),
+            Some(Way::Steered),
+            "a refused give-way lost the steered move's mark it replaced"
+        );
+    }
+
+    #[test]
+    fn a_landing_that_changes_nothing_leaves_the_mark_waiting() {
+        let now = Instant::now();
+        let (mut costs, calling) = on_the_desk(now);
+        call(&calling, true, now);
+        costs.asked("wlan0", Way::Chosen, now);
+        // A rekey on its own point: its handshake, then done there again.
+        costs.stepped("wlan0", "group_handshake", Some(DESK), now + ms(10));
+        assert_eq!(
+            costs.landed("wlan0", Some(DESK), now + ms(20)),
+            None,
+            "a rekey on its own point was said as a change"
+        );
+
+        assert_eq!(
+            moved(&mut costs, None, now + ms(30)).map(|moved| moved.way),
+            Some(Way::Chosen),
+            "a rekey's landing took the mark of the move after it"
+        );
+    }
+
+    #[test]
+    fn a_try_landing_before_its_leave_goes_is_no_change() {
+        let now = Instant::now();
+        let (mut costs, calling) = on_the_desk(now);
+        call(&calling, true, now);
+        costs.stepped("wlan0", "disconnected", Some(DESK), now);
+        // Left between tries; a try lands before it's taken off.
+        costs.left("wlan0", now + ms(100));
+        assert_eq!(
+            costs.landed("wlan0", Some(DESK), now + ms(900)),
+            None,
+            "its own point again, changed nothing"
+        );
+        costs.left("wlan0", now + ms(1000));
+        costs.stepped("wlan0", "disconnected", Some(DESK), now + ms(1010));
+
+        assert_eq!(
+            costs.lapsed(now + GIVES_UP * 2),
+            Vec::<Moved>::new(),
+            "the leave taking it off its try was said as a change never landed"
+        );
+        assert_eq!(
+            costs.landed("wlan0", Some(HALL), now + GIVES_UP * 3),
+            None,
+            "the join after the leave was said as a move"
+        );
+    }
+
+    #[test]
+    fn a_leave_whose_card_never_steps_lets_go_of_it() {
+        let now = Instant::now();
+        let (mut costs, calling) = on_the_desk(now);
+        call(&calling, true, now);
+        costs.left("wlan0", now);
+        assert_eq!(
+            costs.lapsed(now + GIVES_UP + ms(1)),
+            [],
+            "nothing was under way"
+        );
+
+        assert_eq!(
+            moved(&mut costs, None, now + GIVES_UP + ms(10)).map(|moved| moved.way),
+            Some(Way::Own),
+            "a leave that never took the card off hid its change for good"
         );
     }
 }

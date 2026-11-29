@@ -3174,10 +3174,13 @@ impl Wifid<'_> {
                 return;
             }
             Ask::Radio { on, done } => {
-                let _ = done.send(radio(on));
+                let _ = done.send(self.turn_radio(on));
                 return;
             }
-            Ask::Forget { name, done } => (self.store.forget(&name).map(|_| ()), done),
+            Ask::Forget { name, done } => {
+                let _ = done.send(self.forget(&name).await);
+                return;
+            }
             Ask::Trust {
                 name,
                 trusted,
@@ -3192,17 +3195,64 @@ impl Wifid<'_> {
         let _ = done.send(answer);
     }
 
-    /// Takes every card on the network off it.
-    async fn leave(&self, name: &str) -> Result<(), Refused> {
-        let cards: Vec<String> = self
-            .state
+    /// The cards on a network, or on any where `name` is none.
+    fn cards_on(&self, name: Option<&str>) -> Vec<String> {
+        self.state
             .borrow()
             .described()
             .cards
             .into_iter()
-            .filter(|card| card.network.as_deref() == Some(name))
+            .filter(|card| {
+                card.network.is_some()
+                    && name.is_none_or(|name| card.network.as_deref() == Some(name))
+            })
             .map(|card| card.name)
-            .collect();
+            .collect()
+    }
+
+    /// Forgets the network. Its cards go off the air as Joel asked, so the
+    /// disconnect it makes is no change of point for what one during a
+    /// call costs, said so before it's asked, and taken back where it's
+    /// refused.
+    async fn forget(&self, name: &str) -> Result<(), Refused> {
+        let cards = self.cards_on(Some(name));
+        let now = Instant::now();
+        for card in &cards {
+            self.costs.borrow_mut().left(card, now);
+        }
+        let forgot = match self.store.forget(name) {
+            Ok(_) => self.given_everything().await,
+            Err(failure) => Err(refused(failure)),
+        };
+        if forgot.is_err() {
+            for card in &cards {
+                self.costs.borrow_mut().unleft(card);
+            }
+        }
+        forgot
+    }
+
+    /// Turns every Wi-Fi radio on or off. Turned off, each card on a
+    /// network goes off the air as Joel asked, which is no change of point
+    /// for what one during a call costs, said so before it's asked.
+    fn turn_radio(&self, on: bool) -> Result<(), Refused> {
+        let cards = if on { Vec::new() } else { self.cards_on(None) };
+        let now = Instant::now();
+        for card in &cards {
+            self.costs.borrow_mut().left(card, now);
+        }
+        let turned = radio(on);
+        if turned.is_err() {
+            for card in &cards {
+                self.costs.borrow_mut().unleft(card);
+            }
+        }
+        turned
+    }
+
+    /// Takes every card on the network off it.
+    async fn leave(&self, name: &str) -> Result<(), Refused> {
+        let cards = self.cards_on(Some(name));
         if cards.is_empty() {
             return Err(Refused::NotJoined);
         }
@@ -3232,7 +3282,7 @@ impl Wifid<'_> {
         // A leave is no change of point for what one during a call costs,
         // said so before it's asked, as the card can step off its point
         // before the disconnect returns.
-        self.costs.borrow_mut().left(card);
+        self.costs.borrow_mut().left(card, Instant::now());
         // Between one try and the next, as a way back is or a card that
         // fell off, wpa_supplicant refuses a disconnect and would join at
         // its next try, so the card is taken off that try as it begins
@@ -3278,6 +3328,9 @@ impl Wifid<'_> {
         let Some(asked) = self.leaving.borrow().get(card).copied() else {
             return;
         };
+        // Said again before it's asked, as a try that landed since Joel
+        // left the card ended the leave's first say (`Costs::left`).
+        self.costs.borrow_mut().left(card, Instant::now());
         let left = async {
             interface(self.bus, self.supplicant.get_interface(card).await?)
                 .await?
@@ -3298,10 +3351,13 @@ impl Wifid<'_> {
             }
             // Tried again only at the try's end (`settled`), so said in
             // full: the card may stay on a network Joel left.
-            Err(error) => println!(
-                "<4>{card} wasn't taken off its next try, so may join the network Joel left: \
-                 {error}"
-            ),
+            Err(error) => {
+                self.costs.borrow_mut().unleft(card);
+                println!(
+                    "<4>{card} wasn't taken off its next try, so may join the network Joel \
+                     left: {error}"
+                );
+            }
         }
     }
 
