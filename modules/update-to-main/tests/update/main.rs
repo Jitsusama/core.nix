@@ -2499,6 +2499,68 @@ fn a_host_timing_out_on_a_hold_says_so_rather_than_blaming_the_token() {
     );
 }
 
+/// A host that refuses the account's token on the hold's comparison, and
+/// again on showing main, has said what is wrong: the hold stays untold,
+/// and the stop says the token was refused, rather than give curl's two
+/// bare failures, which send a person after the host.
+#[test]
+fn a_host_refusing_the_token_on_a_hold_says_so() {
+    for code in ["401", "403"] {
+        let mut world = api_on(World::hosted_from(following(), counted_token));
+        world.config.tools.curl = refusing_curl(&world.root, code);
+        let pinned = world.core_commit("pinned", true);
+        let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+        let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&one);
+        assert_eq!(world.update().1, following_done(&one, &pinned));
+        let origin = format!("file://{}", world.origin.display());
+        let copy = world.config.follows_folder().join("core.git");
+        git(&copy, &["fetch", "--quiet", &origin, "main"]);
+        held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+        let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&two);
+        let kept = world.config.reads().join(&two);
+        fs::write(world.root.join("refuse"), kept.display().to_string()).unwrap();
+        let Line::Refused { why, .. } = world.update().1 else {
+            panic!("a host that refused the token with {code} lifted the hold of main's commit")
+        };
+        assert!(
+            why.contains("couldn't be told"),
+            "a hold the host refused the token on with {code} was refused for another reason: {why}"
+        );
+        assert!(
+            why.contains(&format!(
+                "the host refused the account's token ({code}) when asked for main at {}",
+                &two[..12]
+            )),
+            "a host that refused the token with {code} didn't say so: {why}"
+        );
+    }
+}
+
+/// A curl that, once the world's `refuse` file names where the read of a
+/// head's folder is kept and that read is there, is answered `code` for
+/// every ask, as a host refusing the account's token answers.
+fn refusing_curl(world_root: &Path, code: &str) -> PathBuf {
+    let root = world_root.display();
+    let refusing = world_root.join("refusing-curl");
+    write_program(
+        &refusing,
+        &format!(
+            "{}\nif [ -e {root}/refuse ]; then read -r kept < {root}/refuse; \
+             if [ -e \"$kept\" ]; then \
+             echo 'https://api.example/repos/kestrel/core answered {code}'; \
+             echo 'curl: (22) The requested URL returned error: {code}' >&2; exit 22; \
+             fi; fi; exec {} \"$@\"\n",
+            stand_in_head(),
+            program("curl").display()
+        ),
+    );
+    refusing
+}
+
 /// A curl that, once the world's `slow` file names where the read of a
 /// head's folder is kept and that read is there, times out on every ask,
 /// as curl does past its `--max-time`.
