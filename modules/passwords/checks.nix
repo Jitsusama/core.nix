@@ -173,6 +173,24 @@ onLinux {
           ${./tests/copier-keeps-a-secret-in-memory.py}
         touch $out
       '';
+  # The passwords daemon a machine installs is built with no cargo feature:
+  # none named for its build or its tests, and none on by default in its
+  # Cargo.toml. Only passwords-holds-no-secret's build, handed words, lets
+  # holding kitty's socket stand alone on a kernel before 6.5, and a
+  # machine's daemon that did would type into a kitty it can't prove made
+  # its own listener. It's read from the account's packages, and fails
+  # too when it finds no passwords there, rather than proving nothing.
+  a-machines-passwords-build-has-no-cargo-feature =
+    let
+      built =
+        lib.filter (package: (package.pname or null) == "passwords")
+          (account graphical).home.packages;
+      cargo = builtins.fromTOML (builtins.readFile ./Cargo.toml);
+      featureless = package: package.cargoBuildFeatures == [ ] && package.cargoCheckFeatures == [ ];
+    in
+    holds "a-machines-passwords-build-has-no-cargo-feature"
+      "A machine's passwords daemon is built with a cargo feature, or none is installed to read."
+      (lib.length built == 1 && lib.all featureless built && (cargo.features.default or [ ]) == [ ]);
   # clippy finds nothing in the passwords daemon, its tests included.
   passwords-passes-clippy = passesClippy "passwords-passes-clippy" (
     pkgs.callPackage ./package.nix { }

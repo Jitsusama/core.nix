@@ -167,6 +167,11 @@
   a-mac-sudo-takes-touch-id = ''
     every Mac's sudo lets Touch ID answer it, in the file macOS updates keep
   '';
+  a-machines-passwords-build-has-no-cargo-feature = ''
+    the passwords daemon a machine installs is built with no cargo feature, for its build or its
+    tests, and none on by default, so only the tests' own build lets holding kitty's socket stand
+    alone where the kernel can't say who made it listen
+  '';
   a-machines-unfree-names-join-cores-on-darwin = ''
     an unfree package a Mac names for itself is allowed beside those core names, and the Mac
     workstation, with every module core gives a Mac, still refuses one nobody names
