@@ -33,6 +33,7 @@
 //! so a failure on a busy host isn't taken for one on an idle host.
 
 use std::cell::Cell;
+use std::io::Write;
 use std::sync::Once;
 use std::time::{Duration, Instant};
 
@@ -200,7 +201,14 @@ pub fn busyness() -> f64 {
         Ok(ready) => ready / f64::from(processors()),
         Err(why) => {
             UNREAD_SAID.call_once(|| {
-                eprintln!("test-pace: {why}, so each bound is paced as on an idle host");
+                // Written to stderr itself rather than by eprintln!, which
+                // libtest captures for the test that happens to read first
+                // and shows only if that one fails: said once, the note
+                // would then be lost to the test that does fail.
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "test-pace: {why}, so each bound is paced as on an idle host"
+                );
             });
             0.0
         }
