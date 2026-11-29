@@ -15,7 +15,8 @@
 // sources' waking counts home found after its fill as a slice, which only
 // home's fill leaves to one, searching home again but for a chord. What
 // was presented is said by
-// place, each change timed from the earliest line not yet drawn
+// place, each change timed from the earliest line not yet drawn, and a
+// drawer only from a key its own opening heard shortly before
 // (launcher/Presented.js). A closing makes again only the spots of the
 // things whose stamp moved (launcher/Spots.js). y's flash starts its
 // time a turn after the frame that draws it, only for the newest yank
@@ -51,6 +52,33 @@ QtObject {
     function check(failures, what, got, want) {
         if (got !== want)
             failures.push(`${what}: got ${got}, wanted ${want}`);
+    }
+
+    // An opening's chord is felt from as its frame was heard, however late
+    // openDrawn runs after it, so the keys' and the acts' handlers before
+    // it never lengthen the chord's figure (Presented.chordBefore).
+    function chordBefore(failures) {
+        // The chord at wall 1000, the frame heard at mono 5040, and the
+        // two clocks read 30 ms after it, at mono 5070 and wall 1070.
+        const steady = (mono, wall) => [() => mono, () => wall];
+        check(failures, "a chord is felt to its frame as heard, not to now",
+            Presented.chordBefore(1000, 5040, ...steady(5070, 1070)), 40);
+        check(failures, "read as the frame is heard, the chord's time is all of it",
+            Presented.chordBefore(1000, 5070, ...steady(5070, 1070)), 70);
+        check(failures, "read later, the chord's time holds",
+            Presented.chordBefore(1000, 5040, ...steady(5500, 1500)), 40);
+        check(failures, "with no chord, none is felt",
+            Presented.chordBefore(-1, 5040, ...steady(5070, 1070)), -1);
+        check(failures, "a fraction of a millisecond is rounded, not cut",
+            Presented.chordBefore(1000, 5040.6, ...steady(5070, 1070)), 41);
+
+        // Each read 10 ms after the one before, as a busy thread may: the
+        // monotonic clock read first puts the chord's figure 10 ms long,
+        // never short, so a delay never flatters the 50 ms bar.
+        let clocksRead = 0;
+        const readFirst = (at) => () => at + 10 * clocksRead++;
+        check(failures, "a delay between the clocks' reads lengthens the chord's figure",
+            Presented.chordBefore(1000, 5040, readFirst(5070), readFirst(1070)), 50);
     }
 
     // An opening says what its own work went on, slowest first, so the
@@ -1907,10 +1935,33 @@ QtObject {
             Pacing.drawerCame(false, 0, true), "the frame after its letter");
     }
 
+    // A For You drawer said it was presented 785660 ms from its key, and
+    // another 392870 (Joel's journal, 27 November): the key kept while a
+    // drawer served apart was awaited timed one that came minutes on, or
+    // in a later opening. A drawer is timed only from a key of its own
+    // opening, pressed shortly before.
+    function drawersFromTheirKeys(failures) {
+        check(failures, "a drawer a round trip after its key is timed from it",
+            Presented.drawerKeyed(1000, 0, 1071), 1000);
+        check(failures, "and one just inside the bound still is",
+            Presented.drawerKeyed(1000, 0, 10999), 1000);
+        check(failures, "but one made as long after its key as the bound isn't",
+            Presented.drawerKeyed(1000, 0, 11000), 0);
+        check(failures, "nor one minutes on in the same opening",
+            Presented.drawerKeyed(1000, 0, 393870), 0);
+        check(failures, "nor one whose key was pressed before the launcher last shut",
+            Presented.drawerKeyed(1000, 1500, 2000), 0);
+        check(failures, "nor one no key brought", Presented.drawerKeyed(0, 0, 50), 0);
+        check(failures, "a key pressed since the launcher shut times its drawer",
+            Presented.drawerKeyed(2000, 1500, 2060), 2000);
+    }
+
     function run() {
         const failures = [];
         const every = 250;
         drawers(failures);
+        drawersFromTheirKeys(failures);
+        chordBefore(failures);
 
         const first = Pacing.heard(Pacing.rested(), 1000, every);
         check(failures, "the first change is taken at once", first.now, true);

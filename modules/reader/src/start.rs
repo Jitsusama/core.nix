@@ -188,17 +188,11 @@ fn escaped(words: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn folder(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("reader-start-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        dir
-    }
+    use crate::test_folder::TestFolder;
 
     #[test]
     fn it_finds_markdown_under_the_folders_but_not_hidden_or_built_or_too_deep() {
-        let home = folder("around");
+        let home = TestFolder::new("start-around");
         for path in [
             "notes.md",
             "src/project/README.md",
@@ -224,12 +218,11 @@ mod tests {
             Instant::now() + Duration::from_secs(5),
         );
         assert_eq!(left, [home.join("src/project/README.md")]);
-        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]
     fn the_files_read_lately_come_from_the_places_kept() {
-        let state = folder("lately");
+        let state = TestFolder::new("start-lately");
         let places = state.join("reader").join("places");
         std::fs::create_dir_all(&places).unwrap();
         let page = state.join("page.md");
@@ -246,7 +239,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(lately(&state), [page]);
-        std::fs::remove_dir_all(&state).unwrap();
     }
 
     #[test]

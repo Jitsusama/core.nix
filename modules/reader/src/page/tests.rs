@@ -1,5 +1,6 @@
 use super::{Setter, Width};
 use crate::numbers::i32_of;
+use crate::test_folder::TestFolder;
 
 #[path = "code_tests.rs"]
 mod code;
@@ -95,15 +96,13 @@ fn a_window_wider_than_the_whole_page_widens_the_measure_by_half_up_to_80_charac
 
 #[test]
 fn a_page_set_for_a_wide_window_is_its_widened_measure_wide() {
-    let dir = std::env::temp_dir().join(format!("reader-wide-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("wide");
     let file = dir.join("page.md");
     std::fs::write(&file, format!("{OPENING}{OPENING}")).expect("the file");
     let mut setter = Setter::new(file.to_str().expect("a path"));
     let wide = Width::for_window(2560.0);
     setter.fit(wide);
     let (page, _) = setter.set().expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     assert!(
         (page.frame.size().x.to_pt() - wide.page_pt()).abs() < 0.01,
         "the page is {} pt wide, not {} pt",
@@ -133,8 +132,7 @@ fn the_first_screen_sets_the_block_after_a_long_one_it_opens_at() {
     let long = "Words enough to run on. ".repeat(400);
     for (after, known) in [("After it.", true), (long.as_str(), false)] {
         let markdown = format!("# Title\n\nThe lede.\n\n{long}\n\n{after}\n\nAnd more.\n");
-        let dir = std::env::temp_dir().join(format!("reader-first-{}-{known}", std::process::id()));
-        std::fs::create_dir_all(&dir).expect("a folder");
+        let dir = TestFolder::new(&format!("first-{known}"));
         let file = dir.join("page.md");
         std::fs::write(&file, &markdown).expect("the file");
         let path = file.to_str().expect("a path");
@@ -146,7 +144,6 @@ fn the_first_screen_sets_the_block_after_a_long_one_it_opens_at() {
             .expect("the long paragraph is a tall block");
         let first =
             super::set_first(path, Some(long_block), Width::for_window(720.0)).expect("set");
-        std::fs::remove_dir_all(&dir).expect("cleaned");
         let starts = crate::place::starts(&first.page.frame);
         assert!(first.rest.is_some(), "the first screen sets the whole page");
         assert!(
@@ -163,14 +160,12 @@ fn the_first_screen_sets_the_block_after_a_long_one_it_opens_at() {
 
 #[test]
 fn a_page_set_for_a_narrow_window_is_its_measure_wide_and_keeps_to_it() {
-    let dir = std::env::temp_dir().join(format!("reader-narrow-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("narrow");
     let file = dir.join("page.md");
     std::fs::write(&file, OPENING).expect("the file");
     let mut setter = Setter::new(file.to_str().expect("a path"));
     setter.fit(Width::for_window(360.0));
     let (page, _) = setter.set().expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     assert!(
         (page.frame.size().x.to_pt() - 312.0).abs() < 0.01,
         "the page is {} pt wide, not its measure",
@@ -217,14 +212,12 @@ fn a_narrow_pages_code_keeps_its_ground_on_the_page() {
     // A narrow window's page is its measure alone, with no margin for a
     // block's ground to hang into, so a short block's ground keeps to
     // the measure rather than being cut flush with its words.
-    let dir = std::env::temp_dir().join(format!("reader-narrow-code-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("narrow-code");
     let file = dir.join("page.md");
     std::fs::write(&file, format!("{OPENING}```\nlet code = here;\n```\n")).expect("the file");
     let mut setter = Setter::new(file.to_str().expect("a path"));
     setter.fit(Width::for_window(360.0));
     let (page, _) = setter.set().expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     let wide = page.frame.size().x.to_pt();
     let mut shapes = Vec::new();
     shapes_across(&page.frame, 0.0, &mut shapes);
@@ -242,8 +235,7 @@ fn a_narrow_page_hyphenates_as_a_typesetter_would() {
     // Every narrow window from 180 to 360 pt, so the rules hold at any
     // measure rather than at one that happens to break well.
     let markdown = "When you use two or more headings, GitHub automatically generates a table of contents that you can access by clicking the \"Outline\" menu icon {% octicon \"list-unordered\" aria-label=\"Table of Contents\" %} within the file header. Each heading title is listed in the table of contents and you can click a title to navigate to the selected section.\n";
-    let dir = std::env::temp_dir().join(format!("reader-hyphens-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new("hyphens");
     let file = dir.join("page.md");
     std::fs::write(&file, markdown).expect("the file");
     let mut setter = Setter::new(file.to_str().expect("a path"));
@@ -269,22 +261,18 @@ fn a_narrow_page_hyphenates_as_a_typesetter_would() {
             }
         }
     }
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// The page a file holding `markdown` sets, as the window's is. Each
-/// test names its own, since tests set pages at once and each removes
-/// its folder when done.
+/// The page a file holding `markdown` sets, as the window's is, in a
+/// folder of its own named for `name`.
 fn page_of(name: &str, markdown: &str) -> super::Page {
-    let dir = std::env::temp_dir().join(format!("reader-pitch-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a folder");
+    let dir = TestFolder::new(&format!("pitch-{name}"));
     let file = dir.join("page.md");
     std::fs::write(&file, markdown).expect("the file");
     let (page, _) = Setter::new(file.to_str().expect("a path"))
         .set()
         .expect("set");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
     page
 }
 

@@ -396,6 +396,11 @@
         "check": "once its check passes",
         "from": "from {from} \u00b7 {kind}",
         "unfound": "not gone to \u00b7 neither its window nor its session is here",
+        "unlisted": "the link named a look For You doesn't hold",
+        "unlistedWhy": "it may have been settled and let go since, or never left on this machine",
+        "unheard": "the link's look opens once For You has heard its looks",
+        "neverHeard": "the link's look can't be found, as For You hasn't heard its looks",
+        "neverHeardWhy": "the to-do daemon hasn't told them in the ten seconds since the link came",
         "blocks": "blocks {count} session",
         "blocksMany": "blocks {count} sessions",
         "due": "due {time}",
@@ -427,6 +432,9 @@
         "unanswered:unheard": "{choice} not answered yet \u00b7 no answer",
         "asksYou": "asks you",
         "followsUnsaid": "it doesn't say what follows",
+        "heldBack": "{count} worded as the launcher's own acts, so not offered",
+        "heldUnvouched": "{count} with a character the launcher can't vouch for, so not offered",
+        "heldLong": "{count} too long to check, so not offered",
         "ifNothing": "it goes quiet into History 3 days after it came",
         "expires": "it expires into History at {clock}",
         "review": "{at} review",
@@ -460,6 +468,11 @@
       "id": "on:waiting:choices",
       "in": "on:waiting",
       "name": "Choices"
+    },
+    {
+      "id": "on:waiting:heldBack",
+      "in": "on:waiting",
+      "name": "Held Back"
     },
     {
       "id": "on:waiting:ifNothing",
@@ -711,6 +724,11 @@
       "id": "on:waiting:history:looks",
       "in": "on:waiting:history",
       "name": "Looks"
+    },
+    {
+      "id": "on:waiting:history:elsewhere",
+      "in": "on:waiting:history",
+      "name": "Elsewhere"
     },
     {
       "id": "on:moved",
