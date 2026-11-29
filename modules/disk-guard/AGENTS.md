@@ -86,6 +86,8 @@ or launchd, and [`home.nix`][2] the account's.
 - **Sizing.** A survey walks a candidate to size it only when its stamp
   moved since an earlier survey sized it: the newest change time of the
   entry and of its folders one and two levels down, a plain file's own.
+  It goes into a writable subvolume as the walks do, so a target made at
+  the top of a tree the broker cloned moves its root's stamp too.
   A file made, renamed or deleted in any of them moves it, so a target
   cargo builds in again moves by its profiles' `deps`, `build`,
   `incremental` and `.fingerprint`. A write to a file already there, or

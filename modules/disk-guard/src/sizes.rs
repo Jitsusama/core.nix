@@ -236,8 +236,9 @@ impl Sizes {
 }
 
 /// When anything near the top of `path` last changed: the newest change
-/// time of the entry and of the folders one and two levels below it on
-/// its filesystem, or a plain file's own. A file made, renamed or deleted
+/// time of the entry and of the folders one and two levels below it that
+/// a walk goes into, its own filesystem and any writable subvolume
+/// `pool::within` lets through, or a plain file's own. A file made, renamed or deleted
 /// in any of those folders moves it, as does a write to a plain file; a
 /// write to a file already in a folder doesn't, nor a change three levels
 /// down or deeper. Cargo writes each new file of a target in a profile's
@@ -245,6 +246,12 @@ impl Sizes {
 /// target is stamped in a few dozen reads rather than a walk of 100,000
 /// files. Not a number when the entry or a folder in reach can't be read,
 /// or when the newest change is too recent to tell from one to come.
+///
+/// It lists folders by path, so a folder swapped for a link between its
+/// check and its listing is followed. That's safe only over folders the
+/// guard's own account, or root, alone writes, as every source that sizes
+/// is today; a source over a folder other accounts write would need it
+/// read through `anchor`'s no-follow opens instead.
 pub fn stamp(path: &Path) -> f64 {
     let read = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -254,11 +261,12 @@ pub fn stamp(path: &Path) -> f64 {
     };
     let mut newest = changed(&meta);
     if meta.is_dir() {
-        let device = meta.dev();
-        let mut level = vec![path.to_owned()];
+        // Each folder goes with its own device, as in the walk, so a
+        // subvolume is judged once, where the device changes.
+        let mut level = vec![(path.to_owned(), meta.dev())];
         for _ in 0..STAMP_DEPTH {
             let mut deeper = Vec::new();
-            for dir in level {
+            for (dir, device) in level {
                 let Ok(entries) = fs::read_dir(&dir) else {
                     return f64::NAN;
                 };
@@ -272,13 +280,15 @@ pub fn stamp(path: &Path) -> f64 {
                     // A folder gone since it was listed changed the one
                     // listing it, whose own time says so.
                     let Ok(meta) = entry.metadata() else { continue };
-                    // A walk never leaves the entry's filesystem, so its
-                    // size holds nothing another one changed.
-                    if meta.dev() != device {
+                    // A walk goes into a writable subvolume, as a tree a
+                    // broker clones is, but no other filesystem, so its
+                    // size holds nothing a mount changed.
+                    let path = entry.path();
+                    if meta.dev() != device && !crate::pool::within(&dir, &path) {
                         continue;
                     }
                     newest = newest.max(changed(&meta));
-                    deeper.push(entry.path());
+                    deeper.push((path, meta.dev()));
                 }
             }
             level = deeper;

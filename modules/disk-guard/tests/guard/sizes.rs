@@ -280,3 +280,28 @@ fn an_old_size_is_walked_again_a_tenth_of_the_record_at_a_time() {
         "a size walked just now was walked again"
     );
 }
+
+// The work broker clones each tree as a Btrfs subvolume, with a device
+// number of its own, and the walks go on into it. A target cargo makes at
+// a clone's top changes only the clone's folder, so a stamp that stopped
+// at the device kept an old size, and an old list of targets to mark.
+#[test]
+fn a_target_made_at_a_subvolume_clones_top_moves_the_stamp() {
+    let home = tempfile::tempdir().unwrap();
+    let trees = real(home.path());
+    if !crate::pool::on_btrfs(&trees) {
+        eprintln!("skipped: {} isn't on Btrfs", trees.display());
+        return;
+    }
+    crate::pool::subvolume(&trees, "clone");
+    settle();
+    let before = disk_guard::sizes::stamp(&trees);
+    assert!(before.is_finite(), "a settled root had no stamp: {before}");
+    dir(&trees.join("clone/target"));
+    settle();
+    let after = disk_guard::sizes::stamp(&trees);
+    assert!(
+        after > before,
+        "a target made at a clone's top left the stamp at {before}, now {after}"
+    );
+}
