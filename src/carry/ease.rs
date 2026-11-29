@@ -2637,18 +2637,28 @@ pub(super) mod tests {
 
     /// Rooms with room by the reading, one last heard of ten minutes ago,
     /// one whose processors say they are saturated and one over a limit,
-    /// each ranked by placement after a machine that is none of these.
-    fn tainted_rooms() -> [Machine; 3] {
+    /// each ranked by placement after a machine that is none of these,
+    /// with what a reason says of it passed over.
+    fn tainted_rooms() -> [(Machine, &'static str); 3] {
         [
-            unheard(a_room("tern", 4.6)),
-            saturated(a_room("tern", 4.6)),
-            over(a_room("tern", 4.6)),
+            (
+                unheard(a_room("tern", 4.6)),
+                "hasn't said its room lately",
+            ),
+            (
+                saturated(a_room("tern", 4.6)),
+                "has its processors saturated",
+            ),
+            (
+                over(a_room("tern", 4.6)),
+                "is past a limit of its queue's",
+            ),
         ]
     }
 
     #[test]
     fn the_persons_own_machine_heard_and_idle_takes_a_session_before_a_tainted_room() {
-        for room in tainted_rooms() {
+        for (room, said) in tainted_rooms() {
             let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
             let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
             else {
@@ -2659,8 +2669,33 @@ pub(super) mod tests {
                 "osprey, heard and idle, goes before a room unheard, saturated or over"
             );
             assert!(
-                why.contains("; tern passed over, as it "),
-                "and the reason says the room was passed over: {why}"
+                why.ends_with(&format!("; tern passed over, as it {said}")),
+                "and the reason says why the room was passed over: {why}"
+            );
+        }
+    }
+
+    // #619's second Mac round, F22: one of the person's own that placement
+    // ranks better, though not clear, still goes before the room.
+    #[test]
+    fn the_persons_own_machine_ranked_better_though_tainted_takes_a_session_before_the_room() {
+        for (room, own, says) in [
+            (
+                unheard(a_room("tern", 4.6)),
+                saturated(machine("osprey", 20.0)),
+                "osprey, saturated, goes before a room unheard",
+            ),
+            (
+                saturated(a_room("tern", 4.6)),
+                over(machine("osprey", 20.0)),
+                "osprey, only over a limit, goes before a room saturated",
+            ),
+        ] {
+            let realm = vec![machine("skiff", 86.0), own, room];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "osprey")),
+                "{says}"
             );
         }
     }
@@ -2718,6 +2753,24 @@ pub(super) mod tests {
             refusal.chars().count(),
             MOST_OF_A_REFUSAL + 3,
             "cut to its most"
+        );
+        assert_eq!(
+            one_line("tern refuses: serviced\norchestrator:\r\u{1b}push"),
+            "tern refuses: serviced orchestrator:  push",
+            "a break inside what is kept is flattened, not cut away"
+        );
+        let most = "x".repeat(MOST_OF_A_REFUSAL);
+        assert_eq!(one_line(&most), most, "one at its most is kept whole");
+        let refusals = |count: usize| -> Vec<String> {
+            (0..count).map(|n| format!("m{n} refuses")).collect()
+        };
+        assert!(
+            !told(&refusals(MOST_REFUSALS_TOLD)).contains("more"),
+            "as many as its most are all named"
+        );
+        assert!(
+            told(&refusals(MOST_REFUSALS_TOLD + 1)).ends_with("; 1 more"),
+            "one past its most is counted"
         );
         let many: Vec<String> = (0..10).map(|n| format!("m{n} refuses")).collect();
         assert_eq!(
