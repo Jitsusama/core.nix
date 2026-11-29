@@ -10,7 +10,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use pineapple::github::stamp;
 use serde_json::{Value, json};
@@ -31,11 +31,12 @@ fn quiet(line: &str, _: u64) -> Value {
 
 /// Waits until the stand-in has been asked to search `count` times.
 fn until_searched(asked: &Mutex<Vec<String>>, count: usize) {
-    let began = Instant::now();
+    let began = test_pace::Timed::start();
     while searches(asked).len() < count {
         assert!(
-            began.elapsed() < PATIENCE,
-            "it never searched {count} times"
+            began.within(PATIENCE),
+            "it never searched {count} times: {}",
+            began.said(PATIENCE)
         );
         thread::sleep(Duration::from_millis(50));
     }
