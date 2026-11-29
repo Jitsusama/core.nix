@@ -22,6 +22,17 @@ fn history(root: &Path) -> (PathBuf, PathBuf, String) {
     (dir, clone, url)
 }
 
+/// What change `number` shares with main, asked of `clone` with only its
+/// head fetched from `origin`, and main with it when `with_main`, so a
+/// test can hold main where an earlier fetch left it.
+fn shared(clone: &Path, origin: &str, number: u32, with_main: bool) -> Shared {
+    if !clone.exists() {
+        return Err("cadence keeps no clone of core yet".to_owned());
+    }
+    fetch(clone, origin, &BTreeSet::from([number]), with_main)?;
+    parted(clone, number)
+}
+
 /// Change `number` in `dir`, made from main by `work`, kept where the
 /// host keeps a change's head, then main given `beside`.
 fn change(dir: &Path, number: u32, work: &dyn Fn(), beside: &dyn Fn()) {
@@ -158,7 +169,7 @@ fn a_file_the_change_renamed_is_shared_under_its_old_name() {
 }
 
 #[test]
-fn every_change_asked_is_read_from_one_fetch_and_one_the_host_lacks_alone() {
+fn every_change_asked_is_read_from_one_fetch_and_one_the_host_lacks_says_so() {
     let root = tempfile::tempdir().expect("a scratch folder");
     let (dir, clone, url) = &history(root.path());
     change(dir, 14, &|| drop(commit(dir, "a", "ours\n")), &|| {
@@ -176,18 +187,31 @@ fn every_change_asked_is_read_from_one_fetch_and_one_the_host_lacks_alone() {
         ]),
         "two changes fetched at once didn't read as each alone"
     );
-    let one_lacking = read_all(clone, url, &BTreeSet::from([14, 404]));
+    // Read in a clone of its own, so no head the first read left behind
+    // answers for a fetch this one didn't make (#7511's round, F2, F9).
+    let fresh = &root.path().join("fresh.git");
+    git(
+        root.path(),
+        &["clone", "--bare", "--quiet", url, "fresh.git"],
+    );
+    let one_lacking = read_all(fresh, url, &BTreeSet::from([15, 404]));
     assert_eq!(
-        one_lacking.get(&14),
-        Some(&Ok(vec!["a".to_owned()])),
+        one_lacking.get(&15),
+        Some(&Ok(vec!["b".to_owned()])),
         "a change the host lacks kept the other from being read"
     );
+    assert_eq!(
+        one_lacking.get(&404),
+        Some(&Err("the host holds no head for core change 404".to_owned())),
+        "the change the host lacks wasn't said lacking"
+    );
+    let none = read_all(&root.path().join("none.git"), url, &BTreeSet::from([15]));
     assert!(
-        one_lacking[&404]
+        none[&15]
             .as_ref()
-            .is_err_and(|why| why.contains("fetching the change")),
-        "the change the host lacks read as {:?}",
-        one_lacking[&404]
+            .is_err_and(|why| why.contains("no clone")),
+        "no clone read as {:?}",
+        none[&15]
     );
 }
 
