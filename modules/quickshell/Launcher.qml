@@ -13716,6 +13716,9 @@ Scope {
     // it waited after its swap (Presented.shownSaid).
     property int presentedShown: -1
     property bool presentedTimed: false
+    // Whether a frame dropped with none after it asked for one more
+    // (Presented.asksAgain).
+    property bool presentedAskedAgain: false
     // Niri's answers before the opening's frame is known, each
     // `{frame, at}`, which may hold that frame's (Presented.answersWith).
     property var presentedAnswers: []
@@ -13742,6 +13745,7 @@ Scope {
         presentedAt = -1;
         presentedShown = -1;
         presentedTimed = false;
+        presentedAskedAgain = false;
         presentedAnswers = [];
         surface.FramePresentation.ask();
     }
@@ -13804,23 +13808,23 @@ Scope {
             else
                 presentedWaiting = [];
         }
-        // An opening's frame dropped with the card up was replaced by a
-        // later one, which following is told of too, so nothing is asked:
-        // asking would only draw a frame more, and while Qt commits faster
-        // than niri presents, each such frame could be dropped in turn.
-        if (presentedFrom >= 0 && !cardUp)
+        if (presentedFrom < 0)
+            return;
+        if (!cardUp) {
             presentedSaid(-1);
+            return;
+        }
+        if (Presented.asksAgain(frame, surface.FramePresentation.framesBegun,
+                presentedAskedAgain)) {
+            presentedAskedAgain = true;
+            surface.FramePresentation.ask();
+        }
     }
     function presentedSaid(ms) {
         const from = presentedFromChord ? "the chord" : "the ask";
         presentedFrom = -1;
         presentedAnswers = [];
-        // Only a timed opening has made its record, so one shut before it
-        // was timed leaves the opening before it as it was.
-        const last = openingsTimed[openingsTimed.length - 1];
-        if (last && presentedTimed)
-            openingsTimed = openingsTimed.slice(0, -1)
-                .concat([Object.assign({}, last, { presented: ms })]);
+        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms);
         const shown = ms >= 0 && presentedShown > 0
             ? Presented.shownSaid(surface.FramePresentation.timesOf(presentedShown), presentedAt)
             : "";

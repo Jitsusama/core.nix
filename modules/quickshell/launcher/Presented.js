@@ -164,6 +164,26 @@ function answersWith(answers, answer) {
     return answers.concat([answer]).slice(-answersKept);
 }
 
+// Whether a frame niri dropped while an opening waits to be shown asks for one more. Most are
+// dropped as a later commit replaced them, which following is told of, and asking would only draw
+// a frame more, each of which could be dropped in turn while Qt commits faster than niri presents.
+// One dropped with no frame begun after it would leave the opening timed by whatever the card next
+// drew, so it asks, once an opening (`asked`). Frames count as framesBegun does.
+function asksAgain(frame, begun, asked) {
+    return !asked && begun <= frame;
+}
+
+// `openings` with the newest one presented `ms` after its chord or ask, where the opening shown
+// was timed: only a timed opening has made its record, so one shut before it was timed leaves the
+// opening before it as it was, rather than writing its figure onto that one.
+function openingsPresented(openings, timed, ms) {
+    if (!timed || openings.length === 0) {
+        return openings;
+    }
+    const last = openings[openings.length - 1];
+    return openings.slice(0, -1).concat([Object.assign({}, last, { presented: ms })]);
+}
+
 // When each key was pressed, its frame swapped and niri showed it, in CLOCK_MONOTONIC ms as
 // KeyTimes and frame-presentation.patch read them, in the order pressed, or "" for no keys. The
 // line the keys' medians make can't be lined up with niri's own log of each frame it asked for: on

@@ -81,10 +81,11 @@ QtObject {
             Presented.chordBefore(1000, 5040, readFirst(5070), readFirst(1070)), 50);
     }
 
-    // An opening is timed to niri's answer for its own frame, kept if it
-    // came before the shell heard that frame swapped, and to the next only
-    // where niri dropped it (Presented.shownFirst), never to a later frame
-    // for one the thread was too busy to ask about (2026-11-27, 14:54).
+    // Of niri's answers kept, an opening takes its own frame's, though it
+    // came before the shell heard that frame swapped, and the next only
+    // where niri dropped it, never an earlier one (Presented.shownFirst).
+    // That every frame is answered at all is following's, which only the
+    // shell shows.
     function openingShownFirst(failures) {
         const kept = [{ frame: 40, at: 990 }, { frame: 41, at: 1006.7 },
             { frame: 42, at: 1023.3 }];
@@ -102,6 +103,32 @@ QtObject {
         check(failures, "only the newest answers are kept", answers.length, 8);
         check(failures, "the newest kept is the last answered", answers[7].frame, 12);
         check(failures, "the oldest kept is the eighth from the end", answers[0].frame, 5);
+    }
+
+    // A frame dropped while an opening waits asks for one more only when
+    // none was begun after it, and once an opening (Presented.asksAgain).
+    function openingDroppedAsks(failures) {
+        check(failures, "dropped as a later frame replaced it, nothing is asked",
+            Presented.asksAgain(41, 42, false), false);
+        check(failures, "dropped with none begun after it, one more is asked",
+            Presented.asksAgain(41, 41, false), true);
+        check(failures, "asked once, a second such drop asks nothing",
+            Presented.asksAgain(42, 42, true), false);
+    }
+
+    // An opening's figure goes onto its own record, and one shut before it
+    // was timed leaves the record before it as it was
+    // (Presented.openingsPresented).
+    function openingPresentedOwn(failures) {
+        const before = [{ took: 30 }, { took: 40, presented: 52 }];
+        check(failures, "a timed opening's figure goes onto its own record",
+            Presented.openingsPresented(before, true, 61)[1].presented, 61);
+        check(failures, "a timed opening leaves the records before it",
+            Presented.openingsPresented(before, true, 61)[0].presented, undefined);
+        check(failures, "one shut before it was timed leaves the last record's figure",
+            Presented.openingsPresented(before, false, -1)[1].presented, 52);
+        check(failures, "with no records, a figure makes none",
+            Presented.openingsPresented([], true, 61).length, 0);
     }
 
     // An opening says what its own work went on, slowest first, so the
@@ -1986,6 +2013,8 @@ QtObject {
         drawersFromTheirKeys(failures);
         chordBefore(failures);
         openingShownFirst(failures);
+        openingDroppedAsks(failures);
+        openingPresentedOwn(failures);
 
         const first = Pacing.heard(Pacing.rested(), 1000, every);
         check(failures, "the first change is taken at once", first.now, true);
