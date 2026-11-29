@@ -42,7 +42,9 @@ let
   '';
   # The planted Python test: a window of quiet is read from the clock again
   # as its loop starts it over, so it isn't counted, but a time read once
-  # is, though another function reads one of its name again.
+  # is, though another function reads one of its name again, and so is one
+  # read twice for two steps in a row, read afresh at each turn of a loop
+  # timing a step a turn, or read again only in a helper nested in the loop.
   python = writeText "steps-test.py" ''
     """The planted tree's Python test, one shape of bound each."""
 
@@ -76,13 +78,43 @@ let
     def read_once_where_another_function_reads_it_again():
         still_since = time.monotonic()
         assert time.monotonic() - still_since < 1
+
+
+    def two_steps_timed_with_one_name(open_it, close_it):
+        began = time.monotonic()
+        open_it()
+        assert time.monotonic() - began < 2
+        began = time.monotonic()
+        close_it()
+        assert time.monotonic() - began < 2
+
+
+    def a_step_a_turn(steps):
+        for step in steps:
+            began = time.monotonic()
+            step()
+            assert time.monotonic() - began < 2
+
+
+    def beside_a_helper_reading_its_name(step):
+        began = time.monotonic()
+        while True:
+            def helper():
+                began = time.monotonic()
+                return began
+            step(helper)
+            assert time.monotonic() - began < 2
   '';
   # What the rule says of the planted tree: its bounds held at idle alone.
   said = writeText "said" ''
-    tests/steps-test.py holds 3 bounds at idle, 0 of them waiting: start the step with test_pace::Timed::start() and judge it with its within, or in Python multiply the bound by vm_helpers.pace(vm_helpers.busyness()). Where the wrong behaviour takes a fixed time, hold the bound short of it (Timed::start().short_of(wrong)), or it passes the wrong one when busy.
+    tests/steps-test.py holds 7 bounds at idle, 0 of them waiting: start the step with test_pace::Timed::start() and judge it with its within, or in Python multiply the bound by vm_helpers.pace(vm_helpers.busyness()). Where the wrong behaviour takes a fixed time, hold the bound short of it (Timed::start().short_of(wrong)), or it passes the wrong one when busy.
       tests/steps-test.py:8: assert time.monotonic() - began < 2
       tests/steps-test.py:18: while time.monotonic() - began < 10:
       tests/steps-test.py:32: assert time.monotonic() - still_since < 1
+      tests/steps-test.py:38: assert time.monotonic() - began < 2
+      tests/steps-test.py:41: assert time.monotonic() - began < 2
+      tests/steps-test.py:48: assert time.monotonic() - began < 2
+      tests/steps-test.py:58: assert time.monotonic() - began < 2
     tests/steps.rs holds 2 bounds at idle, 0 of them waiting: start the step with test_pace::Timed::start() and judge it with its within, or in Python multiply the bound by vm_helpers.pace(vm_helpers.busyness()). Where the wrong behaviour takes a fixed time, hold the bound short of it (Timed::start().short_of(wrong)), or it passes the wrong one when busy.
       tests/steps.rs:7: assert!(began.elapsed() < Duration::from_secs(2));
       tests/steps.rs:12: if began.elapsed() > Duration::from_secs(2) {
