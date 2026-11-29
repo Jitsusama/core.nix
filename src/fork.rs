@@ -292,10 +292,12 @@ impl Copied {
         &self.path
     }
 
-    /// Removes the copy, now, and forgets it was made.
+    /// Forgets the copy was made, then removes it, now: in that order, so
+    /// no file made at its path once it is gone, on an inode reused, is
+    /// ever taken for it.
     pub fn remove(&self) {
-        let _ = fs::remove_file(&self.path);
         made().remove(&self.path);
+        let _ = fs::remove_file(&self.path);
     }
 }
 
@@ -628,6 +630,10 @@ mod tests {
         assert!(copied_here(&path, "n", &sessions));
         drop(copy);
         assert!(!path.exists(), "removed");
+        assert!(
+            !made().contains_key(&path),
+            "forgotten, whatever inode a file there has next"
+        );
         fs::write(&path, HEADER).expect("written again");
         fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600))
             .expect("owned alone");
