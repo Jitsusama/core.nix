@@ -4,6 +4,7 @@ use disk_guard::config::Config;
 use disk_guard::daemon::{Explained, Guard, Places, Senses};
 use disk_guard::moments::{Power, Pressure};
 use disk_guard::replaced::Uses;
+use disk_guard::sizes::SETTLED;
 use disk_guard::socket::{Reply, Request};
 use disk_guard::units::Size;
 use rustix::fs::{AtFlags, CWD, Timespec, Timestamps, utimensat};
@@ -732,7 +733,7 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
 }
 
 /// The walks outside passes, each journaled with what it read from disk.
-fn walks(home: &Home, step: &str) -> Vec<serde_json::Value> {
+pub(crate) fn walks(home: &Home, step: &str) -> Vec<serde_json::Value> {
     home.journal()
         .into_iter()
         .filter(|line| line["event"] == "walk" && line["step"] == step)
@@ -2110,6 +2111,42 @@ fn a_preview_reads_the_survey_the_last_pass_kept_rather_than_walking_again() {
     assert_eq!(fresh[0].taken, [], "and finds it gone");
 }
 
+// On 27 November the sizes surveys knew lived only in the running guard,
+// so every restart's first survey walked every candidate again.
+#[test]
+fn a_restarted_guard_knows_the_sizes_its_last_whole_survey_kept() {
+    let home = Home::new();
+    let entry = home.cold_scratch("run-1");
+    // Past the time a stamp must settle for, so the survey keeps its size.
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    let mut daemon = home.guard(home.config("0%", "100%"));
+    daemon.step(&tick(), &CALM).unwrap();
+    assert!(entry.exists(), "an upkeep pass took scratch with no window");
+    let kept = home.root.join("state").join(disk_guard::sizes::FILE);
+    assert!(kept.exists(), "the whole survey kept no sizes");
+    drop(daemon);
+    // Grown where its stamp doesn't read, and dated back, so only a
+    // record could still say its old size.
+    let out = entry.join("out");
+    fs::write(&out, "x".repeat(65_536)).unwrap();
+    touch(&out, 1_000_000_000);
+    let sized = || {
+        let mut planner = home.guard(home.config("0%", "100%"));
+        let (_, fresh) = planner
+            .preview(&tick(), Some(Band::Filling), None, true)
+            .unwrap();
+        let taken = fresh[0].taken.iter().find(|taken| taken.path == entry);
+        taken.expect("the preview didn't take the entry").size
+    };
+    let known = sized();
+    fs::remove_file(&kept).unwrap();
+    let walked = sized();
+    assert!(
+        known < walked,
+        "the restarted guard walked the entry again: {known} against {walked}"
+    );
+}
+
 #[test]
 fn pretending_free_space_bands_the_preview() {
     let home = Home::new();
@@ -3404,7 +3441,7 @@ impl Home {
     /// build of it, last written five days ago, beside the newest.
     /// A crate `name` under `src`, built twice, its older build five days
     /// old, answering its `deps` folder.
-    fn replaced_crate(&self, name: &str) -> PathBuf {
+    pub(crate) fn replaced_crate(&self, name: &str) -> PathBuf {
         let app = self.root.join("src").join(name);
         fs::create_dir_all(app.join("src")).unwrap();
         fs::write(
@@ -3433,7 +3470,7 @@ impl Home {
         deps
     }
 
-    fn replaced_build(&self, filling: &str) -> (Config, PathBuf) {
+    pub(crate) fn replaced_build(&self, filling: &str) -> (Config, PathBuf) {
         let deps = self.replaced_crate("app");
         let config = Config::parse(&format!(
             r#"{{ "version": 1, "scope": "user", "status_file": true, "notify": false,

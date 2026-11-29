@@ -405,6 +405,7 @@ mod tests {
             agents: 1_460,
             waiting_vpn,
             waiting_direct,
+            ..lanes::Said::default()
         }
     }
 
