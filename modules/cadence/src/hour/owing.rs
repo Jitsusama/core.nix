@@ -727,28 +727,34 @@ fn claim_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
     )
 }
 
-/// Whether the ask unproven keyed by `rest`, its owner and its ask, is
-/// back in: it's its cell's until its line, whatever its state now, is gone
-/// from the measure, read; unjudged, it stays open, unless only cadence's
-/// sight of the lines left unjudges it, since a line gone is still known
-/// gone. A line only cadence's own sight holds still stands, as what it
-/// can't see for an hour hasn't passed, so neither the ask nor the why its
-/// cell gave is let go.
-fn unproven_back_in(rest: &str, measures: &[Measure]) -> bool {
+/// Whether the ask unproven filed as `key`, an hour's key with its
+/// `hour:` taken off, its owner and its ask after the measure's key, is
+/// back in, or none when `key` is no such ask. It's its cell's until its
+/// line, whatever its state now, is gone from the measure, read;
+/// unjudged, it stays open, unless only cadence's sight of the lines left
+/// unjudges it, since a line gone is still known gone. A line only
+/// cadence's own sight holds still stands, as what it can't see for an
+/// hour hasn't passed, so neither the ask nor the why its cell gave is let
+/// go. It answers none rather than a bool, as [`claim_back_in`] does, so
+/// [`back_in`] stays within clippy's hundred lines.
+fn unproven_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
+    let rest = key.strip_prefix(unproven::KEY)?.strip_prefix(':')?;
     let Some((owner, ask)) = rest.split_once(':') else {
-        return false;
+        return Some(false);
     };
     let (opens, ends) = (format!("{ask}; "), format!(" · {owner}"));
-    measures
-        .iter()
-        .find(|m| m.key == unproven::KEY)
-        .is_some_and(|m| {
-            (m.target.is_some() || unproven::sightless(m))
-                && !m
-                    .behind
-                    .iter()
-                    .any(|line| line.starts_with(&opens) && line.ends_with(&ends))
-        })
+    Some(
+        measures
+            .iter()
+            .find(|m| m.key == unproven::KEY)
+            .is_some_and(|m| {
+                (m.target.is_some() || unproven::sightless(m))
+                    && !m
+                        .behind
+                        .iter()
+                        .any(|line| line.starts_with(&opens) && line.ends_with(&ends))
+            }),
+    )
 }
 
 /// Whether the drag filed as `key` is back in: its miss no longer open,
@@ -802,11 +808,8 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
     if let Some(back) = claim_back_in(key, measures) {
         return back;
     }
-    if let Some(rest) = key
-        .strip_prefix(unproven::KEY)
-        .and_then(|k| k.strip_prefix(':'))
-    {
-        return unproven_back_in(rest, measures);
+    if let Some(back) = unproven_back_in(key, measures) {
+        return back;
     }
     // A path is measured for each origin the deployer names, sampled or
     // not, so a path gone from the hour is an origin no longer named, and
