@@ -156,9 +156,14 @@ in
         # switch, which restarts wifid in place, and a stop and start both
         # remember it. Every keep-off ends at once with wifid stopped, its
         # sockets with it so nothing starts it meanwhile, then
-        # /run/wifid/kept/warned deleted and wifid started:
-        # `systemctl stop wifid.socket wifid-rows.socket wifid`, the delete,
-        # then `systemctl start wifid`. Deleted while wifid runs, the file
+        # /run/wifid/kept/warned deleted and all the stop took down started
+        # again: `systemctl stop wifid.socket wifid-rows.socket wifid`, the
+        # delete, then `systemctl start wifid.socket wifid-rows.socket wifid
+        # wifid-online`. The stop takes wifid-online down with wifid.socket,
+        # which it requires, and starting wifid brings back only the two
+        # sockets wifid requires: wifid-online is wanted by
+        # network-online.target alone, which stays up. Its start waits, as at
+        # boot, until wifid answers Settled. Deleted while wifid runs, the file
         # comes back whole with the next warning, which writes every
         # keep-off wifid holds, so one heard before a restart undoes it.
         RuntimeDirectory = "wifid/kept";
