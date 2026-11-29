@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 use crate::swarm::{self, Standing};
 
-mod kept;
+pub(crate) mod kept;
 mod made;
 mod shown;
 mod subjects;
