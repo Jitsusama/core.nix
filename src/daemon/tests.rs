@@ -1,0 +1,170 @@
+//! One connection answered as `speak` answers it, over an in-memory pipe.
+
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use serde_json::{Map, Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream};
+use tokio::sync::watch;
+
+use super::*;
+
+/// How long a test waits for what it needs before failing, far past
+/// anything a machine under load takes.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// A daemon holding one session, whose records, where it is `slow`, are
+/// made only once the test lets them be.
+#[derive(Default)]
+struct Held {
+    slow: Option<Mutex<std::sync::mpsc::Receiver<()>>>,
+    making: watch::Sender<bool>,
+    waited_out: AtomicBool,
+}
+
+impl Holds for Held {
+    fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
+        BTreeMap::from([("session".to_owned(), vec!["step"])])
+    }
+
+    fn records(&self, kind: &str) -> Option<BTreeMap<String, Record>> {
+        if kind != "session" {
+            return None;
+        }
+        self.making.send_replace(true);
+        if let Some(slow) = &self.slow {
+            let let_go = slow.lock().expect("its gate").recv_timeout(PATIENCE);
+            self.waited_out.store(let_go.is_err(), Ordering::Relaxed);
+        }
+        Some(BTreeMap::from([(
+            "session:a".to_owned(),
+            Record::from(record("session", "a", 1, json!({"step": "one"}))),
+        )]))
+    }
+
+    fn told(&self, _: &str) -> Option<watch::Receiver<u64>> {
+        None
+    }
+
+    fn health(&self) -> Map<String, Value> {
+        Map::from_iter([("state".to_owned(), json!("ready"))])
+    }
+}
+
+impl Steers for Held {
+    fn steer(&self, _: &str, _: &Value) -> impl Future<Output = Result<String, String>> + Send {
+        std::future::ready(Err("not here".to_owned()))
+    }
+
+    fn update(&self, _: &str) -> impl Future<Output = Result<Value, String>> + Send {
+        std::future::ready(Err("not here".to_owned()))
+    }
+
+    fn carry(&self, _: &str, _: &str) -> impl Future<Output = Result<Value, String>> + Send {
+        std::future::ready(Err("not here".to_owned()))
+    }
+}
+
+/// A client's end of a connection `holds` answers, opened with `hello`.
+fn connected(holds: &Arc<Held>) -> DuplexStream {
+    let (near, far) = tokio::io::duplex(1 << 16);
+    let (reading, writing) = tokio::io::split(far);
+    let hello = read(r#"{"id":0,"ask":"hello"}"#).expect("a hello");
+    tokio::spawn(speak(
+        Arc::clone(holds),
+        hello,
+        BufReader::new(reading).lines(),
+        writing,
+    ));
+    near
+}
+
+/// The next answer on `lines`, failing past [`PATIENCE`].
+async fn next(lines: &mut Lines<impl AsyncBufRead + Unpin>) -> Value {
+    let line = tokio::time::timeout(PATIENCE, lines.next_line())
+        .await
+        .expect("an answer in time")
+        .expect("a readable line")
+        .expect("an answer before the hang-up");
+    serde_json::from_str(&line).expect("an answer is JSON")
+}
+
+#[tokio::test]
+async fn reads_asked_before_the_client_hangs_up_are_each_answered_in_turn() {
+    let (reading, mut writing) = tokio::io::split(connected(&Arc::default()));
+    writing
+        .write_all(
+            concat!(
+                r#"{"id":1,"ask":"list","kind":"session"}"#,
+                "\n",
+                r#"{"id":2,"ask":"get","keys":["session:a"]}"#,
+                "\n",
+                r#"{"id":3,"ask":"list","kind":"juggler"}"#,
+                "\n",
+            )
+            .as_bytes(),
+        )
+        .await
+        .expect("asked");
+    writing.shutdown().await.expect("hung up");
+    let mut lines = BufReader::new(reading).lines();
+    assert_eq!(next(&mut lines).await["id"], json!(0), "the hello first");
+    let answers = [
+        next(&mut lines).await,
+        next(&mut lines).await,
+        next(&mut lines).await,
+    ];
+    assert_eq!(
+        answers.each_ref().map(|answer| answer["id"].clone()),
+        [json!(1), json!(2), json!(3)],
+        "each read, answered in the order asked though made off the thread"
+    );
+    assert_eq!(
+        answers[1]["records"][0]["key"],
+        json!("session:a"),
+        "the get, with its record"
+    );
+    assert!(
+        answers[2]["error"].is_object() && answers[2]["took"].is_number(),
+        "a kind not held is refused, saying how long it took: {}",
+        answers[2]
+    );
+}
+
+#[tokio::test]
+async fn a_slow_read_holds_up_no_other_connection() {
+    let (let_go, gate) = std::sync::mpsc::channel();
+    let holds = Arc::new(Held {
+        slow: Some(Mutex::new(gate)),
+        ..Held::default()
+    });
+    let mut making = holds.making.subscribe();
+    let (slow_reading, mut slow) = tokio::io::split(connected(&holds));
+    let mut slow_lines = BufReader::new(slow_reading).lines();
+    next(&mut slow_lines).await;
+    slow.write_all(b"{\"id\":1,\"ask\":\"list\",\"kind\":\"session\"}\n")
+        .await
+        .expect("asked");
+    making.wait_for(|making| *making).await.expect("made");
+    let (other_reading, mut other) = tokio::io::split(connected(&holds));
+    let mut other_lines = BufReader::new(other_reading).lines();
+    next(&mut other_lines).await;
+    other
+        .write_all(b"{\"id\":2,\"ask\":\"health\"}\n")
+        .await
+        .expect("asked");
+    let health = next(&mut other_lines).await;
+    let_go.send(()).expect("let go");
+    let listed = next(&mut slow_lines).await;
+    assert_eq!(
+        (health["state"].clone(), listed["records"][0]["key"].clone()),
+        (json!("ready"), json!("session:a")),
+        "the other connection answered, then the slow read"
+    );
+    assert!(
+        !holds.waited_out.load(Ordering::Relaxed),
+        "the other was answered while the read was still being made"
+    );
+}

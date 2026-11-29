@@ -28,6 +28,8 @@ mod built;
 pub mod fields;
 mod records;
 mod split;
+#[cfg(test)]
+mod tests;
 mod watching;
 
 pub use ask::{Ask, Refusal, What, read, refused};
@@ -149,7 +151,18 @@ where
     let mut asked = Some(Ok(first));
     loop {
         let now = match asked.take() {
-            Some(Ok(ask)) => answer(&holds, ask, &answering, &mut watches),
+            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches) {
+                Some(Answer::Said(said)) => Some(said),
+                // Made off the node's one async thread, but awaited here,
+                // so the connection asks one at a time as it always did,
+                // each answered in turn before a hang-up is read, and a
+                // making that panics hangs up as an inline one did.
+                Some(Answer::Made(making)) => match tokio::task::spawn_blocking(making).await {
+                    Ok(said) => Some(said),
+                    Err(_) => break,
+                },
+                None => None,
+            },
             Some(Err((id, refusal))) => Some(refused(&id, &refusal).to_string()),
             None => None,
         };
@@ -218,7 +231,11 @@ fn list_answer(
     begun: std::time::Instant,
 ) -> String {
     let Some(records) = holds.records(&kind) else {
-        return refused(id, &Refusal::UnknownKind(kind)).to_string();
+        let mut refusal = refused(id, &Refusal::UnknownKind(kind));
+        if let Some(fields) = refusal.as_object_mut() {
+            fields.insert("took".to_owned(), took(begun));
+        }
+        return refusal.to_string();
     };
     let records = listed(holds, &kind, records, limit);
     let said = match fields {
@@ -240,16 +257,26 @@ fn list_answer(
     said.unwrap_or_default()
 }
 
-/// The answer to `ask`, now and serialized, or none for a watch, which
-/// answers through `answering` for as long as it lasts, a get, a list, or
-/// a steer, which answer through it once made or once its session's
-/// machine has it, or an unwatch, which answers not at all.
+/// What a connection answers an ask with in its turn.
+enum Answer {
+    /// The answer, serialized.
+    Said(String),
+    /// What makes the answer, serialized, from records that may take
+    /// every session, team and machine, or the realm's ties woven, to
+    /// make, so it is made off the node's one async thread.
+    Made(Box<dyn FnOnce() -> String + Send>),
+}
+
+/// The answer to `ask`, said now or made in its turn, or none for a
+/// watch, which answers through `answering` for as long as it lasts, a
+/// steer, which answers through it once its session's machine has it,
+/// or an unwatch, which answers not at all.
 fn answer<H: Holds + Steers>(
     holds: &Arc<H>,
     ask: Ask,
     answering: &mpsc::Sender<String>,
     watches: &mut HashMap<String, Watching>,
-) -> Option<String> {
+) -> Option<Answer> {
     let begun = std::time::Instant::now();
     let Ask { id, what } = ask;
     let answered = match what {
@@ -260,10 +287,10 @@ fn answer<H: Holds + Steers>(
             Ok(Value::Object(health))
         }
         what @ (What::Get(_) | What::List { .. }) => {
-            off_thread(holds, answering, move |holds| {
-                read_answer(holds, &id, what, begun)
-            });
-            return None;
+            let holds = Arc::clone(holds);
+            return Some(Answer::Made(Box::new(move || {
+                read_answer(holds.as_ref(), &id, what, begun)
+            })));
         }
         What::Watch {
             kind,
@@ -350,7 +377,7 @@ fn answer<H: Holds + Steers>(
     if let Some(fields) = answer.as_object_mut() {
         fields.insert("took".to_owned(), took(begun));
     }
-    Some(answer.to_string())
+    Some(Answer::Said(answer.to_string()))
 }
 
 /// The answer to a get or a list, `what`, under `id`, serialized.
@@ -366,25 +393,6 @@ fn read_answer(holds: &impl Holds, id: &Value, what: What, begun: std::time::Ins
         } => list_answer(holds, id, (kind, limit, fields.as_deref()), begun),
         _ => refused(id, &Refusal::Refused("neither a get nor a list".to_owned())).to_string(),
     }
-}
-
-/// Answers through `answering` with what `making` makes of `holds`, made
-/// off the node's one async thread as a watch's records are, since a
-/// kind's records may take every session, team and machine, or the
-/// realm's ties woven, to make, and every link, watch and ask would wait
-/// behind it. Nothing is said where the runtime stops first.
-fn off_thread<H: Holds>(
-    holds: &Arc<H>,
-    answering: &mpsc::Sender<String>,
-    making: impl FnOnce(&H) -> String + Send + 'static,
-) {
-    let holds = Arc::clone(holds);
-    let answering = answering.clone();
-    tokio::spawn(async move {
-        if let Ok(said) = tokio::task::spawn_blocking(move || making(holds.as_ref())).await {
-            let _ = answering.send(said).await;
-        }
-    });
 }
 
 /// Answers `id` through `answering` once `answered` ends, under the field

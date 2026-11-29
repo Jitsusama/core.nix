@@ -73,30 +73,32 @@ pub struct Weave {
 }
 
 impl Weaving {
-    /// The networks of ties the node's tie records weave at `now`, each
-    /// cell going by the names `who` says: the last weaving, where it was
-    /// woven less than [`FRESH`] before and every cell went by the same
-    /// names, or else a weaving of the records `ties` makes of those
-    /// names, started from where the last left each cell, which this one
-    /// then leaves for the next. The names are read once this weaving's
-    /// turn comes, so a watcher told a cell came, went or arrived never
-    /// takes a weaving from before it, and one that read the names
-    /// earlier never replaces a weaving of later names. Two asking at
-    /// once take turns, so the second takes the first's.
+    /// The networks of ties the node's tie records weave at the time
+    /// `clock` says, each cell going by the names `who` says: the last
+    /// weaving, where it was woven less than [`FRESH`] before and every
+    /// cell went by the same names, or else a weaving of the records
+    /// `ties` makes of those names at that time, started from where the
+    /// last left each cell, which this one then leaves for the next. The
+    /// time and the names are read once this weaving's turn comes, so a
+    /// watcher told a cell came, went or arrived never takes a weaving
+    /// from before it, one that waited its turn takes the weaving made
+    /// meanwhile, and none replaces a weaving of later names. Two asking
+    /// at once take turns, so the second takes the first's.
     pub fn woven(
         &self,
-        now: i64,
+        clock: impl FnOnce() -> i64,
         who: impl FnOnce() -> Who,
-        ties: impl FnOnce(&Who) -> BTreeMap<String, daemon::Record>,
+        ties: impl FnOnce(&Who, i64) -> BTreeMap<String, daemon::Record>,
     ) -> Arc<Weave> {
         let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let now = clock();
         let who = who();
         if let Some(weave) = last.weave.as_ref().filter(|weave| {
             weave.who == who && (weave.at..weave.at.saturating_add(FRESH)).contains(&now)
         }) {
             return weave.clone();
         }
-        let ties = ties(&who);
+        let ties = ties(&who, now);
         let weighed: Vec<Tie> = ties
             .values()
             .filter_map(|record| weighed(&record.value(), now))
@@ -295,7 +297,7 @@ mod tests {
     fn the_node_keeps_each_networks_name_from_one_weaving_to_the_next() {
         let now = 10 * HOUR;
         let weaving = Weaving::default();
-        let first = weaving.woven(now, Who::new, |_| two_threes(now));
+        let first = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
         assert_eq!(
             names(&first),
             ["b", "e"],
@@ -306,7 +308,7 @@ mod tests {
         let mut grown = two_threes(now);
         grown.extend([tie("G", "A", 9.0, now, 9), tie("G", "B", 9.0, now, 9)]);
         let later = now + FRESH;
-        let again = weaving.woven(later, Who::new, |_| grown);
+        let again = weaving.woven(|| later, Who::new, |_, _| grown);
         let with_g = again
             .networks
             .iter()
@@ -319,29 +321,39 @@ mod tests {
     fn a_weaving_stands_a_few_seconds_before_the_ties_are_read_again() {
         let now = 10 * HOUR;
         let weaving = Weaving::default();
-        let first = weaving.woven(now, Who::new, |_| two_threes(now));
-        let within = weaving.woven(now + FRESH - 1, Who::new, |_| {
-            unreachable!("the ties read again")
-        });
+        let first = weaving.woven(|| now, Who::new, |_, _| two_threes(now));
+        let within = weaving.woven(
+            || now + FRESH - 1,
+            Who::new,
+            |_, _| unreachable!("the ties read again"),
+        );
         assert!(
             Arc::ptr_eq(&first, &within),
             "the same weaving, within, however often the sessions beat"
         );
         let arrived = || Who::from([("KITE".to_owned(), "B".to_owned())]);
-        let moved = weaving.woven(now + 1, arrived, |who| {
-            assert_eq!(who, &arrived(), "the ties are made of the names now");
-            BTreeMap::new()
-        });
+        let moved = weaving.woven(
+            || now + 1,
+            arrived,
+            |who, at| {
+                assert_eq!(
+                    (who, at),
+                    (&arrived(), now + 1),
+                    "the ties are made of the names and the time now"
+                );
+                BTreeMap::new()
+            },
+        );
         assert!(
             moved.networks.is_empty(),
             "a weaving asked for once a cell goes by another name is woven anew"
         );
-        let earlier = weaving.woven(now - 1, arrived, |_| BTreeMap::new());
+        let earlier = weaving.woven(|| now - 1, arrived, |_, _| BTreeMap::new());
         assert!(
             earlier.networks.is_empty(),
             "a weaving asked for at an earlier time is woven anew"
         );
-        let past = weaving.woven(now + FRESH, arrived, |_| BTreeMap::new());
+        let past = weaving.woven(|| now + FRESH, arrived, |_, _| BTreeMap::new());
         assert!(
             !Arc::ptr_eq(&earlier, &past) && past.networks.is_empty(),
             "and one past it is woven anew from the ties now"
@@ -351,7 +363,7 @@ mod tests {
     #[test]
     fn a_network_of_ties_reads_back_as_its_record_says_it() {
         let now = 10 * HOUR;
-        let weave = Weaving::default().woven(now, Who::new, |_| two_threes(now));
+        let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
         let records = records(&weave, &HashMap::new());
         let first = records[&daemon::key(KIND, "b")].value();
         assert_eq!(
@@ -371,7 +383,7 @@ mod tests {
     #[test]
     fn a_cell_that_arrived_is_named_in_its_record_as_its_session_goes_by() {
         let now = 10 * HOUR;
-        let weave = Weaving::default().woven(now, Who::new, |_| two_threes(now));
+        let weave = Weaving::default().woven(|| now, Who::new, |_, _| two_threes(now));
         let own = HashMap::from([("B".to_owned(), "osprey".to_owned())]);
         let records = records(&weave, &own);
         let first = records[&daemon::key(KIND, "b")].value();

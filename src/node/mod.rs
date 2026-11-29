@@ -5143,7 +5143,7 @@ impl<S: Store> Shared<S> {
     /// locked and folded once it is let go, since a fold of a busy day
     /// takes milliseconds that every other reader would wait out.
     fn tie_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.ties_named(&self.who())
+        self.ties_named(&self.who(), jiff::Timestamp::now().as_millisecond())
     }
 
     /// Each name a cell goes by, by that name, as its ties name it: each
@@ -5157,9 +5157,8 @@ impl<S: Store> Shared<S> {
         aliases
     }
 
-    /// [`Self::tie_records`], each cell named as `aliases` says.
-    fn ties_named(&self, aliases: &woven::Who) -> BTreeMap<String, daemon::Record> {
-        let now = jiff::Timestamp::now().as_millisecond();
+    /// [`Self::tie_records`] at `now`, each cell named as `aliases` says.
+    fn ties_named(&self, aliases: &woven::Who, now: i64) -> BTreeMap<String, daemon::Record> {
         let messages = self.lock().state.shared_messages();
         let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), aliases, now));
         self.arrivals.ties(&mut made, now);
@@ -5191,13 +5190,13 @@ impl<S: Store> Shared<S> {
 
     /// The realm's networks of ties, as its ties weave them now, or as
     /// they were woven a moment ago where every cell goes by the names
-    /// it did then. The names are read once the weaving is taken, then
-    /// the node, then its arrivals, as every reader takes them.
+    /// it did then. The time and the names are read once the weaving is
+    /// taken, then the node, then its arrivals, as every reader takes them.
     fn woven(&self) -> Arc<woven::Weave> {
         self.weaving.woven(
-            jiff::Timestamp::now().as_millisecond(),
+            || jiff::Timestamp::now().as_millisecond(),
             || self.who(),
-            |who| self.ties_named(who),
+            |who, now| self.ties_named(who, now),
         )
     }
 
