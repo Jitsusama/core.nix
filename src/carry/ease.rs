@@ -855,8 +855,15 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let (own, workers): (Vec<Machine>, Vec<Machine>) = rest
         .into_iter()
         .partition(|machine| ground::Lent::at(machine, now) == ground::Lent::Not);
+    // Cloud ground is the person's own, so it stays past the bar a carry
+    // holds it to and is placed for a session that long rather than
+    // refused for leaving at all, as the Mac would never be.
+    let staying = Work {
+        lasts: Some(ground::STAYS_FOR),
+        ..work.clone()
+    };
     let mut refused = Vec::new();
-    let in_cloud = best_alone(work, &cloud, loads, now, &mut refused);
+    let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
     if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
         let machine = best.machine.clone();
         return Ok(Taker { machine, refused });
@@ -912,12 +919,6 @@ fn best_alone(
     for machine in machines {
         let mut named = work.clone();
         named.needs.push(Need::Machine(machine.name.clone()));
-        // One of the person's own stays past the bar a carry holds it to,
-        // so it is placed for a session that long rather than refused for
-        // leaving at all, as the Mac would never be.
-        if ground::Lent::at(machine, now) == ground::Lent::Not {
-            named.lasts = Some(ground::STAYS_FOR);
-        }
         let alone = std::slice::from_ref(machine);
         let decision = placement::decide_as(&named, alone, loads, &[], now, weights);
         match decision.placement {
