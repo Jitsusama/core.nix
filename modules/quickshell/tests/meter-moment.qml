@@ -38,13 +38,20 @@ Item {
     // and the cases' own 5 ms tick), a time past the case's span, or the
     // thread held more than `held` (two of the driver's ticks, so one it
     // missed isn't a hold) before the spending. One judged right is asked
-    // whether its steps ran on time and no hold set its spending's time
-    // (see `unsure`). Either is then tried again, and fails, naming both,
+    // only whether a step ran late, or a hold set its spending's time, by
+    // enough to carry a wrong rule into its bounds (`sure`, see `unsure`). Either is then tried again, and fails, naming both,
     // only when that was so on every try. A wrong one that nothing moved
     // fails at once.
     readonly property int held: 34
     readonly property int stepLate: 25
     readonly property int tries: 5
+    // How far a step run late, or a hold, may move a pass before it could
+    // have carried a wrong rule's spending into the bounds: each wrong rule
+    // is 100 ms early or 150 ms late, so it takes a move of what's left past
+    // `early` or `late`. A step a missed tick or two behind, as a steadily
+    // loaded builder runs them, moves nothing a wrong rule needs, so a
+    // right pass spends no try on it.
+    readonly property int sure: Math.min(100 - early, 150 - late)
 
     // Each case: what's done when, in ms from showing; and when it's spent,
     // as the step it lasts from (-1 for showing) and how long after, or
@@ -134,12 +141,12 @@ Item {
         Expect.same(`${one.name}, seen`, heard.seen, one.seen);
     }
 
-    // The first of the case's steps that ran more than `stepLate` late, or
-    // "" when each ran on time.
-    function lateStep(one) {
+    // The first of the case's steps that ran more than `bound` late, or ""
+    // when each ran on time.
+    function lateStep(one, bound) {
         for (let step = 0; step < did.length; step++) {
             const behind = did[step] - one.does[step][0];
-            if (behind > stepLate)
+            if (behind > bound)
                 return `its step ${step} ran ${behind} ms late`;
         }
         return "";
@@ -147,7 +154,7 @@ Item {
 
     // What moved the case's time, or "" when nothing did.
     function moved(one) {
-        const step = lateStep(one);
+        const step = lateStep(one, stepLate);
         if (step !== "")
             return step;
         if (one.after !== null) {
@@ -166,18 +173,18 @@ Item {
     // time as well as the right one's; a hold it came as the thread was let
     // go from; or one just before the step it lasts from (showing, at 0,
     // for a case timed from it), which has the meter's Timer count from the
-    // driver's tick before the hold. Each can carry a wrong meter's
-    // spending into its bounds, so such a pass says nothing.
+    // driver's tick before the hold. Each, `sure` ms or more, can carry a
+    // wrong meter's spending into its bounds, so such a pass says nothing.
     function unsure(one) {
         if (heard === null)
             return "";
-        const ranLate = lateStep(one);
+        const ranLate = lateStep(one, sure - 1);
         if (ranLate !== "")
             return ranLate;
         const step = one.from < 0 ? 0 : did[one.from];
-        const hold = holds.find(([from, to]) =>
-            (from < heard.after && heard.after <= to + stepLate)
-                || (from < step && step <= to + stepLate));
+        const hold = holds.find(([from, to]) => to - from >= sure
+            && ((from < heard.after && heard.after <= to + stepLate)
+                || (from < step && step <= to + stepLate)));
         return hold === undefined ? ""
             : `its spending was timed by the thread held ${hold[1] - hold[0]} ms `
                 + `from ${hold[0]} ms`;
