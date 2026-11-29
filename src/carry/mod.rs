@@ -1675,14 +1675,18 @@ mod tests {
 
     const QUEST: &str = "QEST-20261107-HARBOR";
 
+    /// What a carry waits for as it looks at the sessions: the starts
+    /// there, then, once told to wait afresh, their answer.
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    enum Waiting {
+        #[default]
+        ForStarts,
+        ForAnswer,
+    }
+
     /// A realm as a carry sees it: its machines, its sessions, and what
     /// each step did, kept to be looked at after.
     #[derive(Default)]
-    #[expect(
-        clippy::struct_excessive_bools,
-        reason = "each is one switch of the fake realm a test sets apart from the rest, or \
-                  what the carry has told it, so none stands for another"
-    )]
     struct Realm {
         machines: Vec<String>,
         sessions: Vec<Session>,
@@ -1754,8 +1758,9 @@ mod tests {
         /// How many looks at the sessions, from the first once told to
         /// wait afresh, fail, as a look at a node too busy to answer.
         unread: usize,
-        /// Whether it was told to wait afresh, as the answer step is.
-        answering: bool,
+        /// What the carry waits for, its answer once told to wait afresh,
+        /// as the answer step is.
+        waiting: Waiting,
         /// Whether this machine's node stops once the starts there are
         /// waited for.
         stopping: bool,
@@ -1931,7 +1936,7 @@ mod tests {
                     one.state = State::Ended;
                 }
             }
-            if self.answering && self.unread > 0 {
+            if self.waiting == Waiting::ForAnswer && self.unread > 0 {
                 self.unread -= 1;
                 return Err("the node didn't answer in time".to_owned());
             }
@@ -2139,10 +2144,10 @@ mod tests {
         }
         fn wait_afresh(&mut self) {
             self.patience = self.afresh;
-            self.answering = true;
+            self.waiting = Waiting::ForAnswer;
         }
         fn stopped(&self) -> bool {
-            self.stopping && self.answering
+            self.stopping && self.waiting == Waiting::ForAnswer
         }
         fn clock(&self) -> Clock {
             let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
