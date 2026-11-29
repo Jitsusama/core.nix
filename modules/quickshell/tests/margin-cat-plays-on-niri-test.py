@@ -870,9 +870,12 @@ def rode_or_sat(
     # How far into the motion dated at rest the cat was put there, from when the report as it
     # was carried was said: a report said before the shell read the motion's word dates none,
     # or an older motion, so its own age of the motion would judge the wrong one.
-    said = None if carried[began] is None else carried[began] + carried[ago]
-    into = None if said is None else said - dated
-    assert into is not None and into >= carried["slides"], (
+    assert carried[began] is not None, (
+        f"{called} carried its window and the cat was put on its seat at once, dating no"
+        f" motion as it was carried: {carried}"
+    )
+    into = carried[began] + carried[ago] - dated
+    assert into >= carried["slides"], (
         f"{called} carried its window and the cat was put on its seat at once,"
         f" {into} ms into a motion of {carried['slides']}: {carried}"
     )
