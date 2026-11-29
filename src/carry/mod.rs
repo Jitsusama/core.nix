@@ -689,9 +689,13 @@ fn rest<F: FnMut(&Value)>(
 /// up, so until then the session runs nowhere. Those that never run
 /// are named, each with where to see why: its start, joined by words
 /// quoted for a shell, then escaped for the log as the far node chose
-/// them, while it may still be held, and the node log
-/// there, which alone says once the hold went, as it does with a pi
-/// that ended there or an arrival that exited. One seen running on any
+/// them, while it may still be held, and the node log there, which
+/// alone says once the hold went, as it does with a pi that ended there
+/// or an arrival that exited. One with no record there at all may still
+/// be arriving, its trees slower than the wait, as nothing here tells a
+/// held start that lives from one that went, so it is said to be maybe
+/// arriving, with how to look again, though the carry still fails, as
+/// it can't say the session runs. One seen running on any
 /// look has run there, so a link to `to` that drops between looks, which
 /// reads each of its sessions out of reach, doesn't fail it after; one
 /// out of reach and never seen running is named as one whose running
@@ -751,8 +755,10 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                             attach.join(" ")
                         ),
                         _ => format!(
-                            "{} started on {to} but isn't running there; join its start with \
-                             `{}` to see why, or, once it has gone, read {to}'s node log",
+                            "{} started on {to} but isn't running there yet, and may still be \
+                             arriving, as its trees can take longer than this wait, so look \
+                             again with `mycelium sessions`; join its start with `{}` to see \
+                             how it goes, or, once it has gone, read {to}'s node log",
                             one.address,
                             attach.join(" ")
                         ),
@@ -3033,6 +3039,33 @@ mod tests {
         assert!(
             said.contains("mycelium attach h1"),
             "with how to join its start, to see why: {said}"
+        );
+    }
+
+    #[test]
+    fn a_start_with_no_record_there_at_the_deadline_may_still_be_arriving() {
+        // Its trees may take longer than the answer waits, and nothing
+        // here tells a held start that lives from one that went.
+        let mut realm = Realm {
+            silent: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "still failed, as it can't be said to run"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains(
+                "NAPS02 started on tern but isn't running there yet, and may still be arriving"
+            ),
+            "said to be maybe arriving, not gone: {said}"
+        );
+        assert!(
+            said.contains("so look again with `mycelium sessions`"),
+            "with how to look again: {said}"
         );
     }
 
