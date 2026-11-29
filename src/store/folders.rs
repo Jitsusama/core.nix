@@ -26,7 +26,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::io;
-use std::mem;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -119,8 +118,10 @@ pub struct Folders {
     /// Each presence as last read, by its path, kept until its file is
     /// another: each session rewrites its own every 30 seconds, and the
     /// node reads them all as any one changes, so reading only those that
-    /// changed keeps an idle node from reading 150 files a second.
-    kept: Arc<Mutex<BTreeMap<PathBuf, Kept>>>,
+    /// changed keeps an idle node from reading 150 files a second. Each
+    /// scan reads the map as it stood and puts a new one in its place, so
+    /// a read beside a scan still finds every presence kept.
+    kept: Arc<Mutex<Arc<BTreeMap<PathBuf, Kept>>>>,
     /// Whether each session's process lives, as last judged.
     judged: Arc<Judged>,
     /// The machines a link last said it reached as a worker since this
@@ -168,7 +169,7 @@ struct Verdict {
 }
 
 /// A presence as it was read, and the stamp of the file it was read from.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Kept {
     stamp: Stamp,
     body: Option<Arc<Value>>,
@@ -235,16 +236,18 @@ impl Folders {
     /// since it was last read, and none kept of one gone; each shared, not
     /// copied, with what reads it.
     fn presence_bodies(&self) -> Vec<Arc<Value>> {
-        // What was kept is taken whole and the lock let go before the
-        // scan, which looks at every file for as long as a contended disk
-        // takes: held across it, every other reader of presence waited,
-        // the node's one thread among them. Two scans that race each keep
-        // a whole view, and the later one stands.
-        let mut kept = mem::take(&mut *self.kept.lock().unwrap_or_else(PoisonError::into_inner));
+        // What was kept is shared, not taken, and the lock let go before
+        // the scan, which looks at every file for as long as a contended
+        // disk takes: held across it, every other reader of presence
+        // waited, the node's one thread among them, and taken, a reader
+        // beside it found none kept and opened every file on that thread.
+        // Two scans that race each keep a whole view; the later stands.
+        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence.
         let Ok(folder) = self.folder("presence") else {
+            *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
             return Vec::new();
         };
         #[cfg(test)]
@@ -259,7 +262,7 @@ impl Folders {
                 continue;
             };
             let path = dir.join(&name);
-            let one = match kept.remove(&path).filter(|one| one.stamp == stamp) {
+            let one = match kept.get(&path).filter(|one| one.stamp == stamp).cloned() {
                 Some(same) => same,
                 None => match kept_from(stamp, folder.read(&name)) {
                     Some(read) => read,
@@ -269,7 +272,7 @@ impl Folders {
             seen.insert(path, one);
         }
         let bodies = seen.values().filter_map(|one| one.body.clone()).collect();
-        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = seen;
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
         bodies
     }
 

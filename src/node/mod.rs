@@ -338,8 +338,10 @@ fn read_ended(ended: &Result<(), tokio::task::JoinError>) {
 
 /// Takes each client of the node's socket, and each worker of its worker
 /// socket where it serves one, serving each in a task of its own, apart
-/// from the node's loop, so no step of the loop keeps one waiting in the
-/// backlog. None is taken until the messages the store held at start
+/// from the node's loop, so a step of the loop that waits keeps none in
+/// the backlog. The node runs on one thread, so a step that blocks it
+/// still would: the judgements, which wait on the disk longest, run off
+/// it for that. None is taken until the messages the store held at start
 /// are read (`unread`), so none lists a part of them. After one that
 /// couldn't be taken for a want that passes, it rests [`ACCEPT_REST`]
 /// before taking more; one that won't pass ends it, and the node, with
@@ -1605,8 +1607,9 @@ where
         .map_err(io::Error::other)?;
     let unread = shared.read_messages_apart();
     // Clients are taken in a task of their own, never by a step of this
-    // loop, so one waiting on the disk keeps none waiting in the socket's
-    // backlog. The socket is kept here too, to be let go where it was.
+    // loop, so a step that waits keeps none in the socket's backlog; one
+    // that blocks the thread still would, as take_clients says. The
+    // socket is kept here too, to be let go where it was.
     let (socket, workers) = (Arc::new(socket), workers.map(Arc::new));
     let mut taking = JoinSet::new();
     taking.spawn(take_clients(
@@ -2669,7 +2672,7 @@ struct Shared<S> {
     /// Each session it started or refused to, beside its runs.
     starts: Arc<starts::Starts>,
     /// Told when a start's book line may name a session's starter, so the
-    /// node's loop, the one judge of sessions, judges them again.
+    /// node's loop has the sessions judged again, apart from it.
     rejudge: Arc<Notify>,
     /// Each start asked under a name, so an ask again joins it.
     onces: Arc<once::Onces>,
