@@ -416,12 +416,14 @@ fn on_machine(worse: &mut [judge::Finding], machine: &str, to: i64) {
 /// hours, any fix said since and the day its close is counted from. Any
 /// other finding, and one failed again since, is found as ever, and
 /// forgets a fix said before. `since` reads the day from a moment to now,
-/// and is read only when a finding may be left out.
+/// and is read only when a finding may be left out, once from each last
+/// read, so a finding is judged by the hours since its own: one run files
+/// most findings, so there are seldom more than one or two.
 fn found_since(
     worse: &mut Vec<judge::Finding>,
     ledger: &[findings::Entry],
     now: i64,
-    since: impl FnOnce(i64) -> Day,
+    mut since: impl FnMut(i64) -> Day,
 ) {
     fn named(key: &str) -> Option<(&str, &str)> {
         key.split_once(':')
@@ -435,25 +437,25 @@ fn found_since(
             .filter(|e| e.open && now - e.last_to < DAY / 2)
             .map(|e| e.last_to)
     };
-    let Some(from) = worse
+    let gaps: BTreeMap<i64, Day> = worse
         .iter()
         .filter(|f| named(&f.key).is_some())
         .filter_map(|f| last_read(&f.key))
-        .min()
-    else {
-        return;
-    };
-    let gap = since(from);
+        .collect::<std::collections::BTreeSet<i64>>()
+        .into_iter()
+        .map(|from| (from, since(from)))
+        .collect();
     worse.retain(|f| {
         let Some((kind, name)) = named(&f.key) else {
             return true;
         };
-        let again = gap
-            .named
+        let Some(gap) = last_read(&f.key).and_then(|read| gaps.get(&read)) else {
+            return true;
+        };
+        gap.named
             .get(kind)
             .and_then(|names| names.get(name))
-            .is_some_and(|&times| times > 0);
-        again || last_read(&f.key).is_none()
+            .is_some_and(|&times| times > 0)
     });
 }
 
@@ -552,6 +554,63 @@ mod tests {
             (flaky.fixed, read),
             (None, false),
             "a finding of no unit or program kept its fix through a run again"
+        );
+    }
+
+    #[test]
+    fn each_finding_is_judged_by_the_hours_since_its_own_last_read() {
+        // Read from the earliest last read, a crash a later read already
+        // found would count as new and forget its fix (#6959's round, F19).
+        let crash = |key: &str| judge::Finding {
+            key: key.to_owned(),
+            bar: None,
+            before: Some(0.0),
+            now: 1.0,
+            words: format!("a crash of {key}"),
+        };
+        let day = |to: i64| Day {
+            date: "d1".to_owned(),
+            from: to - DAY,
+            to,
+            ..Day::default()
+        };
+        let (owners, known) = (BTreeMap::new(), BTreeSet::new());
+        let mut ledger = Vec::new();
+        findings::update(
+            &mut ledger,
+            &day(DAY),
+            &[crash("crashes:tec")],
+            &owners,
+            &known,
+        );
+        let later = DAY + 2 * 3600;
+        findings::update(
+            &mut ledger,
+            &day(later),
+            &[crash("crashes:vim")],
+            &owners,
+            &known,
+        );
+        let mut worse = vec![crash("crashes:tec"), crash("crashes:vim")];
+        let mut reads = Vec::new();
+        found_since(&mut worse, &ledger, DAY + 3 * 3600, |from| {
+            reads.push(from);
+            let mut gap = day(DAY + 3 * 3600);
+            gap.from = from;
+            // vim crashed an hour after the day's end, before its own read.
+            let vim = u32::from(from < DAY + 3600);
+            gap.named.insert(
+                "crashes".to_owned(),
+                [("vim".to_owned(), vim)].into_iter().collect(),
+            );
+            gap
+        });
+        let left: Vec<&str> = worse.iter().map(|f| f.key.as_str()).collect();
+        assert_eq!(
+            (left, reads),
+            (vec![], vec![DAY, later]),
+            "a crash found by a finding's own later read counted as new, or the hours since \
+             each last read weren't read once each"
         );
     }
 
