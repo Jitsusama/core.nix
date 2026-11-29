@@ -90,9 +90,10 @@ CELLS = 8
 # a lone blank name takes its id, a little more once the drawers say unread
 # messages as the line does, and 690.1 KB once Now says who owes an answer is
 # unknown until they're read, and 691.6 KB once the offer of new work moved
-# into sprout.ts beside these, under the 692 KB allowed; new work's line and
+# into sprout.ts beside these, and 696.6 KB once each cell is named by its
+# work and gathered with it, under the 698 KB allowed; new work's line and
 # its hidden controls draw about 20 elements of the 611.
-BUDGET = Budget(files=34, kilobytes=692, elements=620)
+BUDGET = Budget(files=34, kilobytes=698, elements=620)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
