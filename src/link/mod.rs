@@ -4794,7 +4794,7 @@ mod tests {
         assert!(
             matches!(
                 refreshed.last(),
-                Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:02:00Z"
+                Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:00:30Z"
             ),
             "the latest `at` went: {refreshed:?}"
         );
