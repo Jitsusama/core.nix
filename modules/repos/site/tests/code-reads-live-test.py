@@ -112,8 +112,11 @@ KINDS = ["reading", "repository", "checkout", "tree", "change", "using"]
 # shows it at a reader's first act, lets the cap be site.css's alone and waits for a part kept
 # no room. Two more, about 1.9 KB of index.html, tell the reader's first act from the page's own
 # focus, as its landing on a deep link moves, and let the press that shows a first visit only
-# show it.
-BUDGET = Budget(files=37, kilobytes=542, elements=276)
+# show it. One file, two of the kilobytes and four elements are the kit's head, which every
+# live page shares: head.css less the page's own head rules, and the head itself, its title's
+# emphasis, the eyebrow's mark, the standing line's glyph and the quiet row, less the foot the
+# standing line came from.
+BUDGET = Budget(files=38, kilobytes=544, elements=280)
 CELLS_SITE = "cells/"
 
 
@@ -656,14 +659,14 @@ def test_a_phone_shows_the_trees_keys_at_the_foot_of_the_window(
 
 def test_a_redraw_keeps_focus_where_it_was(code_page: Page, repos_daemon: StandIn) -> None:
     says_it_stands(code_page, "live")
-    every = code_page.locator('#title a[data-place="every"]')
+    every = code_page.locator('#lede a[data-place="every"]')
     every.focus()
-    # A tree written now makes core grow, which the headline says again around the link.
+    # A tree written now makes core grow, which the lede says again around the link.
     grove_written_now(repos_daemon)
-    expect(code_page.locator("#title"), "the headline wasn't said again").to_contain_text(
+    expect(code_page.locator("#lede"), "the lede wasn't said again").to_contain_text(
         "1 growing", timeout=PACE_MS
     )
-    expect(every, "the headline said again lost the link focused in it").to_be_focused()
+    expect(every, "the lede said again lost the link focused in it").to_be_focused()
 
 
 def redrawn_drawer(code_page: Page, repos_daemon: StandIn) -> None:
@@ -938,8 +941,9 @@ def test_a_first_visit_whose_script_never_runs_is_shown_at_its_cap(
 
 # What the stand-in's grove holds worth a look, its one change failing, as the live lede says it.
 FAILING = "has 1 change whose checks fail."
-# The headlines and ledes head.ts writes for groves the stand-in's doesn't hold, by the page's
-# own modules: one repository, two, 99 and 999, and the lede with nothing worth a look, or one
+# The ledes head.ts writes for groves the stand-in's doesn't hold, by the page's own
+# modules, each opening on its counts, since the kit's title names the page and never moves:
+# one repository, two, 99 and 999, and the lede with nothing worth a look, or one
 # or three cells waiting, changes failing or changes asked for, or a pile of resting trees, as
 # model.ts says them, after what grew most or a grove resting. Each grove is built of only the
 # fields headOf and worthOf read, its repository named as short as the stand-in's core or as
@@ -968,8 +972,7 @@ HEAD_FORMS = """async () => {
   const ledes = [3, 0].flatMap((today) => ["core", "kelp-bed"].flatMap((name) =>
     worth.map((each) => [named(name, today, each)])));
   return {
-    title: counts.map((each) => headOf(grove(each)).title),
-    lede: ledes.map((each) => headOf(grove(each)).lede),
+    lede: [...counts, ...ledes].map((each) => headOf(grove(each)).lede),
   };
 }"""
 # The lines each part's least height holds as the page's styles give it with no room kept: its
@@ -983,10 +986,15 @@ HELD_LINES = """(ids) => Object.fromEntries(ids.map((id) => {
   part.style.removeProperty(room);
   return [id, lines];
 }))"""
-# The lines the headline and lede open on and hold, so a browser that breaks their words
-# otherwise doesn't move the page under them: as a part of a line for the hold, and within a
-# pixel for the height laid out, which the page rounds.
+# The lines the lede opens on and holds, so a browser that breaks its words otherwise doesn't
+# move the page under it: as a part of a line for the hold, and within a pixel for the height
+# laid out, which the page rounds. A phone's lede holds three (site.css), as its live words and
+# the longest it writes for counts take three there. The words are held to the box within that
+# pixel too: the browser lays each line on whole pixels where the box holds the line-height's
+# fraction, so three lines at a phone's width round a pixel past it.
 HEAD_LINES = 2
+PHONE_LINES = 3
+PHONE_WIDE = 560
 HELD_WITHIN = 0.01
 LAID_WITHIN = 1
 
@@ -1010,26 +1018,33 @@ def test_the_opening_words_take_the_lines_the_head_will(
 
         opened.first(read_live)
         page = opened.page
-        held = page.evaluate(HELD_LINES, ["title", "lede"])
-        assert all(abs(lines - HEAD_LINES) < HELD_WITHIN for lines in held.values()), (
-            f"at {size} the head holds {held} lines, not {HEAD_LINES}"
+        lines = PHONE_LINES if size[0] <= PHONE_WIDE else HEAD_LINES
+        held = page.evaluate(HELD_LINES, ["lede"])
+        assert all(abs(each - lines) < HELD_WITHIN for each in held.values()), (
+            f"at {size} the head holds {held} lines, not {lines}"
         )
         forms = page.evaluate(HEAD_FORMS)
-        heights = page.evaluate(HEAD_HEIGHTS, [["title", "lede"], forms])
+        heights = page.evaluate(HEAD_HEIGHTS, [["lede"], forms])
         for part, said in heights.items():
-            # The words themselves take the lines, for a browser the box doesn't reach.
-            bare = {words: px for words, px in said["bare"].items() if px != said["opening"]}
-            assert not bare, f"at {size} the {part}'s words alone take {bare} px, not two lines"
-            assert abs(said["opening"] - HEAD_LINES * said["line"]) < LAID_WITHIN, (
-                f"at {size} the {part} opens {said['opening']} px, not {HEAD_LINES} lines"
+            # The words themselves take the lines, for a browser the box doesn't reach. On a phone
+            # the opening words take two of its three, and only the live ones are held to all three.
+            bare = {
+                words: px
+                for words, px in said["bare"].items()
+                if abs(px - said["opening"]) > LAID_WITHIN
+                and not (words == "opening" and px < said["opening"] and lines > HEAD_LINES)
+            }
+            assert not bare, f"at {size} the {part}'s words alone take {bare} px, not {lines} lines"
+            assert abs(said["opening"] - lines * said["line"]) < LAID_WITHIN, (
+                f"at {size} the {part} opens {said['opening']} px, not {lines} lines"
             )
-            assert said["live"] == said["opening"], (
+            assert abs(said["live"] - said["opening"]) <= LAID_WITHIN, (
                 f"at {size} the live {part} is {said['live']} px, not {said['opening']}"
             )
             grew = {
                 words: px
                 for words, px in zip(forms[part], said["forms"], strict=True)
-                if px != said["opening"]
+                if abs(px - said["opening"]) > LAID_WITHIN
             }
             assert not grew, f"at {size} these {part} forms leave {said['opening']} px: {grew}"
     finally:
@@ -1077,7 +1092,9 @@ def test_a_reload_with_its_room_kept_is_seen_at_once(code_page: Page) -> None:
 HELD_ROOM = """document.addEventListener("DOMContentLoaded", () => {
   const style = document.documentElement.style;
   globalThis.held = Object.fromEntries(
-    ["title", "list", "open"].map((id) => [id, style.getPropertyValue(`--room-${id}`)]),
+    ["lede", "standing", "grove", "list", "open"].map(
+      (id) => [id, style.getPropertyValue(`--room-${id}`)],
+    ),
   );
   globalThis.loadedAt = performance.now();
   addEventListener("resize", () => { globalThis.resizedAt ??= performance.now(); });
@@ -1090,6 +1107,21 @@ HELD_ROOM = """document.addEventListener("DOMContentLoaded", () => {
 });"""
 
 
+# A visit kept before the kit's head took the lede, its heights taken of other parts, and none
+# since, at this width.
+KEPT_BEFORE = """localStorage.removeItem("code-rooms");
+localStorage.setItem("code-room", JSON.stringify({ width: innerWidth, heights: { lede: 999 } }));"""
+
+
+def test_a_room_kept_before_the_kits_head_is_never_put_back(code_page: Page) -> None:
+    code_page.add_init_script(KEPT_BEFORE)
+    code_page.add_init_script(HELD_ROOM)
+    code_page.reload()
+    says_it_stands(code_page, "live")
+    held = code_page.evaluate("() => globalThis.held")
+    assert held["lede"] == "", f"the reload held {held['lede']} from a visit kept before"
+
+
 def test_a_reload_holds_no_room_for_a_name_it_forgets(code_page: Page) -> None:
     says_it_stands(code_page, "live")
     code_page.locator("#find").fill("notes")
@@ -1098,7 +1130,9 @@ def test_a_reload_holds_no_room_for_a_name_it_forgets(code_page: Page) -> None:
     code_page.reload()
     says_it_stands(code_page, "live")
     held = code_page.evaluate("() => globalThis.held")
-    assert held["title"] != "", "the reload held no room at all"
+    assert held["lede"] != "", "the reload held no room at all"
+    # The standing line always says how the feeds stand, so its room is held on every reload.
+    assert held["standing"] != "", "the reload held no room for the standing line"
     # The reload forgets what was found, so the list it draws is every repository.
     assert held["list"] == "", f"the reload held {held['list']} for a list it won't draw"
 
@@ -1121,7 +1155,7 @@ def test_a_reload_whose_list_kept_no_room_holds_the_page_still(
         says_it_stands(page, "live")
         expect(row(page, "github:owl/core"), "the reload drew no row").to_be_visible()
         held = page.evaluate("() => globalThis.held")
-        assert held["title"] != "", "the reload held no room at all, so proves nothing"
+        assert held["lede"] != "", "the reload held no room at all, so proves nothing"
         assert held["list"] == "", f"the reload held {held['list']} for a list it forgot"
         page.wait_for_timeout(1000)
         shifted = page.evaluate("() => globalThis.shifted")
@@ -1136,7 +1170,7 @@ def test_a_reload_holds_no_room_for_a_place_the_address_left(
 ) -> None:
     says_it_stands(code_page, "live")
     grove_written_now(repos_daemon)
-    code_page.locator('#title a[data-place="growing"]').click()
+    code_page.locator('#lede a[data-place="growing"]').click()
     expect(code_page.locator("#list .row"), "Growing didn't narrow the list").to_have_count(
         1, timeout=PACE_MS
     )
@@ -1146,7 +1180,7 @@ def test_a_reload_holds_no_room_for_a_place_the_address_left(
     code_page.reload()
     says_it_stands(code_page, "live")
     held = code_page.evaluate("() => globalThis.held")
-    assert held["title"] != "", "the reload held no room at all"
+    assert held["lede"] != "", "the reload held no room at all"
     assert held["list"] == "", f"the reload held {held['list']} for a Growing it won't draw"
 
 
@@ -1172,7 +1206,7 @@ def test_a_reload_holds_no_room_for_a_season_only_z_opened(code_page: Page) -> N
     code_page.reload()
     says_it_stands(code_page, "live")
     held = code_page.evaluate("() => globalThis.held")
-    assert held["title"] != "", "the reload held no room at all"
+    assert held["lede"] != "", "the reload held no room at all"
     assert held["open"] == "", f"the reload held {held['open']} for trees it folds again"
 
 
