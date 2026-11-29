@@ -15,7 +15,8 @@
 // by what changes for one reason as it is rewritten in TypeScript on the
 // kit (modules/mycelium/site/README.md says what remains). What each key
 // asks is decided in keys.ts, which network grows out of which in
-// lineage.ts, what each thing is in words in words.ts, the tree beside the
+// lineage.ts, what each thing is in words in words.ts, what each cell is
+// called and where one in no network gathers in names.ts, the tree beside the
 // map, its rows and their walk, in outline.ts, how a time is said in
 // when.ts, how each thing stands and why in health.ts, what each is doing
 // in doing.ts, what each spent in spend.ts, and what waits on each and what
@@ -74,6 +75,7 @@ import { askedOf, cellActs } from "./acts.js";
 import { grewWords, grownOf, oneCopyEach, originsOf, splitSaid } from "./lineage.js";
 import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
+import { ALONE, cut, gatheringOf, nameOf, SMALL } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -280,21 +282,8 @@ import {
     String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
   const collate = new Intl.Collator("en-CA").compare;
-  const SMALL = new Set(["a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
-
-  // Words of `text` up to `room` characters, cut at a whole word and never
-  // ending on a small one.
-  const cut = (text, room) => {
-    const kept = [];
-    let length = 0;
-    for (const w of text.split(/\s+/)) {
-      if (length + w.length > room && kept.length > 0) break;
-      kept.push(w);
-      length += w.length + 1;
-    }
-    while (kept.length > 1 && SMALL.has(kept[kept.length - 1].toLowerCase())) kept.pop();
-    return kept.join(" ").replace(/[:,;]$/, "");
-  };
+  // Words cut at a whole word, and the small ones a cut never ends on,
+  // are names.ts's, which names cells by them.
 
   // A name as drawn on the map: at most `room` characters, cut between
   // words, since the panel and the tree carry it whole.
@@ -320,18 +309,8 @@ import {
     return out;
   };
 
-  // A session's short name: the one its window goes by ("Git upkeep" of
-  // "π - Git upkeep - kestrel"), else its project's title cut short where
-  // the window's own was cut mid-word.
-  const shortName = (s) => {
-    const parts = (s.window || "").split(" - ");
-    const middle = parts.length >= 3 ? parts.slice(1, -1).join(" - ") : "";
-    if (middle && !/\u2026|\.\.\./.test(middle)) return middle;
-    if (s.purpose) return cut(s.purpose, 26);
-    // A cell that has said nothing of itself yet goes by where it runs,
-    // never by its code.
-    return middle.replace(/\u2026|\.\.\./g, "").trim() || `Unnamed cell on ${s.machine || "no machine"}`;
-  };
+  // A session's short name, and what it was read from, are names.ts's.
+  const shortName = (s) => nameOf(s).short;
 
   // The receptors stand together at the realm's edge, as one group of
   // their own: the sources the network hears from, never a network.
@@ -339,8 +318,7 @@ import {
   // The names of the page's own groups, the receptors and the cells
   // working alone, which a network is told apart from as from another.
   const RECEPTORS = "Receptors";
-  const ALONE = "Working alone";
-  const aloneOn = (machine) => `${ALONE} on ${machine}`;
+  const aloneOn = (machine) => gatheringOf({ machine }).name;
   // What a receptor heard, in the node's own counts: how much came in
   // today and this hour, and how much of it was addressed to him.
   const sensedWords = (n) => {
@@ -600,7 +578,7 @@ import {
         continue;
       }
       const on = s.machine || "";
-      if (!loose.has(on)) loose.set(on, { key: on ? `#loose.${on}` : "#loose", name: on ? aloneOn(on) : ALONE, carries: "cells that work alone, in no network", shape: "circle", within: null, children: [], cells: [], alone: true });
+      if (!loose.has(on)) loose.set(on, { ...gatheringOf(s), shape: "circle", within: null, children: [], cells: [], alone: true });
       s.loose = loose.get(on);
       s.loose.cells.push(s);
     }

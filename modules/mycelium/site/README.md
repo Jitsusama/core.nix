@@ -16,6 +16,7 @@ which leaves this note behind.
 | `keys.ts`      | what each key asks of the drawing, decided apart from it    |
 | `outline.ts`   | the tree beside the map: what hangs from what, and its walk |
 | `words.ts`     | what each cell, network and machine is, in words            |
+| `names.ts`     | what each cell is called, and where one in no network goes  |
 | `when.ts`      | each time, said against the reading's own                   |
 | `health.ts`    | how each set of cells and each machine stands, and why      |
 | `doing.ts`     | what each is doing, and how much of the talk asks something |
@@ -41,7 +42,8 @@ written (site.sh). Then its seams: site.ts hands it each reading, layout.ts says
 stands, canvas.ts what the ground layer touches and says, shape.ts when
 a reading draws the whole map again, keys.ts what each key it hears asks,
 outline.ts which rows the tree shows and where its keys go, words.ts what
-each thing is in words, when.ts how a time is said, health.ts how each
+each thing is in words, names.ts what each cell is called and where one in
+no network gathers, when.ts how a time is said, health.ts how each
 thing stands, doing.ts what each is doing, spend.ts what each spent,
 waits.ts what waits and what holds, sprout.ts what new work hands the
 Launcher, from where, and what Return on its line does, acts.ts what a
