@@ -28,6 +28,36 @@ let
   # What every live site shares, as a machine mounts it at /local-sites/:
   # the kit and the theme's own web kit, which each page reads.
   shared = sites.shared webKit;
+
+  # A check that runs `test`, a page's live test, with what every one of
+  # them reads: the server, the shared kit, the strip, the web-design
+  # skill's checks, the browsers mycelium-map-check carries and live_page.
+  # `env` adds what the page's own test reads, and may name other browsers.
+  # Each is built here once, so a fix to how a live test runs reaches all.
+  readsLive =
+    name: env: test:
+    pkgs.runCommandLocal name
+      {
+        env = {
+          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
+          LOCAL_SITES_SHARED = "${shared}";
+          STRIP = "${./home/strip.css}";
+          WEB_SKILL = "${../theme/web/skill}";
+          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
+          PYTHONPATH = "${./tests}";
+          PYTHONDONTWRITEBYTECODE = "1";
+        }
+        // env;
+      }
+      ''
+        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
+          --import-mode=importlib --basetemp="$TMPDIR/pytest" ${test}
+        touch $out
+      '';
+
+  # The browsers pkgs carries, which the system, home and Code pages' live
+  # tests have always launched rather than the map's.
+  pkgsBrowsers = "${pkgs.playwright-driver.browsers}";
 in
 onLinux {
   # What every live page's budget says, as a run of pytest shows it, on a
@@ -66,25 +96,11 @@ onLinux {
         tint = "action";
       };
     in
-    pkgs.runCommandLocal "system-site-reads-live"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          SYSTEM_SITE = "${page}";
-          SYSTEM_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.system.kinds;
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" ${../system/site/tests}/reads-live-test.py
-        touch $out
-      '';
+    readsLive "system-site-reads-live" {
+      SYSTEM_SITE = "${page}";
+      SYSTEM_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.system.kinds;
+      PLAYWRIGHT_BROWSERS_PATH = pkgsBrowsers;
+    } "${../system/site/tests}/reads-live-test.py";
   # The home, built by its own builder from three recorded sites and served
   # with the kit, read in headless Chromium (tests/home-answers-its-keys-test.py):
   # j, k and the arrows step its cursor and hold at the ends, g twice but not
@@ -95,26 +111,11 @@ onLinux {
   # document under a hero answers a tap on its keys, and the web-design
   # skill's page checks pass at two widths in both looks with nothing logged.
   # Chromium builds only on Linux.
-  home-answers-its-keys =
-    pkgs.runCommandLocal "home-answers-its-keys"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          WEB_KIT = "${webKit}";
-          HOME_SOURCES = "${import ./home-source.nix}";
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" ${./tests}/home-answers-its-keys-test.py
-        touch $out
-      '';
+  home-answers-its-keys = readsLive "home-answers-its-keys" {
+    WEB_KIT = "${webKit}";
+    HOME_SOURCES = "${import ./home-source.nix}";
+    PLAYWRIGHT_BROWSERS_PATH = pkgsBrowsers;
+  } "${./tests}/home-answers-its-keys-test.py";
   # The map, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in node
   # (modules/mycelium/site/tests/map-reads-live-test.py): live with the realm
@@ -142,28 +143,12 @@ onLinux {
         tint = "program";
       };
     in
-    pkgs.runCommandLocal "mycelium-site-reads-live"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          MYCELIUM_SITE = "${map}";
-          NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          # The browsers mycelium-map-check carries, so the map's tests
-          # launch what a machine runs it with.
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" \
-          ${../mycelium/site/tests}/map-reads-live-test.py
-        touch $out
-      '';
+    # It launches the browsers mycelium-map-check carries, readsLive's own,
+    # so the map's tests launch what a machine runs it with.
+    readsLive "mycelium-site-reads-live" {
+      MYCELIUM_SITE = "${map}";
+      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+    } "${../mycelium/site/tests}/map-reads-live-test.py";
   # The murmurs page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in node
   # (modules/mycelium/murmurs/tests/murmurs-reads-live-test.py): live with
@@ -186,26 +171,10 @@ onLinux {
         tint = "program";
       };
     in
-    pkgs.runCommandLocal "murmurs-site-reads-live"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          MURMURS_SITE = "${murmurs}";
-          NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" \
-          ${../mycelium/murmurs/tests}/murmurs-reads-live-test.py
-        touch $out
-      '';
+    readsLive "murmurs-site-reads-live" {
+      MURMURS_SITE = "${murmurs}";
+      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+    } "${../mycelium/murmurs/tests}/murmurs-reads-live-test.py";
   # The forage page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in node
   # (modules/mycelium/forage/tests/forage-reads-live-test.py): live with
@@ -233,26 +202,10 @@ onLinux {
         tint = "program";
       };
     in
-    pkgs.runCommandLocal "forage-site-reads-live"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          FORAGE_SITE = "${forage}";
-          NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" \
-          ${../mycelium/forage/tests}/forage-reads-live-test.py
-        touch $out
-      '';
+    readsLive "forage-site-reads-live" {
+      FORAGE_SITE = "${forage}";
+      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+    } "${../mycelium/forage/tests}/forage-reads-live-test.py";
   # Code, built on the theme's own web kit as a machine builds it, read in
   # headless Chromium through the server beside a stand-in repos daemon and a
   # stand-in node (modules/repos/site/tests/code-reads-live-test.py): live
@@ -270,24 +223,10 @@ onLinux {
         tint = "success";
       };
     in
-    pkgs.runCommandLocal "code-site-reads-live"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          CODE_SITE = "${page}";
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" ${../repos/site/tests}/code-reads-live-test.py
-        touch $out
-      '';
+    readsLive "code-site-reads-live" {
+      CODE_SITE = "${page}";
+      PLAYWRIGHT_BROWSERS_PATH = pkgsBrowsers;
+    } "${../repos/site/tests}/code-reads-live-test.py";
   # The network page, built on the theme's own web kit as a machine builds
   # it, read in headless Chromium through the server beside a stand-in net
   # and a stand-in node (modules/net/site/tests/network-reads-live-test.py):
@@ -309,25 +248,9 @@ onLinux {
         tint = "machine";
       };
     in
-    pkgs.runCommandLocal "network-site-reads-live"
-      {
-        env = {
-          LOCAL_SITES = lib.getExe' (pkgs.callPackage ./package.nix { }) "local-sites";
-          NETWORK_SITE = "${page}";
-          NET_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.net.kinds;
-          NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
-          LOCAL_SITES_SHARED = "${shared}";
-          STRIP = "${./home/strip.css}";
-          WEB_SKILL = "${../theme/web/skill}";
-          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.callPackage ./headless-browsers.nix { }}";
-          PYTHONPATH = "${./tests}";
-          PYTHONDONTWRITEBYTECODE = "1";
-        };
-      }
-      ''
-        HOME=$TMPDIR ${python}/bin/python -m pytest -p no:cacheprovider -p live_page \
-          --import-mode=importlib --basetemp="$TMPDIR/pytest" \
-          ${../net/site/tests}/network-reads-live-test.py
-        touch $out
-      '';
+    readsLive "network-site-reads-live" {
+      NETWORK_SITE = "${page}";
+      NET_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.net.kinds;
+      NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
+    } "${../net/site/tests}/network-reads-live-test.py";
 }
