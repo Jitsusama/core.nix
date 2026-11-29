@@ -66,6 +66,7 @@ pub mod tally;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
@@ -452,6 +453,8 @@ pub async fn run(
         sent: BTreeMap::new(),
         pacing: paced::Pacing::default(),
         cuts: interest::Cuts::default(),
+        interest: None,
+        passed: BTreeSet::new(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
         refusals: Refusals::default(),
@@ -1336,6 +1339,12 @@ struct End<S> {
     /// What a worker reads of each session's presence, as last cut
     /// ([`interest`]); none is cut for an end that isn't a worker.
     cuts: interest::Cuts,
+    /// What a worker's sessions last read, by which this end last sent
+    /// to it; none for an end that isn't a worker, or before it is read.
+    interest: Option<interest::Interest>,
+    /// The messages a worker's sessions didn't hear when each came, which
+    /// go once their interest moves and they do.
+    passed: BTreeSet<String>,
     /// The realm's folder of held sessions on this machine, if this end
     /// says which hold its sessions.
     held: Option<PathBuf>,
@@ -3027,25 +3036,57 @@ impl<S: Store> End<S> {
     }
 
     /// Sends the messages among `ids` the other end doesn't hold yet,
-    /// except those that stay on this machine.
+    /// except those that stay on this machine, and to a worker those none
+    /// of its sessions hears yet ([`interest::Interest::hears`]), which
+    /// are kept to send once one does.
     async fn send_messages(
         &mut self,
         ids: Vec<String>,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        let interest = self
+            .worker
+            .then(|| interest::Interest::of(&self.store.reading(), &self.other));
         for id in ids {
             if self.has.contains(&id) {
                 continue;
             }
             let Some(body) = self.store.message(&id) else {
+                self.passed.remove(&id);
                 continue;
             };
+            let earlier = |earlier: &str| self.store.message(earlier);
+            let stays = mesh::stays_here(&body, earlier);
+            let unheard = interest
+                .as_ref()
+                .is_some_and(|interest| !interest.hears(&body, earlier));
+            if !stays && unheard {
+                self.passed.insert(id);
+                continue;
+            }
+            self.passed.remove(&id);
             self.has.insert(id.clone());
-            if !mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            if !stays {
                 send(writing, &Frame::Message { id, body }).await?;
             }
         }
         Ok(())
+    }
+
+    /// Sends a worker the messages it passed by once what its sessions
+    /// read has moved, so a lane hears what came for it before its
+    /// presence did, or before it joined the group it went to.
+    async fn send_passed(
+        &mut self,
+        interest: Option<interest::Interest>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
+        if interest == self.interest {
+            return Ok(());
+        }
+        self.interest = interest;
+        let passed = std::mem::take(&mut self.passed).into_iter().collect();
+        self.send_messages(passed, writing).await
     }
 
     /// Sends what changed in this machine's living sessions since last
@@ -3126,7 +3167,7 @@ impl<S: Store> End<S> {
             self.pacing.sent(&session, now);
             self.sent.insert(session, said);
         }
-        Ok(())
+        self.send_passed(interest, writing).await
     }
 
     /// This machine's living sessions, as their presences say, with the id
@@ -4375,6 +4416,65 @@ mod tests {
                 Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:00:50Z"
             ),
             "the latest `at` went: {refreshed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_worker_is_sent_only_the_messages_its_sessions_hear() {
+        // Proves a worker is sent a message once one of its sessions hears
+        // it, though it came before that session did, and never one to
+        // another's home.
+        let skiff = Memory::default();
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let (early, other, late) = (
+            recent(0, "HUB001", 0),
+            recent(0, "HUB001", 1),
+            recent(0, "HUB001", 2),
+        );
+        said(&skiff, &early, "#quest/a");
+        said(&skiff, &other, "@OTHER1");
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "lane".to_owned(),
+                body: json!({"session": "lane", "addresses": ["LANE01"],
+                             "groups": ["#quest/a/b"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
+        let message = |frame: &Frame, wanted: &str| matches!(frame, Frame::Message { id, .. } if id == wanted);
+        let first = heard_until(&mut lines, |frame| message(frame, &early)).await;
+        said(&skiff, &late, "@LANE01");
+        let then = heard_until(&mut lines, |frame| message(frame, &late)).await;
+
+        assert!(
+            !first
+                .iter()
+                .chain(&then)
+                .any(|frame| message(frame, &other)),
+            "another's message went: {first:?} {then:?}"
         );
     }
 

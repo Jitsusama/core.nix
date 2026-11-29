@@ -234,7 +234,14 @@ same code, each line a JSON value:
    for each the Have didn't list, then each new one as it lands, and
    each minute any since the link began that it hasn't yet sent or
    heard, which a watch that missed a write would otherwise leave
-   behind for good.
+   behind for good. To a worker goes only a message one of its
+   sessions hears, as the mesh reaches it: sent to its home (`@` and
+   an address it goes by) or to a group it is in or under, or
+   answering a message one of its sessions said. One naming no target,
+   or a target of no shape the mesh knows, goes too. One its sessions
+   don't hear yet is kept back, and goes once what its sessions say
+   moves and one does, so a lane hears what came for it before its
+   presence did.
 4. `{"Presence": {"session", "body", "leases", "held", "started_by"}}`:
    a living session of the sending end's machine, or one parked as the
    Have counts it. It goes again at once when its leases, its `held`
@@ -275,19 +282,22 @@ same code, each line a JSON value:
    To a worker, a body goes only as far as the worker reads it, so
    that what a machine says of its sessions doesn't grow as sessions
    times workers. No worker runs the person's launcher, so none is sent
-   `trees`, `usage`, `hosted`, `landings`, `shares`, `subjects`,
-   `questInfo`, `repo`, `paused` or `cwd`, and a change of those alone
-   sends nothing. Beyond that, a session goes so only where one of the
-   worker's own sessions shares its quest: the same `quest`, or a
-   `#quest/` group at or under one of the other's. Every other goes as
-   a stub of who it is, keeping only `session`, `machine`,
-   `addresses`, `groups`, `stops`, `worksOn`, `driven`, `fence`,
-   `wake`, `state`, `busy`, `since`, `at`, `title`, `quest`, `owns`,
-   `wants`, `orchestratedBy`, `stewardedBy`, `signsSince` and `owner`:
-   what mesh and need routing, carries, placement, wakes and the
-   node's records read. A session whose quest a worker's session comes
-   to share goes whole at its next pace. Both cuts are the sender's
-   alone, so a worker of any build takes them.
+   `trees`, `usage`, `hosted`, `landings`, `shares`, `questInfo`,
+   `repo`, `paused` or `cwd`, and a change of those alone sends none
+   of them. Beyond that, a session goes so only where one of the
+   worker's own sessions shares its quest (the same `quest`, or a
+   `#quest/` group at or under one of the other's) or names one of its
+   addresses as its `orchestratedBy`, `stewardedBy` or `startedByAs`.
+   Every other goes as a stub of who it is, keeping only `session`,
+   `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
+   `driven`, `fence`, `wake`, `state`, `busy`, `since`, `at`, `title`,
+   `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy` and
+   `signsSince`: what mesh and need routing, the node's hubs, carries,
+   placement and wakes read, and who it is. A session a worker's
+   session comes to want goes whole at its next pace. Both cuts are the
+   sender's alone, so a worker of any build takes them, and they save
+   bandwidth rather than keep anything from a worker, which says its
+   own sessions' groups.
 5. `{"Ended": {"session"}}`: a session of the sending end's machine has
    ended.
 6. `{"Share": say}`: talk about shared quests, as below. An end that
