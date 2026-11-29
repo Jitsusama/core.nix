@@ -40,6 +40,12 @@ HUNG = 5.0
 DATA = b"x" * (1024 * 1024)
 # Why a fake copier refused, for the refusals it's judged by.
 WHY = "wl-copy: refused a sensitive copy: it is past 1 MiB"
+# A fake copier that moves itself into this test's own group, the one group of its session
+# sure to be there, says so, and holds on.
+WANDERING = (
+    "import os, time; os.setpgid(0, os.getpgid(os.getppid())); print('left', flush=True); "
+    "time.sleep(30)"
+)
 
 
 def loaded(path: str) -> ModuleType:
@@ -84,6 +90,29 @@ def copier(script: str, stdin: int | None = None) -> Iterator[subprocess.Popen[b
         # a zombie still counts, but Darwin refuses with EPERM; ESRCH comes once none is left.
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(started.pid, signal.SIGKILL)
+        started.wait()
+        for pipe in (started.stdout, started.stderr):
+            if pipe is not None:
+                pipe.close()
+
+
+@contextlib.contextmanager
+def wandering() -> Iterator[subprocess.Popen[bytes]]:
+    """Start a fake copier that moves itself out of its own group, and kill it once done.
+
+    It leads a group in this test's session, as the copier check starts a copier, since a
+    session's leader can't move to another group. Outside its group, it's killed by its pid.
+    """
+    started = subprocess.Popen(
+        [sys.executable, "-c", WANDERING],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        process_group=0,
+    )
+    try:
+        yield started
+    finally:
+        started.kill()
         started.wait()
         for pipe in (started.stdout, started.stderr):
             if pipe is not None:
@@ -205,10 +234,35 @@ def a_child_left_outside_the_copiers_group_is_waited_on_no_longer_than_patience(
     assert said == "gone\n", f"a copier saying 'gone' was said to say {said!r}"
 
 
+def a_copier_leaving_its_own_group_is_killed_by_its_pid_within_patience() -> None:
+    """ended_within kills a copier that moved out of its own group by its pid, within PATIENCE.
+
+    Its group's kill misses it, so a check killing only the group, then waiting for it to
+    end, would wait on it for good.
+    """
+    with wandering() as leaving:
+        moved = CHECK.said_next(leaving)
+        answer = answered_in_time(lambda: CHECK.ended_within(leaving))
+        ran_on = leaving.poll() is None
+    assert moved == "left", f"a copier moving out of its group said {moved!r}, not 'left'"
+    waited = PATIENCE + SLACK + HUNG
+    assert answer is not None, f"a copier outside its own group held it past {waited:g} s"
+    (code, _, _), took = answer
+    assert code is None, f"a copier that never ends was said to end with {code}"
+    assert took < PATIENCE + SLACK, f"a copier outside its own group held it {took:.1f} s"
+    assert not ran_on, "a copier outside its own group was left running"
+
+
 def each_refusal_names_what_was_wrong() -> None:
-    """Check refusal says a copier held on, ended well or said the wrong thing, alone."""
+    """Check refusal says a copier held on, ended well or said the wrong thing, alone.
+
+    One that held on is said with what it said by then, as that's all there is to tell why.
+    """
     held = CHECK.refusal(None, "", WHY)
     assert held == "it held the clipboard", f"a copier holding on was said {held!r}"
+    saying = CHECK.refusal(None, "gone\n", WHY)
+    wanted = "it held the clipboard, saying 'gone'"
+    assert saying == wanted, f"a copier holding on saying 'gone' was said {saying!r}"
     copied = CHECK.refusal(0, "", WHY)
     assert copied == "it ended as if it had copied", f"one ending with 0 was said {copied!r}"
     other = CHECK.refusal(2, "other", WHY) or ""
@@ -514,6 +568,7 @@ CASES = [
     a_copier_never_ending_is_ended_after_patience,
     a_copier_never_ending_is_ended_with_its_children_after_patience,
     a_child_left_outside_the_copiers_group_is_waited_on_no_longer_than_patience,
+    a_copier_leaving_its_own_group_is_killed_by_its_pid_within_patience,
     each_refusal_names_what_was_wrong,
     a_reader_never_reading_is_fed_no_longer_than_patience,
     a_reader_that_closed_is_fed_without_fault,

@@ -151,7 +151,8 @@ onLinux {
   # ended is said with its code and what it said, even with a child
   # holding its standard error open, one that never ends is killed with
   # its group, a child it left outside the group holding its pipes waited
-  # on no longer than the patience again, a reader that never reads is
+  # on no longer than the patience again, one that moved out of its group
+  # killed by its pid, a reader that never reads is
   # given up on without spinning, and a copier saying nothing says
   # nothing. A line is read whole and exactly, as the daemon reads it: one
   # said in pieces is joined, two said at once are answered in turn,

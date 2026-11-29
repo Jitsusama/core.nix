@@ -506,7 +506,9 @@ def ended_within(copier: subprocess.Popen[bytes]) -> tuple[int | None, str, str]
     What it said is on its standard error, then its standard output, which begins with
     anything said_next read of it but didn't answer. One that held on is killed with its
     group, and what it said is read for PATIENCE once more, as a child it left outside its
-    group could hold its pipes open past it.
+    group could hold its pipes open past it. It's then waited on for PATIENCE at most, so one
+    that outlived its kill fails its case, saying so after what it said, rather than hanging
+    the run.
     """
     before = unanswered(copier)
     try:
@@ -517,28 +519,43 @@ def ended_within(copier: subprocess.Popen[bytes]) -> tuple[int | None, str, str]
             told, said = copier.communicate(timeout=PATIENCE)
         except subprocess.TimeoutExpired as held_open:
             told, said = held_open.output or b"", held_open.stderr or b""
-            copier.wait()
+            said += outlived(copier)
         return None, said.decode(errors="replace"), (before + told).decode(errors="replace")
     told = before + told
     return copier.returncode, said.decode(errors="replace"), told.decode(errors="replace")
 
 
+def outlived(copier: subprocess.Popen[bytes]) -> bytes:
+    """Wait for a killed copier for PATIENCE, answering what to say of it if it outlived that."""
+    try:
+        copier.wait(timeout=PATIENCE)
+    except subprocess.TimeoutExpired:
+        return f"\n(it was still running {PATIENCE:g} s after it was killed)".encode()
+    return b""
+
+
 def killed(copier: subprocess.Popen[bytes]) -> None:
-    """Kill the copier's group, it and whatever it started that's left in it.
+    """Kill the copier's group, it and whatever it started that's left in it, and it by its pid.
 
     It leads a group of its own, as the check starts it, so the group holds only it and what
     it started that hasn't left. A group with nothing left running is gone: Linux says so
     with ESRCH once none of it is left, Darwin with EPERM while its ended leader is still
-    unwaited, so both are taken as gone.
+    unwaited, so both are taken as gone. A copier that moved itself out of its own group
+    escapes the group's kill, so it's killed by its pid too, through Popen, which signals
+    nothing once it has waited for the copier, whose pid may by then be another process's.
     """
     with contextlib.suppress(ProcessLookupError, PermissionError):
         os.killpg(copier.pid, signal.SIGKILL)
+    copier.kill()
 
 
 def refusal(ended: int | None, said: str, why: str) -> str | None:
     """Say how a copier that should have refused for `why` didn't, if it didn't."""
     if ended is None:
-        return "it held the clipboard"
+        # What a copier said as it held on is all there is to tell why, as when it outlived
+        # its kill.
+        heard = said.strip()
+        return f"it held the clipboard, saying {heard!r}" if heard else "it held the clipboard"
     if ended == 0:
         return "it ended as if it had copied"
     if why not in said:
