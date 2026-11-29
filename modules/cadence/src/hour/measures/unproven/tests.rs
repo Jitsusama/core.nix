@@ -1565,3 +1565,86 @@ fn marks_that_hide_text_and_a_time_not_written_as_one_stay_out_of_the_line() {
         "a mark hiding text, or a time not written as one, reached the line"
     );
 }
+
+/// A scratch World in `home` whose main holds the merge of #1 twenty days
+/// ago, its walked merges kept in `home`; says the repository and that
+/// merge.
+fn walked_world(home: &Path) -> (PathBuf, String) {
+    let repo = home.join("world");
+    std::fs::create_dir_all(&repo).expect("a scratch repository");
+    git(&repo, &["init", "-q", "-b", "main"], NOW);
+    let first = commit(&repo, "feat: first (#1)", NOW - 20 * DAY);
+    (repo, first)
+}
+
+/// Puts a fresh main in `repo`, holding #5 merged twenty days ago and #6
+/// an hour ago, as though its history had been rewritten; says #6's merge.
+fn rewritten(repo: &Path) -> String {
+    git(repo, &["checkout", "-q", "--orphan", "next"], NOW);
+    commit(repo, "feat: old (#5)", NOW - 20 * DAY);
+    let new = commit(repo, "feat: new (#6)", NOW - 3600);
+    git(repo, &["branch", "-q", "-M", "main"], NOW);
+    new
+}
+
+#[test]
+fn a_kept_walk_reads_only_what_main_gained_since_a_day_before_it() {
+    let home = tempfile::tempdir().expect("a state folder");
+    let (repo, first) = walked_world(home.path());
+    let since = NOW - 29 * DAY;
+    let walk = |at| super::walked::merges(&repo, "world", since, at, home.path());
+    let before = walk(NOW - 10 * DAY).expect("the main read");
+    assert_eq!(
+        before.get(&1),
+        Some(&first),
+        "the first walk missed #1: {before:?}"
+    );
+    let new = rewritten(&repo);
+    let after = walk(NOW).expect("the main read");
+    assert_eq!(
+        after.get(&1),
+        Some(&first),
+        "a merge kept from the last walk was forgotten, so the walk read the whole window \
+         again: {after:?}"
+    );
+    assert_eq!(
+        after.get(&6),
+        Some(&new),
+        "a merge since the last walk went unread: {after:?}"
+    );
+    assert!(
+        !after.contains_key(&5),
+        "main was walked back past a day before the last walk: {after:?}"
+    );
+}
+
+#[test]
+fn a_walk_kept_from_after_the_window_long_before_it_or_unread_is_walked_whole() {
+    let home = tempfile::tempdir().expect("a state folder");
+    let (repo, _) = walked_world(home.path());
+    let walk = |since, at| super::walked::merges(&repo, "world", since, at, home.path());
+    walk(NOW - 15 * DAY, NOW - 10 * DAY).expect("the main read");
+    rewritten(&repo);
+    let earlier = walk(NOW - 29 * DAY, NOW).expect("the main read");
+    assert!(
+        earlier.contains_key(&5),
+        "a window opening before the kept walk's wasn't walked whole: {earlier:?}"
+    );
+    let (later, _) = walked_world(&home.path().join("later"));
+    let walk_later = |since, at| super::walked::merges(&later, "later", since, at, home.path());
+    walk_later(NOW - 40 * DAY, NOW - 10 * DAY).expect("the main read");
+    rewritten(&later);
+    let moved = walk_later(NOW - 29 * DAY, NOW).expect("the main read");
+    assert_eq!(
+        moved.keys().copied().collect::<Vec<_>>(),
+        [5, 6],
+        "a walk kept from over a week before the window kept what it had left: {moved:?}"
+    );
+    std::fs::write(home.path().join("walked-merges.json"), "not json").expect("a torn file");
+    let torn = walk(NOW - 29 * DAY, NOW).expect("the main read");
+    assert_eq!(
+        torn.keys().copied().collect::<Vec<_>>(),
+        [5, 6],
+        "an unread kept walk wasn't walked whole from main: {torn:?}"
+    );
+}
