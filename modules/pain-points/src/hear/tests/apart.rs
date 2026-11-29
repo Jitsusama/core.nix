@@ -165,23 +165,63 @@ fn a_pain_in_a_cell_kept_apart_that_ended_goes_to_no_one_and_is_given_up_once_ol
 
 #[test]
 fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
-    let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
-    let place = apart_place("no-longer-apart", &said);
-    run(&place, CELLS, true);
-    assert!(
-        place.heard().iter().all(|h| h.apart_at.is_some()),
-        "the pain wasn't marked kept apart, so this case proves nothing"
-    );
-    // The mark outlives no routes that keep nothing apart (#6842's round,
-    // F63, F81).
+    // The mark outlives neither routes that keep nothing apart nor routes
+    // that keep only another cell apart (#6842's rounds, F63, F81, F98).
+    for (now, why) in [
+        (r#""apart":[]"#, "kept nothing apart"),
+        (r#""apart":["def456"]"#, "kept only another cell apart"),
+    ] {
+        let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
+        let place = apart_place("no-longer-apart", &said);
+        run(&place, CELLS, true);
+        assert!(
+            place.heard().iter().all(|h| h.apart_at.is_some()),
+            "the pain wasn't marked kept apart, so this case proves nothing"
+        );
+        routed(&place, now);
+        run(&place, CELLS, true);
+        assert!(
+            fs::read_to_string(place.root.join("misses.jsonl"))
+                .unwrap_or_default()
+                .contains("broken"),
+            "a pain marked kept apart stayed out of the misses ledger once the routes {why}"
+        );
+    }
+}
+
+/// A pain a ledger came to carry while no cell was kept apart is its own
+/// cell's again once that cell is kept apart anew, never left carried by a
+/// keeper it is kept from (#6842's round, F100).
+#[test]
+fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "the budget sheet is broken again",
+    )];
+    let place = apart_place("apart-again", &said);
+    run(&place, CELLS, false);
     routed(&place, r#""apart":[]"#);
-    run(&place, CELLS, true);
+    fs::write(
+        place.root.join("asks.jsonl"),
+        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
+    )
+    .expect("a ledger");
+    run(&place, CELLS, false);
     assert!(
-        fs::read_to_string(place.root.join("misses.jsonl"))
-            .unwrap_or_default()
-            .contains("broken"),
-        "a pain marked kept apart stayed out of the misses ledger once the routes kept \
-         nothing apart"
+        place
+            .heard()
+            .iter()
+            .all(|h| h.carried && h.apart_at.is_some()),
+        "the pain wasn't marked apart then carried, so this case proves nothing: {:?}",
+        place.heard()
+    );
+    routed(&place, r#""apart":["abc123"]"#);
+    let (_, sent) = run(&place, CELLS, true);
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
+        "a pain kept apart anew stayed carried and went to no one: {sent:?}"
     );
 }
 

@@ -301,10 +301,21 @@ pub fn own(
 /// since the cell's work didn't change when its session ended. The
 /// void's pains are never kept apart.
 pub fn apart(session: &str, void: bool, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
-    !void
-        && cells
-            .get(session)
-            .is_some_and(|cell| routes.keeps_apart(&cell.address))
+    apart_in(session, void, cells, routes).is_some()
+}
+
+/// The address of the cell `session` is said in, when `apart` finds the
+/// routes keep it apart.
+pub fn apart_in(
+    session: &str,
+    void: bool,
+    cells: &BTreeMap<String, Cell>,
+    routes: &Routes,
+) -> Option<String> {
+    cells
+        .get(session)
+        .filter(|cell| !void && routes.keeps_apart(&cell.address))
+        .map(|cell| cell.address.clone())
 }
 
 /// Whether a run over `cells` at `now` can't yet tell if a pain said in

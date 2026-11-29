@@ -58,9 +58,13 @@ pub struct Heard {
     /// When a run first found it said in a cell kept apart, kept so a run
     /// whose node names other cells but not its session, or that carried
     /// it on into another cell, still keeps it from the keeper, while the
-    /// routes keep any cell apart.
+    /// routes keep `apart_in` apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub apart_at: Option<i64>,
+    /// The address of the cell it was found kept apart in, so it is kept
+    /// apart only while that cell is, not while any other is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub apart_in: Option<String>,
     /// When a run first gave it up, said in a cell kept apart, so the
     /// hour says so for an hour from then and no longer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -207,6 +211,7 @@ mod tests {
             hits: 1,
             carried: false,
             apart_at: None,
+            apart_in: None,
             given_up_at: None,
             to: None,
             routed_at: None,

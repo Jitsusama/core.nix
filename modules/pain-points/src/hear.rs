@@ -562,24 +562,32 @@ fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
 /// node names other cells, or carries it on into another, still keeps it
 /// from the keeper. One unsent that a ledger line was taken to carry
 /// before its cell was found is its own cell's again, as that line is
-/// another's (#6842's round, F74).
+/// another's (#6842's rounds, F74), and so is one a ledger came to carry
+/// while its cell wasn't kept apart, once it is again (F100).
 fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
     for h in kept {
-        if h.apart_at.is_none() && route::apart(&h.session, h.void, cells, routes) {
+        if h.apart_at.is_none()
+            && let Some(cell) = route::apart_in(&h.session, h.void, cells, routes)
+        {
             h.apart_at = Some(at);
-            if h.routed_at.is_none() {
-                h.carried = false;
-            }
+            h.apart_in = Some(cell);
+        }
+        if h.routed_at.is_none() && is_apart(h, cells, routes) {
+            h.carried = false;
         }
     }
 }
 
 /// Whether `pain` is kept apart from the keeper: marked so by an earlier
-/// run while the routes keep any cell apart, said in a cell `cells` names
-/// that the routes keep apart, or sent to one, whatever cells this run's
-/// node named.
+/// run in a cell the routes still keep apart, said in a cell `cells`
+/// names that the routes keep apart, or sent to one, whatever cells this
+/// run's node named.
 fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
-    (pain.apart_at.is_some() && !routes.apart.is_empty())
+    (pain.apart_at.is_some()
+        && pain
+            .apart_in
+            .as_deref()
+            .is_some_and(|cell| routes.keeps_apart(cell)))
         || route::apart(&pain.session, pain.void, cells, routes)
         || pain.to.as_deref().is_some_and(|to| routes.keeps_apart(to))
 }
@@ -645,7 +653,8 @@ fn hear_logs(
                 continue;
             }
             let hits = heard::hits(&said.words, kept);
-            let apart = route::apart(&log.session, log.void, cells, routes);
+            let apart_in = route::apart_in(&log.session, log.void, cells, routes);
+            let apart = apart_in.is_some();
             kept.push(Heard {
                 key,
                 session: log.session.clone(),
@@ -660,6 +669,7 @@ fn hear_logs(
                     && !route::unplaced((&log.session, log.void, said.at), ears.at, cells, routes)
                     && heard::carried(&said.words, ledgers),
                 apart_at: apart.then_some(ears.at),
+                apart_in,
                 given_up_at: None,
                 words: said.words,
                 kinds: kinds.iter().map(|k| (*k).to_string()).collect(),
