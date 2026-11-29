@@ -507,6 +507,7 @@ pub fn hear_putting(
     );
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
+    let (waiting, given_up) = unsent(&mut kept, ears.at, &apart);
     keep(&heard_at, &kept)?;
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
@@ -514,7 +515,6 @@ pub fn hear_putting(
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
-    let (waiting, given_up) = unsent(&kept, ears.at, &apart);
     hour.cellless_since = cellless_since(&ears.state, ears.at, cells.is_empty() && waiting);
     hour.troubles = troubles(
         &ears.state,
@@ -559,20 +559,27 @@ fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
 
 /// Marks each of `kept` that a run over `cells` finds said in a cell the
 /// routes keep apart, at `at` when first found so, so a later run whose
-/// node names no cells still keeps it from the keeper.
+/// node names other cells, or carries it on into another, still keeps it
+/// from the keeper. One unsent that a ledger line was taken to carry
+/// before its cell was found is its own cell's again, as that line is
+/// another's (#6842's round, F74).
 fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
     for h in kept {
         if h.apart_at.is_none() && route::apart(&h.session, h.void, cells, routes) {
             h.apart_at = Some(at);
+            if h.routed_at.is_none() {
+                h.carried = false;
+            }
         }
     }
 }
 
 /// Whether `pain` is kept apart from the keeper: marked so by an earlier
-/// run, said in a cell `cells` names that the routes keep apart, or sent
-/// to one, whatever cells this run's node named.
+/// run while the routes keep any cell apart, said in a cell `cells` names
+/// that the routes keep apart, or sent to one, whatever cells this run's
+/// node named.
 fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
-    pain.apart_at.is_some()
+    (pain.apart_at.is_some() && !routes.apart.is_empty())
         || route::apart(&pain.session, pain.void, cells, routes)
         || pain.to.as_deref().is_some_and(|to| routes.keeps_apart(to))
 }
@@ -653,6 +660,7 @@ fn hear_logs(
                     && !route::unplaced((&log.session, log.void, said.at), ears.at, cells, routes)
                     && heard::carried(&said.words, ledgers),
                 apart_at: apart.then_some(ears.at),
+                given_up_at: None,
                 words: said.words,
                 kinds: kinds.iter().map(|k| (*k).to_string()).collect(),
                 looking_at: said.looking_at,
@@ -720,23 +728,24 @@ fn answered(kept: &mut [Heard], session: &str, (from, at): (i64, i64), by: &str)
 /// owner's tries spent while they were fresh, or the keeper's after them.
 /// One said in a cell kept `apart` from the keeper has no keeper after
 /// its owner, so it's given up once its owner's tries are spent or its
-/// time to be sent has passed.
-fn unsent(kept: &[Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, usize) {
-    let unsent = || {
-        kept.iter()
-            .filter(move |h| h.routed_at.is_none() && h.at >= at - DAY_MS)
-    };
-    let waiting = unsent().any(|h| !h.carried);
-    let given_up = unsent()
-        .filter(|h| {
-            if apart(h) {
-                let aged = !h.carried && !stalled::is(h) && h.at < at - fresh_for(h, true);
-                h.tries >= SEND_TRIES || aged
-            } else {
-                h.tries >= 2 * SEND_TRIES || (h.tries >= SEND_TRIES && h.at >= at - FRESH_MS)
+/// time to be sent has passed. It's marked given up when first so, and
+/// said so for an hour from then, as nothing more can be done for it, so
+/// it doesn't fail the unit all day (#6842's round, F75).
+fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, usize) {
+    let unsent = |h: &Heard| h.routed_at.is_none() && h.at >= at - DAY_MS;
+    let waiting = kept.iter().any(|h| unsent(h) && !h.carried);
+    let mut given_up = 0;
+    for h in kept.iter_mut().filter(|h| unsent(h)) {
+        if apart(h) {
+            let aged = !h.carried && !stalled::is(h) && h.at < at - fresh_for(h, true);
+            if h.tries >= SEND_TRIES || aged {
+                let since = *h.given_up_at.get_or_insert(at);
+                given_up += usize::from(since > at - HOUR_MS);
             }
-        })
-        .count();
+        } else if h.tries >= 2 * SEND_TRIES || (h.tries >= SEND_TRIES && h.at >= at - FRESH_MS) {
+            given_up += 1;
+        }
+    }
     (waiting, given_up)
 }
 
@@ -863,7 +872,7 @@ fn owners_for(
         let Some(cell) = cells.get(&pain.session) else {
             continue;
         };
-        let apart = route::apart(&pain.session, pain.void, cells, routes);
+        let apart = is_apart(pain, cells, routes);
         if pain.tries >= SEND_TRIES || pain.at < ears.at - fresh_for(pain, apart) {
             continue;
         }
@@ -1061,7 +1070,7 @@ fn note_for_keeper(
             // would for its owner.
             !pain.carried
                 && !stalled::is(pain)
-                && !route::apart(&pain.session, pain.void, cells, routes)
+                && !is_apart(pain, cells, routes)
                 && route::owner(&pain.session, pain.void, cells, routes).is_some()
                 && pain.routed_at.is_none()
                 && pain.tries < 2 * SEND_TRIES
@@ -1080,8 +1089,7 @@ fn note_for_keeper(
             let waits = owned.contains(&h.key) || h.unnoted_since.is_some();
             // Nor of what was said in, or went to, a cell whose work the
             // ledgers don't hold.
-            let apart = route::apart(&h.session, h.void, cells, routes)
-                || h.to.as_deref().is_some_and(|to| routes.keeps_apart(to));
+            let apart = is_apart(h, cells, routes);
             (waits && !stalled::is(h) && !to_keeper && !apart) || late.contains(n)
         })
         // A late one went to no owner, so the keeper is asked of it,

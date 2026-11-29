@@ -56,9 +56,15 @@ pub struct Heard {
     /// Whether a ledger line already carries it.
     pub carried: bool,
     /// When a run first found it said in a cell kept apart, kept so a run
-    /// whose node names no cells still keeps it from the keeper.
+    /// whose node names other cells but not its session, or that carried
+    /// it on into another cell, still keeps it from the keeper, while the
+    /// routes keep any cell apart.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub apart_at: Option<i64>,
+    /// When a run first gave it up, said in a cell kept apart, so the
+    /// hour says so for an hour from then and no longer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub given_up_at: Option<i64>,
     /// The cell it was sent to, and when.
     #[serde(default)]
     pub to: Option<String>,
@@ -201,6 +207,7 @@ mod tests {
             hits: 1,
             carried: false,
             apart_at: None,
+            given_up_at: None,
             to: None,
             routed_at: None,
             tries: 0,

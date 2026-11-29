@@ -36,6 +36,7 @@ fn pain(session: &str, entry: &str, words: &str, hits: usize) -> Heard {
         hits,
         carried: false,
         apart_at: None,
+        given_up_at: None,
         to: None,
         routed_at: None,
         tries: 0,

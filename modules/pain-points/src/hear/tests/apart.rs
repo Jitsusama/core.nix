@@ -150,6 +150,81 @@ fn a_pain_in_a_cell_kept_apart_that_ended_goes_to_no_one_and_is_given_up_once_ol
         sent.is_empty() && given_up(&hour),
         "an ended cell's pain past its time went somewhere, or wasn't given up: {sent:?} {hour:?}"
     );
+    // Said for an hour, not failing the unit all day over a pain nobody
+    // can take (#6842's round, F75).
+    let after = Ears {
+        at: AT + APART_MS + 3_600_000,
+        ..place.ears()
+    };
+    let hour = hear(&after, ended, &mut |_, _| true).expect("a run after");
+    assert!(
+        !given_up(&hour),
+        "a pain given up an hour ago was still said given up: {hour:?}"
+    );
+}
+
+#[test]
+fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", "no, that's broken")];
+    let place = apart_place("no-longer-apart", &said);
+    run(&place, CELLS, true);
+    assert!(
+        place.heard().iter().all(|h| h.apart_at.is_some()),
+        "the pain wasn't marked kept apart, so this case proves nothing"
+    );
+    // The mark outlives no routes that keep nothing apart (#6842's round,
+    // F63, F81).
+    routed(&place, r#""apart":[]"#);
+    run(&place, CELLS, true);
+    assert!(
+        fs::read_to_string(place.root.join("misses.jsonl"))
+            .unwrap_or_default()
+            .contains("broken"),
+        "a pain marked kept apart stayed out of the misses ledger once the routes kept \
+         nothing apart"
+    );
+}
+
+#[test]
+fn a_pain_marked_apart_and_carried_on_into_another_cell_never_reaches_the_keeper() {
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "no, that's broken again",
+    )];
+    let place = apart_place("carried-on-apart", &said);
+    let (_, sent) = run(&place, CELLS, false);
+    assert!(
+        sent.iter().any(|(to, _)| to == "ABC123"),
+        "the pain wasn't tried at its own cell, so this case proves nothing: {sent:?}"
+    );
+    // Carried on into a session of a cell the routes don't keep apart.
+    place.log_from("11", "src", "s-next", Path::new("/home/j/src"), &said);
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"ended"},
+        {"id":"s-next","address":"DEF456","state":"busy"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    let mut sent = Vec::new();
+    for later in [AT + 600_000, AT + 3 * 3_600_000] {
+        let ears = Ears {
+            at: later,
+            ..place.ears()
+        };
+        hear(&ears, cells, &mut |to, text| {
+            sent.push((to.to_owned(), text.to_owned()));
+            true
+        })
+        .expect("a run");
+    }
+    assert!(
+        place.heard().iter().all(|h| h.session == "s-next"),
+        "the pain wasn't carried on, so this case proves nothing: {:?}",
+        place.heard()
+    );
+    assert!(
+        !sent.iter().any(|(to, _)| to == "ORCH01"),
+        "a pain found in a cell kept apart reached the keeper once carried on: {sent:?}"
+    );
 }
 
 #[test]
@@ -207,6 +282,14 @@ fn a_session_never_named_past_a_blink_is_carried_as_before_cells_were_kept_apart
         "a pain half an hour old, said where the node named other cells but not its \
          session, wasn't carried by the ledger line quoting it: {:?}",
         place.heard()
+    );
+    // Named at last as a cell kept apart, its pain is its own cell's
+    // again, not lost as carried (#6842's round, F74, F79).
+    let (_, sent) = run(&place, CELLS, true);
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
+        "a pain carried before its cell was found kept apart wasn't sent to it: {sent:?}"
     );
 }
 
