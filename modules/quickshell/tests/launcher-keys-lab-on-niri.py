@@ -473,8 +473,9 @@ def say_profiled(
 
     Each trace is a life of the shell's, and their spans are added together. A life whose
     profiler wrote no trace is said by name. With no span, or such a life, what the profilers
-    and the shell said of the debugger is printed too, as what's said leaves the run with it. Given LAB_TRACES, each trace is printed too, packed, before any is read, so one
-    that won't parse is printed with the rest; it's said by name and why, and left out.
+    and the shell said of the debugger is printed too, as what's said leaves the run with it.
+    Given LAB_TRACES, each trace is printed too, packed, before any is read, so one that won't
+    parse is printed with the rest; it's said by name and why, and left out.
     """
     written = [(trace, fresh) for trace, fresh in traces if trace.exists()]
     # A life whose profiler wrote nothing is said by name, so a sum over fewer lives than ran
