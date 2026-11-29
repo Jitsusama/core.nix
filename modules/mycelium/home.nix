@@ -147,18 +147,12 @@ let
   # DARWIN_USER_CACHE_DIR: nothing yet shows that a fenced agent there can't
   # bind a socket at the upstream and be handed the key.
   #
-  # The node is told a link in the account's state folder, which each
-  # activation points at that file, rather than the file itself: the node
-  # reads the lend again at every lend, so a switch that changes it takes
-  # hold at the next lend, with no restart, which would cut every call in
-  # flight, and a node kept through switches never reads a store file the
-  # collector has taken. With no lend the link goes, and the node refuses
-  # every lend at once, as a lend it can't read. Mycelium seals what it
-  # reads through the link as it did the file: each folder and link on
-  # the way is the account's and no one else's to write. A command run as
-  # the account could point the link elsewhere, as it could give the node
-  # words of its own, so that is no new reach.
-  lendFile = "${config.xdg.stateHome}/mycelium/lend.json";
+  #
+  # The node is told the store file itself, not a link to it in the
+  # account's folders: mycelium reads a lend only where root alone could
+  # have written every folder and link on its way, and the account's home
+  # is the account's. So a switch that changes the lend takes hold at the
+  # node's next start, as its build does (units.nix).
   lendWritten = pkgs.writeText "mycelium-lend.json" (
     builtins.toJSON {
       vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
@@ -177,7 +171,7 @@ let
   );
   lendArgs = lib.optionals (isLinux && cfg.lend != null) [
     "--lend"
-    lendFile
+    "${lendWritten}"
     # A stop waits this long for the calls in flight, and ends sooner once
     # none is. The default minute cut 174 of 201 at a restart on
     # 2026-11-29, each charged and asked again, since an opus call runs
@@ -508,10 +502,10 @@ in
         lends. Its names are those of the file mycelium reads, a store file
         it reads at every request; mycelium's PROTOCOL.md says what each
         means. Lending a machine model calls through a budget hands it no
-        key: the node adds the key to each request it carries upstream. A
-        switch that changes it takes hold at the node's next lend, with no
-        restart. To stop lending at once, set it to null and switch: the
-        link the node reads goes, and it refuses every lend from then on.
+        key: the node adds the key to each request it carries upstream. No
+        switch restarts a Linux node, so a change takes hold at its next
+        start. To stop lending, set it to null, switch, and restart the
+        node (systemctl --user restart mycelium), which drains first.
       '';
     };
     healthSocket = lib.mkOption {
@@ -690,11 +684,6 @@ in
         # A pi started in another realm keeps that realm's folders apart.
         PI_HOME_REALM = cfg.realm;
       };
-    })
-    (lib.mkIf (lendArgs != [ ]) {
-      # The link the node reads its lend through, made by each activation
-      # (lendArgs says why it is a link).
-      xdg.stateFile."mycelium/lend.json".source = lendWritten;
     })
     (lib.mkIf (cfg.declares != null) {
       # Only a Mac's pi lays a sandbox profile round each command it runs,

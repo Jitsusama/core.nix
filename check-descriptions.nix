@@ -2835,11 +2835,11 @@
   '';
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
-    the worker machines it made as a link in the account's state folder to that file in the Nix
-    store, rather than one in its config folder, so a switch changes the lend without a restart;
-    every Linux node, of either realm, is kept running by a switch, which would
-    otherwise wait on a drain past sd-switch's 120 s and cut the calls in flight: its unit says
-    keep-old as X-SwitchMethod and false as X-RestartIfChanged, has no restart triggers, isn't
+    the worker machines it made as that file in the Nix store itself, never a link in the
+    account's folders, which mycelium's seal would refuse; every Linux node, of either realm, is
+    kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
+    cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
+    X-RestartIfChanged, has no restart triggers, isn't
     part of or bound to another unit, and requires no unit;
     no unit of either account, the balance reader's included,
     has After= on a node, which leaves the state folder's mover, ordered before them; the

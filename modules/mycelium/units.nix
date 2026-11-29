@@ -66,11 +66,12 @@
       # shorter than a drain that lets a model call end: the switch at
       # 05:53 on 2026-11-29 restarted it with 134 lends in flight, failed,
       # and cut 125 of them, and the one at 11:45 cut 142 and let 257 go.
-      # A new build, key or serve takes hold at the node's next start: a
-      # restart someone asks for (systemctl --user restart, which drains
-      # first), a reboot, or a start after it ended. A lend reaches it
-      # sooner, through the link home.nix keeps it in. X-RestartIfChanged
-      # says the same to anything reading the older word.
+      # A new build, lend, key or serve takes hold at the node's next
+      # start: a restart someone asks for (systemctl --user restart, which
+      # drains first), a reboot, or a start after it ended. Until then it
+      # reads the store files its generation named, which that generation
+      # keeps from the collector. X-RestartIfChanged says the same to
+      # anything reading the older word.
       ${name} = {
         Unit = unit // {
           X-SwitchMethod = "keep-old";
