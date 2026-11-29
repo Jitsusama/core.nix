@@ -808,8 +808,8 @@ fn carried(
         // or not by when it was read, and the best takes it rather than
         // one drawn at random from those near it: a carry is one session
         // at a time, with nothing alike to spread.
-        let to = match placed(&work, &peers, here.loads, now) {
-            Ok(to) => to,
+        let taker = match placed(&work, &peers, here.loads, now) {
+            Ok(taker) => taker,
             Err(why) => {
                 why_not.push(format!("{who}: {why}"));
                 continue;
@@ -817,8 +817,8 @@ fn carried(
         };
         return Choice::Carry {
             session: cell.session.id.clone(),
-            why: why(here.name, &to, reading, history),
-            to,
+            why: why(here.name, &taker, reading, history),
+            to: taker.machine,
             reading: reading.clone(),
         };
     }
@@ -843,8 +843,10 @@ fn carried(
 /// no worker off every machine it counts a worker, the person's cloud
 /// machines among them, so the first and last steps place each machine by
 /// name, alone ([`best_alone`]), while the person's other machines are
-/// placed together, as any work is.
-fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<String, String> {
+/// placed together, as any work is. Why each machine tried refused goes
+/// with the one that takes it, as it goes with the refusal where none
+/// does, so a carry past a room says why the room didn't take it.
+fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<Taker, String> {
     let weights = &placement::Weights::STARTING;
     let (cloud, rest): (Vec<Machine>, Vec<Machine>) = peers
         .iter()
@@ -856,22 +858,35 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let mut refused = Vec::new();
     let in_cloud = best_alone(work, &cloud, loads, now, &mut refused);
     if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
-        return Ok(best.machine.clone());
+        let machine = best.machine.clone();
+        return Ok(Taker { machine, refused });
     }
     if !own.is_empty() {
         match placement::decide_as(work, &own, loads, &[], now, weights).placement {
-            Placement::Placed { machine, .. } => return Ok(machine),
+            Placement::Placed { machine, .. } => return Ok(Taker { machine, refused }),
             Placement::Pending { misses } | Placement::Refused { misses } => {
                 refused.push(placement::said(&misses));
             }
         }
     }
     if let Some(best) = in_cloud {
-        return Ok(best.machine);
+        let machine = best.machine;
+        return Ok(Taker { machine, refused });
     }
-    best_alone(work, &workers, loads, now, &mut refused)
-        .map(|best| best.machine)
-        .ok_or_else(|| refused.join("; "))
+    match best_alone(work, &workers, loads, now, &mut refused) {
+        Some(best) => Ok(Taker {
+            machine: best.machine,
+            refused,
+        }),
+        None => Err(refused.join("; ")),
+    }
+}
+
+/// The machine a carried session is placed on, and why each machine
+/// tried before it refused the session.
+struct Taker {
+    machine: String,
+    refused: Vec<String>,
 }
 
 /// Whether placement judged `one` heard lately, its processors not
@@ -979,8 +994,9 @@ fn alike(here: &Here, peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, V
     (taken, left_out)
 }
 
-/// Why `here` carries a session to `to`, in one line.
-fn why(here: &str, to: &str, reading: &Reading, history: &History) -> String {
+/// Why `here` carries a session to `to`, in one line, saying why each
+/// machine tried before it refused.
+fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let load = reading
         .machines
         .iter()
@@ -990,7 +1006,15 @@ fn why(here: &str, to: &str, reading: &Reading, history: &History) -> String {
     let since = history
         .hot_since
         .map_or_else(String::new, |since| format!(" since {since}"));
-    format!("{here} over{load}{since} while {to} has room")
+    let refused = if to.refused.is_empty() {
+        String::new()
+    } else {
+        format!("; {}", to.refused.join("; "))
+    };
+    format!(
+        "{here} over{load}{since} while {} has room{refused}",
+        to.machine
+    )
 }
 
 #[cfg(test)]
@@ -1793,7 +1817,15 @@ pub(super) mod tests {
             Choice::Carry {
                 session: "s1".to_owned(),
                 to: "tern".to_owned(),
-                why: why("skiff", "tern", &reading(&realm, now()), &history),
+                why: why(
+                    "skiff",
+                    &Taker {
+                        machine: "tern".to_owned(),
+                        refused: Vec::new(),
+                    },
+                    &reading(&realm, now()),
+                    &history
+                ),
                 reading: reading(&realm, now()),
             },
             "nor is one newly waiting carried before it has slept, wherever it is listed"
@@ -2439,6 +2471,28 @@ pub(super) mod tests {
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
             Some(("s1", "osprey")),
             "with no other cloud ground, it leaves it to osprey"
+        );
+    }
+
+    #[test]
+    fn a_carry_past_a_room_that_refuses_says_why_it_refused() {
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("osprey", 20.0),
+            a_room("tern", 4.6),
+        ];
+        let leaves = now() + PIN;
+        realm[2].declared.as_mut().expect("declared").leaves_at = Some(leaves);
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "osprey");
+        assert!(
+            why.ends_with(&format!(
+                " while osprey has room; tern leaves at {leaves}, before the work ends"
+            )),
+            "{why}"
         );
     }
 
