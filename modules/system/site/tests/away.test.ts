@@ -12,10 +12,9 @@ import { bridgeOf } from "../bridge.ts";
 import { awayOf, looksDrawn, MACHINES_DRAWN, partsOf, placesOf, reachedOf } from "../draw.ts";
 import { looksOf } from "../looks.ts";
 import { machineHeadline } from "../machine.ts";
-import { keyOf, type Part, type System, type Thing } from "../model.ts";
+import { keyOf, type System, type Thing } from "../model.ts";
 import { tiesOf } from "../ties.ts";
-
-const deeper = { command: "mycelium machines", site: "mycelium/", launcher: "Machines" };
+import { systemMade } from "./told.ts";
 
 /** A machine the node reaches, standing as `health` says, worth a look for `side`. */
 function reached(name: string, health: Thing["health"], side: string[] = []): Thing {
@@ -53,26 +52,7 @@ const FOURTEEN: readonly Thing[] = [
 ];
 
 function system(things: readonly Thing[]): System {
-  const machines: Part = {
-    part: "machines",
-    health: "bad",
-    says: "",
-    side: [],
-    holds: undefined,
-    things,
-    named: things.map((thing) => thing.name),
-    untold: 0,
-    machinesUntold: 0,
-    deeper,
-  };
-  return {
-    machine: "plover",
-    readAt: "2026-11-23T22:45:00Z",
-    health: "bad",
-    parts: [machines],
-    unread: [],
-    untold: [],
-  };
+  return systemMade({ machine: "plover", readAt: "2026-11-23T22:45:00Z", health: "bad", things });
 }
 
 const when = (at: string): string => `at ${at.slice(11, 16)}`;

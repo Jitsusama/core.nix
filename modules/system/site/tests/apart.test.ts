@@ -7,34 +7,13 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { Held } from "../../../local-sites/kit/records.ts";
 import { landingOf } from "../address.ts";
 import { partsOf, reachedOf } from "../draw.ts";
 import { looksOf } from "../looks.ts";
-import { type System, systemOf } from "../model.ts";
+import type { System } from "../model.ts";
+import { systemTold } from "./told.ts";
 
 const KEYS = ["machine:kite", "machine:kite%E2%80%8B", "machine:#1", "machine:#2"];
-
-const summary = {
-  key: "summary",
-  kind: "summary",
-  machine: "kestrel",
-  read_at: "2026-11-28T12:00:00Z",
-  health: "bad",
-  parts: ["machines"],
-};
-
-const machines = {
-  key: "part:machines",
-  kind: "part",
-  part: "machines",
-  health: "bad",
-  says: "",
-  side: [],
-  holds: "4 machines",
-  things: KEYS,
-  deeper: { command: "mycelium machines", site: "mycelium/", launcher: "Agents" },
-};
 
 /** A machine's record, as the daemon tells one, keyed `key` and shown as `name`. */
 function machine(key: string, name: string, health: string, side: string[]) {
@@ -53,14 +32,10 @@ const records = [
 
 /** The system these records hold, read on the machine `here` names. */
 function systemOfThese(here = "kestrel"): System {
-  const told = (these: readonly object[]) => {
-    const held = new Held();
-    held.took({ records: these });
-    return held;
-  };
-  const system = systemOf(told([{ ...summary, machine: here }]), told([machines]), told(records));
-  assert.ok(system, "the summary is told");
-  return system;
+  return systemTold(
+    { readAt: "2026-11-28T12:00:00Z", holds: "4 machines", things: KEYS, here },
+    records,
+  );
 }
 
 /** Every row `markup` holds, in the order it holds them. */
