@@ -36,6 +36,7 @@ use std::mem;
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use tokio::time::{Duration, Instant};
 
@@ -263,29 +264,35 @@ impl Warned {
 
     /// Writes the warnings whole or not at all, readable by wifid alone.
     fn keep(&self) -> io::Result<()> {
-        let partial = self.file.with_extension("partial");
-        // Made readable by wifid alone, so a new partial is never readable
-        // past it even for a moment; but opening one left behind, by a
-        // wifid stopped as it wrote, keeps the mode it had, which is set
-        // again below.
-        let mut written = OpenOptions::new()
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .mode(0o600)
-            .open(&partial)?;
-        written.write_all(&serde_json::to_vec(&self.kept)?)?;
-        fs::set_permissions(&partial, fs::Permissions::from_mode(0o600))?;
-        fs::rename(partial, &self.file)
+        keep_whole(&self.file, &self.kept)
     }
 }
 
-/// Why the warnings kept in a file weren't read back.
+/// Writes what's kept in a file whole or not at all, readable by wifid
+/// alone, as each file kept past a restart is (worse.rs too).
+pub(crate) fn keep_whole(file: &Path, kept: &impl Serialize) -> io::Result<()> {
+    let partial = file.with_extension("partial");
+    // Made readable by wifid alone, so a new partial is never readable
+    // past it even for a moment; but opening one left behind, by a wifid
+    // stopped as it wrote, keeps the mode it had, which is set again
+    // below.
+    let mut written = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&partial)?;
+    written.write_all(&serde_json::to_vec(kept)?)?;
+    fs::set_permissions(&partial, fs::Permissions::from_mode(0o600))?;
+    fs::rename(partial, file)
+}
+
+/// Why what was kept in a file wasn't read back.
 #[derive(Debug)]
-enum Unkept {
+pub(crate) enum Unkept {
     /// The file is there, but reading it failed.
     Unreadable(io::Error),
-    /// The file was read, but isn't as wifid keeps the warnings.
+    /// The file was read, but isn't as wifid keeps what it holds.
     Unlike(serde_json::Error),
 }
 
@@ -301,9 +308,15 @@ impl fmt::Display for Unkept {
 /// The warnings kept in a file, or why they can't be read back: none
 /// when there's no file, as no card was warned since the boot.
 fn warnings_in(file: &Path) -> Result<BTreeMap<String, Kept>, Unkept> {
+    kept_in_file(file)
+}
+
+/// What was kept in a file past a restart, or why it can't be read back:
+/// none when there's no file, as nothing was kept since the boot.
+pub(crate) fn kept_in_file<T: DeserializeOwned + Default>(file: &Path) -> Result<T, Unkept> {
     let read = match fs::read(file) {
         Ok(read) => read,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeMap::new()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(T::default()),
         Err(error) => return Err(Unkept::Unreadable(error)),
     };
     serde_json::from_slice(&read).map_err(Unkept::Unlike)
