@@ -56,6 +56,7 @@ impl Place {
             hubs: Vec::new(),
             hubless: None,
             mesh: self.root.join("mesh"),
+            unnamed: None,
         }
     }
 
@@ -430,16 +431,7 @@ fn a_first_run_sends_each_new_pain_to_its_owner_once() {
 #[test]
 fn the_keeper_is_told_not_asked_of_a_pain_sent_to_a_cell_its_list_leaves_to_it() {
     let place = a_told_day("told");
-    let cells = r#"{"Ok":{"Sessions":[
-        {"id":"s-live","address":"ABC123","state":"busy"},
-        {"id":"s-other","address":"GHI789","state":"busy"},
-        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    let mut sent: Vec<(String, String, Put)> = Vec::new();
-    let hour = hear_putting(&place.ears(), cells, &mut |to, text, put| {
-        sent.push((to.into(), text.into(), put));
-        Sent::Went
-    })
-    .expect("a run");
+    let (hour, sent) = put_to_three(&place);
     let to_keeper = |put: Put| -> Vec<&str> {
         sent.iter()
             .filter(|(to, text, p)| {
@@ -486,16 +478,7 @@ fn a_told_note_that_did_not_go_is_a_trouble() {
 #[test]
 fn the_keeper_hears_nothing_of_a_pain_sent_to_a_cell_whose_work_the_ledgers_dont_hold() {
     let place = a_day_routed("apart", r#""apart":["abc123"]"#);
-    let cells = r#"{"Ok":{"Sessions":[
-        {"id":"s-live","address":"ABC123","state":"busy"},
-        {"id":"s-other","address":"GHI789","state":"busy"},
-        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
-    let mut sent: Vec<(String, String, Put)> = Vec::new();
-    let hour = hear_putting(&place.ears(), cells, &mut |to, text, put| {
-        sent.push((to.into(), text.into(), put));
-        Sent::Went
-    })
-    .expect("a run");
+    let (hour, sent) = put_to_three(&place);
     assert!(
         sent.iter()
             .any(|(to, _, put)| to == "ABC123" && *put == Put::Asked),
@@ -511,6 +494,23 @@ fn the_keeper_hears_nothing_of_a_pain_sent_to_a_cell_whose_work_the_ledgers_dont
         "the keeper heard of a pain kept apart from its ledgers, or not of the other: {notes:?}"
     );
     assert!(hour.troubles.is_empty(), "a run that went well: {hour:?}");
+}
+
+/// A run at `place` whose node names three live cells, ABC123, GHI789 and
+/// VOID01, and takes every send: its hour, and each send it was put, to
+/// whom, saying what, and how.
+fn put_to_three(place: &Place) -> (Hour, Vec<(String, String, Put)>) {
+    let cells = r#"{"Ok":{"Sessions":[
+        {"id":"s-live","address":"ABC123","state":"busy"},
+        {"id":"s-other","address":"GHI789","state":"busy"},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    let mut sent: Vec<(String, String, Put)> = Vec::new();
+    let hour = hear_putting(&place.ears(), cells, &mut |to, text, put| {
+        sent.push((to.into(), text.into(), put));
+        Sent::Went
+    })
+    .expect("a run");
+    (hour, sent)
 }
 
 /// A day of his, with a routes file that tells the keeper of what goes

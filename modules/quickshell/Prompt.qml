@@ -239,14 +239,16 @@ Item {
     // timed idle and still answer.
     property var answerTaken: (key, at) => true
     signal answered(string key, real at)
-    // When a key comes, in ms, as the ask and visual's operator time it: the
-    // launcher gives KeyTimes' monotonic clock, which its ask is put on too,
-    // so a wall clock stepped back can't make every key early. A link's
-    // quiet (linked) is timed on it too, so such a step can't drop every
-    // key, Escape among them, for as long as it went back. Super+S's line
-    // is given it too, as a link opens it. A prompt given none keeps the
-    // wall clock, so every-linked-prompt-keeps-key-time fails one whose
-    // linked() its file calls.
+    // The clock keys are timed on, giving now in ms: the ask and visual's
+    // operator read it once as each key comes, and a link's quiet (linked)
+    // takes it as it stands then and reads that clock alone until the
+    // quiet is over (quietClock). The launcher and Super+S's line give
+    // KeyTimes' monotonic clock, which the launcher's ask is put on too,
+    // so a wall clock stepped back can neither make every key early nor
+    // drop every key, Escape among them, for as long as it went back. A
+    // prompt given none keeps the wall clock, so
+    // every-linked-prompt-keeps-key-time fails one whose linked() its file
+    // calls.
     property var keyNow: () => Date.now()
     // How soon after visual's operator the same key again is taken with
     // it (Operators.takenWith), as his Neovim's timeoutlen
@@ -279,7 +281,9 @@ Item {
     // The clock the quiet was set on, keyNow as it was then, read for as long as the quiet
     // stands: were keyNow given another clock inside it, the wall's set and KeyTimes' read
     // would drop every key, Escape among them, for decades, and the other way round none.
-    property var quietClock: () => 0
+    // Null while no quiet stands, so no later key reads a clock left from an earlier one: a
+    // wall clock stepped back after its quiet ended would otherwise drop every key again.
+    property var quietClock: null
     // Whether Return waits for a key typed first.
     property bool returnWaits: false
     // How many keys the quiet dropped since the line opened, which Super+S's line and the
@@ -305,17 +309,22 @@ Item {
     }
     // A line opened any other way, or put away, holds nothing back.
     function unlinked() {
-        quietClock = () => 0;
+        quietClock = null;
         quietUntil = 0;
         quietDropped = 0;
         returnWaits = false;
         endWaits = false;
     }
     function heldForLink(event) {
-        if (quietClock() < quietUntil) {
-            if (!event.isAutoRepeat)
-                quietDropped += 1;
-            return true;
+        if (quietClock !== null) {
+            if (quietClock() < quietUntil) {
+                if (!event.isAutoRepeat)
+                    quietDropped += 1;
+                return true;
+            }
+            // The first key past the quiet ends it, so its clock is read no more.
+            quietClock = null;
+            quietUntil = 0;
         }
         const returning = event.key === Qt.Key_Return || event.key === Qt.Key_Enter;
         if (endWaits && returning && input.cursorPosition < input.text.length - 1) {

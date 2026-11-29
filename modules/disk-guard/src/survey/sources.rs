@@ -243,6 +243,34 @@ impl Worked {
     }
 }
 
+/// Offers each of a quest's browser `profiles` at rest in its `tmp`.
+fn offer_profiles(
+    profiles: &[temp::Entry],
+    tmp: &Path,
+    device: u64,
+    world: &World,
+    offers: &mut Vec<Offer>,
+) {
+    for entry in profiles {
+        offers.push(Offer {
+            candidate: temp::profile_candidate(entry, world.awake, world.now),
+            action: Action::Entry {
+                root: resolved(tmp),
+            },
+            device,
+        });
+    }
+}
+
+/// Dates `entry` by what was heard opened or run in it, as a write does:
+/// a script a timer runs a minute at a time is in use, though nothing
+/// writes it and no survey meets it running.
+fn heard(world: &World, entry: &mut scratch::Entry) {
+    if let Some(opened) = world.uses.scratch_opened(&entry.path) {
+        entry.written = entry.written.max(opened);
+    }
+}
+
 /// The quest workspaces in `path`, judged by their quests' READMEs in
 /// `quests`, and in each one still at work the browser profiles its `tmp/`
 /// holds at rest and what else it left there unwritten, but for what a
@@ -271,15 +299,7 @@ pub(super) fn offer_workspaces(
     for workspace in working {
         let tmp = workspace.path.join("tmp");
         let profiles = temp::profiles(&tmp, world.uid, world.now);
-        for entry in &profiles {
-            offers.push(Offer {
-                candidate: temp::profile_candidate(entry, world.awake, world.now),
-                action: Action::Entry {
-                    root: resolved(&tmp),
-                },
-                device,
-            });
-        }
+        offer_profiles(&profiles, &tmp, device, world, offers);
         let id = workspace.path.file_name().and_then(|name| name.to_str());
         let live = match worked {
             Worked::Unknown => false,
@@ -296,6 +316,7 @@ pub(super) fn offer_workspaces(
         };
         let a_profile = |path: &Path| profiles.iter().any(|profile| profile.path == path);
         for mut entry in scratch::entries(&tmp) {
+            heard(world, &mut entry);
             let young = scratch::idle(&entry, world.awake, world.now) < unwritten;
             if young || a_profile(&entry.path) || worked_in(&entry.path) {
                 continue;
@@ -303,6 +324,8 @@ pub(super) fn offer_workspaces(
             // The shallow date can miss a live session's edit far down, so
             // what passes it is read whole, and dated again by that.
             let whole = live && !(world.stop)() && scratch::dated_whole(&mut entry, &mut left);
+            // Read whole, it's dated by its writes alone again.
+            heard(world, &mut entry);
             if live && (!whole || scratch::idle(&entry, world.awake, world.now) < unwritten) {
                 continue;
             }

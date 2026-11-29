@@ -275,6 +275,7 @@ in
     cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
     cp ${../tests/network-routes.qml} shell.qml
     cp ${../../../tests/lib/Expect.js} Expect.js
+    cp ${../../../tests/lib/PlaceCase.qml} PlaceCase.qml
     cp ${../../../tests/lib/Until.qml} Until.qml
     export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
     export FONTCONFIG_FILE=${noFonts}

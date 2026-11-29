@@ -107,15 +107,15 @@ fn goes_late(ledger: &mut [Entry], now: i64) -> bool {
 #[test]
 fn a_line_back_in_stays_open_never_late_until_its_fix_is_named() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     assert!(
         questions[0]
             .text
-            .contains("`cadence owe --done 'hour:slips' 'FIX'`"),
+            .contains("`cadence owe --done 'hour:drift' 'FIX'`"),
         "the owner wasn't told how its line closes: {}",
         questions[0].text
     );
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
     assert_eq!(
         (ledger[0].open, ledger[0].back.as_deref()),
         (true, Some("2026-11-14")),
@@ -134,7 +134,7 @@ fn a_line_back_in_stays_open_never_late_until_its_fix_is_named() {
         said: Said::Fix("core #7196".to_owned()),
         at: NOW + 4000,
     });
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 7200);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 7200);
     assert_eq!(
         (ledger[0].open, ledger[0].shown.ended.map(|e| e.how)),
         (false, Some(How::Fixed)),
@@ -145,12 +145,12 @@ fn a_line_back_in_stays_open_never_late_until_its_fix_is_named() {
 #[test]
 fn a_fix_named_while_red_waits_for_the_figure_to_come_back() {
     let mut ledger = Vec::new();
-    file(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    file(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     ledger[0].shown.word = Some(Word {
         said: Said::Fix("core #7196".to_owned()),
         at: NOW + 100,
     });
-    file(&mut ledger, &[red("slips")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[red("drift")], "2026-11-14", NOW + 3600);
     assert!(
         ledger[0].open,
         "a line still past its target closed on its owner's word alone"
@@ -160,7 +160,7 @@ fn a_fix_named_while_red_waits_for_the_figure_to_come_back() {
 #[test]
 fn a_reply_naming_a_change_closes_its_line_once_the_change_runs_here() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let reply = message(
         NOW + 600,
         "OWNER",
@@ -183,7 +183,7 @@ fn a_reply_naming_a_change_closes_its_line_once_the_change_runs_here() {
         !goes_late(&mut ledger, NOW + DAY + 1),
         "a line whose named fix merged but doesn't run yet went late on its owner"
     );
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
     assert!(
         ledger[0].open,
         "a line closed on a change that doesn't run here yet"
@@ -199,7 +199,7 @@ fn a_reply_naming_a_change_closes_its_line_once_the_change_runs_here() {
         "a fix not live two days on still held the line as named"
     );
     judge(&mut ledger, &live(Live::Runs));
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 7200);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 7200);
     assert_eq!(
         (ledger[0].open, ledger[0].shown.ended.map(|e| e.how)),
         (false, Some(How::Fixed)),
@@ -210,7 +210,7 @@ fn a_reply_naming_a_change_closes_its_line_once_the_change_runs_here() {
 #[test]
 fn a_word_from_anyone_but_the_lines_owner_or_its_askee_is_left_out() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let reply = message(
         NOW + 600,
         "STRANGER",
@@ -230,7 +230,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
     let mut ledger = Vec::new();
     let questions = file_and_ask(
         &mut ledger,
-        &[red("slips"), red("parked-days")],
+        &[red("drift"), red("parked-days")],
         "2026-11-14",
         NOW,
     );
@@ -251,7 +251,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
     };
     let text = format!(
         "{}. None: the slip was a holiday.\n{}: core #7196\nstops it.",
-        numbered("slips"),
+        numbered("drift"),
         numbered("parked-days")
     );
     let reply = message(NOW + 600, "OWNER", "CADENCE", Some(&questions[0].id), &text);
@@ -264,7 +264,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
             .map(|w| w.said.clone())
     };
     assert_eq!(
-        (word("slips"), word("parked-days")),
+        (word("drift"), word("parked-days")),
         (
             Some(Said::Unneeded("the slip was a holiday.".to_owned())),
             Some(Said::Change {
@@ -279,7 +279,7 @@ fn a_numbered_answer_names_the_fix_only_of_the_line_its_number_asked() {
 #[test]
 fn a_line_needing_no_fix_closes_once_back_counted_apart() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let reply = message(
         NOW + 600,
         "OWNER",
@@ -288,12 +288,12 @@ fn a_line_needing_no_fix_closes_once_back_counted_apart() {
         "none: a holiday, nothing to fix.",
     );
     let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
-    file(&mut ledger, &[red("slips")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[red("drift")], "2026-11-14", NOW + 3600);
     assert!(
         ledger[0].open,
         "a line needing no fix closed while still red"
     );
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 7200);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 7200);
     assert_eq!(
         tally(&ledger, NOW + 7200).as_deref(),
         Some("Lines held to a fix shown: 1 back, no fix needed, this week.\n"),
@@ -313,11 +313,11 @@ fn reopened_at(at: i64) -> Shown {
 #[test]
 fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
     let mut ledger = Vec::new();
-    file(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
-    file(&mut ledger, &[back("slips")], "2026-11-20", NOW + 6 * DAY);
+    file(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[back("drift")], "2026-11-20", NOW + 6 * DAY);
     assert!(ledger[0].open, "a line closed unexplained before its week");
-    file(&mut ledger, &[back("slips")], "2026-11-21", NOW + 7 * DAY);
+    file(&mut ledger, &[back("drift")], "2026-11-21", NOW + 7 * DAY);
     assert_eq!(
         (ledger[0].open, ledger[0].shown.ended.map(|e| e.how)),
         (false, Some(How::Unexplained)),
@@ -328,7 +328,7 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
         Some("Lines held to a fix shown: 1 back unexplained this week.\n"),
         "the card didn't count the week's line back unexplained"
     );
-    file(&mut ledger, &[red("slips")], "2026-11-22", NOW + 8 * DAY);
+    file(&mut ledger, &[red("drift")], "2026-11-22", NOW + 8 * DAY);
     assert_eq!(
         (
             ledger.len(),
@@ -349,8 +349,8 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
 #[test]
 fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     let mut ledger = Vec::new();
-    file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
     ledger[0].shown.word = Some(Word {
         said: Said::Change {
             text: "core #7196".to_owned(),
@@ -358,7 +358,7 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
         },
         at: NOW + 5400,
     });
-    let asked = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW + 7200);
+    let asked = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW + 7200);
     assert_eq!(
         (
             ledger.len(),
@@ -389,7 +389,7 @@ fn a_fall_the_hour_files_not_again_keeps_its_line_open() {
     );
     let asked = file_and_ask(
         &mut ledger,
-        &[pains(2.0), red("slips")],
+        &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 7200,
     );
@@ -425,7 +425,7 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
     });
     file(
         &mut ledger,
-        &[pains(2.0), red("slips")],
+        &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 7200,
     );
@@ -436,7 +436,7 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
     );
     file(
         &mut ledger,
-        &[pains(0.0), back("slips")],
+        &[pains(0.0), back("drift")],
         "2026-11-14",
         NOW + 10_800,
     );
@@ -479,9 +479,9 @@ fn a_named_fix_is_judged_a_day_from_the_last_red_not_the_filing() {
 #[test]
 fn a_line_back_in_keeps_its_day_back_through_an_hour_that_cant_read_it() {
     let mut ledger = Vec::new();
-    file(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
-    let unread = measure("slips", Class::Slip, 0.0, None);
+    file(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
+    let unread = measure("drift", Class::Slip, 0.0, None);
     for (measures, what) in [(vec![unread], "unread"), (Vec::new(), "carried by none")] {
         file(&mut ledger, &measures, "2026-11-15", NOW + DAY);
         assert_eq!(
@@ -490,7 +490,7 @@ fn a_line_back_in_keeps_its_day_back_through_an_hour_that_cant_read_it() {
             "an hour whose measure was {what} read as a fall, forgetting the day it came back"
         );
     }
-    file(&mut ledger, &[red("slips")], "2026-11-15", NOW + DAY + 3600);
+    file(&mut ledger, &[red("drift")], "2026-11-15", NOW + DAY + 3600);
     assert_eq!(
         (ledger[0].open, ledger[0].back.as_deref()),
         (true, None),
@@ -508,13 +508,13 @@ fn a_line_back_whose_figure_goes_unseen_still_closes_once_its_week_is_out() {
         (Some(Said::Unneeded("a holiday".to_owned())), How::Unneeded),
     ] {
         let mut ledger = Vec::new();
-        file(&mut ledger, &[red("slips")], "2026-11-14", NOW);
-        file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+        file(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+        file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
         ledger[0].shown.word = word.map(|said| Word {
             said,
             at: NOW + 3600,
         });
-        let unread = measure("slips", Class::Slip, 0.0, None);
+        let unread = measure("drift", Class::Slip, 0.0, None);
         file(&mut ledger, &[unread], "2026-11-17", NOW + 3 * DAY);
         file(&mut ledger, &[], "2026-11-20", NOW + 6 * DAY);
         assert!(
@@ -535,7 +535,7 @@ fn a_line_back_whose_figure_goes_unseen_still_closes_once_its_week_is_out() {
 #[test]
 fn a_reopened_line_takes_no_word_from_its_closed_runs_reply() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let reply = message(
         NOW + 600,
         "OWNER",
@@ -549,12 +549,12 @@ fn a_reopened_line_takes_no_word_from_its_closed_runs_reply() {
         std::slice::from_ref(&reply),
         NOW + 3600,
     );
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
     assert!(
         !ledger[0].open,
         "a line needing no fix didn't close once back"
     );
-    file(&mut ledger, &[red("slips")], "2026-11-16", NOW + 2 * DAY);
+    file(&mut ledger, &[red("drift")], "2026-11-16", NOW + 2 * DAY);
     assert_eq!(
         (ledger.len(), ledger[0].open, ledger[0].reopened),
         (1, true, 1),
@@ -617,8 +617,18 @@ fn a_line_with_a_rule_of_its_own_or_routed_to_each_owner_still_closes_by_it() {
             class.name()
         );
     }
+    for key in [
+        "hour:slips",
+        "hour:slips-carried:ABC123",
+        "hour:holds-undated:ABC123",
+    ] {
+        assert!(
+            !held_to_a_fix(key, slip),
+            "{key}, a date or hold routed to each owner, was held to a fix shown"
+        );
+    }
     assert!(
-        held_to_a_fix("hour:slips", slip)
+        held_to_a_fix("hour:drift", slip)
             && held_to_a_fix("hour:relay-x", Class::Functional.name()),
         "a drag or red line wasn't held to a fix shown"
     );
@@ -630,7 +640,7 @@ fn a_line_with_a_rule_of_its_own_or_routed_to_each_owner_still_closes_by_it() {
 #[test]
 fn an_answer_days_after_its_question_still_names_the_fix() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let dir = tempfile::tempdir().expect("a folder for the test");
     let mesh = crate::mesh::Mesh {
         root: dir.path().to_owned(),
@@ -665,7 +675,7 @@ fn an_answer_days_after_its_question_still_names_the_fix() {
 /// question says only how it does close, never both.
 #[test]
 fn a_held_line_s_question_says_only_how_it_closes() {
-    for key in ["slips", "relay:x"] {
+    for key in ["drift", "relay:x"] {
         let mut ledger = Vec::new();
         let questions = file_and_ask(&mut ledger, &[red(key)], "2026-11-14", NOW);
         let text = &questions[0].text;
@@ -692,9 +702,9 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     file_and_ask(
         &mut ledger,
         &[
-            red("slips:a"),
+            red("drift:a"),
             red("relay:x"),
-            red("slips:c"),
+            red("drift:c"),
             red(&launcher),
             red("lone"),
         ],
@@ -702,7 +712,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         NOW,
     );
     for e in &mut ledger {
-        let said = if e.key == "hour:slips:c" {
+        let said = if e.key == "hour:drift:c" {
             Said::Change {
                 text: "core #7196".to_owned(),
                 live: Live::No,
@@ -715,7 +725,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
             at: NOW + 100,
         });
     }
-    let unread = measure("slips:a", Class::Slip, 0.0, None);
+    let unread = measure("drift:a", Class::Slip, 0.0, None);
     let apps_unread = measure(apps::UNREAD, Class::Apps, 0.0, None);
     file(
         &mut ledger,
@@ -725,7 +735,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     );
     file(&mut ledger, &[], "2026-11-14", NOW + 7200);
     let open = |ledger: &[Entry], key: &str| ledger.iter().any(|e| e.open && e.key == key);
-    for key in ["hour:slips:a", &format!("hour:{launcher}"), "hour:lone"] {
+    for key in ["hour:drift:a", &format!("hour:{launcher}"), "hour:lone"] {
         assert!(
             open(&ledger, key),
             "{key}, its fix named, closed in an hour that couldn't read its source"
@@ -734,7 +744,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     let chrome = format!("{}chrome", apps::FIGURE);
     file(
         &mut ledger,
-        &[back("slips:b"), back(&chrome)],
+        &[back("drift:b"), back(&chrome)],
         "2026-11-14",
         NOW + 3 * 3600,
     );
@@ -742,7 +752,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         open(&ledger, "hour:lone"),
         "a line whose source can't be told read closed before a day had passed"
     );
-    file(&mut ledger, &[back("slips:b")], "2026-11-15", NOW + DAY);
+    file(&mut ledger, &[back("drift:b")], "2026-11-15", NOW + DAY);
     let how = |key: &str| {
         ledger
             .iter()
@@ -750,7 +760,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
             .map(|e| (e.open, e.shown.ended.map(|ended| ended.how)))
     };
     for key in [
-        "hour:slips:a",
+        "hour:drift:a",
         "hour:relay:x",
         &format!("hour:{launcher}"),
         "hour:lone",
@@ -762,7 +772,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         );
     }
     assert_eq!(
-        how("hour:slips:c"),
+        how("hour:drift:c"),
         Some((false, None)),
         "a line gone whose word named no fix wasn't closed uncounted"
     );

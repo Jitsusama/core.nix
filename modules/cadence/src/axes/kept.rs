@@ -136,7 +136,7 @@ fn then_and_now(fix: &Entry, dated: &Dated, often: &Often) -> Option<String> {
 }
 
 /// Who rereads the fixes, and so moves this reading's owner to each fix's.
-const OWNER: &str = "1JQPPC";
+const OWNER: &str = crate::KEEPER;
 
 #[cfg(test)]
 mod tests {

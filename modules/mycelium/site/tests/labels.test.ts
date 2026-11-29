@@ -393,3 +393,48 @@ it("a network titled as one of the page's own groups carries its id", () => {
     "a network labelled as one of the page's own groups was labelled by its title alone",
   );
 });
+
+// The page's own groups are named beside the networks, never as one: a network keyed as
+// nothing the node names, as one held by a key the page once kept its groups' names under,
+// keeps its own name, and the names told hold the networks alone.
+it("a network keeps its name whatever it is keyed beside the page's own groups", () => {
+  const name = "Chart the Harbour";
+  const networks = OWN.map((_, at) => ({ key: `#own.${at}`, name: `${name} ${at}`, carries: "" }));
+  const told = toldApart(networks, OWN);
+  const labels = labelsApart(networks, told, clip, ROOM);
+  assert.deepEqual(
+    networks.map((n) => [told.get(n.key), labels.get(n.key)]),
+    networks.map((n) => [n.name, n.name]),
+    "a network keyed as the page once kept its own groups took a group's name",
+  );
+  assert.deepEqual(
+    [...told.keys()],
+    networks.map((n) => n.key),
+    "the page's own groups were told as networks",
+  );
+});
+
+// A title is told from the page's own groups as it reads: a page draws a no-break space at its
+// end as nothing, and a zero-width space anywhere, so either leaves it reading as a group's name.
+it("a network titled as a group but for a space it never shows carries its id", () => {
+  const titled = (id: string, name: string) => ({ key: `orchestration.${id}`, name, carries: "" });
+  const networks = [
+    titled("heron1", "Receptors\u00a0"),
+    titled("heron2", "Sessions\u200b on kestrel"),
+  ];
+  const told = toldApart(networks, OWN);
+  const labels = labelsApart(networks, told, clip, ROOM);
+  for (const n of networks) {
+    const id = n.key.slice(n.key.indexOf(".") + 1).toUpperCase();
+    assert.ok(told.get(n.key)?.endsWith(`(${id})`), `${told.get(n.key)} read as a group's name`);
+    assert.ok(labels.get(n.key)?.endsWith(`(${id})`), `${labels.get(n.key)} read as a group's`);
+  }
+});
+
+it("networks whose keys differ only in what a page draws as nothing are told apart", () => {
+  const name = "Rig the Skiff";
+  const keys = ["orchestration.skiff", "orchestration.skiff\u200b", "orchestration.skiff\u2060"];
+  const networks = keys.map((key) => ({ key, name, carries: name }));
+  const read = [...toldApart(networks).values()].map((said) => drawn(said).replace(/\p{Cf}/gu, ""));
+  assert.equal(new Set(read).size, read.length, `two told names read alike: ${read.join(" | ")}`);
+});

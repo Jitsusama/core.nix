@@ -2,7 +2,10 @@
 //! on the card once a day. Joel asked that nothing be out of spec in the
 //! improvement loop; a measure the drag never reaches can stay out for
 //! days unseen, so the hour keeps each one's unbroken run out of its
-//! target and says which have run three days.
+//! target and says which have run three days. Those out a whole week are
+//! counted as a measure, held to at most 5: 1JQPPC's report of 26
+//! November judged the loop by its reds falling week over week, not by
+//! its merges, as about 40 stayed red on every card for hours.
 
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -23,6 +26,15 @@ const RUNNING: i64 = 3 * DAY;
 /// How far from the hour its timer may fire, so a run three days old but
 /// for a few minutes is named on that hour rather than the next.
 const SLACK: i64 = 10 * 60;
+
+/// The key of the count of measures out a week running.
+pub const A_WEEK_KEY: &str = "reds-a-week";
+
+/// How long a measure is out before it counts as red all week.
+const A_WEEK: i64 = 7 * DAY;
+
+/// How many may be out a week running and the loop still judged in.
+const A_WEEK_AT_MOST: f64 = 5.0;
 
 /// A measure's run out of its target: when the hour first judged it out,
 /// and when it last did.
@@ -66,8 +78,17 @@ pub fn track(out: &mut BTreeMap<String, Out>, measures: &[Measure], now: i64) {
 /// Carries `kept`'s runs to `now`, and names on `card` the measures out
 /// three days running, on the day's first card that has one. The day is
 /// kept once they are named, so a measure that turns three days later
-/// that day is named the next.
+/// that day is named the next. A day or more with no hour breaks them
+/// all: the hour can't say any stayed out unseen, so it keeps them anew
+/// from `now`, and the week is unjudged until a week of them is kept again
+/// (#7498's round, F2). A week begun after `now`, by a clock set back,
+/// begins at `now`, or it would stay unjudged past a week.
 pub fn daily(card: &mut String, kept: &mut Kept, measures: &[Measure], now: i64, tz: &TimeZone) {
+    if unseen(kept, now) {
+        kept.out.clear();
+        kept.out_from = None;
+    }
+    kept.out_from = Some(kept_from(kept).map_or(now, |from| from.min(now)));
     track(&mut kept.out, measures, now);
     let day = date(now, tz);
     if kept.out_told.as_deref() == Some(day.as_str()) {
@@ -77,6 +98,89 @@ pub fn daily(card: &mut String, kept: &mut Kept, measures: &[Measure], now: i64,
     if !lines.is_empty() {
         card.push_str(&lines);
         kept.out_told = Some(day);
+    }
+}
+
+/// The count of measures judged out this hour that were out at every hour
+/// `kept` judged them for a week, each with its owner, held to at most 5.
+/// Until the runs have been kept a week, by when they began to be or by
+/// the oldest run, it's shown unjudged, since a run can't yet be a week
+/// long; two measures under one key are one run.
+#[must_use]
+pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Measure {
+    let due = now - A_WEEK + SLACK;
+    let mut out: BTreeMap<&str, String> = BTreeMap::new();
+    // Runs from before a day with no hour are let go here too, since the
+    // week is judged on last hour's before `daily` carries them on
+    // (#7498's second round, F26).
+    let gone = unseen(kept, now);
+    for m in measures.iter().filter(|m| m.key != A_WEEK_KEY && !gone) {
+        let (Some(target), Some(_)) = (m.target, m.past()) else {
+            continue;
+        };
+        let Some(run) = kept.out.get(&m.key).filter(|run| run.since <= due) else {
+            continue;
+        };
+        out.entry(m.key.as_str()).or_insert_with(|| {
+            format!(
+                "{}: {} against at most {}, out since {} · {}",
+                m.says,
+                figure(m.now),
+                figure(target),
+                date(run.since, tz),
+                whose(m)
+            )
+        });
+    }
+    let from = kept_from(kept).filter(|_| !gone);
+    let judged = from.is_some_and(|from| from <= due);
+    #[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
+    let count = out.len() as f64;
+    let mut behind: Vec<String> = out.into_values().collect();
+    if !judged {
+        behind.push(from.map_or_else(
+            || "unjudged until a week of runs is kept".to_owned(),
+            |from| {
+                format!(
+                    "unjudged until a week of runs is kept; kept since {}",
+                    date(from, tz)
+                )
+            },
+        ));
+    }
+    Measure {
+        key: A_WEEK_KEY.to_owned(),
+        class: Class::Functional,
+        says: "measures out of spec at every hour for a week".to_owned(),
+        now: count,
+        target: judged.then_some(A_WEEK_AT_MOST),
+        owner: crate::KEEPER.to_owned(),
+        behind,
+    }
+}
+
+/// Whether the last hour `kept` ran a day or more before `now`: no hour
+/// ran between, so no run is carried across (#7498's round, F2). It's
+/// read from the hours kept, not the runs, since a lone run whose measure
+/// went unread for most of a day says nothing of the hours, nor do no runs
+/// at all; only with no hour kept, as from before hours were, do the runs
+/// stand for them (#7498's third round, F42, F48, F54).
+fn unseen(kept: &Kept, now: i64) -> bool {
+    kept.red
+        .iter()
+        .map(|hour| hour.at)
+        .max()
+        .or_else(|| kept.out.values().map(|run| run.seen).max())
+        .is_some_and(|at| at <= now - DAY)
+}
+
+/// Since when `kept` has kept the runs out, as far as it shows: when it
+/// began to, or the oldest run's start where that's earlier.
+fn kept_from(kept: &Kept) -> Option<i64> {
+    let oldest = kept.out.values().map(|run| run.since).min();
+    match (kept.out_from, oldest) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (a, b) => a.or(b),
     }
 }
 
@@ -118,8 +222,9 @@ pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &T
 }
 
 /// Who owns `m`, as its drag would be filed: each miss or finding by its
-/// own owner, a clean or cell measure's lines by the owners they name, and
-/// any other by the measure's owner.
+/// own owner, the lines of a clean or cell measure, the slips and the
+/// holds by the owners `owing::by_owner` reads from them, and any other by
+/// the measure's owner.
 fn whose(m: &Measure) -> String {
     let owners = by_owner(m);
     if m.class == Class::Miss {

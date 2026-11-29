@@ -77,7 +77,7 @@ import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 // The page keeps its own homeOf, a drawn cell's group's key, so the starter's
 // network is read under a name of its own.
-import { cut, gatheringOf, homeOf as startersNetwork, nameOf, SMALL } from "./names.js";
+import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SHARED_WORD, SMALL, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -94,7 +94,6 @@ import {
   NUMBER,
   offWords,
   plural,
-  SHARED_WORD,
   STANDING_WORD,
   STANDINGS,
   spends,
@@ -156,7 +155,6 @@ import {
   const svg = document.getElementById("map-draw");
   const world = document.getElementById("world");
   const labelsEl = document.getElementById("labels");
-  const asof = document.getElementById("asof");
   const panelBody = document.getElementById("panel-body");
   const find = document.getElementById("find");
   const findLine = document.getElementById("find-line");
@@ -573,6 +571,7 @@ import {
         .map((s) => [s, startersNetwork(s.address, startedBy, networkOf)]),
     );
     const forms = new Map(machines.map((x) => [x.name, machineForm(x)]));
+    const wholes = wholesOf(cells);
     const loose = new Map();
     const outside = { key: OUTSIDE, name: RECEPTORS, carries: "", shape: "circle", within: null, children: [], cells: [], edge: true };
     for (const s of cells) {
@@ -590,7 +589,7 @@ import {
         s.hub.cells.push(s);
         continue;
       }
-      const group = gatheringOf(s, forms.get(s.machine));
+      const group = gatheringOf(s, forms.get(s.machine), wholes);
       if (!loose.has(group.key)) loose.set(group.key, { ...group, shape: "circle", within: null, children: [], cells: [], gathered: true });
       s.loose = loose.get(group.key);
       s.loose.cells.push(s);
@@ -660,9 +659,20 @@ import {
     const byId = new Map(cells.map((s) => [s.id, s]));
     owing(now, cells, byAddress);
     for (const h of hubs.values()) h.owes = h.cells.flatMap((s) => s.owes);
-    const shared = now.networks
+    // A network of ties is read from the node's woven records (model.ts),
+    // which say its bridges and the ties drawn between its cells, and never
+    // from its network record, which says neither, so it is drawn once.
+    const woven = (now.woven || []).map((w) => ({ name: w.name, shape: "ties", short: w.name, title: w.title, cells: w.cells, bridges: w.bridges, ties: w.ties }));
+    const shared = [...now.networks.filter((n) => n.shape !== "ties"), ...woven]
       .filter((n) => SHARED_WORD[n.shape])
-      .map((n) => ({ key: n.name, shape: n.shape, short: n.short || n.name, title: n.title, cells: n.cells.map((a) => byAddress.get(a)).filter(Boolean) }))
+      .map((n) => ({
+        key: n.name,
+        shape: n.shape,
+        short: n.short || n.name,
+        title: n.title,
+        cells: n.cells.map((a) => byAddress.get(a)).filter(Boolean),
+        ...(n.shape === "ties" ? { bridges: n.bridges.map((a) => byAddress.get(a)).filter(Boolean), ties: n.ties && n.ties.filter((ends) => ends.every((a) => byAddress.has(a))) } : {}),
+      }))
       .filter((n) => n.cells.length >= 2);
     const repositories = new Set(cells.map((s) => s.repo).filter(Boolean)).size || shared.filter((n) => n.shape === "repository").length;
     // A feeding is drawn only where both its ends are, as a tie is.
@@ -919,13 +929,16 @@ import {
   // Where a line is knocked out round a name, it is said as two, ending
   // either side, since nothing is drawn there.
   // How many lines the canvas paints, by kind, said for the site's own
-  // checks: the lines across networks, the talk arcs, the talk held, the
+  // checks: the lines across networks, of them the ties and the lines hung
+  // from a network of ties' knot, the talk arcs, the talk held, the
   // talk with two ends to draw (talk inside one folded network has one),
   // the feedings, how many networks are folded into their grounds, and the
   // widest line the last frame stroked and the widest mark of a cell, each
   // as drawn and as wide as it carries.
   groundEl.painted = () => ({
     across: (groundLayers[1] || []).length,
+    ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties") && !l.cls.includes("hung")).length,
+    hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
     talkEnds: talkLayer.flatMap((t) => t.ends),
@@ -1418,6 +1431,56 @@ import {
     // shortest tree, from its knot where it has one, and a cell on a
     // second orchestration joined to its hub.
     for (const n of m.shared) {
+      // A network of ties is joined by its own ties, each cell's strongest
+      // as model.ts chose them, so its lines say who works with whom, and
+      // its knot hangs from its strongest cell, which it is named for. A
+      // folded cell's ties run to its ground's edge, toward the other end.
+      if (n.ties) {
+        const endOf = (s, toward) => {
+          if (!pos.has(s.id)) return [];
+          if (!isFolded(s)) return [`c:${s.address}`, pos.get(s.id)];
+          const home = homeOf(s);
+          const [hx, hy] = L.at.get(home);
+          const [tx, ty] = toward;
+          const d = Math.hypot(tx - hx, ty - hy) || 1;
+          const r = Math.min(d, colonyRadius(m.hubs.get(home)));
+          return [`h:${home}`, [hx + ((tx - hx) * r) / d, hy + ((ty - hy) * r) / d]];
+        };
+        // Which ends the lines drawn so far join into one part, each part
+        // known by one of its ends.
+        const partOf = new Map();
+        const part = (k) => {
+          while (partOf.has(k)) k = partOf.get(k);
+          return k;
+        };
+        const joins = new Set();
+        const join = (ka, pa, kb, pb, hung = false) => {
+          const pair = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+          if (!pa || !pb || ka === kb || joins.has(pair)) return;
+          joins.add(pair);
+          if (part(ka) !== part(kb)) partOf.set(part(ka), part(kb));
+          link(crossAdj, ka, kb);
+          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), hung ? " hung" : "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
+        };
+        for (const [a, b] of n.ties) {
+          const [one, other] = [m.byAddress.get(a), m.byAddress.get(b)];
+          if (!pos.has(one.id) || !pos.has(other.id)) continue;
+          const [ka, pa] = endOf(one, pos.get(other.id));
+          const [kb, pb] = endOf(other, pos.get(one.id));
+          join(ka, pa, kb, pb);
+        }
+        // Any part its ties leave apart from the knot, its ties lapsed or
+        // cut by the cap, hangs from the knot by its first cell, so no cell
+        // of the network ever reads as outside it. With no knot drawn, the
+        // first cell stands in for it.
+        const knot = knotsAt.get(n.key);
+        const [kk, pk] = knot ? [`n:${n.key}`, knot] : endOf(n.cells[0], pos.get(n.cells[1].id) || [0, 0]);
+        for (const s of n.cells) {
+          const [ks, ps] = endOf(s, pk || [0, 0]);
+          if (ks && kk && part(ks) !== part(kk)) join(kk, pk, ks, ps, true);
+        }
+        continue;
+      }
       const knot = knotsAt.get(n.key);
       // A folded network's cells share through its ground: the line runs to
       // the ground's edge nearest the knot, once for all its cells, so a
@@ -2437,6 +2500,10 @@ import {
   const PEEK_GAP = 18; // px between the pointer and the peek
   const PEEK_PURPOSE = 90; // characters of purpose a peek carries
   let peeking = null; // the key or line it is about
+  // What an untitled shared network is, in a line: what its cells share,
+  // or for a network of ties, which shares nothing but its work, that.
+  const sharingWords = (n) =>
+    n.shape === "ties" ? `A network of ${plural(n.cells.length, "cell")} working together now.` : `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`;
   const peekOf = (c) => {
     const m = current;
     if (!m || !c) return null;
@@ -2466,7 +2533,7 @@ import {
     const n = m.shared.find((x) => x.key === c.id);
     if (!n) return null;
     const { v, words } = groupHealth(n.cells);
-    return [n.short, n.title || `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`, v, words];
+    return [n.short, n.title || sharingWords(n), v, words];
   };
   const hidePeek = () => {
     if (!peeking) return;
@@ -3273,6 +3340,7 @@ import {
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-hypha" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Hyphae: a hub's cells, branching out from it</dd></div>` +
       (WARMS ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm3" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>${current?.ties ? "Talk: an arc between two cells that messaged each other today, thicker the more they said lately, and thinner the longer they have been quiet; talk between two networks is one arc between their hubs until you open it or one of its cells" : "Talk: an arc between two that messaged in the last ten minutes, thicker the more they said; talk between two networks is one arc between their hubs until you open it or one of its cells"}</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-repository" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>Dotted cross-hyphae: cells sharing a repository, group or quest</dd></div>` +
+      (m.shared.some((n) => n.shape === "ties") ? `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cross m-ties" d="M-13,4Q0,-8 13,4"/></svg></dt><dd>A network of ties: dotted lines joining cells that work together now, as the node weaves them from who talks with whom, each cell to its eight strongest ties in it, and a part they leave apart to the network's knot</dd></div>` : "") +
       `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><circle class="m-changed" r="13"/><circle class="m-membrane" r="11"/><circle class="m-quiet" r="5.5"/></svg></dt><dd>A faint outer ring: changed since you last looked</dd></div>` +
       `</dl></details>`
     );
@@ -3322,9 +3390,9 @@ import {
       ["Power", power],
     ].filter(([, v]) => v);
     // A repository's group gathers its cells from every machine they run on
-    // and is placed by only one, so each machine counts its own cells in each.
-    const here = (h) => h.cells.filter((s) => s.machine === name).length;
-    const gathered = [...m.hubs.values()].filter((h) => h.gathered && here(h));
+    // and is placed by only one, so each machine counts its own cells in each,
+    // in its glance and its rows alike.
+    const gathered = gatheredOn(m.hubs.values(), name);
     // Every network it feeds, most of its cells first: its cord runs to
     // each, weighted by what it runs there, and none of them is its own.
     const feeds = [...m.hubs.values()]
@@ -3337,7 +3405,7 @@ import {
       const fact = rest.length ? `${plural(n, "cell")} here, ${NUMBER.format(rest.length)} on ${machinesOf(rest)}` : `${plural(n, "cell")}, all here`;
       return `<li><button type="button" class="row" data-go="net=${esc(h.key)}">${glyph(h.shape, 10)}<span class="what"><span class="name">${esc(h.name)}</span><span class="fact">${esc(fact)}</span></span></button></li>`;
     };
-    const lone = gathered.reduce((sum, h) => sum + here(h), 0);
+    const lone = gathered.reduce((sum, h) => sum + h.cells.length, 0);
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(name)}</h2>` +
@@ -3577,7 +3645,10 @@ import {
     const all = allCells(h);
     const more = all.length - h.cells.length;
     const branches = h.children.length ? `, with ${more ? `${NUMBER.format(more)} more` : "none"} in ${plural(h.children.length, "branch", "branches")}` : "";
-    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries}.`;
+    // The drawer's first words say what the group is, as every network's
+    // do (site-checks.js), so what it carries, which ends by saying so on the
+    // map, is said here without it.
+    if (h.gathered) return `${plural(all.length, "cell")} on ${machinesOf(all)}, in no network: ${h.carries.replace(/,? in no network$/u, "")}.`;
     if (h.edge) return `${plural(all.length, "receptor")} at the network's edge, on ${machinesOf(all)}: cells that hear the outside and work in no network.`;
     // Fed by, never on: a network belongs to no machine, and its drawer
     // lists every one that feeds it.
@@ -3645,18 +3716,26 @@ import {
     }
     const n = m.shared.find((x) => x.key === key);
     if (!n) return overview();
+    const tied = n.shape === "ties";
+    // A network of ties shares nothing but its work, so it says what wove
+    // it, and which of its cells bridge it to others.
+    const carries = tied
+      ? `A network of ${plural(n.cells.length, "cell")} woven by who works with whom, on ${machinesOf(n.cells)}; the dotted lines on the map join each cell to its strongest ties in it.`
+      : `A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`;
+    const bridges = tied && n.bridges.length ? `<h3>Its Bridges</h3><p class="hint">${esc("Tied as much to cells outside it.")}</p><ul class="rows">${n.bridges.map(cellRow).join("")}</ul>` : "";
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(n.short)}</h2>` +
-      `<p class="carries">${esc(`A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`)}</p>` +
+      `<p class="carries">${esc(carries)}</p>` +
       glance(
-        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
+        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : tied ? "Cells working together now, from whichever networks they belong to." : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
         esc(groupDoing(n.cells)),
         `<ul class="rows health">${healthRow(`Its ${plural(n.cells.length, "cell")}`, n.cells)}</ul>`,
       ) +
       launcherLink("network", n.key, "Open It in the Launcher") +
       spendBlock(n.cells) +
-      `<h3>Its Cells</h3><ul class="rows">${[...n.cells].sort(worstFirst).map(cellRow).join("")}</ul>`
+      `<h3>Its Cells</h3><ul class="rows">${[...n.cells].sort(worstFirst).map(cellRow).join("")}</ul>` +
+      bridges
     );
   };
 
@@ -3670,7 +3749,7 @@ import {
     if (!m || !words.length) return [];
     const hits = (text) => words.every((w) => text.toLowerCase().includes(w));
     const nets = [...m.hubs.values()].filter((h) => hits(`${h.name} ${h.carries} ${h.key}`)).map((h) => ({ key: `h:${h.key}`, go: { kind: "net", id: h.key } }));
-    const shared = m.shared.filter((n) => hits(n.key)).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
+    const shared = m.shared.filter((n) => hits(foundBy(n))).map((n) => ({ key: null, go: { kind: "net", id: n.key } }));
     const cells = m.cells
       .filter((s) => hits(`${s.short} ${s.purpose || ""} ${s.address} ${s.repo || ""}`))
       .sort(worstFirst)
@@ -4711,6 +4790,12 @@ import {
   // Between two readings: who is new and who has gone. `was` is where
   // everything stood before this reading drew, for the ghosts.
   const noteLives = (was) => {
+    // A first reading that failed before its cells were heard leaves none
+    // to compare with, so this one is heard as a first.
+    if (heardCells === null) {
+      firstLives();
+      return;
+    }
     const now = Date.now();
     const fresh = [];
     const gone = [];
@@ -4956,6 +5041,31 @@ import {
   // Each reading comes from site.ts, which says over the map how the feed
   // stands; the drawing only draws.
   let first = true;
+  // How many readings the first path has been tried on.
+  let firstTries = 0;
+  // Whether any reading has been drawn whole yet, by either path.
+  let drawnWhole = false;
+  // The address's cell, chosen on the first reading the ordinary path draws
+  // whole; one the address can't give is logged and the map drawn without
+  // it, so a step that always throws can't hold the line either.
+  const chooseFromAddress = () => {
+    try {
+      apply(false);
+    } catch (err) {
+      console.error("mycelium: the address named nothing to open", err?.stack || err);
+      chosen = null;
+      draw();
+    }
+  };
+  // One step of a first drawing the first path gave up on, logged when it
+  // throws rather than failing the reading.
+  const firstStep = (what, step) => {
+    try {
+      step();
+    } catch (err) {
+      console.error(`mycelium: couldn't ${what} on the first drawing`, err?.stack || err);
+    }
+  };
   const take = (now) => {
     try {
       // Each redraw is measured, so its cost at any size can be read from
@@ -4966,14 +5076,33 @@ import {
       sow(current);
       if (!findLine.hidden) refind({ keep: true });
       if (first) {
+        // A first path that fails is tried whole once more, and then left to
+        // the ordinary path, so a step that always throws can't hold the
+        // line at "couldn't draw" for good.
+        firstTries += 1;
+        if (firstTries > 1) first = false;
         judgeChanged();
         firstLives();
-        first = false;
         apply(false);
         hear(false);
         // A talk opened from the address was written before the ties were
         // heard, so it is written again now that they are.
         if (tieOf.size) panel();
+        // Only once the first reading is drawn whole, so one that fails part
+        // way is drawn as a first again by the next, rather than left half set.
+        first = false;
+      } else if (!drawnWhole) {
+        // A first path given up on never judged what changed since the last
+        // look, chose the address's cell or heard the node's messages as
+        // already said, so the first reading drawn here does each, its cells
+        // heard as a first. Each is tried alone, so one that always throws
+        // leaves the rest drawn and the ordinary path to the next reading.
+        const was = spots;
+        firstStep("judge what changed", judgeChanged);
+        chooseFromAddress();
+        firstStep("hear its cells", () => noteLives(was));
+        firstStep("hear its messages as said", () => hear(false));
+        firstStep("write its drawer", panel);
       } else {
         if (chosen && !knows(chosen)) chosen = null;
         const was = spots;
@@ -4985,6 +5114,7 @@ import {
         panel();
       }
       drawStatus();
+      drawnWhole = true;
       performance.clearMeasures("mycelium-redraw");
       performance.measure("mycelium-redraw", { start: started });
       // What was made of the reading, once drawn whole, for reach.ts to
@@ -4997,7 +5127,9 @@ import {
       // The next change brings the next reading, which is drawn whole: a
       // draw cut short leaves no shape behind for that reading to match.
       drawnFor = null;
-      asof.textContent = `The map couldn't draw: ${err?.message || err}. It tries again with the next change.`;
+      // The page says why on the standing line, broken, until a reading is
+      // drawn whole, whatever a feed's standing says meanwhile (site.ts).
+      document.dispatchEvent(new CustomEvent("mycelium:undrawn", { detail: { why: `${err?.message || err}` } }));
     }
   };
   document.addEventListener("mycelium:now", (e) => take(e.detail));
@@ -5009,7 +5141,7 @@ import {
     for (const p of panelBody.querySelectorAll("[data-unread]")) p.textContent = unreadWords();
   });
 
-  // How things stand, as one sentence over the work, its last clause the
+  // How things stand, as one sentence, the head's lede, its last clause the
   // italic turn: who needs him, else what is stuck or moving, else that
   // all is quiet. A count Now lists is the way to that list: the cells to
   // the network as a tree, who needs him to the first of them. The
@@ -5021,7 +5153,7 @@ import {
   // reads them.
   const statusWords = document.getElementById("status-words");
   const asksWords = document.getElementById("asks-words");
-  const sentenceLine = statusWords.closest("h1");
+  const sentenceLine = document.getElementById("sentence");
   const statusSaid = document.getElementById("status-said");
   let statusShown = "";
   let sentenceShown = "";

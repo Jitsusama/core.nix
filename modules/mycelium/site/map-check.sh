@@ -5,12 +5,15 @@
 # reaches and names each it misses; with --json it prints what the map
 # said as one line, {"at","cells","count","failures":[{"cell",
 # "orchestration","owner","why"}]}, each why "alone", "unnamed network",
-# "unreachable", "unnamed" or "ungrouped", the owner the lead of its
-# orchestration, else for a session named only by where it runs or drawn
-# in no network with only its machine's cells its starter, each a mesh
-# address, and left out for such a session with no starter and for a cell
-# with no name and no orchestration,
-# which names nobody to tell. It exits 0 when it misses none, 1 when it
+# "unreachable", "unnamed" or "ungrouped", and the owner a mesh address.
+# For a session named only by where it runs ("unnamed") or drawn in no
+# network with only its machine's cells ("ungrouped"), the owner is its
+# starter, else the lead of its orchestration, and never the session
+# itself: a starter or lead that is the session counts as none, and with
+# neither the owner is left out. For any other cell it is the lead of its
+# orchestration, else the cell itself, and it is left out for a cell with
+# no name and no orchestration, which names nobody to tell. It exits 0
+# when it misses none, 1 when it
 # misses some, 69 when the map never read the node and 70 when the check itself broke.
 # The browser's own words go to standard error only when the check broke,
 # and a name a peer gave is printed as text with its control characters
@@ -45,6 +48,10 @@ mycelium-map-check  whether the map reaches every cell
   which networks it names by address alone, which sessions
   it can name only by where they run, and which it draws in
   no network with only its machine's cells.
+
+  Each miss names whom to tell: for such a session, its
+  starter, else its orchestration's lead, never itself; for
+  any other cell, its orchestration's lead, else the cell.
 
 EXAMPLES
   mycelium-map-check          how many cells it reaches

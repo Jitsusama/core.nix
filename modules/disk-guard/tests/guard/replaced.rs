@@ -685,9 +685,39 @@ fn uses_of_what_is_gone_are_forgotten() {
     uses.watching(&root.path().join("gone"), 1.0);
     uses.opened(&kept, 2.0);
     uses.opened(&deps.join("libgone-5555555555555555.rlib"), 3.0);
+    uses.opened_scratch(&deps, 4.0);
+    uses.opened_scratch(&root.path().join("gone-lab"), 4.0);
     uses.forget_gone();
     assert_eq!(uses.watched.keys().collect::<Vec<_>>(), vec![&deps]);
     assert_eq!(uses.opened.keys().collect::<Vec<_>>(), vec![&kept]);
+    assert_eq!(uses.scratch.keys().collect::<Vec<_>>(), vec![&deps]);
+}
+
+#[test]
+fn a_scratch_entry_is_dated_by_the_last_open_heard_in_it() {
+    let entry = Path::new("/quests/QEST-20200101-ABCDEF/tmp/lab");
+    let mut uses = Uses::default();
+    assert_eq!(uses.scratch_opened(entry), None, "nothing heard yet");
+    uses.opened_scratch(entry, 5.0);
+    uses.opened_scratch(entry, 3.0);
+    assert_eq!(
+        uses.scratch_opened(entry),
+        Some(5.0),
+        "an older open went back in time"
+    );
+    assert!(uses.opened.is_empty(), "scratch opens filed as a build's");
+}
+
+// Older guards wrote their uses with no scratch, and must still read.
+#[test]
+fn uses_written_before_scratch_was_heard_still_read() {
+    let uses: Uses = serde_json::from_str(r#"{"opened":{},"watched":{}}"#)
+        .expect("uses written before scratch was heard didn't read");
+    assert!(
+        uses.scratch.is_empty(),
+        "uses with no scratch read as heard: {:?}",
+        uses.scratch
+    );
 }
 
 fn names(dir: &Path) -> Vec<String> {

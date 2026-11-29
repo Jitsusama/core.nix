@@ -161,14 +161,59 @@ pub struct Line {
     pub owner: String,
 }
 
-/// Each line of a ledger. A line carries its pain whether or not its ask
-/// has landed: either way the keeper has it. A line this listener wrote
-/// of a pain it sent carries nothing, or its own pains would read as
-/// carried and leave the count.
+/// Each ask of a ledger, by its latest line, as the list writes an ask
+/// whole again to move, land or close it, keyed by when and what was
+/// asked, in the order it first wrote each. An ask carries its pain
+/// whether or not it has landed: either way the keeper has it. One the
+/// keeper closed without landing has let its words go, so it carries
+/// nothing: KAN5HP's status ask of 19 November, closed, read as carrying
+/// five sweeps of "where are we at?" said in other cells, and they were
+/// owed to KAN5HP (A210E4CA's ruling, 29 November). Closed reads as
+/// cadence reads it: a `closed` time written, with nothing `landed`. A
+/// twin the keeper folded into an ask in the list, its id marked `~`, is
+/// skipped as cadence skips it, or a closed copy written after an open
+/// ask would stand in its place (#7558's round, F1, F2). A line this
+/// listener wrote of a pain it sent carries nothing, or its own pains
+/// would read as carried and leave the count. An ask is its moment, read
+/// to the second, and its words, as cadence's `tracking::asked` keys it,
+/// so one moment written two ways is one ask here too (#7558's whole
+/// round, F30).
 pub fn ledger(text: &str) -> Vec<Line> {
-    text.lines()
+    let asked = |line: &serde_json::Value| {
+        let at = line["at"]
+            .as_str()
+            .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+            .map_or_else(|| line["at"].to_string(), |at| at.as_second().to_string());
+        (at, line["words"].to_string())
+    };
+    let twin = |line: &serde_json::Value| line["id"].as_str().is_some_and(|id| id.contains('~'));
+    let lines: Vec<serde_json::Value> = text
+        .lines()
         .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
         .filter(|line| line.get(super::missed::PAIN).is_none())
+        .collect();
+    let copied: std::collections::HashSet<(String, String)> =
+        lines.iter().filter(|line| !twin(line)).map(asked).collect();
+    let mut latest: Vec<serde_json::Value> = Vec::new();
+    let mut by_ask: std::collections::HashMap<(String, String), usize> =
+        std::collections::HashMap::new();
+    for line in lines
+        .into_iter()
+        .filter(|line| !twin(line) || !copied.contains(&asked(line)))
+    {
+        if let Some(&at) = by_ask.get(&asked(&line)) {
+            latest[at] = line;
+        } else {
+            by_ask.insert(asked(&line), latest.len());
+            latest.push(line);
+        }
+    }
+    latest
+        .into_iter()
+        .filter(|line| {
+            let closed = line["closed"].as_str().is_some_and(|at| !at.is_empty());
+            !closed || !line["landed"].is_null()
+        })
         .filter_map(|line| {
             let owner = line.get("owner").and_then(serde_json::Value::as_str);
             Some(Line {
@@ -313,6 +358,68 @@ mod tests {
         );
         let ownerless = ledger(r#"{"at":"x","words":"no one named"}"#);
         assert_eq!(ownerless[0].owner, "", "a line naming no owner gave one");
+    }
+
+    /// KAN5HP's status ask of 19 November, written open and then closed,
+    /// carried five sweeps of its words said in other cells.
+    #[test]
+    fn an_ask_closed_without_landing_carries_nothing_by_its_latest_line() {
+        let text = [
+            r#"{"at":"a","words":"where are we at?","owner":"KAN5HP"}"#,
+            r#"{"at":"b","words":"the bar is too tight","owner":"Y","closed":"c","landed":"l"}"#,
+            r#"{"at":"c","words":"reopened","owner":"Z","closed":"c"}"#,
+            r#"{"at":"a","words":"where are we at?","owner":"KAN5HP","closed":"c"}"#,
+            r#"{"at":"c","words":"reopened","owner":"Z","closed":null}"#,
+        ]
+        .join("\n");
+        let lines = ledger(&text);
+        assert_eq!(
+            lines.iter().map(|l| l.words.as_str()).collect::<Vec<_>>(),
+            ["the bar is too tight", "reopened"],
+            "an ask closed without landing still carried, or a landed or reopened one didn't"
+        );
+        assert!(
+            !carried("where are we at?", &lines),
+            "a status sweep read as carried by an ask the keeper closed"
+        );
+    }
+
+    /// Cadence reads the list so: a twin folded into an ask is skipped, an
+    /// ask is closed only by a time written, and an ask is its moment and
+    /// words together (#7558's round, F1, F2, F9).
+    #[test]
+    fn an_ask_is_read_as_cadence_reads_it_twins_skipped_and_closed_by_a_time() {
+        let text = [
+            r#"{"id":"a1","at":"a","words":"open still","owner":"X"}"#,
+            r#"{"id":"a1~1","at":"a","words":"open still","owner":"X","closed":"c"}"#,
+            // Open, so a reader dropping every twin drops it (#7558's
+            // whole round, F31).
+            r#"{"id":"b1~1","at":"b","words":"a twin alone","owner":"X"}"#,
+            r#"{"at":"d","words":"closed by nothing","owner":"X","closed":""}"#,
+            r#"{"at":"e","words":"one moment","owner":"X"}"#,
+            r#"{"at":"e","words":"two words","owner":"X","closed":"c"}"#,
+            r#"{"at":"f","words":"one moment","owner":"X","closed":"c"}"#,
+            // One moment written two ways is one ask, closed by its later
+            // line (#7558's whole round, F30).
+            r#"{"at":"2026-11-13T17:00:00Z","words":"moved","owner":"X"}"#,
+            r#"{"at":"2026-11-13T12:00:00-05:00","words":"moved","owner":"X","closed":"c"}"#,
+        ]
+        .join("\n");
+        assert_eq!(
+            ledger(&text)
+                .iter()
+                .map(|l| l.words.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "open still",
+                "a twin alone",
+                "closed by nothing",
+                "one moment"
+            ],
+            "a twin stood in for its open ask, a twin with no ask in the list was dropped, an \
+             empty close closed an ask, two asks sharing a moment or words were read as one, \
+             or one moment written two ways was two asks"
+        );
     }
 
     fn said(words: &str) -> Line {

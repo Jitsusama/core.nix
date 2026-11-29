@@ -262,6 +262,18 @@ fn a_retry_that_kept_unvouched_again_is_not_retried_after_a_disk_that_kept_nothi
     guard.step(&after(start, 0.0), &CALM).unwrap();
     guard.step(&after(start, 660.0), &CALM).unwrap();
     assert!(built.exists(), "kept while nothing vouches for process 300");
+    // The build stays either way, so only what the guard remembers tells
+    // a retry set again from one done.
+    let memory = home.memory();
+    assert_eq!(
+        memory["upkeep_unheard"], false,
+        "a retry that went unheard again was set again, as the disk before kept nothing"
+    );
+    let upkept = memory["upkept"].as_f64().unwrap();
+    assert!(
+        (upkept - (start + 660.0)).abs() < 1.0,
+        "the retry that went unheard again wasn't counted done at its step: {upkept}"
+    );
     let _heard = fake_system(&socket, false);
     guard.step(&after(start, 1320.0), &CALM).unwrap();
     assert!(
