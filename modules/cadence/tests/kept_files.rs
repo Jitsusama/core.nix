@@ -154,6 +154,20 @@ fn test_code_names_no_reader() {
         ["stand_in"],
         "a test module kept in a file of its own isn't found"
     );
+    // A test's variant, arm or one-line item ends on its own line, so what
+    // follows it is still read (#6959's round, F164, F173, F179, F184).
+    let shapes = "enum Runs {\n    #[cfg(test)]\n    Newest,\n    Generation,\n}\n\
+                  fn variant() { open(\"variant.json\") }\n\
+                  fn arm(r: Runs) {\n    match r {\n        #[cfg(test)]\n        \
+                  Runs::Newest => 1,\n        Runs::Generation => open(\"arm.json\"),\n    }\n}\n\
+                  #[cfg(test)]\n\
+                  fn one() { open(\"one.json\") }\n\
+                  fn line() { open(\"line.json\") }\n";
+    assert_eq!(
+        names(&outside_tests(shapes).0),
+        ["variant.json", "arm.json", "line.json"],
+        "what follows a test's variant, arm or one-line item went unread, or the item was read"
+    );
     let tests = BTreeSet::from([format!("{}stand_in", folder_of("hour/measures.rs"))]);
     for path in [
         "hour/tests.rs",
@@ -244,8 +258,9 @@ fn is_test(path: &str, tests: &BTreeSet<String>) -> bool {
 
 /// A file's text less each item marked `#[cfg(test)]`, from the mark to
 /// the line closing the item at its own indent, or to the item's own line
-/// when it ends there; and the names of the modules so marked that are
-/// kept in files of their own.
+/// when it ends there: on a `;` or a `,`, as a variant, field or arm does,
+/// or with its braces closed; and the names of the modules so marked that
+/// are kept in files of their own.
 fn outside_tests(text: &str) -> (String, Vec<String>) {
     let indent = |line: &str| line.len() - line.trim_start().len();
     let mut kept = String::new();
@@ -268,6 +283,10 @@ fn outside_tests(text: &str) -> (String, Vec<String>) {
             if let Some(name) = module.nth(1) {
                 modules.push(name.trim_end_matches(';').to_owned());
             }
+            continue;
+        }
+        let braces = item.matches('{').count();
+        if item.trim_end().ends_with(',') || (braces > 0 && braces == item.matches('}').count()) {
             continue;
         }
         let at = indent(item);
