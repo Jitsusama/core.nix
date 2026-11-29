@@ -4483,9 +4483,6 @@ mod tests {
         );
     }
 
-    // A read that failed changes nothing: install leaves the link, look
-    // doesn't put its queues back, and its VPN isn't counted taken up
-    // (round 5's F58 and F59).
     // A link left with lanes from before the nodes' class is swept of
     // them, though install never adopts them (#7591 round 1's F7).
     #[test]
@@ -4504,6 +4501,9 @@ mod tests {
         assert!(!swept(THE_KERNELS), "the kernel's own queue was swept");
     }
 
+    // A read that failed changes nothing: install leaves the link, look
+    // doesn't put its queues back, and its VPN isn't counted taken up
+    // (round 5's F58 and F59).
     #[test]
     fn a_read_that_failed_leaves_the_queues_as_they_are() {
         assert_eq!(

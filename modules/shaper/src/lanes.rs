@@ -430,9 +430,15 @@ impl Lanes {
             }
             self.dropped = (straight.dropped, inside.dropped);
         }
-        // The nodes' floor comes off first, never past half the rate; the
-        // three lanes share what it leaves.
-        let nodes = seen.nodes.clamp(0.0, seen.rate.max(0.0) / 2.0);
+        // The nodes' floor comes off first, never past half the rate nor
+        // into what Joel needs on his two lanes; the three lanes share
+        // what it leaves.
+        let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
+        let nodes = seen
+            .nodes
+            .min(seen.rate / 2.0)
+            .min(seen.rate - joel_needs)
+            .max(0.0);
         let rate = seen.rate - nodes;
         if rate <= 0.0 {
             self.share = None;
@@ -912,14 +918,19 @@ impl Nodes {
             self.floor = self.floor.min(most);
             return self.floor;
         };
-        if let Some((was, at)) = self.was.replace((now, t))
-            && t > at
-        {
-            let sent = crate::rate::float(now.bytes.saturating_sub(was.bytes));
-            let carried = sent * 8.0 / 1000.0 / (t - at);
-            let needed = node_floor(most, carried, now.dropped > was.dropped);
-            let fallen = self.floor * (1.0 - NODE_FALL).powf(t - at);
-            self.floor = needed.max(fallen);
+        // A read at the same second keeps the counts it would be measured
+        // from, so what it saw is still counted at the next.
+        match self.was {
+            Some((_, at)) if t <= at => {}
+            Some((was, at)) => {
+                let sent = crate::rate::float(now.bytes.saturating_sub(was.bytes));
+                let carried = sent * 8.0 / 1000.0 / (t - at);
+                let needed = node_floor(most, carried, now.dropped > was.dropped);
+                let fallen = self.floor * (1.0 - NODE_FALL).powf(t - at);
+                self.floor = needed.max(fallen);
+                self.was = Some((now, t));
+            }
+            None => self.was = Some((now, t)),
         }
         self.floor = self.floor.min(most);
         self.floor
@@ -3389,20 +3400,22 @@ mod tests {
         // 250,000 bytes in a second is 2,000 kbit/s.
         let busy = nodes.floor(at(250_000, 0), 1.0, 10_800);
         assert!(near(busy, 2_500.0), "busy nodes got {busy}");
-        let same = nodes.floor(at(900_000, 9), 1.0, 10_800);
+        // Drops a read at the same second saw still count at the next.
+        let same = nodes.floor(at(260_000, 5), 1.0, 10_800);
         assert!(
             near(same, 2_500.0),
             "a read at the same second moved it to {same}"
         );
-        let dropped = nodes.floor(at(1_150_000, 10), 2.0, 10_800);
+        let dropped = nodes.floor(at(300_000, 5), 2.0, 10_800);
         assert!(near(dropped, 4_500.0), "dropping nodes got {dropped}");
         // Quiet, it falls by a fifth a second rather than all at once.
-        let quiet = nodes.floor(at(1_150_000, 10), 3.0, 10_800);
+        let quiet = nodes.floor(at(300_000, 5), 3.0, 10_800);
         assert!(near(quiet, 3_600.0), "a quiet second left {quiet}");
-        let restarted = nodes.floor(at(0, 0), 4.0, 10_800);
+        // Half a second takes the square root of a second's fall.
+        let restarted = nodes.floor(at(0, 0), 3.5, 10_800);
         assert!(
-            near(restarted, 2_880.0),
-            "counts starting over left {restarted}"
+            near(restarted, 3_600.0 * 0.8_f64.sqrt()),
+            "counts starting over half a second on left {restarted}"
         );
         let kept = nodes.floor(None, 5.0, 3_000);
         assert!(
@@ -3459,10 +3472,22 @@ mod tests {
             ..busy
         };
         let slow = Lanes::default().split(&slow, 1.0);
+        // Joel's least on each of his two lanes, 1,000, comes before them.
         assert!(
-            (slow.nodes - 1_500.0).abs() < 1e-9,
-            "the nodes took {} of 3,000",
+            (slow.nodes - 1_000.0).abs() < 1e-9,
+            "the nodes took {} of 3,000, into what Joel needs",
             slow.nodes
+        );
+        let joel_busy = Seen {
+            joel_straight: 4_000.0,
+            ..busy
+        };
+        let joel_busy = Lanes::default().split(&joel_busy, 1.0);
+        // He needs 4,000 with a fifth more, and 1,000 inside the VPN.
+        assert!(
+            (joel_busy.nodes - 4_000.0).abs() < 1e-9,
+            "the nodes took {} while Joel needed 6,800 of 10,800",
+            joel_busy.nodes
         );
         let assured: Vec<u64> = classes("change", "wlan0", 10_800, &with)
             .iter()
