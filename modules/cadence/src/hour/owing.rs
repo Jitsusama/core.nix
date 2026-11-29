@@ -2900,16 +2900,20 @@ mod tests {
         let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
         misses.behind = vec!["the map had no network · KNURBN".to_owned()];
         let mut ledger = Vec::new();
-        file_all(&mut ledger, &[claims.clone(), misses.clone()], "2026-11-26", 1000);
+        file_all(
+            &mut ledger,
+            &[claims.clone(), misses.clone()],
+            "2026-11-26",
+            1000,
+        );
         claims.behind.clear();
         claims.now = 0.0;
         misses.behind.clear();
         misses.now = 0.0;
         let answered = [claims, misses];
         file_all(&mut ledger, &answered, "2026-11-26", 2000);
-        let keys = |ledger: &[Entry]| -> Vec<String> {
-            ledger.iter().map(|e| e.key.clone()).collect()
-        };
+        let keys =
+            |ledger: &[Entry]| -> Vec<String> { ledger.iter().map(|e| e.key.clone()).collect() };
         let before = keys(&ledger);
         let later = 1000 + DAY + 1;
         file(&mut ledger, &answered, "2026-11-27", later);
