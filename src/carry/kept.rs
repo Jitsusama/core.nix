@@ -6,13 +6,14 @@
 //! A carry stands refused once its session writes a refusal since it was
 //! ordered; carrying once the session leaves here, by a done file written
 //! since or by ending; arrived once it runs on the machine it was carried
-//! to, or ended there, or its quest goes on there in a session begun
-//! since; and back once it runs here again after leaving, or its quest
+//! to as itself, as the carry's answer judges it, never by ending there
+//! or by its quest going on there under another id, which the answer
+//! fails; and back once it runs here again after leaving, or its quest
 //! goes on here alone in a session begun since. Until any of those, it
-//! stands ordered,
-//! and one that stands ordered or carrying [`STUCK_AFTER`] after it was
-//! ordered stands stuck, saying why. The node keeps no state of its own
-//! for it, so a node started afresh judges each as it did before.
+//! stands ordered, and one that stands ordered or carrying
+//! [`STUCK_AFTER`] after it was ordered stands stuck, saying why. The
+//! node keeps no state of its own for it, so a node started afresh
+//! judges each as it did before.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
@@ -233,8 +234,10 @@ pub fn shown(kept: &Kept, since: jiff::Timestamp) -> bool {
 /// has taken: never stuck, as settling and a session's end judge it. A
 /// refusal says it whatever else is seen, since the session stayed to
 /// write it. Where its session runs says it next; where it runs nowhere,
-/// where it ended, then its quest, since a carry may bring its quest up
-/// in a session of another id, or the quest go on here in a new one.
+/// its quest going on here alone in a new session says it came back.
+/// It arrives only by running on `to` as itself, as the carry's answer
+/// judges it: ended there, or its quest there under another id, the
+/// answer fails, so neither stands arrived here either.
 #[must_use]
 pub fn standing(kept: &Kept, seen: &Seen) -> State {
     if let Some(why) = &seen.refused {
@@ -245,8 +248,7 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
         Some(machine) if machine == to => State::Arrived,
         Some(machine) if machine == from && seen.left => State::Back,
         Some(machine) if machine == from => State::Ordered,
-        None if seen.ended_on.contains(to) || seen.quest_on.contains(to) => State::Arrived,
-        None if seen.quest_on.contains(from) => State::Back,
+        None if seen.quest_on.contains(from) && !seen.quest_on.contains(to) => State::Back,
         // Gone from here, and not yet seen where it went.
         Some(_) | None => State::Carrying,
     }
@@ -274,6 +276,13 @@ pub fn judged(kept: &Kept, seen: &Seen, now: jiff::Timestamp) -> State {
             format!("still running on {from} {minutes} minutes after it was ordered")
         }
         Some(machine) => format!("running on {machine}, not on {to}, where it was carried"),
+        None if seen.ended_on.contains(to) => {
+            format!("ended on {to}, not running there, {minutes} minutes after it was ordered")
+        }
+        None if seen.quest_on.contains(to) => format!(
+            "its quest running on {to} under another session, not it, {minutes} minutes after \
+             it was ordered"
+        ),
         None => format!(
             "neither it nor its quest seen running on {to} {minutes} minutes after it was \
              ordered"
@@ -502,13 +511,13 @@ mod tests {
         for (seen, state, said) in [
             (
                 quest_on(&["tern"]),
-                State::Arrived,
-                "its quest came up there in a session of another id",
+                State::Carrying,
+                "its quest came up there under another id, which its answer fails",
             ),
             (
                 quest_on(&["skiff", "tern"]),
-                State::Arrived,
-                "there, though it goes on here too",
+                State::Carrying,
+                "its quest goes on there and here, so not here alone",
             ),
             (
                 quest_on(&["skiff"]),
@@ -520,8 +529,8 @@ mod tests {
                     ended_on: ["tern".to_owned()].into(),
                     ..Seen::default()
                 },
-                State::Arrived,
-                "it ended where it went",
+                State::Carrying,
+                "it ended where it went, which its answer fails",
             ),
             (
                 Seen {
@@ -536,8 +545,8 @@ mod tests {
                     ended_on: ["skiff".to_owned(), "tern".to_owned()].into(),
                     ..Seen::default()
                 },
-                State::Arrived,
-                "its end here doesn't mask its end where it went",
+                State::Carrying,
+                "ended in both places, it runs in neither",
             ),
             (
                 quest_on(&["kestrel"]),
@@ -584,6 +593,18 @@ mod tests {
                 on("kestrel", true),
                 "running on kestrel, not on tern, where it was carried",
             ),
+            (
+                Seen {
+                    ended_on: ["tern".to_owned()].into(),
+                    ..Seen::default()
+                },
+                "ended on tern, not running there, 30 minutes after it was ordered",
+            ),
+            (
+                quest_on(&["tern"]),
+                "its quest running on tern under another session, not it, 30 minutes after it \
+                 was ordered",
+            ),
         ] {
             assert_eq!(
                 judged(&kept, &seen, after(minutes)),
@@ -594,7 +615,7 @@ mod tests {
         for (seen, state) in [
             (on("tern", false), State::Arrived),
             (on("skiff", true), State::Back),
-            (quest_on(&["tern"]), State::Arrived),
+            (quest_on(&["skiff"]), State::Back),
             (
                 Seen {
                     refused: Some("it holds a lease".to_owned()),

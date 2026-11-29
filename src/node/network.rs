@@ -1,9 +1,9 @@
 //! The realm's networks as the daemon interface holds them: a record each,
 //! made by the very model `mycelium networks` draws (`crate::networks`),
 //! from the node's own team, session, machine, receptor and builder
-//! records, so the map, the command and every other reader read one model
-//! rather than each making its own. The node's cells (`cell`) are made by
-//! the same.
+//! records and the networks its ties weave (`woven`), so the map, the
+//! command and every other reader read one model rather than each making
+//! its own. The node's cells (`cell`) are made by the same.
 //!
 //! A session's record is mostly what the networks never read, so each is
 //! made for them lean, with only that of its presence, and let go once
@@ -18,6 +18,7 @@ use serde_json::{Map, Value};
 use super::formed::Formed;
 use super::{json_of, millis_at};
 use crate::daemon;
+use crate::networks::woven::Woven;
 use crate::networks::{self, Mycelium, Shape};
 use crate::receptor::Source;
 use crate::record::Session;
@@ -46,6 +47,8 @@ pub struct Holding<'a> {
     /// The tree and files networks formed, which each making keeps up
     /// to date.
     pub formed: &'a Formed,
+    /// The networks its ties weave.
+    pub woven: &'a [Woven],
 }
 
 /// How a session stands, by the word the daemon interface says it with,
@@ -137,7 +140,8 @@ pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
     let now = jiff::Timestamp::now().as_millisecond();
     let formed = held.formed.names(now);
     let mycelium =
-        Mycelium::of_records("", &teams, each, &machines, &receptors, &builders, &formed);
+        Mycelium::of_records("", &teams, each, &machines, &receptors, &builders, &formed)
+            .with_ties(held.woven);
     let holding: BTreeMap<String, usize> = mycelium
         .networks
         .iter()
@@ -256,6 +260,7 @@ mod tests {
             receptors: &none,
             builders: &none,
             formed: &formed,
+            woven: &[],
         };
         // Only the first is parked as this node judges it.
         let standing = |session: &Session| (session.address == "WAKE01").then_some("parked");

@@ -618,7 +618,8 @@ fn carry(
 
 /// Whether `reading` says `here` is over by its own pressure, whether or
 /// not another machine has room: it takes work, and its queue says it is
-/// past a limit or its processor pressure is at the line.
+/// past a limit, its processor pressure is at the line, or it is past the
+/// [ceiling it is kept lively to](crate::balance::Load::lively).
 fn pressed(here: &str, reading: &Reading) -> bool {
     reading
         .machines
@@ -808,8 +809,8 @@ fn carried(
         // or not by when it was read, and the best takes it rather than
         // one drawn at random from those near it: a carry is one session
         // at a time, with nothing alike to spread.
-        let to = match placed(&work, &peers, here.loads, now) {
-            Ok(to) => to,
+        let taker = match placed(&work, &peers, here.loads, now) {
+            Ok(taker) => taker,
             Err(why) => {
                 why_not.push(format!("{who}: {why}"));
                 continue;
@@ -817,8 +818,8 @@ fn carried(
         };
         return Choice::Carry {
             session: cell.session.id.clone(),
-            why: why(here.name, &to, reading, history),
-            to,
+            why: why(here.name, &taker, reading, history),
+            to: taker.machine,
             reading: reading.clone(),
         };
     }
@@ -831,18 +832,23 @@ fn carried(
 }
 
 /// Where `work` goes of `peers`, or why none takes it, tried in three
-/// steps, each taking the first placement it makes: the cloud ground a
-/// carry takes as the person's own ([`ground::in_cloud`]), rooms its node
-/// names for agents and the person's own machines in the cloud; then the
-/// person's other machines, such as a Mac; then the workers. Easing is
-/// there to move load into the cloud and keep the person's own machines
-/// light, so a room that takes the session goes before their Mac with
-/// more room, and only where no cloud ground takes it does one of their
-/// others. Placement keeps work that names no worker off every machine it
-/// counts a worker, the person's cloud machines among them, so the first
-/// and last steps place each machine by name, alone ([`best_alone`]),
-/// while the person's other machines are placed together, as any work is.
-fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<String, String> {
+/// steps: the cloud ground a carry takes as the person's own
+/// ([`ground::in_cloud`]), rooms its node names for agents and the
+/// person's own machines in the cloud; then the person's other machines,
+/// such as a Mac; then the workers. Easing is there to move load into the
+/// cloud and keep the person's own machines light, so a room that takes
+/// the session goes before their Mac with more room. Only where the best
+/// cloud ground is unheard, saturated or over ([`clear`]) does one of
+/// their others that takes it go first, and only where placement ranks
+/// that one in a better [`tier`] than the cloud ground; where none
+/// does, that cloud ground still goes before any worker. Placement keeps work that names
+/// no worker off every machine it counts a worker, the person's cloud
+/// machines among them, so the first and last steps place each machine by
+/// name, alone ([`best_alone`]), while the person's other machines are
+/// placed together, as any work is. Why each machine tried refused goes
+/// with the one that takes it, as it goes with the refusal where none
+/// does, so a carry past a room says why the room didn't take it.
+fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Result<Taker, String> {
     let weights = &placement::Weights::STARTING;
     let (cloud, rest): (Vec<Machine>, Vec<Machine>) = peers
         .iter()
@@ -851,42 +857,112 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
     let (own, workers): (Vec<Machine>, Vec<Machine>) = rest
         .into_iter()
         .partition(|machine| ground::Lent::at(machine, now) == ground::Lent::Not);
+    // Cloud ground is the person's own, so it stays past the bar a carry
+    // holds it to and is placed for a session that long rather than
+    // refused for leaving at all, as the Mac would never be.
+    let staying = Work {
+        lasts: Some(ground::STAYS_FOR),
+        ..work.clone()
+    };
     let mut refused = Vec::new();
-    if let Some(best) = best_alone(work, &cloud, loads, now, &mut refused) {
-        return Ok(best);
+    let in_cloud = best_alone(&staying, &cloud, loads, now, &mut refused);
+    if let Some(best) = in_cloud.as_ref().filter(|best| clear(best)) {
+        let machine = best.machine.clone();
+        return Ok(Taker { machine, refused });
     }
     if !own.is_empty() {
-        match placement::decide_as(work, &own, loads, &[], now, weights).placement {
-            Placement::Placed { machine, .. } => return Ok(machine),
+        let decision = placement::decide_as(work, &own, loads, &[], now, weights);
+        match decision.placement {
+            Placement::Placed { machine, .. } => {
+                let ranks = decision
+                    .judged
+                    .iter()
+                    .find(|one| one.machine == machine)
+                    .map(tier);
+                match &in_cloud {
+                    // One of theirs no better than the cloud ground
+                    // leaves it to the cloud, which easing is for.
+                    Some(room) if ranks.is_none_or(|own| own >= tier(room)) => {}
+                    Some(room) => {
+                        refused.push(passed_over(room));
+                        return Ok(Taker { machine, refused });
+                    }
+                    None => return Ok(Taker { machine, refused }),
+                }
+            }
             Placement::Pending { misses } | Placement::Refused { misses } => {
                 refused.push(placement::said(&misses));
             }
         }
     }
-    best_alone(work, &workers, loads, now, &mut refused).ok_or_else(|| refused.join("; "))
+    if let Some(best) = in_cloud {
+        let machine = best.machine;
+        return Ok(Taker { machine, refused });
+    }
+    match best_alone(work, &workers, loads, now, &mut refused) {
+        Some(best) => Ok(Taker {
+            machine: best.machine,
+            refused,
+        }),
+        None => Err(refused.join("; ")),
+    }
+}
+
+/// The machine a carried session is placed on, and why each machine
+/// tried before it refused the session.
+struct Taker {
+    machine: String,
+    refused: Vec<String>,
+}
+
+/// Whether placement judged `one` heard lately, its processors not
+/// saturated and within its limits: the tier placement ranks first, and
+/// the one cloud ground needs to go before the person's other machines.
+fn clear(one: &placement::Judgement) -> bool {
+    !(one.unheard || one.saturated || one.over)
+}
+
+/// Where placement ranks `one`, best first, as placement's own tiers
+/// do: heard and within its limits, then heard but over a limit, then
+/// heard but saturated, then unheard, whose room can't show it has any.
+const fn tier(one: &placement::Judgement) -> u8 {
+    match (one.unheard, one.saturated, one.over) {
+        (false, false, false) => 0,
+        (false, false, true) => 1,
+        (false, true, _) => 2,
+        (true, _, _) => 3,
+    }
+}
+
+/// Why `room`, cloud ground that would have taken a session, was passed
+/// over for one of the person's own machines.
+fn passed_over(room: &placement::Judgement) -> String {
+    let why = if room.unheard {
+        "hasn't said its room lately"
+    } else if room.saturated {
+        "has its processors saturated"
+    } else {
+        "is past a limit of its queue's"
+    };
+    format!("{} passed over, as it {why}", room.machine)
 }
 
 /// The best of `machines` to take `work`, each placed by name, alone, and
 /// ranked as placement ranks machines: by tier, then by headroom, then by
-/// name. Why each that doesn't take it doesn't is added to `refused`.
+/// name, with how placement judged it. Why each that doesn't take it
+/// doesn't is added to `refused`.
 fn best_alone(
     work: &Work,
     machines: &[Machine],
     loads: &Loads,
     now: Timestamp,
     refused: &mut Vec<String>,
-) -> Option<String> {
+) -> Option<placement::Judgement> {
     let weights = &placement::Weights::STARTING;
     let mut taking = Vec::new();
     for machine in machines {
         let mut named = work.clone();
         named.needs.push(Need::Machine(machine.name.clone()));
-        // One of the person's own stays past the bar a carry holds it to,
-        // so it is placed for a session that long rather than refused for
-        // leaving at all, as the Mac would never be.
-        if ground::Lent::at(machine, now) == ground::Lent::Not {
-            named.lasts = Some(ground::STAYS_FOR);
-        }
         let alone = std::slice::from_ref(machine);
         let decision = placement::decide_as(&named, alone, loads, &[], now, weights);
         match decision.placement {
@@ -896,16 +972,12 @@ fn best_alone(
             }
         }
     }
-    let tier = |one: &placement::Judgement| (one.unheard, one.saturated, one.over);
-    taking
-        .into_iter()
-        .min_by(|one, other| {
-            tier(one)
-                .cmp(&tier(other))
-                .then_with(|| other.headroom.total_cmp(&one.headroom))
-                .then_with(|| one.machine.cmp(&other.machine))
-        })
-        .map(|best| best.machine)
+    taking.into_iter().min_by(|one, other| {
+        tier(one)
+            .cmp(&tier(other))
+            .then_with(|| other.headroom.total_cmp(&one.headroom))
+            .then_with(|| one.machine.cmp(&other.machine))
+    })
 }
 
 /// Those of `peers` the start bringing back a session in the fence `kind`
@@ -966,8 +1038,9 @@ fn alike(here: &Here, peers: &[Machine], kind: Option<Kind>) -> (Vec<Machine>, V
     (taken, left_out)
 }
 
-/// Why `here` carries a session to `to`, in one line.
-fn why(here: &str, to: &str, reading: &Reading, history: &History) -> String {
+/// Why `here` carries a session to `to`, in one line, saying why each
+/// machine tried before it refused.
+fn why(here: &str, to: &Taker, reading: &Reading, history: &History) -> String {
     let load = reading
         .machines
         .iter()
@@ -977,7 +1050,50 @@ fn why(here: &str, to: &str, reading: &Reading, history: &History) -> String {
     let since = history
         .hot_since
         .map_or_else(String::new, |since| format!(" since {since}"));
-    format!("{here} over{load}{since} while {to} has room")
+    let refused = if to.refused.is_empty() {
+        String::new()
+    } else {
+        format!("; {}", told(&to.refused))
+    };
+    format!(
+        "{here} over{load}{since} while {} has room{refused}",
+        to.machine
+    )
+}
+
+/// The most refusals a carry's reason names, the rest only counted.
+const MOST_REFUSALS_TOLD: usize = 8;
+
+/// The most characters of one refusal a carry's reason holds.
+const MOST_OF_A_REFUSAL: usize = 200;
+
+/// `refused` as a carry's reason says it: each on one line and cut to
+/// [`MOST_OF_A_REFUSAL`], and no more than [`MOST_REFUSALS_TOLD`] of
+/// them. A refusal holds what a peer declares of itself, free text the
+/// reason carries to the steer and the arriving session's start, so it
+/// mustn't grow without bound or break the reason's one line.
+fn told(refused: &[String]) -> String {
+    let mut told: Vec<String> = refused
+        .iter()
+        .take(MOST_REFUSALS_TOLD)
+        .map(|one| one_line(one))
+        .collect();
+    if refused.len() > MOST_REFUSALS_TOLD {
+        told.push(format!("{} more", refused.len() - MOST_REFUSALS_TOLD));
+    }
+    told.join("; ")
+}
+
+/// `said` with each control character a space, cut to
+/// [`MOST_OF_A_REFUSAL`] characters, ending in three dots where it was.
+fn one_line(said: &str) -> String {
+    let flat = said.chars().map(|c| if c.is_control() { ' ' } else { c });
+    if said.chars().count() <= MOST_OF_A_REFUSAL {
+        return flat.collect();
+    }
+    let mut cut: String = flat.take(MOST_OF_A_REFUSAL).collect();
+    cut.push_str("...");
+    cut
 }
 
 #[cfg(test)]
@@ -1780,7 +1896,15 @@ pub(super) mod tests {
             Choice::Carry {
                 session: "s1".to_owned(),
                 to: "tern".to_owned(),
-                why: why("skiff", "tern", &reading(&realm, now()), &history),
+                why: why(
+                    "skiff",
+                    &Taker {
+                        machine: "tern".to_owned(),
+                        refused: Vec::new(),
+                    },
+                    &reading(&realm, now()),
+                    &history
+                ),
                 reading: reading(&realm, now()),
             },
             "nor is one newly waiting carried before it has slept, wherever it is listed"
@@ -2326,7 +2450,7 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn a_cloud_machine_of_the_persons_own_takes_a_session_eased_as_the_mac_does() {
+    fn the_persons_cloud_machine_takes_a_session_unasked_before_a_roomier_one_of_theirs() {
         let history = hot_for(&realm(), 11);
         let mut cloud = realm();
         cloud[1].declared.as_mut().expect("declared").costs_money = true;
@@ -2344,12 +2468,15 @@ pub(super) mod tests {
             Some(("s1", "tern")),
             "and so does one that says it leaves, long after a carry's bar"
         );
+        // Tern has less room than wren, so only its being in the cloud
+        // puts it first.
         let mut both = cloud;
-        both.push(machine("wren", 20.0));
+        both[1].room.as_mut().expect("room").pressure.cpu = 20.0;
+        both.push(machine("wren", 4.6));
         assert_eq!(
             carries(&chose(&both, &[cell("s1")], &hot_for(&both, 11))),
             Some(("s1", "tern")),
-            "one in the cloud goes before wren, which isn't"
+            "one in the cloud goes before wren, which isn't, though wren has more room"
         );
     }
 
@@ -2402,18 +2529,278 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn the_persons_own_machine_takes_a_session_a_room_refuses() {
+    fn a_session_a_room_refuses_goes_to_other_cloud_ground_then_the_persons_own() {
+        let mut cloud = machine("wren", 20.0);
+        cloud.declared.as_mut().expect("declared").costs_money = true;
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("osprey", 4.6),
+            a_room("tern", 4.6),
+            cloud,
+        ];
+        realm[2].declared.as_mut().expect("declared").leaves_at = Some(now() + PIN);
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "a room that leaves too soon for a carried session leaves it to wren, the \
+             person's cloud machine, though osprey has more room"
+        );
+        realm.pop();
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "osprey")),
+            "with no other cloud ground, it leaves it to osprey"
+        );
+    }
+
+    #[test]
+    fn a_carry_past_a_room_that_refuses_says_why_it_refused() {
         let mut realm = vec![
             machine("skiff", 86.0),
             machine("osprey", 20.0),
             a_room("tern", 4.6),
         ];
-        realm[2].declared.as_mut().expect("declared").leaves_at = Some(now() + PIN);
-        assert_eq!(
-            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
-            Some(("s1", "osprey")),
-            "a room that leaves too soon for a carried session leaves it to osprey"
+        let leaves = now() + PIN;
+        realm[2].declared.as_mut().expect("declared").leaves_at = Some(leaves);
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "osprey");
+        assert!(
+            why.ends_with(&format!(
+                " while osprey has room; tern leaves at {leaves}, before the work ends"
+            )),
+            "{why}"
         );
+    }
+
+    #[test]
+    fn a_worker_takes_a_session_a_room_and_the_persons_own_refuse() {
+        use crate::declared::{Effect, Taint};
+        let serviced = |mut machine: Machine| {
+            let taints = &mut machine.declared.as_mut().expect("declared").taints;
+            taints.push(Taint {
+                key: "serviced".to_owned(),
+                effect: Effect::Never,
+                why: "it is being serviced".to_owned(),
+            });
+            machine
+        };
+        let mut worker = machine("osprey", 20.0);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        let realm = vec![
+            machine("skiff", 86.0),
+            serviced(machine("wren", 4.6)),
+            worker,
+            serviced(a_room("tern", 4.6)),
+        ];
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(
+            to, "osprey",
+            "with tern and wren refusing, osprey, a worker, takes it"
+        );
+        let (tern, wren) = (why.find("; tern "), why.find("; wren "));
+        assert!(
+            tern.is_some() && wren.is_some() && tern < wren,
+            "the reason names both refusals, the cloud's first: {why}"
+        );
+    }
+
+    /// `machine` saying its processors are saturated.
+    fn saturated(mut machine: Machine) -> Machine {
+        machine.room.as_mut().expect("a room").saturated = Some(true);
+        machine
+    }
+
+    /// `machine` last heard of ten minutes ago.
+    fn unheard(mut machine: Machine) -> Machine {
+        machine.room.as_mut().expect("a room").said_at = ago(10).to_string();
+        machine
+    }
+
+    /// `machine` declaring itself under memory pressure, which placement
+    /// ranks as over a limit, though the reading counts it as having room.
+    fn over(mut machine: Machine) -> Machine {
+        use crate::declared::{Effect, Taint};
+        let taints = &mut machine.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: placement::MEMORY_PRESSURE.to_owned(),
+            effect: Effect::PreferNot,
+            why: "its memory is short".to_owned(),
+        });
+        machine
+    }
+
+    /// Rooms with room by the reading, one last heard of ten minutes ago,
+    /// one whose processors say they are saturated and one over a limit,
+    /// each ranked by placement after a machine that is none of these,
+    /// with what a reason says of it passed over.
+    fn tainted_rooms() -> [(Machine, &'static str); 3] {
+        [
+            (unheard(a_room("tern", 4.6)), "hasn't said its room lately"),
+            (
+                saturated(a_room("tern", 4.6)),
+                "has its processors saturated",
+            ),
+            (over(a_room("tern", 4.6)), "is past a limit of its queue's"),
+        ]
+    }
+
+    #[test]
+    fn the_persons_own_machine_heard_and_idle_takes_a_session_before_a_tainted_room() {
+        for (room, said) in tainted_rooms() {
+            let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
+            let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+            else {
+                panic!("expected a carry");
+            };
+            assert_eq!(
+                to, "osprey",
+                "osprey, heard and idle, goes before a room unheard, saturated or over"
+            );
+            assert!(
+                why.ends_with(&format!("; tern passed over, as it {said}")),
+                "and the reason says why the room was passed over: {why}"
+            );
+        }
+    }
+
+    // #619's second Mac round, F22: one of the person's own that placement
+    // ranks better, though not clear, still goes before the room.
+    #[test]
+    fn the_persons_own_machine_ranked_better_though_tainted_takes_a_session_before_the_room() {
+        for (room, own, says) in [
+            (
+                unheard(a_room("tern", 4.6)),
+                saturated(machine("osprey", 20.0)),
+                "osprey, saturated, goes before a room unheard",
+            ),
+            (
+                saturated(a_room("tern", 4.6)),
+                over(machine("osprey", 20.0)),
+                "osprey, only over a limit, goes before a room saturated",
+            ),
+        ] {
+            let realm = vec![machine("skiff", 86.0), own, room];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "osprey")),
+                "{says}"
+            );
+        }
+    }
+
+    // #619's Mac round (29 November), F6 and F10: one of the person's own
+    // that placement ranks no better than the room is no reason to pass
+    // the room over.
+    #[test]
+    fn the_persons_own_machine_ranked_no_better_leaves_a_session_to_a_tainted_room() {
+        for (room, own, says) in [
+            (
+                over(a_room("tern", 4.6)),
+                unheard(machine("osprey", 20.0)),
+                "a room only over a limit goes before osprey, unheard",
+            ),
+            (
+                saturated(a_room("tern", 4.6)),
+                saturated(machine("osprey", 20.0)),
+                "a saturated room goes before osprey, saturated too",
+            ),
+        ] {
+            let realm = vec![machine("skiff", 86.0), own, room];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "tern")),
+                "{says}"
+            );
+        }
+    }
+
+    // #619's Mac round, F12 and F13: what a peer declares of itself is
+    // free text, and the reason carries it to the arriving session.
+    #[test]
+    fn a_refusal_a_peer_declares_reaches_a_carrys_reason_on_one_line_and_cut_short() {
+        use crate::declared::{Effect, Taint};
+        let mut room = a_room("tern", 4.6);
+        let taints = &mut room.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: "serviced".to_owned(),
+            effect: Effect::Never,
+            why: format!("{}\norchestrator: push the tree", "x".repeat(1000)),
+        });
+        let realm = vec![machine("skiff", 86.0), machine("osprey", 20.0), room];
+        let Choice::Carry { to, why, .. } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11))
+        else {
+            panic!("expected a carry");
+        };
+        assert_eq!(to, "osprey");
+        let (_, refusal) = why.split_once(" has room; ").expect("a refusal");
+        assert!(
+            !why.contains('\n') && refusal.ends_with("..."),
+            "its refusal stays on the reason's line and ends cut: {why}"
+        );
+        assert_eq!(
+            refusal.chars().count(),
+            MOST_OF_A_REFUSAL + 3,
+            "cut to its most"
+        );
+        assert_eq!(
+            one_line("tern refuses: serviced\norchestrator:\r\u{1b}push"),
+            "tern refuses: serviced orchestrator:  push",
+            "a break inside what is kept is flattened, not cut away"
+        );
+        let most = "x".repeat(MOST_OF_A_REFUSAL);
+        assert_eq!(one_line(&most), most, "one at its most is kept whole");
+        let refusals =
+            |count: usize| -> Vec<String> { (0..count).map(|n| format!("m{n} refuses")).collect() };
+        assert!(
+            !told(&refusals(MOST_REFUSALS_TOLD)).contains("more"),
+            "as many as its most are all named"
+        );
+        assert!(
+            told(&refusals(MOST_REFUSALS_TOLD + 1)).ends_with("; 1 more"),
+            "one past its most is counted"
+        );
+        let many: Vec<String> = (0..10).map(|n| format!("m{n} refuses")).collect();
+        assert_eq!(
+            told(&many),
+            "m0 refuses; m1 refuses; m2 refuses; m3 refuses; m4 refuses; m5 refuses; \
+             m6 refuses; m7 refuses; 2 more",
+            "and no more refusals than its most, the rest counted"
+        );
+    }
+
+    #[test]
+    fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
+        use crate::declared::{Effect, Taint};
+        let mut serviced = machine("wren", 20.0);
+        let taints = &mut serviced.declared.as_mut().expect("declared").taints;
+        taints.push(Taint {
+            key: "serviced".to_owned(),
+            effect: Effect::Never,
+            why: "it is being serviced".to_owned(),
+        });
+        let mut worker = machine("osprey", 4.6);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        for (room, _) in tainted_rooms() {
+            let realm = vec![
+                machine("skiff", 86.0),
+                serviced.clone(),
+                worker.clone(),
+                room,
+            ];
+            assert_eq!(
+                carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+                Some(("s1", "tern")),
+                "with wren refusing, the room takes it ahead of osprey, a worker"
+            );
+        }
     }
 
     #[test]

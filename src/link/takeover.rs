@@ -7,7 +7,9 @@
 //! it took it. Asks are told apart by the store's own marks, never by
 //! when the claim was taken: an ask made in the very millisecond the
 //! claim was taken was once never seen, so both links went on, the older
-//! keeping the claim and the newer refused.
+//! keeping the claim and the newer refused. An ask that can't be read as
+//! the claim is taken is kept as unknown, never as none, so the next
+//! read that goes through doesn't end a link no newer one asked for.
 
 use std::io;
 use std::time::Duration;
@@ -20,13 +22,23 @@ use crate::store::{Claim, Store};
 /// carried in under a second.
 const TAKEN_OVER_WITHIN: Duration = Duration::from_secs(10);
 
+/// The newest ask for a claim as it stood when a link took it: none
+/// where none was ever made, or unknown where it couldn't be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Asked {
+    /// The read failed, so the first that goes through stands for it.
+    Unknown,
+    /// The ask's mark, none where no link ever asked.
+    Stood(Option<i64>),
+}
+
 /// This link's hold on `machine`, with the newest ask for it as it stood
 /// just before the link took it, for [`superseded`]. Where another link
 /// holds it, that one is asked to let it go: a node restarted on 25
 /// November had its new links to a cloud machine refused there while the
 /// old one's end went on for minutes. Refused when it isn't let go in
 /// time.
-pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Claim, Option<i64>)> {
+pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Claim, Asked)> {
     if let Some(taken) = taken(store, machine)? {
         return Ok(taken);
     }
@@ -50,19 +62,27 @@ pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Cl
 /// `machine`'s claim, where no link holds it, with the newest ask for it
 /// read just before, so only an ask made since counts against it; this
 /// link's own ask, made before, never does.
-fn taken(store: &impl Store, machine: &str) -> io::Result<Option<(Claim, Option<i64>)>> {
-    let asked = store.superseded(machine);
+fn taken(store: &impl Store, machine: &str) -> io::Result<Option<(Claim, Asked)>> {
+    let asked = store
+        .superseded(machine)
+        .map_or(Asked::Unknown, Asked::Stood);
     Ok(store.claim(machine)?.map(|claim| (claim, asked)))
 }
 
 /// Waits until a newer link with `machine` asks for the claim this link
-/// took when `asked` was the newest ask, looking each [`LOOK_EVERY`].
-pub(super) async fn superseded(store: &impl Store, machine: &str, asked: Option<i64>) {
+/// took when `asked` was the newest ask, looking each [`LOOK_EVERY`]: an
+/// ask there and other than the one that stood. A read that fails is
+/// looked past, and where the ask that stood is unknown, the first read
+/// that goes through stands for it, so a newer link that asked before
+/// then is refused in time and asks again as it links again.
+pub(super) async fn superseded(store: &impl Store, machine: &str, mut asked: Asked) {
     let mut looking = tokio::time::interval(LOOK_EVERY);
     loop {
         looking.tick().await;
-        if store.superseded(machine) > asked {
-            return;
+        match (asked, store.superseded(machine)) {
+            (Asked::Stood(before), Ok(Some(now))) if before != Some(now) => return,
+            (Asked::Unknown, Ok(now)) => asked = Asked::Stood(now),
+            _ => {}
         }
     }
 }
@@ -96,6 +116,21 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn an_ask_unread_as_the_claim_was_taken_never_takes_it_over() {
+        let skiff = Memory::default();
+        skiff.supersede("kestrel").expect("a memory store asks");
+        skiff.fail_ask_reads(true);
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        assert_eq!(asked, Asked::Unknown, "a failed read is no ask");
+        skiff.fail_ask_reads(false);
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, superseded(&skiff, "kestrel", asked)).await;
+        assert!(
+            seen.is_err(),
+            "the ask read again let go a claim no newer link asked for"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_link_that_takes_over_isnt_let_go_by_its_own_ask() {
         let skiff = Memory::default();
         let older = skiff
@@ -106,7 +141,8 @@ mod tests {
             let skiff = skiff.clone();
             async move { claimed(&skiff, "kestrel").await }
         });
-        let asked = tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", None)).await;
+        let asked =
+            tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", Asked::Stood(None))).await;
         assert!(
             asked.is_ok(),
             "the newer link didn't ask within {PATIENCE:?}"

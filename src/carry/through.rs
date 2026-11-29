@@ -143,17 +143,32 @@ impl Through {
     }
 
     /// Machine `to` as [`Through::linked`] knows it, refused where it is
-    /// out of reach: whether it is a worker is its link's word, which a
-    /// node opened again hasn't heard until it is in reach again, as an
-    /// eased carry's ground holds ([`ground::firm`]).
+    /// out of reach and no link has spoken of it since the node began:
+    /// whether it is a worker is its link's word, which a node opened
+    /// again hasn't heard until it is in reach again, as an eased carry's
+    /// ground holds ([`ground::firm`]). One whose link dropped after it
+    /// spoke this run is known as it was, so the carry goes on, and its
+    /// start waits for the node to dial it again. A node too old to say
+    /// what it heard refuses every machine out of reach, as before.
     fn reached(&self, to: &str) -> Result<Option<crate::facts::Machine>, String> {
-        match self.linked(to)? {
-            Some(one) if one.state == crate::facts::Readiness::Unreachable => Err(format!(
+        let linked = self.linked(to)?;
+        if out_of_reach(linked.as_ref()) {
+            return Err(format!(
                 "{to} is out of reach, so nothing is carried there now"
-            )),
-            linked => Ok(linked),
+            ));
         }
+        Ok(linked)
     }
+}
+
+/// Whether `linked`, as [`Through::linked`] gives it, is out of reach with
+/// no link having spoken of it since its node began, so what it is can't
+/// be told; one whose link dropped after it spoke this run is known as it
+/// was.
+fn out_of_reach(linked: Option<&crate::facts::Machine>) -> bool {
+    linked.is_some_and(|one| {
+        one.state == crate::facts::Readiness::Unreachable && one.heard.is_unheard()
+    })
 }
 
 impl Hands for Through {
@@ -269,7 +284,16 @@ impl Hands for Through {
         let scratch = ["handover".to_owned()];
         // Asked again, since the node may have opened again since the
         // carry found `to` in reach, and knows no worker till it is back.
-        let linked = self.reached(to)?;
+        // Refused in words of its own, since by now the sessions have
+        // carried into the handover, so it says where they wait.
+        let linked = self.linked(to)?;
+        if out_of_reach(linked.as_ref()) {
+            return Err(format!(
+                "{to} went out of reach once the carry found it, so {quest} isn't shared \
+                 there; its sessions wait in the handover here, so carry again once {to} is \
+                 back, or carry to another machine"
+            ));
+        }
         let shared = match linked.as_ref().map_or(Lent::Not, Lent::of) {
             // A room is one of the person's own to a carry, but its link is
             // a worker's, which serves only what it was given.
@@ -326,12 +350,7 @@ impl Hands for Through {
     }
 
     fn wait(&mut self) -> bool {
-        if Instant::now() >= self.until
-            || self
-                .stopped
-                .as_ref()
-                .is_some_and(|it| it.load(Ordering::Relaxed))
-        {
+        if Instant::now() >= self.until || self.stopped() {
             return false;
         }
         thread::sleep(LOOK_EVERY);
@@ -340,6 +359,16 @@ impl Hands for Through {
 
     fn wait_afresh(&mut self) {
         self.until = Instant::now() + ANSWERED_WITHIN;
+    }
+
+    fn clock(&self) -> crate::timings::Clock {
+        crate::timings::clock()
+    }
+
+    fn stopped(&self) -> bool {
+        self.stopped
+            .as_ref()
+            .is_some_and(|it| it.load(Ordering::Relaxed))
     }
 }
 
@@ -489,7 +518,8 @@ pub fn refused(
     })
 }
 
-/// The errors of the refusals that couldn't be read, each said once,
+/// The errors of the refusals that couldn't be read, each said once
+/// until what it was about reads again ([`Unreadable::read_again`]),
 /// since the carries are judged again each time they're asked for.
 #[derive(Debug, Default)]
 pub struct Unreadable(Mutex<BTreeSet<String>>);
@@ -501,6 +531,16 @@ impl Unreadable {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .insert(error.to_owned())
+    }
+
+    /// Forgets each error said that begins with `about`, once what it
+    /// was about reads again, so a later failure to read it is said
+    /// again, though its error be the same.
+    pub fn read_again(&self, about: &str) {
+        self.0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|said| !said.starts_with(about));
     }
 }
 
@@ -678,7 +718,7 @@ fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
     let errors = String::from_utf8_lossy(errors);
     let errors = errors.trim();
     if !errors.is_empty() {
-        return escaped_and_cut(errors, ERRORS_SAID);
+        return escaped_and_cut_between(errors, ERRORS_SAID);
     }
     let how = match (ended.code(), ended.signal()) {
         (Some(code), _) => format!("it exited {code}"),
@@ -708,6 +748,8 @@ const WHY_SAID: usize = 600;
 /// line's worth, since what fails before it can say why, a shell or the
 /// runtime under it, says so over several lines with the cause rarely
 /// in the first, yet short of a whole trace swamping the node's log.
+/// Cut from the middle ([`escaped_and_cut_between`]), as a trace's
+/// cause is most often at its end.
 const ERRORS_SAID: usize = 1000;
 
 /// `text`, something `pi-carry` said, as [`failed_why`] quotes it: its
@@ -723,6 +765,20 @@ fn escaped_and_cut(text: &str, most: usize) -> String {
     }
     let cut: String = escaped.chars().take(most).collect();
     format!("{cut}...")
+}
+
+/// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
+/// first half of `most` characters and the last, with `...` between, so
+/// a trace keeps what was running as it began and the cause it ends on.
+fn escaped_and_cut_between(text: &str, most: usize) -> String {
+    let escaped = crate::declared::controls_escaped(text);
+    let count = escaped.chars().count();
+    if count <= most {
+        return escaped;
+    }
+    let head: String = escaped.chars().take(most / 2).collect();
+    let tail: String = escaped.chars().skip(count - (most - most / 2)).collect();
+    format!("{head}...{tail}")
 }
 
 /// Whether the node's `answer` to `"Takes"` finds the starts taken: only
@@ -1256,15 +1312,126 @@ mod tests {
             Err("tern is out of reach, so nothing is carried there now".to_owned()),
             "whether it is a worker can't be told until its link is back"
         );
+        // Followup 554: by the share the sessions have carried into the
+        // handover, so its refusal says where they wait.
         assert_eq!(
             hands.share("QEST-20261115-HARBOR", "tern"),
-            Err("tern is out of reach, so nothing is carried there now".to_owned()),
-            "nor is it shared, as one of the person's own, after the carry found it"
+            Err(
+                "tern went out of reach once the carry found it, so QEST-20261115-HARBOR \
+                 isn't shared there; its sessions wait in the handover here, so carry again \
+                 once tern is back, or carry to another machine"
+                    .to_owned()
+            ),
+            "nor is it shared, as one of the person's own, after the carry found it, and \
+             the refusal says where its sessions wait"
         );
         assert_eq!(
             hands.lent("wren"),
             Ok(super::Lent::Not),
             "one in reach is what it said"
+        );
+    }
+
+    /// Followup 554: a machine gone from the node's machines between the
+    /// find and the share is shared as one of the person's own, screened
+    /// for no secret, but given nothing, so a worker's link there, which
+    /// serves only the quests given to it, is served none of it.
+    #[test]
+    fn a_machine_gone_since_the_find_is_given_nothing() {
+        use super::{Hands, Places, Through};
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("skiff");
+        fs::create_dir_all(notes.join("cells")).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        fs::write(notes.join("cells").join("auth.json"), "{}").expect("a login");
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere())];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+        hands
+            .share(quest, "tern")
+            .expect("shared with this machine's links, as one of the person's own");
+        assert!(
+            !places.given("tern", quest),
+            "but given nothing, so a worker's link there is served none of it"
+        );
+    }
+
+    /// Followup 544(1): a machine whose link dropped after it spoke this
+    /// run is known as it was, worker or not, so a carry to it waits for
+    /// the node to dial it again rather than being refused.
+    #[test]
+    fn a_machine_out_of_reach_a_link_spoke_of_this_run_is_carried_as_known() {
+        use super::{Hands, Lent, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("skiff");
+        fs::create_dir_all(&notes).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        let dropped = |name: &str, worker: bool| facts::Machine {
+            state: facts::Readiness::Unreachable,
+            heard: facts::Heard::ThisRun,
+            worker,
+            declared: worker.then(|| Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        };
+        let machines = vec![
+            facts::measure("skiff", &facts::Sources::nowhere()),
+            dropped("osprey", false),
+            dropped("tern", true),
+        ];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+        assert_eq!(
+            (hands.lent("osprey"), hands.lent("tern")),
+            (Ok(Lent::Not), Ok(Lent::TakesCarries)),
+            "each is what its link said before it dropped"
+        );
+        hands.share(quest, "tern").expect("given");
+        assert!(
+            places.given("tern", quest),
+            "a worker is given the quest as a worker, though out of reach"
+        );
+        hands.share(quest, "osprey").expect("shared");
+        assert!(
+            !places.given("osprey", quest),
+            "and one of the person's own is shared as theirs"
         );
     }
 
@@ -1459,6 +1626,22 @@ mod tests {
     }
 
     #[test]
+    fn an_error_is_said_again_once_what_it_was_about_read_again() {
+        let unreadable = Unreadable::default();
+        assert!(unreadable.first("carries: denied"), "a new error is said");
+        assert!(unreadable.first("parks: denied"), "another is said");
+        unreadable.read_again("carries");
+        assert!(
+            unreadable.first("carries: denied"),
+            "the same error is said again once its record read"
+        );
+        assert!(
+            !unreadable.first("parks: denied"),
+            "one about another record isn't"
+        );
+    }
+
+    #[test]
     fn the_answer_waits_afresh_whatever_the_close_spent() {
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, Ordering};
@@ -1489,10 +1672,11 @@ mod tests {
             hands.until >= before + ANSWERED_WITHIN && hands.until <= after + ANSWERED_WITHIN,
             "the answer waits its own span from when it begins"
         );
+        assert!(!hands.stopped(), "nor has anyone stopped");
         stopped.store(true, Ordering::Relaxed);
         assert!(
-            !hands.wait(),
-            "and no longer once whoever carries has stopped"
+            !hands.wait() && hands.stopped(),
+            "and no longer once whoever carries has stopped, which it says"
         );
     }
 
@@ -1577,11 +1761,6 @@ mod tests {
             QUOTING.len() + LAST_SAID + "...".len(),
             "and cut, so one line can't swamp the node's log"
         );
-        assert!(
-            why.chars().count() <= 300,
-            "short of a log line's worth: {} characters",
-            why.chars().count()
-        );
         let quoted = |last: &str| {
             failed_why(last.as_bytes(), b"", ExitStatus::from_raw(1 << 8))
                 .strip_prefix(QUOTING)
@@ -1637,9 +1816,79 @@ mod tests {
             "escaped, its newlines too, not dropped: {why:?}"
         );
         assert_eq!(
-            why.strip_suffix("...").map(|cut| cut.chars().count()),
-            Some(ERRORS_SAID),
+            why.chars().count(),
+            ERRORS_SAID + "...".len(),
             "and cut, so its errors can't swamp the node's log"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_quotes_the_start_and_end_of_its_errors() {
+        // A trace says what ran first and the cause it failed on last.
+        let errors = format!(
+            "node: starting\n{}Error: ENOENT, no pi-carry\n",
+            "    at frame\n".repeat(400)
+        );
+        let why = failed_why(b"", errors.as_bytes(), ExitStatus::from_raw(1 << 8));
+        assert!(
+            why.starts_with("node: starting\\n    at frame"),
+            "its start: {why:?}"
+        );
+        assert!(
+            why.ends_with("at frame\\nError: ENOENT, no pi-carry"),
+            "and its end, where the cause is: {why:?}"
+        );
+        let (head, tail) = why.split_once("...").expect("marked where it was cut");
+        assert_eq!(
+            (head.chars().count(), tail.chars().count()),
+            (ERRORS_SAID / 2, ERRORS_SAID - ERRORS_SAID / 2),
+            "half of what it quotes from each end: {why:?}"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_escapes_c1_controls_and_delete() {
+        // U+009B is a terminal's one-character escape, as `\u{1b}[` is.
+        let failed = ExitStatus::from_raw(1 << 8);
+        let line = json!({"kind": "failed", "why": "harbour\u{9b}2J\u{7f}"}).to_string();
+        assert_eq!(
+            failed_why(line.as_bytes(), b"", failed),
+            "harbour\\u{9b}2J\\u{7f}",
+            "in its why"
+        );
+        assert_eq!(
+            failed_why(b"", "node:\u{9b}2J\u{7f}".as_bytes(), failed),
+            "node:\\u{9b}2J\\u{7f}",
+            "and in its errors"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_escapes_the_marks_that_reorder_a_line() {
+        // Each turns or isolates the direction text runs in, so a why
+        // holding one could show the node's own words in another order.
+        use std::fmt::Write as _;
+
+        let marks = [
+            '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
+            '\u{2068}', '\u{2069}', '\u{200e}', '\u{200f}', '\u{61c}',
+        ];
+        let said: String = marks.iter().collect();
+        let escaped = marks.iter().fold(String::new(), |mut escaped, mark| {
+            write!(escaped, "\\u{{{:x}}}", u32::from(*mark)).expect("a string takes any write");
+            escaped
+        });
+        let failed = ExitStatus::from_raw(1 << 8);
+        let line = json!({"kind": "failed", "why": format!("harbour{said}")}).to_string();
+        assert_eq!(
+            failed_why(line.as_bytes(), b"", failed),
+            format!("harbour{escaped}"),
+            "in its why"
+        );
+        assert_eq!(
+            failed_why(b"", format!("node:{said}").as_bytes(), failed),
+            format!("node:{escaped}"),
+            "and in its errors"
         );
     }
 }

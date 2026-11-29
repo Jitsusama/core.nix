@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -943,5 +943,543 @@ async fn a_key_that_cant_be_had_is_refused_and_never_said() {
     assert!(
         !lending.relay.was_asked(),
         "nothing keyless reaches the relay"
+    );
+}
+
+/// A lend handed to `skiff-` machines through the budget `room`, whose
+/// upstream is `relay`, with `key` as its key.
+fn hands(relay: &Path, key: &str) -> Hands {
+    Hands {
+        lend: json!({
+            "vms": [{"prefix": "skiff-", "budget": "room", "requests_a_day": 3,
+                     "usd_a_day": 10.0}],
+            "budgets": {"room": {
+                "upstream": relay,
+                "host": "models.example",
+                "paths": ["/v1/messages"],
+                "auth_header": "authorization",
+                "prices": {"a-model": a_model()},
+            }},
+        }),
+        key: Key(key.to_owned()),
+    }
+}
+
+#[tokio::test]
+async fn a_lender_handed_its_lend_lends_nothing_until_handed_and_then_with_the_key_handed() {
+    // Spend-watch is never asked here: a budget handed is held by its
+    // day's cap and count alone.
+    let mut lending = Lending::new();
+    let handed = Arc::new(Lender::handed_in(
+        lending.folder.path().join("handed"),
+        lending.folder.path().join("own"),
+        Some(lending.folder.path().to_owned()),
+    ));
+    assert!(!handed.lends(), "nothing was handed yet");
+    let mut answers = answer(&handed, "skiff-1", lend("/v1/messages"));
+    assert_eq!(refusal(&mut answers).await, 503);
+    assert!(!lending.relay.was_asked(), "nothing reaches the relay");
+
+    let relay = lending.folder.path().join("relay/agents.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    assert!(handed.lends());
+    let mut answers = answer(&handed, "skiff-1", lend("/v1/messages"));
+    let asked = lending.relay.asked().await;
+    let head = asked.head.to_ascii_lowercase();
+    assert!(
+        head.contains("\r\nauthorization: bearer handed-key\r\n"),
+        "{head}"
+    );
+    assert!(
+        !head.contains("lent-key") && !head.contains("the-vms-own"),
+        "neither the file's key nor the borrower's goes up: {head}"
+    );
+    asked
+        .answer
+        .send(b"HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok".to_vec())
+        .expect("the relay answers");
+    let (lent, body) = whole(&mut answers).await;
+    assert_eq!(body, b"ok");
+    assert_eq!(lent.last(), Some(&Lent::Done), "{lent:?}");
+    assert!(
+        !format!("{lent:?}").contains("handed-key"),
+        "the key stays here"
+    );
+}
+
+#[tokio::test]
+async fn a_hand_whose_key_or_upstream_cant_be_trusted_is_refused() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    );
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("a lend is taken first");
+    let mut commanded = hands(&relay, "Bearer handed-key");
+    commanded.lend["budgets"]["room"]["key"] = json!(["/bin/sh", "-c", "printf key"]);
+    let why = handed
+        .hand(commanded)
+        .expect_err("a budget handed runs no command of its own");
+    assert!(why.contains("key command"), "{why}");
+    let why = handed
+        .hand(hands(&relay, "Bearer kittiwake\nplover"))
+        .expect_err("a key of two lines can't stand in a request");
+    assert!(
+        !why.contains("kittiwake") && !why.contains("plover"),
+        "the key isn't said: {why}"
+    );
+    assert!(why.contains("can't stand"), "{why}");
+    // Round 3's F2, F10, F17 and F25: a key goes only to an upstream
+    // within the login's runtime folder, where no other account's
+    // process can stand a socket to read it.
+    handed
+        .hand(hands(Path::new("relay/room.sock"), "Bearer handed-key"))
+        .expect("an upstream named within the runtime folder is taken");
+    for upstream in [
+        PathBuf::from("/elsewhere/relay.sock"),
+        PathBuf::from("../relay.sock"),
+        folder.path().join("../relay.sock"),
+    ] {
+        let why = handed
+            .hand(hands(&upstream, "Bearer handed-key"))
+            .expect_err("an upstream outside the runtime folder can't be trusted with the key");
+        assert!(
+            why.contains("outside this login's runtime folder"),
+            "{}: {why}",
+            upstream.display()
+        );
+    }
+    // Where there is no runtime folder, an upstream named whole is
+    // outside it too.
+    let homeless = Lender::handed_in(
+        folder.path().join("homeless"),
+        folder.path().to_owned(),
+        None,
+    );
+    let why = homeless
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect_err("no runtime folder holds an upstream named whole");
+    assert!(why.contains("outside this login's runtime folder"), "{why}");
+    assert!(!homeless.lends(), "and nothing is handed");
+    homeless
+        .hand(hands(Path::new("relay/room.sock"), "Bearer handed-key"))
+        .expect("one named within it is found there once there is one");
+    // Round 2's F18: a refused hand can't stand in for the lend before
+    // it, but leaves it standing neither, so it fails closed.
+    assert!(
+        !handed.lends(),
+        "nothing refused is taken, and what it would replace stands no more"
+    );
+
+    let lending = Lending::new();
+    let why = lending
+        .lender
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect_err("a lender reading its file is handed nothing");
+    assert!(!why.contains("handed-key"), "{why}");
+}
+
+#[tokio::test]
+async fn a_machine_its_vm_hands_a_budget_is_handed_it_alone_with_its_key() {
+    let lending = Lending::bare(&json!({"vms": [], "budgets": {}}));
+    let script = lending.folder.path().join("key.sh");
+    fs::write(&script, "printf 'Bearer room-key\\n'\n").expect("the key's script");
+    let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
+    let key = json!([shell, script]);
+    let room = json!({
+        "upstream": "relay/room.sock",
+        "host": "models.example",
+        "paths": ["/v1/messages"],
+        "auth_header": "authorization",
+        "prices": {"a-model": a_model()},
+        "spend_watch": "proxy",
+    });
+    let mut handed = room.clone();
+    handed
+        .as_object_mut()
+        .expect("a budget")
+        .remove("spend_watch");
+    let mut keyed = room.clone();
+    keyed["key"] = key.clone();
+    let lend = json!({
+        "vms": [
+            {"prefix": "skiff-", "budget": "models", "hands": "room",
+             "requests_a_day": 40, "usd_a_day": 12.5},
+            {"prefix": "tern-", "budget": "models", "requests_a_day": 3},
+            {"prefix": "wren-", "budget": "models", "hands": "room",
+             "requests_a_day": 5},
+        ],
+        "budgets": {
+            "models": {
+                "upstream": "relay/agents.sock",
+                "host": "models.example",
+                "paths": ["/v1/messages"],
+                "auth_header": "authorization",
+                "key": key,
+            },
+            "room": keyed,
+        },
+    });
+    fs::write(lending.folder.path().join("lend.json"), lend.to_string()).expect("the lend");
+    lending.spend_watch_says(&proxy(1.0));
+
+    let handing = lending
+        .lender
+        .handing("skiff-1")
+        .await
+        .expect("the lend reads")
+        .expect("skiff-1 is handed its budget");
+    assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
+    assert_eq!(
+        handing.lend,
+        json!({
+            "vms": [{"prefix": "skiff-1", "budget": "room", "requests_a_day": 40,
+                     "usd_a_day": 12.5}],
+            "budgets": {"room": handed},
+        }),
+        "the lend names skiff-1 alone, and its budget no key command or spend-watch"
+    );
+    let taking = Lender::handed_in(
+        lending.folder.path().join("handed"),
+        lending.folder.path().to_owned(),
+        Some(lending.folder.path().to_owned()),
+    );
+    taking.hand(handing).expect("what is handed is taken");
+    let uncapped = lending
+        .lender
+        .handing("wren-1")
+        .await
+        .expect("the lend reads")
+        .expect("wren-1 is handed its budget");
+    assert_eq!(
+        uncapped.lend["vms"][0]["usd_a_day"],
+        serde_json::Value::Null,
+        "a vm capping no spend hands none"
+    );
+    taking
+        .hand(uncapped)
+        .expect("and that is taken too, lending no model");
+    assert!(taking.lends(), "what is taken lends");
+    let mut answers = answer_handed(&Arc::new(taking), "wren-1", self::lend("/v1/messages"));
+    let (status, why) = refusal_and_why(&mut answers).await;
+    assert_eq!(status, 403, "a model is refused: {why}");
+    assert!(why.contains("caps no spend"), "and that stands: {why}");
+    assert_eq!(
+        lending.lender.handing("tern-1").await,
+        Ok(None),
+        "a vm handed no budget is handed nothing"
+    );
+}
+
+/// Spend-watch's word on `proxy`: its week's $100, `spent` of it.
+fn proxy(spent: f64) -> serde_json::Value {
+    json!([{
+        "name": "proxy",
+        "allowances": [{"label": "Week", "unit": "dollars", "allowance": 100.0,
+                        "spent": spent}],
+    }])
+}
+
+#[tokio::test]
+async fn a_budget_spend_watch_wont_let_be_spent_is_handed_no_one_until_it_will() {
+    let lending = Lending::with(&json!({
+        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room",
+                 "requests_a_day": 3}],
+        "budgets": {"room": {
+            "upstream": "relay/room.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+        }},
+    }));
+    assert_eq!(
+        lending.lender.hands_to("skiff-1"),
+        Ok(true),
+        "within its week"
+    );
+    lending.spend_watch_says(&proxy(100.0));
+    let spent = lending.lender.hands_to("skiff-1");
+    assert!(
+        matches!(&spent, Err(Unhanded::Refused(why)) if why.contains("past its Week allowance")),
+        "a budget spent is handed no one, so what was handed is taken back: {spent:?}"
+    );
+    assert!(
+        lending.lender.handing("skiff-1").await.is_err(),
+        "nor is its key had"
+    );
+    let stale = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(20);
+    lending.spend_watch_said(stale, &proxy(1.0));
+    let silent = lending.lender.hands_to("skiff-1");
+    assert!(
+        matches!(&silent, Err(Unhanded::Refused(why)) if why.contains("spend-watch is silent")),
+        "nor while spend-watch is silent: {silent:?}"
+    );
+    lending.spend_watch_says(&proxy(1.0));
+    let handing = lending
+        .lender
+        .handing("skiff-1")
+        .await
+        .expect("the lend reads")
+        .expect("within its week again, it is handed again");
+    assert_eq!(handing.key, Key("Bearer room-key".to_owned()));
+}
+
+#[tokio::test]
+async fn a_lend_that_cant_be_read_says_nothing_of_a_hand_though_a_cut_still_takes_it_back() {
+    let lend = json!({
+        "vms": [{"prefix": "skiff-", "budget": "room", "hands": "room", "requests_a_day": 3},
+                 {"prefix": "kestrel-", "budget": "room", "requests_a_day": 3},
+                 {"prefix": "kestrel-1", "budget": "room", "requests_a_day": 3}],
+        "budgets": {"room": {
+            "upstream": "relay/room.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "key": ["/bin/sh", "-c", "printf 'Bearer room-key\\n'"],
+        }},
+    });
+    let lending = Lending::with(&lend);
+    assert_eq!(lending.lender.hands_to("skiff-1"), Ok(true), "it is handed");
+    assert_eq!(
+        lending.lender.hands_to("wren-1"),
+        Ok(false),
+        "a lend that reads and names no lend for a machine hands it nothing"
+    );
+    assert!(
+        matches!(
+            lending.lender.hands_to("kestrel-1"),
+            Err(Unhanded::Unread(_))
+        ),
+        "two lends naming a machine can't say which it is handed"
+    );
+    let file = lending.folder.path().join("lend.json");
+    fs::write(&file, "{").expect("the lend broken");
+    assert!(
+        matches!(lending.lender.hands_to("skiff-1"), Err(Unhanded::Unread(_))),
+        "a lend that can't be read says nothing of whether it is handed, so it stands"
+    );
+    cut(&lending.state(), &Cut::Machine("skiff-1".to_owned())).expect("cut");
+    assert_eq!(
+        lending.lender.hands_to("skiff-1"),
+        Ok(false),
+        "a cut takes it back though the lend can't be read"
+    );
+}
+
+#[tokio::test]
+async fn a_handed_lend_past_its_days_count_or_asked_an_unpriced_model_is_refused_here() {
+    let mut lending = Lending::new();
+    let handed = Arc::new(Lender::handed_in(
+        lending.folder.path().join("handed"),
+        lending.folder.path().join("own"),
+        Some(lending.folder.path().to_owned()),
+    ));
+    let relay = lending.folder.path().join("relay/agents.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    let unpriced = Lend {
+        body: STANDARD.encode(br#"{"model":"another","max_tokens":64,"messages":[]}"#),
+        ..lend("/v1/messages")
+    };
+    let mut answers = answer_handed(&handed, "skiff-1", unpriced);
+    let (status, why) = refusal_and_why(&mut answers).await;
+    assert_eq!(
+        status, 403,
+        "a model it doesn't price is refused here: {why}"
+    );
+    assert!(why.contains("has no price"), "{why}");
+    for _ in 0..3 {
+        let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+        let asked = lending.relay.asked().await;
+        asked
+            .answer
+            .send(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n".to_vec())
+            .expect("the relay answers");
+        let (lent, _) = whole(&mut answers).await;
+        assert_eq!(lent.last(), Some(&Lent::Done), "{lent:?}");
+    }
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    let (status, why) = refusal_and_why(&mut answers).await;
+    assert_eq!(status, 429, "a fourth is refused here, not borrowed: {why}");
+    assert!(!lending.relay.was_asked(), "and isn't carried");
+}
+
+#[tokio::test]
+async fn a_handed_lend_taken_back_partway_through_an_answer_ends_it_short() {
+    let mut lending = Lending::new();
+    let handed = Arc::new(Lender::handed_in(
+        lending.folder.path().join("handed"),
+        lending.folder.path().join("own"),
+        Some(lending.folder.path().to_owned()),
+    ));
+    let relay = lending.folder.path().join("relay/agents.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    let asked = lending.relay.asked().await;
+    asked
+        .answer
+        .send(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n5\r\nhello\r\n".to_vec())
+        .expect("the relay answers");
+    assert!(matches!(next(&mut answers).await, Some(Lent::Head { .. })));
+    assert!(matches!(next(&mut answers).await, Some(Lent::Body(_))));
+    handed
+        .hand(Hands::taken_back())
+        .expect("a take-back is taken");
+    match next(&mut answers).await {
+        Some(Lent::Refused { status: 503, why }) => {
+            assert!(why.contains("taken back"), "{why}");
+        }
+        other => panic!("the take-back ends the answer, not {other:?}"),
+    }
+    tokio::time::timeout(PATIENCE, asked.left)
+        .await
+        .expect("the relay is hung up on in time")
+        .expect("the fake relay tells");
+}
+
+#[tokio::test]
+async fn a_handed_lend_is_cut_off_by_this_machines_own_cuts() {
+    let mut lending = Lending::new();
+    let own = lending.folder.path().join("own");
+    let handed = Arc::new(Lender::handed_in(
+        own.join("handed"),
+        own.clone(),
+        Some(lending.folder.path().to_owned()),
+    ));
+    let relay = lending.folder.path().join("relay/agents.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+
+    cut(&own, &Cut::Machine("skiff-1".to_owned())).expect("cut");
+    let mut answers = answer(&handed, "skiff-1", lend("/v1/messages"));
+    assert_eq!(refusal(&mut answers).await, 403, "a cut by name holds");
+    uncut(&own, &Cut::Machine("skiff-1".to_owned())).expect("let back");
+    cut(&own, &Cut::All).expect("cut every one");
+    let mut answers = answer(&handed, "skiff-2", lend("/v1/messages"));
+    assert_eq!(refusal(&mut answers).await, 403, "a cut of every one holds");
+    assert!(
+        !lending.relay.was_asked(),
+        "nothing cut off reaches the relay"
+    );
+}
+
+#[tokio::test]
+async fn a_lend_taken_back_or_standing_too_long_lends_nothing_here() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Arc::new(Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    ));
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    assert!(handed.lends(), "what is handed is lent");
+    handed
+        .hand(Hands::taken_back())
+        .expect("a take-back is taken");
+    assert!(!handed.lends(), "what is taken back is lent no more");
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    assert_eq!(
+        next(&mut answers).await,
+        None,
+        "it is borrowed from the lender instead, unsaid here"
+    );
+
+    let stale = Lender::handed_in(
+        folder.path().join("stale"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(Duration::ZERO);
+    stale
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+    assert!(!stale.lends(), "a lend not handed again in time ends");
+}
+
+// Round 2's F7 and F13: a lend lasting no time can't show that handing it
+// again keeps it standing past when the first would have ended.
+#[test]
+fn a_lend_handed_again_stands_past_the_first_ones_end_until_its_own() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let lasts = Duration::from_secs(60 * 60);
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    )
+    .lasting(lasts);
+    handed
+        .hand(hands(&relay, "Bearer first"))
+        .expect("the lend is taken");
+    let first = handed.handed_at().expect("it holds the lend");
+    // The clock moves on, if only by a tick, before it is handed again.
+    while Instant::now() <= first {}
+    handed
+        .hand(hands(&relay, "Bearer again"))
+        .expect("the lend is taken again");
+    let again = handed.handed_at().expect("it holds the lend");
+    let standing = handed.held_at(first + lasts).map(|hands| hands.key);
+    assert_eq!(
+        standing,
+        Some(Key("Bearer again".to_owned())),
+        "handed again, it stands past the first one's end"
+    );
+    assert!(
+        handed.held_at(again + lasts).is_none(),
+        "and ends at its own"
+    );
+}
+
+#[tokio::test]
+async fn a_handed_lend_says_its_cuts_but_leaves_unsaid_what_its_lender_may_lend() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let own = folder.path().join("own");
+    let handed = Arc::new(Lender::handed_in(
+        own.join("handed"),
+        own.clone(),
+        Some(folder.path().to_owned()),
+    ));
+    // No relay answers there, so its upstream can't be reached.
+    let relay = folder.path().join("relay.sock");
+    handed
+        .hand(hands(&relay, "Bearer handed-key"))
+        .expect("the lend is taken");
+
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    assert_eq!(next(&mut answers).await, None, "an upstream not reached");
+    let elsewhere = Lend {
+        budget: Some("models".to_owned()),
+        ..lend("/v1/messages")
+    };
+    let mut answers = answer_handed(&handed, "skiff-1", elsewhere.clone());
+    assert_eq!(next(&mut answers).await, None, "a budget not handed");
+    let mut answers = answer(&handed, "skiff-1", elsewhere);
+    assert_eq!(
+        refusal(&mut answers).await,
+        403,
+        "a lend asked over a link is told either"
+    );
+
+    cut(&own, &Cut::Machine("skiff-1".to_owned())).expect("cut");
+    let mut answers = answer_handed(&handed, "skiff-1", lend("/v1/messages"));
+    assert_eq!(
+        refusal(&mut answers).await,
+        403,
+        "a cut is said, and stands"
     );
 }

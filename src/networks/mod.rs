@@ -24,10 +24,14 @@ use serde_json::{Value, json};
 
 use crate::swarm::{self, Standing};
 
-mod kept;
+pub(crate) mod kept;
 mod made;
+mod shape;
 mod shown;
 mod subjects;
+pub mod woven;
+
+pub use shape::Shape;
 
 pub use made::{FORMED, MOST_SUBJECTS, SUBJECT_MOST, read, subject_key, subjects};
 pub use shown::{cell, cells, network, overview};
@@ -172,58 +176,6 @@ fn placed<'a, T>(
         .or_else(|| things.iter().find(|thing| named(thing) == name))
 }
 
-/// What a network is for, which says where it comes from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Shape {
-    /// An orchestrator and every session on a quest below it.
-    Orchestration,
-    /// A quest two cells or more work on.
-    Project,
-    /// A repository its cells work in.
-    Repository,
-    /// A work tree two cells or more held at once, while one still does.
-    Tree,
-    /// A folder two cells or more shared at once, each in its own copy,
-    /// while one still does.
-    Files,
-    /// A group its cells named and joined.
-    Group,
-    /// The realm's machines.
-    Machines,
-    /// An outside source the realm's receptors sense, such as Slack.
-    Outside,
-}
-
-impl Shape {
-    /// Each, in the order the tree draws them.
-    pub const EACH: [Self; 8] = [
-        Self::Orchestration,
-        Self::Project,
-        Self::Repository,
-        Self::Tree,
-        Self::Files,
-        Self::Group,
-        Self::Machines,
-        Self::Outside,
-    ];
-
-    /// The shape a network's name says, as a group's or a tree's
-    /// (`tree.<repo>:<branch>`), or none for a peer's own address.
-    fn of_group(group: &str) -> Option<Self> {
-        match group.split_once('.').map_or(group, |(first, _)| first) {
-            "peer" => None,
-            "orchestration" => Some(Self::Orchestration),
-            "quest" => Some(Self::Project),
-            "repo" => Some(Self::Repository),
-            "tree" => Some(Self::Tree),
-            // A folder's name holds its key's colon, which no group's can,
-            // so a group called `files` or `files.sync` is a group.
-            _ => Some(Self::Group),
-        }
-    }
-}
-
 /// One network, and the cells it holds.
 #[derive(Debug, Clone, Serialize)]
 pub struct Network {
@@ -251,6 +203,10 @@ pub struct Network {
     /// by name, which are none of its `cells`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub builders: Vec<String>,
+    /// Those of a network of ties' cells tied outside it by a third of
+    /// their weight or more, by name, in the order of its `cells`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub bridges: Vec<String>,
     /// How many of its sessions stand as each, by the word each is counted
     /// by: a machine's network counts the sessions its machines run.
     pub counts: BTreeMap<&'static str, u64>,
@@ -259,10 +215,21 @@ pub struct Network {
 impl Network {
     /// The names a person may type to reach it.
     fn naming(&self) -> swarm::Naming<'_> {
-        swarm::Naming {
-            address: &self.name,
-            short: Some(&self.short),
-            title: self.title.as_deref().unwrap_or_default(),
+        // A network of ties takes its title from a project's and its
+        // name from its strongest cell, as an orchestration does from its
+        // orchestrator, so it is found by its whole name alone, which its
+        // short is too, never as a second answer to what reaches another.
+        match self.shape {
+            Shape::Ties => swarm::Naming {
+                address: &self.name,
+                short: None,
+                title: "",
+            },
+            _ => swarm::Naming {
+                address: &self.name,
+                short: Some(&self.short),
+                title: self.title.as_deref().unwrap_or_default(),
+            },
         }
     }
 

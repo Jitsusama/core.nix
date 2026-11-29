@@ -339,6 +339,14 @@ enum Action {
     /// kept answers, asks of where and runs, it would have given elsewhere.
     #[command(after_help = "Example:\n  mycelium placements --hours 168 --replay weights.json")]
     Placements(PlacementsAsked),
+    /// Says how long carries, resumes and forks took, step by step.
+    ///
+    /// Reads the timings this machine kept, a line for each act finished
+    /// here, and says for each act how many there were, how many failed,
+    /// how long they took at the middle, the ninetieth and the worst, the
+    /// same for each of their steps, and the slowest, as a JSON line.
+    #[command(after_help = "Example:\n  mycelium timings --hours 24")]
+    Timings(TimingsAsked),
     /// Speaks in a quest's web of murmurs and ties.
     ///
     /// A web is what a quest's sessions on every machine share: this says
@@ -480,6 +488,16 @@ enum Action {
     /// dash.
     #[command(after_help = "Example:\n  mycelium sprout --in ~/src/repo make the launcher faster")]
     Sprout(Sprouting),
+    /// Forks a session of this machine into a new one.
+    ///
+    /// The new session begins with the session's log up to its last
+    /// finished turn, in the folder it ran in and loading its quest, in a
+    /// fence no looser than its own, and runs held, in no window. Only
+    /// the person, or an agent that could reopen the session, forks it.
+    /// Words after -- are the new session's first prompt. It answers once
+    /// the new session is present, and says how to join it.
+    #[command(after_help = "Example:\n  mycelium fork HARBOR -- try the other way")]
+    Fork(Forking),
     /// Lists the places work can begin in here.
     ///
     /// Each checkout under ~/src, the trunk's tree of each bare
@@ -615,6 +633,20 @@ enum Action {
         within: Option<Within>,
         #[arg(last = true, required = true)]
         command: Vec<String>,
+    },
+    /// Prints which folders of a plain run's path it keeps, then which it
+    /// drops, as the run's shell asks before its command runs.
+    #[command(hide = true)]
+    KeptPath {
+        /// The home the run is in.
+        #[arg(allow_hyphen_values = true)]
+        home: std::ffi::OsString,
+        /// The `HOME` the run is given.
+        #[arg(allow_hyphen_values = true)]
+        given_home: std::ffi::OsString,
+        /// The path to judge.
+        #[arg(allow_hyphen_values = true)]
+        path: std::ffi::OsString,
     },
     /// Borrows model calls from another machine, or lends them.
     ///
@@ -1322,6 +1354,21 @@ struct Sprouting {
 }
 
 #[derive(clap::Args)]
+struct Forking {
+    /// The session, by its id or address.
+    session: String,
+    /// Joins it from this terminal once it is present, rather than
+    /// leaving it running in no window.
+    #[arg(long)]
+    join: bool,
+    #[command(flatten)]
+    output: Output,
+    /// The new session's first prompt, after `--`.
+    #[arg(last = true)]
+    words: Vec<String>,
+}
+
+#[derive(clap::Args)]
 struct Running {
     /// What the machine must be, as for `place`.
     #[command(flatten)]
@@ -1537,6 +1584,15 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
 }
 
 #[derive(clap::Args)]
+struct TimingsAsked {
+    /// How many hours back to read.
+    #[arg(long, default_value_t = 24)]
+    hours: u16,
+    #[command(flatten)]
+    here: Here,
+}
+
+#[derive(clap::Args)]
 struct PlacementsAsked {
     /// How many hours back to judge.
     #[arg(long, default_value_t = 1)]
@@ -1727,6 +1783,16 @@ fn main() -> ExitCode {
         let _ = Command::command().print_help();
         return ExitCode::from(NO_COMMAND);
     };
+    // Before any realm is asked for, since a plain run asks it before
+    // saying its realm.
+    if let Action::KeptPath {
+        home,
+        given_home,
+        path,
+    } = &action
+    {
+        return kept_path([home, given_home].map(std::ffi::OsString::as_os_str), path);
+    }
     match run(realm, socket, action) {
         Ok(code) => code,
         Err(error) if reader_left(&error, io::stdout()) => ExitCode::SUCCESS,
@@ -1734,6 +1800,19 @@ fn main() -> ExitCode {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
             // leaves it, the failure still ends as one rather than a panic.
             tell!("mycelium: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Says which folders of a plain run's `path` it keeps, and which it
+/// drops, with `homes` taken off it ([`hold::kept_path`]).
+fn kept_path(homes: [&std::ffi::OsStr; 2], path: &std::ffi::OsStr) -> ExitCode {
+    let said = hold::kept_path::here(homes, path).said();
+    match io::stdout().lock().write_all(&said) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            tell!("mycelium: the path's judgement isn't said: {error}");
             ExitCode::FAILURE
         }
     }
@@ -1809,6 +1888,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             why,
             itself,
         } => {
+            let timings = timings_kept(&here);
             let (_, membership, shares) = open(here, realm)?;
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
@@ -1826,7 +1906,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                     why,
                 },
             };
-            carry(&socket, shares, carrying, asked)
+            carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions => print_reply(&socket, &Request::Sessions),
         Action::Unanswered(output) => unanswered(&socket, &output),
@@ -1834,6 +1914,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Health { here } => health(&socket, here, realm),
         Action::Balance(asked) => balance(&socket, &realm, asked),
         Action::Placements(asked) => placements(asked),
+        Action::Timings(asked) => timings(&asked),
         Action::Swarm {
             words,
             output,
@@ -1856,6 +1937,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         }
         Action::Start(asked) => start(&socket, asked),
         Action::Sprout(asked) => sprout(&socket, asked),
+        Action::Fork(asked) => fork(&socket, asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, asked),
         Action::Lend {
@@ -1916,6 +1998,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         | Action::Holds(_)
         | Action::Held
         | Action::Again { .. } => unreachable!("each is read as its tree above"),
+        Action::KeptPath { .. } => unreachable!("main judges a path before asking a realm"),
     };
     ran.map(|()| ExitCode::SUCCESS)
 }
@@ -2574,6 +2657,7 @@ fn health(socket: &Path, here: Here, realm: String) -> io::Result<()> {
             ended: |machine: &str| store.endings(machine, day_ago),
             refused: |machine: &str| store.link_refused(machine),
             linked: |machine: &str| store.linked_until(machine),
+            tallied: |machine: &str| store.tally(machine),
         },
     ))
 }
@@ -2673,6 +2757,31 @@ fn placements(asked: PlacementsAsked) -> io::Result<()> {
         Some(weights) => print_line(&mycelium::replay::replay(&records, &readings, &weights)),
         None => print_line(&mycelium::hindsight::judge(&records, &readings)),
     }
+}
+
+/// Prints how long the acts kept in this machine's timings over the last
+/// `hours` took, each act and each of its steps.
+fn timings(asked: &TimingsAsked) -> io::Result<()> {
+    let now = jiff::Zoned::now();
+    let since = now
+        .timestamp()
+        .checked_sub(jiff::SignedDuration::from_hours(i64::from(asked.hours)))
+        .map_err(io::Error::other)?;
+    let since_day = since.to_zoned(now.time_zone().clone()).date();
+    let folder = timings_folder(&asked.here);
+    let records: Vec<mycelium::timings::Record> = kept_lines(&folder, since_day)?
+        .into_iter()
+        .filter(|record: &mycelium::timings::Record| {
+            record
+                .at
+                .parse()
+                .is_ok_and(|at: jiff::Timestamp| at >= since)
+        })
+        .collect();
+    print_line(&serde_json::json!({
+        "hours": asked.hours,
+        "acts": mycelium::timings::summary(&records),
+    }))
 }
 
 /// Every line of the day files in `folder` from `since` on that reads as
@@ -3044,23 +3153,53 @@ fn share(sharing: Sharing, realm: String, socket: &Path) -> io::Result<()> {
     }
 }
 
+/// Where this machine's timings are kept: in the node's state, or the
+/// one `here` names.
+fn timings_kept(here: &Here) -> mycelium::timings::Log {
+    mycelium::timings::Log::at(timings_folder(here))
+}
+
+/// The folder this machine's timings are kept in, as [`timings_kept`]
+/// says.
+fn timings_folder(here: &Here) -> PathBuf {
+    here.state
+        .clone()
+        .unwrap_or_else(place::state)
+        .join(mycelium::timings::FOLDER)
+}
+
 /// Carries `quest` from `machine`, as its node names it, to the machine
 /// `to`, as the person or, given `why`, as its orchestrator, a JSON line
 /// on standard output for each step as it goes and the last saying where
 /// each session went.
 fn carry(
     socket: &Path,
-    shares: Places,
+    (shares, timings): (Places, &mycelium::timings::Log),
     (quest, machine, to): (&str, &str, &str),
     asked: carry::Asked,
 ) -> io::Result<()> {
     let mut hands = Through::new(socket.to_owned(), shares, quest, carry::through::PATIENCE);
     let mut failed = None;
+    let mut heard = mycelium::timings::Heard::default();
+    let began = std::time::Instant::now();
     let carried = carry::carry(&mut hands, quest, machine, to, asked, &mut |line| {
+        heard.hear(line);
         if let Err(error) = print_line(line) {
             failed.get_or_insert(error);
         }
     });
+    // A carry handed to the node, whole or in part, is timed by the node
+    // as it finishes, from when it was told, so it is kept once. One whose
+    // quest isn't a quest's id is kept by none, since the log names its
+    // subject by id alone, never words of the asker's.
+    let handed = matches!(&carried, Ok(one) if !one.handed.is_empty());
+    if !handed && mycelium::share::ledger::is_quest(quest) {
+        timings.keep_today(&heard.record(
+            (mycelium::timings::Act::Carry, quest),
+            (machine, Some(to)),
+            (jiff::Timestamp::now(), began.elapsed()),
+        ));
+    }
     if let Some(error) = failed {
         return Err(error);
     }
@@ -3212,6 +3351,42 @@ fn places(socket: &Path, output: &Output) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Asks the node to fork the session `asked` names, and says the new
+/// session and how to join it.
+fn fork(socket: &Path, asked: Forking) -> io::Result<()> {
+    use std::io::IsTerminal as _;
+    let words = (!asked.words.is_empty()).then(|| asked.words.join(" "));
+    let forking = Request::Fork(mycelium::wire::Fork {
+        session: asked.session,
+        words,
+    });
+    let answer = Client::connect(socket)?.answer(&forking)?;
+    if asked.output.json() {
+        return print_line(&answer);
+    }
+    let forked = match answer {
+        Answer::Ok(Response::Forked(forked)) => forked,
+        Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
+        Answer::Err(why) | Answer::Refused(mycelium::flow::Refusal { why, .. }) => {
+            return Err(io::Error::other(why));
+        }
+    };
+    tell!(
+        "mycelium fork: {} forked {} as {} in {}; join it with: {}",
+        forked.started.machine,
+        forked.from,
+        forked.address,
+        forked.started.folder.display(),
+        forked.started.attach.join(" ")
+    );
+    if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
+        join_started(&forked.started.attach)
+            .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
+    } else {
+        Ok(())
+    }
 }
 
 /// Becomes the words that join a session just started, so this terminal
@@ -3452,7 +3627,8 @@ fn hold(
 /// Holds `command` here as the session `id`, in `folder`, each start of
 /// it inside the words `through` ([`held_through`]), until its scope's
 /// stop tells it to end, asking the node at `node` for a turn
-/// first when it resumes a session.
+/// first when it resumes a session, and keeping how long each resume
+/// took in the node's timings, where the machine's name reads.
 fn hold_here(
     realm: &str,
     id: &str,
@@ -3461,6 +3637,10 @@ fn hold_here(
     command: &[String],
     node: &Path,
 ) -> io::Result<()> {
+    let state = place::state();
+    let timings = mycelium::timings::Log::at(state.join(mycelium::timings::FOLDER));
+    // A timing lost costs a number, never the hold.
+    let machine = place::machine(None, &state).ok();
     be_holder(&hold::holder::Holding {
         dir: &place::held(realm),
         realm,
@@ -3472,6 +3652,10 @@ fn hold_here(
         journal: &SystemJournal::here(),
         ending: hold::holder::Ending::Signalled,
         node: Some(node),
+        timed: machine.as_deref().map(|machine| hold::holder::Timed {
+            log: &timings,
+            machine,
+        }),
     })
 }
 
@@ -4421,6 +4605,35 @@ mod tests {
             none.err().map(|error| error.kind()),
             Some(clap::error::ErrorKind::MissingRequiredArgument),
             "it asks for the work"
+        );
+    }
+
+    #[test]
+    fn a_fork_names_its_session_and_takes_its_prompt_after_two_dashes() {
+        let forking = |words: &str| {
+            let parsed = Command::try_parse_from(
+                ["mycelium", "--realm", "work", "fork"]
+                    .into_iter()
+                    .chain(words.split(' ')),
+            )
+            .expect("it parses");
+            let Some(Action::Fork(asked)) = parsed.action else {
+                panic!("{words} is a fork");
+            };
+            asked
+        };
+        let bare = forking("HARBOR");
+        assert_eq!((bare.session.as_str(), bare.words.len()), ("HARBOR", 0));
+        assert!(!bare.join, "it starts in no window unless asked");
+        // A prompt the node takes, its flag-like words its own.
+        let prompted = forking("HARBOR --join -- carry on --quietly");
+        assert_eq!(prompted.words, ["carry", "on", "--quietly"]);
+        assert!(prompted.join);
+        let none = Command::try_parse_from(["mycelium", "--realm", "work", "fork"]);
+        assert_eq!(
+            none.err().map(|error| error.kind()),
+            Some(clap::error::ErrorKind::MissingRequiredArgument),
+            "it asks for the session"
         );
     }
 
