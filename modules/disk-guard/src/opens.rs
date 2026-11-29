@@ -174,7 +174,7 @@ impl Watch {
         // the daemon's mark does, since reading a folder's handle on a
         // loaded disk can take seconds, in which the listener would wait
         // on them and the kernel's queue could overflow.
-        let (marked, claimed) = {
+        let (marked, spent) = {
             let groups = self.groups.lock().unwrap_or_else(PoisonError::into_inner);
             let marked = groups.iter().any(|group| group.fsid.get() == Some(&fsid));
             (marked, claimed(&groups))
@@ -183,7 +183,7 @@ impl Watch {
         // folders have gone, which costs every watched folder's handle and
         // would be paid for each scratch folder refused, hundreds an hour.
         // The groups of gone ids still come back with the walk's tidy.
-        if !marked && most < whole && claimed >= most {
+        if !marked && most < whole && spent >= most {
             return Err(past(most));
         }
         let gone = if marked { Vec::new() } else { self.gone_now() };
