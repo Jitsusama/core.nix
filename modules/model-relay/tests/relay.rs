@@ -64,8 +64,12 @@ use tokio_rustls::TlsAcceptor;
 const SECRET_TOKEN: &str = "Bearer sekrit-token-4f1c";
 const SECRET_BODY: &[u8] = b"{\"prompt\":\"sekrit-body-9a2e\"}";
 
-/// How long the origin waits between the two halves of a streamed answer.
-const STREAM_GAP: Duration = Duration::from_millis(1500);
+/// How long the origin waits between the two halves of a streamed answer:
+/// past the second a first half is allowed at idle, by more than test-pace's
+/// slack, so a bound on the first can be held short of the second.
+const STREAM_GAP: Duration = Duration::from_secs(2);
+/// How long the first half of a streamed answer takes to come at idle.
+const FIRST_HALF_WITHIN: Duration = Duration::from_secs(1);
 /// How long it waits between the halves of `/long`, past a relay's idle
 /// time of a second and the grace it gives before leaving.
 const LONG_GAP: Duration = Duration::from_secs(3);
@@ -3762,9 +3766,9 @@ async fn an_answer_streams_as_it_comes() {
 
     assert_eq!(&first[..], b"first\n");
     assert!(
-        asked.within(STREAM_GAP),
+        asked.within(FIRST_HALF_WITHIN),
         "the first half waited for the second: it {}",
-        asked.said(STREAM_GAP)
+        asked.said(FIRST_HALF_WITHIN)
     );
     let rest = body.collect().await.expect("the rest").to_bytes();
     assert_eq!(&rest[..], b"second\n");

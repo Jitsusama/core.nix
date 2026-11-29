@@ -21,7 +21,9 @@
 //! a fixed five seconds' grace. Stretching such a bound past five seconds
 //! would pass the wrong behaviour too, so a step like that is started with
 //! [`Timed::short_of`], naming the fixed time the wrong behaviour takes,
-//! and its bound stretches only to [`SLACK`] short of it.
+//! and its bound stretches only to [`SLACK`] short of it. An idle bound
+//! that leaves no room short of it can't tell the two apart on any host,
+//! so judging one panics, saying so, rather than passing the wrong one.
 //!
 //! The load average is the host's. Linux says it in `/proc/loadavg`, which
 //! a build sandbox doesn't hide; a Mac says it to `getloadavg(3)`, read in
@@ -71,7 +73,8 @@ impl Timed {
     /// Hold the step's bound short of the fixed time the behaviour it
     /// tells apart from takes, however busy the host: a stretched bound
     /// stops [`SLACK`] short of `wrong`, so the wrong behaviour fails on
-    /// any host. An idle bound already past that is left as it is.
+    /// any host. An idle bound not short of that tells nothing apart, so
+    /// judging one panics.
     #[must_use]
     pub fn short_of(self, wrong: Duration) -> Self {
         Self {
@@ -123,11 +126,23 @@ pub fn allowance(idle: Duration, busy: f64) -> Duration {
 }
 
 /// A stretched bound held [`SLACK`] short of the time the wrong behaviour
-/// takes, where there is one, but never below the idle bound.
+/// takes, where there is one.
+///
+/// # Panics
+///
+/// When the idle bound isn't short of that, since a step within it may be
+/// the wrong behaviour itself: the test's bounds want changing, not the
+/// host.
 #[must_use]
 pub fn held_short(allowed: Duration, idle: Duration, wrong: Option<Duration>) -> Duration {
     wrong.map_or(allowed, |wrong| {
-        allowed.min(wrong.saturating_sub(SLACK)).max(idle)
+        let most = wrong.saturating_sub(SLACK);
+        assert!(
+            idle < most,
+            "a bound of {idle:?} at idle can't tell a step from the wrong behaviour's \
+             {wrong:?}: hold it under {most:?}, {SLACK:?} short of it"
+        );
+        allowed.min(most)
     })
 }
 

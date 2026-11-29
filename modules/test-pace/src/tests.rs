@@ -113,7 +113,7 @@ fn a_bound_held_short_stops_short_of_the_wrong_behaviours_time() {
 }
 
 #[test]
-fn a_bound_held_short_still_allows_its_idle_time_and_stretches_below_the_wrong_one() {
+fn a_bound_held_short_keeps_a_stretch_short_of_the_wrong_time() {
     assert_eq!(
         held_short(
             Duration::from_secs(3),
@@ -124,18 +124,27 @@ fn a_bound_held_short_still_allows_its_idle_time_and_stretches_below_the_wrong_o
         "a stretch short of the wrong time is kept"
     );
     assert_eq!(
-        held_short(
-            Duration::from_secs(9),
-            Duration::from_secs(6),
-            Some(Duration::from_secs(5))
-        ),
-        Duration::from_secs(6),
-        "an idle bound already past the wrong time is left as it is"
-    );
-    assert_eq!(
         held_short(Duration::from_secs(9), Duration::from_secs(2), None),
         Duration::from_secs(9),
         "with no wrong time the stretch stands"
+    );
+}
+
+#[test]
+#[should_panic(expected = "a bound of 2s at idle can't tell a step from the wrong behaviour's 2s")]
+fn an_idle_bound_at_the_wrong_time_panics_as_it_is_judged() {
+    let timed = Timed::start().short_of(Duration::from_secs(2));
+
+    let _ = timed.within(Duration::from_secs(2));
+}
+
+#[test]
+#[should_panic(expected = "hold it under 1.75s, 250ms short of it")]
+fn an_idle_bound_inside_the_slack_of_the_wrong_time_panics_too() {
+    let _ = held_short(
+        Duration::from_secs(2),
+        Duration::from_millis(1800),
+        Some(Duration::from_secs(2)),
     );
 }
 
