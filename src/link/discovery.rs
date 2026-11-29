@@ -1,10 +1,15 @@
 //! Discovery: which machines a node should link with, as they are found.
-//! Today that is a list given to the node ([`Listed`]); machines found on
-//! the network, or made by a provider, plug in behind the same trait.
+//! Today that is a list given to the node ([`Listed`]), and a file of
+//! more read again as it runs ([`Filed`]); machines found on the network,
+//! or made by a provider, plug in behind the same trait.
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::time::Duration;
 
 use tokio::sync::mpsc;
 
-use super::dial::Dial;
+use super::dial::{Dial, Program, Way};
 
 /// Tells a node of each machine to link with.
 pub trait Discovery: Send + 'static {
@@ -29,5 +34,152 @@ impl<D: Dial> Discovery for Listed<D> {
             let _ = sender.send(dial);
         }
         found
+    }
+}
+
+/// How often a file of links is read again.
+pub const READ_EVERY: Duration = Duration::from_secs(30);
+
+/// Machines named up front, and more named in a file of `PROGRAM:PLACE`
+/// lines, as `--via` takes each, read again every [`READ_EVERY`] while
+/// the node runs, so a machine added to it is dialled without the node
+/// starting again. A line already dialled, by up front or by an earlier
+/// read, is dialled no second time; one taken out of the file stays
+/// linked until the node starts again. Blank lines and lines starting
+/// with `#` are passed over, and a line that isn't `PROGRAM:PLACE` is
+/// said on the log once.
+#[derive(Debug, Clone)]
+pub struct Filed {
+    /// The machines named up front.
+    pub listed: Vec<Way>,
+    /// The file of more, where one is given.
+    pub file: Option<PathBuf>,
+    /// How often the file is read again: [`READ_EVERY`], but where a test
+    /// says.
+    pub every: Duration,
+}
+
+impl Discovery for Filed {
+    type Dial = Way;
+
+    fn found(self) -> mpsc::UnboundedReceiver<Way> {
+        let (sender, found) = mpsc::unbounded_channel();
+        let mut dialled: HashSet<String> = HashSet::new();
+        for way in self.listed {
+            dialled.insert(way.describe());
+            // The receiver is held right here, so the send can't fail.
+            let _ = sender.send(way);
+        }
+        let Some(file) = self.file else {
+            return found;
+        };
+        tokio::spawn(async move {
+            let mut misread: HashSet<String> = HashSet::new();
+            let mut each = tokio::time::interval(self.every);
+            loop {
+                each.tick().await;
+                let said = match tokio::fs::read_to_string(&file).await {
+                    Ok(said) => said,
+                    Err(error) => {
+                        if misread.insert(format!("{error}")) {
+                            eprintln!(
+                                "the links file {} can't be read: {error}",
+                                file.display()
+                            );
+                        }
+                        continue;
+                    }
+                };
+                for line in said.lines().map(str::trim) {
+                    if line.is_empty() || line.starts_with('#') {
+                        continue;
+                    }
+                    let way = match Program::parse(line) {
+                        Ok(program) => Way::Program(program),
+                        Err(why) => {
+                            if misread.insert(line.to_owned()) {
+                                eprintln!("the links file {}: {why}", file.display());
+                            }
+                            continue;
+                        }
+                    };
+                    if !dialled.insert(way.describe()) {
+                        continue;
+                    }
+                    eprintln!("the links file names {}, dialled now", way.describe());
+                    if sender.send(way).is_err() {
+                        // The node has stopped.
+                        return;
+                    }
+                }
+            }
+        });
+        found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Reads `found` until it has `count` dials, described.
+    async fn described(found: &mut mpsc::UnboundedReceiver<Way>, count: usize) -> Vec<String> {
+        let mut said = Vec::new();
+        while said.len() < count {
+            let way = found.recv().await.expect("a dial");
+            said.push(way.describe());
+        }
+        said
+    }
+
+    #[tokio::test]
+    async fn a_machine_added_to_the_file_is_dialled_once_without_a_restart() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("vias");
+        std::fs::write(&file, "# links\naquifer-link:tern\n\n").expect("written");
+        let listed = vec![Way::Program(
+            Program::parse("aquifer-link:kestrel").expect("a via"),
+        )];
+        let mut found = Filed {
+            listed,
+            file: Some(file.clone()),
+            every: Duration::from_millis(10),
+        }
+        .found();
+
+        let first = described(&mut found, 2).await;
+        std::fs::write(
+            &file,
+            "aquifer-link:tern\naquifer-link:kestrel\nnot a via\naquifer-link:osprey\n",
+        )
+        .expect("written");
+        let then = described(&mut found, 1).await;
+
+        assert_eq!(
+            first,
+            ["aquifer-link kestrel", "aquifer-link tern"],
+            "up front first, then the file's"
+        );
+        assert_eq!(
+            then,
+            ["aquifer-link osprey"],
+            "only the new line, the rest dialled already"
+        );
+    }
+
+    #[tokio::test]
+    async fn with_no_file_only_the_listed_are_found() {
+        let listed = vec![Way::Program(
+            Program::parse("aquifer-link:kestrel").expect("a via"),
+        )];
+        let mut found = Filed {
+            listed,
+            file: None,
+            every: READ_EVERY,
+        }
+        .found();
+
+        assert_eq!(described(&mut found, 1).await, ["aquifer-link kestrel"]);
+        assert!(found.recv().await.is_none(), "and nothing after");
     }
 }

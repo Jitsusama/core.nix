@@ -505,7 +505,12 @@ Three seams shape a link:
   it is another; anything else asked is refused, said to the asker, and
   kept as a JSON line in `refused-keys.jsonl` in mycelium's folder. Or a
   provider's program
-  (`--via PROGRAM:PLACE`), for a machine SSH can't reach: run as
+  (`--via PROGRAM:PLACE`, or a line of `--vias-file PATH`, which the
+  node reads again every 30 seconds and dials each line it hasn't
+  dialled yet, so a machine added there links without the node
+  starting again; a line taken out stays linked until it does, and
+  blank lines and lines starting `#` are passed over), for a machine
+  SSH can't reach: run as
   `PROGRAM link --realm REALM PLACE`, it carries the link over its own
   input and output to `mycelium link` on that machine, and run as
   `PROGRAM run PLACE -- WORDS` from a terminal, it runs `WORDS` there,
