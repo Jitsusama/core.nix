@@ -144,7 +144,7 @@ pub fn unread(why: &str) -> Measure {
         says: format!("{SAYS} (unread: {why})"),
         target: None,
         owner: KEEPER.to_owned(),
-        ..judged(Vec::new(), KEEPER)
+        ..judged(KEY, SAYS, Vec::new(), KEEPER)
     }
 }
 
@@ -401,7 +401,7 @@ pub fn uncited(
         behind.extend(asked.into_iter().map(|line| format!("{line} · {writer}")));
     }
     behind.extend(noted_uncited(note, senders, writer)?);
-    let mut measure = judged(behind, writer);
+    let mut measure = judged(KEY, SAYS, behind, writer);
     if let Some((first, why)) = unreadable.first() {
         let count = unreadable.len();
         let lines = if count == 1 { "line" } else { "lines" };
@@ -413,12 +413,14 @@ pub fn uncited(
     Ok(measure)
 }
 
-/// The measure judged, with `behind` its lines, `writer` answering.
-fn judged(behind: Vec<String>, writer: &str) -> Measure {
+/// A measure of lines to Joel judged under `key`, saying `says`, with
+/// `behind` its lines, `writer` answering: this one's and the questions
+/// already answered (`answered`) alike, each counting toward none.
+fn judged(key: &str, says: &str, behind: Vec<String>, writer: &str) -> Measure {
     Measure {
-        key: KEY.to_owned(),
+        key: key.to_owned(),
         class: Class::Cells,
-        says: SAYS.to_owned(),
+        says: says.to_owned(),
         now: count(behind.len()),
         target: Some(0.0),
         owner: writer.to_owned(),
