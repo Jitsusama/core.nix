@@ -13,18 +13,21 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use terminal_kit::{Context, Exit, Failure, Format};
 
+#[cfg(test)]
+mod tests;
+
 /// How long a period cut one way may take to read from the history
 /// itself, when the watch can't tell it, before the command gives what
 /// the watch last wrote instead.
 pub(super) const READ_WITHIN: Duration = Duration::from_secs(4);
 
 /// How long the watch is given to tell a tally over its socket, all told:
-/// connecting aside, from the ask to the answer's last byte.
+/// from connecting to the answer's last byte.
 pub(super) const TOLD_WITHIN: Duration = Duration::from_millis(500);
 
 /// The most a tally's answer may run to. A month cut by session, the
 /// longest, is a few thousand names, well under this.
-const TOLD_AT_MOST: usize = 16 << 20;
+pub(super) const TOLD_AT_MOST: usize = 16 << 20;
 
 /// A period cut one way: as the watch's last pass summed it, while one
 /// answers and its pass is recent; else read from the history, within
@@ -142,43 +145,54 @@ pub(super) fn told_report(
 /// watch answers on its socket within `within` and that pass is within
 /// `WRITTEN_LASTS`.
 fn told_tally(config: &Config, id: &str, now: f64, within: Duration) -> Option<report::Tally> {
-    use std::io::{Read, Write};
     // With no runtime known, the socket would be a relative path: asked of
     // whatever stands in the folder the command was run from.
     let socket = config.runtime().ok()?.join("socket");
+    let ask = json!({"id": 1, "ask": "tally", "report": id});
+    // A socket's timeouts bound each read alone, and none bounds the
+    // connect, which waits on a watch that has stopped accepting once its
+    // queue is full; a watch answering a byte at a time would hold the
+    // command as long as it liked too. So the whole exchange is waited on
+    // from here, and an exchange past it is left to its timeouts.
+    let (said, heard) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = said.send(asked_of(&socket, &ask, within));
+    });
+    let line = heard.recv_timeout(within).ok()??;
+    let told: Value = serde_json::from_slice(&line).ok()?;
+    let tally: report::Tally = serde_json::from_value(told.get("tally")?.clone()).ok()?;
+    (0.0..=WRITTEN_LASTS)
+        .contains(&(now - tally.at))
+        .then_some(tally)
+}
+
+/// The first line the watch on `socket` answers `ask` with, up to
+/// `TOLD_AT_MOST`, each read and the write given `within`.
+fn asked_of(socket: &std::path::Path, ask: &Value, within: Duration) -> Option<Vec<u8>> {
+    use std::io::{Read, Write};
     let mut stream = std::os::unix::net::UnixStream::connect(socket).ok()?;
-    let deadline = std::time::Instant::now() + within;
     stream.set_read_timeout(Some(within)).ok()?;
     stream.set_write_timeout(Some(within)).ok()?;
-    let ask = json!({"id": 1, "ask": "tally", "report": id});
     writeln!(stream, "{ask}").ok()?;
     // Said in full, so the watch ends the connection once it's answered.
     stream.shutdown(std::net::Shutdown::Write).ok()?;
-    // A socket's timeout bounds each read alone, so a watch answering a
-    // byte at a time would hold the command as long as it liked: each
-    // read is given only what's left of the whole. Once the watch has
-    // answered and closed its end, macOS refuses a new timeout, but then
-    // no read can wait, so the refusal is let be.
     let mut answer = Vec::new();
     let mut chunk = [0_u8; 8 << 10];
-    while !answer.contains(&b'\n') {
-        let left = deadline.checked_duration_since(std::time::Instant::now())?;
-        let _ = stream.set_read_timeout(Some(left));
+    loop {
         let read = stream.read(&mut chunk).ok()?;
         if read == 0 {
-            break;
+            return Some(answer);
+        }
+        // Only the bytes just read can hold the first break.
+        if let Some(at) = chunk[..read].iter().position(|byte| *byte == b'\n') {
+            answer.extend_from_slice(&chunk[..at]);
+            return (answer.len() <= TOLD_AT_MOST).then_some(answer);
         }
         answer.extend_from_slice(&chunk[..read]);
         if answer.len() > TOLD_AT_MOST {
             return None;
         }
     }
-    let line = answer.split(|byte| *byte == b'\n').next()?;
-    let told: Value = serde_json::from_slice(line).ok()?;
-    let tally: report::Tally = serde_json::from_value(told.get("tally")?.clone()).ok()?;
-    (0.0..=WRITTEN_LASTS)
-        .contains(&(now - tally.at))
-        .then_some(tally)
 }
 
 /// What a report cut off before the history was read gives: the words the
@@ -232,18 +246,6 @@ fn words_given(format: &Format) -> bool {
     }
 }
 
-/// `words` with no control but its line breaks. The watch writes names
-/// as the logs gave them, and a session's or a quest's name holding the
-/// terminal's escapes would retitle the window or clear the screen as
-/// it's drawn; a report laid out here strips them through the kit's pen,
-/// and words read as the watch wrote them are stripped as they're read.
-fn uncontrolled(words: &str) -> String {
-    words
-        .chars()
-        .filter(|c| *c == '\n' || !c.is_control())
-        .collect()
-}
-
 /// The words a report cut off gives in `format`, and when the watch
 /// wrote them.
 pub(super) fn given_when_cut_off(
@@ -270,6 +272,10 @@ pub(super) fn last_written(config: &Config, id: &str) -> Option<(String, f64)> {
     // A collection missing or torn is a watch that's written nothing yet,
     // and the cut-off report says so rather than giving words.
     let written: Value = serde_json::from_str(&std::fs::read_to_string(&path).ok()?).ok()?;
-    let words = uncontrolled(written["reports"][id]["markdown"].as_str()?);
-    Some((words, at))
+    // The watch writes names as the logs gave them, and one holding the
+    // terminal's escapes would retitle the window or clear the screen as
+    // it's drawn; a report laid out here goes through the kit's pen, and
+    // words read as the watch wrote them are drawn as the pen draws them.
+    let words = terminal_kit::layout::drawn(written["reports"][id]["markdown"].as_str()?);
+    Some((words.into_owned(), at))
 }
