@@ -54,7 +54,8 @@
   # from the stops written here, name Return in the foot only where Return
   # opens something, a web link, and another kind's foot is as the launcher
   # made it; each draws a drawer, only a linked one's offering Open by Return,
-  # which opens its link through xdg-open, and the five alerts draw one too
+  # which opens its link through xdg-open, and the five alerts draw one too;
+  # and every row holds an act d clears it by, asking first where it costs
   # (modules/quickshell/tests/safe-word-rows.qml), with the launcher and
   # niri stood in.
   a-safe-word-stop-offers-open-only-with-a-link =
@@ -70,6 +71,7 @@
       ${copied [
         "Confirm.js"
         "Daemon.qml"
+        "Operators.js"
         "Options.qml"
         "Words.qml"
         "launcher/FootReturn.js"
