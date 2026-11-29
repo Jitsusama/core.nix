@@ -5,7 +5,7 @@ use std::cell::OnceCell;
 use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsStr;
 use std::fs;
-use std::io;
+use std::io::{self, Read};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -164,9 +164,37 @@ fn mount_id(fdinfo: &[u8]) -> Option<u64> {
         .and_then(|id| std::str::from_utf8(id).ok()?.trim().parse().ok())
 }
 
+/// The most of a process's mountinfo read. A person can make tens of
+/// thousands of mounts in a namespace of their own, megabytes of lines,
+/// and every process holding a file outside /dev has its mounts looked
+/// at on every look, so each read stops here. A desktop's mounts, a
+/// sandboxed app's included, take a few kilobytes.
+const MOUNTS_MOST: u64 = 256 * 1024;
+
+/// A process's mountinfo, as much of it as the bound reads, cut at its
+/// last whole line, so a type cut short is never read as another.
+fn mounts_of(proc: &Path) -> Option<Vec<u8>> {
+    let mut mounts = Vec::new();
+    // A process gone since its descriptors were listed holds no camera
+    // now; one alive whose mounts can't be read is named by maps, if at
+    // all, as it was before mounts were asked.
+    fs::File::open(proc.join("mountinfo"))
+        .and_then(|file| file.take(MOUNTS_MOST).read_to_end(&mut mounts))
+        .ok()?;
+    if mounts.len() as u64 == MOUNTS_MOST {
+        let whole = mounts
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |end| end + 1);
+        mounts.truncate(whole);
+    }
+    Some(mounts)
+}
+
 /// The filesystem type of a mount, by its id, as a process's mountinfo
 /// says: the id is a line's first field, and the type is the first field
-/// after the lone dash that ends the optional ones. A path there has its
+/// after the lone dash that ends the optional ones, before the source,
+/// which whoever mounts it names as they like. A path there has its
 /// spaces escaped, so splitting at spaces never cuts one.
 fn mount_type(mountinfo: &[u8], id: u64) -> Option<&[u8]> {
     mountinfo.split(|byte| *byte == b'\n').find_map(|line| {
@@ -182,7 +210,9 @@ fn mount_type(mountinfo: &[u8], id: u64) -> Option<&[u8]> {
 /// Whether an open file is on a devtmpfs mount, by what the kernel says
 /// of the descriptor and of the process's mounts, never by the file. The
 /// mounts are read the first time a process needs them, and kept for its
-/// other descriptors; a descriptor or mounts that can't be read say no.
+/// other descriptors; a descriptor or mounts that can't be read say no,
+/// as does a mount the process doesn't show, past the bound or not there
+/// at all.
 fn on_devtmpfs(proc: &Path, fd: &OsStr, mountinfo: &OnceCell<Option<Vec<u8>>>) -> bool {
     // A descriptor closed or a process gone since its link was read holds
     // no camera now, just as one skipped for its link is.
@@ -194,10 +224,7 @@ fn on_devtmpfs(proc: &Path, fd: &OsStr, mountinfo: &OnceCell<Option<Vec<u8>>>) -
         return false;
     };
     mountinfo
-        // A process gone since its descriptors were listed holds no camera
-        // now; one alive whose mounts can't be read is named by maps, if at
-        // all, as it was before mounts were asked.
-        .get_or_init(|| fs::read(proc.join("mountinfo")).ok())
+        .get_or_init(|| mounts_of(proc))
         .as_deref()
         .and_then(|mounts| mount_type(mounts, id))
         .is_some_and(|kind| kind == b"devtmpfs")
@@ -216,19 +243,24 @@ fn on_devtmpfs(proc: &Path, fd: &OsStr, mountinfo: &OnceCell<Option<Vec<u8>>>) -
 /// hangs would hang the watch for every camera. A socket, pipe or other
 /// link that isn't a path can't be a bound node, so it's never asked,
 /// which keeps a process holding thousands of them as cheap to walk as
-/// before. A descriptor whose fdinfo or mountinfo can't be read is
+/// before. A link too long for the kernel to say is still a path, so a
+/// reader binding the node deeper than that is judged by its mount as any
+/// other is. A descriptor whose fdinfo or mountinfo can't be read is
 /// skipped, as one that's closed is.
 fn holds(proc: &Path, device: u64) -> io::Result<bool> {
     let mountinfo = OnceCell::new();
     for fd in fs::read_dir(proc.join("fd"))? {
         let fd = fd?;
         let path = fd.path();
-        let Ok(link) = fs::read_link(&path) else {
-            continue;
+        let maybe_a_node = match fs::read_link(&path) {
+            Ok(link) if link.as_os_str().as_bytes().starts_with(b"/dev/") => true,
+            Ok(link) if !link.as_os_str().as_bytes().starts_with(b"/") => false,
+            Ok(_) => on_devtmpfs(proc, &fd.file_name(), &mountinfo),
+            Err(error) if error.kind() == io::ErrorKind::InvalidFilename => {
+                on_devtmpfs(proc, &fd.file_name(), &mountinfo)
+            }
+            Err(_) => false,
         };
-        let link = link.as_os_str().as_bytes();
-        let maybe_a_node = link.starts_with(b"/dev/")
-            || (link.starts_with(b"/") && on_devtmpfs(proc, &fd.file_name(), &mountinfo));
         if !maybe_a_node {
             continue;
         }
@@ -480,20 +512,35 @@ mod tests {
         }
     }
 
-    /// The mount a fake process's descriptor 3 is on, in its fdinfo, and
-    /// the process's mountinfo saying that mount is of the kind given, or
-    /// no mountinfo when there's none. A devtmpfs mount whose id starts
-    /// with the same digits comes first, so only the whole id finds it.
-    fn fake_mount(root: &Path, pid: u32, kind: Option<&str>) {
+    /// What a fake process's fdinfo says of its descriptor 3: the mount
+    /// it's on, by id.
+    fn fake_fdinfo(root: &Path, pid: u32, mount: u64) {
         let proc = root.join(pid.to_string());
         fs::create_dir_all(proc.join("fdinfo")).unwrap();
-        let fdinfo = "pos:\t0\nflags:\t0100000\nmnt_id:\t42\n";
+        let fdinfo = format!("pos:\t0\nflags:\t0100000\nmnt_id:\t{mount}\n");
         fs::write(proc.join("fdinfo/3"), fdinfo).unwrap();
+    }
+
+    /// The mount a fake process's descriptor 3 is on, mount 42, and the
+    /// process's mountinfo saying that mount is of the kind given, or no
+    /// mountinfo when there's none. A
+    /// devtmpfs mount whose id starts with the same digits comes first, so
+    /// only the whole id finds it. Each mount's source differs from its
+    /// type, and mount 42's names devtmpfs unless it is one, as anyone
+    /// mounting a tmpfs may name it, so only the type is read as the kind.
+    fn fake_mount(root: &Path, pid: u32, kind: Option<&str>) {
+        fake_fdinfo(root, pid, 42);
         if let Some(kind) = kind {
+            let source = if kind == "devtmpfs" {
+                "udev"
+            } else {
+                "devtmpfs"
+            };
             let mounts = format!(
-                "421 1 0:5 / /dev rw,nosuid shared:2 - devtmpfs devtmpfs rw,mode=755\n\
-                 42 421 0:5 /video0 /home/someone/v rw,nosuid shared:2 - {kind} {kind} rw\n"
+                "421 1 0:5 / /dev rw,nosuid shared:2 - devtmpfs udev rw,mode=755\n\
+                 42 421 0:5 /video0 /home/someone/v rw,nosuid shared:2 - {kind} {source} rw\n"
             );
+            let proc = root.join(pid.to_string());
             fs::write(proc.join("mountinfo"), mounts).unwrap();
         }
     }
@@ -614,8 +661,9 @@ mod tests {
     fn a_descriptor_whose_mount_cant_be_read_is_skipped_without_failing_the_walk() {
         // Each link leads to /dev/null, so following one would name its
         // process. The odd processes have no fdinfo, the even ones no
-        // mountinfo; the ones that held the camera before still map it,
-        // and are named only if skipping the link left their walk going.
+        // mountinfo; the ones that held
+        // the camera before still map it, and are named only if skipping
+        // the link left their walk going.
         let root = fake_proc("unreadable-mount");
         let outside = bound(&root);
         let cgroup = b"0::/user.slice/user-1000.slice\n";
@@ -657,6 +705,40 @@ mod tests {
             pids,
             HashSet::from([4_000_002]),
             "only the process whose link is under /dev is seen"
+        );
+    }
+
+    #[test]
+    fn a_mountinfo_is_read_only_up_to_its_bound() {
+        use std::fmt::Write as _;
+        // The first descriptor is on a devtmpfs mount, mount 42, whose line
+        // comes past the bound, and its link leads to /dev/null, so a read
+        // of the whole mountinfo would name it by its device. Cut at the
+        // bound, the mount isn't shown, so only the reader beside it, under
+        // /dev, is named, which shows the walk saw the folder.
+        let root = fake_proc("bounded-mounts");
+        let outside = bound(&root);
+        let cgroup = b"0::/user.slice/user-1000.slice\n";
+        let mut mounts = String::new();
+        let mut id = 100_000;
+        while mounts.len() as u64 <= MOUNTS_MOST {
+            writeln!(
+                mounts,
+                "{id} 421 0:9 / /home/someone/m{id} rw shared:9 - tmpfs none rw"
+            )
+            .unwrap();
+            id += 1;
+        }
+        mounts.push_str("42 421 0:5 /video0 /home/someone/v rw shared:2 - devtmpfs udev rw\n");
+        fake_process(&root, 4_000_001, &outside, Some(cgroup));
+        fake_fdinfo(&root, 4_000_001, 42);
+        fs::write(root.join("4000001/mountinfo"), &mounts).unwrap();
+        fake_process(&root, 4_000_002, Path::new("/dev/null"), Some(cgroup));
+        let (_, pids) = walked(&root);
+        assert_eq!(
+            pids,
+            HashSet::from([4_000_002]),
+            "a mount past the bound of its process's mountinfo was read"
         );
     }
 }

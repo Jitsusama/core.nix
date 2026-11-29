@@ -11,30 +11,31 @@
   ...
 }:
 let
-  # The type a camera's ignoreUnits is held to, read from the module's own
-  # option, so what's checked is what a machine naming a unit meets.
-  ignoreUnits =
-    (
-      (bareNixos [ self.nixosModules.v4l2loopback ])
-      .options.jitsusama.v4l2loopback.holders.type.getSubOptions
-        [ ]
-    ).ignoreUnits.type;
-  # Whether a machine naming `unit` builds, as a module setting it would:
-  # a refused unit throws as the list is merged, which tryEval sees.
-  takes =
-    unit:
+  # A camera's options, read from the module's own, so what's checked is
+  # what a machine setting one meets.
+  camera =
+    (bareNixos [ self.nixosModules.v4l2loopback ])
+    .options.jitsusama.v4l2loopback.holders.type.getSubOptions
+      [ ];
+  # Whether a machine setting a camera's option to `value` builds, as a
+  # module setting it would: a refused value throws as it's merged, which
+  # tryEval sees.
+  setTo =
+    option: value:
     (builtins.tryEval (
       builtins.deepSeq
         (lib.evalModules {
           modules = [
             {
-              options.ignoreUnits = lib.mkOption { type = ignoreUnits; };
-              config.ignoreUnits = [ unit ];
+              options.${option} = lib.mkOption { inherit (camera.${option}) type; };
+              config.${option} = value;
             }
           ];
-        }).config.ignoreUnits
+        }).config.${option}
         true
     )).success;
+  # Whether a machine naming `unit` builds.
+  takes = unit: setTo "ignoreUnits" [ unit ];
   # A person's manager, a session's scope and init.scope hold everything
   # their people run, a slice holds no process of its own, and a path is
   # no unit's name.
@@ -59,6 +60,35 @@ let
     lib.optional (wronglyTaken != [ ]) "takes ${lib.concatStringsSep ", " wronglyTaken}"
     ++ lib.optional (wronglyRefused != [ ]) "refuses ${lib.concatStringsSep ", " wronglyRefused}"
   );
+  # A holders file's name is one plain name: never a path, which would
+  # write elsewhere, nor hidden, which the shell and the light skip, and
+  # with none of what nixpkgs leaves unescaped in its claim's tmpfiles line.
+  # A camera's own name, spaces and all, and a node's name are taken.
+  plainFile = file: setTo "file" file;
+  filesRefused = [
+    "a/b"
+    ".hidden"
+    "it's"
+    "50%"
+    "a\\b"
+    "a\nb"
+    ""
+  ];
+  filesKept = [
+    "MX Brio 705 for Business"
+    "camera"
+    "video0"
+    "a.b"
+  ];
+  filesWronglyTaken = lib.filter plainFile filesRefused;
+  filesWronglyRefused = lib.filter (file: !plainFile file) filesKept;
+  fileMisread = lib.concatStringsSep "; " (
+    lib.optional (filesWronglyTaken != [ ])
+      "takes ${lib.concatMapStringsSep ", " builtins.toJSON filesWronglyTaken}"
+    ++
+      lib.optional (filesWronglyRefused != [ ])
+        "refuses ${lib.concatMapStringsSep ", " builtins.toJSON filesWronglyRefused}"
+  );
 in
 # The watch is built for Linux alone, where its cameras are.
 onLinux {
@@ -69,6 +99,14 @@ onLinux {
   a-camera-watch-refuses-a-unit-holding-everyone =
     holds "a-camera-watch-refuses-a-unit-holding-everyone" "A camera watch's ignoreUnits ${misread}"
       (wronglyTaken == [ ] && wronglyRefused == [ ]);
+
+  # A machine naming a loopback's holders file with a slash, a leading dot,
+  # a quote, a backslash, a % or a line end, or naming it nothing, never
+  # builds, while a camera's own name, spaces and all, does. Only the
+  # option's type keeps such a name out, so only this shows it does.
+  a-camera-watch-refuses-a-file-that-isnt-a-plain-name =
+    holds "a-camera-watch-refuses-a-file-that-isnt-a-plain-name" "A holders file ${fileMisread}"
+      (filesWronglyTaken == [ ] && filesWronglyRefused == [ ]);
 
   # The camera watch's tests, which run as it builds. Over a sysfs of its
   # own, a USB camera's holder is named only while one of its streaming

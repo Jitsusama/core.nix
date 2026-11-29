@@ -189,6 +189,24 @@ in
       name: camera:
       let
         output = "${holdersDir}/${camera.file}";
+        # Runs a command only once the run ended well, as a stop it was
+        # asked for does, since then the unit won't start it again. A run
+        # that failed is started again, and its next run begins meaning
+        # what its file says (holders/src/main.rs's watch), so a read that
+        # fails as it starts keeps a camera held said held; emptied here,
+        # the camera would read as off from the failure until a read worked.
+        # systemd gives the result in SERVICE_RESULT; $$ is a $ it leaves.
+        onceEndedWell =
+          command:
+          lib.escapeShellArgs (
+            [
+              "${pkgs.runtimeShell}"
+              "-c"
+              ''test "$$SERVICE_RESULT" != success || exec "$$@"''
+              "once-ended-well"
+            ]
+            ++ command
+          );
       in
       lib.nameValuePair "${name}-holders" {
         description = "Says which programs have ${name} open";
@@ -197,6 +215,10 @@ in
         bindsTo = [ camera.unit ];
         after = [ camera.unit ];
         wantedBy = [ camera.unit ];
+        # A failed run's file still names whoever held the camera, so the
+        # unit never gives up starting it again, which would leave that
+        # said for the rest of the boot; the restarts back off instead.
+        startLimitIntervalSec = 0;
         serviceConfig = {
           ExecStart = lib.escapeShellArgs (
             [ (lib.getExe holders) ]
@@ -213,11 +235,16 @@ in
               output
             ]
           );
-          # Stopped with its camera, or killed, it may not get to say nobody
-          # itself, nor take back the node it said the camera was; for a
-          # camera that comes and goes, its file goes too, to say it's gone.
+          # Stopped with its camera, it may not get to say nobody itself,
+          # nor take back the node it said the camera was; for a camera
+          # that comes and goes, its file goes too, to say it's gone. A run
+          # that failed, killed or crashed, keeps both until its next run
+          # says them again, since a camera held is never said to be off.
+          # One killed by a stop it was asked for, past its stop timeout,
+          # keeps them too, though nothing starts it again; it says nobody
+          # within milliseconds of being asked, so that's left as it is.
           ExecStopPost = [
-            (lib.escapeShellArgs (
+            (onceEndedWell (
               if camera.comesAndGoes then
                 [
                   "${pkgs.coreutils}/bin/rm"
@@ -232,14 +259,18 @@ in
                   output
                 ]
             ))
-            (lib.escapeShellArgs [
+            (onceEndedWell [
               "${pkgs.coreutils}/bin/rm"
               "-f"
               "${holdersDir}/.devices/${camera.file}"
             ])
           ];
+          # One that keeps failing waits longer each time, up to a minute,
+          # as a USB camera's watch does.
           Restart = "on-failure";
           RestartSec = 1;
+          RestartSteps = 4;
+          RestartMaxDelaySec = "1min";
           # It lists every process's open files, which takes reading past
           # their owners' permissions and root's ptrace reading. Root is
           # still root, so everything else it could reach is closed off: it
