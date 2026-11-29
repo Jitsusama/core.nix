@@ -606,9 +606,18 @@ fn still_kept(heard_at: &Path, at: i64) -> Vec<Heard> {
 /// from the keeper. One unsent that a ledger line was taken to carry
 /// before its cell was found is its own cell's again, as that line is
 /// another's (#6842's rounds, F74), and so is one a ledger came to carry
-/// while its cell wasn't kept apart, once it is again (F100).
+/// while its cell wasn't kept apart, once it is again (F100). The mark
+/// goes once the routes keep its cell apart no longer, so its open miss
+/// is kept as any other's is (F117).
 fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
     for h in kept {
+        if h.apart_in
+            .as_deref()
+            .is_some_and(|cell| !routes.keeps_apart(cell))
+        {
+            h.apart_at = None;
+            h.apart_in = None;
+        }
         if h.apart_at.is_none()
             && let Some(cell) = route::apart_in(&h.session, h.void, cells, routes)
         {
@@ -807,13 +816,15 @@ fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool,
 /// Whether a pain kept apart, which has no keeper after its cell, waits
 /// at `at` to be tried again after a send that failed or ran late, so its
 /// tries are spread over its time rather than spent in a stall (#6842's
-/// round, F110): what's left of its `APART_MS` is shared among the tries
-/// it has left, so the last falls inside it, `APART_TRY_GAP_MS` at most.
+/// round, F110): what's left of the time it's sent in, `APART_MS` or a
+/// stall's `FRESH_MS` (F116), is cut into one share more than the tries
+/// it has left, so the last falls well inside it rather than on the edge
+/// a five-minute timer steps past (F115), `APART_TRY_GAP_MS` at most.
 fn between_tries(pain: &Heard, at: i64) -> bool {
-    let left = i64::from(SEND_TRIES.saturating_sub(pain.tries).max(1));
-    pain.tried_at.is_some_and(|tried| {
-        tried > at - ((pain.at + APART_MS - tried) / left).clamp(0, APART_TRY_GAP_MS)
-    })
+    let shares = i64::from(SEND_TRIES.saturating_sub(pain.tries)) + 1;
+    let ends = pain.at + fresh_for(pain, true);
+    pain.tried_at
+        .is_some_and(|tried| tried > at - ((ends - tried) / shares).clamp(0, APART_TRY_GAP_MS))
 }
 
 /// How long after he said it `pain` is still sent to its own cell: while

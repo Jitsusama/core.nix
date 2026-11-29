@@ -56,7 +56,7 @@ fn a_pain_hours_old_in_a_cell_kept_apart_still_goes_to_its_owner_alone() {
         !given_up(&hour),
         "a pain still being tried was given up: {hour:?}"
     );
-    // Five hours old, its hour left is shared by its two tries left.
+    // Five hours old, its hour left is cut in three for its two tries left.
     let (_, sent) = run(&place, CELLS, true);
     assert!(
         sent.is_empty(),
@@ -142,6 +142,60 @@ fn a_pain_in_a_cell_kept_apart_is_tried_three_times_hours_apart_then_given_up_ne
             "the run at {at} said it gave up, or didn't, wrongly: {hour:?}"
         );
     }
+}
+
+/// How many times a run every five minutes from `from` to `until` asked
+/// ABC123, each send failing, and whether any run said it gave up.
+fn tried_every_five_minutes(place: &Place, from: i64, until: i64) -> (usize, bool) {
+    let five_minutes = 5 * 60_000;
+    let mut asked = 0;
+    let mut gave_up = false;
+    let mut at = from;
+    while at <= until {
+        let (hour, sent) = run_at(place, CELLS, false, at);
+        asked += sent.iter().filter(|(to, _)| to == "ABC123").count();
+        gave_up |= given_up(&hour);
+        at += five_minutes;
+    }
+    (asked, gave_up)
+}
+
+/// A first try made late leaves its last inside its time, never on the
+/// edge a five-minute timer steps past (#6842's round, F115).
+#[test]
+fn a_pain_in_a_cell_kept_apart_first_tried_late_still_gets_its_three_tries() {
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "no, that's broken again",
+    )];
+    let place = apart_place("late-tries-apart", &said);
+    let first = AT + 4 * HOUR_MS + 2 * 60_000;
+    let (asked, gave_up) = tried_every_five_minutes(&place, first, AT + APART_MS);
+    assert_eq!(
+        asked, 3,
+        "a pain kept apart first tried late was asked {asked} times in its time, not 3"
+    );
+    assert!(gave_up, "its tries spent, it was never said given up");
+}
+
+/// A stall is sent only while fresh, so its tries are spread over that,
+/// never held past it after one failed send (#6842's round, F116).
+#[test]
+fn a_stall_in_a_cell_kept_apart_gets_its_three_tries_while_fresh() {
+    let place = apart_place("stall-tries-apart", &[]);
+    // Ten minutes before the run, and a three-minute wait.
+    timed(&place, "s-live", AT - 600_000, 180_000);
+    let (asked, gave_up) = tried_every_five_minutes(&place, AT, AT + FRESH_MS);
+    assert!(
+        place.heard().iter().any(stalled::is),
+        "the stall wasn't heard at all, so this case proves nothing"
+    );
+    assert_eq!(
+        asked, 3,
+        "a stall kept apart was asked {asked} times while fresh, not 3"
+    );
+    assert!(gave_up, "its tries spent, it was never said given up");
 }
 
 #[test]
@@ -236,6 +290,14 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
                 .contains("broken"),
             "a pain marked kept apart stayed out of the misses ledger once the routes {why}"
         );
+        // Its miss open, it's kept past a fortnight as any other's is,
+        // not let go as one kept apart (#6842's round, F117).
+        run_at(&place, CELLS, true, AT + heard::KEPT_MS + DAY_MS);
+        assert!(
+            place.heard().iter().any(|h| h.is_miss() && !h.closed()),
+            "an open miss was let go at a fortnight though the routes {why}: {:?}",
+            place.heard()
+        );
     }
 }
 
@@ -262,8 +324,8 @@ fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
         place
             .heard()
             .iter()
-            .all(|h| h.carried && h.apart_at.is_some()),
-        "the pain wasn't marked apart then carried, so this case proves nothing: {:?}",
+            .all(|h| h.carried && h.apart_at.is_none()),
+        "the pain wasn't carried, its mark gone, while no cell was kept apart, so this case proves nothing: {:?}",
         place.heard()
     );
     routed(&place, r#""apart":["abc123"]"#);
