@@ -2809,8 +2809,9 @@
     from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and
     queue, the queue's jobs and the queue whole from the login's runtime folder, the void's
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
-    the launcher reads it, a wait with no id by its title; and each node, on Linux or a Mac,
-    restarts when what it serves changes, since it reads that only as it starts
+    the launcher reads it, a wait with no id by its title; and each node on a Mac restarts when
+    what it serves changes, since it reads that only as it starts, where a Linux node, which no
+    switch restarts, takes it at its next start, a restart someone asks for
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2869,18 +2870,27 @@
   '';
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
-    the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder, its fields exactly those the locked mycelium's lender parses the file into, by
-    name and type, from structs that derive Deserialize with only deny_unknown_fields over them
-    and no field attribute but default, which a scan shown to refuse eleven other layouts reads,
-    and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend
-    takes, and the one it writes where none is said, are the lowercased variants of the lender's
-    Kind and the one marked default, read from an enum that derives Deserialize with one lowercase
-    rename over it and plain variants, by a scan shown to refuse ten other layouts; a lend
-    leaving a machine's also and a budget's kind unsaid is written with them filled in as the
-    lender takes them, beside a forge budget a machine names; a lend capping no machine's dollars
-    and pricing no model is written without them, which mycelium's own tests show its lender
-    reads as lending no model,
+    the worker machines it made as that file in the Nix store itself, never a link in the
+    account's folders, which mycelium's seal would refuse; every Linux node, of either realm, is
+    kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
+    cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
+    X-RestartIfChanged, has no restart triggers, isn't
+    part of or bound to another unit, and requires no unit;
+    no unit of either account, the balance reader's included,
+    has After= on a node, which leaves the state folder's mover, ordered before them; the
+    lending node
+    is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
+    seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
+    into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
+    them and no field attribute but default, which a scan shown to refuse eleven other layouts
+    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    the lend takes, and the one it writes where none is said, are the lowercased variants of
+    the lender's Kind and the one marked default, read from an enum that derives Deserialize
+    with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
+    layouts; a lend leaving a machine's also and a budget's kind unsaid is written with them
+    filled in as the lender takes them, beside a forge budget a machine names; a lend capping
+    no machine's dollars and pricing no model is written without them, which mycelium's own
+    tests show its lender reads as lending no model,
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
