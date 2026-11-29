@@ -967,6 +967,16 @@ fn lent_builders(said: &str) -> Result<builders::File, String> {
 }
 
 impl Node {
+    /// The machines to keep linked with: those it dials, and those its
+    /// `--vias-file` names as it is read again.
+    fn discovery(&self) -> Filed {
+        Filed {
+            listed: self.dials(),
+            file: self.vias_file.clone(),
+            every: READ_EVERY,
+        }
+    }
+
     /// The ways its links are dialled: over SSH, then through programs.
     fn dials(&self) -> Vec<Way> {
         let over_ssh = self.destinations.iter().map(|destination| Ssh {
@@ -2334,9 +2344,8 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
-    let (dials, serves) = (node.dials(), node.serves(&machine)?);
+    let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
     let providers = node.providers;
-    let vias_file = node.vias_file;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
     let builders = builders::Given {
@@ -2435,11 +2444,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
-        let discovery = Filed {
-            listed: dials,
-            file: vias_file,
-            every: READ_EVERY,
-        };
         node::run(store, membership, discovery, given, bound, stop).await
     });
     // Once the node has stopped, its links ended and their sessions let go,

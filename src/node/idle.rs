@@ -372,7 +372,7 @@ mod tests {
             unheld,
         ];
 
-        assert!(notices(&sessions, "kestrel", now(), &Told::default()).is_empty());
+        assert_eq!(notices(&sessions, "kestrel", now(), &Told::default()), []);
     }
 
     #[test]
@@ -404,7 +404,7 @@ mod tests {
         busy.state = State::Busy;
         let sessions = [hub("P9R1KI"), busy];
 
-        assert!(notices(&sessions, "kestrel", now(), &Told::default()).is_empty());
+        assert_eq!(notices(&sessions, "kestrel", now(), &Told::default()), []);
     }
 
     #[test]
@@ -462,7 +462,7 @@ mod tests {
         misnamed.started_by = Some("not an address".to_owned());
         let sessions = [hub("P9R1KI"), unowned, misnamed];
 
-        assert!(notices(&sessions, "kestrel", now(), &Told::default()).is_empty());
+        assert_eq!(notices(&sessions, "kestrel", now(), &Told::default()), []);
     }
 
     #[test]
