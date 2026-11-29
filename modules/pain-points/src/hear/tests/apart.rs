@@ -211,7 +211,7 @@ fn a_stall_in_a_cell_kept_apart_gets_its_three_tries_while_fresh() {
 }
 
 #[test]
-fn a_pain_sent_to_a_cell_kept_apart_is_kept_no_longer_than_any_other() {
+fn a_pain_sent_to_a_cell_kept_apart_with_no_line_leaves_at_a_fortnight_though_open() {
     let said = [user(
         "e1",
         "2026-11-16T19:30:00.000Z",
@@ -416,12 +416,40 @@ fn an_open_miss_with_a_line_or_let_out_of_apart_is_kept_past_a_fortnight() {
 /// keeper it is kept from (#6842's round, F100).
 #[test]
 fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
+    let place = carried_while_none_apart("apart-again");
+    routed(&place, r#""apart":["abc123"]"#);
+    let (_, sent) = run_at(&place, CELLS, true, AT + APART_TRY_GAP_MS);
+    assert!(
+        sent.iter()
+            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
+        "a pain kept apart anew stayed carried and went to no one: {sent:?}"
+    );
+}
+
+/// But one past the time its cell could be sent it stays carried, never
+/// back on the card as open with nobody to send it to or close it
+/// (#6842's round, F119).
+#[test]
+fn a_pain_carried_between_two_spells_apart_past_its_time_stays_carried() {
+    let place = carried_while_none_apart("apart-again-late");
+    routed(&place, r#""apart":["abc123"]"#);
+    let (hour, sent) = run_at(&place, CELLS, true, AT + APART_MS);
+    assert!(
+        sent.is_empty() && hour.open == 0 && place.heard().iter().all(|h| h.carried),
+        "a pain past its time was put back on the card when its cell was kept apart anew: \
+         {sent:?} {hour:?}"
+    );
+}
+
+/// A place whose pain in ABC123's session, unsent, a ledger came to carry
+/// while the routes kept no cell apart.
+fn carried_while_none_apart(name: &str) -> Place {
     let said = [user(
         "e1",
         "2026-11-16T19:30:00.000Z",
         "the budget sheet is broken again",
     )];
-    let place = apart_place("apart-again", &said);
+    let place = apart_place(name, &said);
     run(&place, CELLS, false);
     routed(&place, r#""apart":[]"#);
     fs::write(
@@ -439,13 +467,7 @@ fn a_pain_carried_between_two_spells_apart_is_its_own_cells_again() {
          proves nothing: {:?}",
         place.heard()
     );
-    routed(&place, r#""apart":["abc123"]"#);
-    let (_, sent) = run_at(&place, CELLS, true, AT + APART_TRY_GAP_MS);
-    assert!(
-        sent.iter()
-            .any(|(to, text)| to == "ABC123" && text.contains("budget")),
-        "a pain kept apart anew stayed carried and went to no one: {sent:?}"
-    );
+    place
 }
 
 #[test]

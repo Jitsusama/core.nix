@@ -703,7 +703,10 @@ fn mark_apart(
             h.apart_at = Some(at);
             h.apart_in = Some(cell);
         }
-        if h.routed_at.is_none() && is_apart(h, cells, routes) {
+        // Its own cell's again only while that cell can still be sent it;
+        // past that it stays carried, never open with no one to take it
+        // (F119).
+        if h.routed_at.is_none() && h.at >= at - fresh_for(h, true) && is_apart(h, cells, routes) {
             h.carried = false;
         }
     }
