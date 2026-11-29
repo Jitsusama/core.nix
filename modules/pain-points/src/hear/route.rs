@@ -304,10 +304,13 @@ pub fn apart(session: &str, void: bool, cells: &BTreeMap<String, Cell>, routes: 
 /// `session` at `at` is kept apart: the routes keep some cell apart and
 /// the node didn't name this session, having blinked or not listed it
 /// yet, so the pain would read as the keeper's before a run names its
-/// cell. Only for as long as a node's blink is waited out: a session
-/// never named past that, ended or another realm's, is judged as it was
-/// before cells were kept apart, so its pains still reach the keeper.
-/// The void's pains are never kept apart, so always placed.
+/// cell. A node naming no cells at all tells nothing of any session, so
+/// holds every pain until it names some. One naming others holds a pain
+/// only for as long as a node's blink is waited out from when it was
+/// said: a session never named past that, ended or another realm's, is
+/// judged as it was before cells were kept apart, so its pains still
+/// reach the keeper. The void's pains are never kept apart, so always
+/// placed.
 pub fn unplaced(
     (session, void, at): (&str, bool, i64),
     now: i64,
@@ -315,7 +318,7 @@ pub fn unplaced(
     routes: &Routes,
 ) -> bool {
     !void
-        && now - at < CELLLESS_AT_MOST_MS
+        && (cells.is_empty() || now - at < CELLLESS_AT_MOST_MS)
         && !routes.apart.is_empty()
         && !cells.contains_key(session)
 }

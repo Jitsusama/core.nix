@@ -179,27 +179,35 @@ const UNPLACED: [(&str, &str); 2] = [
 
 #[test]
 fn a_session_never_named_past_a_blink_is_carried_as_before_cells_were_kept_apart() {
-    for (n, (cells, how)) in UNPLACED.iter().enumerate() {
-        // Half an hour before the run, past the wait for a blink.
-        let said = [user(
-            "e1",
-            "2026-11-16T19:30:00.000Z",
-            "the budget sheet is broken again",
-        )];
-        let place = apart_place(&format!("never-named-{n}"), &said);
-        fs::write(
-            place.root.join("asks.jsonl"),
-            r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
-        )
-        .expect("a ledger");
-        run(&place, cells, true);
-        assert!(
-            place.heard().iter().any(|h| h.carried),
-            "a pain half an hour old, said where the node {how}, wasn't carried by the ledger \
-             line quoting it: {:?}",
-            place.heard()
-        );
-    }
+    let (none, _) = UNPLACED[0];
+    let (others, _) = UNPLACED[1];
+    // Half an hour before the run, past the wait for a blink.
+    let said = [user(
+        "e1",
+        "2026-11-16T19:30:00.000Z",
+        "the budget sheet is broken again",
+    )];
+    let place = apart_place("never-named", &said);
+    fs::write(
+        place.root.join("asks.jsonl"),
+        r#"{"at":"x","words":"the budget sheet is broken again","owner":"Y"}"#,
+    )
+    .expect("a ledger");
+    // A blink that began after the pain was said tells nothing of its
+    // session, however old the pain (#6842's round, F50).
+    run(&place, none, true);
+    assert!(
+        place.heard().iter().all(|h| !h.carried),
+        "a run whose node named no cells judged a pain half an hour old carried: {:?}",
+        place.heard()
+    );
+    run(&place, others, true);
+    assert!(
+        place.heard().iter().any(|h| h.carried),
+        "a pain half an hour old, said where the node named other cells but not its \
+         session, wasn't carried by the ledger line quoting it: {:?}",
+        place.heard()
+    );
 }
 
 #[test]
