@@ -207,7 +207,9 @@ class Cases:
             # What said_next read past held, which could be the secret, is let go of rather
             # than kept for a later read. That narrows where the secret goes, no more: a line
             # said_next answered is said in this case's outcomes, whatever it holds. It's
-            # killed with its group, so nothing it started outlives the case. This cleanup is
+            # killed with its group, so nothing it started outlives the case: one that ended
+            # was seen to end by exited, which doesn't wait for it, so its pid still names its
+            # group, and refused_instead killed that group before reading it. This cleanup is
             # the part no test sees: the bounded test never runs copied(), and the run on niri
             # passes the same whether or not it lets go and kills.
             unanswered(copier)
@@ -328,7 +330,7 @@ def pasted_once_held(held: str, copier: subprocess.Popen[bytes]) -> bool:
         pasted = paste()
         if pasted is not None and pasted.stdout == held.encode():
             return True
-        if copier.poll() is not None:
+        if exited(copier) is not None:
             return False
         time.sleep(0.2)
     return False
@@ -455,22 +457,43 @@ def said_held(told: str) -> str | None:
 
 def ended(copier: subprocess.Popen[bytes]) -> str | None:
     """Say a copier has ended, so nothing of its memory can be judged, if it has."""
-    code = copier.poll()
+    code = exited(copier)
     return None if code is None else f"it ended with {code} while it should hold the copy"
+
+
+def exited(copier: subprocess.Popen[bytes]) -> int | None:
+    """Answer how a copier ended, as Popen's returncode would, or None while it runs.
+
+    It doesn't wait for the copier, as Popen's poll does: an ended copier is left a zombie,
+    whose pid, and so its group's, stays its own until killed has killed what's left in that
+    group and Popen waits for it. Once Popen has waited, its returncode is the answer. A
+    Python with no waitid, as Darwin's before 3.14, polls instead, so there what an ended
+    copier left in its group runs on.
+    """
+    if copier.returncode is not None:
+        return copier.returncode
+    if not hasattr(os, "waitid"):
+        return copier.poll()
+    seen = os.waitid(os.P_PID, copier.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    if seen is None:
+        return None
+    return seen.si_status if seen.si_code == os.CLD_EXITED else -seen.si_status
 
 
 def refused_instead(copier: subprocess.Popen[bytes]) -> str | None:
     """Say how a copier that should hold its copy ended instead, and why, if it ended.
 
-    What it said is read as ended_within reads it, for as long as PATIENCE, since a child it
-    left behind could hold its standard error open past its end. Such a child is left to run:
-    poll has waited for the copier, so its pid, and with it its group's, may be another
-    process's by then.
+    It's seen to end by exited, which leaves it unwaited, so what it left in its group is
+    killed with it, by a pid still its own, before what it said is read. That's read as
+    ended_within reads it, for as long as PATIENCE, since a child it left outside its group
+    could hold its standard error open past its end, as could one of a copier Popen had
+    already waited for, whose group is left to run, as killed says.
     """
-    code = copier.poll()
+    code = exited(copier)
     if code is None:
         return None
     unanswered(copier)
+    killed(copier)
     try:
         _, said = copier.communicate(timeout=PATIENCE)
     except subprocess.TimeoutExpired as held_open:

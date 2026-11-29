@@ -155,7 +155,9 @@ onLinux {
   # that moved out of its group killed by its pid, a reader that never reads
   # given up on without spinning, and a copier saying nothing says nothing.
   # No group is killed once its copier was waited for, as its pid may be
-  # reused. A line is read whole and exactly, as the daemon reads it: one
+  # reused, so a copier that ended is seen to end unwaited, and refused or
+  # cleaned up with what it left in its group killed, its child seen to die.
+  # A line is read whole and exactly, as the daemon reads it: one
   # said in pieces is joined, two said at once are answered in turn,
   # 'ready ' is never 'ready', nor is 'ready' and a carriage return said
   # last, one with no end is cut off at a cap, never answered past it, the

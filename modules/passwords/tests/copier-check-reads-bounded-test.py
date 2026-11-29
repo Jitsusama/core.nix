@@ -334,6 +334,59 @@ def a_waited_copiers_group_is_never_killed() -> None:
     assert signalled == [], f"a copier waited for had its group {signalled} signalled"
 
 
+def an_ended_copier_is_refused_once_its_group_is_killed() -> None:
+    """refused_instead kills what a copier that ended left in its group, then says why.
+
+    The copier ended unwaited, as the check sees one end, so its pid still names its group.
+    Its child holds its standard error, so a read waiting for it to close would wait for the
+    child, and alone holds a pipe of the test's too, whose end says it died.
+    """
+    reading, writing = os.pipe()
+    script = f"sleep 30 & exec {writing}>&-; echo gone >&2; exit 3"
+    try:
+        with copier(script, kept=(writing,)) as ending:
+            os.close(writing)
+            unwaited(ending)
+            refused, took = timed(lambda: CHECK.refused_instead(ending))
+            died = all_ended(reading)
+    finally:
+        os.close(reading)
+    assert died, "a child left in an ended copier's group ran on once it was refused"
+    assert took < PATIENCE, f"a child left in an ended copier's group held it {took:.1f} s"
+    wanted = "it ended with 3, saying 'gone'"
+    assert refused == wanted, f"an ended copier was said {refused!r}, not {wanted!r}"
+
+
+def a_copier_seen_to_end_is_killed_with_its_group() -> None:
+    """Killed kills what a copier left in its group once ended saw it end, as cleanups do.
+
+    ended leaves the copier unwaited, so killed still reaches its group by its pid. Its child
+    alone holds a pipe of the test's, whose end says it died.
+    """
+    reading, writing = os.pipe()
+    script = f"sleep 30 & exec {writing}>&-; exit 3"
+    try:
+        with copier(script, kept=(writing,)) as ending:
+            os.close(writing)
+            unwaited(ending)
+            said = CHECK.ended(ending)
+            CHECK.killed(ending)
+            died = all_ended(reading)
+    finally:
+        os.close(reading)
+    wanted = "it ended with 3 while it should hold the copy"
+    assert said == wanted, f"an ended copier was said {said!r}, not {wanted!r}"
+    assert died, "a child left in an ended copier's group ran on once it was killed"
+
+
+def unwaited(started: subprocess.Popen[bytes]) -> None:
+    """Wait until a fake copier has ended, leaving it unwaited, a zombie, as the check would.
+
+    It waits without a bound, as each copier given it ends the moment its child has begun.
+    """
+    os.waitid(os.P_PID, started.pid, os.WEXITED | os.WNOWAIT)
+
+
 def each_refusal_names_what_was_wrong() -> None:
     """Check refusal says a copier held on, ended well or said the wrong thing, alone.
 
@@ -703,6 +756,13 @@ CASES = [
     what_said_next_read_past_its_line_is_kept_for_how_the_copier_ended,
     what_said_next_read_past_its_line_is_dropped_for_a_refusal,
 ]
+# A copier is seen to end unwaited only through waitid, which Darwin's Python lacks before
+# 3.14, so there these two can't be made, and the check polls instead, as exited says.
+if hasattr(os, "waitid"):
+    CASES += [
+        an_ended_copier_is_refused_once_its_group_is_killed,
+        a_copier_seen_to_end_is_killed_with_its_group,
+    ]
 
 
 class Heard(unittest.TestResult):
