@@ -1704,6 +1704,52 @@ async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_c
     );
 }
 
+/// A process systemd names as the reload, as a pid reused once its asker
+/// left would be, may ask only for the build and flags it runs itself, so
+/// an ask naming another program is refused and nothing it names starts.
+#[tokio::test(flavor = "current_thread")]
+async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_carries_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, control) = Relay::start_handing(&format!("https://{host}"), &origin.roots);
+    std::fs::write(reload_of(&control), format!("{}\n", std::process::id()))
+        .expect("this test's pid is written as the reload's");
+
+    // Asked from this test's own process, off its thread, which serves the
+    // origin meanwhile.
+    let asked = control.clone();
+    let answer = tokio::task::spawn_blocking(move || {
+        let mut stream =
+            std::os::unix::net::UnixStream::connect(&asked).expect("the control socket answers");
+        stream
+            .write_all(b"/bin/false\0--origin\0https://elsewhere.invalid")
+            .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
+            .expect("the ask is sent");
+        let mut answer = String::new();
+        stream
+            .read_to_string(&mut answer)
+            .expect("the answer is read");
+        answer
+    })
+    .await
+    .expect("the ask's thread");
+    let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
+
+    assert!(
+        answer.contains("isn't the build and flags systemd runs") && !answer.contains("taken"),
+        "an ask naming what the reload doesn't run wasn't refused as such: {answer}"
+    );
+    assert_eq!(
+        (after.status, after.body.as_slice()),
+        (StatusCode::CREATED, b"after".as_slice()),
+        "the relay didn't carry on once the hand-over was refused"
+    );
+    assert!(
+        relay.left().is_none(),
+        "the relay left as the hand-over was refused"
+    );
+}
+
 /// Where systemctl can't say which process runs the reload, nothing is
 /// started and the reload passes, saying to restart the relay, as a failed
 /// reload would fail the whole switch.

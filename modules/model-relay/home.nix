@@ -75,6 +75,9 @@ let
   connections = 16;
   # What it serves with, started or handed over to: a reload runs the new
   # build with these, so whatever flags a switch changes come with it.
+  # The new build is started by the old one, so it keeps the old one's
+  # sandbox and environment: a switch that changes any other setting of
+  # the service takes hold only once the relay is restarted.
   # systemctl is how it asks which process runs its unit's reload, the one
   # asker it takes a hand-over from; its unit is named here, as the account
   # could move it into another unit's cgroup.
@@ -234,7 +237,12 @@ in
         # folder it hides it sees only systemd's notify socket, to say a
         # build it hands over to is the main process now, the user manager's
         # own socket, to ask it which process runs the reload, and its
-        # control socket, for the reload to ask on. That one may be missing, as on
+        # control socket, for the reload to ask on. The user manager's socket
+        # lets the relay ask the manager for anything the account may, such
+        # as a unit of its own outside this sandbox; that is taken for now,
+        # as the relay already runs as the account with every agent's key,
+        # until a checker outside the sandbox asks in its place. The control
+        # socket may be missing, as on
         # the first switch to a build with it, if the reload runs before
         # its socket starts; the reload then says nothing answers there
         # and to restart the relay, leaving it on the build it runs, rather

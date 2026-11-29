@@ -163,6 +163,10 @@ fn help() -> Help {
         "take a hand-over only from the reload this systemctl names, else none",
     )
     .option(
+        "--unit NAME",
+        "the unit whose reload alone may ask, with --systemctl",
+    )
+    .option(
         "--roots FILE",
         "trust only the roots in this PEM file, not the public ones",
     )
@@ -736,7 +740,7 @@ async fn answer_hand_overs(
         .await;
         // Only an ask is worth asking systemd about, not a look.
         let asker = if matches!(read, Ok(Ok(length)) if length > 0) {
-            asked_by_its_reload(&stream, its_reload.as_ref()).await
+            asked_by_its_reload(&stream, &ask, its_reload.as_ref()).await
         } else {
             Ok(())
         };
@@ -812,6 +816,7 @@ struct ItsReload {
 /// switch, as it does where nothing answers.
 async fn asked_by_its_reload(
     stream: &tokio::net::UnixStream,
+    ask: &[u8],
     its_reload: Option<&ItsReload>,
 ) -> Result<(), String> {
     let pid = stream
@@ -837,7 +842,6 @@ async fn asked_by_its_reload(
         tokio::process::Command::new(systemctl)
             .args(["--user", "show", "--property=ControlPID", "--value", unit])
             .stdin(Stdio::null())
-            .stderr(Stdio::null())
             .kill_on_drop(true)
             .output(),
     )
@@ -853,7 +857,14 @@ async fn asked_by_its_reload(
     // systemd says 0 where no reload runs, which no asker's pid is.
     let named = reload.parse::<u32>().ok().filter(|named| *named != 0);
     match (shown.status.success(), named) {
-        (true, Some(named)) if named == pid.unsigned_abs() => Ok(()),
+        (true, Some(named)) if named == pid.unsigned_abs() => match what_it_runs(named) {
+            Ok(runs) if runs == ask => Ok(()),
+            Ok(_) => Err(format!(
+                "its ask isn't the build and flags systemd runs {unit}'s reload with, so it \
+                 may not hand it over"
+            )),
+            Err(why) => Err(format!("{KEPT}what {unit}'s reload runs is unknown, {why}")),
+        },
         (true, Some(_) | None)
             if !reload.is_empty() && reload.bytes().all(|b| b.is_ascii_digit()) =>
         {
@@ -863,10 +874,38 @@ async fn asked_by_its_reload(
             ))
         }
         _ => Err(unsaid(format!(
-            "as it ended {} saying {reload:?}",
-            shown.status
+            "as it ended {} saying {reload:?}: {}",
+            shown.status,
+            String::from_utf8_lossy(&shown.stderr).trim()
         ))),
     }
+}
+
+/// The ask the process `pid` sends, read from what it runs: its build and
+/// its flags but `--hand-over`, as `hand_over` puts them. Read from the
+/// process rather than trusted from the ask, so an asker whose pid systemd
+/// gave its reload once it had left can start no build but the one the
+/// reload runs.
+fn what_it_runs(pid: u32) -> Result<Vec<u8>, String> {
+    let exe = std::fs::read_link(format!("/proc/{pid}/exe"))
+        .map_err(|why| format!("as its build couldn't be read: {why}"))?;
+    let line = std::fs::read(format!("/proc/{pid}/cmdline"))
+        .map_err(|why| format!("as its flags couldn't be read: {why}"))?;
+    let mut runs = exe.as_os_str().as_bytes().to_vec();
+    let mut flags = line
+        .strip_suffix(&[0])
+        .unwrap_or(&line)
+        .split(|&byte| byte == 0)
+        .skip(1);
+    while let Some(flag) = flags.next() {
+        if flag == FLAGS[HAND_OVER].as_bytes() {
+            flags.next();
+            continue;
+        }
+        runs.push(0);
+        runs.extend_from_slice(flag);
+    }
+    Ok(runs)
 }
 
 /// A number of seconds a flag was given, or `default` when it wasn't.
