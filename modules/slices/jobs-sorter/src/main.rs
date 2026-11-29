@@ -1028,6 +1028,7 @@ fn hold_windows(windows: &Windows, ranks: &mut Ranks) -> Vec<String> {
     // A window's pi ran in its window's own scope when keeping was
     // measured, on 11 November, so keeping its pi keeps what was.
     let (held, kept) = focus::held_and_kept(focus::given_holds(looked));
+    let kept = focus::kept_while(keeping_in_memory(), &held, kept);
     let at = spare(following, now, ranks);
     ranks.fitting.floored.order.clone_from(&held);
     set_holds(&held, &kept, windows.pis, ranks);

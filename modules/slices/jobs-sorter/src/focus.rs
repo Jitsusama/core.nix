@@ -596,6 +596,14 @@ pub fn held_and_kept<S: Clone>(
     (held, kept)
 }
 
+/// The scopes kept in memory, `kept` while `keeping`, and with keeping off
+/// the `held` alone, as when only they were wanted: every window within
+/// [`FOR`] is now looked at, and those past the held would otherwise be
+/// kept against the switch ([`KEEP_OFF`]).
+pub fn kept_while<S: Clone>(keeping: bool, held: &[S], kept: Vec<S>) -> Vec<S> {
+    if keeping { kept } else { held.to_vec() }
+}
+
 /// Whether a window looked at is Joel's to hold or keep, given whether its
 /// pi is found: a session's window is, and a plain kitty only while the
 /// session its shell attaches is, as a shell alone isn't what he waits on.
@@ -1644,6 +1652,25 @@ mod tests {
                 "window-2", "pi-2", "window-3", "window-4", "pi-4", "window-5", "pi-5", "window-6"
             ],
             "those past the three are only kept"
+        );
+    }
+
+    #[test]
+    fn with_keeping_off_only_the_held_are_kept() {
+        let windows = [pi(1), pi(2), pi(3), pi(4)];
+        let (held, kept) = held_and_kept(given_holds(windows.iter().map(|window| {
+            let own = Some(format!("window-{}", window.id));
+            (window, true, own, None)
+        })));
+        assert_eq!(
+            kept_while(true, &held, kept.clone()),
+            kept,
+            "keeping on keeps all"
+        );
+        assert_eq!(
+            kept_while(false, &held, kept),
+            ["window-1", "window-2", "window-3"],
+            "the fourth, wanted but not held, isn't kept against the switch"
         );
     }
 
