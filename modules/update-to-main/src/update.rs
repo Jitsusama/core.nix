@@ -234,6 +234,12 @@ fn run(
         Ok(head) => head,
         Err(failure) => return failed(last, failure),
     };
+    // An unsigned main's lock is whoever pushed it, so a main that moved
+    // is judged before its lock sends anything to be fetched or judged.
+    let moved = last.as_deref() != Some(head.as_str());
+    if moved && let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
+        return refused;
+    }
     let last_followed = follows::last(config);
     let followed = match follows::heads(config, &head, &last_followed, &waited_asks(config), at) {
         Ok(Ok(followed)) => followed,
@@ -244,7 +250,7 @@ fn run(
         call_off(config, at);
         return unchanged(head, followed);
     }
-    if let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
+    if !moved && let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
         return refused;
     }
     if let Some(why) = held::stops(config, &head, &followed) {
