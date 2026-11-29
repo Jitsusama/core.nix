@@ -3009,8 +3009,12 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Sends every message within reach the other end lacks.
+    /// Sends every message within reach the other end lacks, and this
+    /// machine's living sessions, once each unkept presence is put again,
+    /// as a watch that missed a session ending here tells no presence
+    /// change, only a rescan or the next keep.
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        self.put_unkept();
         let ids = self.store.message_ids(self.reach);
         self.send_messages(ids, writing).await?;
         self.hearing.caught_up.get_or_insert_with(now);
@@ -4702,6 +4706,24 @@ mod tests {
             "what the Mac said of it before it ended there is put nowhere: {:?}",
             skiff.presences()
         );
+    }
+
+    // Our Mac round on #600 (F26, F36): a refused presence was put again
+    // only at a presence change, so one whose session's end here a watch
+    // missed waited past the rescan that found it.
+    #[tokio::test]
+    async fn a_presence_refused_is_put_again_once_a_rescan_finds_its_session_ended_here() {
+        let skiff = Memory::default();
+        let kestrel = Memory::default();
+        skiff.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("moved", json!({"session": "moved"}), true);
+        kestrel.start_here("zz-after", json!({"session": "zz-after"}), true);
+
+        let _link = linked(&skiff, &kestrel, 1 << 16);
+        until(&skiff, |store| holds(store, "zz-after")).await;
+        skiff.miss_start("moved", json!({"session": "moved"}), false);
+        skiff.overflow();
+        until(&skiff, |store| lives_on(store, "moved", "kestrel")).await;
     }
 
     #[tokio::test]
