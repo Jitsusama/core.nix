@@ -127,9 +127,10 @@ What holds it together:
    than failing.
 3. **Prove it** in [`checks.nix`][checks]: `<page>-site-holds`, named for
    the page rather than its mount (murmurs, mounted as `web`, has
-   `murmurs-site-holds`), the site built on plain looks, and, inside
-   `onLinux`, a reads-live test kept in the site's own `tests/`, on
-   [`tests/live_page.py`][livepage] beside a stand-in for its daemon. Pass
+   `murmurs-site-holds`), the site built on plain looks, and, in
+   [`live-checks.nix`][live-checks], a reads-live test kept in the site's
+   own `tests/`, on [`tests/live_page.py`][livepage] beside a stand-in for
+   its daemon. Pass
    it the feed's declared kinds, as the map and murmurs pass `NODE_KINDS`,
    so the server trims as it will here and a field the feed drops fails
    the test; the system page's test still writes its own and isn't the
@@ -164,6 +165,7 @@ feed the reader trusts. Deploying it stays outside core.
 [heads]: ./heads.nix
 [kept]: ./kept-comments.sh
 [kit]: ./kit
+[live-checks]: ./live-checks.nix
 [livepage]: ./tests/live_page.py
 [module]: ./home.nix
 [readme]: ./README.md
