@@ -198,41 +198,65 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     let Some(to) = to else {
         return Ok(());
     };
-    let ledger_at = folder.join("findings.jsonl");
-    let _held = findings::lock(&ledger_at)?;
-    let mut ledger = findings::read(&ledger_at);
-    let before = ledger.clone();
-    let date = today(now);
-    let told = file(&mut ledger, &measures, &date, now);
     let mesh = Mesh {
         root: state_home.join("pi/agentic-harness.pi"),
     };
+    // Each line and the card go to a session the mesh reaches, a gone
+    // owner's passed on.
+    let presences = mesh.all();
+    let reached = reaching(&mesh, &presences, now);
+    let ledger_at = folder.join("findings.jsonl");
+    let _held = findings::lock(&ledger_at)?;
+    let mut ledger = match findings::read(&ledger_at) {
+        Ok(ledger) => ledger,
+        // The card doesn't need the ledger, so one that can't be read
+        // stops only the filing, never kept over as empty, and the run
+        // fails once the card has gone (#7269's round, F46).
+        Err(err) => {
+            send_card(&mesh, &reached, &state_home, to, &card)?;
+            write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+            return Err(err);
+        }
+    };
+    let before = ledger.clone();
+    let date = today(now);
+    let told = file(&mut ledger, &measures, &date, now);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
     // kept before the card or any failure is said, so their ids stand
     // though a send fails or the run is stopped: asked again, each would
     // wake its owner a second time and count against collaboration as a
     // question of nobody's. Every other line waits on the card.
-    // Each goes to a session the mesh reaches, a gone owner's passed on.
-    let presences = mesh.all();
-    let reached = reaching(&mesh, &presences, now);
     let whom = |owner: &str, text: &str| {
         let over = orchestrator_of(&presences, owner);
         put::reach(owner, text, &reached, over.as_deref(), to)
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    // A keeper gone leaves the card to the orchestrator alone, rather than
-    // a question waiting on no one.
-    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
-    for (whom, intent) in card_to(to, keeper.as_deref()) {
-        mesh.send(&message(whom, intent, card.clone()))?;
-    }
+    send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never.
     findings::keep(&ledger_at, &ledger)?;
     write_whole(&kept_at, &serde_json::to_string(&next)?)?;
+    Ok(())
+}
+
+/// Sends `card` to `to`, and to the keeper the pain listener's routes
+/// under `state_home` name where `reached` says the mesh reaches it: a
+/// keeper gone leaves the card to the orchestrator alone, rather than a
+/// question waiting on no one.
+fn send_card(
+    mesh: &Mesh,
+    reached: &impl Fn(&str) -> bool,
+    state_home: &Path,
+    to: &str,
+    card: &str,
+) -> io::Result<()> {
+    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
+    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
+    for (whom, intent) in card_to(to, keeper.as_deref()) {
+        mesh.send(&message(whom, intent, card.to_owned()))?;
+    }
     Ok(())
 }
 
@@ -940,7 +964,7 @@ mod tests {
         let folder = dir.path().join("mesh-workflow/messages");
         let at = dir.path().join("findings.jsonl");
         let to = |owner: &str, text: &str| (owner.to_owned(), text.to_owned());
-        let kept = || findings::read(&at);
+        let kept = || findings::read(&at).expect("the ledger read");
 
         // With nowhere to send, no question goes and nothing is kept.
         let mut ledger = filed();
