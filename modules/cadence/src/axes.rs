@@ -27,7 +27,7 @@ mod messages;
 mod network;
 mod open;
 pub(crate) mod plans;
-mod probes;
+pub(crate) mod probes;
 mod readings;
 pub(crate) mod repository;
 mod responds;
