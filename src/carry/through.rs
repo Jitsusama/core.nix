@@ -706,7 +706,7 @@ fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
     let errors = String::from_utf8_lossy(errors);
     let errors = errors.trim();
     if !errors.is_empty() {
-        return escaped_and_cut(errors, ERRORS_SAID);
+        return escaped_and_cut_between(errors, ERRORS_SAID);
     }
     let how = match (ended.code(), ended.signal()) {
         (Some(code), _) => format!("it exited {code}"),
@@ -736,6 +736,8 @@ const WHY_SAID: usize = 600;
 /// line's worth, since what fails before it can say why, a shell or the
 /// runtime under it, says so over several lines with the cause rarely
 /// in the first, yet short of a whole trace swamping the node's log.
+/// Cut from the middle ([`escaped_and_cut_between`]), as a trace's
+/// cause is most often at its end.
 const ERRORS_SAID: usize = 1000;
 
 /// `text`, something `pi-carry` said, as [`failed_why`] quotes it: its
@@ -751,6 +753,20 @@ fn escaped_and_cut(text: &str, most: usize) -> String {
     }
     let cut: String = escaped.chars().take(most).collect();
     format!("{cut}...")
+}
+
+/// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
+/// first half of `most` characters and the last, with `...` between, so
+/// a trace keeps what was running as it began and the cause it ends on.
+fn escaped_and_cut_between(text: &str, most: usize) -> String {
+    let escaped = crate::declared::controls_escaped(text);
+    let count = escaped.chars().count();
+    if count <= most {
+        return escaped;
+    }
+    let head: String = escaped.chars().take(most / 2).collect();
+    let tail: String = escaped.chars().skip(count - (most - most / 2)).collect();
+    format!("{head}...{tail}")
 }
 
 /// Whether the node's `answer` to `"Takes"` finds the starts taken: only
@@ -1771,9 +1787,33 @@ mod tests {
             "escaped, its newlines too, not dropped: {why:?}"
         );
         assert_eq!(
-            why.strip_suffix("...").map(|cut| cut.chars().count()),
-            Some(ERRORS_SAID),
+            why.chars().count(),
+            ERRORS_SAID + "...".len(),
             "and cut, so its errors can't swamp the node's log"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_quotes_the_start_and_end_of_its_errors() {
+        // A trace says what ran first and the cause it failed on last.
+        let errors = format!(
+            "node: starting\n{}\nError: ENOENT, no pi-carry\n",
+            "    at frame\n".repeat(400)
+        );
+        let why = failed_why(b"", errors.as_bytes(), ExitStatus::from_raw(1 << 8));
+        assert!(
+            why.starts_with("node: starting\\n    at frame"),
+            "its start: {why:?}"
+        );
+        assert!(
+            why.ends_with("at frame\\nError: ENOENT, no pi-carry"),
+            "and its end, where the cause is: {why:?}"
+        );
+        let (head, tail) = why.split_once("...").expect("marked where it was cut");
+        assert_eq!(
+            (head.chars().count(), tail.chars().count()),
+            (ERRORS_SAID / 2, ERRORS_SAID - ERRORS_SAID / 2),
+            "half of what it quotes from each end: {why:?}"
         );
     }
 
