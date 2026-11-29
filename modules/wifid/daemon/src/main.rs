@@ -1013,7 +1013,7 @@ impl<'a> Air<'a> {
         // A change during a call that ran out its time, or outlived the
         // call, is said as wpa_supplicant next says anything.
         let lapsed = self.costs.borrow_mut().lapsed(Instant::now());
-        cost::told(&self.state, lapsed);
+        cost::told(lapsed);
         let body = message.body();
         match member.as_str() {
             "BSSAdded" => {
@@ -1369,7 +1369,7 @@ impl<'a> Air<'a> {
     /// point during a call costs, saying the change it ends.
     fn cost_landed(&self, card: &str, to: Option<&str>, now: Instant) {
         let moved = self.costs.borrow_mut().landed(card, to, now);
-        cost::told(&self.state, moved);
+        cost::told(moved);
     }
 
     /// Says what went wrong on the card wpa_supplicant has at this path.
@@ -1457,7 +1457,7 @@ impl<'a> Air<'a> {
                 self.stalls.gone(name);
                 self.arrivals.borrow_mut().forget(name);
                 let moved = self.costs.borrow_mut().forget(name, Instant::now());
-                cost::told(&self.state, moved);
+                cost::told(moved);
                 // A look it was in when wpa_supplicant let it go never says
                 // it ended, and would hide the next one begun.
                 change(&self.state, |state| state.scanning(name, false));
@@ -2835,6 +2835,12 @@ impl Wifid<'_> {
         self.arrivals.borrow_mut().forget(&card.name);
         let was_stopped = self.stopped.borrow_mut().remove(&card.name);
         self.let_go(&card.name, false).await;
+        // Marked before it's asked, as the card can leave its point before
+        // the ask returns, and unmarked where it's refused.
+        let asked = Instant::now();
+        self.costs
+            .borrow_mut()
+            .asked(&card.name, cost::Way::Joel, asked);
         let selected = match self.supplicant.get_interface(&card.name).await {
             Ok(at) => match interface(self.bus, at).await {
                 Ok(interface) => interface.select_network(&path.as_ref()).await,
@@ -2843,6 +2849,7 @@ impl Wifid<'_> {
             Err(error) => Err(error),
         };
         if let Err(error) = selected {
+            self.costs.borrow_mut().unasked(&card.name, asked);
             // Left off its network still, a card Joel left stays so.
             if was_stopped {
                 self.stopped.borrow_mut().insert(card.name.clone());
@@ -2857,9 +2864,6 @@ impl Wifid<'_> {
         // he picked, which isn't to be taken off.
         self.leaving.borrow_mut().remove(&card.name);
         println!("<6>joining {name} on {}, as asked", card.name);
-        self.costs
-            .borrow_mut()
-            .asked(&card.name, cost::Way::Joel, Instant::now());
         Ok((card.name, new, since))
     }
 
@@ -3225,21 +3229,28 @@ impl Wifid<'_> {
     /// back to the network it left, and one that won't leave keeps its
     /// move.
     async fn leave_card(&self, card: &str) -> zbus::Result<()> {
-        let at = self.supplicant.get_interface(card).await?;
+        // A leave is no change of point for what one during a call costs,
+        // said so before it's asked, as the card can step off its point
+        // before the disconnect returns.
+        self.costs.borrow_mut().left(card);
         // Between one try and the next, as a way back is or a card that
         // fell off, wpa_supplicant refuses a disconnect and would join at
         // its next try, so the card is taken off that try as it begins
         // (`leaving`). networkd can still say it's on that network until
         // it hears it fell off.
-        let between = match interface(self.bus, at).await?.disconnect().await {
+        let disconnected = async {
+            let at = self.supplicant.get_interface(card).await?;
+            interface(self.bus, at).await?.disconnect().await
+        };
+        let between = match disconnected.await {
             Ok(()) => false,
             Err(zbus::Error::MethodError(error, _, _)) if error.as_str() == NOT_CONNECTED => true,
-            Err(error) => return Err(error),
+            Err(error) => {
+                self.costs.borrow_mut().unleft(card);
+                return Err(error);
+            }
         };
         self.arrivals.borrow_mut().forget(card);
-        self.costs
-            .borrow_mut()
-            .asked(card, cost::Way::Joel, Instant::now());
         self.stopped.borrow_mut().insert(card.to_owned());
         if between {
             self.leaving
@@ -3332,8 +3343,10 @@ impl Wifid<'_> {
     /// new point, and a card reaching the one it went back to would be
     /// counted elsewhere and let go. A card in the join the shell asked
     /// for, `joining`, has its networks turned on by the join as it ends.
-    /// One that misses its point goes where `missed` says. One asked marks
-    /// the card's next change as made `way` (cost.rs).
+    /// One that misses its point goes where `missed` says. The card's next
+    /// change is marked as made `way` before it's asked, as it can leave
+    /// its point before the ask returns, and unmarked where it's refused
+    /// (cost.rs).
     async fn roam(
         &self,
         bssid: &str,
@@ -3356,9 +3369,11 @@ impl Wifid<'_> {
                 return Err(refused);
             }
         };
+        let asked = Instant::now();
+        self.costs.borrow_mut().asked(&card, way, asked);
         let moved = self.roam_card(&card, bssid, joining, missed).await;
-        if moved.is_ok() {
-            self.costs.borrow_mut().asked(&card, way, Instant::now());
+        if moved.is_err() {
+            self.costs.borrow_mut().unasked(&card, asked);
         }
         moved
     }

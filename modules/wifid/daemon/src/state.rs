@@ -4,7 +4,7 @@
 //! shell is sent all of it each time any of it changes and never has to
 //! piece it together.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::Ipv4Addr;
 
 use serde::{Deserialize, Serialize};
@@ -15,7 +15,6 @@ use zlink::introspect::{CustomType, Type};
 
 use crate::air::Heard;
 use crate::check::Verdict;
-use crate::cost::{self, Moved};
 use crate::detail::{self, Detail, Polled};
 use crate::link::Link;
 use crate::network::Security as Kind;
@@ -75,10 +74,6 @@ pub struct State {
     /// The access point that last warned each card it drops it, by the
     /// card's name.
     warned_off: BTreeMap<String, Warning>,
-    /// The last few changes of access point each card made during a call,
-    /// with what each cost, by the card's name, the oldest first, for the
-    /// shell to show (cost.rs).
-    call_moves: BTreeMap<String, VecDeque<Moved>>,
 }
 
 /// An access point's warning that it drops a card, when it warned, and
@@ -565,16 +560,6 @@ impl State {
             warning.left |= !back;
             !(back && warning.left)
         });
-    }
-
-    /// Keeps a change of access point a card made during a call beside
-    /// the last few before it, letting the oldest go past `cost::KEPT`.
-    pub fn moved_in_call(&mut self, moved: Moved) {
-        let kept = self.call_moves.entry(moved.card.clone()).or_default();
-        if kept.len() >= cost::KEPT {
-            kept.pop_front();
-        }
-        kept.push_back(moved);
     }
 
     /// Lets go of every card's reading, as nobody asks any more.
@@ -2236,38 +2221,5 @@ mod tests {
         state.follow(&on_nothing(3));
 
         assert_eq!(state.on_networks(), ["wlan2"]);
-    }
-
-    #[test]
-    fn only_a_card_s_last_few_moves_in_a_call_are_kept_the_oldest_first() {
-        let mut state = State::default();
-        let moved = |card: &str, millis: u64| Moved {
-            card: card.into(),
-            from: "02:00:00:00:a4:00".into(),
-            way: cost::Way::Own,
-            end: cost::End::Landed {
-                to: Some("02:00:00:00:a6:00".into()),
-                gap: cost::Gap::Off(Duration::from_millis(millis)),
-            },
-        };
-        for millis in 0..10 {
-            state.moved_in_call(moved("wlan2", millis));
-        }
-        state.moved_in_call(moved("wlan3", 40));
-
-        let kept: Vec<Moved> = (2..10).map(|millis| moved("wlan2", millis)).collect();
-        assert_eq!(
-            state
-                .call_moves
-                .get("wlan2")
-                .map(|kept| kept.iter().cloned().collect::<Vec<_>>()),
-            Some(kept),
-            "the oldest two of ten weren't let go"
-        );
-        assert_eq!(
-            state.call_moves.get("wlan3").map(VecDeque::len),
-            Some(1),
-            "another card's moves are its own"
-        );
     }
 }
