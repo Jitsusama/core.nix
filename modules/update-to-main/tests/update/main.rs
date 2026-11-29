@@ -5303,6 +5303,56 @@ fn a_follows_only_the_parent_s_own_lock_holds_is_judged_through_it() {
     );
 }
 
+/// Main's lock keeps the follows Nix copied from core's lock when it was
+/// written, core's mycelium following core's kit, but core at the commit
+/// followed gives its mycelium a node of its own: the build reads core's
+/// lock at the commit followed, so a hold is judged at that mycelium pin
+/// rather than at the kit main's stale follows sends it to.
+#[test]
+fn a_stale_follows_main_s_lock_kept_from_the_parent_gives_way_to_the_parent_s_lock() {
+    let world = asking_nested(following());
+    let older = world.commit_in("mycelium", "older", true);
+    let newer = world.commit_in("mycelium", "newer", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "mycelium": "mycelium", "kit": "kit" } },
+            "mycelium": { "locked": { "type": "github", "rev": newer } },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    let core = world.root.join("core");
+    fs::write(core.join("flake.lock"), lock.to_string()).unwrap();
+    git(&core, &["add", "flake.lock"]);
+    let core_on_its_own = world.core_commit("mycelium on its own", true);
+    let lock = serde_json::json!({
+        "nodes": {
+            "root": { "inputs": { "core": "core" } },
+            "core": {
+                "inputs": { "mycelium": ["core", "kit"], "kit": "kit" },
+                "locked": { "type": "github", "rev": core_on_its_own },
+            },
+            "kit": { "locked": { "type": "github", "rev": older } },
+        },
+        "root": "root",
+        "version": 7,
+    });
+    fs::write(world.origin.join("flake.lock"), lock.to_string()).unwrap();
+    git(&world.origin, &["add", "flake.lock"]);
+    let head = world.signed("one");
+    world.system(&head);
+    held::ask(&world.config, &format!("hold {newer}"), Some(1000));
+    let ending = world.update().1;
+    let Line::Refused { why, .. } = &ending else {
+        panic!("a hold of core's own mycelium pin let main through at a stale follows: {ending:?}")
+    };
+    assert!(
+        why.contains(&format!("main at {} holds it", &head[..12])),
+        "a hold of core's own mycelium pin wasn't said held by it: {why}"
+    );
+}
+
 /// The lock's root inputs, as `chain` and the cases beside it give them,
 /// written as main's lock with `node` pinning core at `pinned`.
 fn main_following(world: &World, mut nodes: serde_json::Value, pinned: &str) -> String {
