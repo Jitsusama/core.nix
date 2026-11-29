@@ -55,7 +55,9 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, UNIX_EPOCH};
-use troubles::{CELLLESS_AT_MOST_MS, Hubless, Unkept, cellless_since, hubless_since, troubles};
+use troubles::{
+    CELLLESS_AT_MOST_MS, GivenUp, Hubless, Unkept, cellless_since, hubless_since, troubles,
+};
 
 /// How far back a first run hears, and how long a pain whose thread was
 /// never seen waits before it counts as lost.
@@ -853,20 +855,28 @@ fn answered(kept: &mut [Heard], session: &str, (from, at): (i64, i64), by: &str)
 /// its owner, so it's given up once its owner's tries are spent or its
 /// time to be sent has passed. It's marked given up when first so, and
 /// said so for an hour from then, as nothing more can be done for it, so
-/// it doesn't fail the unit all day (#6842's round, F75).
-fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, usize) {
+/// it doesn't fail the unit all day (#6842's round, F75). The given up
+/// are counted apart: those whose tries the node refused, which want it
+/// looked at, and those kept apart that no live cell could take in time,
+/// which want nothing done (F156).
+fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, GivenUp) {
     let unsent = |h: &Heard| h.routed_at.is_none() && h.at >= at - DAY_MS;
     let waiting = kept.iter().any(|h| unsent(h) && !h.carried);
-    let mut given_up = 0;
+    let mut given_up = GivenUp::default();
     for h in kept.iter_mut().filter(|h| unsent(h)) {
         if apart(h) {
             let aged = !h.carried && !stalled::is(h) && h.at < at - fresh_for(h, true);
             if h.tries >= SEND_TRIES || aged {
                 let since = *h.given_up_at.get_or_insert(at);
-                given_up += usize::from(since > at - HOUR_MS);
+                let said = usize::from(since > at - HOUR_MS);
+                if h.tries >= SEND_TRIES {
+                    given_up.refused += said;
+                } else {
+                    given_up.uncelled += said;
+                }
             }
         } else if h.tries >= 2 * SEND_TRIES || (h.tries >= SEND_TRIES && h.at >= at - FRESH_MS) {
-            given_up += 1;
+            given_up.refused += 1;
         }
     }
     (waiting, given_up)

@@ -9,6 +9,14 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
 
+/// The pains a run gave up on, by why: their tries the node refused, or,
+/// kept apart, no live cell of theirs to take them in time.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct GivenUp {
+    pub refused: usize,
+    pub uncelled: usize,
+}
+
 /// How long the node may name no sessions while pains wait before a run
 /// says so as a trouble: past the third run after the first, so a node
 /// that blinks as the machine goes down fails nothing, as the next run
@@ -151,7 +159,7 @@ fn within_the_hour<T>(
 pub fn troubles(
     state: &Path,
     routes: &Routes,
-    (failed, out_of_time, unstarted, given_up): (usize, usize, usize, usize),
+    (failed, out_of_time, unstarted, given_up): (usize, usize, usize, GivenUp),
     no_cells: bool,
 ) -> Vec<String> {
     let mut troubles: Vec<String> = Routes::trouble(state).into_iter().collect();
@@ -169,10 +177,16 @@ pub fn troubles(
             "{unstarted} sends wait for the next run, as the mycelium couldn't be started"
         ));
     }
-    if given_up > 0 {
+    if given_up.refused > 0 {
         troubles.push(format!(
-            "gave up on {given_up} pains the node never took after {SEND_TRIES} sends each, \
-             or no live cell could take in time"
+            "gave up on {} pains the node never took after {SEND_TRIES} sends each",
+            given_up.refused
+        ));
+    }
+    if given_up.uncelled > 0 {
+        troubles.push(format!(
+            "gave up on {} pains kept apart, as no live cell of theirs could take them in time",
+            given_up.uncelled
         ));
     }
     if routes.sends() && no_cells {

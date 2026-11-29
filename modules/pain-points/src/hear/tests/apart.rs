@@ -196,6 +196,12 @@ fn a_stall_in_a_cell_kept_apart_gets_its_three_tries_while_fresh() {
         "a stall kept apart was asked {asked} times while fresh, not 3"
     );
     assert!(gave_up, "its tries spent, it was never said given up");
+    let (hour, _) = run_at(&place, CELLS, false, AT + FRESH_MS);
+    assert!(
+        hour.troubles.iter().any(|t| t.contains("node never took"))
+            && !hour.troubles.iter().any(|t| t.contains("no live cell")),
+        "a stall whose tries were spent wasn't said as the node refusing alone: {hour:?}"
+    );
 }
 
 #[test]
@@ -253,6 +259,13 @@ fn a_pain_in_a_cell_kept_apart_that_ended_goes_to_no_one_and_is_given_up_once_ol
     assert!(
         sent.is_empty() && given_up(&hour),
         "an ended cell's pain past its time went somewhere, or wasn't given up: {sent:?} {hour:?}"
+    );
+    // Said as no cell to take it, which wants nothing done, never as the
+    // node refusing sends, which does (#6842's round, F156).
+    assert!(
+        hour.troubles.iter().any(|t| t.contains("no live cell"))
+            && !hour.troubles.iter().any(|t| t.contains("node never took")),
+        "an ended cell's pain given up wasn't said as no cell to take it alone: {hour:?}"
     );
     // Said for an hour, not failing the unit all day over a pain nobody
     // can take (#6842's round, F75).
