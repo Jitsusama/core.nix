@@ -142,7 +142,9 @@ fn typable(name: &str) -> bool {
             on_a_letter
         } else if mark(now) {
             // A mark Unicode counts a letter, as Thai's vowels above and
-            // Hindi's below are, still draws on the letter before it.
+            // Hindi's below are, still draws on the letter before it, and
+            // a spacing vowel sign, as Hindi's aa is, belongs to it too,
+            // though a terminal gives it a cell.
             on_a_letter && marks < MOST_MARKS && !before.is_some_and(|before| before.is_ascii())
         } else if now.is_alphanumeric() {
             !long_dash(now)
@@ -205,18 +207,15 @@ fn cjk(each: char) -> bool {
     (scripts.hanb || scripts.jpan || scripts.kore) && !scripts.is_all()
 }
 
-/// Whether `each` draws on what's before it, taking no cell of its own:
-/// a mark, as an accent or a virama is, or a joiner.
-fn on_what_is_before(each: char) -> bool {
-    unicode_width::UnicodeWidthChar::width(each) == Some(0)
-}
-
-/// Whether `each` is a mark, as a short's rules judge one: what draws on
-/// what's before it but a joiner, lettered or not. The one test both
-/// [`typable`] and [`acts_for`] use, so a mark `typable` keeps on a
-/// letter can't keep an act from being found.
+/// Whether `each` is a mark, as a short's rules judge one: of Unicode's
+/// General Category Mark (Mn, Mc or Me), lettered or not, and whatever
+/// cells a terminal gives it, as unicode-width gives Devanagari's spacing
+/// vowel signs one, so none leads a name and a run of them is capped as
+/// any marks are. Width is for drawing, not for what belongs to a letter.
+/// The one test both [`typable`] and [`acts_for`] use, so a mark
+/// `typable` keeps on a letter can't keep an act from being found.
 fn mark(each: char) -> bool {
-    on_what_is_before(each) && !joiner(each)
+    unicode_normalization::char::is_combining_mark(each)
 }
 
 /// Whether `each` is drawn as a space between words.

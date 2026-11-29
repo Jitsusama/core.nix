@@ -694,6 +694,9 @@ fn a_short_a_keyboard_types_is_kept_and_one_it_cannot_is_not() {
         // Vowel signs Unicode counts letters are marks all the same.
         "\u{915}\u{941}\u{941}\u{941}\u{941}",
         "\u{941}\u{915}",
+        // So are spacing vowel signs, though a terminal gives each a cell.
+        "\u{915}\u{93E}\u{93E}\u{93E}\u{93E}",
+        "\u{93E}\u{915}",
         // A non-joiner after a digit joins nothing a word spells.
         "\u{663}\u{200C}\u{628}",
         // Drawn like a hyphen by many fonts, and no dash: a hyphen
