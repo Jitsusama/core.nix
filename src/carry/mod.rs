@@ -670,7 +670,7 @@ fn rest<F: FnMut(&Value)>(
     // A close that waited out a long turn leaves the starts there no
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
-    said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
+    let parks = said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
     if arrived.is_empty() {
         said.line(
             Step::Answer,
@@ -678,10 +678,15 @@ fn rest<F: FnMut(&Value)>(
             "no session started there".to_owned(),
         );
     } else {
+        let running = plural(arrived.len() - parks, "session");
         said.line(
             Step::Answer,
             Stood::Done,
-            format!("{} running on {to}", plural(arrived.len(), "session")),
+            if parks == 0 {
+                format!("{running} running on {to}")
+            } else {
+                format!("{running} running on {to}, {parks} parked there")
+            },
         );
     }
     Ok(arrived)
@@ -713,12 +718,14 @@ fn rest<F: FnMut(&Value)>(
 /// the last look that read, and said in the end where the last look
 /// failed. A wait cut short as this machine's node stops says only that,
 /// as nothing follows from it of the starts. With nothing started there,
-/// there is nothing to look for.
-fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
+/// there is nothing to look for. Once each has run, it answers how many
+/// of them were parked there, never seen running.
+fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usize, String> {
     if arrived.is_empty() {
-        return Ok(());
+        return Ok(0);
     }
-    let mut ran: BTreeSet<&str> = BTreeSet::new();
+    let mut running: BTreeSet<&str> = BTreeSet::new();
+    let mut parks: BTreeSet<&str> = BTreeSet::new();
     let mut there: Vec<Session> = Vec::new();
     loop {
         let unread = match hands.sessions() {
@@ -733,24 +740,24 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                 session.machine == to && session_id(session) == Some(one.session.as_str())
             })
         };
-        ran.extend(
-            arrived
-                .iter()
-                .filter(|one| {
-                    record(one).is_some_and(|there| {
-                        runs(there)
-                            || (parked(there, None)
-                                && there.held.as_deref() == Some(one.held.as_str()))
-                    })
-                })
-                .map(|one| one.session.as_str()),
-        );
+        for one in arrived {
+            let Some(there) = record(one) else {
+                continue;
+            };
+            if runs(there) {
+                running.insert(one.session.as_str());
+            } else if parked(there, None) && there.held.as_deref() == Some(one.held.as_str()) {
+                parks.insert(one.session.as_str());
+            }
+        }
         let silent: Vec<&Arrived> = arrived
             .iter()
-            .filter(|one| !ran.contains(one.session.as_str()))
+            .filter(|one| {
+                !running.contains(one.session.as_str()) && !parks.contains(one.session.as_str())
+            })
             .collect();
         if silent.is_empty() {
-            return Ok(());
+            return Ok(parks.difference(&running).count());
         }
         if !hands.wait() {
             if hands.stopped() {
@@ -3344,6 +3351,22 @@ mod tests {
         assert!(
             done.is_ok(),
             "only a pi that took the session up parks it, so it ran there: {lines:?}"
+        );
+    }
+
+    // Our Mac round on #600 (r2 F17): a session parked there was counted
+    // among those running there, though it runs no more.
+    #[test]
+    fn a_session_parked_there_is_said_apart_from_those_running() {
+        let mut realm = Realm {
+            parked_there: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (_, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            last_said(&lines),
+            "2 sessions running on tern, 1 parked there",
+            "how many run there and how many a pi there parked"
         );
     }
 
