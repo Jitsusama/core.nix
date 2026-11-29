@@ -96,7 +96,7 @@ it("a session gathered with its repository's cells is grouped by its work", () =
   assert.deepEqual(reachOf(now, drew({ TERN11: "#repository.oars" })).failures, []);
 });
 
-it("a session in no network is named, with its starter or else its machine to tell", () => {
+it("a session in no network is named, with its starter or else itself to tell", () => {
   const now = reading([
     { name: "TERN07", machine: "skiff", type: "session", started_by: "KESTRL", networks: [] },
     { name: "TERN08", machine: "skiff", type: "session", networks: [] },
@@ -104,15 +104,15 @@ it("a session in no network is named, with its starter or else its machine to te
   const reach = reachOf(now, drew({ TERN07: "#machine.skiff", TERN08: "#machine.skiff" }));
   assert.deepEqual(reach.failures, [
     { cell: "TERN07", orchestration: null, owner: "KESTRL", why: "ungrouped" },
-    { cell: "TERN08", orchestration: null, owner: "skiff", why: "ungrouped" },
+    { cell: "TERN08", orchestration: null, owner: "TERN08", why: "ungrouped" },
   ]);
 });
 
-it("a session named by nothing but where it runs is named, with its machine to tell", () => {
+it("a session named by nothing but where it runs is named, with itself to tell", () => {
   const now = reading([{ name: "TERN09", machine: "skiff", type: "session", networks: [] }]);
   const named = { TERN09: "place" };
   assert.deepEqual(reachOf(now, drew({ TERN09: "#machine.skiff" }, named)).failures, [
-    { cell: "TERN09", orchestration: null, owner: "skiff", why: "unnamed" },
+    { cell: "TERN09", orchestration: null, owner: "TERN09", why: "unnamed" },
   ]);
 });
 

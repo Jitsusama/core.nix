@@ -424,10 +424,10 @@ SAID: dict[str, dict[str, object]] = {
 }
 UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
 UNSAID_FAILURES = {
-    "PLAN01": ("kestrel", "ungrouped"),
-    "SUBJ01": ("kestrel", "ungrouped"),
-    "QUES01": ("kestrel", "ungrouped"),
-    "WORLD1": ("osprey", "unnamed"),
+    "PLAN01": ("PLAN01", "ungrouped"),
+    "SUBJ01": ("SUBJ01", "ungrouped"),
+    "QUES01": ("QUES01", "ungrouped"),
+    "WORLD1": ("WORLD1", "unnamed"),
 }
 
 
