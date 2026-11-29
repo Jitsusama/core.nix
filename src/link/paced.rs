@@ -3,7 +3,9 @@
 //! seconds, the latest body going when the time comes. A change of only
 //! what no far end reads goes too, but no oftener than every minute, so
 //! a far session's `at`, which readers there judge it heard by, lags by
-//! at most about a minute.
+//! at most about a minute. A worker's link sends such a change only with
+//! the next move it reads, since nothing on a worker reads a far `at`:
+//! its node's records go to no launcher.
 //!
 //! A presence is written each time anything in it moves, and most moves
 //! are of fields that tick as a session works. Each far reader of another

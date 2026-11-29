@@ -3284,6 +3284,17 @@ impl<S: Store> End<S> {
                     self.pacing.settled(&session);
                     continue;
                 }
+                // A worker reads nothing of what only ticked, `at` among
+                // it: its node's records go to no launcher, and its
+                // harness reads `at` only of presences with an owner,
+                // which far ones lack. So that goes with the next move a
+                // worker reads, and the body is kept as judged, so the
+                // next pass knows it by pointer.
+                paced::Going::Refresh if self.worker => {
+                    self.pacing.settled(&session);
+                    self.sent.insert(session, said);
+                    continue;
+                }
                 going if !self.pacing.allows(&session, now, going.after()) => continue,
                 _ => {}
             }
@@ -4714,6 +4725,57 @@ mod tests {
             last_of("far"),
             Some(json!({"session": "far", "groups": ["#quest/z"], "worksOn": "z"})),
             "a session of another quest, as a stub"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_hears_a_presence_that_only_ticked_with_its_next_move() {
+        // Proves a worker's link sends a presence whose fields only
+        // ticked not even each minute, and sends its latest `at` with the
+        // next move a worker reads.
+        let skiff = Memory::default();
+        let saying = |at: &str, state: &str| json!({"session": "16V6F4", "at": at, "state": state});
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:00Z", "idle"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:20Z", "idle"), true);
+        tokio::time::advance(paced::REFRESH + paced::PACE).await;
+        skiff.start_here("7ARV2T", json!({"session": "7ARV2T"}), true);
+        let ticked = heard_until(&mut lines, |frame| presence_of(frame, "7ARV2T")).await;
+        skiff.start_here("16V6F4", saying("2026-11-28T18:01:30Z", "busy"), true);
+        let moved = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+
+        assert!(
+            !ticked.iter().any(|frame| presence_of(frame, "16V6F4")),
+            "a presence that only ticked went to a worker: {ticked:?}"
+        );
+        assert!(
+            matches!(
+                moved.last(),
+                Some(Frame::Presence { body, .. })
+                    if body["at"] == "2026-11-28T18:01:30Z" && body["state"] == "busy"
+            ),
+            "the move went with the latest `at`: {moved:?}"
         );
     }
 
