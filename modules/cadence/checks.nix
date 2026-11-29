@@ -1,5 +1,7 @@
 # The checks of cadence, which checks.nix gathers with every other folder's;
-# its opening comment says what each kind of check proves.
+# its opening comment says what each kind of check proves. Long because it's
+# one set, each of cadence's checks beside the comment saying why it holds,
+# and the root gathers a folder's checks from its one checks.nix.
 {
   exampleLaptop,
   holds,
@@ -108,6 +110,27 @@ onLinux {
           pkgs.lib.hasPrefix "PATH=" entry
           && pkgs.lib.hasInfix bin (builtins.unsafeDiscardStringContext entry)
         ) environment
+      );
+  # `askRulings = false` writes the file ruled.rs reads as the asks about
+  # claims of his rule switched off, under the name ruled.rs gives it, and
+  # left on writes none: a name the two didn't share would leave the asks
+  # on whatever the option said.
+  cadence-asks-about-his-rulings-switch-off =
+    let
+      name = "cadence/rulings-asks-off";
+      named = "pub const SWITCHED_OFF: &str = \"${name}\";";
+      source = builtins.readFile ./src/hour/measures/ruled.rs;
+      files = laptop: laptop.config.home-manager.users.joel.xdg.configFile or { };
+      off = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.askRulings = false; } ];
+      };
+    in
+    holds "cadence-asks-about-his-rulings-switch-off"
+      "askRulings = false doesn't write the file ruled.rs reads as the asks switched off, or left on writes it, so the option doesn't reach the hour."
+      (
+        lib.hasInfix named source
+        && (files off) ? "${name}"
+        && !((files exampleLaptop) ? "${name}")
       );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start

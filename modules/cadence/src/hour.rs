@@ -109,7 +109,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
 pub(crate) const KEPT: &str = "hour.json";
 
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
-    let (_, state_home, folder) = folders()?;
+    let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
     let kept_at = folder.join(KEPT);
     let mut kept = Kept::last(&kept_at);
@@ -126,6 +126,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // none's why for a day, and the asks track a carried one's fix.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
+    let asking = rulings_asked(&home);
+    measures::ruled::unasked(&mut measures, asking);
     if !whole {
         unread_misses(&mut measures);
     }
@@ -247,47 +249,73 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     send_card(&mesh, &reached, &state_home, to, &card)?;
     // Kept whole once the card has gone, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never. The
-    // asks about claims of his rule go between the ledger and the hour,
-    // and the hour is kept whether they went or not.
-    let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now)?;
+    // asks about claims of his rule go once the ledger holding them is
+    // kept, and hour.json is kept after, whether they went or not.
+    let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
     send_claims_and_keep(&mesh, claims, &kept_at, &serde_json::to_string(&next)?)
 }
 
-/// Files the asks about claims of his rule in `ledger` and keeps it whole
-/// at `ledger_at`, giving the asks to send. The hour calls it once the
-/// owners' questions are kept, so those keep none of the claims' lines.
+/// Whether the hour asks senders about their claims of his rule, as the
+/// account's config folder under `home` says, so the timer's run and one
+/// by hand read the same switch.
+fn rulings_asked(home: &Path) -> bool {
+    let config_home = std::env::var_os("XDG_CONFIG_HOME")
+        .map_or_else(|| home.join(".config"), PathBuf::from);
+    measures::ruled::asking(&config_home)
+}
+
+/// Files the asks about claims of his rule in `ledger`, unless `asking`
+/// is false, and keeps it whole at `ledger_at`, giving the asks to send.
+/// The hour calls it once the owners' questions are kept, so those keep
+/// none of the claims' lines.
 fn keep_with_claims(
     ledger_at: &Path,
     ledger: &mut Vec<findings::Entry>,
     measures: &[Measure],
     date: &str,
     now: i64,
+    asking: bool,
 ) -> io::Result<Vec<(String, String)>> {
-    let claims = ask_claims(ledger, measures, date, now);
+    let claims = ask_claims(ledger, measures, date, now, asking);
     findings::keep(ledger_at, ledger)?;
     Ok(claims)
 }
 
-/// Sends each ask about a claim of his rule to its sender, then keeps
-/// `record`, the hour's, whole at `kept_at` whether they went or not,
-/// and says a failed send only after. The hour calls it once the ledger
-/// holding the asks is kept, so a run stopped while sending them doesn't
-/// ask the same senders again next hour: each wakes its cell, and its
-/// claim leaves the count within the day, asked or not. The hour is kept
-/// though a send fails, since the card has gone: unkept, the next hour
-/// would tell its "fixed" lines again and lose what it saw of the asks.
+/// Sends each ask about a claim of his rule in `claims` to its sender,
+/// then keeps `record`, the hour's, whole at `kept_at` whatever went, and
+/// says every failure only after, each ask that failed by its sender.
+/// `claims` is the ledger's keep: one that failed sends nothing, since a
+/// ledger unkept would ask the same senders again next hour, and each ask
+/// wakes its cell, while its claim leaves the count within the day, asked
+/// or not. One failed send stops no other, since each is filed already
+/// and none would be sent again. The hour is kept whatever failed, since
+/// the card has gone: unkept, the next hour would tell its "fixed" lines
+/// again and lose what it saw of his asks list.
 fn send_claims_and_keep(
     mesh: &Mesh,
-    claims: Vec<(String, String)>,
+    claims: io::Result<Vec<(String, String)>>,
     kept_at: &Path,
     record: &str,
 ) -> io::Result<()> {
-    let sent = claims
-        .into_iter()
-        .filter(|(owner, _)| !owner.is_empty())
-        .try_for_each(|(owner, text)| mesh.send(&message(&owner, "finding", text)));
-    write_whole(kept_at, record)?;
-    sent
+    let mut failed = Vec::new();
+    match claims {
+        Ok(claims) => {
+            for (owner, text) in claims.into_iter().filter(|(owner, _)| !owner.is_empty()) {
+                if let Err(why) = mesh.send(&message(&owner, "finding", text)) {
+                    failed.push(format!("the ask about a claim to {owner}: {why}"));
+                }
+            }
+        }
+        Err(why) => failed.push(format!("keeping the ledger, so no claim was asked: {why}")),
+    }
+    if let Err(why) = write_whole(kept_at, record) {
+        failed.push(format!("keeping {KEPT}: {why}"));
+    }
+    if failed.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(failed.join("; ")))
+    }
 }
 
 /// Sends `card` to `to`, and to the keeper the pain listener's routes
@@ -1077,7 +1105,9 @@ mod tests {
     }
 
     /// An ask about a claim that can't be sent leaves the hour kept all the
-    /// same, since the card has gone, and the failure is said after it.
+    /// same, since the card has gone, and the failure is said after it,
+    /// naming whom the ask was for; a ledger that wasn't kept sends no ask
+    /// and leaves the hour kept too.
     #[test]
     fn a_claim_that_cant_be_sent_still_leaves_the_hour_kept() {
         let dir = tempfile::tempdir().expect("a folder for the test");
@@ -1088,8 +1118,14 @@ mod tests {
         let kept_at = dir.path().join("hour.json");
         let record = r#"{"open": ["the backup ran twice"]}"#;
         let ask = || ("ABC123".to_owned(), "whose words?".to_owned());
-        send_claims_and_keep(&mesh, vec![ask()], &kept_at, record)
+        let failed = send_claims_and_keep(&mesh, Ok(vec![ask(), ask()]), &kept_at, record)
             .expect_err("a claim's ask went with no folder to go to");
+        assert_eq!(
+            failed.to_string().matches("to ABC123").count(),
+            2,
+            "a failed ask stopped the next, or the failure didn't name whom it was for: \
+             {failed}"
+        );
         assert_eq!(
             fs::read_to_string(&kept_at).ok().as_deref(),
             Some(record),
@@ -1100,13 +1136,30 @@ mod tests {
         let folder = dir.path().join("mesh-workflow/messages");
         fs::create_dir_all(&folder).expect("the messages folder");
         fs::remove_file(&kept_at).expect("the last hour taken away");
-        send_claims_and_keep(&mesh, vec![ask()], &kept_at, record).expect("the claim's ask went");
+        send_claims_and_keep(&mesh, Ok(vec![ask()]), &kept_at, record)
+            .expect("the claim's ask went");
         assert_eq!(
             fs::read_dir(&folder).expect("the messages read").count(),
             1,
             "the claim's ask wasn't sent"
         );
         assert!(kept_at.exists(), "the hour wasn't kept after its asks went");
+
+        // A ledger that wasn't kept sends nothing, and the hour is kept.
+        fs::remove_file(&kept_at).expect("the last hour taken away");
+        let unkept = Err(io::Error::other("the disk is full"));
+        let failed = send_claims_and_keep(&mesh, unkept, &kept_at, record)
+            .expect_err("a ledger that wasn't kept read as kept");
+        assert!(
+            failed.to_string().contains("the disk is full"),
+            "the ledger's failure wasn't said: {failed}"
+        );
+        assert_eq!(
+            fs::read_dir(&folder).expect("the messages read").count(),
+            1,
+            "an ask went though the ledger holding it wasn't kept"
+        );
+        assert!(kept_at.exists(), "a ledger that wasn't kept left the hour unkept");
     }
 
     #[test]

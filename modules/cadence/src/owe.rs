@@ -200,9 +200,13 @@ fn drags(kind: &str) -> bool {
 /// lands after its class dips under the bar, and its old cases still
 /// count. An ask unproven its cell closed is its cell's to restate, and
 /// one the hour closed holds nothing, as it says; another drag the hour
-/// closed holds nothing, so it is unfiled. A key ending in `:` closes
-/// every open must under it, as [`done_under`] does, unless a must is
-/// filed as that key itself, which then closes alone.
+/// closed holds nothing, so it is unfiled. A key ending in `:` that
+/// names the asks about claims of his rule, as [`hour::closed_together`]
+/// holds it, closes every open must under it, as [`done_under`] does,
+/// unless a must is filed as that key itself, which then closes alone.
+/// Any other key ending in `:` is read as a key, so a finding filed as
+/// one still closes by its fix, and one matching nothing is refused as a
+/// prefix that closes nothing at once.
 pub(crate) fn done(
     ledger: &mut [Entry],
     key: &str,
@@ -234,10 +238,22 @@ pub(crate) fn done(
     }
     // The exact key is tried first, so a must filed as a key ending in `:`
     // can still be closed by it, rather than only ever with all under it.
-    if key.ends_with(':') {
+    if key.ends_with(':') && hour::closed_together(key) {
         return done_under(ledger, key, fix, now);
     }
     let unfiled = || {
+        // Another key ending in `:` that matches nothing was most likely
+        // meant as a prefix, so its sender is told only the asks about
+        // claims close together, rather than that no such key is filed.
+        if key.ends_with(':') {
+            return wrongly(
+                "owe",
+                format!(
+                    "{key} closes nothing at once: only the asks about claims of his rule do, \
+                     so close each must under it by its own key"
+                ),
+            );
+        }
         Failure::new(
             Exit::NotFound,
             format!("no open must or finding is filed as {key}"),
@@ -320,25 +336,16 @@ fn close(entry: &mut Entry, fix: Option<&str>, now: i64) -> bool {
 /// its own key would close it, naming each. The hour files an ask a
 /// message about each claim of his rule, so settling a backlog, or the
 /// measure's revert, would otherwise take a `--done` for every one. Only
-/// that family closes this way, as [`hour::closed_together`] holds it,
-/// since a prefix such as `hour:` would close every owner's musts, each
-/// told nothing. A finding of cadence's own under it is left open, since
-/// each closes only on its own fix.
+/// that family closes this way, as [`done`] holds it with
+/// [`hour::closed_together`], since a prefix such as `hour:` would close
+/// every owner's musts, each told nothing. A finding of cadence's own
+/// under it is left open, since each closes only on its own fix.
 fn done_under(
     ledger: &mut [Entry],
     prefix: &str,
     fix: Option<&str>,
     now: i64,
 ) -> Result<String, Failure> {
-    if !hour::closed_together(prefix) {
-        return Err(wrongly(
-            "owe",
-            format!(
-                "{prefix} closes nothing at once: only the asks about claims of his rule do, \
-                 so close each must under it by its own key"
-            ),
-        ));
-    }
     let mut closed = Vec::new();
     for entry in ledger
         .iter_mut()
@@ -821,6 +828,35 @@ mod tests {
             (true, vec![false, true, true]),
             "one sender's prefix didn't close that sender's asks alone"
         );
+    }
+
+    /// A finding of cadence's own filed as a key ending in `:`, outside the
+    /// asks about claims, still closes by its fix, as any other key does,
+    /// rather than being refused as a prefix.
+    #[test]
+    fn a_finding_filed_as_a_key_ending_in_a_colon_closes_by_its_fix() {
+        let mut ledger = Vec::new();
+        let found = crate::judge::Finding {
+            key: "crashes:tec:".to_owned(),
+            bar: None,
+            before: None,
+            now: 1.0,
+            words: "tec crashed".to_owned(),
+        };
+        findings::update(
+            &mut ledger,
+            &day("d1", DAY),
+            &[found],
+            &BTreeMap::new(),
+            &BTreeSet::new(),
+        );
+        let fixed = done(&mut ledger, "crashes:tec:", Some("core #6000"), DAY);
+        assert_eq!(
+            fixed.map_err(|f| f.exit),
+            Ok("cadence: crashes:tec: is closed, fixed by core #6000".to_owned()),
+            "a finding filed as a key ending in `:` wasn't closed by its fix"
+        );
+        assert!(!ledger[0].open, "a finding closed by its fix stayed open");
     }
 
     /// Only a class of cause is held by its fix, so a fix named for another
