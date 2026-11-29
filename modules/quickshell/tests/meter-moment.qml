@@ -22,14 +22,18 @@ Item {
     // at the 1 s cap, and a meter lasting twice its moment 150 ms late.
     readonly property int early: 30
     readonly property int late: 70
-    // A busy builder holds this thread for as long as it likes, as it held
-    // the first case's for 68 ms (2026-11-27). A held thread fires every
-    // timer late and may run a case's steps after the spending they were
-    // meant to come before, so what the case would judge is the builder,
-    // not the meter. The cases' own tick sees it, as a gap between its
-    // ticks longer than `held`. Such a case is tried again rather than
-    // judged, and fails only when the thread was held on every try.
+    // A busy builder holds this thread for as long as it likes, as one
+    // fired the first case's spending 68 ms late (2026-11-27). Held where a
+    // case's time is made, it fires the spending late, or runs a step after
+    // the spending it was meant to come before, so what the case would
+    // judge is the builder, not the meter. So a case is tried again rather
+    // than judged when a step ran more than `stepLate` after its time (a
+    // tick and the cases' own tick are 21 ms at most) or the cases' tick
+    // saw the thread held more than `held` within its spending's bounds. A
+    // hold anywhere else moves nothing judged, so it's let be. A case fails
+    // so only when its time was moved on every try.
     readonly property int held: 40
+    readonly property int stepLate: 25
     readonly property int tries: 5
 
     // Each case: what's done when, in ms from showing; and when it's spent,
@@ -58,11 +62,11 @@ Item {
     property double began: 0
     property var heard: null
     property int done: 0
-    // When each of the case's steps really ran, in ms from showing, and
-    // the longest the thread was held between two ticks.
+    // When each of the case's steps really ran, and each time the thread
+    // was held more than `held` between two ticks, in ms from showing.
     property var did: []
     property double ticked: 0
-    property double longest: 0
+    property var holds: []
 
     function fail(why) {
         console.warn(`FAIL ${why}`);
@@ -77,7 +81,7 @@ Item {
         heard = null;
         done = 0;
         did = [];
-        longest = 0;
+        holds = [];
         moment.showing = false;
         began = Date.now();
         ticked = began;
@@ -109,17 +113,33 @@ Item {
         Expect.same(`${one.name}, seen`, heard.seen, one.seen);
     }
 
+    // What moved the case's time, or "" when nothing did.
+    function moved(one) {
+        for (let step = 0; step < one.does.length; step++) {
+            const behind = did[step] - one.does[step][0];
+            if (behind > stepLate)
+                return `its step ${step} ran ${behind} ms late`;
+        }
+        if (one.after === null)
+            return "";
+        const due = (one.from < 0 ? 0 : did[one.from]) + one.after;
+        const hold = holds.find(([from, to]) => from < due + late && to > due - early);
+        return hold === undefined ? ""
+            : `the thread was held ${hold[1] - hold[0]} ms at its time of ${due} ms`;
+    }
+
     function judge() {
         const one = cases[at];
-        if (longest > held) {
+        const why = moved(one);
+        if (why !== "") {
             tried += 1;
             if (tried < tries) {
-                console.log(`${one.name}: the thread was held ${longest} ms, so it's tried again`);
+                console.log(`${one.name}: ${why}, so it's tried again`);
                 begin();
                 return;
             }
-            fail(`${one.name}: the thread was held on each of ${tries} tries, `
-                + `${longest} ms on the last, so nothing was judged`);
+            fail(`${one.name}: its time was moved on each of ${tries} tries, `
+                + `on the last as ${why}, so nothing was judged`);
             return;
         }
         try {
@@ -150,7 +170,8 @@ Item {
         onTriggered: {
             const one = root.cases[root.at];
             const wall = Date.now();
-            root.longest = Math.max(root.longest, wall - root.ticked);
+            if (wall - root.ticked > root.held)
+                root.holds = root.holds.concat([[root.ticked - root.began, wall - root.began]]);
             root.ticked = wall;
             const now = wall - root.began;
             while (root.done < one.does.length && one.does[root.done][0] <= now) {
