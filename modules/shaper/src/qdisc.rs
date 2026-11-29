@@ -24,7 +24,9 @@ use crate::rate::{float, whole};
 
 /// The conntrack mark's bits the shaper owns: the class, 1 to 4 in CAKE's
 /// tin order (bulk, best effort, video, voice), and a bit for local
-/// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000.
+/// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000,
+/// and of 0x1000_0000, which shaper.nft sets on a node's tunnel and only
+/// the upload's own rule reads, so ctinfo never copies it.
 pub const CLASS_MASK: u32 = 0x0700_0000;
 pub const LOCAL_BIT: u32 = 0x0800_0000;
 pub const OWN_MASK: u32 = CLASS_MASK | LOCAL_BIT;
@@ -286,7 +288,7 @@ fn tins_of(cake: &Value) -> Vec<Tin> {
 /// link, Joel's, handle 2:, with agents' one tin taken into its bulk. The
 /// nodes' CAKE is left out: what their tunnels hold is no wait of
 /// agents', whose share the split sizes from that bulk, since the nodes
-/// have a floor of their own (`lanes::node_floor`).
+/// have a floor of their own (`node_queue`).
 pub fn tins(json: &str) -> Vec<Tin> {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
@@ -406,6 +408,23 @@ pub fn shaping(json: &str) -> Option<Vec<Value>> {
 /// machines goes to a class of its own and never reaches them.
 pub fn shaped_bytes(json: &str) -> Option<u64> {
     shaping(json).map(|all| all.iter().filter_map(|q| q["bytes"].as_u64()).sum())
+}
+
+/// What the nodes' CAKE, under their class in `tc -s -j qdisc show dev`,
+/// has counted: nothing when the link has none, or a read failed.
+pub fn node_queue(json: &str) -> Option<crate::lanes::NodeQueue> {
+    let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
+        return None;
+    };
+    let cake = all
+        .iter()
+        .find(|q| q["kind"] == "cake" && q["parent"] == crate::lanes::NODE_CLASS)?;
+    let n = |key: &str| cake[key].as_u64().unwrap_or(0);
+    Some(crate::lanes::NodeQueue {
+        bytes: cake["bytes"].as_u64()?,
+        drops: n("drops"),
+        backlog: n("backlog"),
+    })
 }
 
 /// What a VPN's CAKE, in `tc -s -j qdisc show dev`, has counted sending:
@@ -632,7 +651,7 @@ mod tests {
         let nodes = LANES.replace(
             "]}]",
             r#"]},
-            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,
+            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,"drops":5,
              "tins":[{"sent_bytes":9000,"backlog_bytes":8000,"drops":5,"bulk_flows":30}]}]"#,
         );
         assert_eq!(
@@ -645,6 +664,21 @@ mod tests {
             Some(25_000),
             "what the nodes sent isn't counted as the connection carrying it"
         );
+        assert_eq!(
+            node_queue(&nodes),
+            Some(crate::lanes::NodeQueue {
+                bytes: 9_000,
+                drops: 5,
+                backlog: 8_000
+            }),
+            "the nodes' CAKE wasn't read for their floor"
+        );
+        assert_eq!(
+            node_queue(LANES),
+            None,
+            "a link with no nodes' CAKE read as one"
+        );
+        assert_eq!(node_queue(""), None, "a failed read gave the nodes' counts");
     }
 
     #[test]

@@ -205,6 +205,9 @@ pub struct Seen {
     /// The least lane the VPN needs for the model relay, in kbit/s
     /// (`relay_lane`): nothing while no relay is seen.
     pub relay_lane: f64,
+    /// The nodes' floor, in kbit/s (`Nodes::floor`), which the split takes
+    /// off the rate before sharing it.
+    pub nodes: f64,
 }
 
 /// What the controller's hold on agents straight says to the lanes: the
@@ -227,6 +230,9 @@ pub struct Split {
     /// kbit/s: their own rate, which their class takes as its ceiling.
     /// None lets them borrow the whole rate.
     pub agents_most: Option<f64>,
+    /// The mycelium nodes' straight tunnels, at their floor, taken off
+    /// the rate before the other three share it (`node_floor`).
+    pub nodes: f64,
     /// Whether a change of the classes to this split partly failed, so
     /// what they hold may differ from it in any way, a ceiling included.
     pub unsent: bool,
@@ -242,6 +248,7 @@ impl Split {
             || past(self.joel, was.joel)
             || past(self.vpn, was.vpn)
             || past(self.agents, was.agents)
+            || past(self.nodes, was.nodes)
             || self.agents_most.is_some() != was.agents_most.is_some()
     }
 
@@ -423,7 +430,10 @@ impl Lanes {
             }
             self.dropped = (straight.dropped, inside.dropped);
         }
-        let rate = seen.rate;
+        // The nodes' floor comes off first, never past half the rate; the
+        // three lanes share what it leaves.
+        let nodes = seen.nodes.clamp(0.0, seen.rate.max(0.0) / 2.0);
+        let rate = seen.rate - nodes;
         if rate <= 0.0 {
             self.share = None;
             self.held_back = false;
@@ -556,6 +566,7 @@ impl Lanes {
             vpn,
             agents: agents_most.unwrap_or(agents),
             agents_most,
+            nodes,
             unsent: false,
         }
     }
@@ -831,28 +842,80 @@ pub const AGENTS_CLASS: &str = "1:5";
 /// under a CAKE of its own beside the three lanes the split shares out.
 pub const NODE_CLASS: &str = "1:6";
 
-/// What the nodes' class is assured, in kbit/s. Their tunnels carried
+/// The most the nodes' class is assured, in kbit/s. Their tunnels carried
 /// 3.8 Mbit/s unshaped at 13:29 on 29 November and 5.1 to 5.7 at 14:48,
 /// over 37 sockets. Shared out with agents' uploads by the split, which
 /// sizes agents from their own wait, they were held to about 1 Mbit/s at
 /// 06:35 that day, and to under 1 at 13:10 while the relay took the rest,
-/// and no run reached a cloud node. A fixed floor is the crude first
-/// step; one that follows what they carry is the next. HTB lends what
-/// they leave of it, so it costs nobody while they're quiet.
-const NODE_FLOOR: u64 = 4_500;
+/// and no run reached a cloud node.
+const NODE_MOST: u64 = 4_500;
 
-/// The nodes' floor at the connection's `rate`, in kbit/s: `NODE_FLOOR`,
-/// but never over half the rate, so a slow network still leaves Joel
-/// and the VPN the rest.
-pub fn node_floor(rate: u64) -> u64 {
-    NODE_FLOOR.min(rate / 2)
+/// The headroom the nodes' floor keeps past what their CAKE carried while
+/// it holds nothing, so a tunnel speeding up finds its room before it
+/// queues.
+const NODE_ROOM: f64 = 1.25;
+
+/// The most the nodes' floor reaches at the connection's `rate`, in
+/// kbit/s: `NODE_MOST`, but never over half the rate, so a slow network
+/// still leaves Joel and the VPN the rest.
+pub fn node_most(rate: u64) -> u64 {
+    NODE_MOST.min(rate / 2)
 }
 
-/// What the split shares out of the connection's `rate` between Joel,
-/// the VPN and agents, in kbit/s: all but the nodes' floor, so the four
-/// classes' rates add up to the connection's.
-pub fn shared(rate: u64) -> f64 {
-    crate::rate::float(rate - node_floor(rate))
+/// The floor the nodes' class is assured, in kbit/s, up to `most`: all
+/// of it while their CAKE queues or drops, `pressed`, and otherwise what
+/// it carried, `carried`, with `NODE_ROOM`. Taken off the split whatever
+/// the nodes sent, a fixed floor held the VPN's own CAKE, which the split
+/// sizes, 4.5 Mbit/s under the rate while the nodes were idle; HTB lends
+/// an idle class's rate, but not to a CAKE given a rate of its own.
+pub fn node_floor(most: f64, carried: f64, pressed: bool) -> f64 {
+    if pressed {
+        most
+    } else {
+        (carried * NODE_ROOM).clamp(0.0, most)
+    }
+}
+
+/// What the nodes' CAKE has counted: what it sent, dropped and holds, in
+/// bytes, packets and bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NodeQueue {
+    pub bytes: u64,
+    pub drops: u64,
+    pub backlog: u64,
+}
+
+/// Follows the nodes' CAKE, read each second, for their class's floor.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Nodes {
+    was: Option<(NodeQueue, f64)>,
+    floor: f64,
+}
+
+impl Nodes {
+    /// The nodes' floor, in kbit/s, at `t` seconds on a connection at
+    /// `rate` kbit/s, from their CAKE's counts now, `now` (`node_floor`).
+    /// A first read, or one at the same second, keeps the floor as it
+    /// was; a read that failed keeps it and forgets the counts, so the
+    /// next is taken as a first.
+    pub fn floor(&mut self, now: Option<NodeQueue>, t: f64, rate: u64) -> f64 {
+        let most = crate::rate::float(node_most(rate));
+        let Some(now) = now else {
+            self.was = None;
+            self.floor = self.floor.min(most);
+            return self.floor;
+        };
+        if let Some((was, at)) = self.was.replace((now, t))
+            && t > at
+        {
+            let sent = crate::rate::float(now.bytes.saturating_sub(was.bytes));
+            let carried = sent * 8.0 / 1000.0 / (t - at);
+            let pressed = now.drops > was.drops || now.backlog > 0;
+            self.floor = node_floor(most, carried, pressed);
+        }
+        self.floor = self.floor.min(most);
+        self.floor
+    }
 }
 
 /// What agents' class is assured at `split`, in kbit/s: HTB sends it
@@ -866,8 +929,8 @@ fn cmd(words: &str) -> Vec<String> {
     words.split_whitespace().map(str::to_string).collect()
 }
 
-/// The connection's rate on 1:2, and the four classes under it, the
-/// three at `split` and the nodes' at their floor, as tc commands that
+/// The connection's rate on 1:2, and the four classes under it at
+/// `split`, the nodes' at its floor, as tc commands that
 /// `verb` each class: replace or change. The nodes' class is beside
 /// Joel's and the VPN's in priority, since what Joel types into a
 /// session elsewhere and the answers lent to him ride it, and like every
@@ -891,12 +954,7 @@ fn classes(verb: &str, dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> 
             (agents, split.agents_most.map_or(rate, kbit)),
             1,
         ),
-        class(
-            "1:2",
-            NODE_CLASS,
-            (node_floor(rate).max(LEAST_KBIT), rate),
-            0,
-        ),
+        class("1:2", NODE_CLASS, (kbit(split.nodes), rate), 0),
     ]
 }
 
@@ -905,8 +963,9 @@ fn classes(verb: &str, dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> 
 /// names its tin there, as on a VPN, whose CAKE is its root. Agents' bulk,
 /// 2:1, is sent to theirs by a filter. HTB puts the VPN's packets, given
 /// 1:4, and the nodes', given 1:6, in their classes itself; the nodes'
-/// CAKE shares theirs between their tunnels, flow by flow. Every command replaces, and the filter has a
-/// handle, so running them again makes nothing twice.
+/// CAKE shares theirs between their tunnels, flow by flow. Every command
+/// replaces, and the filter has a handle, so running them again makes
+/// nothing twice.
 pub fn tree(dev: &str, rate: u64, split: &Split) -> Vec<Vec<String>> {
     let mut all = classes("replace", dev, rate, split);
     all.extend([
@@ -1017,6 +1076,17 @@ pub fn adopt(link: &str, ifb: &str, (rate, split): (u64, &Split), down: u64) -> 
 /// nodes'. A shaper from before the nodes' class has none, so its queues
 /// are built anew rather than adopted without it.
 pub fn laned(json: &str) -> bool {
+    lanes_in(json, true)
+}
+
+/// Whether a connection's queues hold the lanes as this version or one
+/// from before the nodes' class left them: what a link the shaper no
+/// longer holds is swept of.
+pub fn laned_by_any(json: &str) -> bool {
+    lanes_in(json, false)
+}
+
+fn lanes_in(json: &str, nodes: bool) -> bool {
     let Ok(serde_json::Value::Array(all)) = serde_json::from_str::<serde_json::Value>(json) else {
         return false;
     };
@@ -1028,7 +1098,7 @@ pub fn laned(json: &str) -> bool {
         && has("cake", "1:3")
         && has("fq_codel", "1:4")
         && has("cake", AGENTS_CLASS)
-        && has("cake", NODE_CLASS)
+        && (!nodes || has("cake", NODE_CLASS))
 }
 
 /// Takes every filter off the queues `json` lists on `dev` but its ingress,
@@ -1626,6 +1696,7 @@ mod tests {
             agents_vpn: agents.1,
             agents_held: None,
             relay_lane: 0.0,
+            nodes: 0.0,
         }
     }
 
@@ -2789,6 +2860,7 @@ mod tests {
             vpn: 8_000.0,
             agents: 1_000.0,
             agents_most: None,
+            nodes: 0.0,
             unsent: false,
         };
         let little = Split {
@@ -2814,6 +2886,14 @@ mod tests {
             held.moved_from(&was, RATE),
             "holding agents at the same rate wasn't a move"
         );
+        let nodes = Split {
+            nodes: 200.0,
+            ..was
+        };
+        assert!(
+            nodes.moved_from(&was, RATE),
+            "the nodes' floor rising two hundredths wasn't a move"
+        );
     }
 
     // A change that partly failed may have capped agents' class, or left
@@ -2826,6 +2906,7 @@ mod tests {
             vpn: 8_000.0,
             agents: 1_000.0,
             agents_most: None,
+            nodes: 0.0,
             unsent: false,
         };
         // Under their share, and at their floor, where the cap moves only
@@ -3154,9 +3235,10 @@ mod tests {
     fn the_tree_puts_each_lane_under_the_rate_and_lets_each_borrow_it_all() {
         let split = Split {
             joel: 1_240.4,
-            vpn: 8_759.6,
+            vpn: 4_259.6,
             agents: 0.0,
             agents_most: None,
+            nodes: 4_500.0,
             unsent: false,
         };
         let all = words(&tree("wlan0", 10_000, &split));
@@ -3167,7 +3249,7 @@ mod tests {
             "tc class replace dev wlan0 parent 1:2 classid 1:3 htb \
              rate 1240kbit ceil 10000kbit prio 0 quantum 1514",
             "tc class replace dev wlan0 parent 1:2 classid 1:4 htb \
-             rate 8760kbit ceil 10000kbit prio 0 quantum 1514",
+             rate 4260kbit ceil 10000kbit prio 0 quantum 1514",
             "tc class replace dev wlan0 parent 1:2 classid 1:5 htb \
              rate 8kbit ceil 10000kbit prio 1 quantum 1514",
             "tc class replace dev wlan0 parent 1:2 classid 1:6 htb \
@@ -3185,6 +3267,7 @@ mod tests {
             vpn: 7_000.0,
             agents: 1_759.6,
             agents_most: Some(1_759.6),
+            nodes: 0.0,
             unsent: false,
         };
         let line = "tc class change dev wlan0 parent 1:2 classid 1:5 htb \
@@ -3261,26 +3344,114 @@ mod tests {
             !laned(&before_the_nodes),
             "lanes with no nodes' class were adopted, so the nodes' tunnels would go unclassed"
         );
+        assert!(
+            laned_by_any(&before_the_nodes) && laned_by_any(lanes),
+            "lanes from before the nodes' class wouldn't be swept"
+        );
+        assert!(!laned_by_any(one), "the one CAKE was swept as lanes");
     }
 
-    // The four classes' rates add up to the connection's: the split shares
-    // out what the nodes' floor leaves, and the floor never takes over half
-    // a slow network's rate.
+    // The nodes' floor follows what their CAKE carried: all of its most
+    // while it queues or drops, a quarter past their use otherwise, and
+    // never over half a slow network's rate.
     #[test]
-    fn the_nodes_floor_comes_off_what_the_split_shares() {
-        assert_eq!(node_floor(10_800), 4_500);
-        assert!((shared(10_800) - 6_300.0).abs() < 1e-9);
+    fn the_nodes_floor_follows_what_they_carry() {
+        assert_eq!(node_most(10_800), 4_500);
         assert_eq!(
-            node_floor(3_000),
+            node_most(3_000),
             1_500,
             "a slow network gave the nodes most of it"
         );
-        assert!((shared(3_000) - 1_500.0).abs() < 1e-9);
-        assert_eq!(node_floor(0), 0);
-        assert!(shared(0).abs() < 1e-9, "no rate still shared something");
-        let mut lanes = Lanes::default();
-        let split = lanes.at(shared(10_800));
-        let assured: Vec<u64> = classes("change", "wlan0", 10_800, &split)
+        assert!(
+            (node_floor(4_500.0, 100.0, true) - 4_500.0).abs() < 1e-9,
+            "queued nodes weren't given their most"
+        );
+        assert!(
+            (node_floor(4_500.0, 2_000.0, false) - 2_500.0).abs() < 1e-9,
+            "nodes carrying 2,000 weren't given a quarter past it"
+        );
+        assert!(
+            (node_floor(4_500.0, 9_000.0, false) - 4_500.0).abs() < 1e-9,
+            "the floor passed its most"
+        );
+        let mut nodes = Nodes::default();
+        let at = |bytes, drops, backlog| {
+            Some(NodeQueue {
+                bytes,
+                drops,
+                backlog,
+            })
+        };
+        let first = nodes.floor(at(0, 0, 0), 0.0, 10_800);
+        assert!(first.abs() < 1e-9, "a first read gave a floor of {first}");
+        // 250,000 bytes in a second is 2,000 kbit/s.
+        let busy = nodes.floor(at(250_000, 0, 0), 1.0, 10_800);
+        assert!((busy - 2_500.0).abs() < 1e-9, "busy nodes got {busy}");
+        let queued = nodes.floor(at(500_000, 0, 3_000), 2.0, 10_800);
+        assert!((queued - 4_500.0).abs() < 1e-9, "queued nodes got {queued}");
+        let dropped = nodes.floor(at(750_000, 1, 0), 3.0, 10_800);
+        assert!(
+            (dropped - 4_500.0).abs() < 1e-9,
+            "dropping nodes got {dropped}"
+        );
+        let kept = nodes.floor(None, 4.0, 3_000);
+        assert!(
+            (kept - 1_500.0).abs() < 1e-9,
+            "a failed read on a slow link kept {kept}"
+        );
+        let again = nodes.floor(at(750_000, 1, 0), 5.0, 10_800);
+        assert!(
+            (again - 1_500.0).abs() < 1e-9,
+            "a read after a failure was a rate: {again}"
+        );
+        let idle = nodes.floor(at(750_000, 1, 0), 6.0, 10_800);
+        assert!(idle.abs() < 1e-9, "idle nodes kept a floor of {idle}");
+    }
+
+    // The split shares out what the nodes' floor leaves, so the five classes
+    // add up to the connection's rate, and idle nodes leave the VPN all of
+    // what they'd have been given.
+    #[test]
+    fn the_split_shares_what_the_nodes_floor_leaves() {
+        let busy = Seen {
+            rate: 10_800.0,
+            nodes: 4_500.0,
+            ..Seen::default()
+        };
+        let idle = Seen { nodes: 0.0, ..busy };
+        let (with, without) = (
+            Lanes::default().split(&busy, 1.0),
+            Lanes::default().split(&idle, 1.0),
+        );
+        assert!(
+            (with.nodes - 4_500.0).abs() < 1e-9,
+            "the split gave the nodes {}",
+            with.nodes
+        );
+        let shared = |s: &Split| s.joel + s.vpn + s.agents;
+        assert!(
+            (shared(&with) - 6_300.0).abs() < 1.0,
+            "the lanes shared {} of what 4,500 for the nodes leaves",
+            shared(&with)
+        );
+        assert!(
+            without.vpn - with.vpn > 4_000.0,
+            "idle nodes still held the VPN at {} against {}",
+            with.vpn,
+            without.vpn
+        );
+        let slow = Seen {
+            rate: 3_000.0,
+            nodes: 2_500.0,
+            ..busy
+        };
+        let slow = Lanes::default().split(&slow, 1.0);
+        assert!(
+            (slow.nodes - 1_500.0).abs() < 1e-9,
+            "the nodes took {} of 3,000",
+            slow.nodes
+        );
+        let assured: Vec<u64> = classes("change", "wlan0", 10_800, &with)
             .iter()
             .skip(1)
             .filter_map(|c| {

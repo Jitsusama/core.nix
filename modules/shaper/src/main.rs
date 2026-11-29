@@ -406,6 +406,8 @@ struct Shaped {
     /// What the model relay sent and was kept at the last split of the
     /// VPN riding the link, for its status; nothing while none rides it.
     relayed: lanes::Relayed,
+    /// What the nodes' CAKE carried, for the floor their class is given.
+    nodes: lanes::Nodes,
 }
 
 impl Shaped {
@@ -437,10 +439,13 @@ impl Shaped {
                 flows: tin.flows,
                 dropped: Some(tin.drops + tin.marks),
             });
-        // The split shares out what the nodes' floor leaves.
-        let rate = lanes::shared(self.applied.0);
+        let rate = float(self.applied.0);
+        let nodes = self
+            .nodes
+            .floor(qdisc::node_queue(&json), t, self.applied.0);
         let seen = lanes::Seen {
             rate,
+            nodes,
             joel_straight: joel,
             joel_vpn: inside.0,
             agents_straight: bulk,
@@ -478,7 +483,7 @@ impl Shaped {
             return;
         }
         self.lanes.let_agents_go();
-        let split = self.lanes.at(lanes::shared(self.applied.0));
+        let split = self.lanes.at(float(self.applied.0));
         let took = run_all(lanes::change(&self.uplink.name, self.applied.0, &split));
         self.sent_split(split, took);
     }
@@ -720,7 +725,7 @@ fn start(
     );
     let (up, down) = (held_up.rate, held_down.rate);
     let mut lanes = lanes::Lanes::default();
-    let split = lanes.at(lanes::shared(up));
+    let split = lanes.at(float(up));
     // A read that failed leaves the link as it is, to be taken up once one
     // answers.
     if !install(&uplink.name, &ifb, (up, &split), down, false) {
@@ -773,6 +778,7 @@ fn start(
         split_at: None,
         straight_tins: qdisc::TinRates::default(),
         relayed: lanes::Relayed::default(),
+        nodes: lanes::Nodes::default(),
     };
     shaped.read_upload();
     Some(shaped)
@@ -2033,7 +2039,7 @@ fn look(
                 if queues_gone(seen, s.download.straight()) {
                     eprintln!("{}'s queues were gone; putting them back", s.uplink.name);
                     s.holding = None;
-                    s.split = s.lanes.at(lanes::shared(s.up.rate));
+                    s.split = s.lanes.at(float(s.up.rate));
                     if install(
                         &s.uplink.name,
                         &s.ifb,
@@ -2820,7 +2826,7 @@ fn apply(s: &mut Shaped, most: u64) {
     if due(up, s.applied.0, s.under) {
         // The lanes move with the rate at once, so the classes never
         // promise more than it.
-        let split = s.lanes.at(lanes::shared(up));
+        let split = s.lanes.at(float(up));
         let took = run_all(lanes::change(&s.uplink.name, up, &split));
         if took {
             s.applied.0 = up;
@@ -3059,7 +3065,7 @@ fn sweep(kept: &BTreeSet<String>) {
         let Some(json) = queues_of(&name) else {
             continue;
         };
-        if qdisc::ours(&json) || lanes::laned(&json) || qdisc::vpn_ours(&json) {
+        if qdisc::ours(&json) || lanes::laned_by_any(&json) || qdisc::vpn_ours(&json) {
             let _ = sh(&words(&format!("tc qdisc del dev {name} root")));
             let _ = sh(&words(&format!("tc qdisc del dev {name} ingress")));
         }
@@ -3784,6 +3790,7 @@ mod tests {
             vpn: 6_000.0,
             agents: 3_000.0,
             agents_most,
+            nodes: 0.0,
             unsent: false,
         };
         // Agents' cap is the floor's, not their share of their lane, so

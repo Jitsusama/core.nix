@@ -230,12 +230,13 @@ chain classify {
   socket cgroupv2 level 5 @typed5 goto best
 
   # What the mycelium nodes send straight, their tunnels, goes by the
-  # nodes' class, with a floor of its own (src/lanes.rs). Kept in Joel's
-  # class, they were sized from his own lane: on 29 November, with him
-  # asleep, it held them to about 1 Mbit/s and dropped half their packets,
-  # and no run reached a cloud node; in agents' class, sized from agents'
-  # wait, they fared little better. Their downloads take bulk's tin. The home network went local above. One
-  # line, as the build's check leaves it out.
+  # nodes' class, with a floor that follows what they carry (src/lanes.rs).
+  # Kept in Joel's class, they were sized from his own lane: on 29
+  # November, with him asleep, it held them to about 1 Mbit/s and dropped
+  # half their packets, and no run reached a cloud node; in agents' class,
+  # sized from agents' wait, they fared little better. Their downloads
+  # take bulk's tin. The home network went local above. One line, as the
+  # build's check leaves it out.
   socket cgroupv2 level 5 @node5 goto agents
 
   # What else agents.slice sends that no rule above sorted: a key agent's

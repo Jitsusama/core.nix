@@ -808,7 +808,10 @@ mod tests {
             ),
             "a node's bulk doesn't go to the nodes' class"
         );
-        assert!(at("ct mark and 0x07000000 == 0x01000000 ip6 dscp cs0") < to_class);
+        assert!(
+            at("ct mark and 0x07000000 == 0x01000000 ip6 dscp cs0") < to_class,
+            "a node's bulk leaves before Wi-Fi's CS1 marks it background"
+        );
         assert!(
             to_class < at("ct mark and 0x07000000 == 0x01000000 meta priority set 2:1"),
             "agents' bulk takes a node's tunnel before the nodes' class can"
