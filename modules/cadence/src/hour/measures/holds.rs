@@ -195,6 +195,17 @@ pub fn holds_while(sent: &[Message], asks: &str, now: i64, parked: &BTreeSet<Str
         .collect();
     undated.sort_by_key(|&(at, _)| at);
     let clean = |text: &str| text.replace(char::is_control, " ");
+    // A hold sent as `STOPPED` that no standing stop keeps is the harness's
+    // to end, and that address is no cell's, so the measure's owner answers
+    // for it: asked of `STOPPED`, it would be put to nobody (#7532's whole
+    // round, F52, F54).
+    let holder = |m: &Message| {
+        if m.from == STOPPED {
+            OWNER.to_owned()
+        } else {
+            clean(&m.from)
+        }
+    };
     Measure {
         key: KEY.to_owned(),
         class: Class::Slip,
@@ -203,11 +214,11 @@ pub fn holds_while(sent: &[Message], asks: &str, now: i64, parked: &BTreeSet<Str
         target: Some(0.0),
         owner: undated
             .first()
-            .map_or_else(|| OWNER.to_owned(), |(_, m)| clean(&m.from)),
+            .map_or_else(|| OWNER.to_owned(), |(_, m)| holder(m)),
         behind: undated
             .iter()
             .map(|(_, m)| {
-                let (id, from) = (clean(short_id(&m.id)), clean(&m.from));
+                let (id, from) = (clean(short_id(&m.id)), holder(m));
                 format!("[{id}] {} · {from}", short(&clean(&m.text)))
             })
             .collect(),
