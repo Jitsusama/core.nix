@@ -25,7 +25,7 @@ use crate::rate::{float, whole};
 /// The conntrack mark's bits the shaper owns: the class, 1 to 4 in CAKE's
 /// tin order (bulk, best effort, video, voice), and a bit for local
 /// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000,
-/// and of 0x1000_0000, which shaper.nft sets on a node's tunnel and only
+/// and of `0x1000_0000`, which shaper.nft sets on a node's tunnel and only
 /// the upload's own rule reads, so ctinfo never copies it.
 pub const CLASS_MASK: u32 = 0x0700_0000;
 pub const LOCAL_BIT: u32 = 0x0800_0000;
