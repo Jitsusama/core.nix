@@ -16,11 +16,15 @@ Item {
     // time counted from when the step that began it really ran. A QML Timer
     // is stepped by the animation driver's ticks, about 16 ms apart
     // offscreen, and starts from the last one, so it ends up to a tick
-    // either side of the wall clock this reads. Each wrong rule the cases
-    // guard against (timed from showing or the change, never restarted,
-    // kept seen once hidden) spends 100 ms or more earlier than right, or
-    // at the 1 s cap, and a meter lasting twice its moment 150 ms late.
-    readonly property int early: 30
+    // either side of the wall clock this reads. A hold too short to be
+    // counted as one (under `held`) just before a step moves that tick
+    // back by the hold, so `early` covers both, as `late` does a hold
+    // between a step and its spending. Each wrong rule the cases guard
+    // against (timed from showing or the change, never restarted, kept
+    // seen once hidden) spends 100 ms or more earlier than right, or at the
+    // 1 s cap, and a meter lasting twice its moment 150 ms late, past
+    // either bound even with such a hold.
+    readonly property int early: 45
     readonly property int late: 70
     // A busy builder holds this thread for as long as it likes, as one
     // fired the first case's spending 68 ms late (2026-11-27). Held where a
@@ -35,7 +39,7 @@ Item {
     // thread held more than `held` before the spending. Then it's tried
     // again, and fails, naming both, only when that was so on every try. A
     // try where nothing moved it fails at once.
-    readonly property int held: 40
+    readonly property int held: 25
     readonly property int stepLate: 25
     readonly property int tries: 5
 
@@ -146,7 +150,7 @@ Item {
             }
             tried += 1;
             if (tried < tries) {
-                console.log(`${one.name}: judged wrong as ${why}, so it's tried again`);
+                console.log(`${error.message}; ${why}, so it's tried again`);
                 begin();
                 return;
             }
