@@ -24956,6 +24956,10 @@ esac
             serde_json::from_slice(&fs::read(&record).expect("its record")).expect("a record");
         parked["parked"] = json!(true);
         fs::write(&record, parked.to_string()).expect("its program parks");
+        // Sessions are judged apart from the node's loop, so an ask taken
+        // before the judgement lands would find neither session at all.
+        listed(socket.clone(), "s-here").await;
+        listed(socket.clone(), "s-beside").await;
         asks_below(&socket, 7001);
         assert_eq!(
             ask(
