@@ -2418,17 +2418,55 @@ pub(super) mod tests {
     }
 
     #[test]
-    fn the_persons_own_machine_takes_a_session_a_room_refuses() {
+    fn a_session_a_room_refuses_goes_to_other_cloud_ground_then_the_persons_own() {
+        let mut cloud = machine("wren", 20.0);
+        cloud.declared.as_mut().expect("declared").costs_money = true;
         let mut realm = vec![
             machine("skiff", 86.0),
-            machine("osprey", 20.0),
+            machine("osprey", 4.6),
             a_room("tern", 4.6),
+            cloud,
         ];
         realm[2].declared.as_mut().expect("declared").leaves_at = Some(now() + PIN);
         assert_eq!(
             carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "a room that leaves too soon for a carried session leaves it to wren, the \
+             person's cloud machine, though osprey has more room"
+        );
+        realm.pop();
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
             Some(("s1", "osprey")),
-            "a room that leaves too soon for a carried session leaves it to osprey"
+            "with no other cloud ground, it leaves it to osprey"
+        );
+    }
+
+    #[test]
+    fn a_worker_takes_a_session_a_room_and_the_persons_own_refuse() {
+        use crate::declared::{Effect, Taint};
+        let serviced = |mut machine: Machine| {
+            let taints = &mut machine.declared.as_mut().expect("declared").taints;
+            taints.push(Taint {
+                key: "serviced".to_owned(),
+                effect: Effect::Never,
+                why: "it is being serviced".to_owned(),
+            });
+            machine
+        };
+        let mut worker = machine("osprey", 20.0);
+        worker.worker = true;
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        let realm = vec![
+            machine("skiff", 86.0),
+            serviced(machine("wren", 4.6)),
+            worker,
+            serviced(a_room("tern", 4.6)),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "osprey")),
+            "with tern and wren refusing, osprey, a worker, takes it"
         );
     }
 
