@@ -1699,7 +1699,8 @@ mod tests {
         /// link that keeps dropping.
         flapping: BTreeMap<String, usize>,
         /// The sessions, by id, listed once started under another
-        /// session's id there, as a session the node there mistook.
+        /// session's id there, at the address they went by here, as a
+        /// session the node there mistook.
         misnamed: BTreeSet<String>,
         /// Words each start's attach ends with, past its held id.
         attach_also: Vec<String>,
@@ -3203,7 +3204,9 @@ mod tests {
     }
 
     #[test]
-    fn a_session_running_there_under_another_id_fails_the_carry() {
+    fn a_session_there_at_its_address_alone_fails_the_carry() {
+        // Its address there is the one it went by here; only its id
+        // tells it from another session at that address.
         let mut realm = Realm {
             misnamed: ["s-naps02"].map(str::to_owned).into(),
             ..realm()
@@ -3212,12 +3215,12 @@ mod tests {
         assert_eq!(
             done,
             Err(Failed { step: Step::Answer }),
-            "a session runs there only as its own id, not another running there"
+            "a session runs there by its id, not by the address it went by"
         );
         let said = last_said(&lines);
         assert!(
             said.contains("NAPS02") && !said.contains("BUSY01"),
-            "naming the one listed under another id, not one running there: {said}"
+            "naming the one there at its address under another id: {said}"
         );
     }
 
