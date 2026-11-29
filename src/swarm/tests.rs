@@ -811,6 +811,28 @@ fn a_short_a_keyboard_types_is_kept_and_one_it_cannot_is_not() {
 }
 
 #[test]
+fn a_non_joiner_is_kept_only_after_a_letter_that_joins_onward() {
+    // Alef joins the letter before it but never the one after, so a
+    // non-joiner after it parts nothing and wren's name is refused; after
+    // beh, which joins both ways, it parts the two behs and is kept.
+    let refused = "\u{627}\u{200C}\u{628}";
+    let kept = "\u{628}\u{200C}\u{628}";
+    let mut wren = swarm();
+    wren.teams[1]["swarm"] = json!(refused);
+    assert!(
+        !typed(&wren).iter().any(|name| name == refused),
+        "a non-joiner after alef was kept: {:?}",
+        typed(&wren)
+    );
+    wren.teams[1]["swarm"] = json!(kept);
+    assert!(
+        typed(&wren).iter().any(|name| name == kept),
+        "a non-joiner after beh was refused: {:?}",
+        typed(&wren)
+    );
+}
+
+#[test]
 fn a_name_a_quest_gave_and_that_is_held_back_says_why_it_reaches_no_team() {
     // Harbour's quest names it with a character a shell reads otherwise,
     // so the name is held back, and asking for it says whose it was;
