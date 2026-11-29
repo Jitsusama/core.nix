@@ -412,6 +412,14 @@ def gives_way_as_it_loses(machine: BaseMachine, wifid: Wifid) -> None:
             " | grep -qE '^wlan2 reached 02:00:00:00:05:00 [0-9]+ ms after it was asked'",
             timeout=timedelta(seconds=30),
         )
+        # What the move cost the call is said once it lands, named as a give-way. Asked, its
+        # gap is timed from the step off the first, or bounded by the ask, never unseen.
+        machine.wait_until_succeeds(
+            f"journalctl -o cat -u wifid --after-cursor='{since}'"
+            " | grep -qE '^wlan2 moved from 02:00:00:00:00:00 to 02:00:00:00:05:00 during a"
+            " call, giving way from a fading link, off the air ([0-9]+ ms$|at most the )'",
+            timeout=timedelta(seconds=30),
+        )
     finally:
         # Its caller undoes the loss and the call, whatever fails here. Read without failing,
         # so a journal that can't be read never hides why the give-way failed, though a read
