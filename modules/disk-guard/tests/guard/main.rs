@@ -24,6 +24,7 @@ mod desktop;
 mod discover;
 mod disks;
 mod entries;
+mod filesystem;
 mod finished;
 mod footprint;
 #[cfg(target_os = "linux")]

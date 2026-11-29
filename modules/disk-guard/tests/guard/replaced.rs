@@ -711,8 +711,13 @@ fn a_scratch_entry_is_dated_by_the_last_open_heard_in_it() {
 // Older guards wrote their uses with no scratch, and must still read.
 #[test]
 fn uses_written_before_scratch_was_heard_still_read() {
-    let uses: Uses = serde_json::from_str(r#"{"opened":{},"watched":{}}"#).unwrap();
-    assert!(uses.scratch.is_empty());
+    let uses: Uses = serde_json::from_str(r#"{"opened":{},"watched":{}}"#)
+        .expect("uses written before scratch was heard didn't read");
+    assert!(
+        uses.scratch.is_empty(),
+        "uses with no scratch read as heard: {:?}",
+        uses.scratch
+    );
 }
 
 fn names(dir: &Path) -> Vec<String> {

@@ -1,12 +1,12 @@
 //! The guard's hold on this machine: what its processes are doing, read
-//! from `/proc`, its filesystems, and reclaiming what a survey offered.
+//! from `/proc`, and reclaiming what a survey offered.
 
 use crate::activity::{self, Process, Use};
 use crate::anchor::Dir;
-use crate::band::{Band, Space, Thresholds};
+use crate::band::{Band, Thresholds};
 use crate::commands::{self, Job, Output, Ran};
-use crate::pace::{Pacer, Settling, Stopped};
-use crate::pass::{Disk, Outcome, Reclaimer};
+use crate::pace::{Pacer, Stopped};
+use crate::pass::{Outcome, Reclaimer};
 use crate::plan::Candidate;
 use crate::reclaim::{self, Looker};
 use crate::replaced::Uses;
@@ -229,91 +229,9 @@ impl Looker for Scan {
     }
 }
 
-/// One filesystem, measured and settled through a path on it. It settles
-/// hurried, asking for a commit, unless it's patient.
-pub struct Filesystem {
-    path: PathBuf,
-    started: Instant,
-    settling: Settling,
-    pacer: Option<Rc<RefCell<Pacer>>>,
-    images: Vec<PathBuf>,
-}
-
-impl Filesystem {
-    pub fn new(path: &Path) -> Self {
-        Filesystem {
-            path: path.to_owned(),
-            started: Instant::now(),
-            settling: Settling::Hurried,
-            pacer: None,
-            images: Vec::new(),
-        }
-    }
-
-    /// Settles the filesystems at `images` first, each an image on this one
-    /// that discards what it frees, as its journal commits: until then what
-    /// a pass took there hasn't come back here to be measured.
-    #[must_use]
-    pub fn after(mut self, images: Vec<PathBuf>) -> Self {
-        self.images = images;
-        self
-    }
-
-    /// Settles through `pacer`, which beats while a settle waits, since a
-    /// patient one waits out the filesystem's next commit.
-    #[must_use]
-    pub fn paced(mut self, pacer: Rc<RefCell<Pacer>>) -> Self {
-        self.pacer = Some(pacer);
-        self
-    }
-
-    /// Settles by waiting for the filesystem's own commit, for a pass that
-    /// can wait.
-    #[must_use]
-    pub fn patient(mut self) -> Self {
-        self.settling = Settling::Patient;
-        self
-    }
-}
-
-impl Disk for Filesystem {
-    fn space(&mut self) -> io::Result<Space> {
-        crate::sys::space(&self.path).map_err(|error| doing("measuring its space", &error))
-    }
-
-    fn settle(&mut self) -> io::Result<()> {
-        let (path, settling) = (self.path.clone(), self.settling);
-        let images = self.images.clone();
-        let settle = move || {
-            for image in &images {
-                crate::sys::settle(image, Settling::Hurried)?;
-            }
-            crate::sys::settle(&path, settling)
-        };
-        let settled = match &self.pacer {
-            Some(pacer) => pacer
-                .borrow_mut()
-                .waiting(settle)
-                .unwrap_or_else(|Stopped| Err(io::Error::other(STOPPED))),
-            None => settle(),
-        };
-        settled.map_err(|error| doing("settling what went", &error))
-    }
-
-    fn now(&self) -> f64 {
-        self.started.elapsed().as_secs_f64()
-    }
-}
-
-/// An error that says what the pass was doing when it came, so the
-/// journal's "failed" tells measuring from settling.
-fn doing(what: &str, error: &io::Error) -> io::Error {
-    io::Error::new(error.kind(), format!("{what}: {error}"))
-}
-
 /// What the journal says of a reclaim the guard's stop cut short, whether
 /// it was a command or a wait.
-const STOPPED: &str = "it was stopped with the guard";
+pub(crate) const STOPPED: &str = "it was stopped with the guard";
 
 /// A reclaim the guard's stop cut short is kept, not failed: the stop was
 /// asked for, by a switch or a shutdown, and the next pass tries again. As

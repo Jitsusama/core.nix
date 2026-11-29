@@ -1,9 +1,9 @@
 use crate::procs::{LOCKS, link, stat, text};
 use disk_guard::activity::Use;
 use disk_guard::band::{Band, Thresholds};
-use disk_guard::host::{Elsewhere, Filesystem, Reclaim, Scan};
+use disk_guard::host::{Elsewhere, Reclaim, Scan};
 use disk_guard::pace::Pacer;
-use disk_guard::pass::{Disk, Outcome, Reclaimer};
+use disk_guard::pass::{Outcome, Reclaimer};
 use disk_guard::plan::{Candidate, Class};
 use disk_guard::reclaim::Looker;
 use disk_guard::replaced::Uses;
@@ -775,19 +775,6 @@ fn a_pass_keeps_on_while_no_other_disk_is_worse_than_it_was_or_than_its_own() {
         !gives_way(Band::CriticallyFull, Band::Healthy, Band::NearlyFull),
         "a pass on a critically full disk gave way to one less short of room"
     );
-}
-
-#[test]
-fn a_filesystem_is_measured_and_settled_where_it_lies() {
-    let root = tempfile::tempdir().unwrap();
-    let mut disk = Filesystem::new(root.path());
-    let space = disk.space().unwrap();
-    assert!(space.total > 0 && space.free <= space.total, "{space:?}");
-    disk.settle().unwrap();
-    let before = disk.now();
-    std::thread::sleep(Duration::from_millis(5));
-    let now = disk.now();
-    assert!(now > before, "the clock went from {before} to {now}");
 }
 
 #[test]

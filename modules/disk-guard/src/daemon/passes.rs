@@ -8,7 +8,8 @@ use crate::clock::Tick;
 use crate::config::Source;
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::{Walk, Walked};
-use crate::host::{FRESH, Filesystem, Reclaim, Scan};
+use crate::filesystem::Filesystem;
+use crate::host::{FRESH, Reclaim, Scan};
 use crate::journal::{Journaled, Line};
 use crate::pace::{Monotonic, Pacer, Probe};
 use crate::pass::{End, Goal, pass};
@@ -18,7 +19,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 use std::{fs, io};
 
