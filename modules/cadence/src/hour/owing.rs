@@ -2469,9 +2469,10 @@ mod tests {
         );
     }
 
-    /// An ask with no owner slips as `words · `, with nothing after the
-    /// mark (slips.rs); filed to no owner, it was put to nobody (#7532's
-    /// round, F2).
+    /// `slips()` names the asks list's keeper for an ask with no owner, so
+    /// this line, ending at its mark, is `by_owner`'s guard for any routed
+    /// line naming none, as a hand-written or older card's might: filed to
+    /// no owner, it was put to nobody (#7532's rounds, F2, F53, F79).
     #[test]
     fn a_slipped_date_naming_no_owner_goes_to_the_measures_owner() {
         let mut slips = measure("slips", Class::Slip, 2.0, Some(0.0));
@@ -2507,6 +2508,9 @@ mod tests {
         );
     }
 
+    /// Each Slip measure the hour files, by its key: the slipped, parked,
+    /// at-risk and told-late dates' in each kind, and the holds
+    /// (#7532's whole round, F82).
     #[test]
     fn only_each_kinds_slips_and_the_holds_are_split_by_owner() {
         let split = |key: &str| {
@@ -2521,7 +2525,11 @@ mod tests {
             holds::KEY,
             "slips-parked",
             "slips-parked-derived",
-            "slips-moved",
+            "slips-parked-carried",
+            "dates-at-risk",
+            "dates-at-risk-derived",
+            told_late::KEY,
+            "dates-told-late-carried",
         ]
         .into_iter()
         .filter(|key| split(key))

@@ -15,7 +15,9 @@ pub const SLIPS: &str = "slips";
 /// list's dates, which can name its owner. Filed to no owner, its line
 /// would be put to nobody, and following the oldest slip's owner, it
 /// would move whenever that one did (#7532's second round, F25, F26).
-pub const KEEPER: &str = "J7XHQN";
+/// It's the asks list's keeper, named once (#7532's whole round, F51,
+/// F60, F64, F70).
+pub const KEEPER: &str = super::unproven::KEEPER;
 
 /// A date that slipped: when it was due, the ask's words and its owner.
 type Slip = (i64, String, String);
