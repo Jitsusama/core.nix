@@ -306,9 +306,14 @@ let
         Service = {
           # It says nothing to systemd: its host follows it on its socket.
           Type = "exec";
-          ExecStart = startOf host host.conversationHeapMb (lib.optional (
-            host.conversationHeapGrowingPercent != null
-          ) "--heap-growing-percent=${toString host.conversationHeapGrowingPercent}") [ "--child" ];
+          ExecStart = startOf host host.conversationHeapMb (
+            lib.optional (
+              host.conversationHeapGrowingPercent != null
+            ) "--heap-growing-percent=${toString host.conversationHeapGrowingPercent}"
+            ++ lib.optional (
+              host.conversationSemiSpaceMb != null
+            ) "--max-semi-space-size=${toString host.conversationSemiSpaceMb}"
+          ) [ "--child" ];
           Environment = environmentOf realm host false (
             {
               PI_HOST_CHILD_KEY = key;
@@ -571,6 +576,21 @@ in
               that node.
             '';
           };
+          conversationSemiSpaceMb = lib.mkOption {
+            type = lib.types.nullOr (lib.types.ints.between 1 64);
+            default = null;
+            description = ''
+              The most each half of each conversation's young generation may
+              grow to, in MB, as node's --max-semi-space-size. V8 lets it grow
+              to 16 MB a half on a 64-bit machine and keeps what it grew to
+              resident; a smaller cap keeps less resident in each
+              conversation, for a few more short scavenges.
+              Unset, V8 picks its own. Every node release takes the flag, so
+              unlike the growth percent it needs no proof that the node takes
+              it. It reaches only conversations in a unit of their own, on
+              Linux, as the growth percent does.
+            '';
+          };
           conversationHeapGrowthVouchedNode = lib.mkOption {
             type = lib.types.nullOr lib.types.path;
             default = null;
@@ -750,7 +770,7 @@ in
         assertion = given == [ ];
         message = "jitsusama.pi.hosts.${realm}.environment gives ${named}, which a pi host's unit clears: ${if one then "it" else "each"} could make the host's node run code nobody gave it. NODE_OPTIONS does so through --require or --import, or by opening the host's inspector with --inspect; NODE_PATH through a module a require finds there; NODE_COMPILE_CACHE through compiled code node reads back from its folder; LD_PRELOAD, LD_AUDIT and LD_LIBRARY_PATH through a library the loader loads; and OPENSSL_CONF and OPENSSL_MODULES through a module OpenSSL loads. ${
           if one then "Drop it." else "Drop each one."
-        } A host's node takes no option from a realm but its heap, set with heapMb, and V8's async context frame, set with asyncContextFrame; a conversation's own node takes its heap and its growth too, set with conversationHeapMb and conversationHeapGrowingPercent. The conversations' commands share the host's environment, so they get none of these from it: a command that needs one sets it itself.";
+        } A host's node takes no option from a realm but its heap, set with heapMb, and V8's async context frame, set with asyncContextFrame; a conversation's own node takes its heap, its growth and its young generation's cap too, set with conversationHeapMb, conversationHeapGrowingPercent and conversationSemiSpaceMb. The conversations' commands share the host's environment, so they get none of these from it: a command that needs one sets it itself.";
       }
     ) cfg
     ++ lib.mapAttrsToList (realm: host: {
