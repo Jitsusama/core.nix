@@ -3448,8 +3448,14 @@
     into the niri window it was asked for once the launcher has let go of the keys and while
     that window still has them, refusing a second while one is under way, never into one an
     agent's process is behind, above or below (pi, pi-spawner,
-    mycelium, the hosted runtime, or the agents' or jobs' slices), nor a kitty whose foreground
-    runs one or a multiplexer or that can't say, and writes one journal line for each type
+    mycelium, the hosted runtime, or the agents' or jobs' slices, kitty or not, whatever its
+    scope is named), nor one whose program is gone or can't be read,
+    nor a kitty listening where another program could answer for it, nor a kitty whose
+    abstract address another program holds or nothing listens at, nor a kitty whose
+    foreground runs one or a multiplexer or that can't say, nor a kitty window another may lie
+    over or that isn't the one the first look found, nor more than 5 s after it was asked, and
+    writes one journal line
+    for each type
     naming no secret, can't be read through /proc by the
     account's other processes nor write a core dump, says nothing of its own on the shell's pipe
     whether it ends well, fails or panics, ends once whatever ran it closes its end,
@@ -5789,6 +5795,11 @@
   the-launcher-says-what-counted-most = ''
     the launcher's journal names what counted most, the most first and a tie by name, no more
     than it's asked for, none that counted nothing, and nothing for none
+  '';
+  the-launcher-says-what-you-asked-for = ''
+    the launcher's Asked For reads what the cadence-spec daemon serves: still asking before it
+    answers, two asks in the order served under a warning head, the unread head with no rows when
+    cadence can't read the list, and no answer of its own once the daemon stops
   '';
   the-launcher-says-the-page-zathura-is-on = ''
     zathura's provider reads open-now's lines as each zathura's document, page and page count,
