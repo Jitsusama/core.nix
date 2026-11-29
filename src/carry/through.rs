@@ -350,12 +350,7 @@ impl Hands for Through {
     }
 
     fn wait(&mut self) -> bool {
-        if Instant::now() >= self.until
-            || self
-                .stopped
-                .as_ref()
-                .is_some_and(|it| it.load(Ordering::Relaxed))
-        {
+        if Instant::now() >= self.until || self.stopped() {
             return false;
         }
         thread::sleep(LOOK_EVERY);
@@ -368,6 +363,12 @@ impl Hands for Through {
 
     fn clock(&self) -> crate::timings::Clock {
         crate::timings::clock()
+    }
+
+    fn stopped(&self) -> bool {
+        self.stopped
+            .as_ref()
+            .is_some_and(|it| it.load(Ordering::Relaxed))
     }
 }
 
@@ -717,7 +718,7 @@ fn failed_why(output: &[u8], errors: &[u8], ended: ExitStatus) -> String {
     let errors = String::from_utf8_lossy(errors);
     let errors = errors.trim();
     if !errors.is_empty() {
-        return escaped_and_cut(errors, ERRORS_SAID);
+        return escaped_and_cut_between(errors, ERRORS_SAID);
     }
     let how = match (ended.code(), ended.signal()) {
         (Some(code), _) => format!("it exited {code}"),
@@ -747,6 +748,8 @@ const WHY_SAID: usize = 600;
 /// line's worth, since what fails before it can say why, a shell or the
 /// runtime under it, says so over several lines with the cause rarely
 /// in the first, yet short of a whole trace swamping the node's log.
+/// Cut from the middle ([`escaped_and_cut_between`]), as a trace's
+/// cause is most often at its end.
 const ERRORS_SAID: usize = 1000;
 
 /// `text`, something `pi-carry` said, as [`failed_why`] quotes it: its
@@ -762,6 +765,20 @@ fn escaped_and_cut(text: &str, most: usize) -> String {
     }
     let cut: String = escaped.chars().take(most).collect();
     format!("{cut}...")
+}
+
+/// `text` as [`escaped_and_cut`] quotes it, but cut from its middle: the
+/// first half of `most` characters and the last, with `...` between, so
+/// a trace keeps what was running as it began and the cause it ends on.
+fn escaped_and_cut_between(text: &str, most: usize) -> String {
+    let escaped = crate::declared::controls_escaped(text);
+    let count = escaped.chars().count();
+    if count <= most {
+        return escaped;
+    }
+    let head: String = escaped.chars().take(most / 2).collect();
+    let tail: String = escaped.chars().skip(count - (most - most / 2)).collect();
+    format!("{head}...{tail}")
 }
 
 /// Whether the node's `answer` to `"Takes"` finds the starts taken: only
@@ -1655,10 +1672,11 @@ mod tests {
             hands.until >= before + ANSWERED_WITHIN && hands.until <= after + ANSWERED_WITHIN,
             "the answer waits its own span from when it begins"
         );
+        assert!(!hands.stopped(), "nor has anyone stopped");
         stopped.store(true, Ordering::Relaxed);
         assert!(
-            !hands.wait(),
-            "and no longer once whoever carries has stopped"
+            !hands.wait() && hands.stopped(),
+            "and no longer once whoever carries has stopped, which it says"
         );
     }
 
@@ -1743,11 +1761,6 @@ mod tests {
             QUOTING.len() + LAST_SAID + "...".len(),
             "and cut, so one line can't swamp the node's log"
         );
-        assert!(
-            why.chars().count() <= 300,
-            "short of a log line's worth: {} characters",
-            why.chars().count()
-        );
         let quoted = |last: &str| {
             failed_why(last.as_bytes(), b"", ExitStatus::from_raw(1 << 8))
                 .strip_prefix(QUOTING)
@@ -1803,9 +1816,79 @@ mod tests {
             "escaped, its newlines too, not dropped: {why:?}"
         );
         assert_eq!(
-            why.strip_suffix("...").map(|cut| cut.chars().count()),
-            Some(ERRORS_SAID),
+            why.chars().count(),
+            ERRORS_SAID + "...".len(),
             "and cut, so its errors can't swamp the node's log"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_quotes_the_start_and_end_of_its_errors() {
+        // A trace says what ran first and the cause it failed on last.
+        let errors = format!(
+            "node: starting\n{}Error: ENOENT, no pi-carry\n",
+            "    at frame\n".repeat(400)
+        );
+        let why = failed_why(b"", errors.as_bytes(), ExitStatus::from_raw(1 << 8));
+        assert!(
+            why.starts_with("node: starting\\n    at frame"),
+            "its start: {why:?}"
+        );
+        assert!(
+            why.ends_with("at frame\\nError: ENOENT, no pi-carry"),
+            "and its end, where the cause is: {why:?}"
+        );
+        let (head, tail) = why.split_once("...").expect("marked where it was cut");
+        assert_eq!(
+            (head.chars().count(), tail.chars().count()),
+            (ERRORS_SAID / 2, ERRORS_SAID - ERRORS_SAID / 2),
+            "half of what it quotes from each end: {why:?}"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_escapes_c1_controls_and_delete() {
+        // U+009B is a terminal's one-character escape, as `\u{1b}[` is.
+        let failed = ExitStatus::from_raw(1 << 8);
+        let line = json!({"kind": "failed", "why": "harbour\u{9b}2J\u{7f}"}).to_string();
+        assert_eq!(
+            failed_why(line.as_bytes(), b"", failed),
+            "harbour\\u{9b}2J\\u{7f}",
+            "in its why"
+        );
+        assert_eq!(
+            failed_why(b"", "node:\u{9b}2J\u{7f}".as_bytes(), failed),
+            "node:\\u{9b}2J\\u{7f}",
+            "and in its errors"
+        );
+    }
+
+    #[test]
+    fn pi_carry_failing_escapes_the_marks_that_reorder_a_line() {
+        // Each turns or isolates the direction text runs in, so a why
+        // holding one could show the node's own words in another order.
+        use std::fmt::Write as _;
+
+        let marks = [
+            '\u{202a}', '\u{202b}', '\u{202c}', '\u{202d}', '\u{202e}', '\u{2066}', '\u{2067}',
+            '\u{2068}', '\u{2069}', '\u{200e}', '\u{200f}', '\u{61c}',
+        ];
+        let said: String = marks.iter().collect();
+        let escaped = marks.iter().fold(String::new(), |mut escaped, mark| {
+            write!(escaped, "\\u{{{:x}}}", u32::from(*mark)).expect("a string takes any write");
+            escaped
+        });
+        let failed = ExitStatus::from_raw(1 << 8);
+        let line = json!({"kind": "failed", "why": format!("harbour{said}")}).to_string();
+        assert_eq!(
+            failed_why(line.as_bytes(), b"", failed),
+            format!("harbour{escaped}"),
+            "in its why"
+        );
+        assert_eq!(
+            failed_why(b"", format!("node:{said}").as_bytes(), failed),
+            format!("node:{escaped}"),
+            "and in its errors"
         );
     }
 }

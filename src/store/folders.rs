@@ -655,15 +655,31 @@ impl Store for Folders {
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
         let file = format!("{}.newer", safe(machine)?);
-        let at = self
-            .superseded(machine)
-            .map_or_else(now, |last| now().max(last + 1));
+        // A last mark that can't be read refuses the ask, as one written
+        // without it might equal the mark the link holding the claim keeps;
+        // a read that fails heals by itself. One read whole but no mark at
+        // all never will, and no link can hold what it never parsed, so the
+        // ask writes a mark of its own over it.
+        let last = match self.superseded(machine) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            read => read?,
+        };
+        let at = last.map_or_else(now, |last| now().max(last + 1));
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
-    fn superseded(&self, machine: &str) -> Option<i64> {
-        let file = self.claims.join(format!("{}.newer", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
+        let file = self.claims.join(format!("{}.newer", safe(machine)?));
+        match fs::read_to_string(&file) {
+            Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}: {error}", file.display()),
+                )
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
@@ -750,12 +766,12 @@ impl Store for Folders {
         // A session of this machine's that ended here and runs on
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
-        // otherwise stand for it here as ended for good.
+        // otherwise stand for it here as ended for good. One parked here
+        // this boot still stands here, for its holder to start again.
         let presence = self.folder("presence")?;
         if let Some(held) = read_in::<Facts>(&presence, &file)
             && held.machine.as_deref() != Some(machine)
-            && (held.machine.is_some()
-                || self.own_lives(&held, &self.ended_processes().clone(), boot_id().as_deref()))
+            && self.stands(&held, boot_id().as_deref())
         {
             let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
@@ -2955,6 +2971,36 @@ mod tests {
     }
 
     #[test]
+    fn no_machine_speaks_for_a_session_parked_here_this_boot() {
+        let (_dir, store) = store();
+        let pid = std::process::id().cast_signed();
+        let parked = |boot: Option<String>| {
+            json!({"session": "dozing", "state": "parked",
+                   "owner": {"pid": pid, "bootId": boot}})
+        };
+        write_whole(&store.presence(), "dozing.json", &parked(boot_id()))
+            .expect("this machine's session is written");
+        store.ended(pid);
+        let there = json!({"session": "dozing", "title": "runs there"});
+        let refused = store.put_presence("dozing", "kestrel", &there);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "its holder starts it again here"
+        );
+
+        write_whole(
+            &store.presence(),
+            "dozing.json",
+            &parked(Some("an-earlier-boot".to_owned())),
+        )
+        .expect("parked before the machine restarted");
+        store
+            .put_presence("dozing", "kestrel", &there)
+            .expect("a park of an earlier boot has no holder left, so the Mac speaks for it");
+    }
+
+    #[test]
     fn a_sessions_leases_elsewhere_are_kept_apart_from_this_machines_and_go_with_it() {
         let (_dir, store) = store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix",
@@ -3021,13 +3067,34 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_writes_over_a_mark_that_is_no_mark() {
+        let (_dir, store) = store();
+        fs::write(store.claims.join("kestrel.newer"), "torn").expect("a garbled mark");
+        assert_eq!(
+            store.superseded("kestrel").map_err(|error| error.kind()),
+            Err(io::ErrorKind::InvalidData),
+            "the garbled mark is told apart from no ask"
+        );
+        store
+            .supersede("kestrel")
+            .expect("the ask is kept, as no link holds a mark it never parsed");
+        assert!(
+            store
+                .superseded("kestrel")
+                .expect("the mark reads now")
+                .is_some(),
+            "the ask's own mark stands in its place"
+        );
+    }
+
+    #[test]
     fn two_asks_for_a_claim_in_one_millisecond_are_told_apart() {
         let (_dir, store) = store();
         store.supersede("kestrel").expect("the first ask is kept");
-        let first = store.superseded("kestrel");
+        let first = store.superseded("kestrel").expect("the first ask reads");
         store.supersede("kestrel").expect("the second ask is kept");
         assert!(
-            store.superseded("kestrel") > first,
+            store.superseded("kestrel").expect("the second ask reads") > first,
             "the second ask's mark is later than the first's"
         );
     }

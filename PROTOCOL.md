@@ -117,13 +117,17 @@ One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
 second link to the same machine asks the first to let it go, by writing
 in that machine's `.newer` file there the time, or a millisecond past
-the last written where that is as late, so no two asks share one. The
-first, looking each second, ends at an ask later than the last it read
-before it claimed, not by its clock, so an ask in the claim's own
-millisecond counts too; the second is refused only when it isn't let go
-within ten seconds. A newer link from a machine means the older one's
-other end is gone, though it may not have heard so, as when that
-machine's node restarted while its end of the link waited on a write. The link
+the last written where that is as late, so no two asks share one, and
+asks nothing where that file is there but can't be read. The first,
+looking each second, ends at an ask later than the last it read before
+it claimed, not by its clock, so an ask in the claim's own millisecond
+counts too; the second is refused only when it isn't let go within ten
+seconds. Where the first couldn't read the file as it took the claim,
+the first time it reads after stands for it, so a failed read never
+ends a link no newer one asked for. A newer link from a machine means
+the older one's other end is gone, though it may not have heard so, as
+when that machine's node restarted while its end of the link waited on
+a write. The link
 lets go of what it carried when the session ends. When the link drops,
 it keeps what it carried but marks each `unreachableSince` the drop, in
 milliseconds since the epoch, since a dropped link says nothing of
@@ -1278,12 +1282,13 @@ has one, `why`, as kept,
 `settle` once it settled, and `state`, judged from what the node sees
 itself, never from what a session or its orchestrator says: `refused`,
 with `refused` saying why, once the session wrote a refusal
-since; `arrived` once it runs on `to`, or, running nowhere, once it
-is seen ended on `to`, though it is seen ended here too, or a session
-of its quest runs or is parked there,
-since a session carried may come back to life under an id of its own;
+since; `arrived` once it runs on `to` as itself, and only then, as the
+carry's answer judges it: seen ended on `to`, or with a session of its
+quest running there under another id, the answer fails, so the carry
+stands `carrying`, and `stuck` in time, saying which;
 `back` once it runs here again after its done file was written since,
-or, running nowhere, once a session of its quest runs here; `carrying`
+or, running nowhere, once a session of its quest runs here and none
+runs on `to`; `carrying`
 once it is gone from here, by its presence ending or running somewhere
 else; and `ordered` until then. A session of its quest counts only
 when it was begun since the carry was kept, as its pi session's id, a
@@ -1298,7 +1303,8 @@ carry that settled stands `arrived` while its session runs nowhere,
 as settling took it, until it is seen back. An `ordered` or `carrying`
 carry kept half an hour ago or more stands `stuck` instead, with
 `stuck` saying why: still running here, running on a machine other
-than `to`, or neither it nor its quest seen on `to`. Stuck is for the person
+than `to`, ended on `to`, its quest running on `to` under another
+session, or neither it nor its quest seen on `to`. Stuck is for the person
 alone: settling, and a session's end, judge a carry as it stands
 however long it has taken. Its `state`, `refused` and `stuck` are
 live. The chain and asker

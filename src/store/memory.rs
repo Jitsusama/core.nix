@@ -31,6 +31,9 @@ struct Held {
     claimed: BTreeSet<String>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
+    /// Whether reading when a claim was last asked for fails, as a mark
+    /// the folders can't read does.
+    asks_unread: bool,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -132,6 +135,12 @@ impl Memory {
         ReadsHeld(gate)
     }
 
+    /// Has every read of when a claim was last asked for fail, or read
+    /// again, as `failing` says.
+    pub fn fail_ask_reads(&self, failing: bool) {
+        self.held().asks_unread = failing;
+    }
+
     /// How many times a message has been read, as each is a file opened
     /// where the store is folders.
     pub fn messages_read(&self) -> usize {
@@ -195,6 +204,16 @@ impl Held {
             .is_some_and(|presence| presence.elsewhere.as_deref() == Some(machine))
     }
 
+    /// When `machine`'s claim was last asked for, unless its reads fail.
+    fn last_asked(&self, machine: &str) -> io::Result<Option<i64>> {
+        if self.asks_unread {
+            return Err(io::Error::other(format!(
+                "when {machine}'s claim was last asked for can't be read"
+            )));
+        }
+        Ok(self.superseded.get(machine).copied())
+    }
+
     /// Whether `session` is this machine's and has ended here, as the
     /// folders judge it, so another machine may speak for it.
     fn ended_here(&self, session: &str) -> bool {
@@ -202,6 +221,24 @@ impl Held {
             let owner = presence.body.pointer("/owner/pid").and_then(Value::as_i64);
             presence.elsewhere.is_none()
                 && (!presence.lives || owner.is_some_and(|pid| self.ended.contains(&pid)))
+        })
+    }
+
+    /// Whether `session` is parked here this boot, for its holder to start
+    /// again, as the folders judge it: a park naming no boot, or on a
+    /// machine that names none, is taken as this boot's.
+    fn parked_here(&self, session: &str) -> bool {
+        self.presences.get(session).is_some_and(|presence| {
+            let began = presence
+                .body
+                .pointer("/owner/bootId")
+                .and_then(Value::as_str);
+            presence.elsewhere.is_none()
+                && presence.body.get("state").and_then(Value::as_str) == Some("parked")
+                && match (super::folders::boot_id(), began) {
+                    (Some(boot), Some(began)) => boot == began,
+                    _ => true,
+                }
         })
     }
 }
@@ -296,15 +333,14 @@ impl Store for Memory {
         let now = jiff::Timestamp::now().as_millisecond();
         let mut held = self.held();
         let at = held
-            .superseded
-            .get(machine)
+            .last_asked(machine)?
             .map_or(now, |last| now.max(last + 1));
         held.superseded.insert(machine.to_owned(), at);
         Ok(())
     }
 
-    fn superseded(&self, machine: &str) -> Option<i64> {
-        self.held().superseded.get(machine).copied()
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
+        self.held().last_asked(machine)
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
@@ -378,7 +414,7 @@ impl Store for Memory {
         }
         if held.presences.contains_key(session)
             && !held.carries(session, machine)
-            && !held.ended_here(session)
+            && (!held.ended_here(session) || held.parked_here(session))
         {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,

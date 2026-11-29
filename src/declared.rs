@@ -664,17 +664,50 @@ pub fn kit_said_at_start(kit: &Kit) -> String {
 }
 
 /// `text` with each control character escaped, so a name within it can't
-/// start a line of its own, and the rest, such as its apostrophes, as is.
+/// start a line of its own, and each format character too, so it can't
+/// turn the direction the rest of the line reads in; the rest, such as its
+/// apostrophes, as is.
 pub(crate) fn controls_escaped(text: &str) -> String {
     text.chars()
         .map(|c| {
-            if c.is_control() {
+            if c.is_control() || formatting(c) {
                 c.escape_debug().to_string()
             } else {
                 c.to_string()
             }
         })
         .collect()
+}
+
+/// Whether `c` is a format character, Unicode's category Cf: unseen, it
+/// steers how what is around it shows, such as the marks that turn or
+/// isolate a run's direction. The standard library doesn't say, so the
+/// ranges are Unicode 16's.
+fn formatting(c: char) -> bool {
+    matches!(
+        c,
+        '\u{ad}'
+            | '\u{600}'..='\u{605}'
+            | '\u{61c}'
+            | '\u{6dd}'
+            | '\u{70f}'
+            | '\u{890}'..='\u{891}'
+            | '\u{8e2}'
+            | '\u{180e}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2064}'
+            | '\u{2066}'..='\u{206f}'
+            | '\u{feff}'
+            | '\u{fff9}'..='\u{fffb}'
+            | '\u{110bd}'
+            | '\u{110cd}'
+            | '\u{13430}'..='\u{1343f}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0001}'
+            | '\u{e0020}'..='\u{e007f}'
+    )
 }
 
 /// How many links a path may pass through before it is taken as a loop,
@@ -769,6 +802,20 @@ mod tests {
     use std::os::unix::fs::PermissionsExt;
 
     use super::*;
+
+    #[test]
+    fn a_format_character_is_escaped_and_any_other_kept_as_is() {
+        assert_eq!(
+            controls_escaped("a\u{ad}b\u{feff}c\u{e0041}"),
+            "a\\u{ad}b\\u{feff}c\\u{e0041}",
+            "a soft hyphen, a byte-order mark and a tag, from the table's ends"
+        );
+        assert_eq!(
+            controls_escaped("cafe\u{301}\u{a0}l'\u{e9}t\u{e9}"),
+            "cafe\u{301}\u{a0}l'\u{e9}t\u{e9}",
+            "while an accent, a no-break space and an apostrophe show as they are"
+        );
+    }
 
     /// The accounts a test trusts to declare: root, its own, and the one a
     /// build's sandbox shows root as.
