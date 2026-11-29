@@ -1681,6 +1681,7 @@ mod tests {
         Asked, Carried, Done, Failed, Hands, Lent, Ordered, PI_CARRY, Refused, Saying, Step, Stood,
         Told, Untaken, carry, carry_told, ground, runs_on, session_id, unordered_arrival,
     };
+    use crate::mesh::HELD_AS;
     use crate::placement::Need;
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
@@ -1864,8 +1865,10 @@ mod tests {
         /// pi runs it there: by the address it went by here, or its id, on
         /// the machine its start needs, idle, but on wren for one `astray`
         /// and ended for one `ended_there`, `parked_there` or
-        /// `parked_before`, the last two parked, held by its start's hold
-        /// or by an earlier one, and under another id for one `misnamed`.
+        /// `parked_before`, the last two parked, and under another id for
+        /// one `misnamed`. Each is held by its start's hold, or an earlier
+        /// one for one `parked_before`, as the link writes a held session's
+        /// hold into its presence there.
         /// None for the quest's own trees, which no pi takes up, nor for
         /// one `silent`.
         fn arrived_there(&self) -> Vec<Session> {
@@ -1909,18 +1912,17 @@ mod tests {
                     } else {
                         id.clone()
                     };
-                    there.presence = Arc::new(if parks {
-                        json!({"session": listed, "state": "parked"})
+                    let held = if earlier {
+                        "h-earlier".to_owned()
                     } else {
-                        json!({"session": listed})
+                        format!("h{index}")
+                    };
+                    there.presence = Arc::new(if parks {
+                        json!({"session": listed, "state": "parked", HELD_AS: held})
+                    } else {
+                        json!({"session": listed, HELD_AS: held})
                     });
-                    if parks {
-                        there.held = Some(if earlier {
-                            "h-earlier".to_owned()
-                        } else {
-                            format!("h{index}")
-                        });
-                    }
+                    there.held = Some(held);
                     Some(there)
                 })
                 .collect()
