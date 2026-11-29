@@ -99,17 +99,31 @@ TWIN_RECEPTORS = 4
 # How long the checks wait for a twin of ten thousand cells to be read and judged, which is
 # patience, not a budget: a busy builder takes what it takes.
 TWIN_MS = 60_000
+# A builder's load moves a time by as much as twice between runs (docs/testing.md).
+LOAD_SPREAD = 2
+# The slowest the twin was seen to take in a build's sandbox, in milliseconds. A builder stood it
+# drawn at 2.2 s, answered Return in 210 ms (its longest task 157 ms), j and Return in 113 and .
+# in 105, read by an earlier stopwatch that also counted the driver's round trips and ended at
+# the map's script. Timed by the page itself, a World node painted it at 751 ms from the page
+# opening, 242 ms of it the take, answered Return in 67 ms, the slowest key, and was held by no
+# long task (28 November); the builder that took 2.2 s was about three times as slow, so its take
+# would be about 730 ms. Each run prints what the page timed
+# (test_the_map_answers_its_keys_at_ten_thousand).
+TWIN_DRAWN_SEEN_MS = 2200
+TWIN_TOOK_SEEN_MS = 730
+TWIN_KEY_SEEN_MS = 210
+TWIN_TASK_SEEN_MS = 157
 # The budgets the twin is held to, in milliseconds: its whole realm painted, from the page
-# opening; a key answered and painted, from the key going down; and the longest the page is held
-# by one task meanwhile. In the build's sandbox it stood drawn at 2.2 s, answered Return in 210 ms
-# (its longest task 157 ms), j and Return in 113 and . in 105, read by an earlier stopwatch
-# that also counted the driver's round trips and ended at the map's script; each run now prints
-# what the page itself timed (test_the_map_answers_its_keys_at_ten_thousand), the realm to its
-# paint, as the reader sees it. A builder's load moves a time by as much as twice between runs
-# (docs/testing.md), so each is set past that, where a regression a reader would feel still
-# fails: half a second is past which a key reads as lag, and a task past 400 ms drops frames he
-# would see.
+# opening; the take itself, from the reading being taken to its paint, which the page's load
+# leaves out; a key answered and painted, from the key going down; and the longest the page is
+# held by one task meanwhile. Each stands past the spread of the slowest seen, so a loaded
+# builder can't fail it alone (test_the_twin_budgets_stand_past_the_load_spread), and within
+# what a reader would feel: the realm's paint waits on the page's load too, which a busy builder
+# slows as well; a take past 1.5 s leaves the page under half a second free of each 2 s between
+# readings (site.ts's FLOOR_MS), as long as a key may wait; half a second is past which a key
+# reads as lag; and a task past 400 ms drops frames he would see.
 TWIN_DRAWN_MS = 6000
+TWIN_TOOK_MS = 1500
 TWIN_KEY_MS = 500
 TWIN_TASK_MS = 400
 # A crowd of networks, past the seven names a screen holds, around one cell
@@ -2650,11 +2664,22 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         with capsys.disabled():
             print(f"drawn at {drawn} ms, in {took}; Return {first}; j Return {step}; . {now}")
         assert drawn <= TWIN_DRAWN_MS, f"ten thousand cells were painted only at {drawn} ms"
+        assert took <= TWIN_TOOK_MS, f"taking ten thousand cells cost {took} ms to its paint"
         for keys, answered in (("Return", first), ("j and Return", step), (".", now)):
             assert answered["took"] <= TWIN_KEY_MS, f"{keys} was answered in {answered}"
             assert answered["longest"] <= TWIN_TASK_MS, f"{keys} held the page: {answered}"
     finally:
         opened.close()
+
+
+def test_the_twin_budgets_stand_past_the_load_spread() -> None:
+    for budget, seen in (
+        (TWIN_DRAWN_MS, TWIN_DRAWN_SEEN_MS),
+        (TWIN_TOOK_MS, TWIN_TOOK_SEEN_MS),
+        (TWIN_KEY_MS, TWIN_KEY_SEEN_MS),
+        (TWIN_TASK_MS, TWIN_TASK_SEEN_MS),
+    ):
+        assert seen * LOAD_SPREAD <= budget, f"{seen} ms twice over passes its budget of {budget}"
 
 
 def test_a_cell_that_needs_you_takes_a_name_before_the_networks(
