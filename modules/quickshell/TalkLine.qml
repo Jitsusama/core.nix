@@ -145,8 +145,9 @@ Scope {
         // Read once, as the line comes up, in a function rather than a binding, so there's
         // nothing for a notify to update.
         const after = surface.FramePresentation.framesBegun; // qmllint disable stale-property-read
-        timing = { heard: KeyTimes.now(), late: chord > 0 ? Math.max(0, Date.now() - chord) : -1,
-            after };
+        const now = KeyTimes.now();
+        timing = { heard: now, late: chord > 0 ? Math.max(0, Date.now() - chord) : -1,
+            after, asking: Asks.askingSince(timing, now) };
         bringUp();
         surface.FramePresentation.ask();
     }
@@ -523,7 +524,7 @@ Scope {
         // Asked again only for so long, since niri drops every frame of a line it isn't
         // showing (Asks.js).
         FramePresentation.onDiscarded: frame => {
-            if (root.timing !== null && Asks.stillAsks(root.timing.heard, KeyTimes.now()))
+            if (root.timing !== null && Asks.stillAsks(root.timing.asking, KeyTimes.now()))
                 surface.FramePresentation.ask();
         }
 

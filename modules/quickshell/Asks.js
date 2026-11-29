@@ -12,8 +12,18 @@
 // asking and its timing waits for whatever frame comes next.
 const askingFor = 10000;
 
-// Whether a frame dropped at `now` asks for another, for a line that heard
-// what it shows at `heard`, both in KeyTimes.now()'s milliseconds.
-function stillAsks(heard, now) {
-    return now - heard < askingFor;
+// Whether a frame dropped at `now` asks for another, for a line asking since
+// `since` (askingSince), both in KeyTimes.now()'s milliseconds.
+function stillAsks(since, now) {
+    return now - since < askingFor;
+}
+
+// Since when a line is asking for a frame, as it hears something new at
+// `now`, its `timing` the one waiting (null for none): from the first thing
+// heard since a frame of it was last shown, so a stream of notices on a
+// locked screen, each heard before any frame, asks for ten seconds in all
+// rather than ten from the last. A frame shown ends the timing, and the
+// next thing heard asks afresh.
+function askingSince(timing, now) {
+    return timing === null ? now : timing.asking;
 }

@@ -116,6 +116,19 @@ QtObject {
         for (const [what, heard, now, want] of asking)
             Expect.same(what, Asks.stillAsks(heard, now), want);
 
+        // A stream of notices heard before any frame of the line shows asks
+        // from the first, so on a locked screen it stops ten seconds on,
+        // however many come; a frame shown ends the wait, and the next
+        // notice asks afresh.
+        let stream = null;
+        for (const at of [5000, 9000, 13000])
+            stream = { asking: Asks.askingSince(stream, at) };
+        Expect.same("a stream asks from its first notice", stream.asking, 5000);
+        Expect.same("a stream stops asking ten seconds on from its first",
+            Asks.stillAsks(stream.asking, 15000), false);
+        Expect.same("a notice heard after a frame shown asks afresh",
+            Asks.askingSince(null, 20000), 20000);
+
         Qt.exit(0);
     }
 }
