@@ -11,7 +11,7 @@
 //! followed until it's there, somewhere else or lost, and how long that took
 //! said (arrive.rs). Each change of access point begun during a call, by
 //! wifid, Joel, the point or wpa_supplicant, is said with how long the
-//! card's traffic stopped for it, and the last few kept (cost.rs).
+//! card's traffic stopped for it (cost.rs).
 //!
 //! Once a card's network reaches beyond itself, as networkd sees it, wifid
 //! checks whether it really does or wants a sign-in first. It checks again
@@ -451,6 +451,11 @@ async fn follow(
                 let was = radios.on();
                 radios.take_in(event);
                 change(state, |state| state.radio(radios.on()));
+                // However the radio went off, each card went off the air
+                // as asked, so no step it takes then is a change of point.
+                if was && !radios.on() {
+                    wifid.costs.borrow_mut().radio_off();
+                }
                 // The kernel takes every card's link down as its radio
                 // goes off, and wpa_supplicant brings them back up only
                 // when it can trace every Wi-Fi switch to its radio, so
