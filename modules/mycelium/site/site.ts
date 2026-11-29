@@ -23,7 +23,9 @@
 // What each receptor fed is watched apart too, since only a node new enough
 // serves it, and a map without it draws no feeding at all. So are the
 // forages, which say who started each of this machine's cells where the
-// cell's own record doesn't, as an older node's doesn't.
+// cell's own record doesn't, as an older node's doesn't. The networks of
+// ties, who works with whom now, are watched apart too, since only a node
+// new enough weaves them, and a map without them draws none.
 
 import { follow, type Standing } from "../../local-sites/kit/feed.ts";
 import { watchForKeys } from "../../local-sites/kit/keys.ts";
@@ -343,6 +345,7 @@ const waits = watchApart("unanswered");
 const ties = watchApart("tie");
 const feedings = watchApart("fed");
 const forages = watchApart("forage");
+const woven = watchApart("woven");
 
 // What each watch holds, filled as its records arrive: the drawing reads these
 // and never a copy, since a copy would stay as it was first told. What waits
@@ -372,6 +375,9 @@ const heard: Heard = {
   },
   get forage() {
     return forages.answered() ? forages.held : undefined;
+  },
+  get woven() {
+    return woven.answered() ? woven.held : undefined;
   },
 };
 

@@ -74,9 +74,10 @@ REDRAWN_MS = 2500
 COUNTED = "8 cells, 2 moving, 1 stuck"
 CELLS = 8
 # What a first visit to the map may cost, drawn from the stand-in's cells: its
-# measured cost when this line was last set, 35 files, 698.3 KB and 626
-# elements, plus room for four files, 8 KB and 16 elements, so most changes
-# never touch the line and parallel ones never clash on it. The room lets the
+# measured cost when this line was last set, 36 files, 710.0 KB and 626
+# elements, once the node's networks of ties are drawn, plus room for four
+# files, 8 KB and 16 elements, so most changes never touch the line and
+# parallel ones never clash on it. The room lets the
 # map grow that much unnoticed. Every run's summary says what the map cost, and
 # a change that grows it says in its commit what it cost and why that's worth
 # it. One that would pass the line sets it again to its measured cost plus the
@@ -84,7 +85,7 @@ CELLS = 8
 # neither moves this file, so a change that grows the map runs this test again
 # at its head over main once main's moves have changed this check's derivation
 # since (local-sites/AGENTS.md).
-BUDGET = Budget(files=39, kilobytes=707, elements=642)
+BUDGET = Budget(files=40, kilobytes=718, elements=642)
 # The twin's size, past which the map once misdrew, and its orchestrations.
 TWIN_CELLS = 10_000
 TWIN_NETWORKS = 200
@@ -169,6 +170,18 @@ GROWN_FROM_TITLE = "Rig the Skiff for the Season"
 GROWN_CELL = "HERON1"
 GROWN_BY = "SKIFF1"
 GROWN_BY_TITLE = "Rig The Skiff"
+# A network of ties the node weaves round SKIFF1 from who works with whom:
+# SKIFF1, TERN03 of Mend the Sails and HERON1 of Chart the Harbour, HERON1
+# bridging it to its own network, each two of them tied; and the title the
+# node gives its network, as a repository holding half its cells would.
+WOVEN = "ties.skiff1"
+WOVEN_KEY = "woven:skiff1"
+WOVEN_TITLE = "Scrape the Keel"
+WOVEN_CELLS = ["SKIFF1", "TERN03", "HERON1"]
+WOVEN_BRIDGES = ["HERON1"]
+# Each two of its cells tied, the strongest first.
+WOVEN_TIES = [("HERON1", "SKIFF1"), ("SKIFF1", "TERN03"), ("HERON1", "TERN03")]
+WOVEN_KNOT = f'#world g.knot[data-key="n:{WOVEN}"]'
 # A cell's membrane in the map's units (view.js's R), the radius on screen it
 # draws from (view.js's FOLD_PX), and the radius one step out from node.json's
 # whole map stays under at a desk's width, 8 px across, where a hundred cells
@@ -430,7 +443,9 @@ def own_titled(group: str) -> dict[str, list[dict[str, object]]]:
 # Sessions in no network that say nothing of themselves but one thing each,
 # as a node said them before it said titles: a plan's next step, a subject,
 # a quest, a tree in the harbour repository, who started it, and nothing
-# but its folder, with pi's own window title. Each one the map can name by
+# but its folder, with pi's own window title, as its window or, as World
+# sends it, its title; and a lane in a window start-world titled, saying
+# its quest, its owner and its title. Each one the map can name by
 # its one thing but gather only by its machine, the map's check names
 # ungrouped; the one it can name only by its place, unnamed; and none for
 # the one its repository gathers, nor the one its starter's network holds.
@@ -444,6 +459,8 @@ SAID: dict[str, dict[str, object]] = {
     "TREE01": {"trees": [{"key": "t", "repo": "github:shore/harbour", "branch": "jsama/tides"}]},
     "STRT01": {"started_by": STARTER},
     "WORLD1": {"cwd": "/home/tester/world", "window": "π - world", "machine": "osprey"},
+    "WORLD2": {"cwd": "/home/tester/world", "title": "π - world", "machine": "osprey"},
+    "LANE01": {"window": "π - QEST-20261116-LANE01 TERN03 Caulk the Hull - Port Side"},
 }
 UNSAID = {"quest": None, "repo": None, "title": None, "window": None, "plan": None}
 UNSAID_FAILURES = {
@@ -451,6 +468,8 @@ UNSAID_FAILURES = {
     "SUBJ01": "ungrouped",
     "QUES01": "ungrouped",
     "WORLD1": "unnamed",
+    "WORLD2": "unnamed",
+    "LANE01": "ungrouped",
 }
 
 
@@ -479,6 +498,47 @@ def foraging() -> dict[str, list[dict[str, object]]]:
     """Node.json's realm with forages served, none of them yet, as a node serves the kind."""
     reading = json.loads((HERE / "node.json").read_text())["kinds"]
     return {**reading, "forage": []}
+
+
+def woven_by(cells: list[str], bridges: list[str]) -> dict[str, object]:
+    """Make the network of ties WOVEN of `cells`, as the node serves its woven kind."""
+    return {
+        "key": WOVEN_KEY,
+        "kind": "woven",
+        "heard": int(datetime.now(UTC).timestamp() * 1000),
+        "name": WOVEN.removeprefix("ties."),
+        "cells": cells,
+        "bridges": bridges,
+    }
+
+
+def weaving() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with WOVEN woven of WOVEN_CELLS, each two tied, and its network titled."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    ties = [
+        {"key": f"tie:{one}~{other}", "heard": heard, "strength": strength, "today": [1, 1]}
+        for (one, other), strength in zip(WOVEN_TIES, [3, 2, 1], strict=True)
+    ]
+    # The node names the network as it names the woven record, and the map
+    # takes only its title from it, so the network is drawn once.
+    network = {
+        "key": f"network:{WOVEN}",
+        "name": WOVEN,
+        "shape": "ties",
+        "short": WOVEN,
+        "title": WOVEN_TITLE,
+        "within": None,
+        "glyph": None,
+        "machines": ["kestrel", "osprey"],
+        "cells": WOVEN_CELLS,
+    }
+    return {
+        **reading,
+        "network": [*reading["network"], network],
+        "tie": ties,
+        "woven": [woven_by(WOVEN_CELLS, WOVEN_BRIDGES)],
+    }
 
 
 def told(sender: str, nth: int) -> dict[str, object]:
@@ -598,6 +658,18 @@ def forage_node(tmp_path: Path) -> Iterator[StandIn]:
 @pytest.fixture
 def forage_served(tmp_path: Path, forage_node: StandIn) -> Iterator[Served]:
     yield from serve(tmp_path, forage_node)
+
+
+@pytest.fixture
+def woven_node(tmp_path: Path) -> Iterator[StandIn]:
+    stand_in = StandIn(tmp_path / "woven.sock", "node", weaving()).start()
+    yield stand_in
+    stand_in.leave()
+
+
+@pytest.fixture
+def woven_served(tmp_path: Path, woven_node: StandIn) -> Iterator[Served]:
+    yield from serve(tmp_path, woven_node)
 
 
 @pytest.fixture
@@ -2668,6 +2740,39 @@ def test_the_map_says_which_cells_saying_little_it_can_name_or_group(
     assert failures == expected, f"the map misses {said['failures']}"
 
 
+# The group TREE01 gathers in, by its tree's whole repository, and what its
+# drawer says it is: in no network, said once.
+TREE_GROUP = "#repository.github:shore/harbour"
+TREE_GROUP_SAYS = (
+    "1 cell on kestrel, in no network: cells working in the harbour repository at "
+    "github:shore/harbour."
+)
+# The group WORLD1 and WORLD2 gather in, on their machine, whose drawer says
+# the same once, its own words ending without saying so again.
+MACHINE_GROUP = "#machine.osprey"
+MACHINE_GROUP_SAYS = re.compile(r"^\d+ cells on .+, in no network: cells on osprey\.$")
+
+
+def test_a_group_in_no_network_says_so_once(browser: Browser, unsaid_served: Served) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.evaluate("(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", TREE_GROUP)
+        expect(
+            page.locator("#panel-body .carries").first, "a group's drawer said what it is twice"
+        ).to_have_text(TREE_GROUP_SAYS)
+        page.evaluate(
+            "(key) => { location.hash = `#net=${encodeURIComponent(key)}`; }", MACHINE_GROUP
+        )
+        expect(
+            page.locator("#panel-body .carries").first, "a machine's drawer said what it is twice"
+        ).to_have_text(MACHINE_GROUP_SAYS)
+    finally:
+        opened.close()
+
+
 # The map's own measure of taking a reading (view.js): its model, its draw, the drawer and the
 # status line, named so a run's log and a profile read alike.
 DRAW_MEASURE = "mycelium-redraw"
@@ -2954,6 +3059,20 @@ def test_a_basin_passes_the_maps_own_checks(browser: Browser, basins_served: Ser
         opened.close()
 
 
+def test_sessions_in_no_network_pass_the_maps_own_checks(
+    browser: Browser, unsaid_served: Served
+) -> None:
+    root, _ = unsaid_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        the_map_stands(opened.page, "live")
+        # They open the drawer of each group its sessions in no network gather in.
+        found = opened.page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with sessions in no network found {found}"
+    finally:
+        opened.close()
+
+
 def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
     browser: Browser, fed_served: Served, fed_node: StandIn
 ) -> None:
@@ -2999,6 +3118,70 @@ def test_a_receptor_feeding_a_cell_something_is_drawn_between_the_two(
         page.wait_for_function(
             "document.getElementById('map-ground').painted().fed === 0", timeout=PACE_MS
         )
+    finally:
+        opened.close()
+
+
+# Who works with whom now, as the node weaves it (mycelium's networks of
+# ties): the map draws each network of ties once, as a knot of its own
+# joined to its cells by their ties, finds it by its title and its whole
+# name, says which of its cells bridge it to others, and follows the node
+# as it weaves the network anew or lets it go.
+def test_a_network_of_ties_is_drawn_found_and_followed(
+    browser: Browser, woven_served: Served, woven_node: StandIn
+) -> None:
+    root, _ = woven_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        the_map_counts(page, COUNTED, "a network of ties changed the count")
+        knot = page.locator(WOVEN_KNOT)
+        expect(knot, "the network of ties wasn't drawn once").to_have_count(1)
+        # Its own ties join its cells, as few as join them all at least, and
+        # its knot hangs from its strongest cell alone.
+        # Waited for, since the knot can be drawn before the ties are heard.
+        page.wait_for_function(
+            f"(p => p.ties >= {len(WOVEN_CELLS) - 1} && p.hung === 1)"
+            "(document.getElementById('map-ground').painted())",
+            timeout=PACE_MS,
+        )
+        ties = page.evaluate("document.getElementById('map-ground').painted().ties")
+        found = page.evaluate((HERE / "site-checks.js").read_text())
+        assert found == [], f"site-checks.js on a realm with a network of ties found {found}"
+        # Find finds it by its title, as its knot is labelled, and by its
+        # whole name, and opens its drawer, which names its bridges.
+        title, body = page.locator("#panel-title"), page.locator("#panel-body")
+        for sought in (WOVEN_TITLE, WOVEN):
+            page.locator("#map-view").focus()
+            page.keyboard.press("/")
+            page.keyboard.type(sought)
+            page.keyboard.press("Enter")
+            expect(title, f"find never opened the network of ties by {sought}").to_have_text(WOVEN)
+            expect(body, "its drawer named none of its bridges").to_contain_text("Its Bridges")
+            expect(body, "its drawer didn't say what wove it").to_contain_text(
+                "who works with whom"
+            )
+            # Escape closes find, then lets go, so the next find opens it afresh.
+            page.keyboard.press("Escape")
+            page.keyboard.press("Escape")
+            expect(page, "Escape didn't let go of the network").to_have_url(
+                re.compile(r"/mycelium/$")
+            )
+        # Woven anew without TERN03, it loses that cell's lines; let go, its knot.
+        woven_node.tell("woven", changed=[woven_by(["SKIFF1", "HERON1"], WOVEN_BRIDGES)])
+        page.wait_for_function(
+            f"document.getElementById('map-ground').painted().ties < {ties}", timeout=PACE_MS
+        )
+        expect(knot, "the network woven anew wasn't drawn").to_have_count(1)
+        # Its ties lapsed, each of its cells hangs from its knot instead.
+        woven_node.tell("tie", gone=[f"tie:{one}~{other}" for one, other in WOVEN_TIES])
+        page.wait_for_function(
+            "(p => p.ties === 0 && p.hung === 2)(document.getElementById('map-ground').painted())",
+            timeout=PACE_MS,
+        )
+        woven_node.tell("woven", gone=[WOVEN_KEY])
+        expect(knot, "the network let go was still drawn").to_have_count(0, timeout=PACE_MS)
     finally:
         opened.close()
 

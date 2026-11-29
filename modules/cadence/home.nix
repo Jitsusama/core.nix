@@ -333,6 +333,15 @@ in
       text = lib.concatMapStrings (line: "${line}\n") ownerLines;
     };
 
+    # Stops the asks about claims of his rule, as ruled.rs reads it: a file
+    # rather than the hour unit's environment, so a run by hand asks no one
+    # either. Forced, since a switch made by hand to stop the asks at once
+    # would otherwise leave the activation that declares it refusing to run.
+    xdg.configFile."cadence/rulings-asks-off" = lib.mkIf (!cfg.askRulings) {
+      text = "";
+      force = true;
+    };
+
     # A newline would split one owner into lines the flags never had, and an
     # `=` in a prefix would move where the tick and a reader split it.
     assertions = lib.mapAttrsToList (prefix: address: {
@@ -556,9 +565,7 @@ in
         # The feed cadence-site samples, so the hour measures the site only
         # where it's sampled, and every hour it is, a sample come or not.
         # Named even when empty, for the same reason as the origins.
-        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ]
-        # Off stops the asks about claims of his rule, as ruled.rs reads it.
-        ++ lib.optional (!cfg.askRulings) "CADENCE_RULINGS_ASK=off";
+        ++ [ "CADENCE_SITE=${if cfg.site == null then "" else cfg.site}" ];
         Slice = "background.slice";
         # The hour's ten days of journals and World's history pass through
         # this unit as file pages: at 23:10 on 19 November it peaked at

@@ -19,20 +19,15 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
-import "Expect.js" as Expect
 
-ShellRoot {
+PlaceCase {
     id: root
 
-    readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR")
     readonly property string folder: Quickshell.env("FOLDER")
     readonly property string item: Quickshell.env("ITEM")
     // The two asks, as `secret-asks ask` named them.
     readonly property string yes: Quickshell.env("ASK_YES")
     readonly property string no: Quickshell.env("ASK_NO")
-
-    readonly property var expect: Expect.expect
-    readonly property var same: Expect.same
 
     // How many times Asks said its rows changed, which is what has the
     // launcher search an open collection again (Launcher.qml's refreshed),
@@ -47,42 +42,10 @@ ShellRoot {
         }
     }
 
-    // The launcher as Asks asks it: open, and each refusal said, as its
-    // row's key and why (Provider.qml's refused).
-    QtObject {
-        id: asking
-
-        property bool open: true
-        property var refusals: []
-        // Whether it's walked from outside, as the IPC's do and run walk it
-        // (Launcher.qml's cataloguing), and what it said wasn't done then.
-        property bool cataloguing: false
-        property var toldNots: []
-
-        function toldNot(name, act, why) {
-            toldNots = toldNots.concat([`${name} ${act} ${why}`]);
-        }
-
-        function wants(source) {
-            return true;
-        }
-
-        function becomesAll(source, holds, how) {
-        }
-
-        function becameNot(key, why) {
-            refusals = refusals.concat([`${key} ${why}`]);
-        }
-
-        function afterFrame(then) {
-            then();
-        }
-    }
-
     Launcher.Asks {
         id: asks
         settings: ({ name: "asks" })
-        launcher: asking
+        launcher: root.launcher
     }
 
     // The daemon, serving the asks folder over its socket, as its unit
@@ -174,21 +137,21 @@ ShellRoot {
             "releases");
         same("r refuses, and Release It is Return's alone",
             row.verbs().map(one => one.actKey), ["", "r"]);
-        asking.cataloguing = true;
+        root.launcher.cataloguing = true;
         row.run();
-        asking.cataloguing = false;
+        root.launcher.cataloguing = false;
         same("a yes walked from outside the launcher is told as not done, without a key press",
-            asking.toldNots, [`${root.item} release not without your own key press`]);
-        same("and is never sent, so it isn't refused by the daemon", asking.refusals, []);
+            root.launcher.toldNots, [`${root.item} release not without your own key press`]);
+        same("and is never sent, so it isn't refused by the daemon", root.launcher.refusals, []);
         same("op never ran for it", lines(opRan), 0);
         same("and it still waits", asks.counted(), "2 waiting");
         locked.setText("yes");
         row.run();
-        waits.until("a locked yes refused", () => asking.refusals.length > 0, lockedOut);
+        waits.until("a locked yes refused", () => root.launcher.refusals.length > 0, lockedOut);
     }
 
     function lockedOut() {
-        same("a yes while locked is refused in the daemon's words", asking.refusals,
+        same("a yes while locked is refused in the daemon's words", root.launcher.refusals,
             [`ask:${root.yes} not while the screen is locked`]);
         same("op never ran for it", lines(opRan), 0);
         locked.setText("no");

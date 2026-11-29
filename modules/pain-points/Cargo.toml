@@ -9,6 +9,9 @@ license = "MIT"
 publish = false
 
 [dependencies]
+# An ask's moment, read to the second as cadence reads it, so one moment
+# written two ways is one ask in both.
+jiff = "0.2"
 # Chrome's history, opened from its bytes in memory (serialize), with
 # SQLite built in, as chrome-recent-sites has it.
 rusqlite = { version = "0.37", features = ["bundled", "serialize"] }

@@ -23,6 +23,7 @@ use zlink::tokio::unix::Listener;
 use zlink::{Reply, introspect, service};
 
 use crate::calling::Calling;
+use crate::cost;
 use crate::detail::{Best, Count, Detail, Joined, Point, Station, Way};
 use crate::radio::{Band, Load, Management, Protection};
 use crate::state::{Card, Described, Nearby, Reach, Saved, Security, State, Trouble};
@@ -63,9 +64,12 @@ pub enum Ask {
         done: oneshot::Sender<Result<(), Refused>>,
     },
     /// Moving the card on an access point's network to it, by the access
-    /// point's address, as 00:00:5e:00:53:01.
+    /// point's address, as 00:00:5e:00:53:01, and which way it's moved:
+    /// for its chooser, giving way during a call, or for Joel, so what the
+    /// move costs a call says why it was made (cost.rs).
     Roam {
         bssid: String,
+        way: cost::Way,
         done: oneshot::Sender<Result<(), Refused>>,
     },
     Leave {

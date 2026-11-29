@@ -380,17 +380,6 @@ export const described = (reading: Reading, key: string): string => {
   return `${id}, ${machineWords(reading, id)}, ${what}`;
 };
 
-/**
- * What each kind of shared thing a network gathers round is called in words.
- * The model keeps only the networks whose kind is named here, so the panel
- * and the map's drawing never meet a kind without its word.
- */
-export const SHARED_WORD: Readonly<Record<string, string>> = {
-  project: "quest",
-  repository: "repository",
-  group: "group",
-};
-
 /** A network as its name is told: its key, its name and what it carries. */
 export interface Named {
   readonly key: string;

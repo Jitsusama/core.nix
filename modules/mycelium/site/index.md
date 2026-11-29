@@ -73,6 +73,12 @@ Nothing on it acts on the network.
 - **Dotted cross-hyphae join cells sharing something else**: sea glass
   for a repository, gold for a quest, the voice colour for a mesh
   group.
+- **Dotted lines in the person colour join a network of ties**: cells
+  working together now, as the node weaves them from who talks with
+  whom, each joined to its eight strongest ties in it, a cell those
+  leave out by its strongest one, and the network's knot to its
+  strongest cell and to any part its ties leave apart. Its drawer names the cells that
+  bridge it to others, and find finds it by its title or its whole name.
 - **Names keep clear of lines.** Each name takes the place round its
   mark that lies over the fewest lines, nearest first, and never a place
   nearer another mark than its own where it has a choice.
@@ -286,7 +292,7 @@ Return there. What it draws holds:
   the networks it belongs to, its repository, when it began, and today's
   spend, turns and context.
 - `networks`: every network mycelium knows, each with its name, shape
-  (orchestration, project, repository, group or machines), short name,
+  (orchestration, project, repository, group, ties or machines), short name,
   title, the network it sits within, its cells, its machines and its
   counts by standing.
 - `machines`: each machine's state, model, cores, memory, disk, power and
@@ -294,6 +300,8 @@ Return there. What it draws holds:
   or IO).
 - `messages`: the latest messages' time, sender, intent and groups, never
   their words.
+- `woven`: each network of ties the node weaves, its name, its cells and
+  which of them bridge it to others.
 
 ## Not Grown Yet
 

@@ -7,7 +7,6 @@
   "modules/disk-guard/tests/guard/collecting.rs" = 1;
   "modules/disk-guard/tests/guard/commands.rs" = 2;
   "modules/disk-guard/tests/guard/dedupe.rs" = 1;
-  "modules/disk-guard/tests/guard/host.rs" = 1;
   "modules/disk-guard/tests/guard/linux.rs" = 1;
   "modules/disk-guard/tests/guard/pace.rs" = 2;
   "modules/disk-guard/tests/guard/serve.rs" = 1;

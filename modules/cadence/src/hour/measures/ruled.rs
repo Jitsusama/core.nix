@@ -73,16 +73,39 @@ use crate::mesh::{Mesh, Message, stamped_at};
 /// The key the count of claims with no word of his behind them takes.
 pub const KEY: &str = "rulings-unsourced";
 
-/// The setting home.nix gives `off` to stop asking senders about their
-/// claims while the card still counts them, so the asks can be switched
-/// off without a revert: those open close by their age within the day.
-const ASKING: &str = "CADENCE_RULINGS_ASK";
+/// The file home.nix writes in the account's config folder when its
+/// `askRulings` is false, to stop asking senders about their claims while
+/// the card still counts them, so the asks can be switched off without a
+/// revert: those open close by their age within the day. A file rather
+/// than the unit's environment, so a run by hand reads the same switch as
+/// the timer's.
+pub const SWITCHED_OFF: &str = "cadence/rulings-asks-off";
 
-/// Whether the hour asks senders about their claims, as [`ASKING`] says:
-/// unless it's `off`, it does.
+/// What the card adds to the measure's words while the asks are off, so
+/// it doesn't read as a count whose senders are asked.
+const UNASKED: &str = " (asks switched off: no sender is asked)";
+
+/// Whether the hour asks senders about their claims, as `config_home`
+/// says: unless [`SWITCHED_OFF`] is there, it does. A folder that can't be
+/// read asks no one, since a switch unseen would ask senders it was set
+/// to spare, and a claim unasked still leaves the count within the day.
 #[must_use]
-pub fn asking() -> bool {
-    std::env::var(ASKING).ok().is_none_or(|said| said != "off")
+pub fn asking(config_home: &Path) -> bool {
+    config_home
+        .join(SWITCHED_OFF)
+        .try_exists()
+        .is_ok_and(|off| !off)
+}
+
+/// Marks the count of claims among `measures` as asked of no one, unless
+/// `asking`, so the card says so where it shows the count.
+pub fn unasked(measures: &mut [Measure], asking: bool) {
+    if asking {
+        return;
+    }
+    for m in measures.iter_mut().filter(|m| m.key == KEY) {
+        m.says.push_str(UNASKED);
+    }
 }
 
 /// Who answers for the measure when none is unsourced, or the mesh

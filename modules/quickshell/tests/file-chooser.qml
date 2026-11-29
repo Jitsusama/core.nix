@@ -528,7 +528,7 @@ ShellRoot {
 
     // Four folders asked to be counted at once, held long enough that only
     // the last count heard says them. The last is a path with a line end,
-    // which the chooser answers itself with nothing (FileChooser.qml's
+    // which the chooser answers itself with nothing (FilePreview.qml's
     // put), so only a silent answer can say the batch. The stand-in says no
     // counts, so this shows the batch said once, not which counts it holds.
     function countingOnce() {

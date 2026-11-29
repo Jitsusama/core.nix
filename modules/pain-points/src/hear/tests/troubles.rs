@@ -46,6 +46,26 @@ fn a_finding_the_node_never_takes_is_tried_three_times_then_said_as_a_trouble() 
     );
 }
 
+/// A misses line torn for good is the hour's trouble, so it's mended
+/// rather than read past (#7588's round, F12).
+#[test]
+fn a_misses_line_torn_for_good_is_a_trouble() {
+    let place = Place::new("torn-misses");
+    place.routes();
+    fs::write(
+        place.root.join("misses.jsonl"),
+        "{\"at\":\"2026-11-29T10:00:00-05:00\",\"heard_\n{\"pain\":\"c\"}\n",
+    )
+    .expect("a torn ledger");
+    let hour = hear(&place.ears(), "", &mut |_, _| true).expect("a run");
+    assert!(
+        hour.troubles
+            .iter()
+            .any(|t| t.contains("misses ledger's line 1")),
+        "a torn misses line wasn't the hour's trouble: {hour:?}"
+    );
+}
+
 #[test]
 fn a_mycelium_with_no_sessions_and_nothing_waiting_is_no_trouble() {
     let place = Place::new("quiet-node");

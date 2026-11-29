@@ -78,8 +78,18 @@ WALKED = "walked cat "
 # The fewest steps a second its walk may take, the nested screen drawing at 60.
 SMOOTH = 50
 # The farthest, in the cat's own size, a step of a move may take it between two frames
-# the shell says, a builder's dropped frames included.
+# the shell says close together.
 STEPS_ON = 2
+# A walk's place follows its clock, so a frame a loaded builder holds carries the cat as far as
+# its fastest leg goes in that time. Across, the fastest any leg takes it, in its heights a
+# second, each as many cells as it's drawn in: 54, a fall at its fastest (MarginCatWays.js's
+# FALLS_AT_MOST), past a leap across, up to 48 cells in 120 ms, and far past a walk's hurry of
+# 80. Down, a leap falls with no such cap, at its gravity, 400 cells a second each second
+# (GRAVITY), so from as high as the screen it lands faster than a fall. And the longest stride,
+# in cells, a walk's place is stepped by (MarginCat.js's LONGEST_STRIDE).
+FASTEST = 54
+GRAVITY = 400
+LONGEST_STRIDE = 3
 # How long, in seconds, the launcher is held open over a walk, which steps none of it then.
 HELD = 2.0
 # The farthest, in ms, a held walk's clock may go on between its last step before the launcher
@@ -265,6 +275,36 @@ def steps(shell: Shell, since: int) -> list[Json]:
     said, _ = shell.said_since(since)
     reports = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
     return [at for at in reports if at is not None and at.get("walk")]
+
+
+def jumps(walked: list[Json], high: float) -> list[str]:
+    """Give each pair of a walk's steps farther apart than its pace takes it between them.
+
+    A step may go `STEPS_ON` of its size, or as far across and down as its fastest leg goes
+    each way in the walk's time between the two and a stride more, where a held frame makes
+    that farther, on a screen `high` logical pixels tall. One of four runs on a loaded builder
+    (2026-11-28) had two steps 26 px apart, more than two of its size. The walk's clock begins
+    again with each walk, so a pair across two is held to two of its size.
+    """
+    wrong: list[str] = []
+    for before, after in itertools.pairwise(walked):
+        size, cells = before["size"], before["cells"]
+        cell = size / cells
+        across, down = abs(after["x"] - before["x"]), abs(after["y"] - before["y"])
+        went = math.hypot(across, down)
+        apart = max(0.0, after["walk"]["t"] - before["walk"]["t"]) / 1000
+        fastest = FASTEST * cells
+        landing = max(fastest, math.sqrt(2 * GRAVITY * high / cell))
+        paced = across <= (fastest * apart + LONGEST_STRIDE) * cell and (
+            down <= (landing * apart + LONGEST_STRIDE) * cell
+        )
+        if went > STEPS_ON * size and not paced:
+            wrong.append(
+                f"{went:.0f} px from {before['x']}, {before['y']} at {before['walk']['t']} ms"
+                f" to {after['x']}, {after['y']} at {after['walk']['t']} ms,"
+                f" its size {before['size']}"
+            )
+    return wrong
 
 
 def unseen_only_between_frames(walked: list[Json], beats: list[str]) -> list[str]:
@@ -462,8 +502,11 @@ def test_a_walk_holds_where_it_got_to_while_the_launcher_is_up(shell: Shell) -> 
     assert 0 <= ahead <= HELD_AHEAD, (
         f"the cat's walk went on at {after[0]['walk']['t']} ms from {last['walk']['t']}"
     )
-    gone = math.hypot(after[0]["x"] - last["x"], after[0]["y"] - last["y"])
-    assert gone <= STEPS_ON * last["size"], f"the cat went on from {after[0]}, having got to {last}"
+    # Held to its fastest leg over the clock it went on by, as a frame a loaded builder holds
+    # may let that be most of `HELD_AHEAD`, so one held there is no jump.
+    high = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["height"]
+    jumped = jumps([last, after[0]], high)
+    assert not jumped, f"the cat went on from where its walk was held: {jumped}"
     held_once(told)
 
 
@@ -530,7 +573,8 @@ def test_a_column_off_the_screen_is_walked_to_along_the_strip(shell: Shell) -> N
     first = three_columns(shell, "a walk off the edge")
     windows = {window["title"]: window for window in shell.windows()}
     third = windows["a column a walk off the edge sets off from"]
-    across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
+    screen = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]
+    across, high = screen["width"], screen["height"]
     off = laid_out(shell, first)["tile_pos_in_workspace_view"][0]
     assert off < 0, f"the first column was on the screen, at {off} of {across}: the case's own"
     sat_at = laid_out(shell, third)["tile_pos_in_workspace_view"][0]
@@ -597,13 +641,37 @@ def test_a_column_off_the_screen_is_walked_to_along_the_strip(shell: Shell) -> N
         assert -size <= first_x < across / 2, (
             f"carried off the left edge, it came back in at {first_x} of {across}"
         )
-    jumps = [
-        (before["x"], after["x"])
-        for before, after in itertools.pairwise(walked)
-        if math.hypot(after["x"] - before["x"], after["y"] - before["y"])
-        > STEPS_ON * before["size"]
+    jumped = jumps(walked, high)
+    assert not jumped, f"the cat jumped along the strip: {jumped[:3]}"
+
+
+def test_a_step_may_go_as_far_as_its_pace_in_a_held_frame_and_no_farther() -> None:
+    """A walk's step is held to two of its size, or to its fastest leg over a frame held longer.
+
+    At 12 px across 8 cells its fastest leg across goes 648 px a second, and a stride is 4.5 px:
+    a frame held 200 ms on the walk's clock may carry it 134 px across, and no more. Down, a
+    leap from the top of a screen 851 px tall lands at about 1011 px a second, so the same frame
+    may carry it 206 px down, and no more. 26 px in 16 ms, under 15 px by its pace, is a jump,
+    and 24 px, two of its size, never is.
+    """
+
+    def at(x: float, t: float, y: float = 40) -> Json:
+        return {"x": x, "y": y, "size": 12, "cells": 8, "walk": {"t": t}}
+
+    high = 851
+    assert jumps([at(1066, 1000), at(1040, 1217)], high) == []
+    assert jumps([at(1066, 1000), at(932, 1200)], high) == []
+    assert jumps([at(1066, 1000), at(930, 1200)], high) == [
+        "136 px from 1066, 40 at 1000 ms to 930, 40 at 1200 ms, its size 12"
     ]
-    assert not jumps, f"the cat jumped along the strip: {jumps[:3]}"
+    assert jumps([at(1066, 1000), at(1066, 1200, 246)], high) == []
+    assert jumps([at(1066, 1000), at(1066, 1200, 248)], high) == [
+        "208 px from 1066, 40 at 1000 ms to 1066, 248 at 1200 ms, its size 12"
+    ]
+    assert jumps([at(1066, 1000), at(1042, 1016)], high) == []
+    assert jumps([at(1066, 1000), at(1040, 1016)], high) == [
+        "26 px from 1066, 40 at 1000 ms to 1040, 40 at 1016 ms, its size 12"
+    ]
 
 
 def test_keys_back_on_its_column_ride_it_back_with_its_window(shell: Shell) -> None:

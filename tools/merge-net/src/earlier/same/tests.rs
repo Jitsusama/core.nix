@@ -159,6 +159,7 @@ fn round(commit: &str, from: Option<&str>) -> seen::Read {
     seen::Read {
         commit: commit.to_owned(),
         from: from.map(str::to_owned),
+        below: None,
     }
 }
 
@@ -426,7 +427,7 @@ fn a_clean_rebase_of_a_read_commit_is_read_and_a_changed_one_is_not() {
             &rounds,
             |_, _| true,
             <[String]>::to_vec,
-            |read| same_patch(&repo, head, &main, read, read_patch_id),
+            |read| same_patch(&repo, head, &main, read, &HashMap::new(), read_patch_id),
         )
     };
     assert_eq!(search(&rebased), Ok(()), "a clean rebase lost its review");
@@ -532,6 +533,116 @@ fn a_range_from_a_stale_base_reads_its_head_in_full_when_its_diff_is_whole() {
         gate(&partway),
         Err(seen::read_from_no_base(short(&head), short(&partway))),
         "a range from partway up the branch wasn't refused as read from no base"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+/// A repo named for `name` holding a stack of changes on main, one
+/// branch and one file each, named by `levels` lowest first, and each
+/// change's head in that order.
+fn stacked(name: &str, levels: &[&str]) -> (std::path::PathBuf, Vec<String>) {
+    let repo = env::temp_dir().join(format!("merge-net-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&repo);
+    fs::create_dir_all(&repo).unwrap();
+    git_in(&repo, &["init", "-q", "-b", "main"]);
+    fs::write(repo.join("w"), "a\n").unwrap();
+    git_in(&repo, &["add", "w"]);
+    git_in(&repo, &["commit", "-qm", "base"]);
+    let heads = levels
+        .iter()
+        .map(|level| {
+            git_in(&repo, &["checkout", "-qb", level]);
+            fs::write(repo.join(level), format!("{level}\n")).unwrap();
+            git_in(&repo, &["add", level]);
+            git_in(&repo, &["commit", "-qm", level]);
+            git_in(&repo, &["rev-parse", "HEAD"])
+        })
+        .collect();
+    (repo, heads)
+}
+
+/// Lands the branch `lower` as the train does once main has moved:
+/// rebased onto main, so its head is no longer the one its round read,
+/// then merged by a merge commit. Then rebases `upper` onto main from
+/// `read`, the lower head the round read, giving the upper's new head.
+fn lands_under(repo: &Path, lower: &str, read: &str, upper: &str) -> String {
+    git_in(repo, &["checkout", "-q", "main"]);
+    fs::write(repo.join("w"), "a\nmoved\n").unwrap();
+    git_in(repo, &["commit", "-qam", "main moves"]);
+    git_in(repo, &["rebase", "-q", "main", lower]);
+    git_in(repo, &["checkout", "-q", "main"]);
+    git_in(repo, &["merge", "-q", "--no-ff", "-m", "merge", lower]);
+    git_in(repo, &["rebase", "-q", "--onto", "main", read, upper]);
+    git_in(repo, &["rev-parse", "HEAD"])
+}
+
+/// A stack round's reads of `witnesses`, lowest first, each over the
+/// one before it.
+fn stack_round(witnesses: &[String]) -> HashSet<seen::Read> {
+    witnesses
+        .iter()
+        .enumerate()
+        .map(|(at, witness)| seen::Read {
+            commit: witness.clone(),
+            from: None,
+            below: at.checked_sub(1).map(|under| witnesses[under].clone()),
+        })
+        .collect()
+}
+
+/// What the review gate says of `head` in `repo`, given `rounds`.
+fn gated_by(repo: &Path, head: &str, rounds: HashSet<seen::Read>) -> Result<(), String> {
+    read_in_repo(
+        repo,
+        (head, "main", &[]),
+        || Ok(rounds),
+        || mirror(&[], &[], &[]),
+        &unmerged(),
+    )
+}
+
+// Once a stack's lower change is rebased, lands by a merge commit, and
+// the upper is rebased onto main, the upper's witness has its base on
+// main below the lower, holding the lower's lines, so only the stack
+// round's reading of it over the lower is the same patch: it counts by
+// that, where a round of the upper alone doesn't, and an upper whose own
+// diff changed since is refused.
+#[test]
+fn a_stack_round_reads_the_upper_change_rebased_once_the_lower_lands() {
+    let (repo, heads) = stacked("stack-landed", &["lower", "upper"]);
+    let rebased = lands_under(&repo, "lower", &heads[0], "upper");
+    assert_eq!(
+        gated_by(&repo, &rebased, stack_round(&heads)),
+        Ok(()),
+        "the upper rebased over its landed lower lost its stack round"
+    );
+    assert_eq!(
+        gated_by(&repo, &rebased, HashSet::from([round(&heads[1], None)])),
+        Err(seen::unread(short(&rebased))),
+        "the upper's own patch on main matched with the lower's lines under it"
+    );
+    fs::write(repo.join("upper"), "upper\nmore\n").unwrap();
+    git_in(&repo, &["commit", "-qa", "--amend", "--no-edit"]);
+    let changed = git_in(&repo, &["rev-parse", "HEAD"]);
+    assert_eq!(
+        gated_by(&repo, &changed, stack_round(&heads)),
+        Err(seen::unread(short(&changed))),
+        "an upper whose diff changed kept the stack round"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+// A witness read over one still partway below the head, the head's base
+// on main holding a middle change that hasn't landed, reads less than
+// the head's whole change, so the head is refused.
+#[test]
+fn a_stack_witness_read_over_one_partway_below_the_head_is_refused() {
+    let (repo, heads) = stacked("stack-partway", &["lowest", "middle", "top"]);
+    let rebased = lands_under(&repo, "lowest", &heads[0], "top");
+    assert_eq!(
+        gated_by(&repo, &rebased, stack_round(&heads)),
+        Err(seen::unread(short(&rebased))),
+        "the top, over a middle that hasn't landed, was read by its witness over the middle"
     );
     fs::remove_dir_all(&repo).unwrap();
 }

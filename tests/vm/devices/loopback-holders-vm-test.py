@@ -53,6 +53,9 @@ class Camera:
         self.doze: str = values["doze"]
         # Takes the name it's given, then holds the camera it's given open.
         self.renamed: str = values["renamed"]
+        # Make a mount namespace of a person's own, and bind the node in it.
+        self.unshare: str = values["unshare"]
+        self.mount: str = values["mount"]
 
     def device(self) -> str:
         """Give the loopback the stand-in's service made, once udev has it."""
@@ -291,4 +294,51 @@ def test_it_waits_while_the_camera_isnt_there_and_finds_it_when_it_is(
     camera.machine.succeed(f"echo {device} > {DEVICE}")
     camera.said_as(device)
     hold("found", camera.holding(camera.sleep, device))
+    camera.named("sleep")
+
+
+def test_a_node_bound_elsewhere_in_a_namespace_of_its_own_is_named(
+    camera: Camera, hold: Callable[..., None]
+) -> None:
+    """A node bound elsewhere in a mount namespace of a person's own is named.
+
+    Anyone may bind the camera's node anywhere in a namespace of their own, and missing its
+    reader would show a camera in use as off.
+    """
+    bound = (
+        f"{camera.unshare} -Urm {camera.bash} -c ': > /tmp/bound-camera; "
+        f"{camera.mount} --bind {camera.device()} /tmp/bound-camera; "
+        f"exec 3< /tmp/bound-camera; exec {camera.doze} 300'"
+    )
+    hold("bound", bound)
+    camera.named("doze")
+    assert camera.holders() == ["doze"]
+
+
+def test_a_run_killed_keeps_its_holder_said_until_its_next_run(
+    camera: Camera, hold: Callable[..., None]
+) -> None:
+    """A run killed while the camera is held keeps its holder said until its next run says it.
+
+    The unit empties the file only after a run that ended well, so a camera held never reads as
+    off between a run that failed and the next, which starts a second after.
+    """
+    hold("held", camera.holding(camera.sleep, camera.device()))
+    camera.named("sleep")
+    unit = "stand-in-holders.service"
+    restarts = int(camera.machine.succeed(f"systemctl show -P NRestarts {unit}"))
+    camera.machine.succeed(f"systemctl kill --signal=SIGKILL {unit}")
+    # The file as it is while the unit waits to start the run again, once what it runs as a run
+    # stops has run, read in the same look so the next run can't have written it first. The
+    # wait is a second, and each look takes a hundredth of one before looking again.
+    waiting = camera.machine.succeed(
+        "for _ in $(seq 300); do "
+        f'if [ "$(systemctl show -P SubState {unit})" = auto-restart ]; then '
+        f"exec cat {camera.file}; fi; sleep 0.01; done; exit 1"
+    )
+    assert waiting.split("\n")[:-1] == ["sleep"], "a killed run's holder was said off"
+    camera.machine.wait_until_succeeds(
+        f'test "$(systemctl show -P NRestarts {unit})" = {restarts + 1}', timeout=FOLLOWING
+    )
+    camera.machine.wait_for_unit(unit)
     camera.named("sleep")

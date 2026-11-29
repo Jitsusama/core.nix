@@ -12,7 +12,7 @@ use super::VM_RUN;
 /// riders `added`, which no failed derivation is named like, builds one
 /// named like another check, or can't say what it builds: a flake of it
 /// would then be judged as that other check, main's, and land.
-pub(super) fn checks_of(
+pub(in crate::train) fn checks_of(
     failed: &[String],
     built: &[String],
     added: &BTreeSet<String>,

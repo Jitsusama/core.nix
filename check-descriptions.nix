@@ -12,6 +12,11 @@
     a machine with Bluetooth lets a USB or PCI controller of Bluetooth's class wake it, so a paired
     keyboard's key does, in a rule udev reads without a complaint
   '';
+  a-camera-watch-refuses-a-file-that-isnt-a-plain-name = ''
+    a machine naming a loopback camera's holders file with a slash, a leading dot, a quote, a
+    backslash, a % or a line end, or naming it nothing, never builds, while one naming it as a
+    camera calls itself, spaces and all, does
+  '';
   a-camera-watch-refuses-a-unit-holding-everyone = ''
     a machine whose loopback camera's watch leaves out a person's manager, a session's scope,
     init.scope, a slice or a path never builds, while one leaving out a relay's own service or
@@ -79,9 +84,11 @@
   a-filter-passes-a-file-by-its-kind = ''
     a program's filter in the launcher's chooser of files passes a file by a glob, in any letters
     but folded as a program's glob always was, whole, a dot a dot, ? one letter, brackets a choice
-    and a lone ] itself, or by its kind: its whole name's, else its longest ending's, the heaviest
-    of shared-mime-info's globs for it, or a broader one it's said to be, kinds said in a loop
-    ending; a file whose kind is said goes by that; no filter passes every file
+    and a lone ] itself, a run of stars one, a glob of too many stars or too long passing nothing
+    at once, or by its kind: its whole name's, else its longest ending's, the heaviest of
+    shared-mime-info's globs for it, or a broader one it's said to be, kinds said in a loop
+    ending; a comment names none; a file whose kind is said goes by that; no filter passes every
+    file
   '';
   a-firmware-update-frees-pcr-0-only-for-fwupds-entry = ''
     the shutdown step takes PCR 0 out of the TPM's policy only when BootNext names fwupd's
@@ -166,6 +173,11 @@
   '';
   a-mac-sudo-takes-touch-id = ''
     every Mac's sudo lets Touch ID answer it, in the file macOS updates keep
+  '';
+  a-machines-passwords-build-has-no-cargo-feature = ''
+    the passwords daemon a machine installs is built with no cargo feature, for its build or its
+    tests, and none on by default, so only the tests' own build lets holding kitty's socket stand
+    alone where the kernel can't say who made it listen
   '';
   a-machines-unfree-names-join-cores-on-darwin = ''
     an unfree package a Mac names for itself is allowed beside those core names, and the Mac
@@ -618,6 +630,11 @@
   '';
   btrfs-reclaims-its-chunks = ''
     tmpfiles turns Btrfs's reclaim on for data and metadata
+  '';
+  cadence-asks-about-his-rulings-switch-off = ''
+    cadence's `askRulings = false` writes the file the hour reads as the asks about claims of
+    Joel's rule switched off, under the name the hour gives it and forced over one made by hand,
+    and left on writes none, so the option reaches every run, the timer's and one by hand
   '';
   cadence-asks-when-a-target-slips = ''
     cadence asks the session keeping the cycle fast once about each missed target or overdue card,
@@ -2540,8 +2557,12 @@
     pi's cancel when pi leaves it, and one whose body is still being read as cut, by a drain or by
     a stop as it leaves idle, refuses a drain of none and each flag it no longer takes, telling
     them by their words, keeps its socket to its account, from a second
-    relay and off a file or a link that isn't a socket, and logs nothing of a header or a body, a
-    failure included; and its own cases hold a ping from behind an upload, with little held
+    relay and off a file or a link that isn't a socket, handed over to a new build ends the answer
+    in hand whole while the new build takes the next, refuses a hand-over to a build that can't
+    serve and carries on, refuses one asked by any process but its reload and carries on, passes
+    a hand-over with no relay to ask, one nothing takes, or one its systemctl can't vouch for,
+    saying to restart the relay, which keeps its build, and logs nothing of a header or a body,
+    a failure included; and its own cases hold a ping from behind an upload, with little held
     unsent in its sockets and short frames, retire a connection by its number alone, sparing one
     opened since, and at most once a minute for a reset, have the kernel probe by count alone
     each connection still open as a relay finds the machine slept, however it was retired, and
@@ -2555,9 +2576,12 @@
   model-relay-runs-in-background-slice = ''
     model-relay is installed only where a machine names an origin, listens where only its account
     may ask, removes its socket when stopped, runs with its socket in background.slice, forwards
-    to the origin named alone, outlasts a switch, stops waiting on its answers in time to leave
-    before its stop timeout, keeps more connections than its default and no more than it takes,
-    and tells every pi where to find it
+    to the origin named alone, is handed over to the new build by a switch's reload rather than
+    restarted, its lend's and control's sockets the account's alone and named as its source reads
+    them, sees of the runtime folder only systemd's notify socket, the user manager's own and its
+    control socket, is told the systemctl that names its reload, stops waiting on its answers in
+    time to leave before its stop timeout, keeps more connections than its default and no more
+    than it takes, and tells every pi where to find it
   '';
   mona-sans-vf-is-the-whole-face = ''
     the graphical role's fontconfig, asked for Mona Sans VF by name as GitHub asks, gives the variable
@@ -2785,8 +2809,9 @@
     from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and
     queue, the queue's jobs and the queue whole from the login's runtime folder, the void's
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
-    the launcher reads it, a wait with no id by its title; and each node, on Linux or a Mac,
-    restarts when what it serves changes, since it reads that only as it starts
+    the launcher reads it, a wait with no id by its title; and each node on a Mac restarts when
+    what it serves changes, since it reads that only as it starts, where a Linux node, which no
+    switch restarts, takes it at its next start, a restart someone asks for
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2845,18 +2870,27 @@
   '';
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
-    the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder, its fields exactly those the locked mycelium's lender parses the file into, by
-    name and type, from structs that derive Deserialize with only deny_unknown_fields over them
-    and no field attribute but default, which a scan shown to refuse eleven other layouts reads,
-    and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend
-    takes, and the one it writes where none is said, are the lowercased variants of the lender's
-    Kind and the one marked default, read from an enum that derives Deserialize with one lowercase
-    rename over it and plain variants, by a scan shown to refuse ten other layouts; a lend
-    leaving a machine's also and a budget's kind unsaid is written with them filled in as the
-    lender takes them, beside a forge budget a machine names; a lend capping no machine's dollars
-    and pricing no model is written without them, which mycelium's own tests show its lender
-    reads as lending no model,
+    the worker machines it made as that file in the Nix store itself, never a link in the
+    account's folders, which mycelium's seal would refuse; every Linux node, of either realm, is
+    kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
+    cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
+    X-RestartIfChanged, has no restart triggers, isn't
+    part of or bound to another unit, and requires no unit;
+    no unit of either account, the balance reader's included,
+    has After= on a node, which leaves the state folder's mover, ordered before them; the
+    lending node
+    is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
+    seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
+    into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
+    them and no field attribute but default, which a scan shown to refuse eleven other layouts
+    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    the lend takes, and the one it writes where none is said, are the lowercased variants of
+    the lender's Kind and the one marked default, read from an enum that derives Deserialize
+    with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
+    layouts; a lend leaving a machine's also and a budget's kind unsaid is written with them
+    filled in as the lender takes them, beside a forge budget a machine names; a lend capping
+    no machine's dollars and pricing no model is written without them, which mycelium's own
+    tests show its lender reads as lending no model,
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
@@ -3423,18 +3457,21 @@
   '';
   passwords-copier-check-reads-are-bounded = ''
     the copier check's reads of a copier each answer within its patience, a child holding the
-    copier's standard error open, a copier never ending, killed with its group, and a child it
-    left outside that group holding its pipes, a reader never reading, a copier saying
-    nothing, one saying half a line and holding on and one pouring out a line with no end
-    included; a line is read whole and exactly, as the daemon reads it, so one said in pieces
-    is joined, two said at once are answered in turn, 'ready ' is never 'ready', nor is
-    'ready' and a carriage return said last, one past a cap is answered no further than it,
-    the next read reading on and never answering its rest as a word, and a half line is
-    answered as said only once the copier closed its standard output, and finished by the
-    next read if it was held open; what was read past a line comes first in how the copier
-    ended, a refusal keeps none of it, a copier with no pipe to read raises as the check's own
-    wiring fault, and a read or a case that raised fails saying what it raised, the cases
-    after it still run
+    copier's standard error open, a copier never ending, killed with its group, its child seen
+    to die, a child it left outside that group, seen to have left it, holding its pipes, a
+    copier that moved out of its group, killed by its pid, a reader never reading, a copier
+    saying nothing, one saying half a line and holding on and one pouring out a line with no end
+    included; no group is killed once its copier was waited for, as its pid may be reused, so a
+    copier that ended is seen to end unwaited, and refused or killed with what it left in its
+    group, its child seen to die; a line is read whole and exactly, as the daemon reads it, so
+    one said in pieces is joined, two said at once are answered in turn, 'ready ' is never
+    'ready', nor is 'ready' and a carriage return said last, one past a cap is answered no
+    further than it, the next read reading on and never answering its rest as a word but the
+    line after it whole, and a half line is answered as said only once the copier closed its
+    standard output, and finished by the next read if it was held open; what was read past a
+    line comes first in how the copier ended, a refusal keeps none of it, a copier with no pipe
+    to read raises as the check's own wiring fault, and a read or a case that raised fails
+    saying what it raised and where, the cases after it still run
   '';
   passwords-copier-keeps-a-secret-in-memory-on-niri = ''
     on a nested niri, Passwords' copier, given a secret on its standard input as the daemon gives
@@ -7455,8 +7492,10 @@
   vm-loopback-says-who-holds-it = ''
     a loopback camera's file names each program another account holds it with, not its relay's unit
     however a program names itself, yet names one in that account's own unit of the relay's name,
-    one line a name, catches a holder that forks, empties when they close it or the camera stops,
-    keeps its folder, follows a new loopback, and takes no loopback of another name
+    one line a name, catches a holder that forks, names one holding the node bound in a mount
+    namespace of its own, keeps a holder named through a run killed and
+    started again, empties when they close it or the camera stops, keeps its folder, follows a new
+    loopback, and takes no loopback of another name
   '';
   vm-machines-find-each-other-at-home = ''
     a machine on a network it trusts finds another there by its .local name through both

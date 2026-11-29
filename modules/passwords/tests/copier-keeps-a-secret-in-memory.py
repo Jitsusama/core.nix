@@ -206,11 +206,14 @@ class Cases:
         finally:
             # What said_next read past held, which could be the secret, is let go of rather
             # than kept for a later read. That narrows where the secret goes, no more: a line
-            # said_next answered is said in this case's outcomes, whatever it holds. This
-            # cleanup is the part no test sees: the bounded test never runs copied(), and the
-            # run on niri passes the same whether or not it lets go and kills.
+            # said_next answered is said in this case's outcomes, whatever it holds. It's
+            # killed with its group, so nothing it started outlives the case: one that ended
+            # was seen to end by exited, which doesn't wait for it, so its pid still names its
+            # group, and refused_instead killed that group before reading it. This cleanup is
+            # the part no test sees: the bounded test never runs copied(), and the run on niri
+            # passes the same whether or not it lets go and kills.
             unanswered(copier)
-            copier.kill()
+            killed(copier)
             copier.wait()
 
     def copied_long(self) -> None:
@@ -229,7 +232,7 @@ class Cases:
             locked = ended(copier) or unlocked(copier.pid, len(held))
             self.check("a grown secret is locked", locked)
         finally:
-            copier.kill()
+            killed(copier)
             copier.wait()
 
     def copied_at_the_cap(self) -> None:
@@ -248,7 +251,7 @@ class Cases:
             locked = ended(copier) or unlocked(copier.pid, len(held))
             self.check("a secret of exactly the cap is locked", locked)
         finally:
-            copier.kill()
+            killed(copier)
             copier.wait()
 
     def refused(self) -> None:
@@ -327,7 +330,7 @@ def pasted_once_held(held: str, copier: subprocess.Popen[bytes]) -> bool:
         pasted = paste()
         if pasted is not None and pasted.stdout == held.encode():
             return True
-        if copier.poll() is not None:
+        if exited(copier) is not None:
             return False
         time.sleep(0.2)
     return False
@@ -454,24 +457,46 @@ def said_held(told: str) -> str | None:
 
 def ended(copier: subprocess.Popen[bytes]) -> str | None:
     """Say a copier has ended, so nothing of its memory can be judged, if it has."""
-    code = copier.poll()
+    code = exited(copier)
     return None if code is None else f"it ended with {code} while it should hold the copy"
+
+
+def exited(copier: subprocess.Popen[bytes]) -> int | None:
+    """Answer how a copier ended, as Popen's returncode would, or None while it runs.
+
+    It doesn't wait for the copier, as Popen's poll does: an ended copier is left a zombie,
+    whose pid, and so its group's, stays its own until killed has killed what's left in that
+    group and Popen waits for it. Once Popen has waited, its returncode is the answer. A
+    Python with no waitid, as Darwin's before 3.14, polls instead, so there what an ended
+    copier left in its group runs on.
+    """
+    if copier.returncode is not None:
+        return copier.returncode
+    if not hasattr(os, "waitid"):
+        return copier.poll()
+    seen = os.waitid(os.P_PID, copier.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    if seen is None:
+        return None
+    return seen.si_status if seen.si_code == os.CLD_EXITED else -seen.si_status
 
 
 def refused_instead(copier: subprocess.Popen[bytes]) -> str | None:
     """Say how a copier that should hold its copy ended instead, and why, if it ended.
 
-    What it said is read as ended_within reads it, for as long as PATIENCE, since a child it
-    left behind could hold its standard error open past its end.
+    It's seen to end by exited, which leaves it unwaited, so what it left in its group is
+    killed with it, by a pid still its own, before what it said is read. That's read as
+    ended_within reads it, for as long as PATIENCE, since a child it left outside its group
+    could hold its standard error open past its end, as could one of a copier Popen had
+    already waited for, whose group is left to run, as killed says.
     """
-    code = copier.poll()
+    code = exited(copier)
     if code is None:
         return None
     unanswered(copier)
+    killed(copier)
     try:
         _, said = copier.communicate(timeout=PATIENCE)
     except subprocess.TimeoutExpired as held_open:
-        killed(copier)
         heard = (held_open.stderr or b"").decode(errors="replace").strip()
         return (
             f"it ended with {code}, its standard error still open after {PATIENCE:g} s, "
@@ -506,7 +531,9 @@ def ended_within(copier: subprocess.Popen[bytes]) -> tuple[int | None, str, str]
     What it said is on its standard error, then its standard output, which begins with
     anything said_next read of it but didn't answer. One that held on is killed with its
     group, and what it said is read for PATIENCE once more, as a child it left outside its
-    group could hold its pipes open past it.
+    group could hold its pipes open past it. It's then waited on for PATIENCE at most, so one
+    that outlived its kill fails its case, saying so after what it said, rather than hanging
+    the run.
     """
     before = unanswered(copier)
     try:
@@ -517,28 +544,48 @@ def ended_within(copier: subprocess.Popen[bytes]) -> tuple[int | None, str, str]
             told, said = copier.communicate(timeout=PATIENCE)
         except subprocess.TimeoutExpired as held_open:
             told, said = held_open.output or b"", held_open.stderr or b""
-            copier.wait()
+            said += outlived(copier)
         return None, said.decode(errors="replace"), (before + told).decode(errors="replace")
     told = before + told
     return copier.returncode, said.decode(errors="replace"), told.decode(errors="replace")
 
 
+def outlived(copier: subprocess.Popen[bytes]) -> bytes:
+    """Wait for a killed copier for PATIENCE, answering what to say of it if it outlived that."""
+    try:
+        copier.wait(timeout=PATIENCE)
+    except subprocess.TimeoutExpired:
+        return f"\n(it was still running {PATIENCE:g} s after it was killed)".encode()
+    return b""
+
+
 def killed(copier: subprocess.Popen[bytes]) -> None:
-    """Kill the copier's group, it and whatever it started that's left in it.
+    """Kill the copier's group, it and whatever it started that's left in it, and it by its pid.
 
     It leads a group of its own, as the check starts it, so the group holds only it and what
     it started that hasn't left. A group with nothing left running is gone: Linux says so
     with ESRCH once none of it is left, Darwin with EPERM while its ended leader is still
-    unwaited, so both are taken as gone.
+    unwaited, so both are taken as gone. A copier that moved itself out of its own group
+    escapes the group's kill, so it's killed by its pid too, through Popen, which signals
+    nothing once it has waited for the copier, whose pid may by then be another process's.
+
+    Its group is killed only while Popen hasn't waited for it, for the same reason: until
+    then its pid, ended or not, is still its own, and so is the group that pid names. Once
+    waited for, what's left in its group is left to run rather than risk another's.
     """
-    with contextlib.suppress(ProcessLookupError, PermissionError):
-        os.killpg(copier.pid, signal.SIGKILL)
+    if copier.returncode is None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(copier.pid, signal.SIGKILL)
+    copier.kill()
 
 
 def refusal(ended: int | None, said: str, why: str) -> str | None:
     """Say how a copier that should have refused for `why` didn't, if it didn't."""
     if ended is None:
-        return "it held the clipboard"
+        # What a copier said as it held on is all there is to tell why, as when it outlived
+        # its kill.
+        heard = said.strip()
+        return f"it held the clipboard, saying {heard!r}" if heard else "it held the clipboard"
     if ended == 0:
         return "it ended as if it had copied"
     if why not in said:
