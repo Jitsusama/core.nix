@@ -49,7 +49,7 @@ const AT_LEAST: usize = 3;
 
 /// Who keeps the loop, hears the cells' cause lines, and answers for a
 /// class no owner below takes.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// How long a case read from the mesh is kept, past the week it counts
 /// for, so one read late still counts its whole week.
@@ -523,17 +523,20 @@ fn kept_withdrawals(withdrawn: &BTreeSet<String>, now: i64) -> BTreeSet<String> 
 }
 
 /// The cases the cells' cause lines in `heard` say, those sent to the
-/// keeper, each with when this machine wrote it, in ms, dated when its
+/// keeper or the keeper before, each with when this machine wrote it, in ms, dated when its
 /// message was sent, or written where its stamp is later, and naming it.
 /// One message counts at most `UNFOLDED_PER_MESSAGE` unfolded classes,
 /// and `MESSAGE_CHANGES_AT_MOST` changes. A case takes a place under
 /// either only once both let it in, so one the other refuses spends
 /// neither.
 fn said(heard: &[(Message, i64)]) -> Vec<Case> {
-    let to_keeper = format!("@{KEEPER}");
+    let keepers = [KEEPER, crate::KEEPER_BEFORE];
     heard
         .iter()
-        .filter(|(m, _)| m.to.iter().any(|to| *to == to_keeper || to == KEEPER))
+        .filter(|(m, _)| {
+            m.to.iter()
+                .any(|to| keepers.contains(&to.strip_prefix('@').unwrap_or(to)))
+        })
         .filter_map(|(m, written)| Some((stamped_at(&m.id)?.min(*written) / 1000, m)))
         .flat_map(|(at, m)| {
             let mut unfolded = BTreeSet::new();

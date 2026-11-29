@@ -33,6 +33,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use tokio::sync::{mpsc, oneshot, watch};
 
+use crate::cost;
 use crate::face::error;
 use crate::service::{Account, Ask, Refused, Stage, stopping};
 use crate::state::State;
@@ -224,7 +225,7 @@ pub async fn act(
             });
         }
         Ok(Asking::Roam(bssid)) => {
-            tell(match roam(&asks, air, &bssid).await {
+            tell(match roam(&asks, air, &bssid, cost::Way::Joel).await {
                 Ok(()) => json!({"id": id, "done": true}),
                 Err(why) => refused(&why),
             });
@@ -286,10 +287,14 @@ const CATCHING_UP: Duration = Duration::from_millis(200);
 /// would one to a point unheard, so it's looked for then as one unheard
 /// is: refused without a look, the chooser would keep it off an hour
 /// (`choose::SPURNED`) as out of reach when it was only forgotten.
+///
+/// The move is asked as made `way`, for Joel, its chooser or a call
+/// giving way, so what it costs a call says why it was made (cost.rs).
 pub(crate) async fn roam(
     asks: &mpsc::Sender<Ask>,
     mut air: watch::Receiver<State>,
     bssid: &str,
+    way: cost::Way,
 ) -> Result<(), Refused> {
     let readying = |done| Ask::Ready {
         bssid: bssid.to_owned(),
@@ -297,6 +302,7 @@ pub(crate) async fn roam(
     };
     let roaming = |done| Ask::Roam {
         bssid: bssid.to_owned(),
+        way,
         done,
     };
     let before = air.borrow_and_update().looks();
@@ -626,8 +632,9 @@ mod tests {
                             ended = Some(tokio::time::Instant::now());
                         }
                     }
-                    Ask::Roam { bssid, done } => {
+                    Ask::Roam { bssid, way, done } => {
                         assert_eq!(bssid, address, "written as wpa_supplicant writes it");
+                        assert_eq!(way, cost::Way::Joel, "the launcher's move is Joel's");
                         asked.push("roam");
                         waited = ended.map(|ended| ended.elapsed());
                         let answer = if forgetting {

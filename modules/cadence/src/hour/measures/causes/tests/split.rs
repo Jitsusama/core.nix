@@ -50,7 +50,7 @@ fn a_class_owned_apart_by_repository_goes_to_each_repositorys_owner() {
         [
             (half("agentic-harness.pi"), "85PKB2".to_owned()),
             (half("core.nix"), "80ECO2".to_owned()),
-            (TEST_PASSES_UNDONE.to_owned(), "1JQPPC".to_owned()),
+            (TEST_PASSES_UNDONE.to_owned(), KEEPER.to_owned()),
             (PIN_LAGS.to_owned(), "16V6F4".to_owned()),
         ],
         "a class wasn't split to each repository's owner with the rest under the class's \
@@ -227,7 +227,7 @@ fn a_repository_no_owner_is_named_in_is_asked_of_only_with_the_rest_over_the_bar
         unowned.behind,
         [format!(
             "{TEST_PASSES_UNDONE}: on 6 changes in a week, mycelium#1, mycelium#2, other#5, \
-             other#6, world#3, world#4 · 1JQPPC"
+             other#6, world#3, world#4 · {KEEPER}"
         )],
         "three repositories no owner is named in, on two each, didn't reach the class's owner"
     );
@@ -263,7 +263,7 @@ fn repositories_with_no_owner_of_their_own_are_asked_of_in_one_line() {
         unknown * 3 + 3
     );
     assert!(
-        m.behind[1].contains(&rest) && m.behind[1].ends_with(" · 1JQPPC"),
+        m.behind[1].contains(&rest) && m.behind[1].ends_with(&format!(" · {KEEPER}")),
         "the other line didn't count every unknown repository's changes for the keeper: {}",
         m.behind[1]
     );

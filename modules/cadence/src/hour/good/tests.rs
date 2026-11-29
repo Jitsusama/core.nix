@@ -85,6 +85,15 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::cited::answered::answered(&[], &[], "OWNER"),
         super::super::falling::falling(&[], falling_hour(NOW, 0)),
         super::super::falling::falling(&[falling_hour(NOW - 7 * 86_400, 3)], falling_hour(NOW, 0)),
+        super::super::stuck::a_week(
+            &super::super::card::Kept {
+                out_from: Some(NOW - 8 * 86_400),
+                ..super::super::card::Kept::default()
+            },
+            &[],
+            NOW,
+            &TimeZone::UTC,
+        ),
         measures::holds::holds(&[], "", NOW),
         at_risk(Tracking::His),
         at_risk(Tracking::Derived),

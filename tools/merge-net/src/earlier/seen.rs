@@ -162,11 +162,14 @@ pub fn unread_with_mirrors(why: String, mirrored: &Mirrored) -> String {
 /// A commit a round read, and where it read from when the round was over
 /// a range of commits rather than a change: such a round read only what
 /// lies between, so its commit counts as read in full only where that
-/// base is on main.
+/// base is on main. A stack round reads each change of the stack over the
+/// one below it, so a commit it read keeps the witness listed just before
+/// it as `below`; the stack's lowest, and any other round's, has none.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Read {
     pub commit: String,
     pub from: Option<String>,
+    pub below: Option<String>,
 }
 
 /// How many of the newest round files the record shape is judged by: the
@@ -282,20 +285,31 @@ fn read_in(text: &str) -> Vec<Read> {
                     .filter(|from| is_commit_id(from))
                     .map_or_else(String::new, str::to_owned),
             });
+            // A stack round names its witnesses lowest first, each
+            // change's head over the one below it, so each but the first
+            // keeps the one before it. One that's no commit id stands as no
+            // witness below, which leaves the one above it today's rule.
+            let witnesses: Vec<Option<&str>> = round["witnesses"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(Value::as_str)
+                .collect();
+            let stacked = witnesses.iter().enumerate().map(|(at, witness)| {
+                let below = at.checked_sub(1).and_then(|under| witnesses[under]);
+                (*witness, below.filter(|below| is_commit_id(below)))
+            });
             round["witness"]
                 .as_str()
+                .map(|witness| (Some(witness), None))
                 .into_iter()
-                .chain(
-                    round["witnesses"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_str),
-                )
-                .filter(|witness| is_commit_id(witness))
-                .map(|witness| Read {
+                .chain(stacked)
+                .filter_map(|(witness, below)| Some((witness?, below)))
+                .filter(|(witness, _)| is_commit_id(witness))
+                .map(|(witness, below)| Read {
                     commit: witness.to_owned(),
                     from: from.clone(),
+                    below: below.map(str::to_owned),
                 })
                 .collect::<Vec<_>>()
         })

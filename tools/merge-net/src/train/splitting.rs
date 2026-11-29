@@ -58,6 +58,12 @@ impl Splitting {
         }
     }
 
+    /// Whether a red is being searched, so the riders of the candidate
+    /// that failed were built apart already, as the first red's were.
+    pub(super) fn searching(&self) -> bool {
+        self.suspects > 0
+    }
+
     /// A candidate of `riding` riders failed.
     pub(super) fn red(&mut self, riding: usize) -> After {
         if riding > 1 {

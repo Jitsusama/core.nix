@@ -144,7 +144,11 @@ in
           keys-lab = launcherOnNiri {
             name = "the-launcher-keys-lab-on-niri";
             tests = ../tests/launcher-keys-lab-on-niri.py;
-            helpers = [ ../tests/agents_served.py ];
+            helpers = [
+              ../tests/agents_served.py
+              ../tests/lab_traces.py
+              ../tests/rows_laid.py
+            ];
             # The profiler of the Qt the shell runs on, beside what the lab
             # is given, without which Emoji and Copies have no rows.
             # And the realm's node and the agents daemon, which serve
@@ -163,6 +167,23 @@ in
           };
         };
       });
+
+  # What the keys lab reads from Qt's profiler traces, each opening split
+  # where its work was done and each search numbered apart, read from traces
+  # written by hand off any niri, since the lab runs only when asked
+  # (modules/quickshell/tests/lab-traces-test.py). Only the two files are
+  # copied, so a change to another case rebuilds none of this.
+  the-keys-lab-reads-its-traces =
+    let
+      python = pkgs.python3.withPackages (python: [ python.pytest ]);
+    in
+    pkgs.runCommandLocal "the-keys-lab-reads-its-traces" { } ''
+      cp ${../tests/lab_traces.py} lab_traces.py
+      cp ${../tests/lab-traces-test.py} lab-traces-test.py
+      PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
+        -p no:cacheprovider --import-mode=importlib --quiet lab-traces-test.py
+      touch $out
+    '';
 
   # With reports off, an ask from outside (a link, a catalogue run or a
   # terminal's do) says the words it was given by kind and how many letters,

@@ -62,7 +62,9 @@
   };
   const shown = (el) => el.isConnected && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && getComputedStyle(el).display !== "none";
   const names = () => [...document.querySelectorAll("#labels .tag")].filter(shown);
-  const marks = (sel) => [...document.querySelectorAll(`#world ${sel}`)];
+  // Asked of the map itself, so every part of a list of selectors keeps to
+  // it: "#world a, b" would match b anywhere on the page.
+  const marks = (sel) => [...(document.getElementById("world")?.querySelectorAll(sel) ?? [])];
   const view = document.getElementById("map-view");
   const panel = document.getElementById("panel");
   const body = document.getElementById("panel-body");
@@ -74,12 +76,12 @@
   };
 
   // Nothing else can be judged on a map that never drew, so this one
-  // answers alone. A draw that failed says so in the words and leaves the
-  // state alone.
+  // answers alone. A draw that failed says so as broken, until a drawing
+  // after it succeeds.
   const standingLine = document.getElementById("asof");
   const asof = standingLine?.textContent.trim() || "";
   const state = standingLine?.dataset.state;
-  const drew = ["live", "stale"].includes(state) && !asof.startsWith("The map couldn't draw");
+  const drew = ["live", "stale"].includes(state);
   if (!drew) {
     return [`drawn: the standing line reads "${asof}"${state ? ` (${state})` : ""}; the map didn't draw its reading (see the console)`];
   }
@@ -238,8 +240,11 @@
     if (counted <= FOLD_OVER && folds === 0 && drawn !== counted) {
       faults.push(`reach: the sentence counts ${counted} cells and the map marks ${drawn}`);
     }
-    for (const hub of marks('[data-key^="h:#repository."], [data-key^="h:#machine"]')) {
-      await open(`#net=${encodeURIComponent(hub.dataset.key.slice(2))}`);
+    // Each group once, however many of its marks the map draws.
+    const gathered = marks('[data-key^="h:#repository."], [data-key^="h:#machine"]');
+    const groups = new Set(gathered.map((hub) => hub.dataset.key.slice(2)));
+    for (const key of groups) {
+      await open(`#net=${encodeURIComponent(key)}`);
       if (document.querySelector("#panel .rows .m-receptor")) {
         faults.push("reach: a receptor is listed among the cells in no network");
       }

@@ -231,7 +231,7 @@
   "modules/session-backup/src/index.rs" = 1;
   "modules/sessions-come-back/src/machine.rs" = 1;
   "modules/sessions-come-back/src/main.rs" = 1;
-  "modules/shaper/src/classes.rs" = 1;
+  "modules/shaper/src/classes/mod.rs" = 1;
   "modules/shaper/src/day.rs" = 2;
   "modules/shaper/src/live.rs" = 1;
   "modules/shaper/src/main.rs" = 3;

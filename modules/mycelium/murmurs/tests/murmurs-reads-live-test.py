@@ -10,7 +10,7 @@ sky, never call a node it never heard quiet, say what it couldn't read, say
 broken when the node stops while keeping what it drew and live once it's back,
 say stale when the server goes, draw a murmur's words as words and never as
 markup, step its cursor by the keys and by a tap on the keys its head shows,
-keep its headline and lede to the lines they open on whatever it says, and pass
+keep its counts and lede to the lines they open on whatever it says, and pass
 the web-design skill's page checks at a phone's width and a desk's in both
 looks. Anything the page logs fails it. The server, the browser and the tab are
 modules/local-sites/tests/live_page.py's, which opens once more a tab whose
@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
-from live_page import HEAD_HEIGHTS, LOOKS, SIZES, Budget, Opened, Served, serving
+from live_page import HEAD_HEIGHTS, LOOKS, SIZES, Budget, Opened, Served, close_every, serving
 from playwright.sync_api import Browser, Error, Page, expect
 from stand_in_daemon import StandIn
 
@@ -49,7 +49,9 @@ REOPENED = "crashed and was opened once more"
 # What the three murmurs come to: all said, one of them settled.
 COUNTED = "Three murmured, two still in the air."
 # What a first visit to the page may cost, drawn from the three murmurs. The quiet
-# day's line is two of the elements and one of the kilobytes.
+# day's line is two of the elements and one of the kilobytes. The kit's head.css, the head
+# every live page shares, is one of the files and a few of the kilobytes, within the room the
+# budget held before it, as the page dropped its own head rules for it.
 BUDGET = Budget(files=20, kilobytes=423, elements=147)
 # How long ago each murmur was said, in seconds, oldest first.
 AGES = (40 * 60, 25 * 60, 10 * 60)
@@ -59,12 +61,13 @@ NEWEST = (
     "Gulls are back on the breakwater, a week before the almanac said they would be, and "
     "they're nesting low on the seaward side where the spring tides reach the rocks."
 )
-# Every other headline and lede the page writes, made by its own model and markup, which must
-# take the lines the ones it opens on do. The headlines: a node never reached, and every count
-# said in words, any part of it settled, then counts past them in numerals. The ledes: a node
-# never reached, nothing said, all settled, and the longest the model writes, a quest's name and
-# a murmur's prose both in Title Case or both in lower case, each cut where the model cuts it,
-# which must fit the four lines the lede's box holds.
+# Every other lede the page writes, made by its own model and markup, which must fit whole in
+# the box the one it opens on does. The kit's head draws the counts at the lede's start, since
+# its title names the page and never moves, so each count is said with the lede it goes with: a
+# node never reached, nothing said, all settled, and every count said in words, any part of it
+# settled, then counts past them in numerals, each still in the air with the longest the model
+# writes, a quest's name and a murmur's prose both in Title Case or both in lower case, each cut
+# where the model cuts it, which must fit the lines the lede's box holds.
 HEAD_FORMS = """async () => {
   const { headline, lede, UNHEARD } = await import("./model.js");
   const { escaped, headlineOf } = await import("./draw.js");
@@ -82,24 +85,25 @@ HEAD_FORMS = """async () => {
     "would be, then they nest low on the seaward side.";
   const title = "Gulls Are Back On The Breakwater, A Week Before The Almanac Said They " +
     "Would Be, Then They Nest Low On The Seaward Side.";
+  const longTitle = "Keep Mycelia Fast and Whole Through Each Gate Tonight";
+  const longLower = "make the nightly audits find everything in order and keep it";
+  const whole = (murmurs) =>
+    `<span id="counted">${headlineOf(headline(murmurs))}</span> ${escaped(lede(murmurs))}`;
   return {
-    headline: [
-      escaped(UNHEARD.headline),
-      ...counts.map(([count, open]) => headlineOf(headline(said(count, open)))),
-    ],
     lede: [
-      UNHEARD.lede,
-      ...[
-        said(0, 0), said(3, 0),
-        said(1, 1, "Keep Mycelia Fast and Whole Through Each Gate Tonight", title),
-        said(1, 1, "make the nightly audits find everything in order and keep it", lower),
-      ].map(lede),
-    ].map(escaped),
+      `<span id="counted">${escaped(UNHEARD.headline)}</span> ${escaped(UNHEARD.lede)}`,
+      ...counts.flatMap(([count, open]) => open === 0 ? [whole(said(count, open))] : [
+        whole(said(count, open, longTitle, title)),
+        whole(said(count, open, longLower, lower)),
+      ]),
+    ],
   };
 }"""
 # The lines the lede's box holds, which every lede the model writes fits, within a pixel, since
-# the page rounds the height it lays out.
+# the page rounds the height it lays out: four, and more on a phone, at each width the box
+# steps at and below (site.css), the narrowest step first.
 LEDE_LINES = 4
+LEDE_STEPS = ((360, 6), (460, 5))
 LAID_WITHIN = 1
 
 
@@ -176,7 +180,7 @@ def the_page_stands(page: Page, state: str, timeout: int = PACE_MS) -> None:
 
 
 def the_page_counts(page: Page, counted: str, why: str) -> None:
-    expect(page.locator("#headline"), why).to_have_text(counted, timeout=PACE_MS)
+    expect(page.locator("#counted"), why).to_have_text(counted, timeout=PACE_MS)
 
 
 def rows(page: Page) -> list[str]:
@@ -302,7 +306,13 @@ def test_a_murmurs_words_are_drawn_as_words(
     hostile_murmur = murmur(
         "HERONS", now, hostile, settled=hostile, purpose=hostile, tied_to=[f"QEST-{hostile}"]
     )
-    murmuring_node.tell("murmur", changed=[hostile_murmur])
+    # One still in the air and newest, so the lede quotes its words and quest. The quest's name
+    # is cut to what the lede's box holds (model.ts), so the words, quoted whole, are looked for.
+    in_the_air = murmur("EGRETS", now + 1, hostile, purpose=hostile)
+    murmuring_node.tell("murmur", changed=[hostile_murmur, in_the_air])
+    expect(page.locator("#lede"), "the hostile murmur never reached the lede").to_contain_text(
+        hostile, timeout=PACE_MS
+    )
     row = page.locator(f'#murmurs [data-key="murmur:HERONS:{now}"]')
     expect(row.locator(".words"), "the murmur's words never reached its row").to_have_text(
         hostile, timeout=PACE_MS
@@ -345,7 +355,7 @@ def test_a_tap_on_a_key_the_head_shows_does_what_typing_it_does(
     page = murmurs_opened.page
     the_page_counts(page, COUNTED, "the page miscounted the murmurs")
     _, osprey, tern = said_at
-    shown = page.locator(".hero .keys kbd")
+    shown = page.locator(".page-head .keys kbd")
     holding = page.locator("#murmurs")
     shown.filter(has_text="j").click()
     the_cursor_is_on(page, f"murmur:OSPREY:{osprey}", "a tap on j didn't step")
@@ -410,7 +420,7 @@ def test_a_first_reading_that_fails_without_a_crash_is_not_taken_again(
         read.append(page)
         # Waiting for the crash's own words, which the failure then quotes, as
         # it would a page that drew them: a quote is not a crash.
-        expect(page.locator("#headline"), "the page counted").to_have_text("Target crashed")
+        expect(page.locator("#counted"), "the page counted").to_have_text("Target crashed")
 
     # Two readings would say it was taken again; a warning alone could be a
     # load that crashed on a busy builder.
@@ -561,7 +571,7 @@ def test_a_quiet_node_is_said_in_a_line_with_no_empty_list_or_bare_sky(
             roosted = murmur("OSPREY", at - 60, "Charted.", settled="charted this morning")
             quiet_node.tell("murmur", changed=[roosted])
             the_page_counts(page, "Two murmured, one still in the air.", "the roost went unheard")
-            page.locator('#headline a[data-show="air"]').click()
+            page.locator('#counted a[data-show="air"]').click()
             options = listed.locator('[role="option"]')
             title = page.locator("#murmurs-title")
             expect(title, "the air filter didn't take").to_have_text("The murmurs still in the air")
@@ -613,9 +623,7 @@ def test_a_node_never_reached_is_said_unheard_and_never_quiet(
                     page, "Not hearing the mycelium node.", "the unheard page changed its word"
                 )
         finally:
-            if second is not None:
-                second.close()
-            first.close()
+            close_every(second, first)
 
 
 def test_the_murmurs_page_keeps_to_its_budget(browser: Browser, murmurs_served: Served) -> None:
@@ -630,25 +638,24 @@ def test_the_murmurs_page_keeps_to_its_budget(browser: Browser, murmurs_served: 
 
 
 # Past SIZES' desk the head lays out as it does there, its type no longer fluid and its parts
-# capped in width, so a wider desk would only repeat it. Between them, a narrow window gives
-# the headline's box four lines where its opening words take three, and a wider one three where
-# they take two.
-BETWEEN = [(520, 900), (660, 900)]
+# capped in width, so a wider desk would only repeat it. Below SIZES' phone the narrowest gives
+# the lede's box six lines, and between them narrow windows keep it at four.
+BETWEEN = [(340, 900), (520, 900), (660, 900)]
 
 
 @pytest.mark.parametrize("size", [*SIZES, *BETWEEN])
 def test_the_head_keeps_the_lines_it_opens_on(
     browser: Browser, murmurs_served: Served, size: tuple[int, int]
 ) -> None:
-    # Every headline the page writes must take the lines the one it opens on does, and every
-    # lede must fit whole in the box it opens in, or everything under them moves as the node
-    # answers and as murmurs settle.
+    # Every lede the page writes, its counts first, must fit whole in the box it opens in, or
+    # everything under it moves as the node answers and as murmurs settle. The title names the
+    # page and never moves.
     root, _ = murmurs_served
     opened = Opened(browser, f"{root}web/", size, "light")
     try:
         opened.first(drawn)
         forms = opened.page.evaluate(HEAD_FORMS)
-        heights = opened.page.evaluate(HEAD_HEIGHTS, [["headline", "lede"], forms])
+        heights = opened.page.evaluate(HEAD_HEIGHTS, [["lede"], forms])
         for part, said in heights.items():
             assert said["live"] == said["opening"], (
                 f"at {size} the live {part} is {said['live']} px, not {said['opening']}"
@@ -660,8 +667,9 @@ def test_the_head_keeps_the_lines_it_opens_on(
             }
             assert not grew, f"at {size} these {part} forms leave {said['opening']} px: {grew}"
         lede = heights["lede"]
-        assert abs(lede["opening"] - LEDE_LINES * lede["line"]) < LAID_WITHIN, (
-            f"at {size} the lede's box is {lede['opening']} px, not {LEDE_LINES} lines"
+        lines = next((n for widest, n in LEDE_STEPS if size[0] <= widest), LEDE_LINES)
+        assert abs(lede["opening"] - lines * lede["line"]) < LAID_WITHIN, (
+            f"at {size} the lede's box is {lede['opening']} px, not {lines} lines"
         )
     finally:
         opened.close()

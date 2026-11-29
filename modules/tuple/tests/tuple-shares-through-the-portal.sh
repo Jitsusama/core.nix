@@ -37,14 +37,19 @@ while IFS= read -r line; do
   if [[ $moved == "$line" || $moved != *"$XDG_DATA_HOME/tuple/"* ]]; then
     continue
   fi
-  # A step still naming the data folder where it starts a word would touch
-  # the person's own, so it isn't run at all.
+  # A step still naming the data folder anywhere, as a name after = or :,
+  # or the folder itself, would touch the person's own, so it isn't run at
+  # all. What was moved is taken out of the step as it was, not read in
+  # the moved one, since the folder of its own may end in the data
+  # folder's name.
+  left=$line
   for start in "${starts[@]}"; do
-    if [[ $moved == *"$start$data"* ]]; then
-      echo "a step names $data where it can't be moved: $line" >&2
-      exit 1
-    fi
+    left=${left//"$start$data/"/"$start"}
   done
+  if [[ $left == *"$data"* ]]; then
+    echo "a step names $data where it can't be moved: $line" >&2
+    exit 1
+  fi
   printf '%s\n' "${moved#run }"
 done < "$activate" > steps
 if [[ ! -s steps ]]; then

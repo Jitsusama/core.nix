@@ -30,6 +30,14 @@ pub fn whole(list: &Value) -> Vec<String> {
         .collect()
 }
 
+/// Every test `list` has an entry for, whole or by its subtests.
+#[must_use]
+pub fn tests(list: &Value) -> BTreeSet<String> {
+    entries(list)
+        .filter_map(|entry| entry["test"].as_str().map(str::to_owned))
+        .collect()
+}
+
 /// The subtests `list`'s entries for `test` name between them, none when
 /// it lists the test only whole or not at all.
 #[must_use]

@@ -622,7 +622,7 @@ mod tests {
                     Reading::new("{} asks waiting", Some(0.0), "", "WCJQSG")
                         .bar(Bar::AtMost(0.0))
                         .his(),
-                    Reading::new("{} complaints", None, "%", "1JQPPC").his(),
+                    Reading::new("{} complaints", None, "%", crate::KEEPER).his(),
                 ],
             },
             Axis {

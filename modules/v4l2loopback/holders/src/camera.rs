@@ -102,19 +102,19 @@ pub struct CameraFile {
 /// model a relay shares would, or one whose product is called as a
 /// loopback's file is, it's FOLDER/<the name> (<its node>) instead, so
 /// the two never write one file; a camera whose name nothing claims keeps
-/// the file it always had. Refused, if a loopback claims both.
+/// the file it always had. A camera that gives no name is called by its
+/// node, which a loopback's file may be called too, so it gives way the
+/// same. Refused, if a loopback claims both.
 pub fn camera_file(sysfs: &Path, node: &Path, folder: &Path) -> io::Result<CameraFile> {
     let name = fs::read(video_folder(sysfs, node).join("name"))?;
     let called = text(&name).replace('/', "-");
     let called = called.trim_start_matches('.');
     let node_name = node.file_name().unwrap_or_default();
-    if called.is_empty() {
-        return Ok(CameraFile {
-            path: folder.join(node_name),
-            gave_way_to: None,
-        });
-    }
-    let called = OsString::from(called);
+    let called = if called.is_empty() {
+        node_name.to_owned()
+    } else {
+        OsString::from(called)
+    };
     if !claimed(folder, &called) {
         return Ok(CameraFile {
             path: folder.join(&called),
@@ -145,7 +145,7 @@ pub fn camera_file(sysfs: &Path, node: &Path, folder: &Path) -> io::Result<Camer
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use std::os::unix::fs::symlink;
+    use std::os::unix::fs::{PermissionsExt, symlink};
 
     /// A folder of the test's own, gone when it is.
     pub struct Scratch(PathBuf);
@@ -324,6 +324,52 @@ pub mod tests {
             CameraFile {
                 path: folder.join("Webcam 2.0"),
                 gave_way_to: None,
+            }
+        );
+    }
+
+    #[test]
+    fn a_claim_mark_that_cant_be_read_is_a_claim() {
+        // A folder of marks that can't be searched, and a file where the
+        // folder would be, each fail the look for a reason but absence.
+        let camera = Camera::new("unreadable-claim", "MX Brio 705 for Business");
+        let barred = claiming(&camera, &[]);
+        fs::set_permissions(barred.join(CLAIMED), fs::Permissions::from_mode(0o000)).unwrap();
+        let given = camera_file(&camera.sysfs, &camera.node, &barred);
+        fs::set_permissions(barred.join(CLAIMED), fs::Permissions::from_mode(0o755)).unwrap();
+        let refused = given.expect_err("marks that can't be read weren't taken as claims");
+        assert_eq!(
+            refused.kind(),
+            io::ErrorKind::AlreadyExists,
+            "marks that can't be read were taken as something else"
+        );
+        let folder = camera.root.join("not-a-folder");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(CLAIMED), "").unwrap();
+        let refused = camera_file(&camera.sysfs, &camera.node, &folder)
+            .expect_err("a file where the marks would be wasn't taken as a claim");
+        assert_eq!(
+            refused.kind(),
+            io::ErrorKind::AlreadyExists,
+            "a file where the marks would be was taken as something else"
+        );
+    }
+
+    #[test]
+    fn a_nameless_camera_gives_way_to_a_loopback_called_as_its_node() {
+        let camera = Camera::new("nameless", " ");
+        let node = camera
+            .node
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let folder = claiming(&camera, &[&node]);
+        assert_eq!(
+            camera_file(&camera.sysfs, &camera.node, &folder).unwrap(),
+            CameraFile {
+                path: folder.join(format!("{node} ({node})")),
+                gave_way_to: Some(node.clone().into()),
             }
         );
     }

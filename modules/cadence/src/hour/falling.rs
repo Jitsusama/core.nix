@@ -15,7 +15,7 @@ use crate::DAY;
 pub const KEY: &str = "red-lines-falling";
 
 /// Who answers for the loop's own cadence.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// How far back the hour it is held against lies.
 const WEEK: i64 = 7 * DAY;

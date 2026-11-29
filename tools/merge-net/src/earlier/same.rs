@@ -61,7 +61,10 @@ fn read_in_repo(
                 rounds,
                 whole_at(repo, main, read_patch_id),
                 |witnessed| candidates_at(repo, commit, main, files, witnessed).unwrap_or_default(),
-                |read| same_patch(repo, commit, main, read, read_patch_id),
+                |read| {
+                    let below = stacked_below(rounds);
+                    same_patch(repo, commit, main, read, &below, read_patch_id)
+                },
             )
         })
     });
@@ -238,17 +241,47 @@ pub fn same_change(
     id: PatchId,
 ) -> Vec<String> {
     let candidates = candidates(commit, main, files, records).unwrap_or_default();
-    same_patch(Path::new("."), commit, main, candidates, id)
+    same_patch(
+        Path::new("."),
+        commit,
+        main,
+        candidates,
+        &HashMap::new(),
+        id,
+    )
+}
+
+/// The witnesses each stack round of `rounds` read a commit over, by the
+/// commit: the change below it in that stack.
+fn stacked_below(rounds: &HashSet<seen::Read>) -> HashMap<String, HashSet<String>> {
+    let mut below: HashMap<String, HashSet<String>> = HashMap::new();
+    for read in rounds {
+        if let Some(under) = &read.below {
+            below
+                .entry(read.commit.clone())
+                .or_default()
+                .insert(under.clone());
+        }
+    }
+    below
 }
 
 /// Those of `candidates`, in the repo at `repo`, whose own change against
 /// their base on `main` is the same patch as `commit`'s against its own,
 /// by `id`: by `read_patch_id`, a clean rebase of a reviewed commit is one.
+/// So is a candidate a stack round read over a witness `below` it whose
+/// change from that witness is `commit`'s patch: once the change below
+/// merges and the one above is rebased onto main, its base on main holds
+/// the lower change's lines too, and only the stack's own reading of it
+/// over the lower one is the same patch. One read over a witness still
+/// partway below the head, the head's own base holding a change that
+/// hasn't merged, is another patch and is refused.
 fn same_patch(
     repo: &Path,
     commit: &str,
     main: &str,
     candidates: Vec<String>,
+    below: &HashMap<String, HashSet<String>>,
     id: PatchId,
 ) -> Vec<String> {
     let base_of = |at: &str| git_at(repo, &["merge-base", main, at]).ok();
@@ -267,6 +300,11 @@ fn same_patch(
                 |_| Some(()),
             )
             .is_some()
+                || below.get(candidate.as_str()).is_some_and(|under| {
+                    under
+                        .iter()
+                        .any(|under| id(repo, under, candidate).as_ref() == Some(&change))
+                })
         })
         .collect()
 }

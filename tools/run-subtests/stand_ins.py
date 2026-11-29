@@ -165,5 +165,7 @@ class StandIn:
     def ran_script(self) -> str:
         """Give the script the driver was handed."""
         ran = self.ran()
-        assert ran is not None, "the driver never ran"
+        if ran is None:
+            msg = "the driver never ran"
+            raise AssertionError(msg)
         return cast("str", ran["script"])

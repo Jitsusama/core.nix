@@ -55,7 +55,9 @@ use std::io::{BufRead, BufReader, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant, UNIX_EPOCH};
-use troubles::{CELLLESS_AT_MOST_MS, Hubless, Unkept, cellless_since, hubless_since, troubles};
+use troubles::{
+    CELLLESS_AT_MOST_MS, GivenUp, Hubless, Unkept, cellless_since, hubless_since, troubles,
+};
 
 /// How far back a first run hears, and how long a pain whose thread was
 /// never seen waits before it counts as lost.
@@ -123,6 +125,9 @@ pub struct Ears {
     pub hubless: Option<String>,
     /// The harness's folder, whose day files keep each need put to a hub.
     pub mesh: PathBuf,
+    /// Why the mycelium named no sessions, when it couldn't be started to
+    /// ask: its error, said at once rather than read as a node silent.
+    pub unnamed: Option<String>,
 }
 
 /// How far into a run its asks of git may go, half a minute after its
@@ -238,6 +243,19 @@ pub fn listen(
         std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
         std::env::var("MYCELIUM_REALM").ok(),
     );
+    // A node that never answers would hold every later run behind this
+    // one, so an ask that hangs is stopped, and the run's sends after it
+    // wait for the next run, their tries kept; one that never names its
+    // sessions leaves the run with no cells, said as a trouble, at once
+    // when the mycelium couldn't be started.
+    let from = Routes::read(&own).from;
+    let mut node = Node::new(mycelium, from, begun + SENDS_END, SEND_AT_MOST);
+    let cells = node.sessions();
+    let unnamed = if let Some(Silence::Unstarted(kind)) = node.silent {
+        Some(kind.to_string())
+    } else {
+        None
+    };
     let ears = Ears {
         sessions: take("--sessions").map_or_else(|| home.join(".pi/agent/sessions"), PathBuf::from),
         state: own,
@@ -264,14 +282,8 @@ pub fn listen(
         hubs,
         hubless,
         mesh: state.join("pi/agentic-harness.pi"),
+        unnamed,
     };
-    // A node that never answers would hold every later run behind this
-    // one, so an ask that hangs is stopped, and the run's sends after it
-    // wait for the next run, their tries kept; one that never names its
-    // sessions leaves the run with no cells, said as a trouble.
-    let from = Routes::read(&ears.state).from;
-    let mut node = Node::new(mycelium, from, begun + SENDS_END, SEND_AT_MOST);
-    let cells = node.sessions();
     let hour = hear_putting(&ears, &cells, &mut |to, text, put| node.send(to, text, put))?;
     drop(lock);
     // Sends held by a node that stopped answering are no trouble of their
@@ -282,7 +294,7 @@ pub fn listen(
     // couldn't be started, are among the hour's troubles, in hour.json
     // too, so cadence's card says why; the journal names the error.
     Ok((
-        [said(&hour), waits(&node)].concat(),
+        [said(&hour), waits(&node, ears.unnamed.is_some())].concat(),
         !hour.troubles.is_empty(),
     ))
 }
@@ -306,8 +318,10 @@ fn hubs_named(
     }
 }
 
-/// What the journal says of the sends `node` held, each by why.
-fn waits(node: &Node) -> String {
+/// What the journal says of the sends `node` held, each by why; a
+/// mycelium that couldn't be started is said here only when it was found
+/// so mid-run, since one `unnamed` as the run began is among its troubles.
+fn waits(node: &Node, unnamed: bool) -> String {
     use std::fmt::Write;
     let mut said = String::new();
     let (held, fromless) = (node.held, node.fromless);
@@ -317,7 +331,7 @@ fn waits(node: &Node) -> String {
             "; {held} sends wait for the next run, as the mycelium stopped answering"
         );
     }
-    if let Some(Silence::Unstarted(kind)) = node.silent {
+    if let Some(Silence::Unstarted(kind)) = node.silent.filter(|_| !unnamed) {
         let _ = write!(said, "; the mycelium couldn't be started: {kind}");
     }
     if fromless > 0 {
@@ -480,7 +494,7 @@ pub fn hear_putting(
     let heard_at = ears.state.join("heard.jsonl");
     let mut kept = still_kept(&heard_at, ears, &routes);
     let cells = route::cells(cells_printed);
-    mark_apart(&mut kept, &cells, &routes, ears.at);
+    let let_out = mark_apart(&mut kept, &cells, &routes, ears.at);
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
     let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
     let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
@@ -497,11 +511,7 @@ pub fn hear_putting(
     // What it heard is kept before anything is sent, and again after each
     // send, so a run stopped partway sends nothing twice but the one it
     // was sending.
-    keep(&heard_at, &kept)?;
-    crate::write_whole(
-        &following_at,
-        &serde_json::to_string(&following).map_err(|e| e.to_string())?,
-    )?;
+    keep_following(&heard_at, &kept, &following_at, &following)?;
     // Nothing reaches a cell the routes say never to, whichever way it
     // was found: it waits, its tries kept, as the hour's troubles say of a
     // fallback or keeper that is one. Each send that failed, or waits as
@@ -548,7 +558,9 @@ pub fn hear_putting(
     );
     let read = landed::last_read(&ears.state);
     let stood = landed::stand(ears, routes.from.as_deref(), &mut kept, read.as_ref());
-    let (waiting, given_up) = unsent(&mut kept, ears.at, &apart);
+    // Routes that send nothing keep a mark only from the ledgers; no send
+    // could reach its cell, so it's never given up on then (F159).
+    let (waiting, given_up) = unsent(&mut kept, ears.at, &|h| routes.sends() && apart(h));
     keep(&heard_at, &kept)?;
     if let Some(read) = &stood.read {
         landed::keep_read(&ears.state, read)?;
@@ -556,7 +568,7 @@ pub fn hear_putting(
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld);
     let mut hour = hour_of(&kept, ears.at);
     hour.unclosed = stood.unclosed;
-    hour.cellless_since = cellless_since(&ears.state, ears.at, cells.is_empty() && waiting);
+    hour.cellless_since = cellless(ears, cells.is_empty() && waiting);
     hour.troubles = troubles(
         &ears.state,
         &routes,
@@ -571,7 +583,12 @@ pub fn hear_putting(
         .flatten();
     hour.troubles
         .extend(hour.hubless.as_ref().map(Hubless::trouble));
-    hour.troubles.extend(ledgered);
+    hour.troubles.extend(
+        unnamed(ears, &routes)
+            .into_iter()
+            .chain(ledgered)
+            .chain(let_out),
+    );
     hour.unkept = troubles::unkept(&ears.state, ears.at, unkept);
     hour.troubles
         .extend(hour.unkept.as_ref().map(Unkept::trouble));
@@ -580,6 +597,42 @@ pub fn hear_putting(
         &serde_json::to_string(&hour).map_err(|e| e.to_string())?,
     )?;
     Ok(hour)
+}
+
+/// Keeps `kept` at `heard_at`, and how far each log was read, `following`,
+/// at `following_at`.
+fn keep_following(
+    heard_at: &Path,
+    kept: &[Heard],
+    following_at: &Path,
+    following: &BTreeMap<String, Following>,
+) -> Result<(), String> {
+    keep(heard_at, kept)?;
+    crate::write_whole(
+        following_at,
+        &serde_json::to_string(following).map_err(|e| e.to_string())?,
+    )
+}
+
+/// Since when the node has named no cells while pains waited, as
+/// `cellless_since` keeps it, `none` saying whether it named none this run
+/// with pains waiting. A node silent is counted only when nothing says why
+/// it named no sessions; one that couldn't be started is said by its error,
+/// as [`unnamed`] says it.
+fn cellless(ears: &Ears, none: bool) -> Option<i64> {
+    cellless_since(&ears.state, ears.at, none && ears.unnamed.is_none())
+}
+
+/// The trouble of a mycelium that couldn't be started: it names no
+/// sessions for a reason known now, so it's said at once, by its error,
+/// rather than as a node silent a quarter hour, and whether or not pains
+/// wait, as a listener that can't reach a cell is broken either way; one
+/// nobody set up to send is no listener.
+fn unnamed(ears: &Ears, routes: &Routes) -> Option<String> {
+    let why = ears.unnamed.as_ref().filter(|_| routes.sends())?;
+    Some(format!(
+        "the mycelium couldn't be started to name its sessions, so none were routed: {why}"
+    ))
 }
 
 /// The pains `heard_at` keeps that are still kept as `ears` hear: those heard
@@ -624,34 +677,60 @@ fn still_kept(heard_at: &Path, ears: &Ears, routes: &Routes) -> Vec<Heard> {
 /// that can't be read, or aren't there, stop the run's sends and take no
 /// mark away, as one carried on into another cell couldn't be marked
 /// again (F130, F135, F139).
-fn mark_apart(kept: &mut [Heard], cells: &BTreeMap<String, Cell>, routes: &Routes, at: i64) {
+fn mark_apart(
+    kept: &mut [Heard],
+    cells: &BTreeMap<String, Cell>,
+    routes: &Routes,
+    at: i64,
+) -> Option<String> {
+    // Each cell's pains let out this run, said once as a trouble, since
+    // what's ledgered of them then can't be taken back (F155).
+    let mut let_out: BTreeMap<String, usize> = BTreeMap::new();
     for h in kept {
         if routes.sends()
-            && h.apart_in
-                .as_deref()
-                .is_some_and(|cell| !routes.keeps_apart(cell))
+            && let Some(cell) = h.apart_in.take_if(|cell| !routes.keeps_apart(cell))
         {
             h.apart_at = None;
-            h.apart_in = None;
+            *let_out.entry(cell).or_default() += 1;
         }
+        // Marked by its session's cell, else by the cell it was sent to,
+        // so one sent before that cell was kept apart, its session since
+        // gone from the node, stays apart when routes can't be read (F173).
         if h.apart_at.is_none()
             && let Some(cell) = route::apart_in(&h.session, h.void, cells, routes)
+                .or_else(|| h.to.clone().filter(|to| !h.void && routes.keeps_apart(to)))
         {
             h.apart_at = Some(at);
             h.apart_in = Some(cell);
         }
-        if h.routed_at.is_none() && is_apart(h, cells, routes) {
+        // Its own cell's again only while that cell can still be sent it;
+        // past that it stays carried, never open with no one to take it
+        // (F119).
+        if h.routed_at.is_none() && h.at >= at - fresh_for(h, true) && is_apart(h, cells, routes) {
             h.carried = false;
         }
     }
+    (!let_out.is_empty()).then(|| {
+        let each: Vec<String> = let_out
+            .iter()
+            .map(|(cell, n)| format!("{n} pains of {cell}"))
+            .collect();
+        format!(
+            "{} are kept apart no more, as the routes no longer name their cell, so the keeper \
+             and the misses ledger hear of them from now",
+            each.join(", ")
+        )
+    })
 }
 
-/// Whether `pain` is kept apart from the keeper: marked so by an earlier
-/// run in a cell the routes still keep apart, said in a cell `cells`
-/// names that the routes keep apart, or sent to one, whatever cells this
-/// run's node named. A marked one stays so under routes that don't send,
-/// which can't say its cell was let out, so no ledger carries it then
-/// (#6842's round, F149).
+/// Whether `pain` is kept apart from the keeper, whatever cells this run's
+/// node named: marked so by an earlier run, by its session's cell or the
+/// one it went to, while the routes still keep that cell apart; said in a
+/// cell `cells` names that the routes keep apart; or sent to one. The last
+/// alone decides only for a void pain, which `mark_apart` leaves unmarked;
+/// any other sent to such a cell is marked first. A marked one stays so
+/// under routes that don't send, which can't say its cell was let out, so
+/// no ledger carries it then (#6842's round, F149).
 fn is_apart(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool {
     (pain.apart_at.is_some()
         && pain
@@ -670,17 +749,18 @@ fn unplaced(pain: &Heard, cells: &BTreeMap<String, Cell>, routes: &Routes, now: 
 }
 
 /// Writes each of `kept` owed to an owner into the misses ledger, but
-/// those `apart` keeps from the keeper, and says why it couldn't. A
-/// listener nobody set up writes nothing of his.
+/// those `apart` keeps from the keeper, and says why it couldn't, and
+/// which of its lines are torn for good, to be mended (#7588's round,
+/// F12). A listener nobody set up writes nothing of his.
 fn ledger_misses(
     ears: &Ears,
     routes: &Routes,
     ledgers: &[heard::Line],
     kept: &[Heard],
     apart: &dyn Fn(&Heard) -> bool,
-) -> Option<String> {
+) -> Vec<String> {
     if !routes.sends() {
-        return None;
+        return Vec::new();
     }
     let mut owning = missed::owning(ledgers, routes);
     owning.apart = kept
@@ -688,7 +768,12 @@ fn ledger_misses(
         .filter(|h| apart(h))
         .map(|h| h.key.clone())
         .collect();
-    missed::write(&ears.misses, kept, &owning, ears.offset_s, ears.misses_from).err()
+    let unwritten = missed::write(&ears.misses, kept, &owning, ears.offset_s, ears.misses_from);
+    unwritten
+        .err()
+        .into_iter()
+        .chain(missed::torn_trouble(&ears.misses))
+        .collect()
 }
 
 /// Hears what's new in each session log written since `since`, keeping
@@ -812,20 +897,28 @@ fn answered(kept: &mut [Heard], session: &str, (from, at): (i64, i64), by: &str)
 /// its owner, so it's given up once its owner's tries are spent or its
 /// time to be sent has passed. It's marked given up when first so, and
 /// said so for an hour from then, as nothing more can be done for it, so
-/// it doesn't fail the unit all day (#6842's round, F75).
-fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, usize) {
+/// it doesn't fail the unit all day (#6842's round, F75). The given up
+/// are counted apart: those whose tries the node refused, which want it
+/// looked at, and those kept apart that no live cell could take in time,
+/// which want nothing done (F156).
+fn unsent(kept: &mut [Heard], at: i64, apart: &dyn Fn(&Heard) -> bool) -> (bool, GivenUp) {
     let unsent = |h: &Heard| h.routed_at.is_none() && h.at >= at - DAY_MS;
     let waiting = kept.iter().any(|h| unsent(h) && !h.carried);
-    let mut given_up = 0;
+    let mut given_up = GivenUp::default();
     for h in kept.iter_mut().filter(|h| unsent(h)) {
         if apart(h) {
             let aged = !h.carried && !stalled::is(h) && h.at < at - fresh_for(h, true);
             if h.tries >= SEND_TRIES || aged {
                 let since = *h.given_up_at.get_or_insert(at);
-                given_up += usize::from(since > at - HOUR_MS);
+                let said = usize::from(since > at - HOUR_MS);
+                if h.tries >= SEND_TRIES {
+                    given_up.refused += said;
+                } else {
+                    given_up.uncelled += said;
+                }
             }
         } else if h.tries >= 2 * SEND_TRIES || (h.tries >= SEND_TRIES && h.at >= at - FRESH_MS) {
-            given_up += 1;
+            given_up.refused += 1;
         }
     }
     (waiting, given_up)
@@ -1198,7 +1291,12 @@ fn note_for_keeper(
             let to_keeper =
                 h.to.as_ref()
                     .is_some_and(|to| to.eq_ignore_ascii_case(keeper));
-            let waits = owned.contains(&h.key) || h.unnoted_since.is_some();
+            // A note held waits a day at most, so a keeper refused for
+            // weeks isn't sent them all as new once it's let through.
+            let unnoted = h
+                .unnoted_since
+                .is_some_and(|since| since >= ears.at - DAY_MS);
+            let waits = owned.contains(&h.key) || unnoted;
             // Nor of what was said in, or went to, a cell whose work the
             // ledgers don't hold.
             let apart = is_apart(h, cells, routes);
