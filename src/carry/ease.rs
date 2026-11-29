@@ -1142,7 +1142,6 @@ pub(super) mod tests {
         machine.fences_held = false;
         machine.state = Readiness::Ready;
         machine.cpu.cores = Some(16);
-        machine.cpu.busy = None;
         machine.memory = Some(64 << 30);
         machine.measured_at = NOW.to_owned();
         machine.declared = Some(declaring(&[Kind::Fence]));

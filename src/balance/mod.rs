@@ -448,9 +448,6 @@ mod tests {
         let mut machine = facts::measure(name, &Sources::nowhere());
         machine.state = Readiness::Ready;
         machine.cpu.cores = Some(cores);
-        // As this machine's own cores are, never: a test reads the same
-        // wherever it runs.
-        machine.cpu.busy = None;
         machine.memory = Some(gib << 30);
         machine.measured_at = (now() - jiff::SignedDuration::from_secs(age)).to_string();
         machine.room = Some(Room {
