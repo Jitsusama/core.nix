@@ -57,6 +57,11 @@ tokio = { version = "1", features = [
 # its accents apart meets the one typed, and two spelt either way are one
 # name. Pinned with unicode-security, which builds on it.
 unicode-normalization = "=0.1.26"
+# Which script a letter is of (UAX #24), so a title is searched past the
+# marks on its Latin letters alone, the accents a keyboard may leave off.
+# Pinned at the release unicode-security builds on, so both read Unicode
+# 18's tables; move the two together.
+unicode-script = "=0.5.9"
 # Unicode's own rules for telling identifiers apart (UTS #39), for the
 # swarm's short names: which characters an identifier may hold, which
 # scripts it may mix, and the skeleton two drawn alike share, so a short

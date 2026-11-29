@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use unicode_normalization::UnicodeNormalization;
+use unicode_script::{Script, UnicodeScript};
 use unicode_security::mixed_script::AugmentedScriptSet;
 use unicode_security::{RestrictionLevel, RestrictionLevelDetection, skeleton};
 
@@ -246,18 +247,39 @@ pub(crate) fn drawn_form(text: &str, folded: bool) -> String {
 
 /// Whether `title` holds `asked` as a part, each in its [`drawn_form`]
 /// with dashes `folded` or not. Asked with no mark, it's sought in the
-/// title past its marks, as `cafe` finds Café Tides, since a
-/// keyboard with no accents types a title's word so; asked with one,
-/// it's sought as typed, so a mark that tells two words apart, as an
-/// accent or a vowel sign may, still does.
+/// title past the marks on its Latin letters, as `cafe` finds Café
+/// Tides, since a keyboard with no accents types a title's word so;
+/// asked with one, it's sought as typed, so a mark that tells two words
+/// apart, as an accent or a vowel sign may, still does.
 pub(crate) fn title_holds(title: &str, asked: &str, folded: bool) -> bool {
     let (title, asked) = (drawn_form(title, folded), drawn_form(asked, folded));
     if asked.nfd().any(mark) {
         title.contains(&asked)
     } else {
-        let unaccented: String = title.nfd().filter(|each| !mark(*each)).nfc().collect();
-        unaccented.contains(&asked)
+        past_latin_marks(&title).contains(&asked)
     }
+}
+
+/// `text` without the marks on its Latin letters, each judged by the
+/// nearest character before it that isn't a mark, composed again (NFC).
+/// Only Latin's, since there a mark is an accent a keyboard may leave
+/// off; in another script it's as much the word as its letters are, as
+/// Devanagari's vowel sign aa makes kam kaam, and kana's voicing mark,
+/// which decomposition parts from its letter, makes ka ga. Passing over
+/// those would find a word that was never asked for.
+fn past_latin_marks(text: &str) -> String {
+    let mut on_latin = false;
+    text.nfd()
+        .filter(|each| {
+            if mark(*each) {
+                !on_latin
+            } else {
+                on_latin = each.script() == Script::Latin;
+                true
+            }
+        })
+        .nfc()
+        .collect()
 }
 
 /// `text` with each dash the keyboard's hyphen, as a short is held, so

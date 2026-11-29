@@ -600,6 +600,38 @@ fn a_title_is_found_by_a_part_typed_without_its_accents() {
 }
 
 #[test]
+fn a_title_is_found_past_the_marks_on_its_latin_letters_alone() {
+    // Kestrel's title holds kaam, Devanagari's \u{915}\u{93E}\u{92E},
+    // which kam, \u{915}\u{92E}, isn't; and osprey's holds kana's ga ki,
+    // \u{304C}\u{304D}, which ka ki, \u{304B}\u{304D}, isn't. Their marks
+    // make the word, so neither is found by the other; a Latin accent
+    // beside kaam is still passed over for the keyboard's spelling.
+    let found = |title: &str, asked: &str| {
+        let mut swarm = swarm();
+        swarm.teams[1]["swarm"] = json!("dock");
+        swarm.teams[1]["title"] = json!(title);
+        team(&swarm, asked, &look()).is_ok()
+    };
+    for (title, asked, expected) in [
+        ("Kestrel \u{915}\u{93E}\u{92E}", "\u{915}\u{92E}", false),
+        ("Osprey \u{304C}\u{304D}", "\u{304B}\u{304D}", false),
+        ("Kestrel Cafe\u{301} \u{915}\u{93E}\u{92E}", "cafe", true),
+        ("Kestrel Caf\u{E9} \u{915}\u{93E}\u{92E}", "cafe", true),
+        (
+            "Kestrel Caf\u{E9} \u{915}\u{93E}\u{92E}",
+            "\u{915}\u{92E}",
+            false,
+        ),
+    ] {
+        assert_eq!(
+            found(title, asked),
+            expected,
+            "whether {asked} finds {title}"
+        );
+    }
+}
+
+#[test]
 fn a_short_spelt_with_any_dash_is_drawn_with_a_hyphen_and_reached_however_dashed() {
     // A dash drawn like a hyphen is typed as the keyboard's, and asked
     // for as the quest spelt it, or with another dash, it reaches the
