@@ -259,4 +259,24 @@ mod tests {
         assert!(lives.use_for(&json!({"to": ["@16V6F4"], "re": "asked"}), earlier));
         assert!(!lives.use_for(&json!({"to": ["@16V6F4"], "re": "other"}), earlier));
     }
+
+    #[test]
+    fn a_peer_whose_machine_no_link_reaches_lives_nowhere_known() {
+        // Proves a message for a peer on a machine out of reach still goes
+        // over a link that may carry it there, as though no presence named
+        // the peer, while one reached is judged as ever.
+        let mut unreached = presence(
+            "osprey-1",
+            Some("osprey"),
+            json!({"addresses": ["16V6F4"], "groups": ["#harness"]}),
+        );
+        unreached.unreachable_since = Some(1_793_046_604_647);
+        let reached = presence("tern-1", Some("tern"), json!({"addresses": ["2AF2DH"]}));
+        let lives = Lives::of(&[unreached, reached], "kestrel", true);
+        let none = |_: &str| None;
+
+        assert!(lives.use_for(&json!({"to": ["@16V6F4"]}), none));
+        assert!(lives.use_for(&json!({"to": ["#harness"]}), none));
+        assert!(!lives.use_for(&json!({"to": ["@2AF2DH"]}), none));
+    }
 }
