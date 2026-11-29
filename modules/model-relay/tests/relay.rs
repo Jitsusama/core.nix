@@ -1706,8 +1706,8 @@ async fn a_hand_over_asked_by_anything_but_the_reload_is_refused_and_the_relay_c
 
 /// A process systemd names as the reload, as a pid reused once its asker
 /// left would be, may ask only for the build and flags it runs itself, so
-/// an ask naming its own build with other flags is refused and nothing it
-/// names starts.
+/// an ask naming its own build with other flags, or another build with its
+/// own flags, is refused and nothing it names starts.
 #[tokio::test(flavor = "current_thread")]
 async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_carries_on() {
     let origin = origin().await;
@@ -1719,31 +1719,40 @@ async fn a_hand_over_naming_what_the_reload_doesnt_run_is_refused_and_the_relay_
     // Asked from this test's own process, off its thread, which serves the
     // origin meanwhile.
     let asked = control.clone();
-    let mut other_flags = std::env::args_os()
-        .next()
-        .expect("this test was started by a name")
-        .into_encoded_bytes();
+    let mut its_words = std::env::args_os().map(std::ffi::OsString::into_encoded_bytes);
+    let its_build = its_words.next().expect("this test was started by a name");
+    let mut other_flags = its_build;
     other_flags.extend_from_slice(b"\0--origin\0https://elsewhere.invalid");
-    let answer = tokio::task::spawn_blocking(move || {
-        let mut stream =
-            std::os::unix::net::UnixStream::connect(&asked).expect("the control socket answers");
-        stream
-            .write_all(&other_flags)
-            .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
-            .expect("the ask is sent");
-        let mut answer = String::new();
-        stream
-            .read_to_string(&mut answer)
-            .expect("the answer is read");
-        answer
+    let mut other_build = b"/bin/false".to_vec();
+    for word in its_words {
+        other_build.push(0);
+        other_build.extend_from_slice(&word);
+    }
+    let answers = tokio::task::spawn_blocking(move || {
+        [other_flags, other_build].map(|other| {
+            let mut stream = std::os::unix::net::UnixStream::connect(&asked)
+                .expect("the control socket answers");
+            stream
+                .write_all(&other)
+                .and_then(|()| stream.shutdown(std::net::Shutdown::Write))
+                .expect("the ask is sent");
+            let mut answer = String::new();
+            stream
+                .read_to_string(&mut answer)
+                .expect("the answer is read");
+            answer
+        })
     })
     .await
-    .expect("the ask's thread");
+    .expect("the asks' thread");
     let after = ask(&relay.socket, request(&host, "/echo", b"after")).await;
 
     assert!(
-        answer.contains("isn't the build and flags systemd runs") && !answer.contains("taken"),
-        "an ask naming what the reload doesn't run wasn't refused as such: {answer}"
+        answers.iter().all(|answer| {
+            answer.contains("isn't the build and flags systemd runs") && !answer.contains("taken")
+        }),
+        "an ask naming its build with other flags, or another build with its flags, wasn't \
+         refused as such: {answers:?}"
     );
     assert_eq!(
         (after.status, after.body.as_slice()),

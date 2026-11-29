@@ -448,8 +448,8 @@ fn listening(sockets: &Sockets<'_>) -> Result<Handed, Failure> {
 }
 
 /// Asks the relay answering `control` to hand over to this build, to serve
-/// with `args`, its own flags but `--hand-over`, and says what it answered.
-fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
+/// with its own flags but `--hand-over`, and says what it answered.
+fn hand_over(control: &str) -> Result<(), Failure> {
     let refused =
         |why: String| Failure::new(Exit::Failed, "the relay didn't hand over").because(why);
     // The build is named as this process was started, as systemd starts a
@@ -457,23 +457,21 @@ fn hand_over(control: &str, args: &[String]) -> Result<(), Failure> {
     // reload's own command line, which it may read across the user namespace
     // each of the unit's processes runs in, where the link to its program
     // is refused.
-    let exe = std::env::args_os().next().unwrap_or_default();
-    if !Path::new(&exe).is_absolute() {
+    // Its words are taken as it was given them, not as the command's kit
+    // left them, so they're the very words the relay reads back.
+    let words: Vec<_> = std::env::args_os().collect();
+    let exe = Path::new(
+        words
+            .first()
+            .map_or(std::ffi::OsStr::new(""), |exe| exe.as_os_str()),
+    );
+    if !exe.is_absolute() {
         return Err(refused(format!(
             "this build was started as {}, not by its absolute path, as systemd starts it",
-            Path::new(&exe).display()
+            exe.display()
         )));
     }
-    let mut ask = exe.as_bytes().to_vec();
-    let mut flags = args.iter();
-    while let Some(arg) = flags.next() {
-        if arg == FLAGS[HAND_OVER] {
-            flags.next();
-            continue;
-        }
-        ask.push(0);
-        ask.extend_from_slice(arg.as_bytes());
-    }
+    let ask = ask_of(words.iter().map(|word| word.as_bytes()));
     // Nothing answers where the control socket isn't listened on yet, as on
     // the first switch to a build that hands over, while the relay may well
     // be running, so it's left on the build it runs, as `kept` says.
@@ -903,20 +901,28 @@ async fn asked_by_its_reload(
 fn what_it_runs(pid: u32) -> Result<Vec<u8>, String> {
     let line = std::fs::read(format!("/proc/{pid}/cmdline"))
         .map_err(|why| format!("as its command line couldn't be read: {why}"))?;
-    let mut words = line
-        .strip_suffix(&[0])
-        .unwrap_or(&line)
-        .split(|&byte| byte == 0);
-    let mut runs = words.next().unwrap_or_default().to_vec();
-    while let Some(flag) = words.next() {
-        if flag == FLAGS[HAND_OVER].as_bytes() {
+    Ok(ask_of(
+        line.strip_suffix(&[0])
+            .unwrap_or(&line)
+            .split(|&byte| byte == 0),
+    ))
+}
+
+/// The ask a relay started with `words` sends: the build it was started as
+/// and its flags but `--hand-over` and its socket, each ended from the next
+/// by a NUL. One way for the asker and the relay checking it, so the two
+/// never put the same words apart.
+fn ask_of<'a>(mut words: impl Iterator<Item = &'a [u8]>) -> Vec<u8> {
+    let mut ask = words.next().unwrap_or_default().to_vec();
+    while let Some(word) = words.next() {
+        if word == FLAGS[HAND_OVER].as_bytes() {
             words.next();
             continue;
         }
-        runs.push(0);
-        runs.extend_from_slice(flag);
+        ask.push(0);
+        ask.extend_from_slice(word);
     }
-    Ok(runs)
+    ask
 }
 
 /// A number of seconds a flag was given, or `default` when it wasn't.
@@ -1093,7 +1099,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
 fn main() -> ExitCode {
     terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
         match named(&context.args)?[HAND_OVER].as_deref() {
-            Some(control) => hand_over(control, &context.args),
+            Some(control) => hand_over(control),
             None => serve(&context.args),
         }
     })
