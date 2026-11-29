@@ -31,6 +31,9 @@ struct Held {
     claimed: BTreeSet<String>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
+    /// Whether reading when a claim was last asked for fails, as a mark
+    /// the folders can't read does.
+    asks_unread: bool,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -132,6 +135,12 @@ impl Memory {
         ReadsHeld(gate)
     }
 
+    /// Has every read of when a claim was last asked for fail, or read
+    /// again, as `failing` says.
+    pub fn fail_ask_reads(&self, failing: bool) {
+        self.held().asks_unread = failing;
+    }
+
     /// How many times a message has been read, as each is a file opened
     /// where the store is folders.
     pub fn messages_read(&self) -> usize {
@@ -193,6 +202,16 @@ impl Held {
         self.presences
             .get(session)
             .is_some_and(|presence| presence.elsewhere.as_deref() == Some(machine))
+    }
+
+    /// When `machine`'s claim was last asked for, unless its reads fail.
+    fn last_asked(&self, machine: &str) -> io::Result<Option<i64>> {
+        if self.asks_unread {
+            return Err(io::Error::other(format!(
+                "when {machine}'s claim was last asked for can't be read"
+            )));
+        }
+        Ok(self.superseded.get(machine).copied())
     }
 
     /// Whether `session` is this machine's and has ended here, as the
@@ -292,15 +311,14 @@ impl Store for Memory {
         let now = jiff::Timestamp::now().as_millisecond();
         let mut held = self.held();
         let at = held
-            .superseded
-            .get(machine)
+            .last_asked(machine)?
             .map_or(now, |last| now.max(last + 1));
         held.superseded.insert(machine.to_owned(), at);
         Ok(())
     }
 
-    fn superseded(&self, machine: &str) -> Option<i64> {
-        self.held().superseded.get(machine).copied()
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
+        self.held().last_asked(machine)
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {

@@ -477,15 +477,26 @@ impl Store for Folders {
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
         let file = format!("{}.newer", safe(machine)?);
+        // A last mark that can't be read refuses the ask, as one written
+        // without it might equal the mark the link holding the claim keeps.
         let at = self
-            .superseded(machine)
+            .superseded(machine)?
             .map_or_else(now, |last| now().max(last + 1));
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
-    fn superseded(&self, machine: &str) -> Option<i64> {
-        let file = self.claims.join(format!("{}.newer", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
+        let file = self.claims.join(format!("{}.newer", safe(machine)?));
+        match fs::read_to_string(&file) {
+            Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}: {error}", file.display()),
+                )
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
@@ -2565,10 +2576,10 @@ mod tests {
     fn two_asks_for_a_claim_in_one_millisecond_are_told_apart() {
         let (_dir, store) = store();
         store.supersede("kestrel").expect("the first ask is kept");
-        let first = store.superseded("kestrel");
+        let first = store.superseded("kestrel").expect("the first ask reads");
         store.supersede("kestrel").expect("the second ask is kept");
         assert!(
-            store.superseded("kestrel") > first,
+            store.superseded("kestrel").expect("the second ask reads") > first,
             "the second ask's mark is later than the first's"
         );
     }
