@@ -5098,8 +5098,8 @@ they are read: GitHub's and Slack's a change, as `review-asked`, and
 calls' a calendar event, as `summary-written`, and no other source
 anything. A file holding an item of another source's kind is unsound.
 `mycelium receptors say github|slack ... --owner OWNER --item
-OWNER/NAME#N` writes it whole, `--owner` and `--item` each repeated, so naming the
-owners with no item clears it. An item whose owner isn't one named
+OWNER/NAME#N` writes it whole, `--owner` and `--item` each repeated,
+so naming the owners with no item clears it. An item whose owner isn't one named
 exactly, whose name isn't letters, digits, `-`, `_` and `.`, or whose
 number isn't a positive whole one is refused, and so is the whole
 write, before the record is: one bad item costs the counts too, so the
@@ -5159,12 +5159,12 @@ A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
 worded from the item's fields alone: `github: your person's review is
 asked on owner/name#N` (or `slack:` the same), or `calls: a summary
-is written of your person's call for calendar event ID`. Each cell hears an item once
-while it stands, and again only once it went and came back; a restarted
-node may say one again. A feeding counts only once it was said, so one
-the node couldn't say is tried again on its next look. The node serves
-what it fed for ten minutes as the `fed` kind, keyed
-`fed:<receptor>~<cell>`, so the map can draw the line:
+is written of your person's call for calendar event ID`. Each cell
+hears an item once while it stands, and again only once it went and
+came back; a restarted node may say one again. A feeding counts only
+once it was said, so one the node couldn't say is tried again on its
+next look. The node serves what it fed for ten minutes as the `fed`
+kind, keyed `fed:<receptor>~<cell>`, so the map can draw the line:
 
 | Field | What it is |
 | --- | --- |
