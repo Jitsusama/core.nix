@@ -21,6 +21,12 @@ let
   sink = "/run/ir-camera-loopback/sink";
   device = "dev-ir\\x2dcamera.device";
 
+  # The seconds the loopback waits for udev, and the device's own: its
+  # clock starts when boot first asks for it, before the loopback even
+  # starts, so it has a minute more for what runs ahead of the wait.
+  udevWait = 120;
+  deviceWait = udevWait + 60;
+
   # The loopback announces itself as an output as well as a camera, which
   # browsers take as not a camera, so it's never offered for a call.
   # The node is root's alone until udev gives it to the video group, so the
@@ -36,7 +42,7 @@ let
     set -eu
     device=$(${loopback} add -n '${name}' -x 0 -b 2)
     trap '${loopback} delete "$device"' EXIT
-    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 120 "$device"
+    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout ${toString udevWait} "$device"
     ln -sfn "$device" ${sink}
     trap - EXIT
   '';
@@ -119,13 +125,13 @@ in
     # relay's, which needs none, can be closed off. The loopback outlasts a
     # relay that fails, so the camera programs open stays where it is.
     # The relay's device fails the relay at systemd's 90 s, counted from
-    # when boot first asks for it, which is before the loopback's two
-    # minutes for udev start; three minutes outlasts both.
+    # when boot first asks for it, which is before the loopback's wait for
+    # udev starts; deviceWait outlasts both.
     systemd.units.${device} = {
       overrideStrategy = "asDropin";
       text = ''
         [Unit]
-        JobRunningTimeoutSec=3min
+        JobRunningTimeoutSec=${toString deviceWait}s
       '';
     };
 
