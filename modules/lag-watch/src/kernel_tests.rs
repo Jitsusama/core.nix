@@ -48,6 +48,54 @@ fn memory_available_is_meminfo_s_in_mib_or_none() {
 }
 
 #[test]
+fn the_drive_io_cost_paces_is_read_from_the_root_s_row_that_says_so() {
+    let stat = "253:0 rbytes=1 wbytes=2 rios=3 wios=4 dbytes=0 dios=0\n\
+                259:0 rbytes=9 wbytes=8 rios=7 wios=6 dbytes=0 dios=0 cost.vrate=87.50 \
+                cost.usage=123456 cost.wait=0 cost.indebt=0 cost.indelay=0\n";
+    assert_eq!(
+        paced(stat),
+        Some(Paced {
+            device: "259:0".to_owned(),
+            usage_us: 123_456,
+            vrate: 87.5
+        }),
+        "the paced drive's row was misread, or a row io.cost doesn't pace was taken"
+    );
+    assert_eq!(
+        paced("259:0 rbytes=9 wbytes=8\n"),
+        None,
+        "a drive io.cost doesn't pace read as paced"
+    );
+}
+
+#[test]
+fn a_drive_s_reads_come_from_its_own_row_not_a_layer_over_it() {
+    let stats = "  259       0 nvme0n1 5000 10 400000 4100 900 0 8000 300 0 2000 4400\n \
+                 259       1 nvme0n1p1 70 0 900 8 0 0 0 0 0 9 8\n \
+                 253       0 dm-0 4990 0 399000 99000 900 0 8000 700 0 9000 99700\n";
+    assert_eq!(
+        reads(stats, "259:0"),
+        Some(Reads {
+            reads: 5000,
+            read_ms: 4100
+        }),
+        "the drive's reads were misread, or a partition's or a layer's taken"
+    );
+    assert_eq!(reads(stats, "8:0"), None, "a drive not listed read as some");
+}
+
+#[test]
+fn idle_ticks_are_the_machine_s_idle_and_iowait_together() {
+    let stat = "cpu  100 5 50 7000 300 1 2 0 0 0\ncpu0 10 0 5 700 30 0 0 0 0 0\n";
+    assert_eq!(idle_ticks(stat), Some(7300), "idle or iowait misread");
+    assert_eq!(
+        idle_ticks("cpu0 1 2 3 4 5\n"),
+        None,
+        "one CPU read as the machine"
+    );
+}
+
+#[test]
 fn a_keyed_file_gives_the_field_named_and_not_one_it_starts() {
     let text = "workingset_refault_anon 12\nworkingset_refault_anon_x 99\nanon 4096\n";
     assert_eq!(field(text, "workingset_refault_anon"), 12);
