@@ -570,12 +570,61 @@ fn kept_by_newer(path: &Path, shape: i64) -> String {
     )
 }
 
+/// What an open found: a history that reads, or one that has to be built
+/// again, with the shape it said it had and whether a file was there to
+/// set aside.
+enum Opened {
+    Read(History),
+    Unread { schema: Option<i64>, existing: bool },
+}
+
 impl History {
     /// Opens the history, setting aside one that doesn't read so it's
     /// built again from the sources. One a newer spend-watch keeps is left
     /// as it is and refused: an older system booted again shouldn't cost
     /// the bill the newer one was told.
+    ///
+    /// Only whatever holds spend-watch's lock opens it this way, since a
+    /// set-aside is three moves and a build, and two openers making them
+    /// at once can each set aside or build over the other's. Anything else
+    /// opens it with `open_taking`.
     pub fn open(path: &Path) -> Result<History, String> {
+        match History::opened(path)? {
+            Opened::Read(history) => Ok(history),
+            Opened::Unread { schema, existing } => History::built(path, schema, existing),
+        }
+    }
+
+    /// Opens the history for one that doesn't hold spend-watch's lock, as
+    /// a reader beside the watch: one that reads is opened as it is, and
+    /// one to be built, or set aside and built, waits on `take`, which
+    /// takes the lock or fails. The open is then made again under it, since
+    /// whatever held the lock may have built the history meanwhile.
+    pub fn open_taking<Held>(
+        path: &Path,
+        take: impl FnOnce() -> Result<Held, String>,
+    ) -> Result<History, String> {
+        // Looked for first, since a connection makes the file it opens,
+        // and a reader that made one would leave an empty history to be
+        // set aside.
+        if path.exists()
+            && let Opened::Read(history) = History::opened(path)?
+        {
+            return Ok(history);
+        }
+        let _held = take().map_err(|why| {
+            format!(
+                "the history at {} has to be built, which only one spend-watch at a time \
+                 may do, and {why}",
+                path.display()
+            )
+        })?;
+        History::open(path)
+    }
+
+    /// The history at `path` when it reads, brought up from an older
+    /// shape, or what's to be built when it doesn't.
+    fn opened(path: &Path) -> Result<Opened, String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
@@ -606,17 +655,22 @@ impl History {
         if let Some(history) = history {
             if schema == Some(SCHEMA) {
                 history.index_sessions()?;
-                return Ok(history);
+                return Ok(Opened::Read(history));
             }
             if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from)) {
                 history.upgrade(from)?;
                 history.index_sessions()?;
-                return Ok(history);
+                return Ok(Opened::Read(history));
             }
             // Closed before it's set aside, so its last close folds the
             // write-ahead log into the file that's moved.
             drop(history);
         }
+        Ok(Opened::Unread { schema, existing })
+    }
+
+    /// A history built at `path`, with what was there set aside first.
+    fn built(path: &Path, schema: Option<i64>, existing: bool) -> Result<History, String> {
         if existing {
             let aside = History::aside(path, schema.unwrap_or(0));
             set_aside(path, &aside, move_new)?;
@@ -1455,6 +1509,72 @@ mod tests {
             words,
             "the file that isn't a database wasn't set aside as it was"
         );
+    }
+
+    // A reader beside the lock's holder leaves a history that doesn't read
+    // as it is, since only one may set it aside, and says so.
+    #[test]
+    fn a_reader_without_the_lock_leaves_a_damaged_history_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let why = History::open_taking(&path, || Err::<(), _>("another holds it".into()))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains("only one spend-watch at a time") && why.contains("another holds it"),
+            "a reader without the lock didn't say why it left the history: {why:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            words,
+            "the history moved"
+        );
+        assert!(
+            !dir.path().join("history.db.schema-0").exists(),
+            "a reader without the lock set the history aside"
+        );
+    }
+
+    // One that takes the lock sets it aside and builds it, as the holder
+    // would.
+    #[test]
+    fn a_reader_that_takes_the_lock_builds_the_history_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let history = History::open_taking(&path, || Ok::<_, String>(())).unwrap();
+        assert_eq!(history.meta("schema"), Some(SCHEMA.to_string()));
+        assert_eq!(
+            fs::read_to_string(dir.path().join("history.db.schema-0")).unwrap(),
+            words,
+            "the history wasn't set aside as it was"
+        );
+    }
+
+    // Nor does a reader build a history that isn't there, which would race
+    // the holder's own build, and it leaves no file behind.
+    #[test]
+    fn a_reader_without_the_lock_builds_no_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        assert!(History::open_taking(&path, || Err::<(), _>("held".into())).is_err());
+        assert!(!path.exists(), "a reader without the lock made a history");
+    }
+
+    // A history that reads is opened without the lock, as every pi
+    // session's reader opens it beside the watch.
+    #[test]
+    fn a_history_that_reads_is_opened_without_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        drop(History::open(&path).unwrap());
+        let history = History::open_taking(&path, || -> Result<(), String> {
+            panic!("the lock was asked for a history that reads")
+        });
+        assert!(history.is_ok());
     }
 
     // A shape that reads as damaged once connected, here the meta table's
