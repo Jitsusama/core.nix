@@ -1062,8 +1062,10 @@ Scope {
     property bool spotsRefused: false
 
     // How many frames a making has waited for the opening's own work
-    // (spotsNext), and the most it waits, as openShown waits for its size.
+    // since its sources last woke a slice (spotsNext), the slice it last
+    // saw, and the most it waits, as openShown waits for its size.
     property int spotsWaited: 0
+    property int spotsWakeTurn: 0
     readonly property int spotsWaitedMost: 20
 
     // The spots, none made yet or left due by a closing, made after frames
@@ -1102,9 +1104,15 @@ Scope {
         // drawn and timed, whose frame waits in the same list, or its rows
         // count as the opening's (openDrawn); nor while its fill finds home
         // or its sources wake, whose slices each take half a frame
-        // (wakeBudget), so two in one would overrun it. At most as many
-        // frames as openShown waits, so an opening whose handler threw
-        // before its frame was asked for doesn't keep it asking for more.
+        // (wakeBudget), so two in one would overrun it. A waking that goes
+        // on is waited out whole, each slice it takes counting afresh; a
+        // wait that sees nothing move ends at as many frames as openShown
+        // waits, so an opening whose handler threw before its frame or its
+        // next slice was asked for doesn't keep it asking for more.
+        if (wakeTurn !== spotsWakeTurn) {
+            spotsWakeTurn = wakeTurn;
+            spotsWaited = 0;
+        }
         if ((openAsked >= 0 || waking || fillFinding) && spotsWaited < spotsWaitedMost) {
             spotsWaited += 1;
             afterFrame(spotsNext);
