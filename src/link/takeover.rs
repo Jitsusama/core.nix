@@ -182,6 +182,33 @@ mod tests {
         );
     }
 
+    // #649's round (F7): the holder's wait, once an unknown ask meets a
+    // mark holding none, takes it as none too.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_over_a_mark_garbled_while_the_ask_was_unknown_takes_the_claim_over() {
+        let skiff = Memory::default();
+        skiff.supersede("kestrel").expect("a memory store asks");
+        skiff.fail_ask_reads(true);
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        assert_eq!(asked, Asked::Unknown, "a failed read is no ask");
+        skiff.garble_ask("kestrel");
+        skiff.fail_ask_reads(false);
+        let mut waiting = std::pin::pin!(superseded(&skiff, "kestrel", asked));
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, &mut waiting).await;
+        assert!(
+            seen.is_err(),
+            "a mark holding none let go a claim no link asked for"
+        );
+        skiff
+            .supersede("kestrel")
+            .expect("an ask writes over a mark holding none");
+        let seen = tokio::time::timeout(PATIENCE, waiting).await;
+        assert!(
+            seen.is_ok(),
+            "the ask written over it went unseen for {PATIENCE:?}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_link_that_takes_over_isnt_let_go_by_its_own_ask() {
         let skiff = Memory::default();
