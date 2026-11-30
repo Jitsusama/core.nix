@@ -45,13 +45,13 @@ fn main() -> ExitCode {
             });
         }
     };
-    let help = commands::help(&table);
     // A word that isn't text goes to the kit, which refuses it as asked
     // wrongly rather than letting it reach a command.
     let args: Option<Vec<String>> = std::env::args_os()
         .skip(1)
         .map(|arg| arg.into_string().ok())
         .collect();
+    let help = commands::help_for(&table, args.as_deref().unwrap_or_default());
     match args.map_or(Plan::Kit, |args| resolve::plan(&table, &args)) {
         Plan::Kit => terminal_kit::main(&help, VERSION, |context| {
             match commands::answer(&table, &help, context)? {

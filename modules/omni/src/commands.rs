@@ -50,6 +50,18 @@ pub fn help(table: &Table) -> Help {
     root
 }
 
+/// omni's help as the kit reads `args` with it: whole, saying no word back
+/// where the line holds a flag omni won't pass on, whose value may be
+/// joined to it, as `-wREASON` is.
+pub fn help_for(table: &Table, args: &[String]) -> Help {
+    let help = help(table);
+    if resolve::says_words(args) {
+        help
+    } else {
+        help.words_unsaid()
+    }
+}
+
 fn part_help(part: &Part) -> Help {
     let mut help = Help::new(&part.name, &part.about);
     let own = part.noun(&part.name);

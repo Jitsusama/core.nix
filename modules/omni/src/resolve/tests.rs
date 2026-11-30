@@ -119,6 +119,36 @@ fn a_refused_flag_is_said_back_without_its_value() {
 }
 
 #[test]
+fn short_flags_run_together_are_refused_by_the_one_omni_wont_take() {
+    for (flag, refused) in [
+        ("-vn", "-n"),
+        ("-vvy", "-y"),
+        ("-vv", "-vv"),
+        ("-json", "-j"),
+        ("-\u{e9}REASON", "-\u{e9}"),
+    ] {
+        assert_eq!(
+            planned(&format!("{flag} disk clear")),
+            Plan::Refuse {
+                flag: refused.to_owned(),
+                end: "clear".to_owned()
+            },
+            "{flag} before disk clear"
+        );
+    }
+}
+
+#[test]
+fn the_kit_says_words_back_only_where_no_flag_is_refused() {
+    assert!(super::says_words(&words(
+        "--json -v cell lst --format json"
+    )));
+    assert!(super::says_words(&words("cell lst -- -wREASON")));
+    assert!(!super::says_words(&words("secret -wREASON akk")));
+    assert!(!super::says_words(&words("cell --why=REASON lst")));
+}
+
+#[test]
 fn a_line_with_no_whole_route_is_the_kits() {
     for line in [
         "",

@@ -1,14 +1,15 @@
 use serde_json::Value;
 use terminal_kit::{Environment, Exit, run};
 
-use super::{Answer, answer, help};
+use super::{Answer, answer, help_for};
 use crate::testing::{core, words};
 
-/// What the kit answers a line, never starting omni's body.
+/// What the kit answers a line, never starting omni's body, given the
+/// help omni gives it for that line.
 fn helped(line: &str) -> terminal_kit::Ending {
     let table = core();
     run(
-        &help(&table),
+        &help_for(&table, &words(line)),
         "1.0",
         &Environment::of([false; 3], &[]),
         words(line),
@@ -19,7 +20,7 @@ fn helped(line: &str) -> terminal_kit::Ending {
 /// What omni's body answers a line the kit has read.
 fn answered(line: &str) -> Result<Answer, (Exit, String)> {
     let table = core();
-    let help = help(&table);
+    let help = help_for(&table, &words(line));
     let mut seen = None;
     let ending = run(
         &help,
@@ -127,7 +128,49 @@ fn a_noun_with_no_list_or_show_says_its_actions() {
 fn a_flag_that_would_seem_to_hold_before_a_bare_noun_is_refused() {
     let refused = answered("-n disk");
     assert!(
-        matches!(&refused, Err((Exit::Usage, said)) if said.contains("-n")),
-        "-n disk wasn't refused: {refused:?}"
+        matches!(
+            &refused,
+            Err((Exit::Usage, said)) if said.contains("omni won't take -n before the action")
+        ),
+        "-n disk wasn't refused by omni: {refused:?}"
+    );
+}
+
+#[test]
+fn a_refused_flag_before_a_bare_noun_is_said_back_without_its_value() {
+    for line in ["-wREASON disk", "--why=REASON disk"] {
+        let refused = answered(line);
+        let by_name = |said: &str| said.contains("doesn't take -") && !said.contains("REASON");
+        assert!(
+            matches!(&refused, Err((Exit::Usage, said)) if by_name(said)),
+            "{line} wasn't refused by name alone: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_refused_flag_before_a_word_no_route_answers_goes_unsaid() {
+    for line in [
+        "secret -wREASON akk",
+        "secret --why REASON akk",
+        "-wREASON cell lst",
+    ] {
+        let ending = helped(line);
+        assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
+        assert!(
+            !ending.stderr.contains("REASON"),
+            "{line} said its value back: {}",
+            ending.stderr
+        );
+    }
+}
+
+#[test]
+fn a_line_with_only_flags_omni_takes_still_says_the_word_it_refuses() {
+    let ending = helped("--json cell lst");
+    assert!(
+        ending.stderr.contains("lst"),
+        "the mistyped word went unsaid: {}",
+        ending.stderr
     );
 }

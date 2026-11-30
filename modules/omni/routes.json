@@ -427,7 +427,11 @@
           "name": "launcher",
           "about": "the launcher on the desktop",
           "actions": [
-            { "name": "show", "runs": ["launcher", "show"], "about": "opens it" },
+            {
+              "name": "show",
+              "runs": ["launcher", "show"],
+              "about": "a place or a row, as it shows it"
+            },
             { "name": "do", "runs": ["launcher", "do"], "about": "does one of its acts" },
             { "name": "say", "runs": ["launcher-say"], "about": "says something in it" }
           ]
