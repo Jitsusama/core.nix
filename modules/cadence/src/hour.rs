@@ -187,15 +187,16 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // Judged from the ledger as it stands before the lock, since judging
     // runs git and systemctl, and `cadence owe --done` waits on the lock
     // (#7315's round, F84). A peek sets nothing aside, which only a read
-    // under the lock may; one that can't be read judges nothing.
-    let named = named_fixes(
-        &mesh,
-        &findings::peek(&ledger_at),
-        &folder,
-        &state_home,
-        checkouts,
-        now,
-    );
+    // under the lock may, and its judgements are keyed by a reply's words
+    // and filing, so they apply to that read; one that can't be read
+    // judges nothing, and says so (#7611's tenth round, F278).
+    let named = match findings::peek(&ledger_at) {
+        Ok(peeked) => named_fixes(&mesh, &peeked, &folder, &state_home, checkouts, now),
+        Err(err) => {
+            eprintln!("cadence: no named fix is judged this hour, its ledger unread: {err}");
+            None
+        }
+    };
     let _held = findings::lock(&ledger_at)?;
     let mut ledger = match findings::read(&ledger_at) {
         Ok(ledger) => ledger,

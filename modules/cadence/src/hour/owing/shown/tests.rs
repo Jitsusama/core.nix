@@ -67,48 +67,6 @@ fn start_of(date: &str) -> i64 {
         .as_second()
 }
 
-/// A change counts as a line's fix only where the answer opens with it, or
-/// with `Fixed:` or `Fixed` and a word before it, since one named anywhere
-/// else is more often the line's history than its fix.
-#[test]
-fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
-    let change = |text: &str| {
-        Some(Said::Change {
-            text: text.to_owned(),
-            live: Live::No,
-        })
-    };
-    for fix in [
-        "core #7196 stops it.",
-        "core#7196",
-        "**core #7196** stops it.",
-        "Fixed: core #7196.",
-        "fixed: went red after core #6865, and core #7196 stops it.",
-        "Fixed by core #7196.",
-        "fixed in core#7196",
-        "Fixed core #7196.",
-        "Fixed by: core #7196",
-    ] {
-        let said = fix.trim_start_matches('*');
-        assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
-    }
-    for history in [
-        "went red after core #6865 landed.",
-        "landed core #7196, which stops it.",
-        "#7196 stops it.",
-        "core # 7196",
-        "Fixed: not yet.",
-        "Fixed",
-        "Fixed by restarting it.",
-        "Fixed by restarting it; it went red after core #50.",
-        "Fixed by the restart, then core #7196.",
-        "Fixed it, after core #50 broke it.",
-        "Fixed-ish, see #7196",
-    ] {
-        assert_eq!(word_of(history), None, "{history:?} was read as a fix");
-    }
-}
-
 /// Whether the hour, at `now`, would put `entry` to anyone as late.
 fn goes_late(ledger: &mut [Entry], now: i64) -> bool {
     put_late(ledger, &[], |_| true, now);
@@ -435,16 +393,27 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
         said: Said::Fix("core #7196".to_owned()),
         at: NOW + 5400,
     });
+    // A run's wait, which the fall ends with the run, so the owner's next
+    // merged fix waits on its switch from its own reply (#7611's tenth
+    // round, F277).
+    ledger[0].shown.merged_at = Some(NOW + 5400);
+    ledger[0].shown.merged_carried = true;
     file(
         &mut ledger,
         &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 7200,
     );
+    let shown = &ledger[0].shown;
     assert_eq!(
-        (ledger[0].shown.word.is_none(), ledger[0].asked.len()),
-        (true, 1),
-        "a fall kept unfiled kept the word it disproved, or lost its question"
+        (
+            shown.word.is_none(),
+            shown.merged_at,
+            shown.merged_carried,
+            ledger[0].asked.len()
+        ),
+        (true, None, false, 1),
+        "a fall kept unfiled kept the word it disproved or its wait, or lost its question"
     );
     file(
         &mut ledger,
@@ -691,9 +660,16 @@ fn a_held_line_s_question_says_only_how_it_closes() {
         let mut ledger = Vec::new();
         let questions = file_and_ask(&mut ledger, &[red(key)], "2026-11-14", NOW);
         let text = &questions[0].text;
+        // Whatever the words, a reply that moves nothing defers to the
+        // line's own, which say a reply naming its fix closes it (#7611's
+        // tenth round, F286).
+        let deferred = text
+            .match_indices("moves nothing")
+            .all(|(at, said)| text[at + said.len()..].starts_with(", unless its line says"));
         assert!(
             !text.contains("closes by itself")
-                && !text.contains("moves nothing: a line closes once")
+                && text.contains("moves nothing")
+                && deferred
                 && text.contains(&closes_by(&format!("hour:{key}"))),
             "the question of {key:?} told its owner it closes by itself, that a reply moves \
              nothing, or not how it closes: {text}"

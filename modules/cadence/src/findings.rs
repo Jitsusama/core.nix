@@ -188,24 +188,22 @@ pub fn read(path: &Path) -> io::Result<Vec<Entry>> {
 }
 
 /// The ledger's entries as it stands, read without its lock and setting
-/// nothing aside, for a caller choosing what to read before it takes the
-/// lock: a line that isn't an entry is left out, and a ledger that can't
-/// be read reads as none, said on stderr. Only a `read` under the lock may
-/// be kept or judged by.
-pub fn peek(path: &Path) -> Vec<Entry> {
+/// nothing aside, for a caller choosing what to do before it takes the
+/// lock: a line that isn't an entry is left out, and a ledger not yet kept
+/// holds none. Only a `read` under the lock may be kept, so what a peek
+/// decides is applied to that read, by keys a peek can't make stale.
+///
+/// # Errors
+///
+/// Where the ledger is kept but can't be read, which each caller says in
+/// its own words, since only it knows what goes undone.
+pub fn peek(path: &Path) -> io::Result<Vec<Entry>> {
     match fs::read(path) {
-        Ok(bytes) => lines(&bytes)
+        Ok(bytes) => Ok(lines(&bytes)
             .filter_map(|line| serde_json::from_slice(line).ok())
-            .collect(),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Vec::new(),
-        Err(err) => {
-            eprintln!(
-                "cadence: {} couldn't be read ahead of its lock, so no hours since a last \
-                 read are read ahead: {err}",
-                path.display()
-            );
-            Vec::new()
-        }
+            .collect()),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(naming(path, &err)),
     }
 }
 
@@ -572,9 +570,15 @@ pub(crate) mod tests {
         let folder = tempfile::tempdir().expect("a scratch folder");
         let path = ledger_in(&folder);
         assert!(
-            peek(&path).is_empty(),
-            "a ledger not yet kept held findings"
+            peek(&path).is_ok_and(|entries| entries.is_empty()),
+            "a ledger not yet kept held findings, or failed its peek"
         );
+        fs::create_dir(&path).expect("a ledger that can't be read");
+        assert!(
+            peek(&path).is_err(),
+            "a ledger kept but unread was peeked as holding none"
+        );
+        fs::remove_dir(&path).expect("the unread ledger taken away");
         let mut ledger = Vec::new();
         update(
             &mut ledger,
@@ -585,8 +589,8 @@ pub(crate) mod tests {
         let line = serde_json::to_string(&ledger[0]).expect("an entry as a line");
         fs::write(&path, format!("{line}\n{{\"key\":\n")).expect("a torn ledger");
         assert_eq!(
-            peek(&path),
-            ledger,
+            peek(&path).ok(),
+            Some(ledger),
             "a peek didn't read the entry beside a torn line"
         );
         assert!(

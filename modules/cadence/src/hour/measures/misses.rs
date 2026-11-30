@@ -1487,8 +1487,8 @@ mod tests {
     #[test]
     fn a_reply_s_change_in_an_unread_main_is_left_unjudged() {
         let filed = 1_800_000_000;
-        let root = std::env::temp_dir().join(format!("cadence-unread-{}", std::process::id()));
-        std::fs::remove_dir_all(&root).ok();
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let root = scratch.path();
         let repo = root.join("elsewhere");
         std::fs::create_dir_all(&repo).expect("a scratch history");
         let init = std::process::Command::new("git")
@@ -1515,7 +1515,7 @@ mod tests {
             format!("elsewhere={}", repo.display()),
             format!("core={}", repo.display()),
         ];
-        let live = live(&said, &root, &checkouts, "").expect("the changes judged");
+        let live = live(&said, root, &checkouts, "").expect("the changes judged");
         assert_eq!(
             live,
             Lives {
@@ -1528,6 +1528,5 @@ mod tests {
             "a change in a main that didn't read was judged, or held back one seen running \
              or merged"
         );
-        std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }
 }
