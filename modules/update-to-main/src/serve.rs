@@ -389,7 +389,7 @@ fn asked_at(ask: &str) -> Option<Result<Followed, String>> {
 fn at_pairs(words: &[&str]) -> Result<Followed, String> {
     let wrong = || {
         format!(
-            "`{ASK} {AT}` takes each followed input's name once, each with one commit's full id"
+            "`{ASK} {AT}` takes each followed input's name, or self, once, each with one commit's full id"
         )
     };
     let (pairs, unpaired) = words.as_chunks::<2>();

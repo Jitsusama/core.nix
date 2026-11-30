@@ -6,8 +6,9 @@
 //! November, while the folder's few hundred files read in five seconds.
 //!
 //! Only two answers are the host's word: which tree the commit holds, for a
-//! commit whose id is the one `ls-remote` named, and whether one commit
-//! descends from another. Both come over TLS with the token main's head is
+//! commit whose id is the one `ls-remote` named or one the host has said
+//! that head descends from (an ask pinning main, `hosted::head_at`), and
+//! whether one commit descends from another. Both come over TLS with the token main's head is
 //! asked with, so they're as good as that head. Every tree on the way down
 //! to the folder, and every tree and blob in it, is checked against the id
 //! the tree above names before it's used, so the host can give nothing the
@@ -76,11 +77,41 @@ pub fn read(
     head: &str,
     from: Option<&str>,
 ) -> Result<Found, Failure> {
+    read_as(config, hosted, api, token, head, from, true)
+}
+
+/// Reads the folder at `own`, the commit an ask pinned main to, as `read`
+/// reads main's head, but keeps it even where it was at `from`: the pin is
+/// built whatever its folder, so its build needs the folder kept, and
+/// whether it descends from `from` judges it.
+pub fn read_pin(
+    config: &Config,
+    hosted: &Hosted,
+    api: &str,
+    token: &str,
+    own: &str,
+    from: Option<&str>,
+) -> Result<Found, Failure> {
+    read_as(config, hosted, api, token, own, from, false)
+}
+
+/// `read`, sparing the ask of how main moved when `spare` and the folder
+/// is where it was at `from`.
+fn read_as(
+    config: &Config,
+    hosted: &Hosted,
+    api: &str,
+    token: &str,
+    head: &str,
+    from: Option<&str>,
+    spare: bool,
+) -> Result<Found, Failure> {
     let host = Host::new(config, api, token)?;
     let folder = folder(&host, hosted, head)?;
     // On 12 November the host refused how main moved twice, with 429 and
     // 422, and main was fetched for minutes though its folder hadn't.
-    if let Some(from) = from
+    if spare
+        && let Some(from) = from
         && crate::hosted::folder(config, hosted, from).as_ref() == Some(&folder)
     {
         return Ok(Found {

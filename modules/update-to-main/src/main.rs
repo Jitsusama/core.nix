@@ -8,7 +8,9 @@
 //!   at its main's head, and an input of an input is named by its path, as
 //!   core/mycelium; each commit must be on its main, signed, and past
 //!   what its lock pins and the machine last followed, and holds still
-//!   judge it.
+//!   judge it. `--at self=COMMIT` builds the flake's own repository at
+//!   COMMIT rather than its main's head, once main is shown to hold it, so
+//!   a switch builds the very commit a build made ahead of it was.
 //!   Otherwise it's as `ask`. It exits 0 when the machine runs main
 //!   or already did, 1 when the update failed, 77 when it was refused and
 //!   69 when the daemon couldn't be asked or stopped answering.
@@ -96,9 +98,13 @@ fn help() -> Help {
                     "update-to-main ask --at core=COMMIT --at core/mycelium=COMMIT",
                     "core and its own mycelium each at a commit",
                 )
+                .example(
+                    "update-to-main ask --at self=COMMIT --at core=COMMIT",
+                    "main itself and core each at a commit",
+                )
                 .option(
                     "--at INPUT=COMMIT",
-                    "builds INPUT at COMMIT, once per input",
+                    "builds INPUT, or main itself as self, at COMMIT, once each",
                 )
                 .exit(Exit::Failed, "the update failed")
                 .exit(Exit::Refused, "the update was refused"),
