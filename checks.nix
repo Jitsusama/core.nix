@@ -419,10 +419,6 @@ let
   # (tests/repository/descriptions.nix).
   described = import ./tests/repository/descriptions.nix { inherit lib; } ./check-descriptions;
   inherit (described) descriptions;
-  # The old table, held until the next change deletes it (tests/repository/table-held.nix).
-  tableMoved = import ./tests/repository/table-held.nix {
-    inherit lib;
-  } ./check-descriptions.nix "ec9656c523ba490556c30d777276c5309fe9ad36025ac0b8ea39ec314da55ac0";
 
   # Every jitsusama.* option a Linux machine can set, NixOS's and
   # home-manager's, read from the two Linux examples, which between them
@@ -473,7 +469,6 @@ let
         ++ lib.optional (
           unchecked != [ ]
         ) "these descriptions in check-descriptions/ name no check: ${lib.concatStringsSep ", " unchecked}"
-        ++ tableMoved
         ++ described.wrong;
       all =
         entries
