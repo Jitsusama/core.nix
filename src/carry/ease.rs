@@ -2928,6 +2928,11 @@ pub(super) mod tests {
              quote ornament, are written as codes"
         );
         assert_eq!(
+            one_line("\u{309B}\u{FF9E}"),
+            r#""\u{309b}\u{ff9e}""#,
+            "both sound marks drawn as two ticks are written as codes"
+        );
+        assert_eq!(
             one_line("tern's \u{A0}stay"),
             r#""tern's \u{a0}stay""#,
             "an apostrophe stays as it is, a space that doesn't print as one goes as its code"
@@ -2954,24 +2959,18 @@ pub(super) mod tests {
     // new toolchain's tables, leaving one character raw that main coded.
     #[test]
     fn no_character_goes_rawer_than_main_quoted_it() {
+        // Between letters past ASCII, as forage keeps a joiner or a
+        // selector only beside those.
         for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
-            let code = format!("\\u{{{:x}}}", u32::from(each));
-            for said in [format!("a{each}"), format!("\\{each}")] {
-                let mains = format!("{:?}", crate::forage::one_line(&said));
-                let ours = one_line(&said);
-                let coded = mains.replacen(&each.escape_debug().to_string(), &code, 1);
-                assert!(
-                    ours == mains || ours == coded,
-                    "{each:?} after {:?} goes as {ours}, where main wrote {mains}",
-                    said.chars().next()
-                );
-            }
+            let said = format!("\u{e9}{each}\u{e9}");
+            let mains = format!("{:?}", crate::forage::one_line(&said));
+            let ours = one_line(&said);
+            let coded = format!("\"\u{e9}\\u{{{:x}}}\u{e9}\"", u32::from(each));
+            assert!(
+                ours == mains || ours == coded,
+                "{each:?} goes as {ours}, where main wrote {mains}"
+            );
         }
-        assert_eq!(
-            one_line("\u{309B}\u{FF9E}"),
-            r#""\u{309b}\u{ff9e}""#,
-            "both sound marks drawn as two ticks are written as codes"
-        );
     }
 
     // #641 F20, #619 F25 and F37: the reason no carry goes holds the same
