@@ -788,7 +788,9 @@
   '';
   calls-heard-starts-in-each-persons-session-pulling-in-nothing = ''
     calls-heard is wanted by each session alone, kept from system accounts, pulls in no unit by
-    any option or written key, restarts always with no limit, and a switch only starts it
+    any option or written key, restarts always with no limit, has no condition but whose session
+    it is and no exit status that prevents restarts, and a switch only starts it, by every line
+    naming it
   '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests
