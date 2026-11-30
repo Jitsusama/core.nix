@@ -1061,6 +1061,11 @@ Scope {
     // opening's, a search's or a slice's.
     property bool spotsRefused: false
 
+    // How many frames a making has waited for the opening's own work
+    // (spotsNext), and the most it waits, as openShown waits for its size.
+    property int spotsWaited: 0
+    readonly property int spotsWaitedMost: 20
+
     // The spots, none made yet or left due by a closing, made after frames
     // in slices of the wake's budget, each keeping what those before made,
     // so no key makes them: the first "bat" of a shell's life spent 82 ms
@@ -1079,6 +1084,7 @@ Scope {
         }
         spotsSlicing = true;
         spotsSlices = 0;
+        spotsWaited = 0;
         // Said as it begins, so a check reading the rows made hears a
         // making that's still going, not only one that ended.
         Report.say("spots begun after frames");
@@ -1091,10 +1097,16 @@ Scope {
             spotsSlicing = false;
             return;
         }
-        // Never before an opening asked is drawn and timed, whose frame
-        // waits in the same list, or its rows count as the opening's
-        // (openDrawn): a reopening soon after a closing makes them now.
-        if (openAsked >= 0) {
+        // Never in a frame the opening's own work holds, as a reopening
+        // soon after a closing makes them then: before an opening asked is
+        // drawn and timed, whose frame waits in the same list, or its rows
+        // count as the opening's (openDrawn); nor while its fill finds home
+        // or its sources wake, whose slices each take half a frame
+        // (wakeBudget), so two in one would overrun it. At most as many
+        // frames as openShown waits, so an opening whose handler threw
+        // before its frame was asked for doesn't keep it asking for more.
+        if ((openAsked >= 0 || waking || fillFinding) && spotsWaited < spotsWaitedMost) {
+            spotsWaited += 1;
             afterFrame(spotsNext);
             return;
         }
