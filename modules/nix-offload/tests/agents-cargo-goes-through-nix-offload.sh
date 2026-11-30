@@ -5,10 +5,13 @@
 # while a person's, one already running on a lent builder, one where
 # nix-offload isn't installed and one where it's too old to know `cargo`
 # run cargo itself. Each stand-in says the words it was given, one a line.
+# Over cargo itself, a subcommand the shell gives answers ahead of one in
+# cargo's home, as rustup's clippy is on a Mac.
 set -euo pipefail
 
 shim=$1
 cargo=$2
+real=$3
 
 # A nix-offload that knows cargo runs what it's named when given no words,
 # as offload/src/cargo.rs does, and an older one refuses the subcommand.
@@ -71,3 +74,21 @@ expect "an agent's cargo without nix-offload didn't run cargo itself" \
 expect "an agent's cargo beside a nix-offload too old for it didn't run cargo itself" \
 	"$(printf '%s\n' cargo test)" \
 	env -i PATH="$older" PI_CODING_AGENT=1 "$shim" test
+
+# The shell's clippy and rustup's, each saying whose it is.
+shell=$(mktemp -d)
+person=$(mktemp -d)
+mkdir -p "$person/.cargo/bin" "$person/elsewhere/bin"
+printf '#!%s\necho "%s"\n' "$BASH" "the shell's clippy" >"$shell/cargo-clippy"
+printf '#!%s\necho "%s"\n' "$BASH" "rustup's clippy" >"$person/.cargo/bin/cargo-clippy"
+cp "$person/.cargo/bin/cargo-clippy" "$person/elsewhere/bin/cargo-clippy"
+chmod +x "$shell/cargo-clippy" "$person/.cargo/bin/cargo-clippy" \
+	"$person/elsewhere/bin/cargo-clippy"
+
+expect "cargo took the clippy in the person's home ahead of the shell's" \
+	"the shell's clippy" \
+	env -i PATH="$shell" HOME="$person" "$real" clippy
+
+expect "cargo took the clippy in CARGO_HOME ahead of the shell's" \
+	"the shell's clippy" \
+	env -i PATH="$shell" HOME="$person" CARGO_HOME="$person/elsewhere" "$real" clippy
