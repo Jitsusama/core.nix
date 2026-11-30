@@ -3886,6 +3886,12 @@
     every process of a realm that names none keep V8's own growth, and 10 and 100 percent are
     taken while 9 and 101 are refused outright
   '';
+  pi-conversations-cap-the-young-generation = ''
+    a realm's conversationSemiSpaceMb reaches each of its conversations' own processes, attended
+    and background, as V8's --max-semi-space-size before the harness's program, while its hosts
+    and every process of a realm that names none keep V8's own, and 0, 12 and 32 MB, which V8
+    wouldn't keep as given, are refused
+  '';
   pi-conversations-refuse-a-node-without-growth = ''
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its
     conversations' unit names, saying the realm, the percent, the node and what to do, as node 22
