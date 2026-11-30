@@ -550,11 +550,17 @@ fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
 /// Moves `from` to `to` after a look that nothing is at `to`, for a
 /// filesystem that can't refuse to replace. A `from` that's gone is said
 /// first, as the kernel says it, so a history another opener has moved
-/// reads as moved, not as blocked.
+/// reads as moved, not as blocked. Only a `to` found missing is clear: one
+/// the look can't read, such as for want of leave, is that error, since a
+/// rename past it could replace what's there. The look and the rename are
+/// two steps, so only the lock keeps another opener from filling `to`
+/// between them.
 fn move_looked(from: &Path, to: &Path) -> std::io::Result<()> {
     from.symlink_metadata()?;
-    if to.symlink_metadata().is_ok() {
-        return Err(std::io::ErrorKind::AlreadyExists.into());
+    match to.symlink_metadata() {
+        Ok(_) => return Err(std::io::ErrorKind::AlreadyExists.into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
     }
     std::fs::rename(from, to)
 }
