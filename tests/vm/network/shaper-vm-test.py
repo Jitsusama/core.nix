@@ -529,8 +529,8 @@ def test_pi_sessions(connection: Connection) -> None:
 
     The harness keeps /run/user/<uid>/pi/typed/<pid> while a pi runs a typed turn, so
     the shaper reads it through its sandbox. A send is run inside the window's cgroup, as
-    the window's own sockets are. The client's a-call-is-on says a call is on while
-    /run/call-is-on is there.
+    the window's own sockets are. The client's stand-in calls-heard says a call is on
+    while /run/call-is-on is there.
     """
     client = connection.client
     since = client.succeed("date +%s").strip()

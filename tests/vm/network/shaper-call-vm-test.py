@@ -122,7 +122,7 @@ HEARING = dt.timedelta(seconds=10)
 # How many seconds the shaper's last traced ask stands over seconds its trace missed, as a
 # replay takes it (STANDS_S in src/trace.rs): a step that drains two seconds writes one line.
 STANDS = 5
-# The file the client's stand-in for a-call-is-on reads: a call is on while it's there.
+# The file the client's stand-in calls-heard reads: a call is on while it's there.
 CALL_FLAG = "/run/call-is-on"
 # What the shaper's journal says as it holds the download for a call: nine tenths of the
 # line's declared 75 Mbit/s (ROOM in src/room.rs), which the download must carry first.
