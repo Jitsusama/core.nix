@@ -36610,4 +36610,104 @@ esac
         let served = serde_json::to_string(&records).expect("json");
         assert!(!served.contains(EVENT), "never what: {served}");
     }
+
+    #[tokio::test]
+    async fn a_change_two_receptors_name_is_fed_once_and_an_off_one_holds_nothing_back() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let receptors = dir.path().join("receptors");
+        fs::create_dir_all(&receptors).expect("its folder");
+        fs::set_permissions(&receptors, fs::Permissions::from_mode(0o700)).expect("kept");
+        let quests = dir.path().join("quests");
+        let readme = quests.join("QEST-20261118-KESTRL").join("README.md");
+        fs::create_dir_all(readme.parent().expect("a folder")).expect("its folder");
+        fs::write(
+            readme,
+            claiming(
+                "QEST-20261118-KESTRL",
+                "work",
+                &["jsama/tern#12"],
+                &["s-claims"],
+            ),
+        )
+        .expect("written");
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            Given {
+                receptors: Some(receptors.clone()),
+                ..bare("/nowhere/steer".into(), None)
+            },
+            to_dial,
+        );
+        shared.lock().state.set_sessions(vec![on_quest(
+            "s-claims",
+            "KESTRL1",
+            "skiff",
+            "idle",
+            "QEST-20261118-KESTRL",
+        )]);
+        assert!(
+            shared
+                .forages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .read(&quests, "QEST-20261118-KESTRL"),
+            "its quest is read"
+        );
+        let change = [(
+            feed::Named::Change("jsama/tern".to_owned(), 12),
+            feed::Reason::ReviewAsked,
+        )];
+        let name = |source, named: &[(feed::Named, feed::Reason)]| {
+            feed::write(&receptors, source, "work", named, jiff::Timestamp::now())
+                .expect("its items are kept");
+        };
+        let both = [receptor::Source::Github, receptor::Source::Slack];
+        // Who has fed the cell, in order of their names, since what was
+        // spoken is kept as a set.
+        let senders = || -> Vec<String> {
+            let mut senders: Vec<String> = shared
+                .spoken
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .iter()
+                .map(|id| {
+                    let said = shared.store.message(id).expect("it is in the store");
+                    said["from"].as_str().expect("a sender").to_owned()
+                })
+                .collect();
+            senders.sort();
+            senders
+        };
+
+        name(receptor::Source::Slack, &change);
+        feeding::reading(&receptors, receptor::Source::Slack, "work");
+        feeding::reading(&receptors, receptor::Source::Github, "work");
+        shared.feed_once(&receptors, &both).await;
+        assert_eq!(senders(), ["slack@skiff"], "Slack's change is fed");
+
+        name(receptor::Source::Github, &change);
+        shared.feed_once(&receptors, &both).await;
+        assert_eq!(senders(), ["slack@skiff"], "GitHub said it again");
+
+        // Slack's receptor goes off with its feeding kept; GitHub drops the
+        // change and asks again, and the cell is fed, since an off
+        // receptor's feedings are never pruned and must hold nothing back.
+        feeding::standing(
+            &receptors,
+            receptor::Source::Slack,
+            "work",
+            receptor::State::Off,
+        );
+        name(receptor::Source::Github, &[]);
+        shared.feed_once(&receptors, &both).await;
+        name(receptor::Source::Github, &change);
+        shared.feed_once(&receptors, &both).await;
+        assert_eq!(senders(), ["github@skiff", "slack@skiff"]);
+    }
 }

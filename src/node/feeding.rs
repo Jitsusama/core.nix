@@ -75,12 +75,16 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .feeders
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let read: BTreeSet<Source> = items.iter().map(|(source, _)| *source).collect();
         for (source, items) in items {
-            // What every other source fed already, so a change GitHub and
-            // Slack both name is said to its cell once.
+            // What every other source read this pass fed already, so a
+            // change GitHub and Slack both name is said to its cell once.
+            // A source not read (its receptor off, its file unsound) holds
+            // nothing back, since its feedings are never pruned until it's
+            // read again; at worst its change is said once more meanwhile.
             let beside: BTreeSet<_> = feeders
                 .iter()
-                .filter(|(other, _)| **other != source)
+                .filter(|(other, _)| **other != source && read.contains(*other))
                 .flat_map(|(_, feeder)| feeder.heard().iter().cloned())
                 .collect();
             let feeder = feeders.entry(source).or_default();
@@ -223,12 +227,19 @@ fn fed_draft(source: Source, machine: &str, address: &str, item: &Item) -> Optio
 /// reading, so the node reads it as running.
 #[cfg(test)]
 pub(super) fn reading(folder: &Path, source: Source, realm: &str) {
+    standing(folder, source, realm, receptor::State::Reading);
+}
+
+/// A record of `source`'s receptor in `folder`, kept by this process and
+/// saying `state`.
+#[cfg(test)]
+pub(super) fn standing(folder: &Path, source: Source, realm: &str, state: receptor::State) {
     let now = Timestamp::now();
     let pid = std::process::id();
     let record = receptor::Record {
         source,
         realm: realm.to_owned(),
-        state: receptor::State::Reading,
+        state,
         since: now,
         read_at: now,
         every: 300,
