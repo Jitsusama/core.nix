@@ -1,4 +1,5 @@
 use super::*;
+use crate::hour::measures::Lives;
 
 /// A line asked, whose owner's reply named a change judged merged, and
 /// the mesh and state folder the hour hears it from.
@@ -246,21 +247,24 @@ fn a_fix_named_after_one_that_ran_gets_its_own_wait() {
 }
 
 /// A reply carried as merged and passed over in the same hour began no
-/// wait, so the newer one, judged merged, or not merged and then lifted
-/// to merged at least, waits from itself.
+/// wait, so the newer one, judged merged, or seen merged beside an unread
+/// main and so merged at least, waits from itself, and its wait is no
+/// longer only carried.
 #[test]
 fn a_reply_passed_over_unjudged_begins_no_wait() {
     for lifted in [false, true] {
         assert_eq!(
             passed_over_then(lifted),
-            Some(NOW + LIVE_WITHIN + 60),
+            (Some(NOW + LIVE_WITHIN + 60), false),
             "a reply carried and passed over unjudged began the wait on a switch, \
-             the newer lifted: {lifted}"
+             or left it carried, the newer lifted: {lifted}"
         );
     }
 }
 
-fn passed_over_then(lifted: bool) -> Option<i64> {
+/// Judges the newer reply as `live` hands the hour a judgement: wholly, or
+/// as merged at least and nothing else.
+fn passed_over_then(lifted: bool) -> (Option<i64>, bool) {
     let mut ledger = Vec::new();
     let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let filed = start_of("2026-11-14");
@@ -290,13 +294,59 @@ fn passed_over_then(lifted: bool) -> Option<i64> {
     ];
     let _ = hear(&mut ledger, &questions, &heard, newer + 600);
     let text = "Fixed: core #7198.".to_owned();
-    let live = if lifted { Live::No } else { Live::Merged };
-    judge(
+    let key = (text, filed);
+    let lives = if lifted {
+        Lives {
+            judged: BTreeMap::new(),
+            merged_at_least: BTreeSet::from([key]),
+        }
+    } else {
+        Lives {
+            judged: BTreeMap::from([(key, Live::Merged)]),
+            merged_at_least: BTreeSet::new(),
+        }
+    };
+    judge(&mut ledger, &lives.judged);
+    raise(&mut ledger, &lives.merged_at_least);
+    (ledger[0].shown.merged_at, ledger[0].shown.merged_carried)
+}
+
+/// A ledger kept before the switch wait was stamped holds a word judged
+/// merged without a stamp, whose wait began at the word, so a reply heard
+/// after it and judged not merged can't restart it.
+#[test]
+fn a_merged_word_kept_unstamped_keeps_its_wait() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    let filed = start_of("2026-11-14");
+    let reply = |at: i64, change: &str| {
+        message(
+            at,
+            "OWNER",
+            "CADENCE",
+            Some(&questions[0].id),
+            &format!("OWNER: Fixed: {change}."),
+        )
+    };
+    let first = reply(NOW + 600, "core #7196");
+    let _ = hear(
         &mut ledger,
-        &BTreeMap::from([((text.clone(), filed), live)]),
+        &questions,
+        std::slice::from_ref(&first),
+        NOW + 3600,
     );
-    raise(&mut ledger, &BTreeSet::from([(text, filed)]));
-    ledger[0].shown.merged_at
+    let merged = BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), Live::Merged)]);
+    judge(&mut ledger, &merged);
+    ledger[0].shown.merged_at = None;
+    let heard = [first, reply(NOW + 7200, "core #7197")];
+    let _ = hear(&mut ledger, &questions, &heard, NOW + 7800);
+    let unmerged = BTreeMap::from([(("Fixed: core #7197.".to_owned(), filed), Live::No)]);
+    judge(&mut ledger, &unmerged);
+    assert_eq!(
+        (ledger[0].shown.merged_at, ledger[0].shown.merged_carried),
+        (Some(NOW + 600), false),
+        "a merged word kept without a stamp lost its wait to the reply after it"
+    );
 }
 
 /// Hears each step's count of new replies, two days after the last step,

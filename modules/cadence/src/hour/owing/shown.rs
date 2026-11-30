@@ -14,7 +14,7 @@ use super::{
     Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, told_late,
     unproven,
 };
-use crate::findings::shown::{Ended, How, Live, Said, Word};
+use crate::findings::shown::{Ended, How, Live, Said, Shown, Word};
 use crate::mesh::{Message, stamped_at};
 
 #[cfg(test)]
@@ -395,22 +395,32 @@ pub fn hear(
                 // merged, and a fall that hour would lose it. It never keeps
                 // the last one's running, which closes a line as fixed on a
                 // change the hour must see for itself.
-                let said = match (said, entry.shown.word.as_ref().map(|w| &w.said)) {
+                let last = entry.shown.word.as_ref().map(|w| (&w.said, w.at));
+                let said = match (said, last) {
                     (
                         Said::Change { text, .. },
-                        Some(Said::Change {
-                            live: Live::Merged | Live::Runs,
-                            ..
-                        }),
+                        Some((
+                            Said::Change {
+                                live: last @ (Live::Merged | Live::Runs),
+                                ..
+                            },
+                            last_at,
+                        )),
                     ) => {
                         // A word carried as merged awaits a switch from the
                         // run's first reply that did, so a later one can't
                         // restart the wait; one judged running never awaited
-                        // one, so its carry starts it (#7611's sixth round,
-                        // F181).
+                        // one, so its carry starts it, until judged (#7611's
+                        // sixth round, F181). A ledger kept before the stamp
+                        // holds a merged word without one, whose wait began
+                        // at the word (#7611's ninth round, F252).
                         if entry.shown.merged_at.is_none() {
-                            entry.shown.merged_at = Some(at);
-                            entry.shown.merged_carried = true;
+                            if *last == Live::Merged {
+                                entry.shown.merged_at = Some(last_at);
+                            } else {
+                                entry.shown.merged_at = Some(at);
+                                entry.shown.merged_carried = true;
+                            }
                         }
                         Said::Change {
                             text,
@@ -616,17 +626,12 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
             && let Some(now) = live.get(&(text.clone(), filed))
         {
             *was = *now;
+            let at = *at;
             // Only a merged word awaits a switch: one running here never
             // did, so a later fix merged but not yet switched gets its own
             // wait (#7611's sixth round, F181).
             if *now == Live::Merged {
-                // The first word judged merged begins the wait, not a word
-                // carried before it, which may never have merged.
-                if entry.shown.merged_carried {
-                    entry.shown.merged_at = Some(*at);
-                }
-                entry.shown.merged_at.get_or_insert(*at);
-                entry.shown.merged_carried = false;
+                merged_from(&mut entry.shown, at);
             } else if *now == Live::Runs || entry.shown.merged_carried {
                 // A word running here awaits no switch, nor did one only
                 // carried as merged, so the next fix merged gets its own
@@ -644,7 +649,8 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
 /// not merged: an hour that saw it merged, but couldn't read every main it
 /// names, knows it merged at least, and nothing of whether it runs.
 /// Each line sharing a reply's words is lifted on its own, so one already
-/// judged running stays so.
+/// judged running stays so; one only carried as merged is seen merged now,
+/// so it settles its wait as `judge` would (#7611's ninth round, F250).
 pub fn raise(ledger: &mut [Entry], merged: &BTreeSet<(String, i64)>) {
     for entry in ledger.iter_mut().filter(|e| e.open) {
         let filed = filed_at(entry);
@@ -652,13 +658,25 @@ pub fn raise(ledger: &mut [Entry], merged: &BTreeSet<(String, i64)>) {
             said: Said::Change { text, live },
             at,
         }) = entry.shown.word.as_mut()
-            && *live == Live::No
+            && (*live == Live::No || (*live == Live::Merged && entry.shown.merged_carried))
             && merged.contains(&(text.clone(), filed))
         {
             *live = Live::Merged;
-            entry.shown.merged_at.get_or_insert(*at);
+            let at = *at;
+            merged_from(&mut entry.shown, at);
         }
     }
+}
+
+/// Stamps the wait on a switch of a word judged merged, sent at `at`: the
+/// run's first such word begins it, and a stamp only a carry gave, from a
+/// word no hour saw merged, gives way to this one.
+fn merged_from(shown: &mut Shown, at: i64) {
+    if shown.merged_carried {
+        shown.merged_at = Some(at);
+    }
+    shown.merged_at.get_or_insert(at);
+    shown.merged_carried = false;
 }
 
 /// The card's line of the lines held to a fix shown at `now`, in seconds:
