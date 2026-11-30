@@ -23252,6 +23252,81 @@ esac
         stop(nodes).await;
     }
 
+    /// Once `file` is there, as a watch of its folder tells it.
+    async fn once_made(file: PathBuf) {
+        use notify::Watcher as _;
+        let (telling, mut told) = tokio::sync::mpsc::unbounded_channel();
+        let mut watch = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+            let _ = telling.send(());
+        })
+        .expect("a watch is made");
+        let folder = file.parent().expect("its folder");
+        watch
+            .watch(folder, notify::RecursiveMode::NonRecursive)
+            .expect("its folder is watched");
+        let there = async {
+            while !file.exists() {
+                told.recv().await.expect("the watch tells");
+            }
+        };
+        tokio::time::timeout(PATIENCE, there)
+            .await
+            .unwrap_or_else(|_| panic!("{} is made in time", file.display()));
+    }
+
+    // A machine that takes mycelium answers only that it restarts, so the
+    // node that asked it answers with the machine's `taken` fact, as its
+    // link says it once the machine is back. kestrel's node isn't started
+    // again here: what skiff's link would then hear is kept as the link
+    // keeps it.
+    #[tokio::test]
+    async fn a_take_of_mycelium_over_a_link_is_answered_by_the_far_machines_fact() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let near_store = Memory::default();
+        let (near_socket, nodes) = linked_to_kestrel_in(&near_store, dir.path(), true).await;
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let build = stand_in_nix(&kestrel).join(store_entry("mycelium"));
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: build.clone(),
+        };
+
+        let asked = take_of_kestrel(take.kind, &build);
+        let answering = tokio::spawn(ask(near_socket, asked));
+        once_made(kestrel.with_file_name("restarted")).await;
+        assert_eq!(
+            fs::read_link(kestrel.with_file_name("links").join("mycelium")).ok(),
+            Some(build),
+            "kestrel points its link at the build skiff asked it to take, and restarts"
+        );
+        // Back on the build, kestrel says its health passed.
+        let took = crate::take::Taken::now(&take, crate::take::TOOK, None).value();
+        let said = near_store.machines();
+        let said = said.into_iter().find(|one| one.name == "kestrel");
+        let back = facts::Machine {
+            taken: Some(took.clone()),
+            ..said.expect("skiff knows kestrel")
+        };
+        near_store.put_machine(&back).expect("what it said is kept");
+        let answered = tokio::time::timeout(PATIENCE, answering)
+            .await
+            .expect("skiff answers in time")
+            .expect("the ask ends");
+        assert_eq!(
+            answered,
+            Ok(Response::Taken(took)),
+            "skiff answers how the take ended, as kestrel's fact says, not that it restarts"
+        );
+        stop(nodes).await;
+    }
+
     /// A process that is waited on as it ends, as a holder's parent waits
     /// on it, so it never lingers as a zombie that still seems to run.
     fn reaped(mut child: std::process::Child) -> u32 {
