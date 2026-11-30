@@ -2064,7 +2064,9 @@ impl<S: Store> End<S> {
                     Ok(reading) => reading,
                     Err(error) => return Some(unjudged(other, session, &error)),
                 };
-                match self.taken_name(&reading.presences, session, body) {
+                match self.taken_name(&reading.presences, session, body, |session| {
+                    self.carried_to_it(session)
+                }) {
                     Ok(taken) => taken.map(|name| {
                         Refused::Dropped(format!(
                             "{other} spoke for {session} as {name}, which a session living \
@@ -2195,12 +2197,14 @@ impl<S: Store> End<S> {
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
     /// It is judged by `standing`, the presences the store holds, and
-    /// can't be where the carries told can't be read.
+    /// `carried`, whether this node carried a session to it, and can't
+    /// be where `carried` can't say.
     fn taken_name(
         &self,
         standing: &[store::Presence],
         session: &str,
         body: &Value,
+        carried: impl Fn(&str) -> io::Result<bool>,
     ) -> io::Result<Option<String>> {
         let its = names(session, body);
         for presence in standing.iter().filter(|presence| {
@@ -2209,7 +2213,7 @@ impl<S: Store> End<S> {
             if presence.session == session
                 && presence.lives
                 && presence.elsewhere.is_none()
-                && self.carried_to_it(session)?
+                && carried(session)?
             {
                 continue;
             }
@@ -2252,10 +2256,7 @@ impl<S: Store> End<S> {
     /// start is asked, and stand through a link that drops, as an end's
     /// own word of the starts it asked wouldn't.
     fn carried_to_it(&self, session: &str) -> io::Result<bool> {
-        Ok(self.store.told_carries_of(&self.here)?.iter().any(|carry| {
-            carry.get("session").and_then(Value::as_str) == Some(session)
-                && carry.get("to").and_then(Value::as_str) == Some(self.other.as_str())
-        }))
+        carried_in(&self.store.told_carries_of(&self.here), &self.other, session)
     }
 
     /// Whether `address` is a session of the other end's own that this
@@ -2621,10 +2622,22 @@ impl<S: Store> End<S> {
         } else {
             None
         };
+        // One read of the carries told judges every word, away from the
+        // node's thread, as the reading is; only a worker's needs it.
+        let told = if self.worker {
+            let (store, here) = (self.store.clone(), self.here.clone());
+            tokio::task::spawn_blocking(move || store.told_carries_of(&here))
+                .await
+                .unwrap_or_else(|error| Err(io::Error::other(error)))
+        } else {
+            Ok(Vec::new())
+        };
+        let other = self.other.clone();
+        let carried = |session: &str| carried_in(&told, &other, session);
         let mut unjudged = None;
         for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
             if self.unproven.contains(&session) {
-                match self.carried_to_it(&session) {
+                match carried(&session) {
                     Ok(true) => {
                         self.unproven.remove(&session);
                     }
@@ -2645,7 +2658,9 @@ impl<S: Store> End<S> {
                 }
             }
             let taken = match &standing {
-                Some(standing) => self.taken_name(&standing.presences, &session, &body),
+                Some(standing) => {
+                    self.taken_name(&standing.presences, &session, &body, carried)
+                }
                 None => Ok(None),
             };
             let taken = match taken {
@@ -3850,6 +3865,19 @@ fn unjudged(other: &str, session: &str, error: &io::Error) -> Refused {
         "{other} spoke for {session}, which can't be judged while what says whose \
          name it takes goes unread: {error}"
     ))
+}
+
+/// Whether `told`, the carries this machine's node told of, carried
+/// `session` to `other`, or why they couldn't be read, said again for
+/// each word judged by the one read.
+fn carried_in(told: &io::Result<Vec<Value>>, other: &str, session: &str) -> io::Result<bool> {
+    match told {
+        Ok(told) => Ok(told.iter().any(|carry| {
+            carry.get("session").and_then(Value::as_str) == Some(session)
+                && carry.get("to").and_then(Value::as_str) == Some(other)
+        })),
+        Err(error) => Err(io::Error::new(error.kind(), error.to_string())),
+    }
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
@@ -9669,16 +9697,18 @@ mod tests {
         let since = tokio::time::Instant::now();
         let before = skiff.readings_away();
         let passes = tokio::time::timeout(PATIENCE, async {
-            while skiff.readings_away() < before + 4 * SETTLING_READS {
+            while skiff.readings_away() < before + 3 * SETTLING_READS {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })
         .await;
-        assert!(passes.is_ok(), "the held word wasn't put again four times");
+        assert!(passes.is_ok(), "the held word wasn't put again three times");
+        // Two looks, then four, then eight: fourteen, where an unchanged
+        // wait of two would take six.
         let took = since.elapsed();
         assert!(
-            took >= 12 * LOOK_EVERY,
-            "four passes that gave up came within {took:?}, so the wait never grew"
+            took >= 10 * LOOK_EVERY,
+            "three passes that gave up came within {took:?}, so the wait never grew"
         );
     }
 
