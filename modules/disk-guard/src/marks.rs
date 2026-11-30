@@ -44,6 +44,54 @@ pub struct Marks {
     pub trees: Targets,
 }
 
+impl Marks {
+    /// Keeps what a whole walk of `root` to `depth` `found`, which began at
+    /// `at` with the root stamped `stamp`: for the root, and for each folder
+    /// straight under it the walk went into, stamped as `trees` names. A
+    /// survey keeps its walks so, so the marks after it spare every folder
+    /// it walked rather than going on from what an older walk found there.
+    /// Only a walk that finished is kept, since one a stop cut short found
+    /// only part of them.
+    pub fn keep_walk(
+        &mut self,
+        (root, depth): (&Path, Option<u32>),
+        (stamp, at): (f64, f64),
+        found: &[Found],
+        trees: &[(PathBuf, f64)],
+    ) {
+        let targets: Vec<PathBuf> = found
+            .iter()
+            .filter(|tree| tree.kind == Kind::Target)
+            .map(|tree| tree.path.clone())
+            .collect();
+        self.keep_trees(depth, at, &targets, trees);
+        let standing = trees.iter().map(|(tree, _)| tree.clone()).collect();
+        self.trees.keep_only_under(root, &standing);
+        self.targets.keep_paths((root, depth), (stamp, at), targets);
+    }
+
+    /// Keeps, for each folder of `trees` straight under a root walked to
+    /// `depth`, the `targets` it holds, walked at `at` with the folder
+    /// stamped as `trees` names.
+    pub fn keep_trees(
+        &mut self,
+        depth: Option<u32>,
+        at: f64,
+        targets: &[PathBuf],
+        trees: &[(PathBuf, f64)],
+    ) {
+        let below = depth.map(|depth| depth.saturating_sub(1));
+        for (tree, stamp) in trees {
+            let held = targets
+                .iter()
+                .filter(|target| target.starts_with(tree))
+                .cloned()
+                .collect();
+            self.trees.keep_paths((tree, below), (*stamp, at), held);
+        }
+    }
+}
+
 /// The targets found under each root, by the root as walked, every link
 /// resolved, and the depth it was walked to, since a shallower walk finds
 /// fewer.
@@ -60,23 +108,6 @@ struct Walked {
 }
 
 impl Targets {
-    /// Keeps the targets a walk of `root` to `depth` `found`, which began
-    /// at `at` with the root stamped `stamp`. Only a walk that finished
-    /// is kept, since one a stop cut short found only part of them.
-    pub fn keep(
-        &mut self,
-        (root, depth): (&Path, Option<u32>),
-        (stamp, at): (f64, f64),
-        found: &[Found],
-    ) {
-        let targets = found
-            .iter()
-            .filter(|tree| tree.kind == Kind::Target)
-            .map(|tree| tree.path.clone())
-            .collect();
-        self.keep_paths((root, depth), (stamp, at), targets);
-    }
-
     /// Keeps `targets` as those a walk of `root` to `depth` found, which
     /// began at `at` with the root stamped `stamp`.
     pub fn keep_paths(
@@ -109,9 +140,24 @@ impl Targets {
         stamp: f64,
         now: f64,
     ) -> Option<&[PathBuf]> {
+        self.fresh_since((root, depth), stamp, now)
+            .map(|(targets, _)| targets)
+    }
+
+    /// The targets [`Targets::fresh`] answers, and when the walk that
+    /// found them began, so a walk that reuses them can be dated by the
+    /// oldest of what it reused.
+    #[must_use]
+    pub fn fresh_since(
+        &self,
+        (root, depth): (&Path, Option<u32>),
+        stamp: f64,
+        now: f64,
+    ) -> Option<(&[PathBuf], f64)> {
         let walked = self.0.get(&(root.to_owned(), depth))?;
         let age = now - walked.at;
         let same = walked.stamp.to_bits() == stamp.to_bits() && stamp.is_finite();
-        (same && (0.0..WALK_AGAIN_AFTER).contains(&age)).then_some(walked.targets.as_slice())
+        (same && (0.0..WALK_AGAIN_AFTER).contains(&age))
+            .then_some((walked.targets.as_slice(), walked.at))
     }
 }

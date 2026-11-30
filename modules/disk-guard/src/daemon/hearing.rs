@@ -51,7 +51,9 @@ pub(super) fn spoken_for(hearing: Option<&Hearing>, device: u64) -> bool {
 /// it ends a survey's: a walk of every cargo root under a loaded disk can
 /// take minutes. One it cut short is kept nowhere, and finds nothing. A
 /// finished one keeps what each folder it went into held, and what the
-/// whole root held, stamped `stamp`, read just before it began.
+/// whole root held, stamped `stamp`, read just before it began, and dated
+/// by the oldest walk it reused, so a target made deeper than a spared
+/// folder's stamp reads still waits no more than six hours.
 fn walk_root(
     marks: &mut crate::marks::Marks,
     home: Option<&Path>,
@@ -63,6 +65,7 @@ fn walk_root(
     let mut spared = Vec::new();
     let mut standing = BTreeSet::new();
     let mut walked = Vec::new();
+    let mut oldest = now;
     let found = discover::walk_sparing(
         root,
         depth.map(|depth| depth as usize),
@@ -72,8 +75,9 @@ fn walk_root(
             standing.insert(tree.to_owned());
             // Read before the walk goes in, as the root's is.
             let stamp = crate::sizes::stamp(tree);
-            if let Some(targets) = kept.fresh((tree, below), stamp, now) {
+            if let Some((targets, at)) = kept.fresh_since((tree, below), stamp, now) {
                 spared.extend_from_slice(targets);
+                oldest = oldest.min(at);
                 return true;
             }
             walked.push((tree.to_owned(), stamp));
@@ -89,19 +93,12 @@ fn walk_root(
         .filter(|tree| tree.kind == discover::Kind::Target)
         .map(|tree| tree.path)
         .collect();
-    for (tree, stamp) in walked {
-        let held = targets
-            .iter()
-            .filter(|target| target.starts_with(&tree))
-            .cloned()
-            .collect();
-        marks.trees.keep_paths((&tree, below), (stamp, now), held);
-    }
+    marks.keep_trees(depth, now, &targets, &walked);
     marks.trees.keep_only_under(root, &standing);
     targets.extend(spared);
     marks
         .targets
-        .keep_paths((root, depth), (stamp, now), targets.clone());
+        .keep_paths((root, depth), (stamp, oldest), targets.clone());
     (targets, trees)
 }
 

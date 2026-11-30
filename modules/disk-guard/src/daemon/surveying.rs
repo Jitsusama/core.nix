@@ -330,7 +330,7 @@ impl Guard {
             walked: 0,
             // Every walk that finished is whole, in a survey of part of
             // the sources or one a stop ended later, so all are kept.
-            targets: &mut self.marks.targets,
+            marks: &mut self.marks,
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);

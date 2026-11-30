@@ -403,9 +403,11 @@ or launchd, and [`home.nix`][2] the account's.
   walk of it, a survey's or their own, or that walk is six hours old;
   otherwise they mark again every target that walk found. A root whose
   stamp moved is walked only into the folders straight under it whose
-  own stamp moved since the marks walked them, or whose walk is six hours
-  old; the rest keep the targets that walk found, and the journal's walk
-  line says how many were spared. A work tree cut or taken moves its
+  own stamp moved since a survey or the marks walked them, or whose walk
+  is six hours old; the rest keep the targets that walk found, and the
+  journal's walk line says how many were spared. A walk that spared any
+  is dated by the oldest walk it reused, so no folder goes unwalked past
+  six hours. A work tree cut or taken moves its
   root's stamp each hour, and on 29 and 30 November each hourly walk of
   every tree read 7.1 to 8.6 GiB. A walk a stop
   cut short is kept by neither, and what's kept lives only in memory. A
