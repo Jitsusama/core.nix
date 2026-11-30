@@ -768,7 +768,8 @@ impl Store for Folders {
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
         let file = self.claims.join(format!("{}.newer", safe(machine)?));
         match read_plain(&file).and_then(|bytes| {
-            String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+            String::from_utf8(bytes)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
         }) {
             Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
                 io::Error::new(
@@ -3348,12 +3349,46 @@ mod tests {
         );
     }
 
+    // #650's look (B): one machine's carries told, read on their own.
+    #[test]
+    fn one_machines_carries_told_read_as_written_or_say_why_not() {
+        let (_dir, store) = store();
+        assert_eq!(
+            store.told_carries_of("kestrel").expect("none told reads"),
+            Vec::<Value>::new(),
+            "none told reads as none"
+        );
+        let told = [json!({"session": "moved", "to": "tern"})];
+        store
+            .put_told_carries("kestrel", &told)
+            .expect("the carries kept");
+        assert_eq!(
+            store.told_carries_of("kestrel").expect("they read"),
+            told.to_vec(),
+            "they read as told"
+        );
+        fs::write(store.claims.join(format!("kestrel{TOLD}")), "torn").expect("garbled");
+        let garbled = store
+            .told_carries_of("kestrel")
+            .expect_err("a garbled file is no carries");
+        assert_eq!(garbled.kind(), io::ErrorKind::InvalidData);
+        assert!(
+            garbled.to_string().contains(&format!("kestrel{TOLD}")),
+            "the error names its file: {garbled}"
+        );
+    }
+
     // #649's round (F4, F10): a mark read as a file waited on a FIFO for
     // a writer that never came, holding the thread that read it.
     #[test]
     fn a_mark_that_is_no_plain_file_reads_as_garbled_and_never_waits() {
         let (_dir, store) = store();
-        for mark in ["kestrel.newer", "kestrel.linked", "kestrel.admitted", "kestrel.held"] {
+        for mark in [
+            "kestrel.newer",
+            "kestrel.linked",
+            "kestrel.admitted",
+            "kestrel.held",
+        ] {
             let made = std::process::Command::new("mkfifo")
                 .arg(store.claims.join(mark))
                 .status()
@@ -3382,7 +3417,11 @@ mod tests {
         assert_eq!(newer, Err(io::ErrorKind::InvalidData), "a FIFO is no ask");
         assert_eq!((linked, admitted), (None, None), "a FIFO is no mark");
         assert!(held.is_empty(), "a FIFO holds nothing back");
-        assert_eq!(folder, Err(io::ErrorKind::InvalidData), "a folder is no ask");
+        assert_eq!(
+            folder,
+            Err(io::ErrorKind::InvalidData),
+            "a folder is no ask"
+        );
         assert_eq!(asked, Ok(()), "an ask writes over a FIFO");
         assert!(
             store
