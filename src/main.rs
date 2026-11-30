@@ -844,9 +844,13 @@ struct Node {
     /// `sandbox-1={"reach":["world"]}`; given again for each. It is the
     /// maker's word, which only the person's configuration writes, so a
     /// `--via` machine with none reaches no network only a maker may say.
-    /// A machine listed only in `--vias-file` takes none.
-    #[arg(long = "via-marks", value_parser = mycelium::made::Marks::of_via)]
-    via_marks: Vec<(String, mycelium::made::Marks)>,
+    /// MARKS may hold `costs` as an offer says them, such as
+    /// `"costs":{"hourly":"0.12","currency":"USD"}`, so the
+    /// `--makes-within` budget counts the machine from its first link, as
+    /// it counts those made; one without counts nothing. A machine listed
+    /// only in `--vias-file` takes none.
+    #[arg(long = "via-marks", value_parser = mycelium::made::Via::of)]
+    via_marks: Vec<(String, mycelium::made::Via)>,
     /// A JSON file holding each realm's budget for the machines it makes,
     /// read again at each make; PROTOCOL.md says its shape. Unnamed, as
     /// where it isn't there, makes are unbounded.
@@ -2329,7 +2333,7 @@ fn worker_given(socket: Option<PathBuf>, uid: Option<u32>) -> Option<node::Worke
 /// When a `--via-marks` names a place no `--via` dials.
 fn demand_given(
     programs: &[Program],
-    via_marks: Vec<(String, mycelium::made::Marks)>,
+    via_marks: Vec<(String, mycelium::made::Via)>,
     makes_within: Option<PathBuf>,
 ) -> io::Result<node::demand::Given> {
     Ok(node::demand::Given {

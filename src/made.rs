@@ -100,15 +100,41 @@ pub struct Marks {
     pub taints: Vec<crate::declared::Taint>,
 }
 
-impl Marks {
+/// What the person's configuration says of a machine dialled `--via`,
+/// which no make's line keeps: its marks, and what an hour of it costs
+/// where the budget is to count it, as it counts the machines made.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Via {
+    /// What it reaches and refuses.
+    pub marks: Marks,
+    /// What it costs while it lives, if the budget counts it.
+    pub costs: Option<Costs>,
+}
+
+/// A `--via-marks` word's MARKS as written: a make line's marks, and the
+/// costs an offer says, if any.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ViaSaid {
+    #[serde(default)]
+    reach: Vec<String>,
+    #[serde(default)]
+    taints: Vec<crate::declared::Taint>,
+    #[serde(default)]
+    costs: Option<Costs>,
+}
+
+impl Via {
     /// A `--via-marks` word, `PLACE=MARKS`, MARKS being JSON in the shape
-    /// a make's line keeps them, as the place and its marks.
+    /// a make's line keeps them, with `costs` in an offer's shape beside
+    /// them where it costs anything to count, as the place and what it
+    /// says.
     ///
     /// # Errors
     ///
-    /// When it has no `=`, names no place, or its marks don't read,
-    /// saying which.
-    pub fn of_via(said: &str) -> Result<(String, Self), String> {
+    /// When it has no `=`, names no place, or its marks or costs don't
+    /// read, saying which.
+    pub fn of(said: &str) -> Result<(String, Self), String> {
         let (place, marks) = said
             .split_once('=')
             .filter(|(place, _)| !place.is_empty())
@@ -118,9 +144,20 @@ impl Marks {
                      sandbox-1={{\"reach\":[\"world\"]}}"
                 )
             })?;
-        let marks = serde_json::from_str(marks)
+        let said: ViaSaid = serde_json::from_str(marks)
             .map_err(|error| format!("the marks of {place} don't read: {error}"))?;
-        Ok((place.to_owned(), marks))
+        if let Some(why) = said.costs.as_ref().and_then(Costs::unsound) {
+            return Err(format!("the costs of {place} don't read: {why}"));
+        }
+        let marks = Marks {
+            reach: said.reach,
+            taints: said.taints,
+        };
+        let via = Self {
+            marks,
+            costs: said.costs,
+        };
+        Ok((place.to_owned(), via))
     }
 }
 

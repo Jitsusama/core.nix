@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::*;
 use crate::declared::{Effect, Taint};
-use crate::made::{Doubt, Marks};
+use crate::made::{Doubt, Marks, Via};
 use crate::node::demand::{self, Demand, EMPTY_FOR, Makes, Use, WORLD};
 
 /// The time of day the tests take as now, so none hangs on the clock.
@@ -677,7 +677,7 @@ fn a_via_machine_is_marked_only_by_its_via_marks() {
     let skiff = Program::parse("/usr/bin/lend:skiff-1").expect("a --via");
     let given = demand::via_marks(
         &[harbour.clone(), skiff.clone()],
-        vec![Marks::of_via(r#"harbour-1={"reach":["world"],"taints":[]}"#).expect("marks")],
+        vec![Via::of(r#"harbour-1={"reach":["world"],"taints":[]}"#).expect("marks")],
     )
     .expect("each marks a --via");
     harbour.named.set("harbour".to_owned()).expect("named once");
@@ -709,7 +709,7 @@ fn a_via_machine_is_marked_only_by_its_via_marks() {
     );
 
     assert!(
-        demand::via_marks(&[skiff], vec![("harbour-1".to_owned(), Marks::default())])
+        demand::via_marks(&[skiff], vec![("harbour-1".to_owned(), Via::default())])
             .err()
             .is_some_and(|why| why.contains("no --via dials it")),
         "marks for a place no --via dials are refused"
@@ -722,16 +722,66 @@ fn via_marks_read_as_a_place_and_its_marks() {
         r#"wren-1={"reach":["world"],"#,
         r#""taints":[{"key":"world","effect":"never","why":"a world machine"}]}"#,
     );
-    let (place, marks) = Marks::of_via(said).expect("they read");
-    assert_eq!((place.as_str(), marks), ("wren-1", world_marks()));
+    let (place, via) = Via::of(said).expect("they read");
+    assert_eq!(
+        (place.as_str(), via.marks, via.costs),
+        ("wren-1", world_marks(), None)
+    );
     for wrong in [
         "wren-1",
         r#"={"reach":[]}"#,
         "wren-1={",
         r#"wren-1={"reaches":[]}"#,
+        r#"wren-1={"costs":{"hourly":"cheap","currency":"USD"}}"#,
+        r#"wren-1={"costs":{"hourly":"0.12","currency":"dollars"}}"#,
     ] {
-        assert!(Marks::of_via(wrong).is_err(), "{wrong} is refused");
+        assert!(Via::of(wrong).is_err(), "{wrong} is refused");
     }
+}
+
+// 9R6RA6 (1c05a5a5, 29 November): machines made by hand are dialled
+// `--via`, so no make's line keeps their cost and the budget never
+// counted them.
+#[tokio::test(start_paused = true)]
+async fn a_via_machine_given_a_cost_is_counted_by_the_budget_once_it_links() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let budget = r#"{"work": {"usd_an_hour_at_most": "0.30"}}"#;
+    let (_, book, standing) = budgeted(dir.path(), budget);
+    let costing = r#"{"costs":{"hourly":"0.12","currency":"USD"}}"#;
+    let harbour = Program::parse("/usr/bin/lend:harbour-1").expect("a --via");
+    let skiff = Program::parse("/usr/bin/lend:skiff-1").expect("a --via");
+    let wren = Program::parse("/usr/bin/lend:wren-1").expect("a --via");
+    let programs = [harbour.clone(), skiff.clone(), wren.clone()];
+    let said = [("harbour-1", costing), ("skiff-1", costing), ("wren-1", "{}")]
+        .into_iter()
+        .map(|(place, marks)| Via::of(&format!("{place}={marks}")).expect("it reads"))
+        .collect();
+    let demand = Demand::of(
+        demand::Given {
+            via_marks: demand::via_marks(&programs, said).expect("each marks a --via"),
+            makes_within: Some(dir.path().join("budget.json")),
+        },
+        "work",
+    );
+
+    wren.named.set("wren".to_owned()).expect("named once");
+    skiff.named.set(standing.machine.clone()).expect("named once");
+    let room = demand.makes.room_for(&book, &standing.costs, pinned_now()).await;
+    let reserved = room.expect("one costing nothing counts nothing, one made and dialled once");
+    drop(reserved);
+
+    harbour.named.set("harbour".to_owned()).expect("named once");
+    let refused = demand
+        .makes
+        .room_for(&book, &standing.costs, pinned_now())
+        .await
+        .err()
+        .expect("a linked machine's cost counts against the budget");
+    assert!(
+        refused.contains("the 2 machines made and not let go cost 0.24 and it costs 0.12")
+            && refused.contains("counting 1 linked by --via"),
+        "the refusal counts it and says so: {refused}"
+    );
 }
 
 // The r1 council (28 November), M4: the world taint a machine carried
@@ -752,7 +802,7 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
 
     // Started again: only the book and its command line say what it made.
     let harbour = Program::parse("/usr/bin/lend:harbour-1").expect("a --via");
-    let via = Marks::of_via(r#"harbour-1={"reach":["world"],"taints":[]}"#).expect("marks");
+    let via = Via::of(r#"harbour-1={"reach":["world"],"taints":[]}"#).expect("marks");
     let mut given = bare("/nowhere/steer".into(), None);
     given.book = book.clone();
     given.demand = demand::Given {

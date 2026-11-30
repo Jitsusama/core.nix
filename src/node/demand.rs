@@ -21,7 +21,7 @@ use crate::declared::{Declared, Effect, Taint};
 use crate::facts;
 use crate::handover;
 use crate::link::dial::Program;
-use crate::made::{Book, Doubt, Made, Marks};
+use crate::made::{Book, Doubt, Made, Marks, Via};
 use crate::offer::Costs;
 
 /// How long a room made for agents stands with no work in it or on its
@@ -99,8 +99,8 @@ impl Drop for Running {
 }
 
 /// Each `--via` machine's name, as its dial learns it once linked, with
-/// the marks its `--via-marks` gave it.
-pub type ViaMarks = Vec<(Arc<OnceLock<String>>, Marks)>;
+/// what its `--via-marks` said of it.
+pub type ViaMarks = Vec<(Arc<OnceLock<String>>, Via)>;
 
 /// What a node is given of its makes' demand: each `--via` machine's
 /// marks, by the name its dial learns, and the budget file, if any.
@@ -119,7 +119,7 @@ pub struct Given {
 ///
 /// When one names a place no `--via` of `programs` dials, as a mistyped
 /// place would leave the machine it meant unmarked.
-pub fn via_marks(programs: &[Program], marks: Vec<(String, Marks)>) -> Result<ViaMarks, String> {
+pub fn via_marks(programs: &[Program], marks: Vec<(String, Via)>) -> Result<ViaMarks, String> {
     marks
         .into_iter()
         .map(|(place, marks)| {
@@ -135,10 +135,15 @@ pub fn via_marks(programs: &[Program], marks: Vec<(String, Marks)>) -> Result<Vi
 impl Demand {
     /// What a node of `realm` keeps, from what it was given.
     pub fn of(given: Given, realm: &str) -> Self {
+        let costing = given
+            .via_marks
+            .iter()
+            .filter_map(|(named, via)| Some((named.clone(), via.costs.clone()?)))
+            .collect();
         Self {
             via: given.via_marks,
             kept: Mutex::default(),
-            makes: Arc::new(Makes::at(given.makes_within, realm)),
+            makes: Arc::new(Makes::at(given.makes_within, realm).counting(costing)),
         }
     }
 
@@ -174,7 +179,7 @@ impl Demand {
             .via
             .iter()
             .find(|(named, _)| named.get() == Some(&machine.name))
-            .map(|(_, marks)| marks.clone());
+            .map(|(_, via)| via.marks.clone());
         let mut kept = self.lock();
         let made_here = kept
             .marks
@@ -399,6 +404,10 @@ pub struct Makes {
     /// Each make under way, by a number of its own, with its hourly cost
     /// in nano-dollars, or none where it isn't in dollars.
     reserved: Mutex<(u64, BTreeMap<u64, Option<u128>>)>,
+    /// Each `--via` machine its `--via-marks` gave a cost, by the name its
+    /// dial learns, counted from its first link, as no make's line keeps
+    /// it.
+    linked: Vec<(Arc<OnceLock<String>>, Costs)>,
     /// What the journal last said of the budget being unbounded, so it
     /// says so once each time that changes.
     said: Mutex<Option<String>>,
@@ -468,8 +477,16 @@ impl Makes {
             file,
             realm: realm.to_owned(),
             reserved: Mutex::default(),
+            linked: Vec::new(),
             said: Mutex::default(),
         }
+    }
+
+    /// These makes, counting each of `linked`, a `--via` machine by the
+    /// name its dial learns and its cost, as standing once it is linked.
+    #[must_use]
+    pub fn counting(self, linked: Vec<(Arc<OnceLock<String>>, Costs)>) -> Self {
+        Self { linked, ..self }
     }
 
     /// Room for one more make at `costs` within the budget, as `book` says
@@ -532,12 +549,12 @@ impl Makes {
                  budget: {why}"
             ));
         }
-        let standing: Vec<Option<u128>> = standing
-            .made
-            .iter()
-            .filter(|made| made.until > now)
-            .map(|made| nanos_an_hour(&made.costs))
-            .collect();
+        let (standing, linked) = self.standing(&standing.made, now);
+        let counting = if linked == 0 {
+            String::new()
+        } else {
+            format!(", counting {linked} linked by --via")
+        };
         let this = nanos_an_hour(costs);
         let made: Vec<Option<u128>> = standing
             .into_iter()
@@ -548,7 +565,7 @@ impl Makes {
         {
             return Judged::Past(format!(
                 "making it would pass this realm's budget of at most {most} machines made, \
-                 as {} are made and not let go",
+                 as {} are made and not let go{counting}",
                 made.len()
             ));
         }
@@ -575,7 +592,8 @@ impl Makes {
             if spent + more > most_nanos {
                 return Judged::Past(format!(
                     "making it would pass this realm's budget of at most {most} dollars an \
-                     hour, as the {} machines made and not let go cost {} and it costs {}",
+                     hour, as the {} machines made and not let go cost {} and it costs \
+                     {}{counting}",
                     made.len(),
                     dollars(spent),
                     dollars(more)
@@ -590,6 +608,24 @@ impl Makes {
             makes: self.clone(),
             number,
         })
+    }
+
+    /// The hourly cost of each machine standing `now`, and how many of
+    /// them are linked: each of `made` not let go, and each `--via`
+    /// machine given a cost once its dial has learned its name, unless a
+    /// make of that name stands, so one both made and dialled counts once.
+    fn standing(&self, made: &[Made], now: jiff::Timestamp) -> (Vec<Option<u128>>, usize) {
+        let made: Vec<&Made> = made.iter().filter(|made| made.until > now).collect();
+        let stands = |name: &String| made.iter().any(|made| made.machine == *name);
+        let linked: Vec<Option<u128>> = self
+            .linked
+            .iter()
+            .filter(|(named, _)| named.get().is_some_and(|name| !stands(name)))
+            .map(|(_, costs)| nanos_an_hour(costs))
+            .collect();
+        let count = linked.len();
+        let costs = made.iter().map(|made| nanos_an_hour(&made.costs));
+        (costs.chain(linked).collect(), count)
     }
 
     /// Reserves a make that no budget holds back.

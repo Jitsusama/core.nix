@@ -3026,11 +3026,14 @@ by `--via` is marked from the node's own command line,
 `marks`, such as `sandbox-1={"reach":["world"]}`, as the person's
 configuration wrote it; a `--via` with none is read as a machine not
 made here, and a `--via-marks` naming a place no `--via` dials stops
-the node starting. The marks are kept by the name the machine says for
-itself, which its link holds it to: a made machine's provider names
-it, and a `--via` machine's first hello does. A node started again
-reads its marks again from its book and its command line, and the
-world taint with them, but that a machine once carried the world taint
+the node starting. Beside its marks, MARKS may hold `costs` as an
+offer says them, `"costs":{"hourly":"0.12","currency":"USD"}`, for
+a machine made by hand, which no line of the book keeps; costs that
+don't read as an offer's stop the node starting too. The marks are
+kept by the name the machine says for itself, which its link holds it
+to: a made machine's provider names it, and a `--via` machine's first
+hello does. A node started again reads its marks again from its book
+and its command line, and the world taint with them, but that a machine once carried the world taint
 lasts only in the node's memory: a taint a machine said of itself, or
 one a doubt since cleared gave it, lasts only until a restart, which
 loses nothing, since such a machine never reaches `world`.
@@ -3042,6 +3045,10 @@ change as the node runs,
 either limit left out for none. The machines counted are those the
 realm's lines in this machine's book say are made and not let go, with
 the node's makes under way, and their hourly costs summed in dollars.
+A `--via` machine whose `--via-marks` give it costs counts too, once
+its first hello names it, unless a make of that name stands, so a
+machine both made and dialled counts once, and a refusal says how many
+it counted so. A `--via` machine with no costs counts nothing.
 So the budget bounds each node of the realm, not the realm as a whole:
 a realm whose nodes on several machines each make may make up to it on
 each. A make that would pass either limit is refused, saying which
