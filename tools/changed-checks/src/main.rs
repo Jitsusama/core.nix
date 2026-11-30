@@ -11,15 +11,16 @@
 //! that named checks without building them. `--name-only` builds nothing.
 //! With no `--system` it compares the system with the most checks, this
 //! machine's on a tie, since a repository may hold some on one system
-//! alone, and a run on a Mac passed over core's Linux-only checks. With
-//! `--keep-base` it only evaluates the base and keeps its derivations,
-//! comparing nothing, so a run after each merge leaves every later
-//! comparison against that commit one evaluation to pay. It goes only to a
-//! builder already standing. `changed-checks keep-main` does that for each
-//! head of origin's main, once it has stood 30 s, where runs are sent
-//! (`keep.rs` says why). A keep also keeps what the base's VM tests read,
-//! for gates to pass over those a change doesn't reach (`reads.rs`), and
-//! then what each other check read alone, for the same (`alone.rs`).
+//! alone, and a run on a Mac passed over core's Linux-only checks.
+//! With `--keep-base` it only evaluates the base
+//! and keeps its derivations, comparing nothing, so a run after each merge
+//! leaves every later comparison against that commit one evaluation to pay.
+//! It goes only to a builder already standing.
+//! `changed-checks keep-main` does that for each head of origin's main, once
+//! it has stood 30 s, where runs are sent (`keep.rs` says why). A keep
+//! also keeps what the base's VM tests read, for gates to pass over those
+//! a change doesn't reach (`reads.rs`), and then what each other check
+//! read alone, for the same (`alone.rs`).
 //!
 //! Usage: `changed-checks [--base REF] [--system SYSTEM] [--build] [--no-vm] [--name-only]
 //! [--keep-base] [--here]`, or `changed-checks keep-main [--follow PATH]`
@@ -34,20 +35,18 @@
 //! with the cores and memory for them (`checks.rs` says why, and
 //! `evaluating.rs` evaluates them), rather than all in one, which held
 //! every check at once and reached 24 GB on a machine many sessions
-//! share; each evaluation's memory goes when it ends. A run that builds no
-//! VM test evaluates the tree's ordinary checks first and builds what they
-//! moved while it evaluates its VM tests, which are half the evaluating, so
-//! the build waits on none of them. A run that builds runs the repository's
-//! rules beside its evaluating, heard by its build alone so VM tests evaluate
-//! on, and one failing ends it before it builds (`rules.rs`). A commit's
-//! derivations never change, so the base's are kept under
-//! `~/.cache/changed-checks`, and only the working tree is evaluated again.
-//! They're kept by their tree too, so a commit holding a tree evaluated at
-//! another, as main does once the train lands its candidate, evaluates
-//! nothing (`by_tree.rs`). A run that wants a commit another run is
-//! evaluating waits for it rather than evaluating it too, and a working tree
-//! git calls clean is kept by its commit the same way. git and nix are the
-//! person's own, with their settings, so they're found on the path, unpinned.
+//! share; each evaluation's memory goes when it ends. A run that builds no VM test evaluates the
+//! tree's ordinary checks first and builds what they moved while it evaluates its VM tests, which
+//! are half the evaluating, so the build waits on none of them. Of what a run builds, the
+//! repository's rules go first, and a broken one ends it before the rest (`rules.rs`). A commit's
+//! derivations never change, so the base's are
+//! kept under `~/.cache/changed-checks`, and only the working tree is
+//! evaluated again. They're kept by their tree too, so a commit holding a
+//! tree evaluated at another, as main does once the train lands its
+//! candidate, evaluates nothing (`by_tree.rs`). A run that wants a commit another run is evaluating
+//! waits for it rather than evaluating it too, and a working tree git
+//! calls clean is kept by its commit the same way. git and nix are the person's own, with their settings,
+//! so they're found on the path rather than pinned.
 //!
 //! The whole run goes to another machine where nix-offload can send it
 //! (`nix-offload there --changed`): the lent builder, or a machine that
@@ -58,15 +57,16 @@
 //! A base whose merge base origin's main doesn't hold, which the far side
 //! wouldn't have, edits not yet committed, which it would pass over, or
 //! nowhere to send it leaves the run unrun, exiting 75 to be asked again;
-//! it runs here only with `--here`. nix-offload keeps what passed at each
-//! commit, since each builder it lends starts with an empty store, and
-//! tells the far side, as `CHANGED_CHECKS_PASSED`, which checks passed at
-//! its commit, so it builds none of them again (`building.rs` builds the
-//! rest); the same run again at a commit where it passed is answered by
-//! nix-offload alone. While nix-offload lends a builder, a build here is
-//! sent to it as a command naming a commit origin has, and the builder
-//! fetches that commit, evaluates the checks and builds them itself
-//! (`there.rs` says why).
+//! it runs here only with `--here`. nix-offload keeps
+//! what passed at each commit, since each builder it lends starts with an
+//! empty store, and tells the far side, as `CHANGED_CHECKS_PASSED`, which
+//! checks passed at its commit, so it builds none of them again
+//! (`building.rs` builds the rest); the same
+//! run again at a commit where it passed is answered by nix-offload
+//! alone. While nix-offload lends a builder, a build here is sent
+//! to it as a command naming a commit origin has, and the builder fetches
+//! that commit, evaluates the checks and builds them itself (`there.rs`
+//! says why).
 //!
 //! A check the net holds in quarantine on origin's main
 //! (`quarantine.rs` says what that is) is built on its own, after the
@@ -537,7 +537,7 @@ fn compare(
         return keep::keep_base(root, base, system, noted).map(|()| Compared::Passed);
     }
     let _gating = gating::held(&gating::lock());
-    let rules = &rules::Rules::begun(root, options.build);
+    let ordered = (held, &rules::named(root));
     eprintln!("comparing {system}'s checks at {short} with the working tree");
     // What each check read at the newest head of main recorded, the base or
     // one it came after, spares evaluating at the base and in the tree each
@@ -554,7 +554,8 @@ fn compare(
     noted.phase("base", began.elapsed());
     // A working tree git calls clean is its commit, whose derivations never
     // change, so they're kept by it as a base's are, and a run again on the
-    // same commit, or one whose commit is a base kept already, evaluates nothing.
+    // same commit, or one whose commit is a base kept already, evaluates
+    // nothing.
     let commit = clean_commit()?;
     let passed = passed_at(commit.as_deref());
     let unbuilt = |comparison: &checks::Comparison| {
@@ -572,7 +573,8 @@ fn compare(
     let beside = options.build && !options.vm;
     let began = std::time::Instant::now();
     let (after, building, took) = thread::scope(|scope| {
-        // The build the ordinary checks began, if they moved any.
+        // Once the ordinary checks are compared, the build they began, if
+        // they moved any; none for a tree kept already.
         let mut building = None;
         // Every run judges the tree by what each check read, a run only
         // naming them too: on 14 November the merge net's, which name what
@@ -584,14 +586,14 @@ fn compare(
                 ordinarily(flake, root, system, recorded.as_ref(), &mut evaluation)?;
             if beside {
                 let moved = checks::compare(&before, &after);
-                let whole = moved.broken.is_empty();
-                let targets = if whole { unbuilt(&moved) } else { Vec::new() };
+                let targets = if moved.broken.is_empty() {
+                    unbuilt(&moved)
+                } else {
+                    Vec::new()
+                };
                 building = Some((!targets.is_empty()).then(|| {
                     let derivations = after.clone();
-                    scope.spawn(move || {
-                        rules.heard()?;
-                        built(flake, system, held, &targets, &derivations)
-                    })
+                    scope.spawn(move || built(flake, system, ordered, &targets, &derivations))
                 }));
             }
             let (judged, at) = ((&before, recorded.as_ref()), (base, system));
@@ -603,7 +605,8 @@ fn compare(
             Some(commit) => by_tree::kept(root, commit, system, evaluate),
             None => evaluate(),
         };
-        // The tree's phase ends before the build beside it is waited for.
+        // The tree's phase ends here, before the build beside it is waited
+        // for, which the run says as the build's own.
         let took = began.elapsed();
         let building = building.map(|began| {
             began.map(|build| {
@@ -614,7 +617,7 @@ fn compare(
         });
         (after, building, took)
     });
-    let after = after.and_then(|after| rules.heard().map(|()| after))?;
+    let after = after?;
     noted.phase("tree", took);
     let comparison = checks::compare(&before, &after);
     noted.named(named(&comparison, out));
@@ -627,7 +630,7 @@ fn compare(
                 None
             } else {
                 say_vm_tests(&targets);
-                Some(built(flake, system, held, &targets, &after)?)
+                Some(built(flake, system, ordered, &targets, &after)?)
             }
         }
         None => None,

@@ -64,32 +64,43 @@ pub struct Built {
 /// 39 minutes, while the builder had room for all five.
 const ALONE_AT_ONCE: usize = 6;
 
-/// Build `targets`, each that main quarantines alone after the rest, from
-/// the derivations `after` evaluated for them. They're built beside each
-/// other, `ALONE_AT_ONCE` at a time, after the rest, so what they share is
-/// built once by then. A quarantined check's failure blocks nothing unless
-/// its entry names subtests and its log names a failure outside them, or
-/// none at all.
+/// Build `targets` from the derivations `after` evaluated for them, in
+/// the order `ordered` gives: main's quarantine and the repository's
+/// rules (`rules.rs`). The rules are built first, and one that fails ends
+/// the build there, since every rule reads the whole tree and takes about
+/// a minute, where the rest may take an hour. Each check main quarantines
+/// is built alone after the rest, `ALONE_AT_ONCE` beside each other, so
+/// what they share is built once by then. A quarantined check's failure
+/// blocks nothing unless its entry names subtests and its log names a
+/// failure outside them, or none at all.
 pub fn built(
     flake: &str,
     system: &str,
-    held: &[Held],
+    (held, rules): (&[Held], &BTreeSet<String>),
     targets: &[String],
     after: &Derivations,
 ) -> Result<Built, String> {
     let began = Instant::now();
-    let (quarantined, blocking): (Vec<&str>, Vec<&str>) = targets
-        .iter()
-        .map(String::as_str)
-        .partition(|name| quarantine::find(held, name).is_some());
+    let [ruled, blocking, quarantined] = ordered(targets, held, rules);
     let mut sent = Sent {
         passed: true,
         there: false,
         bytes: None,
         failed: BTreeSet::new(),
     };
+    if !ruled.is_empty() {
+        sent = build(flake, system, &ruled, after)?;
+        if !sent.passed {
+            eprintln!("changed-checks: a repository rule failed, so nothing else was built");
+            return Ok(Built {
+                checks: ruled.len(),
+                took: began.elapsed(),
+                sent,
+            });
+        }
+    }
     if !blocking.is_empty() {
-        sent = build(flake, system, &blocking, after)?;
+        sent = joined(sent, build(flake, system, &blocking, after)?);
     }
     for (name, alone) in each_alone(flake, system, &quarantined, after)? {
         if let Some(entry) = quarantine::find(held, name).filter(|_| !alone.passed) {
@@ -110,18 +121,51 @@ pub fn built(
                 sent.passed = false;
             }
         }
-        sent.there |= alone.there;
-        // Each build there sent its own, so the run sent them all.
-        sent.bytes = match (sent.bytes, alone.bytes) {
-            (Some(before), Some(now)) => Some(before + now),
-            (before, now) => before.or(now),
+        // Whether it blocks is judged above, and its subtests aren't the run's.
+        let alone = Sent {
+            passed: true,
+            failed: BTreeSet::new(),
+            ..alone
         };
+        sent = joined(sent, alone);
     }
     Ok(Built {
         checks: targets.len(),
         took: began.elapsed(),
         sent,
     })
+}
+
+/// `targets` in the order they're built: the repository's rules, then
+/// the rest, then those main's quarantine `held` names, which build alone.
+/// A quarantined rule is held, since its failure may block nothing.
+fn ordered<'a>(
+    targets: &'a [String],
+    held: &[Held],
+    rules: &BTreeSet<String>,
+) -> [Vec<&'a str>; 3] {
+    let (quarantined, blocking): (Vec<&str>, Vec<&str>) = targets
+        .iter()
+        .map(String::as_str)
+        .partition(|name| quarantine::find(held, name).is_some());
+    let (ruled, blocking) = blocking.into_iter().partition(|name| rules.contains(*name));
+    [ruled, blocking, quarantined]
+}
+
+/// The build `before` and the build `after` it, as one: it passed when
+/// both did, and each build there sent its own, so it sent them all.
+fn joined(before: Sent, after: Sent) -> Sent {
+    let mut failed = before.failed;
+    failed.extend(after.failed);
+    Sent {
+        passed: before.passed && after.passed,
+        there: before.there || after.there,
+        bytes: match (before.bytes, after.bytes) {
+            (Some(before), Some(now)) => Some(before + now),
+            (before, now) => before.or(now),
+        },
+        failed,
+    }
 }
 
 /// Build each of `names` alone, so a failure is known for the check it
@@ -280,4 +324,53 @@ pub fn clean_commit() -> Result<Option<String>, String> {
         return Ok(None);
     }
     run("git", &["rev-parse", "HEAD"]).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rules_build_first_and_the_quarantined_last_even_a_quarantined_rule() {
+        let targets = ["vm-a", "a-rule", "example-laptop", "held-rule"].map(str::to_owned);
+        let held = ["vm-a", "held-rule"].map(|test| Held {
+            test: test.to_owned(),
+            listings: Vec::new(),
+        });
+        let rules = ["a-rule", "held-rule", "not-moved"]
+            .map(str::to_owned)
+            .into();
+        assert_eq!(
+            ordered(&targets, &held, &rules),
+            [
+                vec!["a-rule"],
+                vec!["example-laptop"],
+                vec!["vm-a", "held-rule"]
+            ],
+            "a rule wasn't built first, or a quarantined one wasn't held to the end"
+        );
+    }
+
+    #[test]
+    fn two_builds_joined_pass_only_together_and_sent_what_both_sent() {
+        let sent = |passed, bytes, failed: &[&str]| Sent {
+            passed,
+            there: bytes.is_some(),
+            bytes,
+            failed: failed.iter().copied().map(str::to_owned).collect(),
+        };
+        let both = joined(sent(true, Some(3), &["a"]), sent(false, Some(4), &["b"]));
+        assert!(!both.passed, "a failed build joined to a passed one passed");
+        assert!(both.there, "a build there joined to another wasn't there");
+        assert_eq!(both.bytes, Some(7), "the bytes both sent weren't summed");
+        let failed: Vec<_> = both.failed.into_iter().collect();
+        assert_eq!(
+            failed,
+            ["a", "b"],
+            "the subtests either failed weren't kept"
+        );
+        let here = joined(sent(true, None, &[]), sent(true, Some(5), &[]));
+        assert!(here.passed, "two passed builds joined failed");
+        assert_eq!(here.bytes, Some(5), "one build's bytes alone were lost");
+    }
 }
