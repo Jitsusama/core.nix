@@ -106,15 +106,35 @@ fn next<'a>(args: &'a [String], at: &mut usize, flags: &mut Vec<String>) -> Opti
     None
 }
 
-/// A flag's name without a value given with it: `--why` of `--why=WORDS`,
-/// and `-w` of `-wWORDS`, since a short flag takes its value joined.
-fn flag_name(flag: &str) -> &str {
+/// A refused flag's name, without a value given with it: `--why` of
+/// `--why=WORDS`, and `-w` of `-wWORDS`, since a short flag takes its
+/// value joined. Short flags may be run together too, so the `-v` and
+/// `-h` omni reads are read past: `-vn` is refused as the `-n` it holds
+/// rather than as a `-v` omni takes, and `-vh`, holding only those and so
+/// no value, is said whole.
+fn flag_name(flag: &str) -> String {
     if let Some(long) = flag.strip_prefix("--") {
         return long
             .split_once('=')
-            .map_or(flag, |(name, _)| &flag[..2 + name.len()]);
+            .map_or(flag, |(name, _)| &flag[..2 + name.len()])
+            .to_owned();
     }
-    flag.get(..2).unwrap_or(flag)
+    let letters = flag.strip_prefix('-').unwrap_or(flag);
+    match letters.chars().find(|letter| !matches!(letter, 'v' | 'h')) {
+        Some(letter) => format!("-{letter}"),
+        None => flag.to_owned(),
+    }
+}
+
+/// Whether the kit may say back the words of a line it reads: not when the
+/// line holds a flag omni won't pass on, whose value may be joined to it
+/// (`-wREASON`), since the kit's refusal of a mistyped word names the
+/// flag before it whole.
+pub fn says_words(args: &[String]) -> bool {
+    args.iter()
+        .take_while(|word| *word != "--")
+        .filter(|word| is_flag(word) && !is_help(word) && *word != "--version")
+        .all(|flag| passed_on(std::slice::from_ref(flag)).is_ok())
 }
 
 /// Whether a word is a flag, as `-n` or `--json`; `-` alone is a word,
@@ -181,7 +201,7 @@ pub fn passed_on(flags: &[String]) -> Result<Vec<String>, String> {
             }
             // Only the flag's name is said back, never a value given with
             // it, which may be words such as a reason meant for no screen.
-            _ => return Err(flag_name(flag).to_owned()),
+            _ => return Err(flag_name(flag)),
         }
     }
     Ok(passed)

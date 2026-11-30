@@ -119,6 +119,44 @@ fn a_refused_flag_is_said_back_without_its_value() {
 }
 
 #[test]
+fn short_flags_run_together_are_refused_by_the_one_omni_wont_take() {
+    for (flag, refused) in [
+        ("-vn", "-n"),
+        ("-vvy", "-y"),
+        ("-vv", "-vv"),
+        ("-vh", "-vh"),
+        ("-hvn", "-n"),
+        ("-json", "-j"),
+        ("-\u{e9}REASON", "-\u{e9}"),
+    ] {
+        assert_eq!(
+            planned(&format!("{flag} disk clear")),
+            Plan::Refuse {
+                flag: refused.to_owned(),
+                end: "clear".to_owned()
+            },
+            "{flag} before disk clear"
+        );
+    }
+}
+
+#[test]
+fn the_kit_says_words_back_only_where_no_flag_is_refused() {
+    // Help and version are omni's own, so they hold nothing private.
+    for (line, says) in [
+        ("--json -v cell lst --format json", true),
+        ("cell lst -- -wREASON", true),
+        ("-h cell lst", true),
+        ("--help cell lst", true),
+        ("--version", true),
+        ("secret -wREASON akk", false),
+        ("cell --why=REASON lst", false),
+    ] {
+        assert_eq!(super::says_words(&words(line)), says, "{line}");
+    }
+}
+
+#[test]
 fn a_line_with_no_whole_route_is_the_kits() {
     for line in [
         "",

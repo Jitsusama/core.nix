@@ -475,11 +475,22 @@ omni <noun> <action> [words]  the action's command, given the words after it
   action can't change what an old line does.
 - **Everything after the action is its command's**, its flags included,
   and omni becomes that command, so its terminal, signals, answers and
-  exit are the command's own. Before the action, the shared flags read
-  omni's own answers, its help and its glance; `-n/--dry-run`, `-y/--yes`
-  and `--no-input` there are refused with 64, so `omni -n cell end ABC`
-  never runs for real. An action whose command this machine doesn't
-  have ends 69, naming the command.
+  exit are the command's own. A noun that is a tool's whole command, as
+  the eero is in Radix, hands on every word after the noun instead. A
+  `--` after the action is the command's too, kept as typed, but for
+  `omni cell list -- --help` exactly, which asks the command's own help.
+  An action whose command this machine doesn't have ends 69, naming it.
+- **Before the action, omni reads only the shared flags**: `--format`,
+  `--color`, `--json` and `-v`, which it passes on to the command, every
+  command of ours reading them, and `-h` and `--version`, which ask omni.
+  Any other flag there is refused with 64, `-n/--dry-run`, `-y/--yes`
+  and `--no-input` above all, so `omni -n cell end ABC` never runs for
+  real. A refused flag is said back by its name alone, `-w` of
+  `-wREASON`, since its value may be words meant for no screen; short
+  flags run together are refused by the one omni won't take, `-n` of
+  `-vn`, or whole where they hold only `-v` and `-h`, as `-vh`. A line
+  holding a refused flag, or a word that isn't text, says back none of
+  its words.
 - **A route is a line of omni's table**, core's own in the omni module.
   A machine's own routes, which core can't name, wait on its next
   version. commands-agree walks omni as it walks any command: each part,
