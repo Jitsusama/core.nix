@@ -290,7 +290,7 @@ fn a_failed_derivation_left_unplaced_by_a_failed_lookup_leaves_the_red_unbuilt()
     let checkout = Checkout::new(&[]);
     let case = Case {
         unread: true,
-        ..Case::new("unread", &said, &riding, &["b2"])
+        ..Case::new("unlooked", &said, &riding, &["b2"])
     };
     let (found, asked) = found_in(&case, &checkout);
     let Found::Unfound(why) = found else {

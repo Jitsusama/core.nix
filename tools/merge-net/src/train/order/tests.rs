@@ -50,6 +50,28 @@ fn a_revert_or_a_named_rider_rides_first_and_a_sharing_one_last() {
 }
 
 #[test]
+fn a_head_named_by_its_first_seven_characters_or_more_is_urgent() {
+    let root = root("ride-short");
+    let long = "0123456789abcdef0123456789abcdef01234567";
+    board(&root, &rider("a1", "jitsusama/a", 10, false)).unwrap();
+    board(&root, &rider(long, "jitsusama/b", 20, false)).unwrap();
+    board(&root, &rider("c3", "jitsusama/c", 30, false)).unwrap();
+    fs::write(folder(&root).join("urgent"), "0123456789ab\n").unwrap();
+    assert_eq!(
+        heads(&root),
+        [long, "a1", "c3"],
+        "a head named by the 12 characters the train's log prints didn't ride first"
+    );
+    fs::write(folder(&root).join("urgent"), "012345\nc\n").unwrap();
+    assert_eq!(
+        heads(&root),
+        ["a1", long, "c3"],
+        "a name shorter than 7 characters made a head urgent by its prefix"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn a_rider_kept_before_sharing_was_said_reads_as_sharing_nothing() {
     let root = root("ride-unsaid");
     board(&root, &rider("a1", "jitsusama/a", 10, true)).unwrap();

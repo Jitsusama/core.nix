@@ -4,7 +4,8 @@
 //! goes red halves before a late rider is reached. A rider is urgent when
 //! its branch is GitHub's revert branch, starting `revert-`, or when the
 //! train's file `urgent` names its head or its branch, one a line, with
-//! `#` starting a comment; urgent riders go first.
+//! `#` starting a comment; urgent riders go first. A head may be named by
+//! its first 7 characters or more, as the train's log prints 12.
 //!
 //! A rider that boarded because main had moved its files since its pass
 //! (`Rider::shares`) goes last. On 30 November a3019013's wifid-shared-spells
@@ -22,6 +23,9 @@ use super::{Rider, folder};
 /// The branch GitHub's revert button opens a pull request from.
 const REVERT: &str = "revert-";
 
+/// The fewest characters a head is named by, as git's shortest default.
+const SHORTEST_HEAD: usize = 7;
+
 /// Puts `riders`, in the order they boarded, in the order they ride,
 /// given the net's state folder `root`.
 pub(super) fn order(root: &Path, riders: &mut [Rider]) {
@@ -37,7 +41,13 @@ fn urgent(rider: &Rider, named: &[String]) -> bool {
     rider.branch.starts_with(REVERT)
         || named
             .iter()
-            .any(|name| *name == rider.head || *name == rider.branch)
+            .any(|name| *name == rider.branch || names_head(name, &rider.head))
+}
+
+/// Whether `name` names `head`, whole or by a prefix of at least
+/// `SHORTEST_HEAD` characters.
+fn names_head(name: &str, head: &str) -> bool {
+    name == head || (name.len() >= SHORTEST_HEAD && head.starts_with(name))
 }
 
 /// The heads and branches the train's file `urgent` names. A missing
