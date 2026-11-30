@@ -429,6 +429,16 @@ fn parsed(printed: &[u8], place: &str) -> Option<Made> {
 mod tests {
     use super::*;
 
+    /// A folder made new and for its user alone, so another's fails the test.
+    fn own_folder(name: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::DirBuilderExt;
+        let at = std::time::UNIX_EPOCH.elapsed().map_or(0, |d| d.as_nanos());
+        let id = std::process::id();
+        let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{id}-{at}"));
+        let made = std::fs::DirBuilder::new().mode(0o700).create(&folder);
+        made.map(|()| folder).expect("a folder made new")
+    }
+
     #[test]
     fn what_cadence_prints_reads_as_rows_and_a_headline() {
         let printed = br#"{"rows": [{"key": "row:spec:scale"}],
@@ -580,7 +590,8 @@ mod tests {
 
     #[test]
     fn the_unread_headline_is_the_launchers_words_for_it() {
-        let words = std::env::temp_dir().join(format!("cadence-spec-words-{}", std::process::id()));
+        let folder = own_folder("words");
+        let words = folder.join("words.json");
         std::fs::write(
             &words,
             r#"{"things": [{"id": "asked:head", "said": {"unread": "can't read it"}}]}"#,
@@ -603,8 +614,7 @@ mod tests {
             None,
             "words that aren't there serve no unread headline"
         );
-        let _ = std::fs::remove_file(&words);
-        let _ = std::fs::remove_file(&torn);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]
@@ -663,8 +673,7 @@ mod tests {
         // whole and then moved into place, since a redirection makes the
         // file before echo fills it, and a read stopped in between would
         // leave it empty, looking at no child at all (review of #6875, 152).
-        let folder = std::env::temp_dir().join(format!("cadence-spec-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("a folder for the hung child's number");
+        let folder = own_folder("hung");
         let numbered = folder.join("hung");
         let mut hung = Command::new(&shell);
         hung.args([
@@ -722,8 +731,7 @@ mod tests {
     #[test]
     fn what_a_read_left_holding_its_output_is_stopped_once_it_ends() {
         let shell = std::env::var("BASH").unwrap_or_else(|_| "sh".to_owned());
-        let folder = std::env::temp_dir().join(format!("cadence-spec-left-{}", std::process::id()));
-        std::fs::create_dir_all(&folder).expect("a folder for the left child's number");
+        let folder = own_folder("left");
         let numbered = folder.join("left");
         // It ends at once, leaving a child of its own holding its output.
         let mut leaving = Command::new(&shell);

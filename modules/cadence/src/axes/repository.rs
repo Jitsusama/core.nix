@@ -851,14 +851,13 @@ mod tests {
     #[test]
     fn a_walk_kept_for_main_as_it_stands_is_not_written_again() {
         let kept = kept_at("unmoved");
-        if let Some(folder) = kept.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
+        // A seed that never landed would read as a walk not written again.
+        fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
         let written = serde_json::json!({
             "at": "new", "folder": DOTS, "merges": "", "locks": "", "by": "hand",
         })
         .to_string();
-        let _ = fs::write(&*kept, &written);
+        fs::write(&*kept, &written).expect("the walk seeded");
         let asked = std::sync::Mutex::new(Vec::new());
         let git = answering(&asked, &[]);
         walked(&git, &kept, "new", DOTS, NOW);
@@ -919,10 +918,10 @@ mod tests {
     #[test]
     fn a_log_kept_before_walks_were_kept_reads_as_no_walk_kept() {
         let kept = kept_at("older");
-        if let Some(folder) = kept.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
-        let _ = fs::write(&*kept, r#"{"at":"main1","main":"aaa 1 A","reverts":""}"#);
+        // A seed that never landed would read as no walk kept, as asserted.
+        fs::create_dir_all(kept.parent().expect("a folder")).expect("the folder made");
+        fs::write(&*kept, r#"{"at":"main1","main":"aaa 1 A","reverts":""}"#)
+            .expect("the old log seeded");
         assert_eq!(
             kept_walk(&kept, DOTS),
             None,
