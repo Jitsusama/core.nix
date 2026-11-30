@@ -18,10 +18,12 @@ pub(crate) mod folder;
 pub mod folders;
 #[cfg(test)]
 pub mod memory;
+mod reading;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -47,6 +49,30 @@ pub struct Presence {
     /// the machine it runs on, so whether it lives is unknown; `None` while
     /// a link carries it, and always for this machine's own.
     pub unreachable_since: Option<i64>,
+}
+
+/// Every presence a store held at one reading of it, shared by whoever
+/// reads the store until presence changes, so the links told of one change
+/// read it once between them ([`Store::reading`]).
+#[derive(Debug)]
+pub struct Reading {
+    /// Which reading this is, never another's in this process, so what is
+    /// worked out from it can be kept by it and shared as long as it is.
+    pub id: u64,
+    /// Every presence held, this machine's and others'.
+    pub presences: Vec<Presence>,
+}
+
+impl Reading {
+    /// A reading of `presences`, numbered apart from every other.
+    #[must_use]
+    pub fn new(presences: Vec<Presence>) -> Self {
+        static READ: AtomicU64 = AtomicU64::new(0);
+        Self {
+            id: READ.fetch_add(1, Ordering::Relaxed),
+            presences,
+        }
+    }
 }
 
 /// What changed in a store.
@@ -118,8 +144,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// (a wake) never follows it again.
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool>;
 
-    /// Every presence held, this machine's and others'.
-    fn presences(&self) -> Vec<Presence>;
+    /// Every presence held, this machine's and others', as one reading,
+    /// which a store may share among its readers until presence changes:
+    /// never past a write it made itself, nor past a change it was told.
+    fn reading(&self) -> Arc<Reading>;
+
+    /// Every presence held, this machine's and others', copied from a
+    /// [`Store::reading`].
+    fn presences(&self) -> Vec<Presence> {
+        self.reading().presences.clone()
+    }
 
     /// Claims the right to carry `machine`'s sessions here, or `None` while
     /// another link holds it.
@@ -131,8 +165,10 @@ pub trait Store: Clone + Send + Sync + 'static {
     fn supersede(&self, machine: &str) -> io::Result<()>;
 
     /// The mark of the last ask for `machine`'s claim, when a newer link
-    /// asked for it in milliseconds since the epoch, if one ever did.
-    fn superseded(&self, machine: &str) -> Option<i64>;
+    /// asked for it in milliseconds since the epoch, if one ever did; an
+    /// error where the mark is there but can't be read, so a read that
+    /// fails is never taken for no ask.
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>>;
 
     /// Until when this store was last linked with `machine`, in
     /// milliseconds since the epoch, if it ever was.
@@ -147,6 +183,18 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Records that a link with `machine` was let in at `at`.
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()>;
+
+    /// The ids of the messages held back from `machine`, or let go to it
+    /// since without its saying it holds them, kept for the next link to
+    /// it ([`Self::keep_held_back`]), less any sent before `since`, in
+    /// milliseconds since the epoch.
+    fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String>;
+
+    /// Keeps `ids`, the messages held back from `machine` or let go to it
+    /// unheld, for the next link to it, less any sent before `since`, so a
+    /// message for a peer not there yet, or one sent as a link dropped, is
+    /// judged again once a link stands, however long ago it was sent.
+    fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()>;
 
     /// Records that a link with `machine` ended at `at`, in milliseconds
     /// since the epoch, for counting how often it drops.

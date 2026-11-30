@@ -335,8 +335,7 @@ fn bridges(id: &str, team: &Team, teams: &BTreeMap<&str, Team>) -> Vec<Value> {
         .collect()
 }
 
-/// Each of team `id`'s sessions that hears another team's group too, with
-/// those teams.
+/// Each of team `id`'s sessions hearing another team's group, with those teams.
 fn liaisons(id: &str, team: &Team, teams: &BTreeMap<&str, Team>) -> Vec<Value> {
     team.members
         .iter()
@@ -411,6 +410,8 @@ mod tests {
             window: None,
             held: None,
             started_by: None,
+            owner: None,
+            starter_quest: None,
             attach: None,
             host: None,
             conversation: None,

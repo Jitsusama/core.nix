@@ -398,6 +398,10 @@ pub trait Hands {
     fn wait_afresh(&mut self);
     /// Where the carry reads the time, to say how long each step took.
     fn clock(&self) -> Clock;
+    /// Whether whoever carries has stopped, as this machine's node does
+    /// as it shuts down, so a wait ended for that rather than for want
+    /// of patience.
+    fn stopped(&self) -> bool;
 }
 
 /// Carries `quest` from `here` to the machine `to`, saying each step to
@@ -666,7 +670,7 @@ fn rest<F: FnMut(&Value)>(
     // A close that waited out a long turn leaves the starts there no
     // less to do, so they get a wait of their own.
     hands.wait_afresh();
-    said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
+    let parks = said.or_failed(Step::Answer, answered(hands, to, &arrived))?;
     if arrived.is_empty() {
         said.line(
             Step::Answer,
@@ -674,10 +678,15 @@ fn rest<F: FnMut(&Value)>(
             "no session started there".to_owned(),
         );
     } else {
+        let running = plural(arrived.len() - parks, "session");
         said.line(
             Step::Answer,
             Stood::Done,
-            format!("{} running on {to}", plural(arrived.len(), "session")),
+            if parks == 0 {
+                format!("{running} running on {to}")
+            } else {
+                format!("{running} running on {to}, {parks} parked there")
+            },
         );
     }
     Ok(arrived)
@@ -688,9 +697,14 @@ fn rest<F: FnMut(&Value)>(
 /// holds the arrival, which may still fail before pi takes the session
 /// up, so until then the session runs nowhere. Those that never run
 /// are named, each with where to see why: its start, joined by words
-/// quoted for a shell, while it may still be held, and the node log
-/// there, which alone says once the hold went, as it does with a pi
-/// that ended there or an arrival that exited. One seen running on any
+/// quoted for a shell, then escaped for the log as the far node chose
+/// them, while it may still be held, and the node log there, which
+/// alone says once the hold went, as it does with a pi that ended there
+/// or an arrival that exited. One with no record there at all may still
+/// be arriving, its trees slower than the wait, as nothing here tells a
+/// held start that lives from one that went, so it is said to be maybe
+/// arriving, with how to look again, though the carry still fails, as
+/// it can't say the session runs. One seen running on any
 /// look has run there, so a link to `to` that drops between looks, which
 /// reads each of its sessions out of reach, doesn't fail it after; one
 /// out of reach and never seen running is named as one whose running
@@ -698,41 +712,76 @@ fn rest<F: FnMut(&Value)>(
 /// hold its start made has run there too, though another machine's link
 /// lists it as ended, since only a pi that took the session up parks it,
 /// and that hold keeps it to wake; a park under any other hold, or none,
-/// is left from before and says nothing of this start.
-fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(), String> {
-    let mut ran: BTreeSet<&str> = BTreeSet::new();
+/// is left from before and says nothing of this start, so it is said as
+/// one with no record there, maybe still arriving. A look that
+/// fails, as at a node too busy to answer, is one more wait, judged by
+/// the last look that read, and said in the end where the last look
+/// failed. A wait cut short as this machine's node stops says only that,
+/// as nothing follows from it of the starts. With nothing started there,
+/// there is nothing to look for. Once each has run, it answers how many
+/// of them were parked there, never seen running.
+fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usize, String> {
+    if arrived.is_empty() {
+        return Ok(0);
+    }
+    let mut running: BTreeSet<&str> = BTreeSet::new();
+    let mut parks: BTreeSet<&str> = BTreeSet::new();
+    let mut there: Vec<Session> = Vec::new();
     loop {
-        let there = hands.sessions()?;
+        let unread = match hands.sessions() {
+            Ok(looked) => {
+                there = looked;
+                None
+            }
+            Err(error) => Some(error),
+        };
         let record = |one: &Arrived| {
             there.iter().find(|session| {
                 session.machine == to && session_id(session) == Some(one.session.as_str())
             })
         };
-        ran.extend(
-            arrived
-                .iter()
-                .filter(|one| {
-                    record(one).is_some_and(|there| {
-                        runs(there)
-                            || (parked(there, None)
-                                && there.held.as_deref() == Some(one.held.as_str()))
-                    })
-                })
-                .map(|one| one.session.as_str()),
-        );
+        for one in arrived {
+            let Some(there) = record(one) else {
+                continue;
+            };
+            if runs(there) {
+                running.insert(one.session.as_str());
+            } else if parked(there, None) && there.held.as_deref() == Some(one.held.as_str()) {
+                parks.insert(one.session.as_str());
+            }
+        }
         let silent: Vec<&Arrived> = arrived
             .iter()
-            .filter(|one| !ran.contains(one.session.as_str()))
+            .filter(|one| {
+                !running.contains(one.session.as_str()) && !parks.contains(one.session.as_str())
+            })
             .collect();
         if silent.is_empty() {
-            return Ok(());
+            return Ok(parks.difference(&running).count());
         }
         if !hands.wait() {
+            if hands.stopped() {
+                let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
+                return Err(format!(
+                    "{} started on {to}, but this machine's node stopped before it could see \
+                     them run, so look with `mycelium sessions` once it is back",
+                    addresses.join(", ")
+                ));
+            }
             let each: Vec<String> = silent
                 .iter()
                 .map(|one| {
-                    let attach: Vec<String> = one.attach.iter().map(|word| quoted(word)).collect();
-                    match record(one).map(|there| there.state) {
+                    let attach: Vec<String> = one
+                        .attach
+                        .iter()
+                        .map(|word| crate::declared::controls_escaped(&quoted(word)))
+                        .collect();
+                    // A park here is under another hold than this start's,
+                    // or it would have run, so it says nothing of this start.
+                    match record(one)
+                        .filter(|there| !parked(there, None))
+                        .map(|there| there.state)
+                    {
                         Some(State::Ended) => format!(
                             "{} started on {to} but its pi there has ended, its start with \
                              it, so {to}'s node log says why",
@@ -746,17 +795,22 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<(),
                             attach.join(" ")
                         ),
                         _ => format!(
-                            "{} started on {to} but isn't running there; join its start with \
-                             `{}` to see why, or, once it has gone, read {to}'s node log",
+                            "{} started on {to} but isn't running there yet, and may still be \
+                             arriving, as its trees can take longer than this wait, so look \
+                             again with `mycelium sessions`; join its start with `{}` to see \
+                             how it goes, or, once it has gone, read {to}'s node log",
                             one.address,
                             attach.join(" ")
                         ),
                     }
                 })
                 .collect();
+            let unread = unread
+                .map(|error| format!("; the last look at what runs failed: {error}"))
+                .unwrap_or_default();
             return Err(format!(
-                "{}; a carry asked again carries only the quest's trees and won't say whether \
-                 they run, so look with `mycelium sessions`",
+                "{}{unread}; a carry asked again carries only the quest's trees and won't say \
+                 whether they run, so look with `mycelium sessions`",
                 each.join("; ")
             ));
         }
@@ -1352,6 +1406,8 @@ pub(crate) fn arriving(
         command.extend([ordered.by.clone(), ordered.why.clone()]);
     }
     Start {
+        title: None,
+        owner: None,
         work: Work {
             needs: vec![Need::Machine(to.to_owned())],
             prefers: Vec::new(),
@@ -1627,12 +1683,30 @@ mod tests {
         Asked, Carried, Done, Failed, Hands, Lent, Ordered, PI_CARRY, Refused, Saying, Step, Stood,
         Told, Untaken, carry, carry_told, ground, runs_on, session_id, unordered_arrival,
     };
+    use crate::mesh::HELD_AS;
     use crate::placement::Need;
     use crate::record::{Session, State};
     use crate::timings::{Clock, Took};
     use crate::wire::{Start, Started, Taking};
 
     const QUEST: &str = "QEST-20261107-HARBOR";
+
+    /// What a carry waits for as it looks at the sessions: the starts
+    /// there, then, once told to wait afresh, their answer.
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    enum Waiting {
+        #[default]
+        ForStarts,
+        ForAnswer,
+    }
+
+    /// What this machine's node does once the starts there are waited for.
+    #[derive(Clone, Copy, Default, PartialEq, Eq)]
+    enum Node {
+        #[default]
+        Stays,
+        Stops,
+    }
 
     /// A realm as a carry sees it: its machines, its sessions, and what
     /// each step did, kept to be looked at after.
@@ -1694,7 +1768,8 @@ mod tests {
         /// link that keeps dropping.
         flapping: BTreeMap<String, usize>,
         /// The sessions, by id, listed once started under another
-        /// session's id there, as a session the node there mistook.
+        /// session's id there, at the address they went by here, as a
+        /// session the node there mistook.
         misnamed: BTreeSet<String>,
         /// Words each start's attach ends with, past its held id.
         attach_also: Vec<String>,
@@ -1704,6 +1779,15 @@ mod tests {
         /// How many looks at the sessions there have been since the first
         /// start.
         looks: usize,
+        /// How many looks at the sessions, from the first once told to
+        /// wait afresh, fail, as a look at a node too busy to answer.
+        unread: usize,
+        /// What the carry waits for, its answer once told to wait afresh,
+        /// as the answer step is.
+        waiting: Waiting,
+        /// What this machine's node does once the starts there are waited
+        /// for.
+        node: Node,
         /// Who the node proves ordered an `ordered-carry`.
         by: Option<String>,
         /// Who it proves ordered one session's instead, by its address.
@@ -1783,8 +1867,10 @@ mod tests {
         /// pi runs it there: by the address it went by here, or its id, on
         /// the machine its start needs, idle, but on wren for one `astray`
         /// and ended for one `ended_there`, `parked_there` or
-        /// `parked_before`, the last two parked, held by its start's hold
-        /// or by an earlier one, and under another id for one `misnamed`.
+        /// `parked_before`, the last two parked, and under another id for
+        /// one `misnamed`. Each is held by its start's hold, or an earlier
+        /// one for one `parked_before`, as the link writes a held session's
+        /// hold into its presence there.
         /// None for the quest's own trees, which no pi takes up, nor for
         /// one `silent`.
         fn arrived_there(&self) -> Vec<Session> {
@@ -1828,18 +1914,17 @@ mod tests {
                     } else {
                         id.clone()
                     };
-                    there.presence = Arc::new(if parks {
-                        json!({"session": listed, "state": "parked"})
+                    let held = if earlier {
+                        "h-earlier".to_owned()
                     } else {
-                        json!({"session": listed})
+                        format!("h{index}")
+                    };
+                    there.presence = Arc::new(if parks {
+                        json!({"session": listed, "state": "parked", HELD_AS: held})
+                    } else {
+                        json!({"session": listed, HELD_AS: held})
                     });
-                    if parks {
-                        there.held = Some(if earlier {
-                            "h-earlier".to_owned()
-                        } else {
-                            format!("h{index}")
-                        });
-                    }
+                    there.held = Some(held);
                     Some(there)
                 })
                 .collect()
@@ -1875,6 +1960,10 @@ mod tests {
                 for one in &mut sessions {
                     one.state = State::Ended;
                 }
+            }
+            if self.waiting == Waiting::ForAnswer && self.unread > 0 {
+                self.unread -= 1;
+                return Err("the node didn't answer in time".to_owned());
             }
             if self.looks > self.slow {
                 sessions.extend(self.arrived_there());
@@ -2068,6 +2157,9 @@ mod tests {
             self.untaken.clone().map_or(Ok(()), Err)
         }
         fn wait(&mut self) -> bool {
+            if self.stopped() {
+                return false;
+            }
             let more = self.patience > 0;
             self.patience = self.patience.saturating_sub(1);
             if more {
@@ -2077,6 +2169,10 @@ mod tests {
         }
         fn wait_afresh(&mut self) {
             self.patience = self.afresh;
+            self.waiting = Waiting::ForAnswer;
+        }
+        fn stopped(&self) -> bool {
+            self.node == Node::Stops && self.waiting == Waiting::ForAnswer
         }
         fn clock(&self) -> Clock {
             let (began, passed) = (Instant::now(), Rc::clone(&self.passed));
@@ -3031,6 +3127,96 @@ mod tests {
     }
 
     #[test]
+    fn a_start_with_no_record_there_at_the_deadline_may_still_be_arriving() {
+        // Its trees may take longer than the answer waits, and nothing
+        // here tells a held start that lives from one that went.
+        let mut realm = Realm {
+            silent: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "still failed, as it can't be said to run"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains(
+                "NAPS02 started on tern but isn't running there yet, and may still be arriving"
+            ),
+            "said to be maybe arriving, not gone: {said}"
+        );
+        assert!(
+            said.contains("so look again with `mycelium sessions`"),
+            "with how to look again: {said}"
+        );
+    }
+
+    #[test]
+    fn a_look_that_fails_while_waiting_for_the_starts_is_one_more_wait() {
+        let mut slow = Realm {
+            unread: 2,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut slow, "tern");
+        assert!(
+            done.is_ok(),
+            "carried, the third look seeing both run: {lines:?}"
+        );
+
+        let mut unanswering = Realm {
+            unread: 10,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut unanswering, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02 started on tern but isn't running there yet")
+                && said
+                    .contains("the last look at what runs failed: the node didn't answer in time"),
+            "each start named, and why the looks saw none: {said}"
+        );
+    }
+
+    #[test]
+    fn a_node_stopping_while_the_starts_are_waited_for_says_it_stopped() {
+        let mut realm = Realm {
+            silent: ["s-naps02"].map(str::to_owned).into(),
+            node: Node::Stops,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }));
+        let said = last_said(&lines);
+        assert!(
+            said.contains(
+                "NAPS02 started on tern, but this machine's node stopped before it could see \
+                 them run"
+            ),
+            "the stop said, not a start that never ran: {said}"
+        );
+    }
+
+    #[test]
+    fn a_carry_that_started_no_session_looks_for_none() {
+        let none = json!({});
+        let mut realm = Realm {
+            sessions: vec![session("THERE3", "tern", QUEST, "idle", &none)],
+            rest_trees_alone: true,
+            unread: 10,
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert!(
+            done.is_ok(),
+            "a look that would fail is never taken: {lines:?}"
+        );
+        assert_eq!(last_said(&lines), "no session started there");
+    }
+
+    #[test]
     fn a_start_that_never_runs_is_joined_by_words_a_shell_reads_whole() {
         let mut realm = Realm {
             silent: ["s-naps02"].map(str::to_owned).into(),
@@ -3054,14 +3240,44 @@ mod tests {
     }
 
     #[test]
-    fn a_session_that_ended_there_points_at_the_node_log_not_its_start() {
+    fn a_start_that_never_runs_is_joined_by_words_escaped_for_the_log() {
+        // The words are the far node's to choose, and the line goes to
+        // this node's log, so none can pass as its own words there.
         let mut realm = Realm {
-            ended_there: ["s-naps02"].map(str::to_owned).into(),
+            silent: ["s-naps02"].map(str::to_owned).into(),
+            attach_also: ["\u{1b}[2J", "\u{202e}x"].map(str::to_owned).into(),
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
         assert_eq!(done, Err(Failed { step: Step::Answer }));
         let said = last_said(&lines);
+        assert!(
+            !said.contains(['\u{1b}', '\u{202e}']),
+            "neither a control nor a mark turning the line shows as itself: {said:?}"
+        );
+        assert!(
+            said.contains(r"`mycelium attach h1 '\u{1b}[2J' '\u{202e}x'`"),
+            "each quoted for a shell, then escaped, not dropped: {said}"
+        );
+    }
+
+    #[test]
+    fn a_session_whose_record_there_has_ended_fails_the_carry_pointing_at_the_node_log() {
+        let mut realm = Realm {
+            ended_there: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "a session there that has ended doesn't run there"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02") && !said.contains("BUSY01"),
+            "naming the one that ended, not one running there: {said}"
+        );
         assert!(
             !said.contains("attach") && said.contains("tern's node log"),
             "its start went as its pi ended there, so only the log there says why: {said}"
@@ -3130,25 +3346,6 @@ mod tests {
     }
 
     #[test]
-    fn a_session_whose_record_there_has_ended_fails_the_carry() {
-        let mut realm = Realm {
-            ended_there: ["s-naps02"].map(str::to_owned).into(),
-            ..realm()
-        };
-        let (done, lines) = carried(&mut realm, "tern");
-        assert_eq!(
-            done,
-            Err(Failed { step: Step::Answer }),
-            "a session there that has ended doesn't run there"
-        );
-        let said = last_said(&lines);
-        assert!(
-            said.contains("NAPS02") && !said.contains("BUSY01"),
-            "naming the one that ended, not one running there: {said}"
-        );
-    }
-
-    #[test]
     fn a_session_parked_there_has_run_there() {
         let mut realm = Realm {
             parked_there: ["s-naps02"].map(str::to_owned).into(),
@@ -3161,6 +3358,22 @@ mod tests {
         );
     }
 
+    // Our Mac round on #600 (r2 F17): a session parked there was counted
+    // among those running there, though it runs no more.
+    #[test]
+    fn a_session_parked_there_is_said_apart_from_those_running() {
+        let mut realm = Realm {
+            parked_there: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (_, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            last_said(&lines),
+            "2 sessions running on tern, 1 parked there",
+            "how many run there and how many a pi there parked"
+        );
+    }
+
     #[test]
     fn a_park_left_from_before_the_start_hasnt_run_there() {
         let mut realm = Realm {
@@ -3168,15 +3381,42 @@ mod tests {
             ..realm()
         };
         let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "a park under an earlier hold is no pi this start took up: {lines:?}"
+        );
         let said = last_said(&lines);
         assert!(
-            done.is_err() && said.contains("NAPS02") && !said.contains("BUSY01"),
-            "a park under an earlier hold is no pi this start took up: {lines:?}"
+            said.contains("NAPS02") && !said.contains("BUSY01"),
+            "naming the one parked from before, not one running there: {said}"
+        );
+    }
+
+    // Our Mac round on #600 (F24, F29, F39): a park left from before reads
+    // as ended through another machine's link, so it was said as a pi of
+    // this start that had ended, with no way to join the start.
+    #[test]
+    fn a_park_left_from_before_the_start_is_said_as_still_arriving() {
+        let mut realm = Realm {
+            parked_before: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (_, lines) = carried(&mut realm, "tern");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("isn't running there yet")
+                && !said.contains("has ended")
+                && said.contains("`mycelium attach h1`"),
+            "a park under an earlier hold says nothing of this start, so it may still be \
+             arriving, and its start can be joined: {said}"
         );
     }
 
     #[test]
-    fn a_session_running_there_under_another_id_fails_the_carry() {
+    fn a_session_there_at_its_address_alone_fails_the_carry() {
+        // Its address there is the one it went by here; only its id
+        // tells it from another session at that address.
         let mut realm = Realm {
             misnamed: ["s-naps02"].map(str::to_owned).into(),
             ..realm()
@@ -3185,12 +3425,12 @@ mod tests {
         assert_eq!(
             done,
             Err(Failed { step: Step::Answer }),
-            "a session runs there only as its own id, not another running there"
+            "a session runs there by its id, not by the address it went by"
         );
         let said = last_said(&lines);
         assert!(
             said.contains("NAPS02") && !said.contains("BUSY01"),
-            "naming the one listed under another id, not one running there: {said}"
+            "naming the one there at its address under another id: {said}"
         );
     }
 

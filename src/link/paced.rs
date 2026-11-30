@@ -29,7 +29,11 @@
 //! `questInfo`, `repo`, `shares`, `subjects` and `trees`; carries read
 //! `driven`; placement reads `fence`; wakes read `wake`; and the harness's
 //! peer list reads `stepDetail` and the rest. A field no reader is known
-//! to leave unread is compared, so a new one still goes.
+//! to leave unread is compared, so a new one still goes. What messages
+//! are routed by, wakes read, and the fence and quest far authorisation
+//! reads go at once rather than on the pace, as leases, the holder and
+//! the starter do, since a far end holds back a message from a link by
+//! where its peers live, and a narrowed fence must not wait.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -51,6 +55,19 @@ pub const REFRESH: Duration = Duration::from_secs(60);
 
 /// The fields of a presence no far reader takes as news.
 const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
+
+/// The fields of a presence a far end routes messages by.
+const ROUTED: [&str; 3] = ["addresses", "groups", "stops"];
+
+/// The fields of a presence a link judges what it holds back by: its
+/// addresses and groups. Its stops it leaves to the far end, which
+/// reads them only as a message reaches it.
+const JUDGED: [&str; 2] = ["addresses", "groups"];
+
+/// The fields of a presence a far end acts on as soon as they move,
+/// beside those it routes by: what wakes a parked session, and the fence
+/// and quest far authorisation reads.
+const ACTED_ON: [&str; 3] = ["wake", "fence", "quest"];
 
 /// A living session's presence as last sent: its body, what of it far
 /// readers read, the leases it holds, the id its holder keeps it by and
@@ -98,7 +115,12 @@ impl Said {
             Some(before)
                 if before.leases != self.leases
                     || before.held != self.held
-                    || before.started_by != self.started_by =>
+                    || before.started_by != self.started_by
+                    || (!Arc::ptr_eq(&before.body, &self.body)
+                        && ROUTED
+                            .iter()
+                            .chain(&ACTED_ON)
+                            .any(|field| before.body.get(field) != self.body.get(field))) =>
             {
                 Going::AtOnce
             }
@@ -118,7 +140,8 @@ impl Said {
 /// How a session's presence goes over a link.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Going {
-    /// Now, since it is new, or its leases, holder or starter moved.
+    /// Now, since it is new, or its leases, holder or starter moved, or
+    /// what a far end routes messages by, wakes it by or authorises by.
     AtOnce,
     /// When its pace allows, since only what it says moved.
     Paced,
@@ -156,6 +179,18 @@ pub fn read(body: &Value) -> Value {
         }
     }
     read
+}
+
+/// What of `body` a link judges the messages it holds back by: its
+/// addresses and groups, each null where it says none.
+#[must_use]
+pub fn routed(body: &Value) -> Value {
+    Value::Array(
+        JUDGED
+            .iter()
+            .map(|field| body.get(field).cloned().unwrap_or(Value::Null))
+            .collect(),
+    )
 }
 
 /// What the launcher's lists read of a presence's usage, as the
@@ -292,8 +327,9 @@ mod tests {
     #[test]
     fn a_change_goes_as_what_a_far_end_reads_of_it_moved() {
         // Proves the same body goes not at all, a tick alone goes on the
-        // minute's refresh, a read field on the pace, and a moved lease
-        // at once; and that the same body shares the read last judged.
+        // minute's refresh, a read field on the pace, and a moved lease or
+        // group at once; and that the same body shares the read last
+        // judged.
         let mut pacing = Pacing::default();
         let mut said = |body: &Arc<Value>, leases: Vec<Value>| {
             let read = pacing.read("16V6F4", body);
@@ -303,6 +339,10 @@ mod tests {
         let sent = said(&first, vec![]);
         let same = said(&first, vec![]);
         let leased = said(&first, vec![json!({"kind": "change"})]);
+        let grouped = Arc::new(
+            json!({"session": "16V6F4", "at": "18:00:00", "step": "a", "groups": ["#harbour"]}),
+        );
+        let grouped = said(&grouped, vec![]);
         let ticked = Arc::new(json!({"session": "16V6F4", "at": "18:00:05", "step": "a"}));
         let ticked = said(&ticked, vec![]);
         let stepped = Arc::new(json!({"session": "16V6F4", "at": "18:00:05", "step": "b"}));
@@ -314,6 +354,25 @@ mod tests {
         assert_eq!(ticked.after(Some(&sent)), Going::Refresh);
         assert_eq!(stepped.after(Some(&sent)), Going::Paced);
         assert_eq!(leased.after(Some(&sent)), Going::AtOnce);
+        assert_eq!(grouped.after(Some(&sent)), Going::AtOnce);
         assert_eq!(Going::Refresh.after(), REFRESH);
+    }
+
+    #[test]
+    fn a_moved_fence_or_quest_goes_at_once() {
+        // Proves a narrowed fence or a moved quest goes at once rather than
+        // on the pace, since far authorisation reads them.
+        let mut pacing = Pacing::default();
+        let mut said = |body: Value| {
+            let body = Arc::new(body);
+            let read = pacing.read("16V6F4", &body);
+            Said::of(body, read, vec![], None, None)
+        };
+        let sent = said(json!({"session": "16V6F4", "fence": "fence", "quest": "tern"}));
+        let fenced = said(json!({"session": "16V6F4", "fence": "strict", "quest": "tern"}));
+        let moved = said(json!({"session": "16V6F4", "fence": "fence", "quest": "wren"}));
+
+        assert_eq!(fenced.after(Some(&sent)), Going::AtOnce);
+        assert_eq!(moved.after(Some(&sent)), Going::AtOnce);
     }
 }

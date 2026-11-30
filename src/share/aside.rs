@@ -256,6 +256,32 @@ mod tests {
         assert!(root.exists(), "short of mycelium's own");
     }
 
+    // Shows a gap left open: a copy that can't cross filesystems lies
+    // beside itself inside the quest's scratch, and where that scratch is
+    // a filesystem of its own, as a btrfs subvolume is, concluding the
+    // quest takes the scratch away whole, the only copy with it. Cloned
+    // into mycelium's own folder instead, it would outlast the scratch.
+    #[test]
+    fn a_copy_beside_itself_goes_when_its_scratch_is_taken_away_whole() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let scratch = dir.path().join("scratch").join(QUEST);
+        let folder = scratch.join("notes");
+        fs::create_dir_all(&folder).expect("made");
+        fs::write(folder.join("old.md"), "kestrel's own\n").expect("written");
+        let state = dir.path().join("state");
+        let root = state.join("before-share");
+        let stamp = "20261127T000000Z";
+        let kept = root.join(stamp).join(QUEST).join("scratch/notes");
+        let across = Failing::moving(dir.path(), &state, rustix::io::Errno::XDEV);
+
+        let moved = aside(&folder, &kept, &root, stamp, &across).expect("moved");
+        assert!(moved.starts_with(&scratch), "the copy lies in the scratch");
+
+        // As concluding the quest does.
+        fs::remove_dir_all(&scratch).expect("taken away");
+        assert!(!moved.exists(), "so it goes with the scratch");
+    }
+
     #[test]
     fn the_folders_made_for_a_copy_go_again_when_making_the_rest_fails() {
         // Proves that where making the folders for a copy fails partway,

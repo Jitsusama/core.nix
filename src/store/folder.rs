@@ -79,6 +79,37 @@ fn moment(seconds: i64, nanos: impl Into<i128>) -> i128 {
     i128::from(seconds) * 1_000_000_000 + nanos.into()
 }
 
+/// The stamp of the plain file at `path`, looked at without opening or
+/// following it, as [`Folder::stamp`] gives it: for a watch, which hears
+/// of a file by its path, to tell one change of it from another.
+pub fn stamp_at(path: &Path) -> io::Result<Option<Stamp>> {
+    stamped(rustix::fs::lstat(path), &path.display().to_string())
+}
+
+/// The stamp a stat of the file `name` says; none where it isn't there.
+/// Anything but a plain file is refused.
+fn stamped(stat: rustix::io::Result<rustix::fs::Stat>, name: &str) -> io::Result<Option<Stamp>> {
+    let stat = match stat {
+        Ok(stat) => stat,
+        Err(rustix::io::Errno::NOENT) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    if !matches!(FileType::from_raw_mode(stat.st_mode), FileType::RegularFile) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{name:?} isn't a plain file"),
+        ));
+    }
+    Ok(Some(Stamp {
+        inode: stat.st_ino,
+        len: stat.st_size,
+        mode: wide(stat.st_mode),
+        names: wide(stat.st_nlink),
+        modified: moment(stat.st_mtime, stat.st_mtime_nsec),
+        changed: moment(stat.st_ctime, stat.st_ctime_nsec),
+    }))
+}
+
 /// Refuses `root` where another account could put something else in its
 /// place: where any folder a name on its way is looked up in, links
 /// followed, may be written by a group or by anyone, unless it is sticky
@@ -232,25 +263,10 @@ impl Folder {
     /// opening or following it; none where it isn't there. Anything else of
     /// that name is refused.
     pub fn stamp(&self, name: &str) -> io::Result<Option<Stamp>> {
-        let stat = match rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW) {
-            Ok(stat) => stat,
-            Err(rustix::io::Errno::NOENT) => return Ok(None),
-            Err(error) => return Err(error.into()),
-        };
-        if !matches!(FileType::from_raw_mode(stat.st_mode), FileType::RegularFile) {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{name:?} isn't a plain file"),
-            ));
-        }
-        Ok(Some(Stamp {
-            inode: stat.st_ino,
-            len: stat.st_size,
-            mode: wide(stat.st_mode),
-            names: wide(stat.st_nlink),
-            modified: moment(stat.st_mtime, stat.st_mtime_nsec),
-            changed: moment(stat.st_ctime, stat.st_ctime_nsec),
-        }))
+        stamped(
+            rustix::fs::statat(&self.0, name, AtFlags::SYMLINK_NOFOLLOW),
+            name,
+        )
     }
 
     /// The plain file `name` in this folder, opened to read, never through

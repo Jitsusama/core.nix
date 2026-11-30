@@ -559,7 +559,9 @@ fn a_made_machine_reaches_world_and_carries_its_taint_only_as_its_make_says() {
             .put_machine(&claiming(name, &["basin", WORLD]))
             .expect("what it says is kept");
     }
+    // Made for the person, whose work below may then be placed on it.
     let mut marked = made_by("/usr/bin/lend", "tern", a_day_out());
+    marked.asker = Some(made::PERSON.to_owned());
     marked.marks = Some(world_marks());
     shared.book_for(&marked);
     // Kept before makes said their marks.
@@ -739,7 +741,9 @@ fn via_marks_read_as_a_place_and_its_marks() {
 fn a_node_started_again_keeps_world_machines_off_ground_work() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let book = Book::at(dir.path().join("made.jsonl")).of_realm("work");
+    // Made for the person, whose work below may then be placed on it.
     let mut tern = made_by("/usr/bin/lend", "tern", a_day_out());
+    tern.asker = Some(made::PERSON.to_owned());
     tern.marks = Some(Marks {
         reach: vec![WORLD.to_owned()],
         taints: Vec::new(),
