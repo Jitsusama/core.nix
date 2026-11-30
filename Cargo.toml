@@ -24,6 +24,11 @@ jiff = { version = "0.2", features = ["serde"] }
 # release candidate, for its watch of only the kinds of change asked for
 # (`watching`), which 8 has no way to say.
 notify = "9.0.0-rc.7"
+# core.nix's terminal kit, which every command of Joel's ends through: its
+# failures in three parts and its table of exits (core.nix's
+# docs/commands.md). It isn't published, so it comes from core's git,
+# pinned to a commit of its main, with its hash in nix/package.nix.
+terminal-kit = { git = "https://github.com/Jitsusama/core.nix", rev = "00184b341e0bf2d36fdb209b85aafee01d748363" }
 # A held session's terminal, with the program's controlling terminal set as
 # it starts, which needs code the crate's own rules forbid here.
 pty-process = { version = "0.5", features = ["async"] }

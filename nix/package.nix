@@ -23,7 +23,13 @@ rustPlatform.buildRustPackage {
       ../tests
     ];
   };
-  cargoLock.lockFile = ../Cargo.lock;
+  cargoLock = {
+    lockFile = ../Cargo.lock;
+    # The terminal kit comes from core.nix's git, not crates.io, so its
+    # checkout is named by hash; a bump of its rev in Cargo.toml takes
+    # the hash a build with `lib.fakeHash` here prints.
+    outputHashes."terminal-kit-0.1.0" = "sha256-YGNqQpGh5XYUmq36V36+uHvuiXW99HFTcCa34VCvK7A=";
+  };
   # The tests make a git clone, as a machine does of one another holds,
   # and on Linux lay a folder another owns under one their user owns, in a
   # user namespace `unshare` makes and `mount` binds the folder in.

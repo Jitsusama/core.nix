@@ -44,6 +44,7 @@ use mycelium::wire::{
     title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
+use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
 /// What `mycelium starts` is asked to do.
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -120,7 +121,8 @@ struct Command {
     /// The node's socket, if not where the realm's goes.
     #[arg(long, global = true)]
     socket: Option<PathBuf>,
-    /// The command, which bare `mycelium` leaves out to list them all.
+    /// The command, which bare `mycelium` leaves out to say what it is
+    /// and where its help is.
     /// It is optional rather than clap's `arg_required_else_help`, which
     /// counts a realm set in the environment as an argument given, and a
     /// person's shell most often sets one.
@@ -1841,21 +1843,18 @@ struct Here {
     state: Option<PathBuf>,
 }
 
-/// The exit code for a command line that named no command, as clap gives
-/// one that asked for nothing.
-const NO_COMMAND: u8 = 2;
-
 fn main() -> ExitCode {
+    let environment = Environment::here();
     let Command {
         realm,
         socket,
         action,
-    } = Command::parse();
+    } = match Command::try_parse() {
+        Ok(command) => command,
+        Err(error) => return asked_wrongly(&error, &environment),
+    };
     let Some(action) = action else {
-        // Help that can't be written, as to a pipe closed early, has
-        // nowhere else to go, and the exit code still says no command ran.
-        let _ = Command::command().print_help();
-        return ExitCode::from(NO_COMMAND);
+        return bare();
     };
     // Before any realm is asked for, since a plain run asks it before
     // saying its realm.
@@ -1873,10 +1872,100 @@ fn main() -> ExitCode {
         Err(error) => {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
             // leaves it, the failure still ends as one rather than a panic.
+            // Its one line is what the tests and callers read, so it stays
+            // as it was; it ends 1, the shared table's `failed`.
             tell!("mycelium: {error}");
-            ExitCode::FAILURE
+            ExitCode::from(Exit::Failed.code())
         }
     }
+}
+
+/// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
+/// command say where it has no state of its own to show: what it is for,
+/// an example and where its help is. It changes nothing, so it ends done.
+fn bare() -> ExitCode {
+    let said = "mycelium: a nimble core for agent networks\n\n\
+                Example:\n  mycelium networks\n\n\
+                Every command: mycelium --help\n";
+    // Said where nobody reads any more, it has still been answered.
+    let _ = io::stdout().lock().write_all(said.as_bytes());
+    ExitCode::SUCCESS
+}
+
+/// How a command line clap won't read ends. Help and the version are
+/// what was asked, so they answer on stdout and end done; any other ask
+/// is a wrong one, ending 64 as the shared table has it, rather than
+/// clap's own 2. A group of commands asked with none of them gets its
+/// help, as clap draws it, on stderr; a mistake is said as the kit says
+/// a failure, with clap's tip as why and the command's help to try.
+fn asked_wrongly(error: &clap::Error, environment: &Environment) -> ExitCode {
+    use clap::error::ErrorKind;
+    match error.kind() {
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+            let _ = io::stdout()
+                .lock()
+                .write_all(error.render().to_string().as_bytes());
+            ExitCode::SUCCESS
+        }
+        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+            let _ = io::stderr()
+                .lock()
+                .write_all(error.render().to_string().as_bytes());
+            ExitCode::from(Exit::Usage.code())
+        }
+        _ => ended(&mistake(&error.render().to_string()), environment),
+    }
+}
+
+/// A mistake clap rendered, as the kit's three parts: its first line as
+/// what failed, its tips as why, and the help of the command its usage
+/// names as what to try.
+fn mistake(rendered: &str) -> Failure {
+    let mut lines = rendered.lines().map(str::trim);
+    let what = lines
+        .next()
+        .map_or("the command line can't be read", |first| {
+            first.strip_prefix("error: ").unwrap_or(first)
+        });
+    let mut tips = Vec::new();
+    let mut command = String::from("mycelium");
+    for line in lines {
+        if let Some(tip) = line.strip_prefix("tip: ") {
+            tips.push(tip);
+        } else if let Some(usage) = line.strip_prefix("Usage: ") {
+            // The command's own words, up to its first option or argument.
+            command = usage
+                .split_whitespace()
+                .take_while(|word| !word.starts_with(['[', '<', '-']))
+                .collect::<Vec<_>>()
+                .join(" ");
+        }
+    }
+    let failure = Failure::new(Exit::Usage, what).try_this(format!("{command} --help"));
+    if tips.is_empty() {
+        failure
+    } else {
+        failure.because(tips.join("; "))
+    }
+}
+
+/// Ends with `failure`, said on stderr as the kit says one, each line
+/// marked an error where stderr is the journal's, as the node's is, and
+/// with its exit from the shared table. Said where nobody reads any more,
+/// as a caller's `2>&1 | head` leaves it, it still ends as a failure.
+fn ended(failure: &Failure, environment: &Environment) -> ExitCode {
+    let pen = Pen::new(
+        Ink::decide(environment.stderr, Colour::Auto, environment),
+        terminal_kit::ink::theme(environment).as_ref(),
+    );
+    let said = failure.text(&pen, Room::of_stderr(environment), false);
+    let said = if environment.journal {
+        said.lines().map(|line| format!("<3>{line}\n")).collect()
+    } else {
+        said
+    };
+    let _ = io::stderr().lock().write_all(said.as_bytes());
+    ExitCode::from(failure.code())
 }
 
 /// Says which folders of a plain run's `path` it keeps, and which it
