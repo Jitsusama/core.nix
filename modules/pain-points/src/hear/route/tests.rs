@@ -268,32 +268,48 @@ fn a_hub_gives_the_narrowest_subjects_least_held_live_holder_never_one_refused()
     );
 }
 
-/// Only his words are kept in the misses ledger, so a finding tells how to
-/// close a word with `test --miss` and a stall with an answer alone; on
-/// 29 November an owner told to close a stall that way found no line.
+/// Only his words said where he wasn't in the void are kept in the misses
+/// ledger, and only his words are followed to a landing, so a finding
+/// tells each pain's owner how that pain closes; on 29 November an owner
+/// told to close a stall with `test --miss` found no line.
 #[test]
 fn a_stall_is_settled_by_its_answer_and_only_his_words_by_test_miss() {
     let cells = cells(SESSIONS);
     let words = pain("s-live", "e1", "why is the dock slow", 1);
+    let mut voided = pain("s-ended", "e2", "why is the bar slow", 1);
+    voided.void = true;
     let mut stall = pain("s-live", "turn-1", "a turn of 391 s lost him 120 s", 1);
     stall.kinds = vec![stalled::KIND.into()];
     let close = "pain-points test --miss AT";
+    let landing = "reply to this with \"merged at\"";
+    let unkept = "What he said in the void has no misses line";
     let answer = "A stall has no misses line";
 
     let stalled = finding(&[&stall], &cells, 0);
     assert!(
-        !stalled.contains(close) && stalled.contains(answer),
-        "a stall's owner was told to close a misses line it hasn't: {stalled}"
+        !stalled.contains(close) && !stalled.contains(landing) && stalled.contains(answer),
+        "a stall's owner was told to close a misses line or wait on a landing: {stalled}"
     );
     let said = finding(&[&words], &cells, 0);
     assert!(
-        said.contains(close) && !said.contains(answer),
-        "his words' owner wasn't told how to close one, or was told of stalls: {said}"
+        said.contains(close) && said.contains(landing),
+        "his words' owner wasn't told how they close: {said}"
     );
-    let both = finding(&[&words, &stall], &cells, 0);
     assert!(
-        both.contains(close) && both.contains(answer),
-        "a finding of both didn't say how each closes: {both}"
+        !said.contains(answer) && !said.contains(unkept),
+        "his words' owner was told of pains it wasn't sent: {said}"
+    );
+    let void = finding(&[&voided], &cells, 0);
+    assert!(
+        !void.contains(close) && void.contains(landing) && void.contains(unkept),
+        "words in the void were given a misses line to close: {void}"
+    );
+    let both = finding(&[&words, &voided, &stall], &cells, 0);
+    assert!(
+        [close, landing, unkept, answer]
+            .iter()
+            .all(|s| both.contains(s)),
+        "a finding of all three didn't say how each closes: {both}"
     );
 }
 
