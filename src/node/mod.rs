@@ -5861,9 +5861,12 @@ impl<S: Store> Shared<S> {
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
-        // two judge this machine by the same pressure.
+        // two judge this machine by the same pressure. How busy its
+        // processors are is counted from the kernel's own count alone, so
+        // a stand-in for its folder, as a test's, leaves it unsaid.
         if let Processes::Folder(procs) = self.processes.kernel() {
             sources.procs.clone_from(procs);
+            sources.busy = procs.as_path() == Path::new("/proc");
         }
         sources
     }
