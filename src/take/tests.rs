@@ -507,7 +507,11 @@ fn a_node_started_as_another_build_than_the_one_taken_points_back_and_runs_on() 
             runs.display()
         ))
     );
-    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and isn't restarted");
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        0,
+        "and isn't restarted"
+    );
 }
 
 #[tokio::test]
