@@ -2763,9 +2763,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     started_with_what_its_unit_said(&node)?;
     raise_open_files();
     let state = node.here.state.clone().unwrap_or_else(place::state);
-    let mut builds = mycelium::take::Given::here(&state, Arc::new(restart_as_stopped));
-    builds.key.clone_from(&node.take_key);
-    builds.counted = node.start_counted;
+    let mut builds = builds_given(&node, &state);
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
@@ -2800,6 +2798,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let held = place::held(&realm);
     let (store, membership, shares) = open(here, realm)?;
     place::record_machine(&state, &membership.machine)?;
+    builds.linked = linked_by(&store, &membership.machine);
     let scratch = Some(shares.scratch.clone());
     let mut given = node::Given {
         sharing: Some(shares),
@@ -2859,8 +2858,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         let bound = bound_where_it_serves(&socket, former.as_deref())?;
         // Only now, as the one node that serves here: one started beside
         // it ended above, and is no second start of a build on trial.
-        let proving = proving_at_start(&builds)?;
-        prove_apart(builds, proving, socket.clone());
+        on_trial_at_start(builds, &store, socket.clone())?;
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
@@ -2874,6 +2872,48 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // service.
     std::mem::forget(runtime);
     ran
+}
+
+/// What the node `node` asks for takes builds with, its records kept in
+/// `state`: by the key it was given, its start counted or not as it was
+/// told, and linked with no machine until its store says with which.
+fn builds_given(node: &Node, state: &Path) -> mycelium::take::Given {
+    let mut builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
+    builds.key.clone_from(&node.take_key);
+    builds.counted = node.start_counted;
+    builds
+}
+
+/// Whether a link of `machine`'s with another has stood since a time, as
+/// `store` marks its links.
+fn linked_by(store: &Folders, machine: &str) -> mycelium::take::Linked {
+    let (store, machine) = (store.clone(), machine.to_owned());
+    Arc::new(move |since| mycelium::take::started::linked_since(&store, &machine, since))
+}
+
+/// Where this node starts on a build of mycelium it took that has yet
+/// to prove itself, proves it apart from the node, by the node's own
+/// health as its `socket` answers and, where the node stood linked with
+/// another machine as it took the build, by a link `store` marks from
+/// now on.
+///
+/// # Errors
+///
+/// As [`proving_at_start`] does, or when the store's changes can't be
+/// watched.
+fn on_trial_at_start(
+    builds: mycelium::take::Given,
+    store: &Folders,
+    socket: PathBuf,
+) -> io::Result<()> {
+    let began = jiff::Timestamp::now().as_millisecond();
+    let proving = proving_at_start(&builds)?;
+    let linking = match &proving {
+        Some(was) if was.linked => Some((store.changes()?, began)),
+        _ => None,
+    };
+    prove_apart(builds, proving, socket, linking);
+    Ok(())
 }
 
 /// Where this node's unit said something of its start in its
@@ -2946,7 +2986,10 @@ const STOPS_WITHIN: std::time::Duration = std::time::Duration::from_secs(90);
 
 /// Proves the build `proving` names, if it names one, by this node's own
 /// health as its `socket` answers it, and points the node's link back
-/// where that fails. It runs on a thread and a clock of its own, since
+/// where that fails. Given `linking`, its store's changes and when this
+/// run began, its health passes only once a link with another machine
+/// has stood since then, as a build taken by a node that stood linked
+/// must show. It runs on a thread and a clock of its own, since
 /// the node runs on one thread, and a build whose node blocks it is the
 /// build to point back: that node wouldn't hear its two minutes pass,
 /// nor end when asked to, so its process is ended once it has had as
@@ -2955,8 +2998,11 @@ fn prove_apart(
     builds: mycelium::take::Given,
     proving: Option<mycelium::take::pointed::Was>,
     socket: PathBuf,
+    linking: Option<(mycelium::store::Changes, i64)>,
 ) {
+    use mycelium::take::started::{answers, linked_again};
     let Some(was) = proving else { return };
+    let stands = Arc::clone(&builds.linked);
     let proving = move || {
         let apart = tokio::runtime::Builder::new_current_thread()
             .enable_time()
@@ -2968,7 +3014,13 @@ fn prove_apart(
                 return;
             }
         };
-        let health = mycelium::take::started::answers(socket);
+        let health = async move {
+            answers(socket).await?;
+            match linking {
+                Some((told, began)) => linked_again(told, move || stands(began)).await,
+                None => Ok(()),
+            }
+        };
         let taken = apart.block_on(mycelium::take::started::settle(&builds, &was, health));
         // A health that never answered is still being asked.
         apart.shutdown_background();

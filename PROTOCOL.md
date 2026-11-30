@@ -3764,7 +3764,10 @@ the link names as `links/mycelium.before`, and the build taken as
 a build nothing roots, so a build refused moves neither. It makes
 `links/mycelium.was` a link to the
 build the link named, or to the build the node runs where there was
-no link, or to `none` where that is no build of the store. Then it
+no link, or to `none` where that is no build of the store. Where a
+link of its own with another machine has stood within the three
+minutes a silent link is kept, it leaves the empty file
+`links/mycelium.linked`, and removes it where none has. Then it
 points the link at the path, by a sibling link moved over it,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
@@ -3808,6 +3811,18 @@ node runs on as the build taken, never restarted onto it: it removes
 `links/mycelium.was` and `links/mycelium.started`, so a later take is
 not refused for a trial that can't end, and says the take ended
 `unproved`.
+
+A build that answers its own socket and links with no machine would
+leave its node out of reach of the take that fixes it. So where
+`links/mycelium.linked` is there, the build on trial has proved
+itself only once its socket has answered and a link with another
+machine has stood since this start: one let in, or one that stayed
+up through the restart, as a link another machine dialled does, and
+was heard since. It has five minutes for both, not two, since a link
+that stayed up says so by its second minute and one dialled again
+comes when its dialler next tries, and it removes the file with the
+other two however the trial ends. A node with no link as it took
+the build proves itself by its socket alone.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
 `took`, or `pointed back` or `unproved` with `why`, the last where

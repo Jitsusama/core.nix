@@ -15,6 +15,9 @@
 //!   build of the store.
 //! - `mycelium.started` is there once a start on the build on trial has
 //!   been counted, so a second is told from the first.
+//! - `mycelium.linked` is there where the node stood linked with
+//!   another machine as it took the build on trial, which then proves
+//!   itself only once a link stands again.
 //! - `mycelium.pointed-back` names a build on trial that what starts the
 //!   node pointed back from, left for the node it then starts to say
 //!   ([`super::started`]).
@@ -52,6 +55,10 @@ const WAS: &str = "mycelium.was";
 /// trial was counted.
 const STARTED: &str = "mycelium.started";
 
+/// The name beside it of the file that says the node stood linked with
+/// another machine as it took the build on trial.
+const LINKED: &str = "mycelium.linked";
+
 /// The name beside it of the link to a build pointed back from by what
 /// starts the node.
 const POINTED_BACK: &str = "mycelium.pointed-back";
@@ -74,6 +81,9 @@ pub struct Was {
     pub path: PathBuf,
     /// Whether a start on that build has been counted.
     pub started: bool,
+    /// Whether the node stood linked with another machine as it took
+    /// that build.
+    pub linked: bool,
 }
 
 /// What the link in `links` names, or none where there is no link.
@@ -97,22 +107,28 @@ pub fn read(links: &Path) -> Option<Was> {
         was: (was != Path::new(NONE)).then_some(was),
         path,
         started: links.join(STARTED).exists(),
+        linked: links.join(LINKED).exists(),
     })
 }
 
 /// Points the link in `links` at `path`, recording what it named before,
-/// or the build the node `ran` where it named nothing.
+/// or the build the node `ran` where it named nothing, and whether the
+/// node stood `linked` with another machine.
 ///
 /// # Errors
 ///
 /// When the record can't be written or the link can't be moved; the
 /// link then names what it did, and nothing is left to say a take waits
 /// to be proved.
-pub fn point(links: &Path, path: &Path, ran: Option<&Path>) -> io::Result<()> {
+pub fn point(links: &Path, path: &Path, ran: Option<&Path>, linked: bool) -> io::Result<()> {
     std::fs::create_dir_all(links)?;
     let was = named(links);
     let was = was.as_deref().or(ran).unwrap_or_else(|| Path::new(NONE));
     gone(&links.join(STARTED))?;
+    gone(&links.join(LINKED))?;
+    if linked {
+        std::fs::File::create(links.join(LINKED))?.sync_all()?;
+    }
     link(links, WAS, was)?;
     link(links, LINK, path).inspect_err(|_| {
         // Nothing was taken, so nothing waits to be proved.
@@ -134,10 +150,11 @@ pub fn count(links: &Path) -> io::Result<()> {
 ///
 /// # Errors
 ///
-/// When either can't be removed.
+/// When any of it can't be removed.
 pub fn proven(links: &Path) -> io::Result<()> {
     gone(&links.join(WAS))?;
-    gone(&links.join(STARTED))
+    gone(&links.join(STARTED))?;
+    gone(&links.join(LINKED))
 }
 
 /// Points the link in `links` back at what `was` says it named, or

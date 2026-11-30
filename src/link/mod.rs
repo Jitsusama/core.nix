@@ -127,7 +127,7 @@ const KEEP_EVERY: Duration = Duration::from_secs(60);
 /// How long a link waits on an end that says its machine each minute
 /// before taking it as gone: three of its minutes, so a late one or two
 /// don't end it.
-const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
+pub(crate) const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);

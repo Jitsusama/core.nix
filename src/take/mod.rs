@@ -221,6 +221,11 @@ impl Taken {
 /// service manager starts it again.
 pub type Restart = Arc<dyn Fn() + Send + Sync>;
 
+/// Whether a link of the node's with another machine has stood since
+/// a time, in milliseconds since the epoch
+/// ([`started::linked_since`]).
+pub type Linked = Arc<dyn Fn(i64) -> bool + Send + Sync>;
+
 /// What a node takes builds with.
 #[derive(Clone)]
 pub struct Given {
@@ -243,6 +248,9 @@ pub struct Given {
     /// a key it trusts ([`key`]), or none where the node was given
     /// none and so takes no mycelium.
     pub key: Option<String>,
+    /// Whether the node stands linked with another machine, which a
+    /// build of mycelium it then takes must do again to prove itself.
+    pub linked: Linked,
     /// Whether what started this node counted its start on a build on
     /// trial, so the node counts none itself.
     pub counted: bool,
@@ -269,6 +277,8 @@ impl Given {
             // Unknown, it is no build's, and a take then points back.
             runs: std::env::current_exe().unwrap_or_default(),
             key: None,
+            // Until the node says what its store marks of its links.
+            linked: Arc::new(|_| false),
             counted: false,
             harness: harness::Places::here(),
             restart,
@@ -449,7 +459,13 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     };
     let _ = std::fs::remove_file(&apart);
     passed?;
-    pointed::point(&given.links, &take.path, ran.as_deref()).map_err(|error| {
+    // A link that said nothing for as long as one may is taken as gone.
+    let silent = i64::try_from(crate::link::SILENT_AFTER.as_millis()).unwrap_or(i64::MAX);
+    let since = jiff::Timestamp::now()
+        .as_millisecond()
+        .saturating_sub(silent);
+    let linked = (given.linked)(since);
+    pointed::point(&given.links, &take.path, ran.as_deref(), linked).map_err(|error| {
         format!(
             "{} couldn't be pointed at {path}: {error}",
             given.links.join(pointed::LINK).display()

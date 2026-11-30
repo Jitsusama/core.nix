@@ -9,6 +9,15 @@
 //! before, lets the record go, and asks to be restarted, on the build
 //! it ran before.
 //!
+//! A node that stood linked with another machine when it took the
+//! build has more to prove: one that serves its own socket and links
+//! with nothing would leave its machine out of reach of the take that
+//! fixes it. So its health passes only once a link with another
+//! machine stands again ([`linked_again`]), within [`LINKED_WITHIN`]
+//! of starting: a link that stayed up through the restart says so
+//! within its next two minutes, and one dialled again comes when its
+//! dialler next tries.
+//!
 //! A build started a second time before it proved itself crashed, or
 //! was stopped first, and is pointed back at once. Something must count
 //! its starts for that. Where a unit's own script starts the node, it
@@ -38,11 +47,16 @@ use std::time::Duration;
 
 use super::{Given, Kind, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed};
 use crate::client::Client;
+use crate::store::{self, Changes, Store};
 use crate::wire::Request;
 
 /// How long a node started on a build it took has for its health to
 /// pass before it points its link back.
 pub const PROVEN_WITHIN: Duration = Duration::from_secs(120);
+
+/// How long it has instead where it stood linked with another machine
+/// as it took the build, for a link to stand again.
+pub const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// What a node finds of a take as it starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,7 +129,8 @@ pub fn started(given: &Given) -> Started {
 }
 
 /// Proves the build `was` names by `health`, this node's own, answered
-/// within [`PROVEN_WITHIN`]: passed, the record is let go and the take
+/// within [`PROVEN_WITHIN`], or [`LINKED_WITHIN`] where the node stood
+/// linked as it took the build: passed, the record is let go and the take
 /// stands, unless the link no longer names the build, when it is kept
 /// as pointed back; failed or unanswered, the link is pointed back, or
 /// the build stands unproved where it can't be. Answers how the take
@@ -125,11 +140,20 @@ pub async fn prove(
     was: &pointed::Was,
     health: impl Future<Output = Result<(), String>>,
 ) -> Taken {
-    let why = match tokio::time::timeout(PROVEN_WITHIN, health).await {
+    let within = if was.linked {
+        LINKED_WITHIN
+    } else {
+        PROVEN_WITHIN
+    };
+    let why = match tokio::time::timeout(within, health).await {
         Ok(Ok(())) => None,
         Ok(Err(why)) => Some(format!("its health failed: {why}")),
+        Err(_) if was.linked => Some(format!(
+            "its health didn't pass within {within:?} of its start: a node that stood linked \
+             with another machine when it took the build must stand linked again"
+        )),
         Err(_) => Some(format!(
-            "its health didn't pass within {PROVEN_WITHIN:?} of its start"
+            "its health didn't pass within {within:?} of its start"
         )),
     };
     let Some(why) = why else {
@@ -192,6 +216,33 @@ pub async fn answers(socket: PathBuf) -> Result<(), String> {
         Ok(answered) => answered.map_err(|error| error.to_string()),
         Err(error) => Err(format!("asking it stopped: {error}")),
     }
+}
+
+/// Whether a link of `machine`'s with another machine has stood since
+/// `since`, in milliseconds since the epoch, as `store` marks one let
+/// in or standing ([`store::last_linked`]).
+#[must_use]
+pub fn linked_since(store: &impl Store, machine: &str, since: i64) -> bool {
+    store.machines().iter().any(|other| {
+        other.name != machine
+            && store::last_linked(store, &other.name).is_some_and(|at| at >= since)
+    })
+}
+
+/// Waits until a link `stands`, asked again each time the store whose
+/// changes are `told` tells some: a link marks that it stands as its
+/// other end's machine says itself, which a store tells.
+///
+/// # Errors
+///
+/// When the store stops telling what changes before a link stands.
+pub async fn linked_again(mut told: Changes, stands: impl Fn() -> bool) -> Result<(), String> {
+    while !stands() {
+        if told.gathered().await.is_none() {
+            return Err("no link stood again before its store stopped telling what changes".into());
+        }
+    }
+    Ok(())
 }
 
 /// Whether the program `runs` is the `build`'s: its `bin/mycelium`,

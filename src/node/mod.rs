@@ -14171,6 +14171,7 @@ mod tests {
             kept: beside("taken.json"),
             runs: beside("mycelium"),
             key: Some("house-1:a2V5".to_owned()),
+            linked: Arc::new(|_| false),
             counted: false,
             harness: crate::take::harness::Places {
                 asks: beside("asks"),
