@@ -523,14 +523,16 @@ pub fn clean(text: &str) -> Vec<Measure> {
 /// every card it's told on.
 const NOTE_MOST: usize = 300;
 
-/// The note code-health's machine gave each measure, saying why its target
-/// is what it is, such as one held where the count stands rather than
-/// lowered, by what the card calls the measure ("suppressions in core"):
-/// each one line, so nothing in it reads as the card's own, and cut at
-/// [`NOTE_MOST`]. None when code-health's hour can't be read, so an
-/// unread hour isn't taken for every note gone.
+/// Each measure code-health read this hour, by what the card calls it
+/// ("suppressions in core"), with the note its machine gave it, saying why
+/// its target is what it is, such as one held where the count stands
+/// rather than lowered, or none. Each note is one line, so nothing in it
+/// reads as the card's own, and cut at [`NOTE_MOST`]. A measure not read
+/// this hour, as one with nothing merged or of a repository left out, isn't
+/// here at all, so it's no note taken away; and nothing is when
+/// code-health's hour can't be read.
 #[must_use]
-pub fn notes(text: &str) -> Option<BTreeMap<String, String>> {
+pub fn notes(text: &str) -> Option<BTreeMap<String, Option<String>>> {
     let read: Value = serde_json::from_str(text).ok()?;
     Some(
         read["measures"]
@@ -538,16 +540,19 @@ pub fn notes(text: &str) -> Option<BTreeMap<String, String>> {
             .into_iter()
             .flatten()
             .filter_map(|m| {
-                let note = one_line(m["note"].as_str()?);
-                let cut = note.chars().count() > NOTE_MOST;
-                let note: String = note.chars().take(NOTE_MOST).collect();
-                Some((
-                    format!("{} in {}", m["measure"].as_str()?, m["repo"].as_str()?),
+                let note = m["note"].as_str().map(|note| {
+                    let note = one_line(note);
+                    let cut = note.chars().count() > NOTE_MOST;
+                    let note: String = note.chars().take(NOTE_MOST).collect();
                     if cut {
                         format!("{note} (cut short)")
                     } else {
                         note
-                    },
+                    }
+                });
+                Some((
+                    format!("{} in {}", m["measure"].as_str()?, m["repo"].as_str()?),
+                    note,
                 ))
             })
             .collect(),
@@ -592,11 +597,11 @@ mod tests {
             {"repo": "core", "measure": "lints-off", "note": "held"}]})
         .to_string();
         let notes = notes(&text).expect("code-health's hour read");
-        let cut = &notes["suppressions in core"];
+        let cut = notes["suppressions in core"].as_deref().unwrap_or_default();
         assert!(
             cut.chars().count() == NOTE_MOST + " (cut short)".len()
                 && cut.ends_with(" (cut short)")
-                && notes["lints-off in core"] == "held",
+                && notes["lints-off in core"].as_deref() == Some("held"),
             "a long note wasn't cut short, or a short one was: {notes:?}"
         );
     }

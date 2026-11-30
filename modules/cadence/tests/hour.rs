@@ -2,6 +2,10 @@
 //! whose check names a repository the run was given no checkout of: only
 //! the run that sends the card may keep the hour or owe anyone its drag,
 //! since a look by hand, missing the timer's checkouts, reads differently.
+//!
+//! Long because every case runs the whole hour over the one stand-in
+//! account these helpers make, which a split would copy or move to a
+//! folder of its own.
 
 use std::fmt::Write;
 use std::fs;
@@ -174,6 +178,34 @@ fn the_orchestrator_is_sent_why_a_noted_target_is_what_it_is_once_for_joel() {
     assert!(
         back.is_empty(),
         "a note told before an unread hour was told again: {back:?}"
+    );
+    // Nor is an hour its measure isn't read, as when a checkout won't give
+    // its files.
+    let unnoted = |measures: serde_json::Value| {
+        fs::write(
+            health.join("hour.json"),
+            serde_json::json!({ "measures": measures }).to_string(),
+        )
+        .expect("code-health's hour");
+    };
+    unnoted(serde_json::json!([
+        {"repo": "core", "measure": "long-files", "now": 50, "target": 98}]));
+    assert!(told().is_empty(), "an hour without the measure told a note");
+    noted("held at 30 November's count,\nas WCJQSG ruled");
+    let returned = told();
+    assert!(
+        returned.is_empty(),
+        "a note was told again when its measure came back: {returned:?}"
+    );
+    // One taken from a measure read, then given again, is told again.
+    unnoted(serde_json::json!([
+        {"repo": "core", "measure": "suppressions", "now": 564, "target": 564}]));
+    assert!(told().is_empty(), "a measure with no note told one");
+    noted("held at 30 November's count,\nas WCJQSG ruled");
+    let given = told();
+    assert!(
+        given.len() == 1,
+        "a note taken away and given again wasn't told: {given:?}"
     );
     noted("held at 564, the count of 30 November");
     let changed = told();

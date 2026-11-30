@@ -95,9 +95,10 @@
   # a machine sets, so code-health reads each hour and is handed both: a
   # repository's owner, a measure's own owner, and each target, with the
   # note saying why, its % and $ doubled, as systemd expands them in
-  # ExecStart. A note holding a backslash or a line break is refused when
-  # the machine is built, as systemd would unescape the one and split the
-  # line at the other, and code-health would stop for every repository.
+  # ExecStart. A note holding a backslash, a line feed or a carriage return
+  # is refused when the machine is built, as systemd would unescape the one
+  # and end the line at the others, and code-health would stop for every
+  # repository.
   code-health-reads-hourly-against-targets =
     let
       noted =
@@ -143,6 +144,7 @@
         ]
         && refused "held as C:\\dev holds it"
         && refused "held at\nthree"
+        && refused "held at\rthree"
         && handed [
           "--owner"
           "some=someone"

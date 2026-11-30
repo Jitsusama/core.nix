@@ -102,15 +102,16 @@ in
             description = "The most each measure should be, by its name; a measure left out is unjudged.";
           };
           notes = lib.mkOption {
-            # One line with no backslash, since systemd unescapes a
-            # backslash in ExecStart and a line break splits it, and a
-            # broken ExecStart stops code-health for every repository.
-            type = lib.types.attrsOf (lib.types.strMatching "[^\n\\\\]*");
+            # No control character nor backslash, since systemd unescapes a
+            # backslash in ExecStart and ends its line at a line feed or a
+            # carriage return, and a broken ExecStart stops code-health for
+            # every repository.
+            type = lib.types.attrsOf (lib.types.strMatching "[^[:cntrl:]\\\\]*");
             default = { };
             example = {
               suppressions = "held at today's count, since each already says why";
             };
-            description = "Why a measure's target is what it is, by its name, in one line with no backslash, told Joel through cadence's hour when it first appears or changes.";
+            description = "Why a measure's target is what it is, by its name, in one line with no control character or backslash, told Joel through cadence's hour when it first appears or changes.";
           };
           owner = lib.mkOption {
             type = lib.types.nullOr lib.types.str;

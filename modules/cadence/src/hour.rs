@@ -249,7 +249,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 /// there and can overrule it"). The card goes to no session, so a note is
 /// said for Joel, which the orchestrator is sent to carry to him, and only
 /// the hour it's first given or changes, as one told every hour is busy
-/// work; one taken away is forgotten, so it's told again if it comes back.
+/// work; one taken from a measure read is forgotten, so it's told again if
+/// it comes back, while one whose measure isn't read this hour stays told.
 fn after_card(
     card: &mut String,
     kept: &Kept,
@@ -266,15 +267,19 @@ fn after_card(
     let Some(notes) = measures::notes(&health) else {
         return;
     };
-    for (what, note) in &notes {
-        if kept.notes.get(what) != Some(note) {
+    for (what, note) in notes {
+        let Some(note) = note else {
+            next.notes.remove(&what);
+            continue;
+        };
+        if kept.notes.get(&what) != Some(&note) {
             let _ = writeln!(
                 card,
                 "{FOR_JOEL}why the target for {what} is what it is: {note}"
             );
         }
+        next.notes.insert(what, note);
     }
-    next.notes = notes;
 }
 
 /// Reads what the nodes of `realms` say into `measures`: how crowded their
