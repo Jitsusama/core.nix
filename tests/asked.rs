@@ -157,15 +157,59 @@ fn bare_says_what_it_is_and_where_its_help_is() {
 
 #[test]
 fn a_failure_of_the_work_still_ends_one() {
-    let ran = mycelium(&["sessions"], None);
-    assert_eq!(
-        ran.status.code(),
-        Some(1),
-        "no realm is the work's failure, not a wrong ask"
-    );
+    // A realm no node serves, so the node can't be reached: the work's
+    // failure, not the words'.
+    let ran = mycelium(&["sessions"], Some("asked-rs-has-no-node"));
+    let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(1), "{stderr}");
+    assert!(stderr.starts_with("mycelium: "), "said as before: {stderr}");
+}
+
+#[test]
+fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
+    for (words, said_first) in [
+        (&["sessions"][..], "mycelium: say which realm"),
+        (
+            &["--realm", "no/such", "sessions"],
+            "mycelium: \"no/such\" is not a realm",
+        ),
+        (
+            &[
+                "--realm", "work", "holds", "h0", "attach", "--tree", "clean",
+            ],
+            "mycelium: --tree is for holds ID end",
+        ),
+    ] {
+        let ran = mycelium(words, None);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{words:?}: {stderr}");
+        assert!(stderr.starts_with(said_first), "{words:?}: {stderr}");
+    }
+}
+
+#[test]
+fn a_wrong_ask_said_into_the_journal_marks_every_line_an_error() {
+    use std::os::unix::fs::MetadataExt as _;
+    let home = tempfile::tempdir().expect("a home");
+    let journal = home.path().join("journal");
+    let stream = std::fs::File::create(&journal).expect("a journal");
+    let facts = stream.metadata().expect("its facts");
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .arg("netwerks")
+        .env("HOME", home.path())
+        .env("NO_COLOR", "1")
+        .env("JOURNAL_STREAM", format!("{}:{}", facts.dev(), facts.ino()))
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("COLUMNS")
+        .stderr(stream)
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(ran.status.code(), Some(64));
+    let said = std::fs::read_to_string(&journal).expect("what it said");
+    assert!(!said.is_empty(), "it said something");
     assert!(
-        said(&ran.stderr).starts_with("mycelium: say which realm"),
-        "said as before: {}",
-        said(&ran.stderr)
+        said.lines().all(|line| line.starts_with("<3>")),
+        "every line marked: {said}"
     );
 }

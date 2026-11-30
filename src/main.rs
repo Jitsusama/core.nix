@@ -1872,11 +1872,43 @@ fn main() -> ExitCode {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
             // leaves it, the failure still ends as one rather than a panic.
             // Its one line is what the tests and callers read, so it stays
-            // as it was; it ends 1, the shared table's `failed`.
+            // as it was; it ends 1, the shared table's `failed`, or 64,
+            // its `usage`, where the words asked what can't be done.
             tell!("mycelium: {error}");
-            ExitCode::from(Exit::Failed.code())
+            let exit = if is_asked_wrongly(&error) {
+                Exit::Usage
+            } else {
+                Exit::Failed
+            };
+            ExitCode::from(exit.code())
         }
     }
+}
+
+/// Why the words of a command line clap read ask what can't be done, as
+/// holds' `--tree` given to a hold that isn't ending: a wrong ask that
+/// mycelium, not clap, tells, so it ends 64 as clap's do.
+#[derive(Debug)]
+struct AskedWrongly(String);
+
+impl std::fmt::Display for AskedWrongly {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for AskedWrongly {}
+
+/// The error that says the command line asked wrongly, and `why`.
+fn asked_wrongly_by(why: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, AskedWrongly(why.into()))
+}
+
+/// Whether `error` is one [`asked_wrongly_by`] made.
+fn is_asked_wrongly(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.downcast_ref::<AskedWrongly>().is_some())
 }
 
 /// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
@@ -2129,17 +2161,13 @@ fn orchestrates(
     reason = "one arm per action, each handing it on, reads best as one table"
 )]
 fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Result<ExitCode> {
-    let realm = realm.ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "say which realm, with --realm or MYCELIUM_REALM",
-        )
-    })?;
+    let realm =
+        realm.ok_or_else(|| asked_wrongly_by("say which realm, with --realm or MYCELIUM_REALM"))?;
     let realm = realm_named(realm)?;
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     if let Some(asked) = tree(&action) {
-        let asked = asked.map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
+        let asked = asked.map_err(asked_wrongly_by)?;
         return in_tree(&socket, &realm, asked);
     }
     let ran = match action {
@@ -2491,10 +2519,9 @@ fn realm_named(realm: String) -> io::Result<String> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
     {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{realm:?} is not a realm: use letters, digits, - and _"),
-        ));
+        return Err(asked_wrongly_by(format!(
+            "{realm:?} is not a realm: use letters, digits, - and _"
+        )));
     }
     Ok(realm)
 }
@@ -2545,8 +2572,7 @@ fn demand_given(
     makes_within: Option<PathBuf>,
 ) -> io::Result<node::demand::Given> {
     Ok(node::demand::Given {
-        via_marks: node::demand::via_marks(programs, via_marks)
-            .map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?,
+        via_marks: node::demand::via_marks(programs, via_marks).map_err(asked_wrongly_by)?,
         makes_within,
     })
 }
@@ -3385,7 +3411,7 @@ fn in_swarm(
         let mut out = io::stdout().lock();
         return typed.iter().try_for_each(|name| writeln!(out, "{name}"));
     }
-    match swarm_asked(words).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))? {
+    match swarm_asked(words).map_err(asked_wrongly_by)? {
         SwarmAsked::Show(team) => swarm(socket, realm, team.as_deref(), json),
         SwarmAsked::Say { name, words, now } => {
             steer_swarm(socket, realm, Act::Say { words, now }, &name)

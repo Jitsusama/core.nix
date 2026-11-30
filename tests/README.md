@@ -7,10 +7,11 @@ The rest of the tests sit beside the code they prove, in `src/`.
 
 - `asked.rs`: the command line ending by core.nix's terminal kit's
   table, with a realm set and without: a wrong ask 64, said as the kit
-  says a failure with what to try and no journal marks where stderr
-  isn't the journal's, a group with none of its commands showing its
-  help and ending 64, help, the version and bare `mycelium` 0, and a
-  run's own failure still 1 with its line as before
+  says a failure with what to try, each line marked where stderr is
+  the journal's and none where it isn't, words mycelium itself
+  refuses 64 with their line, a group with none of its commands
+  showing its help and ending 64, help, the version and bare
+  `mycelium` 0, and a run's own failure still 1 with its line
 - `declared.rs`: a node given `--declared` saying its machine as that
   file declares, never as the account's own declaration says
 - `forages.rs`: the node's forage records made for ten thousand cells

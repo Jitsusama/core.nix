@@ -256,7 +256,8 @@ mycelium --realm work holds
 mycelium --realm work holds 5b992038 attach
 ```
 
-Bare `mycelium` lists every command, and each command's `--help` says
+Bare `mycelium` says what it is, an example and where its help is;
+`mycelium --help` lists every command, and each command's `--help` says
 what it does in a line and gives an example to type.
 
 ## Lineage
