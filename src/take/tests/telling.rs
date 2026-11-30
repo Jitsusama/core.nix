@@ -109,10 +109,10 @@ fn nothing_an_asker_names_starts_a_line_of_its_own_in_the_log() {
         Some("tern\ntake asked of osprey".to_owned()),
     );
     let take = harness_at("/nix/store/abc\ntake of skiff ended: took");
-    let asked = told::asked(&asker, "kestrel\nwren", &take);
-    assert_eq!(asked.lines().count(), 1, "{asked}");
-    let ended = told::ended(&asker, "kestrel\nwren", &take, &Err("no".to_owned()));
-    assert_eq!(ended.lines().count(), 1, "{ended}");
+    let line = told::asked(&asker, "kestrel\nwren", &take);
+    assert_eq!(line.lines().count(), 1, "{line}");
+    let line = told::ended(&asker, "kestrel\nwren", &take, &Err("no".to_owned()));
+    assert_eq!(line.lines().count(), 1, "{line}");
     let long = harness_at(&"a".repeat(100_000));
     assert!(
         told::asked(&asker, "kestrel", &long).len() < 2_000,
