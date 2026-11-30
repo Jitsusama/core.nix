@@ -81,19 +81,19 @@ pub fn built(
     after: &Derivations,
 ) -> Result<Built, String> {
     let began = Instant::now();
-    let [ruled, blocking, quarantined] = ordered(targets, held, rules);
+    let [first, blocking, quarantined] = ordered(targets, held, rules);
     let mut sent = Sent {
         passed: true,
         there: false,
         bytes: None,
         failed: BTreeSet::new(),
     };
-    if !ruled.is_empty() {
-        sent = build(flake, system, &ruled, after)?;
+    if !first.is_empty() {
+        sent = build(flake, system, &first, after)?;
         if !sent.passed {
             eprintln!("changed-checks: a repository rule failed, so nothing else was built");
             return Ok(Built {
-                checks: ruled.len(),
+                checks: first.len(),
                 took: began.elapsed(),
                 sent,
             });
@@ -148,8 +148,8 @@ fn ordered<'a>(
         .iter()
         .map(String::as_str)
         .partition(|name| quarantine::find(held, name).is_some());
-    let (ruled, blocking) = blocking.into_iter().partition(|name| rules.contains(*name));
-    [ruled, blocking, quarantined]
+    let (first, blocking) = blocking.into_iter().partition(|name| rules.contains(*name));
+    [first, blocking, quarantined]
 }
 
 /// The build `before` and the build `after` it, as one: it passed when
@@ -353,7 +353,7 @@ mod tests {
 
     #[test]
     fn two_builds_joined_pass_only_together_and_sent_what_both_sent() {
-        let sent = |passed, bytes, failed: &[&str]| Sent {
+        let sent = |passed, bytes: Option<u64>, failed: &[&str]| Sent {
             passed,
             there: bytes.is_some(),
             bytes,
