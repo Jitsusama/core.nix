@@ -3205,8 +3205,10 @@ impl<S: Store> End<S> {
         self.send_held_back(moved, writing).await
     }
 
-    /// Takes a message from the other end, and sends it what it answers
-    /// if that was held back, since a peer there asked it.
+    /// Takes a message from the other end, and judges again what it
+    /// answers if that was held back, sending it once a peer there can use
+    /// it: an answer proves the far end saw the message, not that the
+    /// peer it names is there.
     async fn take_message(
         &mut self,
         id: &str,
@@ -3221,7 +3223,7 @@ impl<S: Store> End<S> {
         }
         match answered {
             Some(answered) if self.held_back.ids.contains(&answered) => {
-                self.send_messages(vec![answered], writing, false).await
+                self.send_messages(vec![answered], writing, true).await
             }
             _ => Ok(()),
         }
