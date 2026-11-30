@@ -264,6 +264,18 @@ fn shared(address: SocketAddr) -> io::Result<TcpListener> {
     Ok(listener)
 }
 
+/// A relay's own way: a port only it listens on, which it keeps once told
+/// to leave until nothing has passed for `lingers`.
+pub struct Own {
+    pub listener: TcpListener,
+    pub lingers: Duration,
+    /// Called as the relay is told to leave, to note the way for a copy
+    /// back (`ways.rs`), and held until the relay ends. Only then may the
+    /// shared port reach a successor, so a copy back that fails before
+    /// tries no other way, which would copy everything twice.
+    pub noted: Box<dyn FnOnce() -> Option<crate::ways::Noted> + Send>,
+}
+
 impl Relay {
     /// Passes on every connection `listeners` take, each in a thread of its
     /// own, until `leaving` is set; then takes those already waiting,
@@ -275,12 +287,13 @@ impl Relay {
     pub fn serve(
         &self,
         listeners: Vec<TcpListener>,
-        own: Option<(TcpListener, Duration)>,
+        own: Option<Own>,
         leaving: &AtomicBool,
     ) -> bool {
-        let (own, lingers) = own.map_or((Vec::new(), Duration::ZERO), |(own, lingers)| {
-            (vec![own], lingers)
+        let (own, lingers, mut noting) = own.map_or((Vec::new(), Duration::ZERO, None), |own| {
+            (vec![own.listener], own.lingers, Some(own.noted))
         });
+        let mut noted = None;
         let mut shared = listeners;
         let within = libc::c_int::try_from(HEARD_WITHIN.as_millis()).unwrap_or(100);
         let mut passing = Vec::new();
@@ -300,6 +313,7 @@ impl Relay {
                 if own.is_empty() {
                     break;
                 }
+                noted = noting.take().and_then(|note| note());
                 quiet_since = Some(Instant::now());
             }
             let mut polled: Vec<libc::pollfd> = shared
@@ -334,6 +348,7 @@ impl Relay {
                 return true;
             }
         }
+        drop(noted);
         drop(own);
         for pass in passing {
             let _ = pass.join();
@@ -689,6 +704,7 @@ mod tests {
     #[test]
     fn a_relay_told_to_leave_keeps_its_own_way_until_it_goes_quiet() {
         static LEAVING: AtomicBool = AtomicBool::new(false);
+        static NOTED: AtomicBool = AtomicBool::new(false);
         let far = TcpListener::bind("127.0.0.1:0").expect("a port");
         let own = TcpListener::bind("127.0.0.1:0").expect("its own way");
         own.set_nonblocking(true).expect("non-blocking");
@@ -699,9 +715,26 @@ mod tests {
         // Well past the shared port's check below, so a loaded machine
         // never sees it go quiet before the caller dials its own way.
         let lingers = Duration::from_secs(2);
-        let serving = thread::spawn(move || relay.serve(listeners, Some((own, lingers)), &LEAVING));
+        let own = Own {
+            listener: own,
+            lingers,
+            noted: Box::new(|| {
+                NOTED.store(true, Ordering::SeqCst);
+                None
+            }),
+        };
+        let serving = thread::spawn(move || relay.serve(listeners, Some(own), &LEAVING));
+        thread::sleep(HEARD_WITHIN * 3);
+        assert!(
+            !NOTED.load(Ordering::SeqCst),
+            "its way was noted before it was told to leave"
+        );
         LEAVING.store(true, Ordering::SeqCst);
         thread::sleep(HEARD_WITHIN * 3);
+        assert!(
+            NOTED.load(Ordering::SeqCst),
+            "its way wasn't noted as it was told to leave"
+        );
         assert!(
             TcpStream::connect(&at).is_err(),
             "the shared port still took one"

@@ -580,19 +580,23 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
         ));
     }
     // The builder's own way, a port of this machine's that only this
-    // relay listens on, noted for a copy back that finds the shared port
-    // handed over to a successor (`ways.rs`), and removed as it ends. Only
-    // a lender's relay, which names a file for what moved, has a lender's
-    // folder to note it in.
+    // relay listens on, noted once it's told to leave for a copy back that
+    // finds the shared port handed over to a successor (`ways.rs`), and
+    // removed as it ends. Only a lender's relay, which names a file for
+    // what moved, has a lender's folder to note it in.
     let moved = env::var_os(relay::MOVED_UP).map(PathBuf::from);
     let own = moved
         .as_ref()
         .and_then(|_| std::net::TcpListener::bind("127.0.0.1:0").ok())
-        .filter(|own| own.set_nonblocking(true).is_ok());
-    let _way = own
-        .as_ref()
-        .and_then(|own| own.local_addr().ok())
-        .and_then(|at| ways::note(moved.as_deref(), &at.to_string()));
+        .filter(|own| own.set_nonblocking(true).is_ok())
+        .and_then(|listener| {
+            let at = listener.local_addr().ok()?.to_string();
+            Some(relay::Own {
+                listener,
+                lingers: OWN_LINGERS,
+                noted: Box::new(move || ways::note(moved.as_deref(), &at)),
+            })
+        });
     // Said, so a helper offers its builder only once its way stands.
     println!("listening");
     let _ = std::io::Write::flush(&mut std::io::stdout());
@@ -610,7 +614,7 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
         gives_up: Duration::from_secs(180),
         moved: relay::Moved::named(),
     }
-    .serve(listeners, own.map(|own| (own, OWN_LINGERS)), &LEAVING);
+    .serve(listeners, own, &LEAVING);
     // serve said why as it gave up, so the kit adds nothing.
     if gave_up {
         return Err(Failure::new(
