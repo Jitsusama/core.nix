@@ -1159,8 +1159,7 @@ fn escaped(each: char, rides: bool) -> String {
 /// Whether `each` is something a mark or joiner may ride: a letter or a
 /// number, or a character of the blocks emoji are drawn from.
 fn bears_marks(each: char) -> bool {
-    each.is_alphanumeric()
-        || matches!(each, '\u{2600}'..='\u{27BF}' | '\u{1F000}'..='\u{1FAFF}')
+    each.is_alphanumeric() || matches!(each, '\u{2600}'..='\u{27BF}' | '\u{1F000}'..='\u{1FAFF}')
 }
 
 #[cfg(test)]
@@ -2924,7 +2923,7 @@ pub(super) mod tests {
         // #646's third round: a mark rides only what it can extend.
         assert_eq!(
             one_line("down\u{2800}\u{30B}; push\u{B7}\u{30E} \u{3002}\u{30B}"),
-            r#""down\u{2800}\u{30b}; push\u{b7}\u{30e} \u{3002}\u{30b}""#,
+            "\"down\u{2800}\\u{30b}; push\u{B7}\\u{30e} \u{3002}\\u{30b}\"",
             "a mark on a blank or on a stop of any script is written as its code"
         );
         assert_eq!(
