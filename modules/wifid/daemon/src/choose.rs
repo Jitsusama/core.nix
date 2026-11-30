@@ -1843,7 +1843,9 @@ impl Chooser {
             let earned_here =
                 |kept: &Kept| kept.from.as_deref() == Some(trial.from.as_str()) && now < kept.until;
             self.stood(point, measured, as_usual);
-            self.stood_at = self.moved.map(|moved| (moved, now));
+            if !badly(measured) {
+                self.stood_at = self.moved.map(|moved| (moved, now));
+            }
             if as_usual {
                 self.usually.remove(&moved);
                 if self.spurned.get(point).is_some_and(earned_here) {
@@ -3464,8 +3466,7 @@ pub(crate) mod tests {
 
     /// What a card chose on the two minutes after its trial on `DESK` stood,
     /// each carried badly, with the hall known quicker.
-    fn badly_after_a_stand(mut chooser: Chooser) -> Vec<Choice> {
-        let start = Instant::now();
+    fn badly_after_a_stand(chooser: &mut Chooser, start: Instant) -> Vec<Choice> {
         let desk = [desk_at(-45, Some(carried(20, 0.0)))];
         let slow = carried(150, 0.0);
         let tried = chooser.choose(start, (NEAR, &slow, -45, CH6), &desk, false);
@@ -3489,8 +3490,9 @@ pub(crate) mod tests {
 
     #[test]
     fn a_trial_that_stood_and_then_carries_badly_leaves_inside_its_settle() {
+        let mut chooser = after_a_bad_minute(NEAR);
         assert_eq!(
-            badly_after_a_stand(after_a_bad_minute(NEAR)),
+            badly_after_a_stand(&mut chooser, Instant::now()),
             [Choice::Stay, Choice::Try(HALL.into())],
             "one bad minute holds, two running leave"
         );
@@ -3499,12 +3501,96 @@ pub(crate) mod tests {
     #[test]
     fn a_settle_is_cut_short_once_an_hour_at_most() {
         let mut chooser = after_a_bad_minute(NEAR);
-        chooser.cut_short = Some(Instant::now());
+        let start = Instant::now();
+        let cut = badly_after_a_stand(&mut chooser, start);
+        assert_eq!(cut[1], Choice::Try(HALL.into()), "the first is cut short");
+
+        let minute = Duration::from_secs(60);
+        let tried = start + TRIAL + minute * 2;
+        let well = carried(20, 0.0);
+        let stood = chooser.choose(tried + TRIAL, (HALL, &well, -46, CH52), &[], false);
+        assert_eq!(stood, Choice::Stay, "the hall's trial stands");
+        let desk = [desk_at(-45, Some(carried(20, 0.0)))];
+        let lossy = carried(60, 5.0);
+        let mut choices = Vec::new();
+        for at in [tried + TRIAL + minute, tried + TRIAL + minute * 2] {
+            chooser.took_minute(at, HALL, &lossy);
+            choices.push(chooser.choose(at, (HALL, &lossy, -46, CH52), &desk, false));
+        }
 
         assert_eq!(
-            badly_after_a_stand(chooser),
+            choices,
             [Choice::Stay, Choice::Stay],
             "a settle cut short within the hour holds the next"
+        );
+    }
+
+    #[test]
+    fn a_trial_that_stood_carrying_badly_holds_its_settle() {
+        let mut chooser = after_a_bad_minute(NEAR);
+        let start = Instant::now();
+        let slow = carried(150, 0.0);
+        let desk = [desk_at(-45, Some(carried(20, 0.0)))];
+        let tried = chooser.choose(start, (NEAR, &slow, -45, CH6), &desk, false);
+        assert_eq!(tried, Choice::Try(DESK.into()), "the first move is asked");
+        let stood = chooser.choose(start + TRIAL, (DESK, &slow, -45, CH52), &[], false);
+        assert_eq!(stood, Choice::Stay, "carrying no worse, it stands");
+
+        let hall = [hall(-46, Some(20), Some(carried(20, 0.0)))];
+        let minute = Duration::from_secs(60);
+        let mut choices = Vec::new();
+        for at in [start + TRIAL + minute, start + TRIAL + minute * 2] {
+            chooser.took_minute(at, DESK, &slow);
+            choices.push(chooser.choose(at, (DESK, &slow, -45, CH52), &hall, false));
+        }
+
+        assert_eq!(
+            choices,
+            [Choice::Stay, Choice::Stay],
+            "a trial that stood as badly as the point it left isn't swapped back"
+        );
+    }
+
+    #[test]
+    fn a_back_after_a_stand_holds_its_settle() {
+        let mut chooser = after_a_bad_minute(NEAR);
+        let start = Instant::now();
+        let slow = carried(150, 0.0);
+        let desk = [desk_at(-45, Some(carried(20, 0.0)))];
+        let tried = chooser.choose(start, (NEAR, &slow, -45, CH6), &desk, false);
+        assert_eq!(tried, Choice::Try(DESK.into()), "the first move is asked");
+        let well = carried(20, 0.0);
+        let stood = chooser.choose(start + TRIAL, (DESK, &well, -45, CH52), &[], false);
+        assert_eq!(stood, Choice::Stay, "the trial stands, carrying well");
+
+        let minute = Duration::from_secs(60);
+        let hall = [hall(-46, Some(20), Some(carried(20, 0.0)))];
+        let lossy = carried(60, 5.0);
+        let mut left = None;
+        for at in [start + SETTLE, start + SETTLE + minute] {
+            chooser.took_minute(at, DESK, &lossy);
+            let choice = chooser.choose(at, (DESK, &lossy, -45, CH52), &hall, false);
+            if choice == Choice::Try(HALL.into()) {
+                left = Some(at);
+                break;
+            }
+        }
+        let left = left.expect("past its settle the card tries the hall");
+        let worse = carried(300, 5.0);
+        let back = chooser.choose(left + TRIAL, (HALL, &worse, -46, CH52), &[], false);
+        assert_eq!(back, Choice::Back(DESK.into()), "the hall's goes back");
+
+        let near = [near_at(-45, Some(carried(20, 0.0)))];
+        let mut choices = Vec::new();
+        for at in [left + TRIAL + minute * 3, left + TRIAL + minute * 4] {
+            chooser.took_minute(at, DESK, &lossy);
+            choices.push(chooser.choose(at, (DESK, &lossy, -45, CH52), &near, false));
+        }
+
+        assert_eq!(
+            choices,
+            [Choice::Stay, Choice::Stay],
+            "an earlier stand doesn't cut the settle of a back since"
         );
     }
 
