@@ -49,17 +49,17 @@ pub fn between(before: &Value, after: &Value) -> Option<Moved> {
     Some(Moved { set, unset })
 }
 
-/// `before` as `moved` leaves it, where it is an object.
-pub fn applied(before: &Value, moved: Moved) -> Option<Value> {
-    let Value::Object(before) = before else {
-        return None;
+/// Makes `moved` in `body` where it is an object, saying whether it was;
+/// anything else is left as it was.
+fn apply(body: &mut Value, moved: Moved) -> bool {
+    let Value::Object(fields) = body else {
+        return false;
     };
-    let mut after = before.clone();
     for field in &moved.unset {
-        after.remove(field);
+        fields.remove(field);
     }
-    after.extend(moved.set);
-    Some(Value::Object(after))
+    fields.extend(moved.set);
+    true
 }
 
 /// The body each session's presence last said over a link, as this end
@@ -83,20 +83,20 @@ impl Heard {
                 held,
                 started_by,
             } => {
-                let Some(before) = self.bodies.get(&session) else {
+                // Made in the body kept, so each patch copies it once.
+                let Some(body) = self.bodies.get_mut(&session) else {
                     return Err(format!(
                         "a patch of {session}, whose presence this link never heard"
                     ));
                 };
-                let Some(body) = applied(before, Moved { set, unset }) else {
+                if !apply(body, Moved { set, unset }) {
                     return Err(format!(
                         "a patch of {session}, whose presence heard was no object"
                     ));
-                };
-                self.bodies.insert(session.clone(), body.clone());
+                }
                 Ok(Frame::Presence {
+                    body: body.clone(),
                     session,
-                    body,
                     leases,
                     held,
                     started_by,
@@ -124,6 +124,12 @@ mod tests {
 
     use super::*;
 
+    /// `before` as `moved` leaves it, where it is an object.
+    fn applied(before: &Value, moved: Moved) -> Option<Value> {
+        let mut after = before.clone();
+        apply(&mut after, moved).then_some(after)
+    }
+
     fn presence(session: &str, body: Value) -> Frame {
         Frame::Presence {
             session: session.to_owned(),
@@ -143,6 +149,55 @@ mod tests {
             held: None,
             started_by: None,
         }
+    }
+
+    #[test]
+    fn a_patch_moving_no_field_keeps_the_body_and_carries_what_rides_it() {
+        // Proves a patch whose body moved not at all, as when only its
+        // leases, holder or starter did, is made whole as the body last
+        // heard with each of those it carries.
+        let mut heard = Heard::default();
+        let body = json!({"session": "a", "at": "1"});
+        heard
+            .whole(presence("a", body.clone()))
+            .expect("a presence is kept");
+        let leased = Frame::Patch {
+            session: "a".to_owned(),
+            set: Map::new(),
+            unset: Vec::new(),
+            leases: Some(vec![json!({"name": "tern"})]),
+            held: Some("wren".to_owned()),
+            started_by: Some("skiff".to_owned()),
+        };
+        assert_eq!(
+            heard.whole(leased),
+            Ok(Frame::Presence {
+                session: "a".to_owned(),
+                body,
+                leases: Some(vec![json!({"name": "tern"})]),
+                held: Some("wren".to_owned()),
+                started_by: Some("skiff".to_owned()),
+            })
+        );
+    }
+
+    #[test]
+    fn a_patch_of_a_presence_heard_as_no_object_is_refused_and_leaves_it() {
+        // Proves a patch is never made against a body that isn't an
+        // object, and the body heard stays as it was.
+        let mut heard = Heard::default();
+        heard
+            .whole(presence("a", json!("a")))
+            .expect("a presence is kept");
+        let tick = Moved {
+            set: Map::from_iter([("at".to_owned(), json!("2"))]),
+            unset: Vec::new(),
+        };
+        assert_eq!(
+            heard.whole(patch("a", tick)),
+            Err("a patch of a, whose presence heard was no object".to_owned())
+        );
+        assert_eq!(heard.bodies.get("a"), Some(&json!("a")));
     }
 
     #[test]
