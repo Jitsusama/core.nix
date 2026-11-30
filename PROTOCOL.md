@@ -182,7 +182,7 @@ same code, each line a JSON value:
 1. `{"Hello": {"machine", "realm", "version", "facts", "starts",
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
-   "parks", "plain_runs", "hands", "patches"}}`, first,
+   "parks", "plain_runs", "hands", "patches", "takes"}}`, first,
    from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -215,7 +215,9 @@ same code, each line a JSON value:
    hands a lend it is handed to its node, as below; an end older than
    it is handed none. `patches` says it takes a presence as what moved
    of it (`Patch`, below); an end older than it would skip one and keep
-   the presence it had, so it is sent each whole.
+   the presence it had, so it is sent each whole. `takes` says it is
+   asked to take a signed build (`Take`, below); an end older than it
+   is asked none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -599,6 +601,22 @@ same code, each line a JSON value:
     keeps, or as `{"hands"}` over the `Carry` connection, for one the
     other machine dialled. A worker's end drops one, since only its
     maker hands.
+21. `{"Take": {"ask", "from", "kind", "path"}}`: take the signed build
+    at the store path `path` on the other end's machine, `kind`
+    `mycelium` or `harness`, as a `"Take"` request says it, answered
+    by `Started`, its reply `{"Taken": taken}`. `from` is the machine
+    whose node was asked it by its own client, which the asking end
+    says as its own. The other end takes it only if its membership
+    proved which machine asked, as a pinned link key does, and `from`
+    is that machine, so a take handed on from a third machine is
+    refused; then it hands it to its own node's socket. It is sent
+    only to an end saying `takes`, and only by the end that dialled:
+    the dialled end refuses one its node asks, as it does a run. No
+    time limits the answer, since a fetch takes minutes. A machine
+    that takes mycelium restarts its node, which may end the link
+    before the answer crosses; where the other end asked its node and
+    the node went before answering, it answers for it that the
+    machine restarts.
 
 Two ends of one `version` link whichever of them is newer, for as
 long as each change keeps to three rules. A new field is optional, so
@@ -623,8 +641,8 @@ that skip.
 
 Only one link joins two machines, and whichever dialled first holds it,
 so each end carries what its own node asks of the other machine: starts,
-steers, updates, carries, ends and lends, and runs from the dialling end
-only. The
+steers, updates, carries, ends and lends, and runs and takes from the
+dialling end only. The
 dialling end runs in its node and takes them there. The dialled end runs
 in a process SSH started, outside its node, so it holds a `Carry`
 connection to its node's socket (see The Socket), asked again every
@@ -686,7 +704,7 @@ Three seams shape a link:
   the person, whose make was told `person` (`MYCELIUM_ASKER`), which
   is theirs and links as any machine of the realm does. A worker is
   asked and asks nothing back. Its end's starts, steers, updates,
-  carries, ends and runs are refused (what it asks: a carry to a
+  carries, ends, runs and takes are refused (what it asks: a carry to a
   worker is Carrying a Quest's to judge), its follows are ignored,
   and a presence of its
   naming another machine isn't kept, nor one answering to an id or
@@ -1949,6 +1967,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
+| `{"Take": {"machine", "kind", "path"}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
@@ -2014,7 +2033,8 @@ node that refuses it says why in its log, once for each reason.
 A link says `reopens` as it connects, since one older can't read a
 `Reopen`; to one that doesn't, the node hands none, and answers it
 itself as `<machine>'s link here is too old to carry a reopening`. A
-run isn't carried: it goes only where this machine dialled. It lasts
+run isn't carried, nor a take: each goes only where this machine
+dialled. It lasts
 until either hangs up, or until another link reaching the machine
 takes its place; an ask still waiting then hears that the link
 dropped.
@@ -2140,7 +2160,9 @@ update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
 macOS), and absent where none is kept, as after a reboot. It carries `at`,
 when the update ended: the updater's own where it says one, else when it
-last wrote that file, to the second.
+last wrote that file, to the second. Its `taken` is how the last signed
+build it took ended, as its node keeps it in `taken.json` in its state
+folder, and absent where it has taken none (`"Take"`, in The Socket).
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -3624,6 +3646,69 @@ and answers a JSON line a step, each with its `step`: `fetching`,
 the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
+
+`"Take"` asks `machine` to take a build it is not remade for: `kind`
+is `mycelium`, the node itself, or `harness`, what its sessions start
+with, and `path` is the build's store path. It names nothing else: no
+key, no cache and no command. This machine takes it itself, and one a
+link of this node's reaches directly is asked through that link, which
+this node must have dialled, and which the far end takes only when its
+key proved this machine asked. Any process of the node's account can
+ask through its socket.
+
+The machine taking it refuses a `path` that is not one entry of its
+store, `/nix/store`, before anything runs. It fetches the path from
+the cache its nix already substitutes from (`nix-store --realise`),
+then has nix check that the path and all it needs carry a signature
+of a key its own configuration trusts (`nix store verify
+--sigs-needed 1 --recursive`). Where either fails the take is refused
+in nix's last words, and nothing is changed. One take runs at a time, and a
+second waits its turn.
+
+A `harness` is taken by the harness's own unit, since its profile is
+root's. The node writes the path, one line, as the file `node-harness`
+in `/var/lib/node-harness/ask`, beside it under a name starting with a
+dot and then moved into place, and waits until the profile
+`/nix/var/nix/profiles/node-harness` resolves to the path, which a
+watch of that folder tells it. After a minute it refuses instead,
+saying which it found: the ask still there, which nothing read and it
+takes away, or the ask gone with the profile where it was, which is
+the unit's refusal, said in that unit's journal. A session started
+after takes the new harness, and those running keep theirs.
+
+`mycelium` is taken by the node's own link, `links/mycelium` in its
+state folder, which its unit resolves as it starts the node. A path
+holding no `bin/mycelium` to run is refused. The node records what the
+link named, the path and a count of starts beside it as
+`links/mycelium.was`, points the link at the path by a sibling link
+moved over it, answers `restarting` and stops as its service
+manager's stop does, to be started again on the build. While that
+record is there another take of mycelium is refused, saying to ask
+again once the first has ended.
+
+A node that starts with that record is the build taken. It counts its
+start in the record, then asks its own socket what `mycelium health`
+asks, its machines and its sessions. Answered within two minutes, the
+record is let go and the take stands. Refused, or unanswered by then,
+it points the link back at what the record says it named, or takes
+the link away where it named nothing, and stops to be started on the
+build it ran before. A node that starts with a record already
+counting a start crashed or was stopped before it proved itself: it
+points the link back at once and ends. A build that dies before it
+reads the record is started again on itself, which only what starts
+it could count.
+
+`taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
+`took`, or `pointed back` with `why`, and `at` when, to the second. It
+is kept as the machine's `taken` fact, which is the record, since a
+node that restarts answers before it knows. An answer alone may say
+`restarting`, which is never kept. The node asked to have another
+machine take mycelium so waits, once that machine says it restarts
+or its link drops after the ask went, until the machine's `taken`
+fact names the path and differs from the one it said before the ask,
+and answers that. After five minutes it refuses instead, saying the
+link isn't back and that the fact says once it is. A machine asked to
+take mycelium itself answers `restarting` alone.
 
 `"Run"` runs `command` on the machine placement chooses for `work`,
 never on one made for it, in `folder` as for `"Start"`, through the
