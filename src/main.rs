@@ -1591,26 +1591,14 @@ struct ReceptorSaid {
 fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     use mycelium::receptor::{self, Counts, Record, Source, State};
     let word = |what: &str, value: &str| {
-        serde_json::from_value(serde_json::Value::from(value)).map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{value:?} is no receptor's {what}"),
-            )
-        })
+        serde_json::from_value(serde_json::Value::from(value))
+            .map_err(|_| asked_wrongly_by(format!("{value:?} is no receptor's {what}")))
     };
-    let source = Source::named(&said.source).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{:?} is no receptor's source", said.source),
-        )
-    })?;
+    let source = Source::named(&said.source)
+        .ok_or_else(|| asked_wrongly_by(format!("{:?} is no receptor's source", said.source)))?;
     let state: State = word("state", &said.state)?;
-    let keeps_none = |what: &str| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("the {} receptor keeps no {what}", source.name()),
-        )
-    };
+    let keeps_none =
+        |what: &str| asked_wrongly_by(format!("the {} receptor keeps no {what}", source.name()));
     if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }
@@ -1626,6 +1614,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
         .map(|event| {
             mycelium::feed::event_of(event)
                 .map(|named| (named, mycelium::feed::Reason::SummaryWritten))
+                .map_err(|error| asked_wrongly_by(error.to_string()))
         })
         .collect::<io::Result<Vec<_>>>()?;
     let items = match source {
@@ -1635,6 +1624,7 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
                 .map(|item| {
                     mycelium::feed::change_of(item, &said.owners)
                         .map(|named| (named, mycelium::feed::Reason::ReviewAsked))
+                        .map_err(|error| asked_wrongly_by(error.to_string()))
                 })
                 .collect::<io::Result<Vec<_>>>()?,
         ),
@@ -1659,6 +1649,9 @@ fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     };
     let folder = receptor::folder(&said.state_folder.unwrap_or_else(place::state));
     let realm = record.realm.clone();
+    // The round and counts are the words' own, so bounds they break are
+    // asked wrongly; whether the process lives is judged after, by admits.
+    receptor::sound(&record).map_err(|error| asked_wrongly_by(error.to_string()))?;
     receptor::admits(&record, &realm, &receptor::Here)?;
     // The items go first, so the node, woken by the record, reads the
     // items it was written beside rather than those before them.
@@ -1886,11 +1879,62 @@ fn main() -> ExitCode {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
             // leaves it, the failure still ends as one rather than a panic.
             // Its one line is what the tests and callers read, so it stays
-            // as it was; it ends 1, the shared table's `failed`.
-            tell!("mycelium: {error}");
-            ExitCode::from(Exit::Failed.code())
+            // as it was, marked an error only where stderr is the
+            // journal's, which takes the mark off; it ends 1, the shared
+            // table's `failed`, or 64, its `usage`, where the words asked
+            // what can't be done.
+            let said = format!("mycelium: {error}\n");
+            let said = if Environment::here().journal {
+                journal_marked(&said)
+            } else {
+                said
+            };
+            let _ = io::stderr().lock().write_all(said.as_bytes());
+            let exit = if is_asked_wrongly(&error) {
+                Exit::Usage
+            } else {
+                Exit::Failed
+            };
+            ExitCode::from(exit.code())
         }
     }
+}
+
+/// `said` with each line marked an error, as the journal reads a line
+/// starting `<3>`, each line ended.
+fn journal_marked(said: &str) -> String {
+    said.lines().fold(String::new(), |mut marked, line| {
+        marked.push_str("<3>");
+        marked.push_str(line);
+        marked.push('\n');
+        marked
+    })
+}
+
+/// Why the words of a command line clap read ask what can't be done, as
+/// holds' `--tree` given to a hold that isn't ending: a wrong ask that
+/// mycelium, not clap, tells, so it ends 64 as clap's do.
+#[derive(Debug)]
+struct AskedWrongly(String);
+
+impl std::fmt::Display for AskedWrongly {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for AskedWrongly {}
+
+/// The error that says the command line asked wrongly, and `why`.
+fn asked_wrongly_by(why: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, AskedWrongly(why.into()))
+}
+
+/// Whether `error` is one [`asked_wrongly_by`] made.
+fn is_asked_wrongly(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(|inner| inner.downcast_ref::<AskedWrongly>().is_some())
 }
 
 /// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
@@ -2072,12 +2116,7 @@ fn ended(failure: &Failure, environment: &Environment) -> ExitCode {
     );
     let said = failure.text(&pen, Room::of_stderr(environment), false);
     let said = if environment.journal {
-        said.lines().fold(String::new(), |mut marked, line| {
-            marked.push_str("<3>");
-            marked.push_str(line);
-            marked.push('\n');
-            marked
-        })
+        journal_marked(&said)
     } else {
         said
     };
@@ -2143,17 +2182,24 @@ fn orchestrates(
     reason = "one arm per action, each handing it on, reads best as one table"
 )]
 fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Result<ExitCode> {
-    let realm = realm.ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "say which realm, with --realm or MYCELIUM_REALM",
-        )
-    })?;
-    let realm = realm_named(realm)?;
+    // A link key's pinned line is no asker's words: its dialler passes the
+    // code on, so a realm it gets wrong fails rather than being asked
+    // wrongly, as a host its client asks for does.
+    let pinned = matches!(action, Action::Ssh { from: Some(_), .. });
+    let realm = realm
+        .ok_or_else(|| asked_wrongly_by("say which realm, with --realm or MYCELIUM_REALM"))
+        .and_then(realm_named)
+        .map_err(|error| {
+            if pinned {
+                io::Error::new(io::ErrorKind::InvalidInput, error.to_string())
+            } else {
+                error
+            }
+        })?;
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     if let Some(asked) = tree(&action) {
-        let asked = asked.map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
+        let asked = asked.map_err(asked_wrongly_by)?;
         return in_tree(&socket, &realm, asked);
     }
     let ran = match action {
@@ -2317,8 +2363,10 @@ fn said_text(text: String, input: impl io::Read) -> io::Result<String> {
     use std::io::Read as _;
     let refused = |why: String| io::Error::new(io::ErrorKind::InvalidInput, why);
     if text != "-" {
+        // An empty text on the command line is asked wrongly; what stdin
+        // holds is input, and refused as a failure.
         return if text.is_empty() {
-            Err(refused("nothing is said".to_owned()))
+            Err(asked_wrongly_by("nothing is said"))
         } else {
             Ok(text)
         };
@@ -2505,10 +2553,9 @@ fn realm_named(realm: String) -> io::Result<String> {
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
     {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{realm:?} is not a realm: use letters, digits, - and _"),
-        ));
+        return Err(asked_wrongly_by(format!(
+            "{realm:?} is not a realm: use letters, digits, - and _"
+        )));
     }
     Ok(realm)
 }
@@ -2559,8 +2606,7 @@ fn demand_given(
     makes_within: Option<PathBuf>,
 ) -> io::Result<node::demand::Given> {
     Ok(node::demand::Given {
-        via_marks: node::demand::via_marks(programs, via_marks)
-            .map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?,
+        via_marks: node::demand::via_marks(programs, via_marks).map_err(asked_wrongly_by)?,
         makes_within,
     })
 }
@@ -3400,7 +3446,7 @@ fn in_swarm(
         let mut out = io::stdout().lock();
         return typed.iter().try_for_each(|name| writeln!(out, "{name}"));
     }
-    match swarm_asked(words).map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))? {
+    match swarm_asked(words).map_err(asked_wrongly_by)? {
         SwarmAsked::Show(team) => swarm(socket, realm, team.as_deref(), json),
         SwarmAsked::Say { name, words, now } => {
             steer_swarm(socket, realm, Act::Say { words, now }, &name)
@@ -4122,7 +4168,14 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
     } = asked;
     let target = match (id, host, session) {
         (Some(id), _, _) => rejoin::Target::Held(id),
-        (None, Some(host), Some(conversation)) => rejoin::Target::Hosted { host, conversation },
+        (None, Some(host), Some(conversation)) => {
+            // Judged here, where the host is this command line's word, so a
+            // misnamed one ends alike whether it is joined here or `--on`
+            // another machine, and not in attach_hosted, which a link key's
+            // ask reaches too.
+            hosted_attach::host_of(realm, &host).map_err(asked_wrongly_by)?;
+            rejoin::Target::Hosted { host, conversation }
+        }
         _ => unreachable!("an attach names a held id or a host and a session"),
     };
     match (on, target) {
@@ -4392,9 +4445,33 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        held_through, in_place, kit, mistake, need, orchestrates, processes_here, reader_left,
-        said_text, swarm_asked, tree, width, within, write_line,
+        asked_wrongly_by, demand_given, held_through, in_place, is_asked_wrongly, journal_marked,
+        kit, mistake, need, orchestrates, processes_here, reader_left, said_text, swarm_asked,
+        tree, width, within, write_line,
     };
+
+    #[test]
+    fn a_via_marks_naming_no_via_is_asked_wrongly() {
+        let marks = mycelium::made::Via::of("nowhere={}").expect("marks");
+        let Err(refused) = demand_given(&[], vec![marks], None) else {
+            panic!("no --via dials it, so it is refused");
+        };
+        assert!(is_asked_wrongly(&refused), "{refused}");
+    }
+
+    #[test]
+    fn only_a_refusal_made_as_asked_wrongly_ends_as_one() {
+        assert!(is_asked_wrongly(&asked_wrongly_by("say which realm")));
+        // The same kind made anywhere else is the work's failure, ending 1.
+        let plain = io::Error::new(io::ErrorKind::InvalidInput, "say which realm");
+        assert!(!is_asked_wrongly(&plain));
+        assert!(!is_asked_wrongly(&io::Error::other("gone")));
+    }
+
+    #[test]
+    fn the_journal_marks_every_line_and_ends_each() {
+        assert_eq!(journal_marked("one\ntwo"), "<3>one\n<3>two\n");
+    }
 
     #[test]
     fn the_cloud_is_a_need_with_no_value() {
@@ -4524,6 +4601,14 @@ mod tests {
         ] {
             assert_eq!(said(text, input), Err(io::ErrorKind::InvalidInput), "{why}");
         }
+        let refusal = |text: &str, input: &[u8]| {
+            is_asked_wrongly(&said_text(text.to_owned(), input).expect_err("refused"))
+        };
+        assert!(refusal("", b""), "words given empty are asked wrongly");
+        assert!(
+            !refusal("-", b"\n"),
+            "what input holds is the input's failure"
+        );
         let most = "a".repeat(SAID_MOST);
         assert_eq!(
             said("-", format!("{most}\r\n").as_bytes()).map(|text| text.len()),

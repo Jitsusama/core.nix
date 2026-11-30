@@ -201,7 +201,12 @@ fn refused(why: impl Into<String>) -> io::Error {
 /// second to a day, and no count past today's. Held as a record is
 /// written and again as it is read, so a file written by hand keeps them
 /// too.
-fn sound(record: &Record) -> io::Result<()> {
+///
+/// # Errors
+///
+/// When the record reads more often than it could or less than daily,
+/// or counts more in an hour, or addressed, than today.
+pub fn sound(record: &Record) -> io::Result<()> {
     if record.every == 0 || record.every > LONGEST_ROUND_SECS {
         return Err(refused(format!(
             "a receptor reads every 1 to {LONGEST_ROUND_SECS} seconds, not {}",
