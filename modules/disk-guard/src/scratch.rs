@@ -149,7 +149,7 @@ pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
             meta.is_dir().then(|| (meta.modified().ok(), tmp))
         })
         .collect();
-    quests.sort_by(|a, b| b.0.cmp(&a.0));
+    quests.sort_by_key(|(written, _)| std::cmp::Reverse(*written));
     let mut heard = Vec::new();
     for (_, tmp) in quests {
         heard.extend(folders(&tmp));
