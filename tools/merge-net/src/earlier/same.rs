@@ -386,12 +386,15 @@ fn ships(path: &str) -> bool {
 }
 
 /// Whether the Rust file `path` is one Cargo builds for tests alone, as
-/// the repo at `repo` holds it at either of `commits`: under the `tests`
+/// the repo at `repo` holds it at both of `commits`: under the `tests`
 /// folder beside a crate's `Cargo.toml`, its integration tests, or under
 /// the folder of a `tests.rs`, that test module's own modules. On 30
 /// November #7736 moved past its round by model-relay's `tests/relay.rs`
 /// alone and was refused. A `tests` folder beside neither stays code, as
-/// core's rules and the planted crates its checks read are.
+/// core's rules and the planted crates its checks read are. The marker
+/// must stand at both, since a `tests.rs` is a test itself, left out of
+/// the patch id, so a head adding one would make the code beside it a
+/// test and merge on an older round.
 fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
     let Some((folder, _)) = path
         .strip_suffix(".rs")
@@ -402,7 +405,7 @@ fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
     let holds = |file: &str| {
         [commits.0, commits.1]
             .iter()
-            .any(|commit| git_at(repo, &["cat-file", "-e", &format!("{commit}:{file}")]).is_ok())
+            .all(|commit| git_at(repo, &["cat-file", "-e", &format!("{commit}:{file}")]).is_ok())
     };
     let parts: Vec<&str> = folder.split('/').collect();
     parts.iter().enumerate().any(|(at, part)| {
@@ -421,7 +424,7 @@ fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
 }
 
 /// The test paths among the lines of `said`, sorted: those [`is_test`]
-/// names, and the Cargo tests the repo at `repo` holds at either of
+/// names, and the Cargo tests the repo at `repo` holds at both of
 /// `commits`.
 fn tests_among(repo: &Path, commits: (&str, &str), said: &str) -> Vec<String> {
     let mut tests: Vec<String> = said

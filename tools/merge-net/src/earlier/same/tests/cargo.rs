@@ -62,12 +62,32 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         past(&planted).is_empty(),
         "a head moved by a planted crate's file was read"
     );
+    // A head that adds the marker itself, a test left out of the patch
+    // id, can't make the code beside it a test.
+    git_in(&repo, &["checkout", "-q", &reviewed]);
+    fs::write(repo.join("planted/tests.rs"), "").unwrap();
+    fs::write(repo.join("planted/tests/lib.rs"), "one\ntwo\n").unwrap();
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "marked"]);
+    let marked = git_in(&repo, &["rev-parse", "HEAD"]);
+    assert!(
+        past(&marked).is_empty(),
+        "a head that added its own tests.rs beside planted code was read"
+    );
+    assert!(
+        !cargo_test(&repo, (&reviewed, &marked), "planted/tests/lib.rs"),
+        "a marker standing only at the later commit made code a test"
+    );
     for (path, cargo) in [
         ("relay/tests/relay.rs", true),
         ("relay/src/far/tests/case.rs", true),
         ("planted/tests/lib.rs", false),
         ("relay/src/lib.rs", false),
         ("relay/tests/relay.txt", false),
+        // Only the folder right above a tests folder says what it holds,
+        // never one further up.
+        ("relay/src/tests/helper.rs", false),
+        ("relay/src/far/deep/tests/x.rs", false),
     ] {
         assert_eq!(
             cargo_test(&repo, (&base, &planted), path),
