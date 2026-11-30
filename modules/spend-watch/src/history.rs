@@ -509,11 +509,12 @@ fn set_aside(
                 for (put, (from, to)) in moved.iter().enumerate() {
                     if let Err(back) = rename(to, from) {
                         // Only the history's own put-back keeps its logs
-                        // with it; a log's comes after the history is back.
-                        let with = if put == 0 {
-                            "with what moved with it"
-                        } else {
-                            "apart from its history, which is back"
+                        // with it, and only when one moved after it; a
+                        // log's comes after the history is back.
+                        let with = match (put, moved.len()) {
+                            (0, 1) => "alone, as nothing moved with it",
+                            (0, _) => "with what moved with it",
+                            _ => "apart from its history, which is back",
                         };
                         why.push(format!(
                             "couldn't put {} back, so it's kept at {}, {with}: {back}",
@@ -1736,10 +1737,12 @@ mod tests {
         );
     }
 
-    // A move that fails partway puts back what it moved, so the history is
-    // whole where it was and the next open meets the same failure.
-    #[test]
-    fn a_set_aside_that_fails_partway_puts_back_what_it_moved() {
+    type Kept = std::path::PathBuf;
+
+    /// A folder holding a history, its log and its index, each with its
+    /// own words, and where a set-aside of it goes: the folder, the
+    /// history, its log, its index and the set-aside, in that order.
+    fn a_history_with_its_log() -> (tempfile::TempDir, Kept, Kept, Kept, Kept) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history.db");
         let wal = dir.path().join("history.db-wal");
@@ -1748,6 +1751,14 @@ mod tests {
         fs::write(&path, "kept").unwrap();
         fs::write(&wal, "its log").unwrap();
         fs::write(&shm, "its index").unwrap();
+        (dir, path, wal, shm, aside)
+    }
+
+    // A move that fails partway puts back what it moved, so the history is
+    // whole where it was and the next open meets the same failure.
+    #[test]
+    fn a_set_aside_that_fails_partway_puts_back_what_it_moved() {
+        let (dir, path, wal, shm, aside) = a_history_with_its_log();
         let why = set_aside(&path, &aside, |from, to| {
             if from == shm {
                 Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
@@ -1851,14 +1862,7 @@ mod tests {
     // moved where it is, and says so, rather than replacing the other.
     #[test]
     fn a_put_back_never_replaces_a_history_built_since() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("history.db");
-        let wal = dir.path().join("history.db-wal");
-        let shm = dir.path().join("history.db-shm");
-        let aside = dir.path().join("history.db.schema-0");
-        fs::write(&path, "kept").unwrap();
-        fs::write(&wal, "its log").unwrap();
-        fs::write(&shm, "its index").unwrap();
+        let (dir, path, wal, shm, aside) = a_history_with_its_log();
         let why = set_aside(&path, &aside, |from, to| {
             if from == shm {
                 fs::write(&path, "another's new history").unwrap();
@@ -1888,18 +1892,38 @@ mod tests {
         );
     }
 
+    // A history whose put-back is blocked before any log moved is said as
+    // kept alone, never with what moved with it, as nothing did.
+    #[test]
+    fn a_history_kept_aside_before_its_log_moved_is_said_alone() {
+        let (_dir, path, wal, _shm, aside) = a_history_with_its_log();
+        let why = set_aside(&path, &aside, |from, to| match from {
+            from if from == wal => {
+                fs::write(&path, "another's new history").unwrap();
+                Err(std::io::ErrorKind::PermissionDenied.into())
+            }
+            _ => move_new(from, to),
+        })
+        .expect_err("a move whose log couldn't follow was taken as done");
+        assert!(
+            why.contains(&format!(
+                "so it's kept at {}, alone, as nothing moved with it",
+                aside.display()
+            )) && !why.contains("with what moved"),
+            "a history set aside alone was said as kept with what moved with it: {why}"
+        );
+        assert_eq!(
+            fs::read_to_string(&wal).unwrap(),
+            "its log",
+            "the log that never moved didn't stay where it was"
+        );
+    }
+
     // A log whose put-back is blocked is said as apart from its history,
     // which went back first, never as kept with it.
     #[test]
     fn a_log_kept_aside_is_said_apart_from_its_history() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("history.db");
-        let wal = dir.path().join("history.db-wal");
-        let shm = dir.path().join("history.db-shm");
-        let aside = dir.path().join("history.db.schema-0");
-        fs::write(&path, "kept").unwrap();
-        fs::write(&wal, "its log").unwrap();
-        fs::write(&shm, "its index").unwrap();
+        let (dir, path, wal, shm, aside) = a_history_with_its_log();
         let why = set_aside(&path, &aside, |from, to| {
             if from == shm {
                 fs::write(&wal, "another's log").unwrap();
