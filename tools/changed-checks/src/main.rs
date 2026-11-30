@@ -123,6 +123,10 @@ const ORIGIN_MAIN: &str = "refs/remotes/origin/main";
 /// run, so it runs here.
 const NOT_TAKEN: i32 = 75;
 
+/// What nix-offload ends a run with when no builder answered while a
+/// lender runs, so nothing was evaluated anywhere.
+const UNANSWERED: u8 = 69;
+
 /// Set on the far side's run, which runs there and never sends itself on.
 const HERE: &str = "CHANGED_CHECKS_HERE";
 
@@ -357,6 +361,27 @@ enum Compared {
     Broken,
     /// A check it built failed.
     Failed,
+}
+
+/// Keep `head`'s checks where runs are sent, from the keeper's own clone,
+/// as a run on a branch cut from it would send them. Nothing that took it
+/// says false, since it's never kept on this machine.
+fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
+    keep::check_out(url, clone, head)?;
+    env::set_current_dir(clone)
+        .map_err(|error| format!("going to {}: {error}", clone.display()))?;
+    let root = clone.to_string_lossy().into_owned();
+    let system = busiest_system(&format!("git+file://{root}"))?;
+    let options = Options::parse(std::iter::once("--keep-base".to_owned()))
+        .map_err(|failure| failure.what)?;
+    Ok(match elsewhere(&options, &root, head, &system)? {
+        Some(0) => true,
+        // No builder answered while a lender runs, as when a switch
+        // replaces one: nothing took it either.
+        Some(UNANSWERED) => false,
+        Some(_) => return Err("the far side's run failed".to_owned()),
+        None => false,
+    })
 }
 
 /// The system whose checks are the most, `checks::busiest` says why. Only
@@ -721,6 +746,13 @@ fn named(comparison: &checks::Comparison, pen: &Pen) -> usize {
 /// the lent builder's store, while one stands.
 fn offload_dir() -> PathBuf {
     env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from("/run/nix-offload"), PathBuf::from)
+}
+
+/// Where nix-offload says its second lent builder: `NIX_OFFLOAD_MORE_DIR`,
+/// or /run/nix-offload-more, as nix-offload reads it.
+fn more_dir() -> PathBuf {
+    env::var_os("NIX_OFFLOAD_MORE_DIR")
+        .map_or_else(|| PathBuf::from("/run/nix-offload-more"), PathBuf::from)
 }
 
 /// Run a program on the path, and give what it printed, trimmed; what it

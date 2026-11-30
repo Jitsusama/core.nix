@@ -85,10 +85,11 @@ commit ahead of time, so a branch rebased onto it pays for its own tree
 alone; it goes only to a builder already standing, never asking for one,
 and keeps it on this machine only with `--here`. And
 `changed-checks keep-main`, a service beside the net, does it for each
-head of main once it has stood 30 s, on each lent builder, and again on each
-builder lent afresh, which starts with nothing kept: on 2026-11-05, before
-it ran, 42 of the lent builder's 105 runs evaluated their base first, a
-median of 444 s, and a replay of that day's heads had it sparing 29 of
+head of main once it has stood 30 s, copied to each other builder that
+takes whole runs and each lender `NIX_OFFLOAD_KEEP_ALSO` names, and again
+on each builder lent afresh, which starts with nothing kept: on
+2026-11-05, before it ran, 42 of the lent builder's 105 runs evaluated
+their base first, a median of 444 s, and a replay of that day's heads had it sparing 29 of
 them. A gate whose base no builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on

@@ -244,6 +244,11 @@ const VM_DIR: &str = "/run/nix-offload-vm";
 /// when one runs, as `serve --dir` it with `--only-there`.
 const MORE_DIR: &str = "/run/nix-offload-more";
 
+/// The variable naming, as a path list, the lenders past the first two a
+/// keep's record is copied to, as gates sent to them read it
+/// (`Sent::share_kept`); changed-checks' keeper reads it too.
+const KEEP_ALSO: &str = "NIX_OFFLOAD_KEEP_ALSO";
+
 /// The second lender's folder, [`MORE_DIR`] unless `NIX_OFFLOAD_MORE_DIR`
 /// names another, as tests do.
 fn more_dir() -> PathBuf {
@@ -852,6 +857,32 @@ fn nearby_listed() -> Vec<there::Nearby> {
     fs::read_to_string(config().join("nix-offload/nearby"))
         .map(|text| there::nearby(&text))
         .unwrap_or_default()
+}
+
+/// The stores a run that ran on `ran` copies its base's record to, of
+/// `stores`, those it could have gone to, and `also`, the lenders past
+/// them a keep reaches: the other of the first two for any run, and for
+/// a keep (`keeps`) every other that stands, each once.
+fn shared_to(
+    keeps: bool,
+    ran: Option<&str>,
+    stores: &[Option<String>],
+    also: &[Option<String>],
+) -> Vec<String> {
+    if !keeps {
+        return match stores {
+            [first, second, ..] if first.as_deref() == ran => second.iter().cloned().collect(),
+            [first, second, ..] if second.as_deref() == ran => first.iter().cloned().collect(),
+            _ => Vec::new(),
+        };
+    }
+    let mut others: Vec<String> = Vec::new();
+    for store in stores.iter().chain(also).flatten() {
+        if Some(store.as_str()) != ran && !others.contains(store) {
+            others.push(store.clone());
+        }
+    }
+    others
 }
 
 /// Who stands in for a builder that doesn't come: a VM builder past the
@@ -1944,9 +1975,12 @@ fn changed_there(
         }
     };
     // The same run at a commit where it passed passes again, so it's said
-    // again rather than evaluated and built anew (`passed.rs`).
+    // again rather than evaluated and built anew (`passed.rs`). A keep is
+    // never: what it leaves is on the builders it reached, which a builder
+    // lent afresh lacks, and the keeper sends a head again for just that.
     let passed = passed::Passed::here(&state());
-    let at = there::at_of(&source);
+    let keeps = arguments.iter().any(|word| word == "--keep-base");
+    let at = there::at_of(&source).filter(|_| !keeps);
     if passed_already(&passed, at.as_ref(), arguments) {
         forget();
         return Ok(());
@@ -2667,21 +2701,37 @@ impl Sent<'_> {
     /// it ran on, to the other lent builder of the first two `stores`, so
     /// a run sent there next evaluates its own tree alone
     /// ([`changed::reading_kept`]): its checks, then each other record
-    /// kept, which is no use without them. A copy that fails costs the
-    /// other an evaluation and nothing more, so it's said and the run goes
-    /// on.
+    /// kept, which is no use without them. A keep copies it to every other
+    /// builder standing in `stores` and in each lender `NIX_OFFLOAD_KEEP_ALSO`
+    /// names too, since gates go to those as well: on 29 November about
+    /// half went to one the keep never reached, and evaluated a median of
+    /// 1,212 s against 192 s. A copy that fails costs the other an
+    /// evaluation and nothing more, so it's said and the run goes on.
     fn share_kept(&self, arguments: &[String], ran: Option<&str>, stores: &[Option<String>]) {
         let lent = |store: Option<&str>| {
             store.and_then(|store| there::builder(store.lines().next()?.trim()))
         };
-        let other = match stores {
-            [first, second, ..] if first.as_deref() == ran => second.as_deref(),
-            [first, second, ..] if second.as_deref() == ran => first.as_deref(),
-            _ => return,
-        };
-        let (Some(from), Some(to)) = (lent(ran), lent(other)) else {
+        let Some(from) = lent(ran) else {
             return;
         };
+        let keeps = arguments.iter().any(|word| word == "--keep-base");
+        let also: Vec<Option<String>> = if keeps {
+            let named = env::var_os(KEEP_ALSO).unwrap_or_default();
+            env::split_paths(&named).map(|dir| standing(&dir)).collect()
+        } else {
+            Vec::new()
+        };
+        for to in shared_to(keeps, ran, stores, &also)
+            .iter()
+            .filter_map(|store| lent(Some(store)))
+        {
+            self.share_kept_with(arguments, &from, &to);
+        }
+    }
+
+    /// Copy what the run's base keeps evaluated from `from` to `to`, as
+    /// [`Self::share_kept`] says.
+    fn share_kept_with(&self, arguments: &[String], from: &there::Builder, to: &there::Builder) {
         let (there::Source::Pushed { commit, .. } | there::Source::Bundled { commit, .. }) =
             self.source;
         let (Some(base), Some(system)) = (
@@ -2691,11 +2741,11 @@ impl Sent<'_> {
             return;
         };
         let [checks, rest @ ..] = changed::KEPT_AS;
-        if !self.copy_kept(&from, &to, &base, &system, checks) {
+        if !self.copy_kept(from, to, &base, &system, checks) {
             return;
         }
         for record in rest {
-            self.copy_kept(&from, &to, &base, &system, record);
+            self.copy_kept(from, to, &base, &system, record);
         }
     }
 
@@ -4567,6 +4617,31 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn a_run_shares_its_base_with_the_other_lent_builder_alone() {
+        let stores = [
+            Some("a".to_owned()),
+            Some("b".to_owned()),
+            Some("v".to_owned()),
+        ];
+        let also = [Some("s".to_owned())];
+        assert_eq!(shared_to(false, Some("a"), &stores, &also), ["b"]);
+        assert_eq!(shared_to(false, Some("b"), &stores, &also), ["a"]);
+        assert_eq!(
+            shared_to(false, Some("v"), &stores, &also),
+            Vec::<String>::new(),
+            "a run on a VM builder shares nothing"
+        );
+    }
+
+    #[test]
+    fn a_keep_shares_its_record_with_every_other_builder_once() {
+        let stores = [Some("a".to_owned()), None, Some("v".to_owned())];
+        let also = [Some("s".to_owned()), None, Some("v".to_owned())];
+        assert_eq!(shared_to(true, Some("v"), &stores, &also), ["a", "s"]);
+        assert_eq!(shared_to(true, Some("a"), &stores, &also), ["v", "s"]);
     }
 
     #[test]

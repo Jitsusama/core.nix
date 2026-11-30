@@ -11,14 +11,15 @@
 # its PRs are the account's; the machine gives nix and nix-offload.
 #
 # Beside it, `changed-checks keep-main` keeps each head of main's checks
-# on each lender nix-offload sends changed-checks runs to, side by side,
-# once the head has stood 30 seconds, so a branch cut from it pays for its
-# own tree alone rather than the first run after each merge paying for the
-# base too. Those are the two lent builders, and each folder in
-# CHANGED_CHECKS_KEEP_ALSO, a path list. A builder lent afresh gets it
-# again; with none lent it sends nothing, so it never asks for one or holds
-# one lent. It keeps a clone per lender under
-# ~/.local/state/changed-checks, and evaluates nothing here.
+# where nix-offload sends changed-checks runs, once the head has stood 30
+# seconds, so a branch cut from it pays for its own tree alone rather than
+# the first run after each merge paying for the base too. nix-offload
+# copies each keep's record to every other builder standing, and to the
+# lenders NIX_OFFLOAD_KEEP_ALSO names as a path list, which a machine sets
+# in the service's environment. Any of those lent afresh gets it again;
+# with neither lent builder standing it sends nothing, so it never asks
+# for one or holds one lent. It keeps its clone in
+# ~/.local/state/changed-checks/main, and evaluates nothing here.
 {
   config,
   lib,
