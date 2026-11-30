@@ -162,19 +162,27 @@ fn needed_at(checkout: &Path, flake: &str, checks: &[String]) -> Option<BTreeSet
         .output()
         .ok()
         .filter(|ran| ran.status.success())?;
-    Some(derivations_in(&String::from_utf8_lossy(&ran.stdout)))
+    derivations_in(&String::from_utf8_lossy(&ran.stdout))
 }
 
 /// The name of each derivation among the store paths `listed`, one a line:
 /// `vm-test-run-vm-pi` for `/nix/store/<hash>-vm-test-run-vm-pi.drv`, as a
 /// failed build names it. A path that isn't a derivation is a source.
-pub(super) fn derivations_in(listed: &str) -> BTreeSet<String> {
-    listed
-        .lines()
-        .filter_map(|path| {
-            let file = path.trim().rsplit('/').next()?;
-            let (_, name) = file.strip_suffix(".drv")?.split_once('-')?;
-            Some(name.to_owned())
-        })
-        .collect()
+/// None for a listing that can't be a whole closure: one naming no
+/// derivation, since a check's closure holds its own, or with a line that
+/// is no store path. Read as needing nothing, a listing lost or cut short
+/// would let a rider's red be excused as main's flake.
+pub(super) fn derivations_in(listed: &str) -> Option<BTreeSet<String>> {
+    let mut names = BTreeSet::new();
+    for path in listed.lines().map(str::trim).filter(|path| !path.is_empty()) {
+        let file = path.strip_prefix("/nix/store/")?;
+        if file.contains('/') {
+            return None;
+        }
+        let Some(drv) = file.strip_suffix(".drv") else {
+            continue;
+        };
+        names.insert(drv.split_once('-')?.1.to_owned());
+    }
+    (!names.is_empty()).then_some(names)
 }

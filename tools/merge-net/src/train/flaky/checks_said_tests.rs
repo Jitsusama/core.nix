@@ -358,7 +358,29 @@ fn what_a_check_needs_is_read_from_its_closures_store_paths() {
                   /nix/store/2a3b4c5d-vm-test-run-vm-pi.drv\n";
     assert_eq!(
         derivations_in(listed),
-        BTreeSet::from(["a-theme", "new-check", "vm-test-run-vm-pi"].map(str::to_owned)),
+        Some(BTreeSet::from(
+            ["a-theme", "new-check", "vm-test-run-vm-pi"].map(str::to_owned)
+        )),
         "the derivations a closure lists weren't each read by name"
     );
+}
+
+/// A listing that can't be a whole closure says nothing of what a check
+/// needs: read as needing nothing, a lost or garbled one excused a
+/// rider's red as main's flake.
+#[test]
+fn a_listing_that_cant_be_a_closure_names_nothing() {
+    for listed in [
+        "",
+        "\n",
+        "/nix/store/8c9d0e1f-source\n",
+        "/nix/store/0a1b2c3d-new-check.drv\nwarning: something\n",
+        "/nix/store/0a1b2c3d-new-check.drv\n/nix/store/4e5f6a7b-a-theme.drv/x\n",
+    ] {
+        assert_eq!(
+            derivations_in(listed),
+            None,
+            "a listing no closure gives was read as one: {listed:?}"
+        );
+    }
 }
