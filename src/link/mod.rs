@@ -1408,8 +1408,9 @@ struct End<S> {
 #[derive(Debug, Default)]
 struct HeldBack {
     /// The messages within reach held back from the other end, since no
-    /// peer they are for lives there, until one does, a Have asks for
-    /// them, or a message from there answers one.
+    /// peer they are for lives there, until one does or a Have asks for
+    /// them. A message from there answering one has it judged again at
+    /// once.
     ids: HashSet<String>,
     /// The messages held back and then let go on this link, which stay
     /// in the record kept for the next link until a Have there says the
@@ -3243,8 +3244,10 @@ impl<S: Store> End<S> {
         self.send_held_back(moved, writing).await
     }
 
-    /// Takes a message from the other end, and sends it what it answers
-    /// if that was held back, since a peer there asked it.
+    /// Takes a message from the other end, and judges again what it
+    /// answers if that was held back, sending it once a peer there can use
+    /// it: an answer proves the far end saw the message, not that the
+    /// peer it names is there.
     async fn take_message(
         &mut self,
         id: &str,
@@ -3260,7 +3263,7 @@ impl<S: Store> End<S> {
         }
         match answered {
             Some(answered) if self.held_back.ids.contains(&answered) => {
-                self.send_messages(vec![answered], writing, false).await
+                self.send_messages(vec![answered], writing, true).await
             }
             _ => Ok(()),
         }
@@ -3315,14 +3318,17 @@ impl<S: Store> End<S> {
             );
             // A session new, or whose leases, holder or starter moved,
             // goes at once; one whose far read moved goes when its pace
-            // allows, and one that only ticked when a minute does, each
-            // as it then reads; one the same as sent goes not.
+            // allows, and one that only ticked when a minute does, or ten
+            // to a worker, which acts on no far `at`, each as it then
+            // reads; one the same as sent goes not.
             match said.after(self.sent.get(&session)) {
                 paced::Going::Not => {
                     self.pacing.settled(&session);
                     continue;
                 }
-                going if !self.pacing.allows(&session, now, going.after()) => continue,
+                going if !self.pacing.allows(&session, now, going.after(self.worker)) => {
+                    continue;
+                }
                 _ => {}
             }
             send(
@@ -4517,14 +4523,24 @@ mod tests {
         until(&kestrel, carried("s-first")).await;
         until(&tern, carried("s-first")).await;
 
-        let (listed, parsed) = (skiff.presence_listings(), skiff.facts_parsed());
+        let (listed, parsed, moved) = (
+            skiff.presence_listings(),
+            skiff.facts_parsed(),
+            skiff.presence_generation(),
+        );
         write("s-new");
         until(&kestrel, carried("s-new")).await;
         until(&tern, carried("s-new")).await;
-        assert_eq!(
-            skiff.presence_listings() - listed,
-            1,
-            "two links told of one change list the folder once between them"
+        // A loaded Mac's watch may hand over s-first's write, from before
+        // it began, only now, which moves the folder's generation again;
+        // so each generation is listed once between the links, however
+        // many the change took.
+        let listings = skiff.presence_listings() - listed;
+        let generations = skiff.presence_generation() - moved;
+        assert!(
+            (1..=generations).contains(&listings),
+            "two links told of one change list the folder once a change \
+             between them: {listings} listings over {generations} changes"
         );
         assert_eq!(
             skiff.facts_parsed() - parsed,
@@ -4780,6 +4796,86 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_worker_hears_a_presence_that_only_ticks_each_ten_minutes() {
+        // Proves a worker's link holds a presence whose fields only ticked
+        // for ten minutes, sends a move it reads within the pace while
+        // that tick is held, and sends a tick again ten minutes after the
+        // last send, with its latest `at`. The markers' ids sort after
+        // 16V6F4's, so a pass that sent it early sends it before them.
+        let skiff = Memory::default();
+        let saying = |at: &str, state: &str| json!({"session": "16V6F4", "at": at, "state": state});
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:00Z", "idle"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let first_at = tokio::time::Instant::now();
+
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:02Z", "idle"), true);
+        skiff.start_here("7ARV2T", json!({"session": "7ARV2T"}), true);
+        let ticked = heard_until(&mut lines, |frame| presence_of(frame, "7ARV2T")).await;
+        tokio::time::advance(paced::PACE / 2).await;
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:05Z", "busy"), true);
+        let moved = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let sent_at = tokio::time::Instant::now();
+        skiff.start_here("16V6F4", saying("2026-11-28T18:00:30Z", "busy"), true);
+        tokio::time::advance(paced::WORKER_REFRESH.saturating_sub(paced::PACE)).await;
+        skiff.start_here("20KSI7", json!({"session": "20KSI7"}), true);
+        let early = heard_until(&mut lines, |frame| presence_of(frame, "20KSI7")).await;
+        let refreshed = heard_until(&mut lines, |frame| presence_of(frame, "16V6F4")).await;
+        let gone_at = tokio::time::Instant::now();
+
+        assert!(
+            !ticked
+                .iter()
+                .chain(&early)
+                .any(|frame| presence_of(frame, "16V6F4")),
+            "a presence that only ticked went to a worker early: {ticked:?} {early:?}"
+        );
+        assert!(
+            matches!(
+                moved.last(),
+                Some(Frame::Presence { body, .. })
+                    if body["at"] == "2026-11-28T18:00:05Z" && body["state"] == "busy"
+            ),
+            "the move went with the latest `at`: {moved:?}"
+        );
+        assert!(
+            sent_at >= first_at + paced::PACE && sent_at < first_at + paced::PACE * 2,
+            "the move went on the pace, not with the held tick"
+        );
+        assert!(
+            gone_at >= sent_at + paced::WORKER_REFRESH
+                && gone_at < sent_at + paced::WORKER_REFRESH + paced::PACE,
+            "the tick went ten minutes after the move"
+        );
+        assert!(
+            matches!(
+                refreshed.last(),
+                Some(Frame::Presence { body, .. }) if body["at"] == "2026-11-28T18:00:30Z"
+            ),
+            "the latest `at` went: {refreshed:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_moved_lease_goes_within_the_pace() {
         // Proves a session whose leases moved goes again at once, within
         // the pace of its last send, though nothing in its body moved.
@@ -4971,6 +5067,60 @@ mod tests {
         );
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn an_end_sends_a_worker_the_stub_it_moved_to() {
+        // Proves a session a worker hears as a stub, whose stub moves just
+        // before it ends, goes to that worker as the moved stub, cut as
+        // the worker reads it, not as its whole body.
+        let skiff = Memory::default();
+        let far = |title: &str| json!({"session": "far", "groups": ["#quest/z"], "title": title, "doing": "work"});
+        skiff.start_here("far", far("Harbour"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "far")).await;
+        skiff.start_here("far", far("Quay"), true);
+        skiff.start_here("far", far("Quay"), false);
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "far"),
+        )
+        .await;
+
+        let presences: Vec<&Value> = heard
+            .iter()
+            .filter_map(|frame| match frame {
+                Frame::Presence { body, .. } => Some(body),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            presences.iter().any(|body| body["title"] == "Quay"),
+            "the worker never heard the stub move: {heard:?}"
+        );
+        assert!(
+            presences.iter().all(|body| body.get("doing").is_none()),
+            "the worker heard the whole body before the end: {heard:?}"
+        );
+    }
+
     /// Whether `frame` is the message `id`.
     fn message_of(frame: &Frame, id: &str) -> bool {
         matches!(frame, Frame::Message { id: said, .. } if said == id)
@@ -5058,6 +5208,49 @@ mod tests {
         assert!(
             !early.iter().any(|frame| message_of(frame, &held)),
             "a message for osprey's peer went to kestrel: {early:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reply_naming_a_message_held_back_goes_only_once_its_peer_is_there() {
+        // Proves a reply from the far end that names a message held back
+        // from it still has that message judged: it goes there once its
+        // peer's presence comes, never with the reply alone.
+        let (skiff, _skiff_end, mut far_writing, mut lines) = skiff_knowing_osprey().await;
+        let held = recent(0, "16V6F4", 0);
+        said(&skiff, &held, "@20KSI7");
+        let judged = recent(0, "16V6F4", 1);
+        said(&skiff, &judged, "@CIJMZQ");
+        let mut early = heard_until(&mut lines, |frame| message_of(frame, &judged)).await;
+        let reply = recent(0, "7ARV2T", 0);
+        says(
+            &mut far_writing,
+            &[Frame::Message {
+                id: reply.clone(),
+                body: json!({"id": reply, "to": ["@16V6F4"], "re": held, "text": "seen"}),
+            }],
+        )
+        .await;
+        until(&skiff, |store| store.message(&reply).is_some()).await;
+        let marker = recent(0, "16V6F4", 2);
+        said(&skiff, &marker, "@CIJMZQ");
+        early.extend(heard_until(&mut lines, |frame| message_of(frame, &marker)).await);
+        says(
+            &mut far_writing,
+            &[Frame::Presence {
+                session: "kestrel-1".to_owned(),
+                body: json!({"session": "kestrel-1", "addresses": ["20KSI7"]}),
+                leases: None,
+                held: None,
+                started_by: None,
+            }],
+        )
+        .await;
+        heard_until(&mut lines, |frame| message_of(frame, &held)).await;
+
+        assert!(
+            !early.iter().any(|frame| message_of(frame, &held)),
+            "a reply sent kestrel a message for osprey's peer: {early:?}"
         );
     }
 

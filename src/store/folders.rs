@@ -183,6 +183,12 @@ impl Folders {
         self.counted.listed.load(Ordering::Relaxed)
     }
 
+    /// How often the presence folder's generation has moved, shared by
+    /// every clone of this store.
+    pub(crate) fn presence_generation(&self) -> u64 {
+        self.reading.generation()
+    }
+
     /// How often this store, or any clone of it, read a presence's facts
     /// from its body.
     pub(crate) fn facts_parsed(&self) -> u64 {

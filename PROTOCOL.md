@@ -257,9 +257,11 @@ same code, each line a JSON value:
    cross one link and that end may pass it to members this end never
    heard of. The rest are held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
-   its `addresses` or `groups`; one goes at once when a message from
-   there answers it. A Have gets every message within reach it didn't
-   list that the other end can use, judged the same way. What is held
+   its `addresses` or `groups`; one is judged again at once when a
+   message from there answers it, since an answer proves that end saw
+   it, not that the peer it names is there. A Have gets every message
+   within reach it didn't list that the other end can use, judged the
+   same way. What is held
    back is kept for the next link to that machine, written each minute
    and as the link ends, and judged again there while the mark stays
    at the last word heard. One sent over an hour ago is held, judged
@@ -276,10 +278,13 @@ same code, each line a JSON value:
    changes, at most once every 10 seconds; and when only what none
    reads changes (its `at`, its `owner`, and of its `usage` all but
    what the launcher's lists show), at most once every 60 seconds, so
-   a far `at` lags by about a minute at most. A change held back goes
-   as its body then reads, once its time comes, and before the session
-   is said to have ended. An older end sent a presence again whenever
-   any of it changed. `held` is the id a
+   a far `at` lags by about a minute at most. To a worker, which acts
+   on none of them, such a change goes at most once every 10 minutes,
+   so there a far `at` lags by about ten minutes at most. A change held
+   back goes as its body then reads, once its time comes, and before
+   the session is said to have ended; one a far end reads goes on its
+   own pace though a refresh is held. An older end sent a presence
+   again whenever any of it changed. `held` is the id a
    holder there keeps it by, which the other end writes into the carried
    presence as `heldAs`. `started_by` is the cell that machine's node's
    book of starts says asked for that hold, which the other end writes
@@ -768,12 +773,18 @@ hearing the other end is said at the next look:
 - `{"Piece": {"quest", "file", "state", "at", "len", "body", "mode"}}`:
   for a file over 64 KiB, the 64 KiB of it at `at`, of `len` in all
   (1 MiB from an end built before pieces shrank). The receiving end
-  takes a piece of any length and asks next from where it ends, so the
-  sender alone sets the size. It stages it under
-  `~/.local/state/mycelium/pieces/<machine>/` and asks for the next, so
-  the link's messages pass between pieces. Once whole, it is taken as a
-  `File`; a piece that doesn't follow what is staged is passed over, and
-  a link's start clears what an earlier one left.
+  takes a piece of any length and asks next from where it ends. It
+  stages it under `~/.local/state/mycelium/pieces/<machine>/` and asks
+  for more, so the link's messages pass between pieces. As the first
+  piece comes it asks the next few at once, one for each of the
+  quest's eight turns that no asked file or piece holds, and the one
+  that many past each piece after, so a lone large file keeps eight
+  pieces in flight rather than one. Asking ahead takes a file's
+  pieces to share the first one's length, so a first piece over
+  64 KiB keeps one in flight. The pieces come back in the order asked.
+  Once whole, it is taken as a `File`; a piece that doesn't follow
+  what is staged is passed over, and a link's start clears what an
+  earlier one left.
 - `{"File": {"quest", "file", "state", "body", "mode"}}`: the file, in
   base64, or no body once deleted, and its mode's permission bits, so a
   secret at 0600 lands at 0600. Its hash is checked before it is written,

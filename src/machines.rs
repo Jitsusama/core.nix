@@ -2,6 +2,9 @@
 //! to, drawn for a person: a row each, cut to the terminal's width, with
 //! a line beneath for what about one is worth a look. One machine or
 //! builder by its name is a few lines of what it is.
+//!
+//! Long because its tests sit beside it, drawing the tables at each width
+//! they keep to, until they move to a file of their own.
 
 use crate::builders::Builder;
 use crate::disk::Band;
@@ -500,9 +503,89 @@ mod tests {
         .concat();
         let long: Vec<&str> = drawn
             .lines()
-            .filter(|line| line.chars().count() > 40)
+            .filter(|line| drawn_width(line) > 40)
             .collect();
         assert!(long.is_empty(), "lines past 40 columns: {long:?}");
+    }
+
+    #[test]
+    fn a_machine_s_wide_words_pass_no_terminal_s_edge() {
+        // A machine says its own words, which may be wide or piled with
+        // marks: each takes the cells it is drawn in, not one a letter.
+        let mut wide = osprey();
+        wide.name = "heron".to_owned();
+        wide.os = Some("港湾OS 26.6".to_owned());
+        wide.model_name = Some("港湾のノードと、その隣のノード".to_owned());
+        wide.updated = Some(json!({"step": "failed", "at": "2026-11-12T16:29:02Z",
+            "why": format!("{} 失敗した", "構築".repeat(30))}));
+        let mut piled = kestrel();
+        piled.name = "egret".to_owned();
+        piled.model_name = Some(format!("Lap{}top", "\u{301}".repeat(4000)));
+        for width in [20, 40, 80] {
+            let look = look(width);
+            let drawn = [
+                table(&[wide.clone(), piled.clone()], &[skiff()], &look),
+                one(&wide, &look),
+                one(&piled, &look),
+            ]
+            .concat();
+            let long: Vec<&str> = drawn
+                .lines()
+                .filter(|line| drawn_width(line) > width)
+                .collect();
+            assert!(
+                long.is_empty(),
+                "lines past {width} columns: {long:?}\n{drawn}"
+            );
+            // Marks take no cell, so a pile is held by the cut's eight
+            // steps a cell of its room instead.
+            let past_cut: Vec<usize> = drawn
+                .lines()
+                .map(|line| line.matches('\u{301}').count())
+                .filter(|marks| *marks > 8 * (width + 1))
+                .collect();
+            assert!(
+                past_cut.is_empty(),
+                "lines holding a pile past their cut at {width}: {past_cut:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wide_name_keeps_the_columns_in_line_and_within_the_edge() {
+        // Eight Han characters, two cells each: wider than the column's
+        // other names in characters too, so counted by characters, or by
+        // bytes, the column would be eight cells off its sixteen.
+        let name = "港湾".repeat(4);
+        let mut wide = osprey();
+        wide.name.clone_from(&name);
+        // Measured by Unicode's widths directly, not by the code under
+        // test, as nothing here is coloured.
+        let cells = <str as unicode_width::UnicodeWidthStr>::width;
+        for width in [40, 120] {
+            let drawn = table(&[kestrel(), wide.clone()], &[], &look(width));
+            let at = |start: &str, word: &str| {
+                drawn
+                    .lines()
+                    .find(|line| line.starts_with(start))
+                    .and_then(|line| line.find(word).map(|at| cells(&line[..at])))
+            };
+            assert!(
+                drawn.lines().all(|line| cells(line) <= width),
+                "a line passed {width}:\n{drawn}"
+            );
+            for (start, word) in [
+                ("machine", "  state"),
+                ("kestrel", "  ready"),
+                (name.as_str(), "  ready"),
+            ] {
+                assert_eq!(
+                    at(start, word),
+                    Some(cells(&name)),
+                    "at {width} {start:?}'s row left the wide name's column:\n{drawn}"
+                );
+            }
+        }
     }
 
     #[test]
@@ -680,7 +763,7 @@ mod tests {
         .concat();
         let long: Vec<&str> = drawn
             .lines()
-            .filter(|line| line.chars().count() > 20)
+            .filter(|line| drawn_width(line) > 20)
             .collect();
         assert!(long.is_empty(), "lines past 20 columns: {long:?}");
         assert!(

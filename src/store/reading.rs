@@ -81,6 +81,12 @@ impl Shared {
         self.generation.fetch_add(1, Ordering::AcqRel);
     }
 
+    /// The folder's generation as it stands.
+    #[cfg(test)]
+    pub(super) fn generation(&self) -> u64 {
+        self.generation.load(Ordering::Acquire)
+    }
+
     /// Counts a watch of the folder from now until what this answers is
     /// dropped. Whatever changed before it began went unseen, so the
     /// generation moves as it does.
