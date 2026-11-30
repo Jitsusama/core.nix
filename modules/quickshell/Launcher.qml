@@ -3315,9 +3315,9 @@ Scope {
     property real landedAt: 0
 
     // A landing a step left by itself had to guess, on a row other than
-    // the one Joel stepped in from (Held.onItsRow), or none: the next
-    // key, if it's Return, does nothing (the field's onAccepted, as
-    // Held.returnUnder says).
+    // the one Joel stepped in from (Held.onItsRow), or on that row until
+    // the selection leaves it, or none: the next key, if it's Return,
+    // does nothing (the field's onAccepted, as Held.returnUnder says).
     property var guessed: Held.unguessed()
 
     // A Return held under a guessed landing says so, and what another
@@ -15186,9 +15186,13 @@ Scope {
                             // Timed from the press, on its own clock, so
                             // a doubled Return is told by when it was
                             // pressed, not when the shell got to it.
+                            // The selection is read by key as the Return
+                            // comes, as a find searching again since the
+                            // leave may have taken the step's row.
                             const under = Held.returnUnder(root.guessed, {
                                 keys: prompt.keysTaken,
-                                at, depth: root.held.length, asking: !!root.asking
+                                at, depth: root.held.length, asking: !!root.asking,
+                                selected: one ? root.steadyId(one) : ""
                             }, Options.keyTiming.wait);
                             const broken = root.guessed.broken;
                             root.guessed = under.next;

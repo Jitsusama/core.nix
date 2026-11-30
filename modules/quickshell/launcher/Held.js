@@ -177,10 +177,12 @@ function onItsRow(from, landed) {
 // A landing a step that left by itself had to guess: the keys the field
 // had taken then (`keys`, or -1 for none guessed), when a Return was
 // last held under it (`at`, or 0), how deep the launcher stood once it
-// landed (`depth`, or -1 for any), and whether the leave threw partway
-// (`broken`), its selection half made.
+// landed (`depth`, or -1 for any), whether the leave threw partway
+// (`broken`), its selection half made, and the key of the row it landed
+// on when that was the row Joel stepped in from (`row`, or "" for any
+// other), which holds a Return only once the selection has left it.
 function unguessed() {
-    return { keys: -1, at: 0, depth: -1, broken: false };
+    return { keys: -1, at: 0, depth: -1, broken: false, row: "" };
 }
 
 // A guess made before the field's key `keys` and not yet answered by a
@@ -213,17 +215,26 @@ function whileLeaving(keys, open, before) {
 // was Joel's last key's act (`byKey`), as keyed says. A leave his key
 // caused is one he watched, so it guesses nothing new, though a guess
 // still pending from an earlier leave stands. A landing back on its row
-// keeps only such a pending guess, unbroken, since this one closed
-// whole.
+// keeps a pending guess, unbroken, since this one closed whole. With
+// none pending, one that lands back on its row by no key is guessed on
+// that row: a find that holds the step's row renamed may search again
+// after the leave, taking the row away and the selection with it to one
+// Joel never chose, so whether a Return holds is judged against the rows
+// as they stand when it's pressed (returnUnder), not as the leave left
+// them.
 function landedAfter(before, from, landed, now) {
     const kept = pending(before, now.keys);
     if (!now.open) {
         return unguessed();
     }
+    const guess = row => ({ keys: now.keys, at: 0, depth: now.depth, broken: false, row });
     if (!now.byKey && landed !== null && !onItsRow(from, landed)) {
-        return { keys: now.keys, at: 0, depth: now.depth, broken: false };
+        return guess("");
     }
-    return kept ? Object.assign({}, before, { depth: now.depth, broken: false }) : unguessed();
+    if (kept) {
+        return Object.assign({}, before, { depth: now.depth, broken: false });
+    }
+    return !now.byKey && landed !== null ? guess(landed) : unguessed();
 }
 
 // Whether the key the clock is timed from only moved, from `word`, as it
@@ -308,11 +319,16 @@ function mixIn(acts, source) {
 // it, since a key's act may still leave one an earlier leave left
 // pending, and one by no key that lands back on its row holds nothing.
 // It's a forecast for a Return pressed next with no words asked for; one
-// pressed where the line asks for words is answered, and never held.
+// pressed where the line asks for words is answered, and never held. A
+// landing back on its row holds one only once the selection leaves it,
+// as a find searching again may take it, so it says that.
 function leaveSaid(act, guess) {
     const next = { keys: guess.keys + 1, at: 0, depth: guess.depth, asking: false };
-    const holds = returnUnder(guess, next, 0).holds;
-    return `${act}; ${holds ? "a Return next holds" : "nothing holds"}`;
+    const here = returnUnder(guess, Object.assign({ selected: guess.row }, next), 0).holds;
+    const off = returnUnder(guess, Object.assign({ selected: null }, next), 0).holds;
+    const holds = here ? "a Return next holds" : off ? "a Return next holds off its row"
+        : "nothing holds";
+    return `${act}; ${holds}`;
 }
 
 // A modifier pressed `alone`, as Shift or Ctrl, chose nothing, so the
@@ -336,9 +352,14 @@ function passedOver(guess, alone) {
 // leave that threw, every Return holds until another key, since the
 // selection is half made. Any other key first, as a move or a word typed,
 // lets the next Return act, and words asked for are given, ending it.
+// A landing guessed on its own row holds only where the selection, by
+// `now.selected`, the key of the row it stands on, has left that row
+// without a key, as a find searching again takes it.
 function returnUnder(guess, now, wait) {
+    const row = guess.row ?? "";
     const holds = !now.asking && guess.keys >= 0 && now.keys === guess.keys + 1
         && (guess.depth < 0 || now.depth === guess.depth)
+        && (row === "" || now.selected !== row)
         && (guess.at === 0 || guess.broken || now.at - guess.at < wait);
     return {
         holds,

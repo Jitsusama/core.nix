@@ -251,19 +251,6 @@
     "test": "vm-the-vpn-takes-the-quick-way"
   },
   {
-    "at": 1795955407,
-    "commit": "c1ff21d0d2b681b5758984a51192243693988c17",
-    "due": "2026-11-29",
-    "due_why": "Its owner, RTOIMQ, took the fix on 29 Nov as item 10 of the launcher follow-ups: Return is judged against the rows the step shows after the change, proven first by a red QML case. It failed 2 of 5 train runs, d5a4019c at 05:45 and c1ff21d0 at 06:40, and passed in 6366761b, af4e43a5 and e76564c6. Both failures were the same: the step entered from a find left by itself to its third row with nothing holding the next Return, so the first Return acted on Charge and closed the launcher, and pressed_return's second Return found it shut. Neither rider touched a Return path. The fix is due merged by 29 Nov 16:00 EST and takes this entry off; if it misses that, its owner moves the due and says why before it passes. While it stands, nothing on niri catches a change that lets a Return through once a step entered from a find closes off its row; the check's other subtests still run.",
-    "owner_pr": 7165,
-    "owner_session": "RTOIMQ",
-    "reason": "failed 2 of 5 train runs, at d5a4019c84123 and c1ff21d0d2b6, the first Return acting rather than held",
-    "subtests": [
-      "test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row"
-    ],
-    "test": "the-launcher-answers-whats-typed-on-niri"
-  },
-  {
     "at": 1795787332,
     "commit": "9adb110c49997b410467f8f131b6447eff612eb6",
     "due": "2026-12-01",

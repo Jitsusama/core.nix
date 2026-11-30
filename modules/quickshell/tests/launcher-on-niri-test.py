@@ -6753,9 +6753,10 @@ def test_a_step_whose_row_offers_nothing_now_closes_onto_its_row_holding_nothing
 
     The Charge Limit served again as the firmware's offers no stops, so the step into it is left
     as a session's verbs are once it ends, rather than kept showing what it offered (Held.js's
-    remade). Entered by moving, it lands back on its own row, which Joel chose, so nothing is
-    guessed (Held.landedAfter), the journal says it closed and that nothing holds, and the next
-    Return goes on through the field's own path rather than being held.
+    remade). Entered by moving, it lands back on its own row, which Joel chose, so the landing
+    is guessed on that row alone (Held.landedAfter): the journal says it closed and that a Return
+    holds only off its row, and the next Return, with the selection still there, goes on through
+    the field's own path rather than being held.
     """
     into_the_limit(shell, machine)
     depth = len(shell.showing()["held"])
@@ -6773,8 +6774,8 @@ def test_a_step_whose_row_offers_nothing_now_closes_onto_its_row_holding_nothing
     shell.close_launcher()
     left = [line for line in said if LEFT_BY_ITSELF in line]
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
-    assert left[0].endswith("; nothing holds"), left[0]
-    assert guessed["keys"] == -1, f"landing on its own row guessed one: {guessed}"
+    assert left[0].endswith("; a Return next holds off its row"), left[0]
+    assert guessed.get("row"), f"landing on its own row wasn't guessed on it: {guessed}"
     assert returned["act"] != "waited", f"the Return after was held: {returned}"
     assert not any(RETURN_HELD in line for line in said), f"a Return was held: {said}"
 
@@ -6800,7 +6801,11 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
     told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
     try:
-        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        # The change may come as two: the leave lands on the step's own row, renamed Cap, and
+        # the find searches again after, taking it. The Return is judged as the rows then stand.
+        shell.launcher_until(
+            lambda shown: len(shown["held"]) == depth - 1 and "Cap" not in shown["rows"]
+        )
         landed = shell.showing()
         returned = pressed_return(shell)
         held = shell.showing()
@@ -6816,7 +6821,8 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
     rows = landed["rows"]
     assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
-    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
+    # "off its row" follows when the leave landed on the renamed row before the find took it.
+    assert "no key's act; a Return next holds" in left[0], f"{left[0]}, over {rows}"
     chose = (landed["selected"] or {}).get("name")
     assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
     assert returned["act"] == "waited", f"the Return wasn't held: {returned}"
