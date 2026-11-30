@@ -14,7 +14,7 @@ use super::{
     Class, DAY, Entry, FINDINGS, Measure, QUEUE, UNTESTED, causes, rounds, routed, told_late,
     unproven,
 };
-use crate::findings::shown::{Ended, How, Live, Said, Word};
+use crate::findings::shown::{Ended, How, Live, Said, Shown, Word};
 use crate::mesh::{Message, stamped_at};
 
 #[cfg(test)]
@@ -136,7 +136,8 @@ pub(super) fn standing(key: &str, measures: &[Measure]) -> Back {
 /// back `UNEXPLAINED_DAYS` with no word, each counted apart. Until then it
 /// is marked back, so it goes late to nobody, and as it is open it is
 /// asked nothing more. Every fall is stamped, so a fix named is judged
-/// from the last. A fall while marked back ends its run as fallen, which
+/// from the last. A fall while its named change waits on a switch only
+/// unmarks it back. Any other fall while marked back ends its run as fallen, which
 /// the day's hold on asking again passes over, so the same hour reopens
 /// it, counted, due afresh and asked, since what was said of its fix
 /// didn't hold; one that hour doesn't file again stays open as it was
@@ -151,6 +152,14 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
     match back {
         Back::Fallen => {
             entry.shown.red_at = Some(now);
+            // A change named that merged but doesn't run here yet can't
+            // have shown itself, so a fall says nothing of it: the line is
+            // red again, not back, and keeps its word and its filing, by
+            // which the change is judged until it runs.
+            if entry.shown.awaits_switch(now) {
+                entry.back = None;
+                return;
+            }
             if entry.back.take().is_some() {
                 entry.open = false;
                 entry.shown.ended = Some(Ended {
@@ -163,6 +172,8 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
                 // questions stay, so its owner can still name the real
                 // fix, and `hear` takes only a reply sent after the fall.
                 entry.shown.word = None;
+                entry.shown.merged_at = None;
+                entry.shown.merged_carried = false;
                 entry.shown.fell_at = Some(now);
             }
             return;
@@ -193,7 +204,8 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
 }
 
 /// Whether `entry`, open and held to a fix shown, has its fix named with
-/// `--done` while no measure this hour, at `now`, carries it. Its figure
+/// `--done`, or by a reply naming a change that runs here, while no
+/// measure this hour, at `now`, carries it. Its figure
 /// can't come back in to show the fix, so it would stay open for good, or
 /// close a day on as gone with the fix its owner named left uncounted. An
 /// hour that read its source shows that at once: one whose rule says what
@@ -217,7 +229,11 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
         && matches!(
             entry.shown.word,
             Some(Word {
-                said: Said::Fix(_),
+                said: Said::Fix(_)
+                    | Said::Change {
+                        live: Live::Runs,
+                        ..
+                    },
                 ..
             })
         )
@@ -374,6 +390,45 @@ pub fn hear(
                 continue;
             }
             if entry.shown.word.as_ref().is_none_or(|word| word.at < at) {
+                // A new word keeps the last one's merge until the hour judges
+                // it, since an hour that can't would otherwise leave it not
+                // merged, and a fall that hour would lose it. It never keeps
+                // the last one's running, which closes a line as fixed on a
+                // change the hour must see for itself.
+                let last = entry.shown.word.as_ref().map(|w| (&w.said, w.at));
+                let said = match (said, last) {
+                    (
+                        Said::Change { text, .. },
+                        Some((
+                            Said::Change {
+                                live: last @ (Live::Merged | Live::Runs),
+                                ..
+                            },
+                            last_at,
+                        )),
+                    ) => {
+                        // A word carried as merged awaits a switch from the
+                        // run's first reply that did, so a later one can't
+                        // restart the wait; one judged running never awaited
+                        // one, so its carry starts it, until judged (#7611's
+                        // sixth round, F181). A ledger kept before the stamp
+                        // holds a merged word without one, whose wait began
+                        // at the word (#7611's ninth round, F252).
+                        if entry.shown.merged_at.is_none() {
+                            if *last == Live::Merged {
+                                entry.shown.merged_at = Some(last_at);
+                            } else {
+                                entry.shown.merged_at = Some(at);
+                                entry.shown.merged_carried = true;
+                            }
+                        }
+                        Said::Change {
+                            text,
+                            live: Live::Merged,
+                        }
+                    }
+                    (said, _) => said,
+                };
                 entry.shown.word = Some(Word { said, at });
             }
         }
@@ -452,9 +507,11 @@ fn items(reply: &str) -> Vec<(usize, String)> {
 
 /// The word an item of a reply says of its line's fix: none needed, as
 /// `None:` and why, or the change that fixed it, the item opening with it,
-/// as `core #123`, or with `Fixed:` before it. A change named anywhere
-/// else, as "went red after core #6865", is the line's history, not its
-/// fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words,
+/// as `core #123`, or with `Fixed:` before it, or `Fixed` and at most one
+/// joining word right before it, as "Fixed by core #123", as an owner may
+/// write it. A change named anywhere else, as "went red after core #6865"
+/// or "Fixed by restarting it; it went red after core #50", is the line's
+/// history, not its fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words,
 /// rid of backticks, since an owner often quotes a change as code, and a
 /// change so quoted would read as no change, here or where it runs.
 fn word_of(item: &str) -> Option<Said> {
@@ -467,19 +524,40 @@ fn word_of(item: &str) -> Option<Said> {
     {
         return Some(Said::Unneeded(said(&item[5..])));
     }
-    let fixed = item
-        .get(..6)
-        .is_some_and(|opens| opens.eq_ignore_ascii_case("fixed:"));
-    let names_its_fix = if fixed {
-        names_a_change(&item[6..])
-    } else {
-        opens_with_a_change(&item)
+    let fixed = item.get(..6).filter(|opens| {
+        opens
+            .get(..5)
+            .is_some_and(|f| f.eq_ignore_ascii_case("fixed"))
+    });
+    let names_its_fix = match fixed.map(|opens| opens.as_bytes()[5]) {
+        Some(b':') => names_a_change(&item[6..]),
+        Some(b' ') => opens_with_a_change(after_joining(&item[6..])),
+        _ => opens_with_a_change(&item),
     };
     names_its_fix.then(|| Said::Change {
         text: said(&item),
         live: Live::No,
     })
 }
+
+/// What follows the one word joining "Fixed" to what fixed it in `text`,
+/// as "by" in "Fixed by core #123", or `text` as it is without one.
+fn after_joining(text: &str) -> &str {
+    let text = text.trim_start();
+    match text.split_once(' ') {
+        Some((word, rest))
+            if JOINING
+                .iter()
+                .any(|j| word.trim_end_matches(':').eq_ignore_ascii_case(j)) =>
+        {
+            rest
+        }
+        _ => text,
+    }
+}
+
+/// The words that may join "Fixed" to the change that fixed it.
+const JOINING: &[&str] = &["by", "in", "with", "via"];
 
 /// Whether `text` names a change anywhere, as `#` and a digit.
 fn names_a_change(text: &str) -> bool {
@@ -543,13 +621,62 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
         let filed = filed_at(entry);
         if let Some(Word {
             said: Said::Change { text, live: was },
-            ..
+            at,
         }) = entry.shown.word.as_mut()
             && let Some(now) = live.get(&(text.clone(), filed))
         {
             *was = *now;
+            let at = *at;
+            // Only a merged word awaits a switch: one running here never
+            // did, so a later fix merged but not yet switched gets its own
+            // wait (#7611's sixth round, F181).
+            if *now == Live::Merged {
+                merged_from(&mut entry.shown, at);
+            } else if *now == Live::Runs || entry.shown.merged_carried {
+                // A word running here awaits no switch, nor did one only
+                // carried as merged, so the next fix merged gets its own
+                // wait; a wait a merged word began outlasts a reply naming
+                // what isn't merged, which can't restart it (#7611's seventh
+                // and eighth rounds, F204 and F226).
+                entry.shown.merged_at = None;
+                entry.shown.merged_carried = false;
+            }
         }
     }
+}
+
+/// Marks as merged each open line's change `merged` holds that stands as
+/// not merged: an hour that saw it merged, but couldn't read every main it
+/// names, knows it merged at least, and nothing of whether it runs.
+/// Each line sharing a reply's words is lifted on its own, so one already
+/// judged running stays so; one only carried as merged is seen merged now,
+/// so it settles its wait as `judge` would (#7611's ninth round, F250).
+pub fn raise(ledger: &mut [Entry], merged: &BTreeSet<(String, i64)>) {
+    for entry in ledger.iter_mut().filter(|e| e.open) {
+        let filed = filed_at(entry);
+        if let Some(Word {
+            said: Said::Change { text, live },
+            at,
+        }) = entry.shown.word.as_mut()
+            && (*live == Live::No || (*live == Live::Merged && entry.shown.merged_carried))
+            && merged.contains(&(text.clone(), filed))
+        {
+            *live = Live::Merged;
+            let at = *at;
+            merged_from(&mut entry.shown, at);
+        }
+    }
+}
+
+/// Stamps the wait on a switch of a word judged merged, sent at `at`: the
+/// run's first such word begins it, and a stamp only a carry gave, from a
+/// word no hour saw merged, gives way to this one.
+fn merged_from(shown: &mut Shown, at: i64) {
+    if shown.merged_carried {
+        shown.merged_at = Some(at);
+    }
+    shown.merged_at.get_or_insert(at);
+    shown.merged_carried = false;
 }
 
 /// The card's line of the lines held to a fix shown at `now`, in seconds:

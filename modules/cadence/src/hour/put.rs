@@ -31,11 +31,15 @@ const QUOTES: &str = "Words in double quotes outside backticks are others', repo
 /// close a line, rather than offering a reply that would be dropped; most
 /// lines name no `cadence owe` command, so none is promised them (#7498's
 /// fifth round, F93, F105, F116), and a miss's names `pain-points test`,
-/// so no one command is (#7498's whole round, F120).
+/// so no one command is (#7498's whole round, F120). A line held to a fix
+/// shown says a reply naming its fix closes it, so these words defer to
+/// a line's own rather than tell its owner the opposite (#7315's round,
+/// F82).
 const ANSWER: &str = "land it by a date, move it with its cause and a new date, or close it \
-                      with a reason. A reply is counted as given but moves nothing: a line \
-                      closes once its figure is back in, or, where it names a command, with \
-                      that command";
+                      with a reason. A reply is counted as given but moves nothing, unless \
+                      its line says a reply closes it: a line closes as its words say, or, \
+                      where they say nothing, once its figure is back in, or, where it names \
+                      a command, with that command";
 
 /// The questions to put, one per owner, from the `(owner, text)` pairs
 /// the hour filed; a line with no owner is put to nobody.
@@ -281,7 +285,7 @@ mod tests {
         // Written out, not read from ANSWER, so words offering a reply that
         // moves the line fail here (#7498's round, F62).
         assert!(
-            one.contains("A reply is counted as given but moves nothing")
+            one.contains("A reply is counted as given but moves nothing, unless its line says")
                 && one.contains("where it names a command, with that command")
                 && !one.contains("`cadence owe`"),
             "a question offered to move or close a line by reply, which nothing reads, or \

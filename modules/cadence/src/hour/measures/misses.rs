@@ -336,7 +336,11 @@ pub fn checked_beside(
 /// runs yet. A change merged before its line was filed can't have fixed
 /// it, so it counts for nothing. Each is judged as a miss's check is, from
 /// the merges and runs the misses keep in `folder`, so a change seen
-/// running for either is known to both, keyed by its words and when.
+/// running for either is known to both, keyed by its words and when. One
+/// naming a change in a main that doesn't read this hour is judged from
+/// the mains that do: wholly where one of theirs runs, as merged at least
+/// where one merged, and not at all otherwise, so its line stands as it
+/// was rather than its fix counting for nothing.
 ///
 /// # Errors
 ///
@@ -346,7 +350,7 @@ pub fn live(
     folder: &Path,
     checkouts: &[String],
     switches: &str,
-) -> io::Result<BTreeMap<(String, i64), Live>> {
+) -> io::Result<Lives> {
     let text = said
         .iter()
         .filter_map(|(text, at)| {
@@ -356,39 +360,68 @@ pub fn live(
         .collect::<Vec<_>>()
         .join("\n");
     judged(&text, folder, checkouts, switches, |repos, judged| {
-        let merged_at = merged_at(said, repos, judged.merged);
+        let (merged_at, unlogged) = merged_at(said, repos, judged.merged);
         said.iter()
             .map(|(text, since)| {
-                let changes: Vec<Named> = named(text, repos)
-                    .into_iter()
-                    .filter(|c| merged_at.get(c).is_some_and(|at| at >= since))
+                let unread =
+                    |c: &Named| judged.unread.contains(&c.repo) || unlogged.contains(&c.repo);
+                let (unseen, changes): (Vec<Named>, Vec<Named>) =
+                    named(text, repos).into_iter().partition(unread);
+                let merged: Vec<&Named> = changes
+                    .iter()
+                    .filter(|c| merged_at.get(*c).is_some_and(|at| at >= since))
+                    .filter(|c| judged.merged.contains(*c))
                     .collect();
-                let merged = |c: &&Named| judged.merged.contains(*c);
-                let runs =
-                    |c: &&Named| !judged.unrun.contains_key(*c) && !judged.unread.contains(&c.repo);
-                let live = if changes.iter().filter(merged).any(|c| runs(&c)) {
+                let live = if merged.iter().any(|c| !judged.unrun.contains_key(*c)) {
                     Live::Runs
-                } else if changes.iter().any(|c| merged(&c)) {
-                    Live::Merged
-                } else {
+                } else if merged.is_empty() {
                     Live::No
+                } else {
+                    Live::Merged
                 };
-                ((text.clone(), *since), live)
+                ((text.clone(), *since), live, unseen.is_empty())
             })
-            .collect()
+            .fold(Lives::default(), |mut lives, (said, live, whole)| {
+                // A change in a main unread this hour might be the one
+                // that merged or runs, so only a change seen running is
+                // sure enough to judge the reply by, and one seen merged
+                // says only that it merged at least.
+                match (live, whole) {
+                    (Live::Merged, false) => {
+                        lives.merged_at_least.insert(said);
+                    }
+                    (Live::No, false) => {}
+                    (live, _) => {
+                        lives.judged.insert(said, live);
+                    }
+                }
+                lives
+            })
     })
+}
+
+/// How the changes each reply names stand here this hour, keyed by the
+/// reply's words and when its line was filed.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Lives {
+    /// Each reply judged as it stands.
+    pub judged: BTreeMap<(String, i64), Live>,
+    /// Each reply a main that read shows merged, beside a change in one
+    /// that didn't: merged at least, though the unread one may run.
+    pub merged_at_least: BTreeSet<(String, i64)>,
 }
 
 /// When each change `said` names that is among `merged` merged on its
 /// repository's main, in seconds, read from the main back to the oldest
 /// line naming one there. The changes found merged are kept without when,
 /// so this is read again, but only for a repository where one was found;
-/// a main that doesn't read gives none, so its changes count for nothing.
+/// a main whose log doesn't read is given back apart, so its changes are
+/// left unjudged rather than counting for nothing.
 fn merged_at(
     said: &[(String, i64)],
     repos: &Checkouts,
     merged: &BTreeSet<Named>,
-) -> BTreeMap<Named, i64> {
+) -> (BTreeMap<Named, i64>, BTreeSet<String>) {
     let mut since: BTreeMap<String, i64> = BTreeMap::new();
     for (text, at) in said {
         for change in named(text, repos)
@@ -400,12 +433,14 @@ fn merged_at(
         }
     }
     let mut found = BTreeMap::new();
+    let mut unlogged = BTreeSet::new();
     for (repo, since) in since {
         let Some(path) = repos.get(&repo) else {
             continue;
         };
         let path = path.to_string_lossy();
-        let log = command(
+        let main = main_of(&path);
+        let log = match command(
             "git",
             &[
                 "-C",
@@ -414,10 +449,19 @@ fn merged_at(
                 "--first-parent",
                 &format!("--since=@{since}"),
                 "--format=%ct %s",
-                main_of(&path),
+                main,
             ],
-        )
-        .unwrap_or_default();
+        ) {
+            Ok(log) => log,
+            // A change already known merged is read only here, so a main
+            // that stops reading would leave its replies unjudged hour
+            // after hour with nothing saying why.
+            Err(error) => {
+                eprintln!("cadence: couldn't read {repo}'s {main} at {path}: {error}");
+                unlogged.insert(repo);
+                continue;
+            }
+        };
         for (at, subject) in log.lines().filter_map(|line| line.split_once(' ')) {
             let Ok(at) = at.parse::<i64>() else {
                 continue;
@@ -434,7 +478,7 @@ fn merged_at(
             }
         }
     }
-    found
+    (found, unlogged)
 }
 
 /// What `then` makes of the checks of `text`'s lines, each shaped as a
@@ -1422,12 +1466,67 @@ mod tests {
         let live = live(&said, &root, &checkouts, "").expect("the changes judged");
         assert_eq!(
             live,
-            BTreeMap::from([
-                (("elsewhere #100".to_owned(), filed), Live::No),
-                (("elsewhere #200".to_owned(), filed), Live::Runs),
-            ]),
+            Lives {
+                judged: BTreeMap::from([
+                    (("elsewhere #100".to_owned(), filed), Live::No),
+                    (("elsewhere #200".to_owned(), filed), Live::Runs),
+                ]),
+                merged_at_least: BTreeSet::new(),
+            },
             "a change merged before its line was filed counted as its fix, \
              or one merged since didn't"
+        );
+        std::fs::remove_dir_all(&root).expect("the scratch folder removed");
+    }
+
+    /// A change in a main that doesn't read this hour can't be judged, so
+    /// it's left as it stood rather than judged not merged, which would
+    /// start its line's clock towards unnamed for the hour's fault. A
+    /// reply naming beside it a change seen running is judged by that one,
+    /// and one naming a change seen merged is merged at least.
+    #[test]
+    fn a_reply_s_change_in_an_unread_main_is_left_unjudged() {
+        let filed = 1_800_000_000;
+        let root = std::env::temp_dir().join(format!("cadence-unread-{}", std::process::id()));
+        std::fs::remove_dir_all(&root).ok();
+        let repo = root.join("elsewhere");
+        std::fs::create_dir_all(&repo).expect("a scratch history");
+        let init = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["init", "-q", "-b", "main"])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .expect("git runs");
+        assert!(init.success(), "the scratch history wasn't made");
+        commit_at(&repo, "the root", filed - 2 * BEFORE);
+        commit_at(&repo, "fix(x): after (#200)", filed + DAY);
+        let said = [
+            ("gone #100".to_owned(), filed),
+            ("elsewhere #200, after gone #100".to_owned(), filed),
+            ("elsewhere #300, after gone #100".to_owned(), filed),
+            ("core #200, after gone #100".to_owned(), filed),
+        ];
+        // The same history as core, whose changes wait on a switch the
+        // empty journal never ran.
+        let checkouts = [
+            format!("gone={}", root.join("gone").display()),
+            format!("elsewhere={}", repo.display()),
+            format!("core={}", repo.display()),
+        ];
+        let live = live(&said, &root, &checkouts, "").expect("the changes judged");
+        assert_eq!(
+            live,
+            Lives {
+                judged: BTreeMap::from([(
+                    ("elsewhere #200, after gone #100".to_owned(), filed),
+                    Live::Runs
+                )]),
+                merged_at_least: BTreeSet::from([("core #200, after gone #100".to_owned(), filed)]),
+            },
+            "a change in a main that didn't read was judged, or held back one seen running \
+             or merged"
         );
         std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }

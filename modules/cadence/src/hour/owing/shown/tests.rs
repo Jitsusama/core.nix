@@ -6,7 +6,9 @@ use super::*;
 use crate::findings::hubs::put_late;
 use crate::findings::shown::{LIVE_WITHIN, Shown};
 
+mod falls;
 mod hearing;
+mod switch;
 
 const NOW: i64 = 1_800_000_000;
 
@@ -66,8 +68,8 @@ fn start_of(date: &str) -> i64 {
 }
 
 /// A change counts as a line's fix only where the answer opens with it, or
-/// with `Fixed:` and it, since one named anywhere else is more often the
-/// line's history than its fix.
+/// with `Fixed:` or `Fixed` and a word before it, since one named anywhere
+/// else is more often the line's history than its fix.
 #[test]
 fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
     let change = |text: &str| {
@@ -82,6 +84,10 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "**core #7196** stops it.",
         "Fixed: core #7196.",
         "fixed: went red after core #6865, and core #7196 stops it.",
+        "Fixed by core #7196.",
+        "fixed in core#7196",
+        "Fixed core #7196.",
+        "Fixed by: core #7196",
     ] {
         let said = fix.trim_start_matches('*');
         assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
@@ -93,6 +99,11 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "core # 7196",
         "Fixed: not yet.",
         "Fixed",
+        "Fixed by restarting it.",
+        "Fixed by restarting it; it went red after core #50.",
+        "Fixed by the restart, then core #7196.",
+        "Fixed it, after core #50 broke it.",
+        "Fixed-ish, see #7196",
     ] {
         assert_eq!(word_of(history), None, "{history:?} was read as a fix");
     }
@@ -345,7 +356,8 @@ fn a_line_back_a_week_unexplained_closes_and_a_fall_reopens_its_own_line() {
 /// closed does: the line reopens, counted, due afresh and asked again, and
 /// the word said of its fix, which didn't hold, is gone with the run. So
 /// it does within the day it was filed, which holds other lines asked
-/// that day from being asked again.
+/// that day from being asked again. A change named that merged but waits
+/// on a switch is another matter (`falls`).
 #[test]
 fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     let mut ledger = Vec::new();
@@ -354,7 +366,7 @@ fn a_fall_while_back_reopens_its_line_counted_and_asks_again() {
     ledger[0].shown.word = Some(Word {
         said: Said::Change {
             text: "core #7196".to_owned(),
-            live: Live::Merged,
+            live: Live::No,
         },
         at: NOW + 5400,
     });
@@ -657,8 +669,7 @@ fn an_answer_days_after_its_question_still_names_the_fix() {
         mesh.send(sent).expect("a message sent");
     }
     let now = NOW + 5 * DAY;
-    super::super::super::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &[], now)
-        .expect("the fixes heard");
+    super::super::super::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &[], now);
     assert_eq!(
         ledger[0].shown.word.as_ref().map(|w| w.said.clone()),
         Some(Said::Unneeded("a holiday.".to_owned())),
@@ -672,7 +683,8 @@ fn an_answer_days_after_its_question_still_names_the_fix() {
 }
 
 /// A line held to a fix shown doesn't close by itself once back in, so its
-/// question says only how it does close, never both.
+/// question says only how it does close, never both, nor that a reply
+/// moves nothing where a reply naming its fix closes it.
 #[test]
 fn a_held_line_s_question_says_only_how_it_closes() {
     for key in ["drift", "relay:x"] {
@@ -680,9 +692,11 @@ fn a_held_line_s_question_says_only_how_it_closes() {
         let questions = file_and_ask(&mut ledger, &[red(key)], "2026-11-14", NOW);
         let text = &questions[0].text;
         assert!(
-            !text.contains("closes by itself") && text.contains(&closes_by(&format!("hour:{key}"))),
-            "the question of {key:?} told its owner it closes by itself, or not how it closes: \
-             {text}"
+            !text.contains("closes by itself")
+                && !text.contains("moves nothing: a line closes once")
+                && text.contains(&closes_by(&format!("hour:{key}"))),
+            "the question of {key:?} told its owner it closes by itself, that a reply moves \
+             nothing, or not how it closes: {text}"
         );
     }
 }
@@ -694,7 +708,8 @@ fn a_held_line_s_question_says_only_how_it_closes() {
 /// made nothing or said it couldn't read under a key of its own, as his
 /// apps do while a call is on, so each leaves it open, until a day has
 /// passed since it was last found red, as for a measure no longer made.
-/// One whose word names no fix is left to close as gone, uncounted.
+/// So does one whose reply named a change that runs here; one whose word
+/// names no fix is left to close as gone, uncounted.
 #[test]
 fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     let mut ledger = Vec::new();
@@ -705,6 +720,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
             red("drift:a"),
             red("relay:x"),
             red("drift:c"),
+            red("drift:d"),
             red(&launcher),
             red("lone"),
         ],
@@ -712,13 +728,14 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         NOW,
     );
     for e in &mut ledger {
-        let said = if e.key == "hour:drift:c" {
-            Said::Change {
-                text: "core #7196".to_owned(),
-                live: Live::No,
-            }
-        } else {
-            Said::Fix("core #7196".to_owned())
+        let change = |live| Said::Change {
+            text: "core #7196".to_owned(),
+            live,
+        };
+        let said = match e.key.as_str() {
+            "hour:drift:c" => change(Live::No),
+            "hour:drift:d" => change(Live::Runs),
+            _ => Said::Fix("core #7196".to_owned()),
         };
         e.shown.word = Some(Word {
             said,
@@ -762,6 +779,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     for key in [
         "hour:drift:a",
         "hour:relay:x",
+        "hour:drift:d",
         &format!("hour:{launcher}"),
         "hour:lone",
     ] {

@@ -34,6 +34,18 @@ pub struct Shown {
     /// its word: its questions stay, and a reply before would bring it back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fell_at: Option<i64>,
+    /// When the first word of this run naming a change judged merged was
+    /// said, in seconds, from which it waits on a switch: a later reply
+    /// naming another doesn't restart the wait, so replies can't hold a
+    /// red line off late for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merged_at: Option<i64>,
+    /// Whether `merged_at` came from a word carried as merged that no hour
+    /// has judged merged since, so a judgement of not merged ends the wait
+    /// it began; one a word judged merged began stays, so a reply naming
+    /// what isn't merged can't restart it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub merged_carried: bool,
 }
 
 impl Shown {
@@ -44,6 +56,8 @@ impl Shown {
             && self.ended.is_none()
             && self.red_at.is_none()
             && self.fell_at.is_none()
+            && self.merged_at.is_none()
+            && !self.merged_carried
     }
 
     /// Whether the hour ended its run on a fall while it was back, so the
@@ -55,8 +69,9 @@ impl Shown {
     }
 
     /// Whether the line waits only on a change its owner named going live
-    /// here at `now`, in seconds: merged, not yet running, and named within
-    /// `LIVE_WITHIN`, so it never goes late.
+    /// here at `now`, in seconds: merged, not yet running, and within
+    /// `LIVE_WITHIN` of the run's first merged change named, so it never
+    /// goes late.
     #[must_use]
     pub fn awaits_switch(&self, now: i64) -> bool {
         self.word.as_ref().is_some_and(|word| {
@@ -66,7 +81,7 @@ impl Shown {
                     live: Live::Merged,
                     ..
                 }
-            ) && now < word.at + LIVE_WITHIN
+            ) && now < self.merged_at.unwrap_or(word.at) + LIVE_WITHIN
         })
     }
 }
@@ -95,8 +110,9 @@ pub enum Said {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Live {
-    /// None has merged in a repository cadence reads, or its main went
-    /// unread.
+    /// None has merged in a repository cadence reads, or none has been
+    /// judged yet; a change in a main that went unread leaves a judged
+    /// one as it stood.
     #[default]
     No,
     /// One has merged, but none runs here yet.

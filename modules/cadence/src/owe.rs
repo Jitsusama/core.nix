@@ -776,12 +776,15 @@ mod tests {
     /// closed back unexplained takes a fix named after, counted fixed.
     #[test]
     fn a_fix_named_for_a_line_held_to_a_fix_waits_for_the_hour() {
-        let key = "hour:slips";
+        // A drag on a slip the hour holds to a fix, filed on the axis the
+        // hour gives it; the slips measures go to each owner instead.
+        let key = "hour:drift";
         let mut ledger = Vec::new();
         owe(
             &mut ledger,
             Owed {
                 kind: "drag".to_owned(),
+                axis: crate::hour::measures::Class::Slip.name().to_owned(),
                 ..owed(key, DUE)
             },
             "d1",
