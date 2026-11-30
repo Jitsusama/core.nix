@@ -457,8 +457,11 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
         )
     })?;
     eprintln!("mycelium: took {path}, and restarts on it");
+    // Timed before the restart is asked, so whatever the build says once
+    // it is back is timed no earlier, and whoever asked reads it as new.
+    let restarting = Taken::now(take, RESTARTING, None).value();
     (given.restart)();
-    Ok(Taken::now(take, RESTARTING, None).value())
+    Ok(restarting)
 }
 
 /// The build in `store` that holds the program `runs`, if one does.
