@@ -539,15 +539,28 @@ fn say_it_runs(candidate: &str, merged: &[String]) {
     );
 }
 
-/// Let fall each rider whose head in `conflicted` conflicts with main at
-/// `base`, from the train under `root`.
-fn fall_conflicting(root: &Path, conflicted: &[String], base: &str) {
+/// Let fall each rider whose head in `conflicted` didn't merge onto main at
+/// `base` after the riders cut before it, from the train under `root`,
+/// saying whether main alone refuses it, as `git` merging it onto `base`
+/// tells: at 04:26 on 30 November #7649 fell as conflicting with main,
+/// though it merged cleanly onto main alone and landed so after.
+fn fall_conflicting(
+    root: &Path,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    conflicted: &[String],
+    base: &str,
+) {
     for head in conflicted {
-        let _ = fall(
-            root,
-            head,
-            &format!("it conflicts with main at {}", short(base)),
-        );
+        let alone = git(&["merge-tree", "--write-tree", "--quiet", base, head]).is_ok();
+        let why = if alone {
+            format!(
+                "it conflicts with the riders merged before it on main at {}",
+                short(base)
+            )
+        } else {
+            format!("it conflicts with main at {}", short(base))
+        };
+        let _ = fall(root, head, &why);
     }
 }
 
@@ -596,7 +609,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
         splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
-        let (mergings, ahead) = riding(&root, &waiting, aboard.mergings, &mut splitting);
+        let (mergings, ahead) = this_run(&root, &waiting, aboard.mergings, &mut splitting);
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
@@ -675,7 +688,7 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
 /// Of the riders the train could cut, `mergings`, of those `waiting`,
 /// the ones this run takes, and the urgent rider riding ahead of a
 /// search, when one does ([`Splitting::ahead`]).
-fn riding(
+fn this_run(
     root: &Path,
     waiting: &[Rider],
     mut mergings: Vec<Merging>,
@@ -686,12 +699,11 @@ fn riding(
         .map(|merging| merging.head.clone())
         .collect();
     let ahead = splitting.ahead(&order::urgent_heads(root, waiting), &boarding);
-    match &ahead {
-        Some(head) => mergings.retain(|merging| &merging.head == head),
-        None => {
-            mergings.retain(|merging| splitting.may_ride(&merging.head));
-            mergings.truncate(splitting.take());
-        }
+    if let Some(head) = &ahead {
+        mergings.retain(|merging| &merging.head == head);
+    } else {
+        mergings.retain(|merging| splitting.may_ride(&merging.head));
+        mergings.truncate(splitting.take());
     }
     (mergings, ahead)
 }
@@ -706,7 +718,7 @@ fn cut_on_main(
     git(&["fetch", "--quiet", "origin", "main"])?;
     let base = git(&["rev-parse", "refs/remotes/origin/main"])?;
     let done = cut(git, &base, mergings)?;
-    fall_conflicting(root, &done.conflicted, &base);
+    fall_conflicting(root, git, &done.conflicted, &base);
     Ok((base, done))
 }
 

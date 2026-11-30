@@ -863,3 +863,39 @@ fn a_candidate_merges_each_rider_and_leaves_out_one_that_conflicts() {
     );
     fs::remove_dir_all(&repo).unwrap();
 }
+
+#[test]
+fn a_rider_that_clashes_only_with_a_rider_before_it_falls_saying_so() {
+    let (root, repo) = (root("fell-why"), root("fell-why-repo"));
+    let main = based(&repo);
+    let git = |arguments: &[&str]| git_in(&repo, arguments);
+    let first = change(&repo, &main, "apart", "one\n");
+    let second = change(&repo, &main, "apart", "two\n");
+    let mains = change(&repo, &main, "shared", "mains\n");
+    let refused = change(&repo, &main, "shared", "theirs\n");
+    for (number, head) in [(1, &first), (2, &second), (3, &refused)] {
+        board(&root, &rider(head, number)).unwrap();
+    }
+    let riding = [
+        merging(&first, 1),
+        merging(&second, 2),
+        merging(&refused, 3),
+    ];
+    let done = cut(&git, &mains, &riding).unwrap();
+    super::fall_conflicting(&root, &git, &done.conflicted, &mains);
+    let short = crate::state::short(&mains);
+    assert_eq!(
+        seat(false, fell(&root, &second)),
+        Seat::Fell(format!(
+            "it conflicts with the riders merged before it on main at {short}"
+        )),
+        "a rider that merges onto main alone fell as conflicting with main"
+    );
+    assert_eq!(
+        seat(false, fell(&root, &refused)),
+        Seat::Fell(format!("it conflicts with main at {short}")),
+        "a rider main alone refuses fell for another reason"
+    );
+    fs::remove_dir_all(&root).unwrap();
+    fs::remove_dir_all(&repo).unwrap();
+}
