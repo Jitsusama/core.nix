@@ -157,9 +157,10 @@ enum Action {
         /// The machine whose key this is.
         #[arg(long, required_unless_present = "acts", conflicts_with = "acts")]
         from: Option<String>,
-        /// Lists every act a key so pinned reaches here, a line each: the
-        /// asks it may make, the frames its link may carry and the words
-        /// of a quest shared over it.
+        /// Lists each kind of act a key so pinned reaches here, a line
+        /// each: the asks it may make, the kinds of frame its link may
+        /// carry and the kinds of word of a quest shared over it, but not
+        /// what each carries.
         #[arg(long)]
         acts: bool,
     },

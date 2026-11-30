@@ -13,14 +13,17 @@ use crate::link::Frame;
 use crate::share::exchange::Say;
 
 /// What a pinned key may ask, by the name [`Asked::name`] gives each. An
-/// ask added there, which its match makes name, is listed here too.
+/// ask added to [`Asked`] fails to compile in the pin test below until it
+/// is sampled there, and the test then fails until it is named here.
 pub const ASKS: [&str; 3] = ["link", "attach", "attach-hosted"];
 
-/// Every act a pinned key reaches on this machine, a line each: each ask
-/// it may make as `ask NAME`, and each frame its link may carry as
-/// `frame NAME` and each word of a quest shared over it as `share NAME`,
-/// as the wire names them. The frames and words are read from their own
-/// types, so one added there is listed here unasked.
+/// Each kind of act a pinned key reaches on this machine, a line each:
+/// each ask it may make as `ask NAME`, and each kind of frame its link may
+/// carry as `frame NAME` and each kind of word of a quest shared over it
+/// as `share NAME`, as the wire names them. What a frame or word carries
+/// (a steer's act, a run's flags) isn't listed. The kinds of frame and
+/// word are read from their own types, so one added there is listed here
+/// unasked.
 #[must_use]
 pub fn acts() -> Vec<String> {
     let asks = ASKS.iter().map(|name| format!("ask {name}"));
@@ -221,6 +224,13 @@ mod tests {
                 session: "0193-ab".to_owned(),
             },
         ];
+        for ask in &asked {
+            // No wildcard: an ask added to Asked fails to compile here
+            // until it has an arm, which is where it is sampled above.
+            match ask {
+                Asked::Link | Asked::Attach(_) | Asked::AttachHosted { .. } => {}
+            }
+        }
         assert_eq!(
             asked.iter().map(Asked::name).collect::<Vec<_>>(),
             ASKS,
