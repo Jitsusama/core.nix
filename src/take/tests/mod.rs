@@ -12,6 +12,7 @@ use super::*;
 mod asking;
 mod floor;
 mod linking;
+mod owning;
 mod proving;
 mod rooting;
 mod signing;
@@ -155,6 +156,7 @@ fn stood() -> Stood {
         runs: at("mycelium"),
         key: Some(signing::KEY.to_owned()),
         linked: Arc::new(|_| false),
+        own: None,
         counted: false,
         harness: harness::Places {
             asks: at("asks"),

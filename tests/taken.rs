@@ -6,7 +6,8 @@
 //! does neither: it ends at the socket it can't have, and leaves the
 //! build on trial as it found it. And the key a node takes mycelium by
 //! is read from its environment, where a build from before takes is
-//! given it unharmed.
+//! given it unharmed. So is its unit's own build, which a node started
+//! as an older build its link names lets the link go for.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -195,6 +196,7 @@ fn a_node_keeps_what_its_unit_said_of_its_start_from_what_it_starts() {
     let node = mycelium(home, &["node"])
         .env("MYCELIUM_TAKE_KEY", "house-1:a2V5")
         .env("MYCELIUM_START_COUNTED", "1")
+        .env("MYCELIUM_OWN_BUILD", home.join("own"))
         .stderr(fs::File::create(&said).expect("somewhere to say"))
         .spawn()
         .expect("the node starts");
@@ -205,12 +207,21 @@ fn a_node_keeps_what_its_unit_said_of_its_start_from_what_it_starts() {
     };
     let (variables, words) = (started_with("environ"), started_with("cmdline"));
     assert!(
-        !variables.contains("MYCELIUM_TAKE_KEY") && !variables.contains("MYCELIUM_START_COUNTED"),
-        "nothing it starts inherits the key, or that its start was counted: {variables}"
+        [
+            "MYCELIUM_TAKE_KEY",
+            "MYCELIUM_START_COUNTED",
+            "MYCELIUM_OWN_BUILD"
+        ]
+        .iter()
+        .all(|variable| !variables.contains(variable)),
+        "nothing it starts inherits the key, its start's count or its unit's build: {variables}"
     );
+    let own = format!("--own-build={}", home.join("own").display());
     assert!(
-        words.contains("--take-key=house-1:a2V5") && words.contains("--start-counted"),
-        "and it serves with both as it was given them: {words}"
+        ["--take-key=house-1:a2V5", "--start-counted", own.as_str()]
+            .iter()
+            .all(|word| words.contains(word)),
+        "and it serves with each as it was given it: {words}"
     );
 
     let pid = rustix::process::Pid::from_child(&node);
@@ -298,6 +309,49 @@ fn a_node_reads_the_key_it_takes_mycelium_by_from_its_environment() {
     assert!(
         said.contains("is no key as nix writes one"),
         "it says why: {said}"
+    );
+}
+
+// A build taken is started for as long as its link names it, so a node
+// whose unit holds a newer build lets the link go and ends.
+#[test]
+fn a_node_whose_units_own_build_is_newer_lets_its_link_go_and_ends_badly() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let state = home.join("given");
+    let (build, _) = taken_under(home, &state);
+    // A build that took and proved itself, with its unit's own newer.
+    fs::remove_file(state.join("links").join("mycelium.was")).expect("no trial waits");
+    let own = home.join("own");
+    for (build, revision) in [(&build, "1000\n"), (&own, "2000\n")] {
+        let says = build.join("share").join("mycelium");
+        fs::create_dir_all(&says).expect("its folder");
+        fs::write(says.join("revision"), revision).expect("its revision");
+    }
+    let said = home.join("said");
+    let state_given = state.display().to_string();
+    let node = mycelium(home, &["node", "--state", &state_given])
+        .env("MYCELIUM_OWN_BUILD", &own)
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let status = ended(node);
+
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(
+        !status.success(),
+        "it ends badly, so whatever starts it starts its unit's own build: {said}"
+    );
+    assert!(said.contains("let go of"), "it says why it ended: {said}");
+    assert!(
+        fs::symlink_metadata(state.join("links").join("mycelium")).is_err(),
+        "its link is taken away"
+    );
+    let fact = fact(&state);
+    assert_eq!(
+        (&fact["path"], &fact["ended"]),
+        (&serde_json::json!(build), &serde_json::json!("let go")),
+        "its `taken` fact says so: {fact}"
     );
 }
 

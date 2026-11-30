@@ -1,0 +1,114 @@
+//! A node told its unit's own build of mycelium. A build taken is
+//! started for as long as its link names it, whatever build the unit
+//! comes to hold, so a node that finds its unit's own the newer lets
+//! the link go, and ends to be started as that.
+
+use super::started::Started;
+use super::*;
+
+/// A machine whose link names a build that says the revision `taken`,
+/// as its node starts as that build, told that its unit's own build is
+/// one that says the revision `own`: the machine, the build its link
+/// names and its unit's own.
+fn told_its_own(taken: Option<&str>, own: Option<&str>) -> (Stood, PathBuf, PathBuf) {
+    let mut tern = stood();
+    let path = tern.build_at("mmm-mycelium", true, taken);
+    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
+    tern.given.runs = path.join("bin/mycelium");
+    let own = tern.build_at("nnn-mycelium", true, own);
+    tern.given.own = Some(own.clone());
+    (tern, path, own)
+}
+
+/// Why a link is let go for the unit's `own` build.
+fn newer(own: &Path) -> String {
+    format!(
+        "its unit's own build, {}, is newer, at revision 2000 to its 1000, so its link is let go",
+        own.display()
+    )
+}
+
+#[test]
+fn a_node_whose_units_own_build_is_newer_lets_its_link_go_and_ends() {
+    let (tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
+    let Started::LetGo(taken) = started::started(&tern.given) else {
+        panic!("it lets its link go");
+    };
+    assert_eq!(tern.linked(), None, "so its unit starts its own build");
+    assert_eq!(
+        (taken.path.as_path(), taken.ended.as_str(), taken.why),
+        (path.as_path(), "let go", Some(newer(&own))),
+        "it answers what it let go, and why"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["kind"], &fact["path"], &fact["ended"], &fact["why"]),
+        (
+            &json!("mycelium"),
+            &json!(path),
+            &json!("let go"),
+            &json!(newer(&own))
+        ),
+        "its `taken` fact says the build was let go: {fact}"
+    );
+}
+
+#[test]
+fn a_build_on_trial_is_let_go_with_its_trial_for_its_units_newer_build() {
+    let (tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
+    let trial = tern.build("ooo-mycelium", true);
+    pointed::point(&tern.given.links, &trial, None, true).expect("its link is pointed");
+    pointed::count(&tern.given.links).expect("its start is counted");
+    let mut given = tern.given.clone();
+    given.runs = trial.join("bin/mycelium");
+    let Started::LetGo(taken) = started::started(&given) else {
+        panic!("it lets its link go");
+    };
+    assert_eq!(
+        (taken.path, taken.ended.as_str(), taken.why),
+        (trial, "let go", Some(newer(&own)))
+    );
+    let left: Vec<_> = std::fs::read_dir(&tern.given.links)
+        .expect("its links")
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name())
+        .collect();
+    assert!(
+        left.is_empty(),
+        "neither its link nor its trial is left, so no start points back to {}: {left:?}",
+        path.display()
+    );
+}
+
+#[test]
+fn a_link_stays_where_the_units_own_build_is_no_newer_or_cannot_be_told() {
+    for (taken, own, why) in [
+        (Some("1000\n"), Some("1000\n"), "a build as new"),
+        (Some("1000\n"), Some("999\n"), "an older build"),
+        (Some("1000\n"), None, "a build that says no revision"),
+        (Some("1000\n"), Some("0\n"), "a build of no commit"),
+        (None, Some("2000\n"), "a link to a build that says none"),
+    ] {
+        let (tern, path, _) = told_its_own(taken, own);
+        assert_eq!(
+            started::started(&tern.given),
+            Started::Standing,
+            "{why} lets no link go"
+        );
+        assert_eq!(tern.linked(), Some(path), "{why} leaves the link");
+        assert_eq!(tern.fact(), None, "and says nothing of it");
+    }
+}
+
+#[test]
+fn a_link_stays_where_the_node_is_told_no_build_or_runs_another_than_its_link_names() {
+    let (mut tern, path, own) = told_its_own(Some("1000\n"), Some("2000\n"));
+    tern.given.own = None;
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert_eq!(tern.linked(), Some(path.clone()), "told of no build");
+    // What starts it reads no link, so the link shadows nothing.
+    tern.given.own = Some(own.clone());
+    tern.given.runs = own.join("bin/mycelium");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert_eq!(tern.linked(), Some(path), "started as its unit's own");
+}
