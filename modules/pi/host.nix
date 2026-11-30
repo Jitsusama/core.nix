@@ -577,15 +577,26 @@ in
             '';
           };
           conversationSemiSpaceMb = lib.mkOption {
-            type = lib.types.nullOr (lib.types.ints.between 1 64);
+            # V8 rounds the size up to a power of two, so only those are the
+            # cap they name: on node 22.23.5, 9 and 12 gave a 16 MB half and 32
+            # gave 32, raising it past V8's own.
+            type = lib.types.nullOr (
+              lib.types.enum [
+                1
+                2
+                4
+                8
+                16
+              ]
+            );
             default = null;
             description = ''
               The most each half of each conversation's young generation may
-              grow to, in MB, as node's --max-semi-space-size. V8 lets it grow
-              to 16 MB a half on a 64-bit machine and keeps what it grew to
-              resident; a smaller cap keeps less resident in each
-              conversation, for a few more short scavenges.
-              Unset, V8 picks its own. Every node release takes the flag, so
+              grow to, in MB, as node's --max-semi-space-size: 1, 2, 4, 8 or
+              16, the powers of two V8 keeps as given, up to its own 16 MB a
+              half on a 64-bit machine. V8 keeps what it grew to resident; a
+              smaller cap keeps less resident in each conversation, for a few
+              more short scavenges. Unset, V8 picks its own. Every node release takes the flag, so
               unlike the growth percent it needs no proof that the node takes
               it. It reaches only conversations in a unit of their own, on
               Linux, as the growth percent does.

@@ -330,7 +330,8 @@ in
   # A realm's cap on the young generation reaches its conversations' own
   # processes as V8's semi-space size, beside the growth percent and before
   # the harness's program, while its hosts and a realm that names none keep
-  # V8's own, and a cap outside 1 to 64 MB is refused.
+  # V8's own, and a cap V8 wouldn't keep as given, a size not a power of
+  # two or one past its own 16 MB, is refused.
   pi-conversations-cap-the-young-generation =
     let
       servicesOf =
@@ -360,7 +361,7 @@ in
         !(builtins.tryEval (builtins.deepSeq start start)).success;
     in
     holds "pi-conversations-cap-the-young-generation"
-      "A realm's cap on its conversations' young generation doesn't reach their own processes as V8's semi-space size before the harness's program, or it reaches its hosts or a realm that names none, or 0 or 65 MB isn't refused where 8 in its place is taken."
+      "A realm's cap on its conversations' young generation doesn't reach their own processes as V8's semi-space size before the harness's program, or it reaches its hosts or a realm that names none, or 0, 12 or 32 MB isn't refused where 8 in its place is taken."
       (
         lib.all
           (
@@ -376,7 +377,8 @@ in
             "background"
           ]
         && refused 0
-        && refused 65
+        && refused 12
+        && refused 32
         && !(refused 8)
       );
 
