@@ -9469,6 +9469,14 @@ Scope {
             root.idleAsked = true;
         }
 
+        // Hold the idle timer's collections off, or let them come again,
+        // for the idle check to grow the chunks and chord into a place
+        // with none beginning between (idleHeld); one asked on the next
+        // input still begins.
+        function holdIdle(held: bool): void {
+            root.idleHeld = held;
+        }
+
         // When each of the last keys, typed or arrowed, was pressed, when
         // the launcher's handler took it, when that handler was done, when
         // the frame it's drawn in began, when that frame's swap began and
@@ -13472,9 +13480,17 @@ Scope {
     property int keysIntoIdle: 0
     // When the timer last looked, so the idle check aims a key at a look.
     property real idleTicked: 0
+    // Whether the idle check holds the timer's collections off (holdIdle):
+    // its keys and IPC calls come slower than 700 ms apart on a loaded
+    // builder, so a collection the case didn't ask for began between them
+    // and left the room, and the chunks it waited to grow never grew
+    // (2026-11-30).
+    property bool idleHeld: false
     function collectIdle() {
         const began = KeyTimes.now();
         idleTicked = began;
+        if (idleHeld)
+            return;
         const quietFrom = Collector.idleQuietFrom(KeyTimes.lastInputHeard(), idleShown);
         const before = Heap.standing().chunks;
         if (!Collector.idleCollectionDue(began, quietFrom, before, idleChunksFrom))

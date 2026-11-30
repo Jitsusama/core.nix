@@ -22,7 +22,10 @@ keys after a collection here came quicker (2026-11-28).
 
 Then a chord into On while it's open must count as heard, so the next collection counts its
 quiet from no sooner than the chord, since the chord reaches niri rather than the shell (#7457's
-council, 2026-11-28). Last, the launcher is asked to begin a collection on the next input it
+council, 2026-11-28). Both cases after the first hold the idle timer's collections off while
+they grow the chunks (holdIdle), since on a loaded builder their keys and calls came slower
+than 700 ms apart, so collections nobody asked for left the room between them and the chunks
+never grew (2026-11-30). Last, the launcher is asked to begin a collection on the next input it
 hears (collectOnNextInput), before Qt hands that input on, and a key is pressed: heard inside
 the collection, it must be marked as pressed into it, as its line and the closing's count say
 (Collector.idleInto), and keys heard outside one must not be. Keys aimed by the clock at the
@@ -34,6 +37,7 @@ slice at most (2026-11-28).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import time
@@ -42,7 +46,7 @@ from typing import TYPE_CHECKING
 import launcher_on_niri
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Iterator
 
     import pytest
     from launcher_on_niri import Json, Shell
@@ -65,9 +69,6 @@ IDLE = re.compile(r"launcher: collected idle in an opening in .*")
 # How far the chunks must grow past where the room was left before a collection is due
 # (Collector.js's IDLE_GROWN_MB).
 GROWN_MB = 8
-# How many chords into On are tried for one that comes before the collection after it, since a
-# collection already under way as the chord comes was counted from the keys alone.
-CHORDS = 4
 # How far past 8 MB the chunks grow before a collection is begun on a key, so it has more to
 # sweep and runs over several slices, and how many keys are pressed for keys heard inside one: a
 # collection small enough to end in its first slice ends before the key is heard.
@@ -177,13 +178,24 @@ def grown(shell: Shell, megabytes: float = GROWN_MB) -> Json:
     raise AssertionError(message)
 
 
-def next_ended(shell: Shell, seen: int) -> Json:
-    """Wait until a collection after the first so many has ended, and give the framed IPC then."""
+@contextlib.contextmanager
+def idle_held(shell: Shell) -> Iterator[None]:
+    """Hold the idle timer's collections off until the block ends (Launcher.qml's holdIdle)."""
+    shell.as_account(shell.ipc("holdIdle", "true"))
+    try:
+        yield
+    finally:
+        shell.as_account(shell.ipc("holdIdle", "false"))
+
+
+def ended_after(shell: Shell, after: float) -> tuple[Json, Json]:
+    """Wait until a collection begun after the time has ended, and give it and the framed IPC."""
     deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
     while True:
         now = framed(shell)
-        if sum(cycle["end"] >= 0 for cycle in now["idle"]) > seen:
-            return now
+        ended = [cycle for cycle in now["idle"] if cycle["began"] > after and cycle["end"] >= 0]
+        if ended:
+            return ended[0], now
         assert time.monotonic() < deadline, f"no collection came:\n{shell.tail()}"
         time.sleep(launcher_on_niri.POLL)
 
@@ -231,30 +243,22 @@ def test_a_chord_into_a_place_holds_a_collection_off(
 ) -> None:
     """Chord into On while it's open and grown 8 MB, and see the next collection count from it.
 
-    The chord's IPC call returns once the shell has run it, so a collection beginning after the
-    call returned must count its quiet from no sooner than the call was made. One beginning while
-    the call ran can't be judged, and one already running as it came was counted from the keys,
-    so the chord is made again after the next 8 MB.
+    The idle timer's collections are held off from before the opening until the chord's IPC call
+    has returned, so the first the timer begins after the chord is the one that judges it, and it
+    must count its quiet from no sooner than the call was made.
     """
     since = now_ms()
-    opened_on(shell)
-    judged: list[Json] = []
-    for _ in range(CHORDS):
+    with idle_held(shell):
+        opened_on(shell)
         grown(shell)
-        seen = sum(cycle["end"] >= 0 for cycle in framed(shell)["idle"])
         asked = now_ms()
         shell.as_account(shell.ipc("collection", "on"))
-        told = now_ms()
-        after = next_ended(shell, seen)
-        came_quiet(after, shell, since)
-        judged = [cycle for cycle in after["idle"] if cycle["began"] > told]
-        if judged:
-            break
-    assert judged, f"no collection began after any of {CHORDS} chords into On:\n{shell.tail()}"
+    cycle, after = ended_after(shell, asked)
+    came_quiet(after, shell, since)
     with capsys.disabled():
-        print(f"after the chord: {judged[0]}", flush=True)
-    assert quiet_from(judged[0]) >= asked, (
-        f"a collection after a chord into On counted its quiet from before it: {judged[0]},"
+        print(f"after the chord: {cycle}", flush=True)
+    assert quiet_from(cycle) >= asked, (
+        f"a collection after a chord into On counted its quiet from before it: {cycle},"
         f" the chord at {asked}:\n{shell.tail()}"
     )
 
@@ -266,25 +270,28 @@ def test_a_key_pressed_into_a_collection_is_marked(
 
     The launcher, asked, begins it as its event filter hears the key, before Qt hands the key
     on, so the key's handler hears it inside one unless the collection ended in its first
-    slice, and then the key must go unmarked and another is tried after the next 16 MB.
+    slice, and then the key must go unmarked and another is tried after the next 16 MB. The idle
+    timer's collections are held off throughout, so only the one asked for begins.
     """
     since = now_ms()
-    opened_on(shell)
     keys = ("down", "up")
     hits: list[tuple[Json, Json]] = []
-    for at in range(ASKED_KEYS):
-        now = grown(shell, ASKED_GROWN_MB)
-        shell.as_account(shell.ipc("collectOnNextInput"))
-        after = key_framed(shell, keys[at % len(keys)])
-        came_quiet(after, shell, since)
-        cycle = running_at(after["idle"], last_heard(after))
-        marked = after["marked"] - now["marked"]
-        assert marked == int(cycle is not None), (
-            f"a key heard {'inside' if cycle else 'outside'} a collection was marked {marked}"
-            f" times: {after['idle'][-1]}"
-        )
-        if cycle is not None:
-            hits.append((cycle, after))
+    with idle_held(shell):
+        opened_on(shell)
+        for at in range(ASKED_KEYS):
+            now = grown(shell, ASKED_GROWN_MB)
+            shell.as_account(shell.ipc("collectOnNextInput"))
+            after = key_framed(shell, keys[at % len(keys)])
+            came_quiet(after, shell, since)
+            cycle = running_at(after["idle"], last_heard(after))
+            marked = after["marked"] - now["marked"]
+            assert marked == int(cycle is not None), (
+                f"a key heard {'inside' if cycle else 'outside'} a collection was marked {marked}"
+                f" times: {after['idle'][-1]}"
+            )
+            if cycle is not None:
+                hits.append((cycle, after))
+                break
     # What a key heard inside one gave the collector is a speed, said and not held.
     said = [
         f"heard {last_heard(after) - cycle['began']:.1f} ms into"

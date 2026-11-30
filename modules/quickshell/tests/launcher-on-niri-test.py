@@ -5272,10 +5272,10 @@ def test_a_drawer_resting_for_the_letters_names_the_row_selected(
     # council, 2026-11-26).
     rested = [how for how in came if how.startswith("after resting")]
     joined = drawers_under_the_rest(said, before_the_first=False)
-    assert came and not rested and not joined, (
-        "Foot's drawer, taught cheap, was judged otherwise: "
-        f"{drawer_trace(said)}; came {came!r}; joined under the rest {joined!r}"
-    )
+    judged = f"{drawer_trace(said)}; came {came!r}; joined under the rest {joined!r}"
+    assert came, f"Foot's drawer, taught cheap, never came: {judged}"
+    assert not rested, f"Foot's drawer, taught cheap, waited for a rest: {judged}"
+    assert not joined, f"Foot's drawer, taught cheap, joined a frame under the rest: {judged}"
     on_foot = [one for one in shown if one["drawer"]["out"] and selecting("Foot", one)]
     assert on_foot, f"the drawer was never out beside Foot: {drawer_trace(said)}"
     assert on_foot[0]["drawer"]["title"] == "Foot", (
