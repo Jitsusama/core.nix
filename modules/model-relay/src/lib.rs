@@ -16,8 +16,13 @@
 //! and again whenever the origin lets it go. What it forwards is the
 //! request as pi made it: its method, path and query, every header but
 //! the ones that belong to the connection (HTTP/2 forbids them), and its
-//! body byte for byte, compressed or not. It holds no credential and adds
-//! none: each request's own authorization goes as it came. A request
+//! body byte for byte. The one exception is a plain JSON body, which goes
+//! coded as zstd, as pi codes its own: the node's lend sends its bodies
+//! plain, since its lender reads each to charge it, and on 30 November
+//! they were 872 MB an hour up the uplink. One the origin won't take
+//! coded, answering 415, goes once more plain, and none is coded for ten
+//! minutes after, as pi's own coding rests. It holds no credential and
+//! adds none: each request's own authorization goes as it came. A request
 //! naming any other host is refused with a 421 and goes nowhere.
 //!
 //! A request never waits on a connection being opened while another is
@@ -500,6 +505,17 @@ struct Counts {
     /// What the counts were when last said, but for how many connections
     /// were taking requests.
     said_as: Held<[u64; 9]>,
+    /// Plain bodies the origin was sent coded, so what coding saved the
+    /// uplink reads from its journal: how many, their bytes plain and the
+    /// bytes that went for them, and how many the origin refused coded and
+    /// was sent plain too. One coded that went nowhere, or went alone
+    /// plain, isn't among them, so an outage can't read as a saving.
+    coded: AtomicU64,
+    coded_from: AtomicU64,
+    coded_to: AtomicU64,
+    refused_coded: AtomicU64,
+    /// What the coding counts were when last said.
+    coding_said_as: Held<[u64; 4]>,
 }
 
 impl Counts {
@@ -509,6 +525,45 @@ impl Counts {
         if let Some(line) = self.line() {
             eprintln!("{line}");
         }
+        if let Some(line) = self.coding_line() {
+            eprintln!("{line}");
+        }
+    }
+
+    /// A plain body of `from` bytes that went to the origin as `to`.
+    fn coded(&self, from: usize, to: usize) {
+        self.coded.fetch_add(1, Ordering::Relaxed);
+        self.coded_from
+            .fetch_add(u64::try_from(from).unwrap_or(u64::MAX), Ordering::Relaxed);
+        self.coded_to
+            .fetch_add(u64::try_from(to).unwrap_or(u64::MAX), Ordering::Relaxed);
+    }
+
+    /// What coding has done, said on a line of its own so the counts' line
+    /// reads as it did, or none when none has moved since it last was.
+    fn coding_line(&self) -> Option<String> {
+        let now = [
+            &self.coded,
+            &self.coded_from,
+            &self.coded_to,
+            &self.refused_coded,
+        ]
+        .map(|count| count.load(Ordering::Relaxed));
+        {
+            let mut said_as = self
+                .coding_said_as
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if *said_as == now {
+                return None;
+            }
+            *said_as = now;
+        }
+        let [coded, from, to, refused] = now;
+        Some(format!(
+            "model-relay: {coded} plain bodies sent coded, {from} bytes that went as {to}; \
+             {refused} of them refused coded and sent plain too"
+        ))
     }
 
     /// The counts as said, or none when none has moved since they last
@@ -1402,6 +1457,9 @@ pub struct Relay {
     /// Those of the lend's requests going alone now, each held until its
     /// answer has streamed or failed.
     alone_now: Arc<Connections>,
+    /// When the origin last refused a body coded, so none is coded for
+    /// `CODING_RESTS_FOR` after.
+    coding_refused: Held<Option<Instant>>,
 }
 
 /// The sockets a relay answers: pi's, and the lend's when it's given one.
@@ -1478,6 +1536,7 @@ impl Relay {
             }),
             alone: AtomicU64::new(0),
             alone_now: Arc::new(Connections::default()),
+            coding_refused: Held::new(None),
         })
     }
 
@@ -1933,12 +1992,129 @@ impl Relay {
             eprintln!("model-relay: the lend asked as it leaves, so its request goes alone");
             return self.alone(&parts, &whole, in_hand).await;
         }
+        // A plain body goes coded, as pi codes its own; the origin refusing
+        // the coding has the plain one go after it, once.
+        if let Some(coded) = self.coded(&parts, &whole).await {
+            match self.carry_coded(&parts, whole.len(), &coded, lends).await {
+                Coded::Carried(answer, on_the_way) => {
+                    return answered(answer, on_the_way, in_hand);
+                }
+                Coded::Answered(answer) => return *answer,
+                // Alone, it goes plain, as nothing alone would take a 415
+                // back to send it plain again.
+                Coded::GoesAlone => return self.alone(&parts, &whole, in_hand).await,
+                Coded::Refused => {}
+            }
+        }
         let (answer, on_the_way) = match self.carry(&parts, &whole, lends).await {
             Ok(answered) => answered,
             Err(NotCarried::GoesAlone) => return self.alone(&parts, &whole, in_hand).await,
             Err(NotCarried::Answered(answer)) => return *answer,
         };
         answered(answer, on_the_way, in_hand)
+    }
+
+    /// The request with its body coded as zstd, when it's plain JSON worth
+    /// coding and the origin hasn't lately refused one coded: a lend's, or
+    /// a pi's whose coding is off. The origin takes zstd from every pi on
+    /// the machine already, and the lend's go plain because its lender
+    /// reads them to charge them, so coding here, after the lender, is the
+    /// one place they can be. Coded off the runtime's thread, as a body may
+    /// be up to `BODY_AT_MOST`.
+    async fn coded(
+        &self,
+        parts: &hyper::http::request::Parts,
+        whole: &Bytes,
+    ) -> Option<(hyper::http::request::Parts, Bytes)> {
+        let json = parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|kind| {
+                kind.trim_start()
+                    .to_ascii_lowercase()
+                    .starts_with("application/json")
+            });
+        if !json || whole.len() < CODED_FROM || parts.headers.contains_key(header::CONTENT_ENCODING)
+        {
+            return None;
+        }
+        let resting = self
+            .coding_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some_and(|refused| refused.elapsed() < CODING_RESTS_FOR);
+        if resting {
+            return None;
+        }
+        let plain = whole.clone();
+        let coded = tokio::task::spawn_blocking(move || zstd::bulk::compress(&plain, CODED_AT))
+            .await
+            .ok()?
+            .ok()?;
+        if coded.len() >= whole.len() {
+            return None;
+        }
+        let (mut coded_parts, ()) = Request::new(()).into_parts();
+        coded_parts.method = parts.method.clone();
+        coded_parts.uri = parts.uri.clone();
+        coded_parts.version = parts.version;
+        coded_parts.headers = parts.headers.clone();
+        coded_parts.headers.insert(
+            header::CONTENT_ENCODING,
+            header::HeaderValue::from_static("zstd"),
+        );
+        coded_parts.headers.insert(
+            header::CONTENT_LENGTH,
+            header::HeaderValue::from(coded.len()),
+        );
+        Some((coded_parts, Bytes::from(coded)))
+    }
+
+    /// Carries a request coded from a body of `plain` bytes, and says what
+    /// that came to. The origin refusing it coded rests coding for
+    /// `CODING_RESTS_FOR`, as pi's own coding does, and its refusal is read
+    /// to its end before the request is ended, so the stream closes as an
+    /// answer rather than as a cancel; one that won't end inside
+    /// `REFUSAL_READ_WITHIN` is let go as a cancel, and counted as one.
+    async fn carry_coded(
+        self: &Arc<Relay>,
+        parts: &hyper::http::request::Parts,
+        plain: usize,
+        (coded_parts, coded_whole): &(hyper::http::request::Parts, Bytes),
+        lends: bool,
+    ) -> Coded {
+        let (answer, on_the_way) = match self.carry(coded_parts, coded_whole, lends).await {
+            Ok(carried) => carried,
+            Err(NotCarried::GoesAlone) => return Coded::GoesAlone,
+            Err(NotCarried::Answered(answer)) => return Coded::Answered(answer),
+        };
+        if answer.status() != StatusCode::UNSUPPORTED_MEDIA_TYPE {
+            self.counts.coded(plain, coded_whole.len());
+            return Coded::Carried(answer, on_the_way);
+        }
+        self.counts.coded(plain, coded_whole.len() + plain);
+        *self
+            .coding_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
+        let read = tokio::time::timeout(
+            REFUSAL_READ_WITHIN,
+            Limited::new(answer.into_body(), REFUSAL_AT_MOST).collect(),
+        )
+        .await;
+        if matches!(read, Ok(Ok(_))) {
+            on_the_way.end();
+        }
+        eprintln!(
+            "model-relay: the origin refused {} coded, {} bytes from {plain}, so it goes again \
+             plain and none is coded for {} s",
+            parts.uri.path(),
+            coded_whole.len(),
+            CODING_RESTS_FOR.as_secs(),
+        );
+        Coded::Refused
     }
 
     /// Sends the lend's request once on a connection opened for it alone,
@@ -2965,6 +3141,37 @@ impl Went {
     }
 }
 
+/// A body smaller than this goes as it is, as coding saves it next to
+/// nothing.
+const CODED_FROM: usize = 1024;
+
+/// zstd's level for a coded body: pi's own, which coded a 546 KB body 3.3
+/// times in about a millisecond.
+const CODED_AT: i32 = 3;
+
+/// How long coding rests after the origin refuses a body coded: pi's own
+/// rest, so an origin that won't take it costs one refusal in that time.
+const CODING_RESTS_FOR: Duration = Duration::from_secs(600);
+
+/// How long a refusal of a coded body may take to end, read before its
+/// request is ended.
+const REFUSAL_READ_WITHIN: Duration = Duration::from_secs(5);
+
+/// The most of a refusal read before its request is ended.
+const REFUSAL_AT_MOST: usize = 64 * 1024;
+
+/// What carrying a coded body came to.
+enum Coded {
+    /// The origin answered it.
+    Carried(Response<Incoming>, OnTheWay),
+    /// What it's answered, counted already.
+    Answered(Box<Response<Body>>),
+    /// The lend's, which goes alone, plain.
+    GoesAlone,
+    /// The origin refused it coded, so it goes plain.
+    Refused,
+}
+
 /// The request `parts` names with its body `whole`, made afresh each time
 /// it goes, since sending one hands it to hyper.
 fn sendable(parts: &hyper::http::request::Parts, whole: &Bytes) -> Request<Sent> {
@@ -3253,6 +3460,33 @@ mod tests {
             !goes_once_more(&begun_broken) && fails_the_path(&begun_broken),
             "a request a protocol error's goodbye had begun was read as left out of it: {}",
             with_causes(&begun_broken)
+        );
+    }
+
+    #[test]
+    fn what_coding_did_is_said_apart_once_each_time_it_moves() {
+        let counts = Counts::default();
+        assert_eq!(counts.coding_line(), None, "coding that never ran was said");
+        counts.coded(3000, 1000);
+        counts.coded(600, 800);
+        counts.refused_coded.store(1, Ordering::Relaxed);
+        assert_eq!(
+            counts.coding_line().as_deref(),
+            Some(
+                "model-relay: 2 plain bodies sent coded, 3600 bytes that went as 1800; 1 of them \
+                 refused coded and sent plain too"
+            ),
+            "what coding did wasn't said as its counts read"
+        );
+        assert_eq!(
+            counts.coding_line(),
+            None,
+            "coding that hadn't moved was said again"
+        );
+        assert_eq!(
+            counts.line(),
+            None,
+            "coding alone moved the counts' own line"
         );
     }
 
