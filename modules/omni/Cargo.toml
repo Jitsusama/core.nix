@@ -1,0 +1,15 @@
+# omni: one command over every command of ours, routing each part, noun
+# and action of Omnipotus to the command that does it (docs/commands.md,
+# One Command). routes.json is its table; src/main.rs says how it reads.
+[package]
+name = "omni"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# Its table is JSON.
+serde_json = "1.0"
+# The shape every command of ours takes: its flags, help, errors and exits.
+terminal-kit = { path = "../terminal-kit" }

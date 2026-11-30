@@ -67,6 +67,37 @@ it("names a lane by the title its window holds in start-world's form, never its 
   });
   // With no title after its owner, the window says nothing of the work.
   assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1`), { short: SAYS.quest, from: "quest" });
+  for (const blank of [" ", "   "]) {
+    assert.deepEqual(
+      started(`π - ${SAYS.quest} SKIFF1 ${blank}`),
+      { short: SAYS.quest, from: "quest" },
+      `a title of only spaces (${blank.length}) named the lane`,
+    );
+  }
+  assert.deepEqual(
+    started(`π - ${SAYS.quest} SKIFF1   Chart the Bay  `),
+    { short: "Chart the Bay", from: "purpose" },
+    "a padded title kept its padding",
+  );
+  assert.deepEqual(
+    started(`π - ${SAYS.quest} SKIFF1 Chart the Bay\n`),
+    { short: "Chart the Bay", from: "purpose" },
+    "a title with a line break after it went unread",
+  );
+});
+
+it("names a lane whose start-world title was cut short by its purpose, where that goes on", () => {
+  const window = `π - ${SAYS.quest} SKIFF1 Mend the...`;
+  assert.deepEqual(
+    nameOf({ ...LANE, window, purpose: "Mend the Mainsail" }),
+    { short: "Mend the Mainsail", from: "purpose" },
+    "a title cut short kept its ellipsis over the purpose it began",
+  );
+  assert.deepEqual(
+    nameOf({ ...LANE, window, purpose: "Chart the Bay" }),
+    { short: "Mend the...", from: "purpose" },
+    "a purpose of other words took the place of the window's title",
+  );
 });
 
 it("names a cell with no window or title of its own by the best it has, in order", () => {

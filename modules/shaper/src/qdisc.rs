@@ -24,7 +24,9 @@ use crate::rate::{float, whole};
 
 /// The conntrack mark's bits the shaper owns: the class, 1 to 4 in CAKE's
 /// tin order (bulk, best effort, video, voice), and a bit for local
-/// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000.
+/// traffic. They sit clear of WARP's 0x100cf and Tailscale's 0xff0000,
+/// and of `0x1000_0000`, which shaper.nft sets on a node's tunnel and only
+/// the upload's own rule reads, so ctinfo never copies it.
 pub const CLASS_MASK: u32 = 0x0700_0000;
 pub const LOCAL_BIT: u32 = 0x0800_0000;
 pub const OWN_MASK: u32 = CLASS_MASK | LOCAL_BIT;
@@ -283,7 +285,10 @@ fn tins_of(cake: &Value) -> Vec<Tin> {
 }
 
 /// The tins of the CAKE in `tc -s -j qdisc show dev`, in its order: on a
-/// link, Joel's, handle 2:, with agents' one tin taken into its bulk.
+/// link, Joel's, handle 2:, with agents' one tin taken into its bulk. The
+/// nodes' CAKE is left out: what their tunnels hold is no wait of
+/// agents', whose share the split sizes from that bulk, since the nodes
+/// have a floor of their own (`node_queue`).
 pub fn tins(json: &str) -> Vec<Tin> {
     let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
@@ -297,7 +302,11 @@ pub fn tins(json: &str) -> Vec<Tin> {
         return Vec::new();
     };
     let mut tins = tins_of(cakes[main]);
-    for (_, other) in cakes.iter().enumerate().filter(|(i, _)| *i != main) {
+    let others = cakes
+        .iter()
+        .enumerate()
+        .filter(|(i, q)| *i != main && q["parent"] != crate::lanes::NODE_CLASS);
+    for (_, other) in others {
         if let (Some(bulk), Some(theirs)) = (tins.first_mut(), tins_of(other).first()) {
             bulk.add(theirs);
         }
@@ -399,6 +408,21 @@ pub fn shaping(json: &str) -> Option<Vec<Value>> {
 /// machines goes to a class of its own and never reaches them.
 pub fn shaped_bytes(json: &str) -> Option<u64> {
     shaping(json).map(|all| all.iter().filter_map(|q| q["bytes"].as_u64()).sum())
+}
+
+/// What the nodes' CAKE, under their class in `tc -s -j qdisc show dev`,
+/// has counted: nothing when the link has none, or a read failed.
+pub fn node_queue(json: &str) -> Option<crate::lanes::NodeQueue> {
+    let Ok(Value::Array(all)) = serde_json::from_str::<Value>(json) else {
+        return None;
+    };
+    let cake = all
+        .iter()
+        .find(|q| q["kind"] == "cake" && q["parent"] == crate::lanes::NODE_CLASS)?;
+    Some(crate::lanes::NodeQueue {
+        bytes: cake["bytes"].as_u64()?,
+        dropped: tins_of(cake).iter().map(|t| t.drops + t.marks).sum(),
+    })
 }
 
 /// What a VPN's CAKE, in `tc -s -j qdisc show dev`, has counted sending:
@@ -622,6 +646,37 @@ mod tests {
             "agents' bulk"
         );
         assert_eq!(t[1].bytes, 6_000, "Joel's best effort");
+        let nodes = LANES.replace(
+            "]}]",
+            r#"]},
+            {"kind":"cake","handle":"6:","parent":"1:6","bytes":9000,"backlog":8000,"drops":45,
+             "tins":[{"sent_bytes":9000,"backlog_bytes":8000,"drops":3,"ecn_mark":2,
+             "ack_drops":40,"bulk_flows":30}]}]"#,
+        );
+        assert_eq!(
+            tins(&nodes),
+            t,
+            "the nodes' tunnels were taken for agents' bulk, whose wait sizes agents' share"
+        );
+        assert_eq!(
+            shaped_bytes(&nodes),
+            Some(25_000),
+            "what the nodes sent isn't counted as the connection carrying it"
+        );
+        assert_eq!(
+            node_queue(&nodes),
+            Some(crate::lanes::NodeQueue {
+                bytes: 9_000,
+                dropped: 5
+            }),
+            "the nodes' CAKE wasn't read for their floor, or its thinned ACKs were counted"
+        );
+        assert_eq!(
+            node_queue(LANES),
+            None,
+            "a link with no nodes' CAKE read as one"
+        );
+        assert_eq!(node_queue(""), None, "a failed read gave the nodes' counts");
     }
 
     #[test]

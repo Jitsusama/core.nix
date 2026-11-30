@@ -89,11 +89,11 @@ public:
     // twice what its sweeps kept beyond what the last kept then, whatever room
     // it asked for, and never sooner than Qt would: up to
     // 1024, and none for 0 or what isn't a number, in the heap from the
-    // next collection on and outside it as Qt lowers its limit. Asked after the
-    // closing's collection and again as an opening is asked, so the
-    // opening's allocations don't start one, whatever was made while it was
-    // shut or collected since, and the closing's collects what they left
-    // (heap.cpp).
+    // next collection on and outside it as Qt lowers its limit. Asked as an
+    // opening is asked, so the opening's allocations don't start one,
+    // whatever was made while it was shut, and the closing's collects what
+    // they left; a smaller room is asked after that collection, for the
+    // time it's shut (heap.cpp).
     Q_INVOKABLE void leaveRoom(double megabytes);
 
     // Gives the heap's free pages, the ones weigh() counts as `free`, back
