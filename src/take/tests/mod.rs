@@ -11,6 +11,7 @@ use super::*;
 
 mod asking;
 mod floor;
+mod linking;
 mod proving;
 mod rooting;
 mod signing;
@@ -153,6 +154,7 @@ fn stood() -> Stood {
         // Its image's own mycelium, which is no build of its store.
         runs: at("mycelium"),
         key: Some(signing::KEY.to_owned()),
+        linked: Arc::new(|_| false),
         counted: false,
         harness: harness::Places {
             asks: at("asks"),
@@ -318,6 +320,7 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
             was: Some(before),
             path,
             started: false,
+            linked: false,
         }),
         "what it named before is recorded beside it"
     );

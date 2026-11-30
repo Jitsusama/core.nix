@@ -23,7 +23,7 @@ fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
     let before = tern.build("iii-mycelium", true);
     std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
     let path = tern.build(name, true);
-    pointed::point(&tern.given.links, &path, None).expect("its link is pointed");
+    pointed::point(&tern.given.links, &path, None, false).expect("its link is pointed");
     tern.given.runs = path.join("bin/mycelium");
     (tern, before, path)
 }
@@ -109,6 +109,53 @@ async fn a_build_whose_health_fails_or_never_answers_is_pointed_back() {
             tern.restarts.load(Ordering::SeqCst),
             restarts + 1,
             "its node is asked to restart, on the build before"
+        );
+    }
+}
+
+// Paused, so the minutes a link has to stand again are waited on no
+// clock.
+#[tokio::test(start_paused = true)]
+async fn a_build_taken_while_linked_proves_itself_only_once_a_link_stands_again() {
+    let within = started::LINKED_WITHIN;
+    assert!(within > started::PROVEN_WITHIN, "a link takes longer");
+    for (stands, ended, why) in [
+        (true, "took", None),
+        (
+            false,
+            "pointed back",
+            Some(format!(
+                "its health didn't pass within {within:?} of its start: a node that stood \
+                 linked with another machine when it took the build must stand linked again"
+            )),
+        ),
+    ] {
+        let (tern, before, path) = restarted_on("uuu-mycelium");
+        // As a take leaves it where its node stood linked.
+        std::fs::write(tern.given.links.join("mycelium.linked"), "").expect("marked");
+        let Started::Proving(was) = started::started(&tern.given) else {
+            panic!("its first start proves it");
+        };
+        assert!(was.linked, "its record says its node stood linked");
+        let health = async {
+            // Its socket answers at once; a link stands only later.
+            tokio::time::sleep(started::PROVEN_WITHIN * 2).await;
+            if stands {
+                Ok(())
+            } else {
+                std::future::pending().await
+            }
+        };
+        let taken = started::prove(&tern.given, &was, health).await;
+        assert_eq!((taken.ended.as_str(), taken.why), (ended, why));
+        assert_eq!(
+            tern.linked(),
+            Some(if stands { path } else { before }),
+            "its link names the build only where a link stood again"
+        );
+        assert!(
+            !beside(&tern, "mycelium.linked"),
+            "and what said its node stood linked is let go"
         );
     }
 }
