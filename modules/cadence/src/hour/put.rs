@@ -206,9 +206,18 @@ pub fn mark_asked(ledger: &mut [Entry], owner: &str, now: i64, id: &str) {
 /// questions' ids stand whatever the card does, while a line never asked
 /// or told is filed and told again next hour, rather than held open as
 /// asked by a question nobody had. A filing only changes lines in place
-/// or adds them after, so a line keeps its place.
+/// or adds them after, so a line keeps its place; one that dropped or
+/// moved a line leaves `before` whole, as if no question went.
 #[must_use]
 pub fn asked_only(ledger: &[Entry], before: &[Entry], asked: &[&str]) -> Vec<Entry> {
+    let in_place = ledger.len() >= before.len()
+        && ledger
+            .iter()
+            .zip(before)
+            .all(|(line, was)| line.key == was.key);
+    if !in_place {
+        return before.to_vec();
+    }
     let theirs = |e: &Entry| e.owner.as_deref().is_some_and(|o| asked.contains(&o));
     let mut kept: Vec<Entry> = ledger
         .iter()
@@ -602,6 +611,29 @@ mod tests {
             [ledger[0].clone(), closed, finding, ledger[3].clone()],
             "an owner never asked, or a line only the card tells, kept the hour's filing, \
              or an owner asked lost theirs"
+        );
+    }
+
+    #[test]
+    fn a_filing_that_moved_a_line_leaves_the_ledger_as_the_hour_found_it() {
+        // Paired by place, a filing that dropped or moved a line would
+        // write one line's state over another's (#6865's round, F42).
+        let before = vec![
+            entry("hour:a", "ABC123", NOW - 7200, "drag"),
+            entry("hour:b", "DEF456", NOW - 7200, "drag"),
+        ];
+        let mut moved = vec![before[1].clone(), before[0].clone()];
+        moved[1].last_to = NOW;
+        assert_eq!(
+            asked_only(&moved, &before, &["ABC123"]),
+            before,
+            "a filing whose lines moved was kept by place over the ledger as read"
+        );
+        let dropped = vec![before[1].clone()];
+        assert_eq!(
+            asked_only(&dropped, &before, &["ABC123"]),
+            before,
+            "a filing that dropped a line was kept over the ledger as read"
         );
     }
 }

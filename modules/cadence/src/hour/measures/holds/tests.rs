@@ -1,6 +1,7 @@
 //! The holds measure: which holds still live, and which an ask dates.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 
 use serde_json::Value;
 
@@ -192,6 +193,22 @@ fn the_hour_reads_holds_from_the_mesh_and_says_when_there_is_none() {
     let dating = list(&[ask("0000000a", Some(NOW + 600))]);
     let m = read(home.path(), &dating, NOW);
     assert!(m.now < 0.5, "a dated hold on disk counted: {:?}", m.behind);
+    // One there that can't be read is no more read than one missing, so
+    // closes no holder's ask (#7532's whole round, F63). Run as root, the
+    // lock doesn't hold, so there's nothing to read as unreadable.
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o000)).expect("it locks");
+    let holds = fs::read_dir(&folder).is_err();
+    let locked = read(home.path(), "", NOW);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).expect("it unlocks");
+    assert!(
+        !holds
+            || (locked.past().is_some()
+                && locked.owner == KEEPER
+                && locked.behind.len() == 1
+                && !locked.behind[0].contains(" · ")),
+        "a mesh folder it couldn't read read as no holds, or named a holder: {:?}",
+        locked.behind
+    );
 }
 
 /// On 29 November the hour counted the two holds Joel's safe word had
@@ -224,11 +241,23 @@ fn a_stops_hold_is_parked_only_while_kept_for_a_standing_stop() {
          reads: {:?}",
         m.behind
     );
+    // Counted, or the owner would be the measure's for none undated
+    // (#7532's whole round, F72, F80, F92).
     let unkept = holds_while(&all[2..], "", NOW, &parked);
-    assert_eq!(
-        unkept.owner, OWNER,
-        "the oldest hold, sent as the harness's and kept for no stop, made its \
-         address the measure's owner"
+    assert!(
+        unkept.now > 0.5 && unkept.owner == OWNER,
+        "the oldest hold, sent as the harness's and kept for no stop, went \
+         uncounted or made its address the measure's owner: {:?} {}",
+        unkept.behind,
+        unkept.owner
+    );
+    // One naming no sender is no cell's either (F76, F91).
+    let nameless = holds_while(&[sent("0000000e", 100, "", "hold")], "", NOW, &parked);
+    assert!(
+        nameless.owner == OWNER && nameless.behind[0].ends_with(&format!(" · {OWNER}")),
+        "a hold naming no sender was owed to nobody: {:?} {}",
+        nameless.behind,
+        nameless.owner
     );
     let alone = holds_while(&all[..1], "", NOW, &parked);
     assert!(
@@ -330,6 +359,25 @@ fn only_a_stop_standing_on_disk_parks_the_hold_kept_for_it() {
         ["0000000a"],
         "an unread stop parked a hold"
     );
+    // Counted, it says why, as it may be one a standing stop keeps
+    // (#7532's whole round, F88).
+    let unread = read(home.path(), "", NOW).behind;
+    assert!(
+        unread.len() == 1 && unread[0].contains(UNREAD),
+        "a safe word's hold counted with its stop unread didn't say so: {unread:?}"
+    );
+    let others = holds_read(
+        &[sent("0000000f", 100, "16V6F4", "hold")],
+        "",
+        NOW,
+        &BTreeSet::new(),
+        true,
+    );
+    assert!(
+        !others.behind[0].contains(UNREAD),
+        "a hold no stop could keep said it counted for want of the stops: {:?}",
+        others.behind
+    );
     fs::write(
         home.path()
             .join("pi/agentic-harness.pi/mesh-workflow/pineapple/s2.json"),
@@ -340,6 +388,11 @@ fn only_a_stop_standing_on_disk_parks_the_hold_kept_for_it() {
         held(stands, named_by_file),
         ["0000000b"],
         "an unread note parked its hold"
+    );
+    let torn = read(home.path(), "", NOW).behind;
+    assert!(
+        torn.len() == 1 && torn[0].contains(UNREAD),
+        "a safe word's hold counted with its note unread didn't say so: {torn:?}"
     );
 }
 

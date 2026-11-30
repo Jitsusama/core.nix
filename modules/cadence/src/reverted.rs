@@ -110,7 +110,11 @@ impl Told {
     /// The record kept at `path`, empty when it was never written. One that
     /// can't be read or parsed is an error, so the tick leaves it as it is
     /// rather than writing an emptied record over it, which the hour would
-    /// read whole as no merge reverted and close the reverts line on.
+    /// read whole as no merge reverted and close the reverts line on. Unlike
+    /// a torn `units.json`, moved aside and read as none told, this one stays
+    /// refused until it's mended: the hour names its reverts line unread
+    /// meanwhile, where moving it aside would show that line closed
+    /// (#6959's round, F180).
     ///
     /// # Errors
     ///
