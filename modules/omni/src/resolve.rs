@@ -106,6 +106,17 @@ fn next<'a>(args: &'a [String], at: &mut usize, flags: &mut Vec<String>) -> Opti
     None
 }
 
+/// A flag's name without a value given with it: `--why` of `--why=WORDS`,
+/// and `-w` of `-wWORDS`, since a short flag takes its value joined.
+fn flag_name(flag: &str) -> &str {
+    if let Some(long) = flag.strip_prefix("--") {
+        return long
+            .split_once('=')
+            .map_or(flag, |(name, _)| &flag[..2 + name.len()]);
+    }
+    flag.get(..2).unwrap_or(flag)
+}
+
 /// Whether a word is a flag, as `-n` or `--json`; `-` alone is a word,
 /// standing for standard input.
 pub fn is_flag(word: &str) -> bool {
@@ -170,7 +181,7 @@ pub fn passed_on(flags: &[String]) -> Result<Vec<String>, String> {
             }
             // Only the flag's name is said back, never a value given with
             // it, which may be words such as a reason meant for no screen.
-            _ => return Err(name.to_owned()),
+            _ => return Err(flag_name(flag).to_owned()),
         }
     }
     Ok(passed)

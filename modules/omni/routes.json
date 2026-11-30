@@ -481,7 +481,6 @@
               "about": "how each service stands"
             },
             { "name": "tool", "runs": ["health", "tools"], "about": "how each tool stands" },
-            { "name": "pain", "runs": ["pain-points", "read"], "about": "what keeps hurting" },
             { "name": "lag", "runs": ["lag-watch"], "about": "where the desktop lags" },
             {
               "name": "call",
@@ -489,12 +488,7 @@
               "about": "how a call holds up under load"
             },
             { "name": "shell", "runs": ["shell-weighs"], "about": "what the shell weighs" },
-            { "name": "cadence", "runs": ["cadence", "hour"], "about": "how fast work lands" },
-            {
-              "name": "typing",
-              "runs": ["pi-keys", "sample"],
-              "about": "samples what a key typed into pi waits on"
-            }
+            { "name": "cadence", "runs": ["cadence", "hour"], "about": "how fast work lands" }
           ]
         }
       ]

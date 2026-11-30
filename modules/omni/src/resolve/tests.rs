@@ -108,6 +108,14 @@ fn a_refused_flag_is_said_back_without_its_value() {
         },
         "a refused flag's value was said back"
     );
+    assert_eq!(
+        planned("secret -wREASON ask"),
+        Plan::Refuse {
+            flag: "-w".to_owned(),
+            end: "ask".to_owned()
+        },
+        "a short refused flag's joined value was said back"
+    );
 }
 
 #[test]
