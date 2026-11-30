@@ -218,6 +218,29 @@ fn his_rule_counts_only_in_a_sentence_naming_joel() {
 }
 
 #[test]
+fn a_claim_quoted_inside_a_ledger_line_passed_on_isnt_the_senders() {
+    // As a cell passed on findings.jsonl's line for an ask, its claim in
+    // the line's escaped quotes, live on 29 Nov.
+    let line = concat!(
+        r#"{"key":"hour:rulings-unsourced:5UTLKM:d7b6f5d6","#,
+        r#""words":"a claim of his rule with no word of his, yours: "#,
+        r#"\"Under Joel's rule, reviews stay full ...\"","open":true}"#,
+    );
+    assert_eq!(
+        unbacked(line),
+        None,
+        "a claim inside a ledger line's escaped quotes was read as its sender's"
+    );
+    // An escaped mark outside a quote opens none, so a claim after it is
+    // still read.
+    assert_eq!(
+        unbacked(r#"I typed \" by mistake. Joel wants the lab shut."#).as_deref(),
+        Some("Joel wants the lab shut."),
+        "an escaped quote mark hid the claim after it"
+    );
+}
+
+#[test]
 fn a_claim_inside_quotes_is_words_about_a_claim_and_isnt_counted() {
     let about = [
         "The measure counts messages like \"Joel wants\" and nothing more.",
@@ -1210,12 +1233,22 @@ fn the_count_says_no_sender_is_asked_only_when_asks_are_off() {
         asked[0].says, "claims",
         "asking, the count still said no one is asked"
     );
-    let mut spared = vec![count];
+    // Another measure beside it says nothing of the asks.
+    let other = Measure {
+        key: "slips".to_owned(),
+        says: "slips".to_owned(),
+        ..count.clone()
+    };
+    let mut spared = vec![count, other];
     unasked(&mut spared, false);
     assert_eq!(
         spared[0].says,
         format!("claims{UNASKED}"),
         "asks off, the count didn't say no sender is asked"
+    );
+    assert_eq!(
+        spared[1].says, "slips",
+        "asks off, a measure other than the count said no sender is asked"
     );
 }
 

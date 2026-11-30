@@ -920,12 +920,21 @@ fn uncarded(text: &str) -> String {
 /// double quotes or backticks put by its quotes around three dots, so no
 /// claim inside one is read and no stop inside one ends a sentence. A
 /// quote left open is put back as written, since a stray quote mark would
-/// otherwise hide every claim after it.
+/// otherwise hide every claim after it. A mark after a backslash, as a
+/// JSON line's `\"`, is the quote's own text and neither opens nor closes
+/// one, so a claim quoted inside a ledger line passed on stays quoted.
 fn unquoted(text: &str) -> String {
     let mut plain = String::new();
     let mut open: Option<(char, char, String)> = None;
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
+        if c == '\\' {
+            let escaped = chars.next_if(|next| ['"', '`', '\\'].contains(next));
+            let into = open.as_mut().map_or(&mut plain, |(_, _, quote)| quote);
+            into.push(c);
+            into.extend(escaped);
+            continue;
+        }
         // A mark with a space or nothing after it opens no quote, as the
         // stray one in `I typed " by mistake. Joel wants "dark" mode.`,
         // which would otherwise pair with the next and hide what's between.
