@@ -147,13 +147,13 @@ pub(super) fn is_asked(entry: &Entry) -> bool {
 }
 
 /// Whether `entry` asks about what `asking` asks no one of: a slipped date
-/// or one at risk, and one of Joel's misses.
+/// or one at risk, a cite for a time told Joel, and one of Joel's misses.
 fn asks_of_no_one(entry: &Entry, asking: spared::Asking) -> bool {
-    let date = entry
-        .key
-        .strip_prefix("hour:")
-        .is_some_and(spared::of_dates_key);
+    let key = entry.key.strip_prefix("hour:");
+    let date = key.is_some_and(spared::of_dates_key);
+    let cite = key.is_some_and(spared::of_cites_key);
     !asking.dates && entry.axis == Class::Slip.name() && date
+        || !asking.dates && entry.axis == Class::Cells.name() && cite
         || !asking.misses && asks_of_a_miss(entry)
 }
 
@@ -3358,6 +3358,55 @@ mod tests {
             open,
             ["KNURBN", "Q4RNET"],
             "an ask about a date stayed open to go late, or the hold's or the quarantine's closed"
+        );
+    }
+
+    #[test]
+    fn a_line_citing_no_one_is_asked_of_no_one_while_the_dates_asks_are_off_and_its_ask_closes() {
+        let mut uncited = measure(cited::KEY, Class::Cells, 1.0, Some(0.0));
+        uncited.behind =
+            vec!["for you this morning: merge it, naming no owner's message · WCJQSG".to_owned()];
+        let mut idle = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
+        idle.behind = vec!["AAAAAA idle 30 min · AAAAAA".to_owned()];
+        let mut ledger = Vec::new();
+        let asked = file_asking(
+            &mut ledger,
+            &[uncited.clone(), idle.clone()],
+            "2026-11-30",
+            1000,
+            spared::Asking::ALL,
+        );
+        assert!(
+            asked.iter().any(|(to, _)| to == "WCJQSG"),
+            "asking every owner, the writer wasn't asked to cite its line: {asked:?}"
+        );
+        let dates_off = spared::Asking {
+            misses: true,
+            dates: false,
+        };
+        let mut all = [uncited, idle];
+        spared::spared(&mut all, dates_off);
+        let mut fresh = Vec::new();
+        let asked = file_asking(&mut fresh, &all, "2026-11-30", 1000, dates_off);
+        assert_eq!(
+            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["AAAAAA"],
+            "the dates' asks off, the writer was still asked to cite, or an idle cell wasn't asked"
+        );
+        // The cite asked before the switch closes, so it never goes late.
+        file_asking(&mut ledger, &all, "2026-11-30", 4600, dates_off);
+        assert!(
+            ledger
+                .iter()
+                .filter(|e| e.open)
+                .all(|e| e.owner.as_deref() != Some("WCJQSG")),
+            "an ask for a cite stayed open to go late: {ledger:?}"
+        );
+        assert!(
+            ledger
+                .iter()
+                .any(|e| e.open && e.owner.as_deref() == Some("AAAAAA")),
+            "the idle cell's ask closed with the cite's"
         );
     }
 

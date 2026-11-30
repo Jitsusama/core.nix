@@ -304,10 +304,12 @@ in
       default = false;
       description = ''
         Whether the hour asks owners of their slipped dates and dates at
-        risk. Off by default since 29 November, when the dates' keeper left
-        and the orchestrator named none. Off, the card still counts them and
-        asks no one, and the asks already open close at the next hour; an
-        undated hold is still asked of its holder.
+        risk, and the orchestrator for a cite on each time it tells Joel.
+        Off by default since 29 November, when the dates' keeper left, the
+        orchestrator named none and suspended the cite ledger with them.
+        Off, the card still counts them and asks no one, and the asks
+        already open close at the next hour; an undated hold is still asked
+        of its holder.
       '';
     };
     path = lib.mkOption {
