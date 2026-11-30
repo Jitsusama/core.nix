@@ -122,9 +122,18 @@ pub fn head_at(
     let head = ask(config, &token)?;
     borrow(config, hosted, &account)?;
     // With no host to ask, only root's copy can show main holds the pin,
-    // so it's fetched first when it lacks either commit and may be.
+    // so it's fetched first when it lacks either commit, and the ask fails
+    // when it mayn't be.
     let unseen = !git::has(&main, own) || !git::has(&main, &head);
-    if hosted.api.is_none() && unseen && may_fetch(hosted, &account) {
+    if hosted.api.is_none() && unseen {
+        if !may_fetch(hosted, &account) {
+            return Err(Failure::new(format!(
+                "{} hasn't both {} and main's head {}, no host's API is configured to ask, and main mayn't be fetched now",
+                hosted.checkout.display(),
+                git::short(own),
+                git::short(&head)
+            )));
+        }
         fetch(config, hosted, &account)?;
     }
     if !holds(config, hosted, own, &head)? {
@@ -133,33 +142,34 @@ pub fn head_at(
     if git::has(&main, own) {
         return Ok(Ok(own.to_owned()));
     }
-    if let Some(api) = &hosted.api {
-        match read::read(config, hosted, api, &token, own, last) {
-            Ok(found) => match last {
-                Some(last) if folder(config, hosted, last).as_ref() == Some(&found.folder) => {
-                    return Ok(Ok(last.to_owned()));
-                }
-                _ => return Ok(Ok(own.to_owned())),
-            },
-            // A pin neither the copy nor the host's API gives is fetched,
-            // when main may be; otherwise the ask fails, since taking
-            // another commit would build what it didn't ask for.
-            Err(failure) if may_fetch(hosted, &account) => {
-                eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
-            }
-            Err(failure) => {
-                return Err(Failure {
-                    why: format!("{}, and main mayn't be fetched now", failure.why),
-                    ..failure
-                });
-            }
-        }
-    } else if !may_fetch(hosted, &account) {
+    // With no API, `holds` shows main holds the pin only from a copy that
+    // has it, so a pin the copy lacks has already failed there.
+    let Some(api) = &hosted.api else {
         return Err(Failure::new(format!(
-            "{} isn't in {}, and mayn't be fetched now",
+            "{} isn't in {}",
             git::short(own),
             hosted.checkout.display()
         )));
+    };
+    match read::read(config, hosted, api, &token, own, last) {
+        Ok(found) => match last {
+            Some(last) if folder(config, hosted, last).as_ref() == Some(&found.folder) => {
+                return Ok(Ok(last.to_owned()));
+            }
+            _ => return Ok(Ok(own.to_owned())),
+        },
+        // A pin neither the copy nor the host's API gives is fetched, when
+        // main may be; otherwise the ask fails, since taking another
+        // commit would build what it didn't ask for.
+        Err(failure) if may_fetch(hosted, &account) => {
+            eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
+        }
+        Err(failure) => {
+            return Err(Failure {
+                why: format!("{}, and main mayn't be fetched now", failure.why),
+                ..failure
+            });
+        }
     }
     fetch(config, hosted, &account)?;
     if git::has(&main, own) {

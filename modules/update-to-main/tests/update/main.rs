@@ -4273,14 +4273,27 @@ fn an_ask_at_self_builds_that_commit_of_main_rather_than_its_head() {
     assert_eq!(world.running(), system);
 }
 
+/// Root's copy holding the pin says nothing of main holding it, so it's
+/// walked from main's head.
 #[test]
 fn an_ask_at_self_off_main_is_refused_and_nothing_is_built() {
     let world = World::new();
     let head = world.signed("one");
     world.system(&head);
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "main's head wasn't switched to"
+    );
     git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
     let aside = world.signed("aside");
     git(&world.origin, &["checkout", "--quiet", "main"]);
+    let from = format!("file://{}", world.origin.display());
+    git(
+        &world.config.repository_copy(),
+        &["fetch", "--quiet", &from, "aside"],
+    );
+    let built = world.builds();
     let Line::Refused { why, .. } = world.update_at("self", &aside) else {
         panic!("an ask at a commit off main wasn't refused")
     };
@@ -4288,7 +4301,132 @@ fn an_ask_at_self_off_main_is_refused_and_nothing_is_built() {
         why.contains("isn't on main"),
         "refused for another reason: {why}"
     );
-    assert_eq!(world.builds(), 0, "a commit off main was built");
+    assert_eq!(world.builds(), built, "a commit off main was built");
+}
+
+/// A pin is held to main's signature as main's head is.
+#[test]
+fn an_ask_at_self_unsigned_is_refused_and_nothing_is_built() {
+    let world = World::new();
+    let one = world.signed("one");
+    world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    let unsigned = world.unsigned("unsigned");
+    world.signed("newer");
+    let built = world.builds();
+    assert!(
+        matches!(world.update_at("self", &unsigned), Line::Refused { .. }),
+        "an unsigned pin wasn't refused"
+    );
+    assert_eq!(world.builds(), built, "an unsigned pin was built");
+}
+
+/// A pin is held to descending from what the machine last switched to.
+#[test]
+fn an_ask_at_self_behind_what_runs_is_refused_and_nothing_is_built() {
+    let world = World::new();
+    let one = world.signed("one");
+    let two = world.signed("two");
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "main's head wasn't switched to"
+    );
+    let built = world.builds();
+    let Line::Refused { why, .. } = world.update_at("self", &one) else {
+        panic!("a pin behind what runs wasn't refused")
+    };
+    assert!(
+        why.contains("doesn't descend"),
+        "refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), built, "a pin behind what runs was built");
+}
+
+/// The grant's ask pinned at the commit a held build waited at switches
+/// that build, building nothing.
+#[test]
+fn a_granted_ask_at_self_switches_what_waited_at_that_commit() {
+    let mut world = World::new();
+    hold_the_daemon(&mut world, "old");
+    let one = world.signed("one");
+    let waited = world.system(&one);
+    daemon_unit(&waited, "new");
+    assert!(
+        matches!(world.update().1, Line::Refused { .. }),
+        "a held daemon's restart should be refused without a grant"
+    );
+    let two = world.signed("two");
+    daemon_unit(&world.system(&two), "newer");
+    let builds = world.builds();
+    fs::write(world.root.join("given"), "").unwrap();
+    assert_eq!(
+        world.update_at("self", &one),
+        done(&one),
+        "what waited wasn't switched to"
+    );
+    assert_eq!(world.running(), waited, "another system runs");
+    assert_eq!(world.builds(), builds, "it built again");
+}
+
+/// The grant's ask pinned elsewhere than a held build waited builds its
+/// pin rather than switch what waited.
+#[test]
+fn a_granted_ask_at_self_elsewhere_builds_its_pin_not_what_waited() {
+    let mut world = World::new();
+    hold_the_daemon(&mut world, "old");
+    let one = world.signed("one");
+    daemon_unit(&world.system(&one), "new");
+    assert!(
+        matches!(world.update().1, Line::Refused { .. }),
+        "a held daemon's restart should be refused without a grant"
+    );
+    let two = world.signed("two");
+    let pinned = world.system(&two);
+    daemon_unit(&pinned, "newer");
+    world.signed("three");
+    let builds = world.builds();
+    fs::write(world.root.join("given"), "").unwrap();
+    assert_eq!(
+        world.update_at("self", &two),
+        done(&two),
+        "the pin wasn't switched to"
+    );
+    assert_eq!(world.running(), pinned, "another system runs");
+    assert_eq!(world.builds(), builds + 1, "the pin wasn't built");
+}
+
+/// A pinned ask that ends at what runs lets go of a held build of another
+/// commit of main, as one naming an input does.
+#[test]
+fn an_ask_at_self_ending_at_what_runs_calls_off_a_wait_elsewhere() {
+    let mut world = World::new();
+    hold_the_daemon(&mut world, "old");
+    let one = world.signed("one");
+    daemon_unit(&world.system(&one), "old");
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    let two = world.signed("two");
+    daemon_unit(&world.system(&two), "new");
+    assert!(
+        matches!(world.update().1, Line::Refused { .. }),
+        "a held daemon's restart should be refused without a grant"
+    );
+    let waiting = world.config.state.join("waiting.json");
+    assert!(waiting.exists(), "no build waited for the hold");
+    assert!(
+        matches!(world.update_at("self", &one), Line::Unchanged { .. }),
+        "a pin at what runs changed something"
+    );
+    assert!(!waiting.exists(), "the wait at another commit was kept");
 }
 
 #[test]
@@ -4322,6 +4460,66 @@ fn a_hosted_ask_at_self_off_main_is_refused_and_nothing_is_built() {
         "refused for another reason: {why}"
     );
     assert_eq!(world.builds(), 0, "a commit off main was built");
+}
+
+/// A pin the checkout hasn't got is shown on main, and its folder read,
+/// by the host's API, with nothing fetched.
+#[test]
+fn a_hosted_ask_at_self_reads_its_pin_through_the_host_s_api() {
+    let world = unfetchable();
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    world.answer();
+    let system = world.system(&pinned);
+    assert_eq!(
+        world.update_at("self", &pinned),
+        done(&pinned),
+        "the pin wasn't switched to"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+    assert!(!world.checkout_has(&pinned), "main was fetched");
+}
+
+/// A pin the host's API can't give, while main mayn't be fetched, fails
+/// rather than build another commit.
+#[test]
+fn a_hosted_ask_at_self_the_api_cant_give_fails_and_nothing_is_built() {
+    let world = unfetchable();
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    world.answer();
+    world.unanswer(&pinned);
+    world.system(&pinned);
+    let built = world.builds();
+    let Line::Failed { why, .. } = world.update_at("self", &pinned) else {
+        panic!("a pin the API couldn't give didn't fail")
+    };
+    assert!(
+        why.contains("mayn't be fetched now"),
+        "failed for another reason: {why}"
+    );
+    assert_eq!(world.builds(), built, "something was built");
+}
+
+/// With no host's API, a pin the checkout lacks while main mayn't be
+/// fetched fails, saying so.
+#[test]
+fn a_hosted_ask_at_self_with_no_api_and_no_fetch_says_main_mayn_t_be_fetched() {
+    let mut world = World::hosted_from(World::new(), counted_token);
+    world.config.hosted.as_mut().unwrap().may_fetch =
+        Some(vec![shell(), "-c".to_owned(), "exit 1".to_owned()]);
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    world.system(&pinned);
+    let built = world.builds();
+    let Line::Failed { why, .. } = world.update_at("self", &pinned) else {
+        panic!("a pin that couldn't be shown on main didn't fail")
+    };
+    assert!(
+        why.contains("mayn't be fetched now"),
+        "failed for another reason: {why}"
+    );
+    assert_eq!(world.builds(), built, "something was built");
 }
 
 #[test]

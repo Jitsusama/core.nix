@@ -207,8 +207,9 @@ fn run(
     // that one, rather than fetch main again and build what merged since:
     // on 8 November the morning switch started over three times for newer
     // heads while Joel waited.
-    // One built with its inputs elsewhere than an ask names isn't what
-    // that ask was for. A plain ask names none, so it takes whatever
+    // One built with its inputs, or main itself, elsewhere than an ask
+    // names isn't what that ask was for, and is let go once the ask
+    // builds or ends at what runs. A plain ask names none, so it takes whatever
     // waits, even one built for an ask at a named commit: switching what
     // was built beats building newer, as for any waiting switch.
     if granted
@@ -249,7 +250,7 @@ fn run(
         Err(failure) => return failed(last, failure),
     };
     if last.as_deref() == Some(head.as_str()) && followed == last_followed {
-        call_off(config, at);
+        call_off(config, own.as_deref(), at);
         return unchanged(head, followed);
     }
     if !moved && let Some(refused) = untrusted(config, &main, last.as_deref(), &head) {
@@ -419,20 +420,22 @@ fn ran_wholly(config: &Config, head: &str, followed: &follows::Followed) -> Resu
     Ok(())
 }
 
-/// Lets go of a build that waited for a hold when `at`, an ask that ends at
-/// what already runs, names an input that build has at another commit: the
+/// Lets go of a build that waited for a hold when an ask that ends at what
+/// already runs pins main to `own` or names in `at` an input, either of
+/// which that build has at another commit: the
 /// ask calls the wait off, as one that builds does in `ran_wholly`, though
 /// it builds nothing. Kept, the wait is built again by the next update, and
 /// by every merge of main's after it. The whole wait goes, not the asked
 /// entries alone, since its system was built with the commit called off and
 /// a grant would still switch to it.
-fn call_off(config: &Config, at: &follows::Followed) {
+fn call_off(config: &Config, own: Option<&str>, at: &follows::Followed) {
     let Some(waiting) = waited(config) else {
         return;
     };
-    if at
-        .iter()
-        .any(|(name, commit)| waiting.followed.get(name) != Some(commit))
+    if own.is_some_and(|own| own != waiting.commit)
+        || at
+            .iter()
+            .any(|(name, commit)| waiting.followed.get(name) != Some(commit))
     {
         let _ = fs::remove_file(waiting_file(config));
     }

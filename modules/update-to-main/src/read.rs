@@ -6,8 +6,9 @@
 //! November, while the folder's few hundred files read in five seconds.
 //!
 //! Only two answers are the host's word: which tree the commit holds, for a
-//! commit whose id is the one `ls-remote` named, and whether one commit
-//! descends from another. Both come over TLS with the token main's head is
+//! commit whose id is the one `ls-remote` named or one the host has said
+//! that head descends from (an ask pinning main, `hosted::head_at`), and
+//! whether one commit descends from another. Both come over TLS with the token main's head is
 //! asked with, so they're as good as that head. Every tree on the way down
 //! to the folder, and every tree and blob in it, is checked against the id
 //! the tree above names before it's used, so the host can give nothing the
