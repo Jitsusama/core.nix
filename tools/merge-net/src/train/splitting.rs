@@ -41,9 +41,8 @@ pub(super) enum After {
 /// run.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(super) struct Splitting {
-    /// The heads of the riders, the first to board, a red candidate is
-    /// known to lie among, in the order they board; none while no red is
-    /// being searched.
+    /// The heads of the riders a red candidate is known to lie among, in
+    /// the order they ride; none while no red is being searched.
     suspects: Vec<String>,
     /// Whether a rider fell riding alone since the train last landed.
     fell_alone: bool,
@@ -56,7 +55,7 @@ pub(super) struct Splitting {
 }
 
 impl Splitting {
-    /// How many riders, the first to board, the next candidate takes.
+    /// How many riders, the first to ride, the next candidate takes.
     pub(super) fn take(&self) -> usize {
         match self.suspects.len() {
             0 => usize::MAX,
@@ -75,6 +74,25 @@ impl Splitting {
     /// none of whose riders is left ends.
     pub(super) fn aboard(&mut self, waiting: &[String]) {
         self.suspects.retain(|suspect| waiting.contains(suspect));
+    }
+
+    /// Of the heads of the urgent riders aboard, `urgent`, those that ride
+    /// a candidate of their own ahead of the search: those the red doesn't
+    /// lie among, while one is searched. A revert mends main, and a search
+    /// takes about as many runs as the halvings of its suspects, near an
+    /// hour for eleven riders, which a revert waiting behind it would add
+    /// to main's breakage; riding with the suspects would make the search
+    /// blame it for their red. None while no red is searched, since then
+    /// urgent riders go first in the candidate every rider may ride.
+    pub(super) fn ahead(&self, urgent: &[String]) -> Vec<String> {
+        if self.suspects.is_empty() {
+            return Vec::new();
+        }
+        urgent
+            .iter()
+            .filter(|head| !self.suspects.contains(head))
+            .cloned()
+            .collect()
     }
 
     /// Whether a red is being searched, so the riders of the candidate

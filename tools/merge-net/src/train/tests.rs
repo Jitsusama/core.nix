@@ -1,5 +1,10 @@
 //! What the train does, case by case, the git cases against repositories
 //! of their own.
+//!
+//! Long because each case sets up a train of riders, a checkout and the
+//! net's folders through the same few helpers here, which a split by
+//! case would copy into each part or move away from every case using
+//! them.
 
 use super::*;
 
@@ -595,6 +600,27 @@ fn a_rider_that_fell_rides_no_more_and_runs_again_alone() {
 /// `said` as the heads they are.
 fn heads(said: &[&str]) -> Vec<String> {
     said.iter().map(|head| (*head).to_owned()).collect()
+}
+
+#[test]
+fn an_urgent_rider_the_search_doesnt_lie_among_rides_ahead_of_it() {
+    let mut splitting = Splitting::default();
+    assert!(
+        splitting.ahead(&heads(&["r9"])).is_empty(),
+        "an urgent rider rode apart with no search to ride ahead of"
+    );
+    splitting.red(&heads(&["a1", "b2", "c3", "d4"]));
+    assert_eq!(
+        splitting.ahead(&heads(&["b2", "r9"])),
+        heads(&["r9"]),
+        "a revert that boarded mid-search waited it out, or a suspect rode ahead of its own search"
+    );
+    splitting.landed(&heads(&["r9"]));
+    assert_eq!(
+        splitting.take(),
+        2,
+        "a landing ahead of the search changed what it searches"
+    );
 }
 
 #[test]

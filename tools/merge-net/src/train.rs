@@ -596,9 +596,14 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         let heads: Vec<String> = waiting.iter().map(|rider| rider.head.clone()).collect();
         splitting.aboard(&heads);
         let aboard = aboard(&root, &asking, &owner, &waiting, &mut waits);
+        let ahead = splitting.ahead(&order::urgent_heads(&root, &waiting));
         let mut mergings = aboard.mergings;
-        mergings.retain(|merging| splitting.may_ride(&merging.head));
-        mergings.truncate(splitting.take());
+        if ahead.is_empty() {
+            mergings.retain(|merging| splitting.may_ride(&merging.head));
+            mergings.truncate(splitting.take());
+        } else {
+            mergings.retain(|merging| ahead.contains(&merging.head));
+        }
         if mergings.is_empty() {
             // Riders left waiting on GitHub are asked again after a pause,
             // rather than at once and over again while it can't answer.
@@ -633,6 +638,13 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
             // recuts as one (`excused`).
             Gated::Passed => {}
             Gated::Red if red_is_excused(&root, url, code, &gated_red, &mut flakes) => {}
+            // Urgent riders that rode ahead of a search fall alone, the
+            // search going on as it stood: their red says nothing of it.
+            Gated::Red if !ahead.is_empty() => {
+                splitting.taken();
+                fall_ahead(&root, &candidate, &log, &done.merged);
+                continue;
+            }
             Gated::Red => {
                 after_red(
                     &root,
@@ -676,6 +688,28 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
         right_of_way::run_ends(&root);
         after_landing(&root, landing, &done.merged, began, &mut splitting);
         println!("merge-net: the landing of {} ends", short(&candidate));
+    }
+}
+
+/// The urgent riders `merged`, who rode the candidate `candidate` ahead
+/// of a search and failed it, its words in `log`, fall back to running
+/// again alone.
+fn fall_ahead(root: &Path, candidate: &str, log: &Path, merged: &[String]) {
+    println!(
+        "merge-net: the candidate {}, of {} urgent riders ridden ahead of the train's search, \
+         failed changed-checks, so they fall back to running again alone and the search \
+         goes on",
+        short(candidate),
+        merged.len()
+    );
+    for head in merged {
+        let said = format!(
+            "the candidate it rode ahead of the train's search, as an urgent rider, {}, \
+             failed changed-checks; its words are in {}",
+            short(candidate),
+            log.display()
+        );
+        let _ = fall(root, head, &said);
     }
 }
 
