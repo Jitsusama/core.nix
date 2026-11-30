@@ -2374,8 +2374,8 @@ in
             services: name:
             let
               service = services.${name}.Service;
-              root = service.ExecStartPre or "";
-              free = service.ExecStopPost or "";
+              root = toString (service.ExecStartPre or "");
+              free = toString (service.ExecStopPost or "");
               running = "%S/mycelium/${name}.running";
               start = machine.pkgs.writeText "${name}-holds" (toString service.ExecStart);
               said = "/bin/nix-store --add-root ${running} --realise ${start}";
@@ -2385,6 +2385,29 @@ in
             && lib.hasSuffix said root
             && lib.hasPrefix "-/nix/store/" free
             && lib.hasSuffix "/bin/rm -f ${running}" free;
+          # The node's service with ITS words over its own, which `roots`
+          # must refuse, so it is shown to read each step it is given.
+          unrooted =
+            its:
+            let
+              services = home.systemd.user.services;
+              node = services.mycelium;
+            in
+            !roots (
+              services
+              // {
+                mycelium = node // {
+                  Service = its node.Service;
+                };
+              }
+            ) "mycelium";
+          # The node's root step rewritten by EDIT, which `roots` must refuse.
+          unrootedFrom =
+            edit:
+            let
+              rooting = node: node // { ExecStartPre = edit (toString node.ExecStartPre); };
+            in
+            unrooted rooting;
           # The node's unit with ITS words over its own, which `kept` must
           # refuse, so it is shown to read each word it is given.
           unkept =
@@ -3087,7 +3110,13 @@ in
         # Each kept node roots what it starts with, which no generation
         # keeps once five newer ones and a collection have passed.
         && roots home.systemd.user.services "mycelium"
+        && roots home.systemd.user.services "mycelium-other"
+        && roots bothLinux "mycelium"
         && roots bothLinux "mycelium-other"
+        && unrooted (service: removeAttrs service [ "ExecStopPost" ])
+        && unrootedFrom (lib.removePrefix "-")
+        && unrootedFrom (lib.replaceStrings [ "-k 5 " ] [ "" ])
+        && unrooted (service: service // { ExecStart = "${toString service.ExecStart} --more"; })
         && unkept (unit: removeAttrs unit [ "X-SwitchMethod" ])
         && unkept (unit: unit // { X-SwitchMethod = "restart"; })
         && unkept (unit: unit // { X-RestartIfChanged = true; })
