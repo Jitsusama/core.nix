@@ -90,6 +90,35 @@ it("a cell of a network of ties with room is joined by its eight strongest ties"
   ]);
 });
 
+it("a busy hub's eight strongest are its eight however its network lists its cells", () => {
+  const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9"];
+  // As above, but the network lists the weakest spoke first and the hub
+  // last, so reading the ties in the order of its cells would give OSPREY
+  // its eight weakest and K1's tie to it, and leave K9 to the second pass.
+  const ties = [...many.map((other, at) => tie(`${other}~OSPREY`, at + 2)), tie("K1~K2", 1)];
+  const heard = told([], ties, [woven("osprey", [...many, "OSPREY"])]);
+  assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [
+    ...many
+      .slice(1)
+      .reverse()
+      .map((other) => [other, "OSPREY"]),
+    ["K1", "K2"],
+  ]);
+});
+
+it("ties of one strength and one first end come by their second, and a quiet cell has none", () => {
+  // The node sends DORY01's two ties the later name first, and YAWL01 is
+  // in the network with no tie at all, which draws it no line.
+  const ties = [tie("DORY01~SKIFF1", 1), tie("PUFFIN~SKIFF1", 1), tie("DORY01~KETCH1", 1)];
+  const cells = ["SKIFF1", "DORY01", "KETCH1", "PUFFIN", "YAWL01"];
+  const heard = told([], ties, [woven("skiff", cells)]);
+  assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [
+    ["DORY01", "KETCH1"],
+    ["DORY01", "SKIFF1"],
+    ["PUFFIN", "SKIFF1"],
+  ]);
+});
+
 it("a spoke a busy hub leaves out keeps its one tie, past the hub's eight", () => {
   const many = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "K8", "K9", "K10"];
   // OSPREY is tied to each of ten and they to nothing else, so the two
@@ -134,6 +163,7 @@ it("each network of ties draws the same ties, read by cell, among ties outside i
   // Two networks, a tie that bridges them and ties among cells in neither,
   // so each must read its own cells' ties and no other's.
   const ties = [
+    tie("OSPREY~SKIFF1", 10),
     tie("GULL01~OSPREY", 9),
     tie("PUFFIN~SKIFF1", 8),
     tie("OSPREY~TERN01", 7),
