@@ -599,8 +599,9 @@ fn in_small_frames(sent: Arc<AtomicUsize>) -> hyper::http::Result<Response<Answe
 fn resets(path: &str, heard: usize, connection: usize) -> Option<h2::Reason> {
     let resets = match path {
         "/calm-down" => return Some(h2::Reason::ENHANCE_YOUR_CALM),
-        "/reset-then-calm-down" if heard > 1 => return Some(h2::Reason::ENHANCE_YOUR_CALM),
-        "/refused-then-calm-down" if heard > 1 => return Some(h2::Reason::ENHANCE_YOUR_CALM),
+        "/reset-then-calm-down" | "/refused-then-calm-down" if heard > 1 => {
+            return Some(h2::Reason::ENHANCE_YOUR_CALM);
+        }
         "/reset" => true,
         "/reset-once" | "/reset-then-calm-down" | "/reset-then-drop" => heard == 1,
         "/reset-on-the-first" => connection == 0,
