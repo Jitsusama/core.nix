@@ -108,9 +108,10 @@ fn a_date_waiting_on_a_change_main_has_changed_beside_is_at_risk_and_named() {
 }
 
 /// Each line's owner is asked of it, so a piece naming none goes to the
-/// asks list's keeper rather than to nobody (#7532's whole round, F85).
+/// asks list's keeper (#7532's whole round, F85), which is no one since 29
+/// November, and its line says so.
 #[test]
-fn a_date_at_risk_naming_no_owner_goes_to_the_lists_keeper() {
+fn a_date_at_risk_naming_no_owner_says_no_keeper() {
     let text = list(&[ask_waiting(
         "nobody's merge",
         "",
@@ -119,8 +120,10 @@ fn a_date_at_risk_naming_no_owner_goes_to_the_lists_keeper() {
     )]);
     let m = read(&text);
     assert!(
-        m.behind.len() == 1 && m.behind[0].ends_with(" · J7XHQN") && m.owner == "J7XHQN",
-        "a date at risk naming no owner was put to nobody: {:?} {}",
+        m.behind.len() == 1
+            && m.behind[0].ends_with(&format!(" · {}", super::super::unproven::KEEPER))
+            && m.owner == super::super::unproven::KEEPER,
+        "a date at risk naming no owner didn't say no keeper: {:?} {}",
         m.behind,
         m.owner
     );

@@ -18,6 +18,7 @@ use crate::{axes, command, write_whole};
 
 mod held;
 mod running;
+pub mod spared;
 // The causes measure lists the mesh's files by when they were written
 // here, as this one does.
 pub(super) mod symbiosis;

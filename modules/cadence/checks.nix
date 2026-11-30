@@ -134,6 +134,28 @@ onLinux {
         && ((files off).${name}.force or false)
         && !((files exampleLaptop) ? "${name}")
       );
+  # The misses' owners are spared by default, so the example laptop, which
+  # leaves `askMisses` unset, writes the file spared.rs reads, forced, and
+  # `askMisses = true` writes none: a name the two didn't share, or a
+  # default left on, would ask the owners whatever was meant.
+  cadence-spares-the-misses-owners-by-default =
+    let
+      name = "cadence/misses-asks-off";
+      named = "pub const SWITCHED_OFF: &str = \"${name}\";";
+      source = builtins.readFile ./src/hour/measures/misses/spared.rs;
+      files = laptop: laptop.config.home-manager.users.joel.xdg.configFile or { };
+      on = exampleLaptop.extendModules {
+        modules = [ { home-manager.users.joel.jitsusama.cadence.askMisses = true; } ];
+      };
+    in
+    holds "cadence-spares-the-misses-owners-by-default"
+      "askMisses left unset doesn't write, forced, the file spared.rs reads as the misses' asks switched off, or askMisses = true writes it, so the option doesn't reach the hour."
+      (
+        lib.hasInfix named source
+        && (files exampleLaptop) ? "${name}"
+        && ((files exampleLaptop).${name}.force or false)
+        && !((files on) ? "${name}")
+      );
   # A switch leaves each cadence run an installed timer starts be, the
   # tick, day, review and hour and any added, since waiting on its start
   # would outlast home-manager's patience under load and send the whole

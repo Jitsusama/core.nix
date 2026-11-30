@@ -20,8 +20,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, SLIPS, UNRUN, UNSEEN, UNTESTED, apps,
-    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, told_late, unproven,
-    worst,
+    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, spared, told_late,
+    unproven, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -144,6 +144,27 @@ fn red(m: &Measure, lead: bool) -> bool {
 /// Whether the hour filed `entry` to ask its owner, a drag or a red line.
 pub(super) fn is_asked(entry: &Entry) -> bool {
     entry.kind.as_deref() == Some(DRAG)
+}
+
+/// Whether `entry` asks about one of Joel's misses: one still open, or one
+/// whose check doesn't run yet.
+fn asks_of_a_miss(entry: &Entry) -> bool {
+    entry.axis == Class::Miss.name()
+        || entry
+            .key
+            .strip_prefix("hour:")
+            .is_some_and(|key| key == UNTESTED || key.starts_with(&format!("{UNTESTED}:")))
+}
+
+/// [`file_asking`] with the misses' owners asked, as the tests file.
+#[cfg(test)]
+pub fn file(
+    ledger: &mut Vec<Entry>,
+    measures: &[Measure],
+    date: &str,
+    now: i64,
+) -> Vec<(String, String)> {
+    file_asking(ledger, measures, date, now, true)
 }
 
 /// One drag as the ledger files it: its key, owner, words, what it names
@@ -1308,28 +1329,36 @@ fn owners_asked(
 /// which WCJQSG asked be filed to whoever landed it. A queue is asked
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
 /// owed once while open, and asked at most once in the day it was given.
-pub fn file(
+/// Nobody keeps the dates or the asks list since 29 November, so a line
+/// left to their keeper is asked of no one; nor, unless `misses_asked`, is
+/// a miss, and an ask about one still open closes. The card counts both.
+pub fn file_asking(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
     date: &str,
     now: i64,
+    misses_asked: bool,
 ) -> Vec<(String, String)> {
     let closing: Vec<String> = ledger
         .iter()
         .filter(|e| e.open && is_asked(e))
-        .filter(|e| match e.key.strip_prefix("hour:") {
-            Some(key) if key.starts_with(QUEUE) => queues::answered(key, measures),
-            // An ask about a claim of his rule closes once its claim is out
-            // of the count, or a day after it went, answered or not, since
-            // its claim has left the count by then whatever the mesh reads.
-            Some(key) if key.starts_with(ruled::KEY) => {
-                e.last_to + DAY <= now || back_in(&e.key, measures)
-            }
-            Some(key) => {
-                back_in(&e.key, measures)
-                    || (vanished(key, e.owner.as_deref(), measures) && now >= e.last_to + DAY)
-            }
-            None => back_in(&e.key, measures),
+        .filter(|e| {
+            !misses_asked && asks_of_a_miss(e)
+                || match e.key.strip_prefix("hour:") {
+                    Some(key) if key.starts_with(QUEUE) => queues::answered(key, measures),
+                    // An ask about a claim of his rule closes once its claim is out
+                    // of the count, or a day after it went, answered or not, since
+                    // its claim has left the count by then whatever the mesh reads.
+                    Some(key) if key.starts_with(ruled::KEY) => {
+                        e.last_to + DAY <= now || back_in(&e.key, measures)
+                    }
+                    Some(key) => {
+                        back_in(&e.key, measures)
+                            || (vanished(key, e.owner.as_deref(), measures)
+                                && now >= e.last_to + DAY)
+                    }
+                    None => back_in(&e.key, measures),
+                }
         })
         .map(|e| e.key.clone())
         .collect();
@@ -1380,6 +1409,7 @@ pub fn file(
     let filings: Vec<(&Measure, Filed)> = dragging
         .into_iter()
         .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
+        .filter(|(m, one)| one.owner != unproven::KEEPER && (misses_asked || !spared::of_misses(m)))
         .collect();
     let asked_now = owners_asked(ledger, measures, &filings, now);
     let mut told = Vec::new();
@@ -3214,6 +3244,46 @@ mod tests {
     }
 
     #[test]
+    fn with_the_misses_spared_no_owner_is_asked_of_one_and_those_asked_close() {
+        let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
+        misses.behind = vec!["History paused · RCTRF8".to_owned()];
+        let mut untested = measure(UNTESTED, Class::Cells, 1.0, Some(0.0));
+        untested.behind = vec!["the map had no network (2026-11-20 09:00) · KNURBN".to_owned()];
+        let mut slips = measure(SLIPS, Class::Slip, 1.0, Some(0.0));
+        slips.behind = vec!["his own · Y2YBTS".to_owned()];
+        let all = [misses, untested, slips];
+        let mut ledger = Vec::new();
+        let asked = file(&mut ledger, &all, "2026-11-29", 1000);
+        assert_eq!(
+            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["RCTRF8", "KNURBN", "Y2YBTS"],
+            "with the misses asked, their owners weren't, or the slip's owner wasn't"
+        );
+        let spared = file_asking(&mut ledger, &all, "2026-11-29", 4600, false);
+        assert!(
+            spared.is_empty(),
+            "spared, an owner was asked again: {spared:?}"
+        );
+        let open: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.owner.as_deref().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            open,
+            ["Y2YBTS"],
+            "spared, an ask about a miss stayed open to go late, or the slip's closed"
+        );
+        let mut fresh = Vec::new();
+        assert!(
+            file_asking(&mut fresh, &all, "2026-11-29", 1000, false)
+                .iter()
+                .all(|(to, _)| to == "Y2YBTS"),
+            "spared, a miss's owner was asked of it"
+        );
+    }
+
+    #[test]
     fn a_merge_whose_rounds_past_five_fixed_nothing_goes_to_who_landed_it() {
         let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
         misses.behind = vec!["History paused · RCTRF8".to_owned()];
@@ -4244,9 +4314,36 @@ mod tests {
     }
 
     #[test]
+    fn lines_left_to_no_keeper_are_counted_and_asked_of_no_one() {
+        let keeper = unproven::KEEPER;
+        let mut probes = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
+        probes.owner = keeper.to_owned();
+        probes.behind = vec![format!("{}; 2 of them · {keeper}", unproven::UNNAMED)];
+        let mut slipped = measure(SLIPS, Class::Slip, 2.0, Some(0.0));
+        slipped.owner = keeper.to_owned();
+        slipped.behind = vec![
+            format!("nobody's · {keeper}"),
+            "his own · Y2YBTS".to_owned(),
+        ];
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[probes, slipped], "2026-11-29", 1000);
+        assert_eq!(
+            told.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["Y2YBTS"],
+            "a line left to no keeper was asked of someone, or an owner's own wasn't"
+        );
+        assert!(
+            ledger.iter().all(|e| e.owner.as_deref() != Some(keeper)),
+            "a line left to no keeper was filed as owed: {ledger:?}"
+        );
+    }
+
+    #[test]
     fn the_weeks_asks_naming_no_probe_are_their_keepers_to_write_once_while_any_is_left() {
         let mut unproven = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
-        let keeper = unproven::KEEPER;
+        // Nobody keeps the list since 29 November, so a cell keeping it
+        // again stands in for its keeper.
+        let keeper = "PROBES";
         unproven.behind = vec![
             format!("{}; 2 of them · {keeper}", unproven::UNNAMED),
             format!("9 older than a week, left to the probes' backfill · {keeper}"),

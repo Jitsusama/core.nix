@@ -63,7 +63,7 @@ use card::compose;
 use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
-use owing::{ask_claims, file};
+use owing::{ask_claims, file_asking};
 pub use owing::{closed_together, held_when_fixed};
 use records::{RECORD_READ, aboard, tail};
 
@@ -126,7 +126,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // none's why for a day, and the asks track a carried one's fix.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
-    let asking = rulings_asked(&home, &mut measures);
+    let (asking, misses_asked) = switches(&home, &mut measures);
     if !whole {
         unread_misses(&mut measures);
     }
@@ -237,7 +237,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     let before = ledger.clone();
     let date = today(now);
-    let told = file(&mut ledger, &measures, &date, now);
+    let told = file_asking(&mut ledger, &measures, &date, now, misses_asked);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
     // kept before the card or any failure is said, so their ids stand
@@ -266,6 +266,21 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
 fn rulings_asked(home: &Path, measures: &mut [Measure]) -> bool {
     let asking = measures::ruled::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
     measures::ruled::unasked(measures, asking);
+    asking
+}
+
+/// Whether the hour asks senders about their claims of his rule, and the
+/// owners of Joel's misses about theirs, each switch read once.
+fn switches(home: &Path, measures: &mut [Measure]) -> (bool, bool) {
+    (rulings_asked(home, measures), misses_asked(home, measures))
+}
+
+/// Whether the hour asks the owners of Joel's misses, as the account's
+/// config folder under `home` says, read as the rulings' switch is; off,
+/// each misses count among `measures` says no owner is asked.
+fn misses_asked(home: &Path, measures: &mut [Measure]) -> bool {
+    let asking = measures::spared::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
+    measures::spared::spared(measures, asking);
     asking
 }
 

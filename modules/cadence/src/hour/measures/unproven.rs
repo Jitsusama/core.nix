@@ -38,9 +38,13 @@ pub const KEY: &str = "asks-unproven";
 /// is no tear to mend.
 const NONE_KEPT: &str = "none kept";
 
-/// Who keeps the asks list and writes each ask's probe, so answers for an
-/// ask with no cell named and for the probes not yet written.
-pub const KEEPER: &str = "J7XHQN";
+/// Who answers for an ask with no cell named and for the probes not yet
+/// written, and for the slipped dates and dates at risk naming no owner:
+/// no one. J7XHQN kept the asks list and the dates until it left on 29
+/// November, and the orchestrator named no keeper after it (19:43), so
+/// those lines say so, the card counts them, and the hour asks no one of
+/// them. Not a cell's address, so nothing sends to it.
+pub const KEEPER: &str = "no keeper";
 
 /// What the line counting the week's asks naming no probe opens with, the
 /// same from hour to hour, so its keeper is asked once while any is left.

@@ -287,6 +287,17 @@ in
         without a revert.
       '';
     };
+    askMisses = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Whether the hour asks the owner of each of Joel's misses for the
+        check that would catch it again. Off by default since 29 November,
+        when the orchestrator suspended a test for each old miss as work
+        not worth its cost. Off, the card still counts the misses and asks
+        no one, and the asks already open close at the next hour.
+      '';
+    };
     path = lib.mkOption {
       type = lib.types.listOf (lib.types.either lib.types.package lib.types.str);
       default = [ ];
@@ -338,6 +349,13 @@ in
     # either. Forced, since a switch made by hand to stop the asks at once
     # would otherwise leave the activation that declares it refusing to run.
     xdg.configFile."cadence/rulings-asks-off" = lib.mkIf (!cfg.askRulings) {
+      text = "";
+      force = true;
+    };
+
+    # Stops the asks to the misses' owners, as spared.rs reads it, made
+    # and forced the way the rulings' switch is.
+    xdg.configFile."cadence/misses-asks-off" = lib.mkIf (!cfg.askMisses) {
       text = "";
       force = true;
     };

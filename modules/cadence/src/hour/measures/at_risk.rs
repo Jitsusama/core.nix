@@ -206,7 +206,8 @@ fn waiting(ask: &Value) -> Vec<&Value> {
 /// The line for `piece` of `ask`, due at `due` as read at `now`, whose
 /// change shares `files` with main, ending in its owner, as each line's
 /// owner is asked of its own: one naming none goes to the asks list's
-/// keeper, as a slipped date does (#7532's whole round, F85).
+/// keeper, as a slipped date does (#7532's whole round, F85), which is no
+/// one since 29 November, so it's counted and asked of no one.
 fn risk(ask: &Value, piece: &Value, (due, now): (i64, i64), files: &[String]) -> Risk {
     let what = piece["what"].as_str().or_else(|| ask["words"].as_str());
     let owner = piece["owner"].as_str().or_else(|| ask["owner"].as_str());
