@@ -119,7 +119,8 @@ costs only that file: each keeps going from memory and says so in its
 journal once a spell, again when the cause changes, and again when it's
 kept (`src/record.rs`). A whole write removes its partial; the minute's
 figures are appended to the day file, and only its hourly trim is written
-whole. net's own folder cleared away is made again; eero's isn't, since
+whole. net's own folders cleared away are made again, its state folder
+by the next minute's figures; eero's isn't, since
 its socket lives there and only a start binds it, so eero stops for
 systemd to start it. So a file left stale is soon taken as stopped, net
 judges eero's record by how long its `read` has stood, past 15 minutes,
