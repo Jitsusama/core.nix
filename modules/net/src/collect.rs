@@ -14,8 +14,12 @@ use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
 /// What each source said in one round of reads.
 pub struct Said {
     pub eero: Result<Value, String>,
+    /// How long eero's read has stood while the machine was awake.
+    pub eero_age: Option<u64>,
     pub modem: Result<modem::Pages, String>,
     pub switch: Result<switch::Report, String>,
+    /// How long the switch's report has stood while the machine was awake.
+    pub switch_age: Option<u64>,
     /// What each receiver eero lists answered, by its hardware address.
     pub receivers: Vec<(String, Result<sony::Answers, String>)>,
     /// What each printer eero lists answered, by its hardware address.
@@ -38,9 +42,9 @@ pub fn carried(said: Said, now: u64, kept: &mut Vec<Kept>) -> Network {
 }
 
 pub fn network(said: Said, now: u64) -> Network {
-    let mut eero = eero::read(said.eero, now);
+    let mut eero = eero::read(said.eero, now, said.eero_age);
     let (modem_source, modem) = modem::read(said.modem, now);
-    let (switch_source, switch) = switch::read(said.switch, now);
+    let (switch_source, switch) = switch::read(said.switch, now, said.switch_age);
     let (receiver_source, receivers) = sony::read(said.receivers, now);
     for found in receivers {
         hear_the_receiver(&mut eero.devices, found);
@@ -198,6 +202,9 @@ mod tests {
     fn contract() -> Said {
         let mut eero: Value = serde_json::from_str(include_str!("../../eero/home-network.json"))
             .expect("eero's golden record reads");
+        // eero's golden record was read a week before the modem's, so it's
+        // read again just before, as a running daemon's would be.
+        eero["read"] = Value::from("2026-11-15T00:20:00Z");
         if let Some(Value::Array(devices)) = eero.get_mut("devices") {
             devices.push(sony::tests::listing());
             devices.push(hp::tests::listing());
@@ -226,9 +233,12 @@ mod tests {
             })
             .collect();
         let status = switch::parse(&switch).expect("the switch's contract reads");
+        let eero_age = eero::stamp(&eero).map(|at| NOW.saturating_sub(at));
         Said {
             eero: Ok(eero),
+            eero_age,
             modem: Ok(pages),
+            switch_age: Some(3),
             switch: Ok(switch::Report {
                 schema: switch::SCHEMA.into(),
                 read_at: NOW - 3,

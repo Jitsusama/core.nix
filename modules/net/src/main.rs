@@ -26,12 +26,14 @@
 //! It takes the shape every command of ours does (docs/commands.md),
 //! through the terminal kit.
 
+mod awake;
 mod collect;
 mod commands;
 mod daemon;
 mod figures;
 mod history;
 pub mod model;
+mod record;
 mod room;
 mod serve;
 mod sources;

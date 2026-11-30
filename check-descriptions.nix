@@ -3359,6 +3359,15 @@
     the hour's spells and what lies behind it, connecting for long or WARP not answering, and
     nothing while it's well, Joel took it down himself or it's only coming up
   '';
+  omni-passes-clippy = ''
+    clippy finds nothing in omni or its tests
+  '';
+  omni-routes-every-word = ''
+    omni reads core's table, refusing one whose words would name two things, sends every action
+    to its command with every word after it, keeps help after an action alone as its own,
+    refuses a flag before the action that would seem to hold, and answers each action's help
+    under its part, saying what it runs
+  '';
   one-niri = ''
     the screens go off through the machine's patched niri, not a second one
   '';
@@ -7557,7 +7566,8 @@
     program and a pi with the host's patches, holding a parked and an idle conversation, is
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
-    drawn each one's screen; a wait that fails says how the unit stands and quotes its manager's
+    drawn each one's screen, while the background host carries on the turn the reboot cut and
+    runs no turn in its parked one; a wait that fails says how the unit stands and quotes its manager's
     journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''
