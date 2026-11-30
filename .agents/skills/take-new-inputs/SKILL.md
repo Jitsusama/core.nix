@@ -56,6 +56,9 @@ judgement, which is why this is a skill and not a script.
    - When this branch is dropped, or the net reverts its merge, move
      mycelium's lock back to core's nixpkgs through its gate, or every
      later mycelium lock in core fails the check.
+   - When an urgent fix dropped mycelium's `inputs.nixpkgs.follows` in
+     `flake.nix` (When It's Urgent), put it back here, since the check
+     passes without it.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -135,9 +138,15 @@ Take only that input, or only the kernel's point release, and if
 it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
 with it, whose every commit passed that gate. When that gate can't pass
-in time, drop `inputs.nixpkgs.follows` from mycelium in `flake.nix` for
-the fix: core then ships the gated mycelium on its own nixpkgs, which
-the check accepts, and the follows comes back with step 2's move. And if
+in time, and the fix is in nothing mycelium's package holds (read it with
+`nix path-info -r` on core's mycelium), drop `inputs.nixpkgs.follows`
+from mycelium in `flake.nix` for the fix: core then ships the gated
+mycelium on mycelium's own nixpkgs, which the check accepts. When the fix
+is in what it holds, glibc or OpenSSL say, mycelium would ship without
+it, so wait for its gate, fixing there what fails. The check can't tell
+a dropped follows from a kept one, so the fix's own change dates the
+follows' return, and the next take's step 2 puts it back before it
+merges. And if
 `merge-net needs` names no VM test, `changed-checks` alone gates it
 ([docs/delivery.md][delivery]).
 
