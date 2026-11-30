@@ -16,6 +16,10 @@
 # runtime the pi is in fails evaluation, so a bump without its proof can't
 # build a generation on any machine, and a check that evaluates one refuses
 # it before it merges. The host program checks the proof again as it starts.
+#
+# Long because a realm's options and the units they become change together:
+# an option added for a conversation's node lands in its declaration and its
+# unit's command line in the same change, as conversationSemiSpaceMb did.
 {
   config,
   lib,
