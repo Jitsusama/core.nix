@@ -226,19 +226,21 @@ feed speaks.
   unless it's busy or locked. A missing sessions index is made without
   waiting on a writer, and left to the next open while one holds the
   history; any other failure to make it, locked included, fails the
-  open. One that doesn't read is set aside under a name nothing holds
-  yet for it or its -wal and -shm, failing the open with what moved put
-  back if a file won't move, and left to the opener that set it aside
-  first when it's gone, and built again, and each
-  feed is told what's kept of its bill, none
-  of it then, so it tells the bill again. One a newer spend-watch keeps,
-  as when an older system boots again, is never touched: the watch holds,
-  says so in the margin and the collection, and carries on once it's a
-  shape it reads, or the newer one replaces it. To take the history back
-  a shape for an older spend-watch, stop the watch and undo what that
-  shape's step made, then set its schema back: for the twelfth, `DROP
-  TRIGGER hour_moves_add; DROP TRIGGER hour_moves_take; DROP TABLE
-  hour_moves; UPDATE meta SET value = '11' WHERE key = 'schema';`. Its
+  open. One that doesn't read is set aside, with its -wal and -shm,
+  under a name nothing holds yet for any of the three, and built again.
+  Each move is a rename the kernel refuses where a file is in its way,
+  so it never replaces one another opener put there since. If one won't
+  move, what moved is put back, the history before its logs, and the
+  open fails, naming where each file is; one found gone is left to the
+  opener that moved it first. Each feed of a history built again is told
+  none of its bill is kept, so it tells the bill again. One a newer
+  spend-watch keeps, as when an older system boots again, is never
+  touched: the watch holds, says so in the margin and the collection,
+  and carries on once it's a shape it reads, or the newer one replaces
+  it. To take the history back a shape for an older spend-watch, stop
+  the watch and undo what that shape's step made, then set its schema
+  back: for the twelfth, `DROP TRIGGER hour_moves_add; DROP TRIGGER
+  hour_moves_take; DROP TABLE hour_moves; UPDATE meta SET value = '11' WHERE key = 'schema';`. Its
   step drops what it makes before making it, so a history taken back by
   its schema alone is still brought up again.
 - **Strings.** Each finding carries a title for its row, a badge of a few
