@@ -110,7 +110,7 @@ says; inside a part, each context below keeps its own words.
 A cell's actions are what a fungal cell does: new is germination, pause is
 dormancy, resume regrowth, move dispersal (today's carry), fork a hyphal tip
 branching in two, and end autolysis, what the cell held returning to its
-work. Four words inside the parts are chosen and wait on the code that
+work. Eight words inside the parts are chosen and wait on the code that
 says them, moving into Agents' table as the launcher, the quest tool and
 the node take them up:
 
@@ -130,6 +130,16 @@ the node take them up:
   change one reviews; a link joins machines. A network then becomes the
   cells working with each other now, across quests, joined by their ties
   and named by what most of them share.
+- **spore**: what a cell germinates from, as a new cell's brief or the
+  bundle a moved cell travels as and regrows from; today's carry bundle
+  and a spawned session's first words.
+- **tip**: a hypha's growing end, its live cell and the files that cell
+  is changing, where a fork branches in two.
+- **yield**: what a hypha landed for what it ate, its landings against
+  its AI spend and machine time, a measure of Vita's.
+- **tend**: reading Vita and acting on it, by feeding, pruning or
+  sealing a hypha; a cell ended this way leaves a necromass saying it
+  was ended by tending.
 
 Until then quest, subquest, sidequest and forage stay Agents' words, and
 a network keeps the meaning Agents' table gives it.
