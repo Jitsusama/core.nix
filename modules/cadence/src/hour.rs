@@ -187,7 +187,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         }
     };
     let before = ledger.clone();
-    hear_fixes(&mesh, &mut ledger, &folder, &state_home, checkouts, now)?;
+    hear_fixes(&mesh, &mut ledger, &folder, &state_home, checkouts, now);
     let date = today(now);
     let told = file(&mut ledger, &measures, &date, now);
     tell_shown(&ledger, now, &mut card);
@@ -366,10 +366,10 @@ fn hear_fixes(
     state_home: &Path,
     checkouts: &[String],
     now: i64,
-) -> io::Result<()> {
+) {
     let asked = owing::shown::asked(ledger);
     if asked.is_empty() {
-        return Ok(());
+        return;
     }
     let from = owing::shown::heard_from(ledger, now);
     let questions: Vec<Message> = mesh
@@ -388,7 +388,7 @@ fn hear_fixes(
     }
     let said = owing::shown::changes(ledger);
     if said.is_empty() {
-        return Ok(());
+        return;
     }
     let at = state_home.join("integration/switches.jsonl");
     let switches = match fs::read_to_string(&at) {
@@ -403,12 +403,20 @@ fn hear_fixes(
                 "cadence: {} couldn't be read, so no named fix is judged this hour ({error})",
                 at.display()
             );
-            return Ok(());
+            return;
         }
     };
-    let live = measures::live(&said, folder, checkouts, &switches)?;
-    owing::shown::judge(ledger, &live);
-    Ok(())
+    // The changes found merged couldn't be kept: the hour's filing, card
+    // and keep matter more than this judging, so it says why and leaves
+    // every named fix as it stood.
+    match measures::live(&said, folder, checkouts, &switches) {
+        Ok(live) => owing::shown::judge(ledger, &live),
+        Err(error) => eprintln!(
+            "cadence: the changes found merged couldn't be kept in {}, so no named fix is \
+             judged this hour ({error})",
+            folder.display()
+        ),
+    }
 }
 
 /// Sends `card` to `to`, and to the keeper the pain listener's routes

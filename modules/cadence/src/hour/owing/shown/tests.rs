@@ -664,8 +664,7 @@ fn an_answer_days_after_its_question_still_names_the_fix() {
         mesh.send(sent).expect("a message sent");
     }
     let now = NOW + 5 * DAY;
-    super::super::super::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &[], now)
-        .expect("the fixes heard");
+    super::super::super::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &[], now);
     assert_eq!(
         ledger[0].shown.word.as_ref().map(|w| w.said.clone()),
         Some(Said::Unneeded("a holiday.".to_owned())),
