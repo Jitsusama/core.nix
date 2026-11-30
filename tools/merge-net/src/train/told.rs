@@ -111,6 +111,8 @@ fn tell_with(root: &Path, starter: &[&str], program: &[&str], to: Option<&str>, 
         crate::state::now(),
         HANDED.fetch_add(1, Ordering::Relaxed)
     );
+    // A cgroup that can't be read names no slice, so the send's unit goes
+    // in the user's app.slice: it still runs, only not beside the train.
     let cgroup = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
     let slice = crate::rerun::slice_of(&cgroup).unwrap_or("app.slice");
     let path = std::env::var("PATH").unwrap_or_default();
