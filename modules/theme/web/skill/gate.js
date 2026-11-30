@@ -156,7 +156,9 @@
     // back when what holds focus now is its like: same tag, id, link, form
     // name, label and words, the label telling icon-only controls apart.
     // It can't tell a control handed back from the first control focused
-    // on every redraw, since the list is asked for from that control.
+    // on every redraw, since the list is asked for from that control, nor
+    // from a look-alike anywhere on the redrawn page. A page that keeps its
+    // control is held to that very element, so a twin there doesn't pass.
     const like = (element) =>
       [
         element.localName,
@@ -178,8 +180,13 @@
         before !== null && !before.isConnected && now !== null && now !== page.body;
       return redrawn && like(now) === was;
     };
-    const where = (element) =>
-      element === null || element === page.body ? "the body" : `<${element.localName}>`;
+    const where = (element) => {
+      if (element === null || element === page.body) {
+        return "the body";
+      }
+      const words = element.getAttribute("aria-label") || named(element);
+      return words ? `<${element.localName}> "${words.slice(0, 40)}"` : `<${element.localName}>`;
+    };
     press("?", "Slash");
     if (await within(() => shown(keysHeading()))) {
       keysList = keysHeading();
