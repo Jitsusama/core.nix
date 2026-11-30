@@ -37,7 +37,12 @@
 # agent's build from his only by the socket it comes through. A session
 # comes through it with `NIX_REMOTE=unix:///run/nix-offload-agents.sock`
 # and `NIX_CONFIG='max-jobs = 0'`; with no builder lent, what no cache
-# holds is refused rather than built here.
+# holds is refused rather than built here. Without that max-jobs a build
+# runs here, as through Nix's own socket: a daemon takes each caller's
+# max-jobs over a door's, so no door can hold it. Every build it sends,
+# private work included, goes to the lent builders, as `nix-offload
+# there` already sends private checks to them; the standing builders get
+# only public work, so this door doesn't name them.
 {
   config,
   pkgs,
@@ -88,6 +93,7 @@ let
   # `max-jobs = 0` refused it. So an agent comes through it with
   # `max-jobs = 0`, and anything no lent builder takes is refused.
   agentsDoor = "/run/nix-offload-agents.sock";
+  impureNames = config.jitsusama.nix-daemon.untrustedImpureEnvNames or [ ];
   agentsDoorCommand = doorNaming [ "--option builders @${linesFolder}/machines-for-anything" ];
   # A door's unit, one a connection, running `command`.
   doorService = description: command: {
@@ -103,6 +109,13 @@ let
       NIX_REMOTE = "daemon";
       # A home it may read, since root's is hidden.
       HOME = "/var/empty";
+    }
+    # The credentials a private download needs pass as through the
+    # sandboxes' door, by the names the machine gives the daemon
+    # (modules/nix-daemon/nixos.nix), or a fetch through this door would
+    # fail. A machine without that module names none.
+    // lib.optionalAttrs (impureNames != [ ]) {
+      NIX_CONFIG = "untrusted-impure-env-names = ${builtins.concatStringsSep " " impureNames}";
     };
     serviceConfig = {
       ExecStart = command;
