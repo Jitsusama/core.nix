@@ -146,6 +146,17 @@ pub(super) fn is_asked(entry: &Entry) -> bool {
     entry.kind.as_deref() == Some(DRAG)
 }
 
+/// Whether `entry` asks about what `asking` asks no one of: a slipped date
+/// or one at risk, and one of Joel's misses.
+fn asks_of_no_one(entry: &Entry, asking: spared::Asking) -> bool {
+    let hold = entry
+        .key
+        .strip_prefix("hour:")
+        .is_some_and(|key| key.starts_with(holds::KEY));
+    !asking.dates && entry.axis == Class::Slip.name() && !hold
+        || !asking.misses && asks_of_a_miss(entry)
+}
+
 /// Whether `entry` asks about one of Joel's misses: one still open, or one
 /// whose check doesn't run yet.
 fn asks_of_a_miss(entry: &Entry) -> bool {
@@ -156,7 +167,7 @@ fn asks_of_a_miss(entry: &Entry) -> bool {
             .is_some_and(|key| key == UNTESTED || key.starts_with(&format!("{UNTESTED}:")))
 }
 
-/// [`file_asking`] with the misses' owners asked, as the tests file.
+/// [`file_asking`] with every owner asked, as the tests file.
 #[cfg(test)]
 pub fn file(
     ledger: &mut Vec<Entry>,
@@ -164,7 +175,7 @@ pub fn file(
     date: &str,
     now: i64,
 ) -> Vec<(String, String)> {
-    file_asking(ledger, measures, date, now, true)
+    file_asking(ledger, measures, date, now, spared::Asking::ALL)
 }
 
 /// One drag as the ledger files it: its key, owner, words, what it names
@@ -1330,20 +1341,21 @@ fn owners_asked(
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
 /// owed once while open, and asked at most once in the day it was given.
 /// Nobody keeps the dates or the asks list since 29 November, so a line
-/// left to their keeper is asked of no one; nor, unless `misses_asked`, is
-/// a miss, and an ask about one still open closes. The card counts both.
+/// left to their keeper is asked of no one; nor, unless `asking` says so,
+/// is a slipped date, a date at risk or a miss, and an ask about one still
+/// open closes. The card counts them all.
 pub fn file_asking(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
     date: &str,
     now: i64,
-    misses_asked: bool,
+    asking: spared::Asking,
 ) -> Vec<(String, String)> {
     let closing: Vec<String> = ledger
         .iter()
         .filter(|e| e.open && is_asked(e))
         .filter(|e| {
-            !misses_asked && asks_of_a_miss(e)
+            asks_of_no_one(e, asking)
                 || match e.key.strip_prefix("hour:") {
                     Some(key) if key.starts_with(QUEUE) => queues::answered(key, measures),
                     // An ask about a claim of his rule closes once its claim is out
@@ -1409,7 +1421,7 @@ pub fn file_asking(
     let filings: Vec<(&Measure, Filed)> = dragging
         .into_iter()
         .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
-        .filter(|(m, one)| one.owner != unproven::KEEPER && (misses_asked || !spared::of_misses(m)))
+        .filter(|(m, one)| one.owner != unproven::KEEPER && asking.of(m))
         .collect();
     let asked_now = owners_asked(ledger, measures, &filings, now);
     let mut told = Vec::new();
@@ -3249,17 +3261,21 @@ mod tests {
         misses.behind = vec!["History paused · RCTRF8".to_owned()];
         let mut untested = measure(UNTESTED, Class::Cells, 1.0, Some(0.0));
         untested.behind = vec!["the map had no network (2026-11-20 09:00) · KNURBN".to_owned()];
-        let mut slips = measure(SLIPS, Class::Slip, 1.0, Some(0.0));
-        slips.behind = vec!["his own · Y2YBTS".to_owned()];
-        let all = [misses, untested, slips];
+        let mut idle = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
+        idle.owner = "Y2YBTS".to_owned();
+        let all = [misses, untested, idle];
         let mut ledger = Vec::new();
         let asked = file(&mut ledger, &all, "2026-11-29", 1000);
         assert_eq!(
             asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
             ["RCTRF8", "KNURBN", "Y2YBTS"],
-            "with the misses asked, their owners weren't, or the slip's owner wasn't"
+            "with the misses asked, their owners weren't, or another count's owner wasn't"
         );
-        let spared = file_asking(&mut ledger, &all, "2026-11-29", 4600, false);
+        let misses_off = spared::Asking {
+            misses: false,
+            dates: true,
+        };
+        let spared = file_asking(&mut ledger, &all, "2026-11-29", 4600, misses_off);
         assert!(
             spared.is_empty(),
             "spared, an owner was asked again: {spared:?}"
@@ -3272,14 +3288,61 @@ mod tests {
         assert_eq!(
             open,
             ["Y2YBTS"],
-            "spared, an ask about a miss stayed open to go late, or the slip's closed"
+            "spared, an ask about a miss stayed open to go late, or another count's closed"
         );
         let mut fresh = Vec::new();
-        assert!(
-            file_asking(&mut fresh, &all, "2026-11-29", 1000, false)
+        assert_eq!(
+            file_asking(&mut fresh, &all, "2026-11-29", 1000, misses_off)
                 .iter()
-                .all(|(to, _)| to == "Y2YBTS"),
-            "spared, a miss's owner was asked of it"
+                .map(|(to, _)| to.as_str())
+                .collect::<Vec<_>>(),
+            ["Y2YBTS"],
+            "spared, a miss's owner was asked of it, or another count's owner wasn't"
+        );
+    }
+
+    #[test]
+    fn slipped_dates_and_dates_at_risk_are_asked_of_no_one_and_their_asks_close() {
+        let mut slips = measure(SLIPS, Class::Slip, 1.0, Some(0.0));
+        slips.behind = vec!["his own · Y2YBTS".to_owned()];
+        let mut risk = measure("dates-at-risk", Class::Slip, 1.0, Some(0.0));
+        risk.behind = vec!["a fix, 30 min before its date · RCTRF8".to_owned()];
+        let mut held = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
+        held.owner = "KNURBN".to_owned();
+        let mut all = [slips, risk, held];
+        let dates_off = spared::Asking {
+            misses: true,
+            dates: false,
+        };
+        spared::spared(&mut all, dates_off);
+        assert!(
+            drag(&all).is_some_and(|m| m.key == holds::KEY),
+            "a dates count no one is asked of led the drag, or the undated holds didn't"
+        );
+        let mut ledger = Vec::new();
+        let asked = file_asking(&mut ledger, &all, "2026-11-29", 1000, dates_off);
+        assert_eq!(
+            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["KNURBN"],
+            "a slipped date or one at risk was asked of its owner, or a hold wasn't"
+        );
+        // An ask about a date, filed before no one kept them, closes, so
+        // it never goes late; the hold's stays open.
+        let mut date = ledger[0].clone();
+        date.key = format!("hour:{SLIPS}:Y2YBTS");
+        date.axis = Class::Slip.name().to_owned();
+        date.owner = Some("Y2YBTS".to_owned());
+        ledger.push(date);
+        file_asking(&mut ledger, &all, "2026-11-29", 4600, dates_off);
+        let open: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.owner.as_deref().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            open,
+            ["KNURBN"],
+            "an ask about a date stayed open to go late, or the hold's closed"
         );
     }
 
@@ -4314,19 +4377,15 @@ mod tests {
     }
 
     #[test]
-    fn lines_left_to_no_keeper_are_counted_and_asked_of_no_one() {
+    fn lines_left_to_no_keeper_are_asked_of_no_one() {
         let keeper = unproven::KEEPER;
         let mut probes = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
         probes.owner = keeper.to_owned();
         probes.behind = vec![format!("{}; 2 of them · {keeper}", unproven::UNNAMED)];
-        let mut slipped = measure(SLIPS, Class::Slip, 2.0, Some(0.0));
-        slipped.owner = keeper.to_owned();
-        slipped.behind = vec![
-            format!("nobody's · {keeper}"),
-            "his own · Y2YBTS".to_owned(),
-        ];
+        let mut idle = measure("cells-idle", Class::Cells, 2.0, Some(0.0));
+        idle.owner = "Y2YBTS".to_owned();
         let mut ledger = Vec::new();
-        let told = file(&mut ledger, &[probes, slipped], "2026-11-29", 1000);
+        let told = file(&mut ledger, &[probes, idle], "2026-11-29", 1000);
         assert_eq!(
             told.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
             ["Y2YBTS"],

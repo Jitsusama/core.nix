@@ -5,10 +5,17 @@
 //! of busy work". So the card still counts the misses, and while the
 //! switch is there no owner is asked of them; a hurt heard from then on is
 //! still answered and fixed through the pains.
+//!
+//! Nor, since 19:43 that day, is anyone asked of a slipped date or one at
+//! risk while its own switch is there: no one keeps the dates now and no
+//! keeper is named, so asking an owner of their date is the keeper's ask
+//! no one makes. Those count on the card too, asked of no one; an undated
+//! hold is still asked of its holder, since that asks for a date, not
+//! after one.
 
 use std::path::Path;
 
-use super::super::{Class, Measure};
+use super::super::{Class, Measure, holds};
 use super::UNTESTED;
 
 /// The file home.nix writes in the account's config folder when its
@@ -18,19 +25,54 @@ use super::UNTESTED;
 /// reads the same switch as the timer's.
 pub const SWITCHED_OFF: &str = "cadence/misses-asks-off";
 
+/// The file home.nix writes there when its `askDates` is false, to stop
+/// asking owners of their slipped dates and dates at risk, read as the
+/// misses' switch is.
+pub const DATES_OFF: &str = "cadence/dates-asks-off";
+
 /// What the card adds to a misses measure's words while the asks are off,
 /// so it doesn't read as a count whose owners are asked.
 const UNASKED: &str = " (asks switched off: no owner is asked)";
 
-/// Whether the hour asks the misses' owners, as `config_home` says: unless
-/// [`SWITCHED_OFF`] is there, it does. A folder that can't be read asks no
-/// one, since a switch unseen would ask owners it was set to spare.
-#[must_use]
-pub fn asking(config_home: &Path) -> bool {
-    config_home
-        .join(SWITCHED_OFF)
-        .try_exists()
-        .is_ok_and(|off| !off)
+/// What the card adds to a slipped or at-risk dates measure's words while
+/// their asks are off, as no one keeps the dates.
+const UNKEPT: &str = " (no one keeps dates since 29 November: no owner is asked)";
+
+/// Whom the hour asks of the lines its switches cover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Asking {
+    /// Whether the owners of Joel's misses are asked of them.
+    pub misses: bool,
+    /// Whether owners are asked of their slipped dates and dates at risk.
+    pub dates: bool,
+}
+
+impl Asking {
+    /// Every owner asked, as before either switch, as the tests file.
+    #[cfg(test)]
+    pub const ALL: Self = Self {
+        misses: true,
+        dates: true,
+    };
+
+    /// Whom the hour asks, as `config_home` says: the misses' owners unless
+    /// [`SWITCHED_OFF`] is there, the dates' unless [`DATES_OFF`] is. A
+    /// folder that can't be read asks no one, since a switch unseen would
+    /// ask owners it was set to spare.
+    #[must_use]
+    pub fn read(config_home: &Path) -> Self {
+        let on = |file: &str| config_home.join(file).try_exists().is_ok_and(|off| !off);
+        Self {
+            misses: on(SWITCHED_OFF),
+            dates: on(DATES_OFF),
+        }
+    }
+
+    /// Whether the hour asks of `m`'s lines, as far as the switches say.
+    #[must_use]
+    pub fn of(self, m: &Measure) -> bool {
+        (self.misses || !of_misses(m)) && (self.dates || !of_dates(m))
+    }
 }
 
 /// Whether `m` counts Joel's misses, whose owners the switch spares: those
@@ -40,14 +82,26 @@ pub fn of_misses(m: &Measure) -> bool {
     m.class == Class::Miss || m.key == UNTESTED
 }
 
-/// Marks each misses measure among `measures` as asked of no one, unless
-/// `asking`, so the card says so where it shows the count.
-pub fn spared(measures: &mut [Measure], asking: bool) {
-    if asking {
-        return;
-    }
-    for m in measures.iter_mut().filter(|m| of_misses(m)) {
-        m.says.push_str(UNASKED);
+/// Whether `m` counts slipped dates or dates at risk, the dates keeper's
+/// to ask of their owners while one kept them: every slips measure but
+/// the undated holds.
+#[must_use]
+pub fn of_dates(m: &Measure) -> bool {
+    m.class == Class::Slip && m.key != holds::KEY
+}
+
+/// Whether the card marks `m` as asked of no one, so it neither leads the
+/// hour's drag nor is named first work for an owner no one asks.
+#[must_use]
+pub fn unasked(m: &Measure) -> bool {
+    m.says.contains(UNASKED) || m.says.contains(UNKEPT)
+}
+
+/// Marks each measure among `measures` that `asking` asks no one of, so
+/// the card says so where it shows the count.
+pub fn spared(measures: &mut [Measure], asking: Asking) {
+    for m in measures.iter_mut().filter(|m| !asking.of(m)) {
+        m.says.push_str(if of_dates(m) { UNKEPT } else { UNASKED });
     }
 }
 
@@ -61,29 +115,46 @@ mod tests {
     fn owners_are_asked_unless_the_switch_is_there_or_the_folder_cant_be_read() {
         let dir = tempfile::tempdir().expect("the test's folder couldn't be made");
         assert!(
-            asking(dir.path()),
+            Asking::read(dir.path()) == Asking::ALL,
             "no switch, yet the owners weren't asked"
         );
         let off = dir.path().join(SWITCHED_OFF);
         fs::create_dir_all(off.parent().expect("the switch has a folder"))
             .expect("the switch's folder couldn't be made");
         fs::write(&off, "").expect("the switch couldn't be made");
-        assert!(
-            !asking(dir.path()),
-            "the switch was there, yet the owners were asked"
+        assert_eq!(
+            Asking::read(dir.path()),
+            Asking {
+                misses: false,
+                dates: true
+            },
+            "the misses' switch was there, yet their owners were asked, or the dates' weren't"
+        );
+        fs::write(dir.path().join(DATES_OFF), "").expect("the switch couldn't be made");
+        assert_eq!(
+            Asking::read(dir.path()),
+            Asking {
+                misses: false,
+                dates: false
+            },
+            "the dates' switch was there, yet their owners were asked"
         );
         // A file where the config folder should be can't be read through,
         // for root as for anyone, so it stands for a folder unread.
         let blocked = dir.path().join("not-a-folder");
         fs::write(&blocked, "").expect("the stand-in file couldn't be made");
-        assert!(
-            !asking(&blocked),
+        assert_eq!(
+            Asking::read(&blocked),
+            Asking {
+                misses: false,
+                dates: false
+            },
             "a config folder that couldn't be read asked owners a switch may spare"
         );
     }
 
     #[test]
-    fn only_the_misses_counts_say_no_owner_is_asked_and_only_when_asks_are_off() {
+    fn only_the_counts_switched_off_say_no_owner_is_asked() {
         let measure = |key: &str, class: Class| Measure {
             key: key.to_owned(),
             class,
@@ -97,24 +168,48 @@ mod tests {
             measure("misses", Class::Miss),
             measure(UNTESTED, Class::Cells),
             measure("cells-idle", Class::Cells),
+            measure("dates-at-risk", Class::Slip),
+            measure(holds::KEY, Class::Slip),
         ];
         let mut asked = all.clone();
-        spared(&mut asked, true);
+        spared(&mut asked, Asking::ALL);
         assert!(
             asked.iter().all(|m| m.says == "count"),
-            "asking, a count still said no owner is asked: {asked:?}"
+            "asking every owner, a count still said no owner is asked: {asked:?}"
         );
-        let mut off = all;
-        spared(&mut off, false);
-        let says: Vec<&str> = off.iter().map(|m| m.says.as_str()).collect();
+        let mut dates_off = all.clone();
+        let dates_only = Asking {
+            misses: true,
+            dates: false,
+        };
+        spared(&mut dates_off, dates_only);
+        let says: Vec<&str> = dates_off.iter().map(|m| m.says.as_str()).collect();
+        let dates = format!("count{UNKEPT}");
         assert_eq!(
             says,
-            [
-                &format!("count{UNASKED}"),
-                &format!("count{UNASKED}"),
-                "count"
-            ],
+            ["count", "count", "count", &dates, "count"],
+            "the dates' asks off, the dates at risk didn't say no one keeps them, or another \
+             count did, the undated holds among them"
+        );
+        let mut off = all;
+        spared(
+            &mut off,
+            Asking {
+                misses: false,
+                dates: false,
+            },
+        );
+        let says: Vec<&str> = off.iter().map(|m| m.says.as_str()).collect();
+        let misses = format!("count{UNASKED}");
+        assert_eq!(
+            says,
+            [&misses, &misses, "count", &dates, "count"],
             "asks off, the misses counts didn't say no owner is asked, or another did"
+        );
+        assert_eq!(
+            off.iter().map(unasked).collect::<Vec<_>>(),
+            [true, true, false, true, false],
+            "the measures marked asked of no one weren't the ones read as unasked"
         );
     }
 }

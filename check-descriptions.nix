@@ -693,6 +693,12 @@
     portless, user-named, bracketed or http one; and the hour's unit always names CADENCE_SITE,
     empty where no feed is sampled, so the hour tells a timed run from one by hand
   '';
+  cadence-spares-the-misses-and-dates-owners-by-default = ''
+    cadence's `askMisses` and `askDates` left unset each write the file the hour reads as the asks
+    of Joel's misses' owners, or of owners of slipped dates and dates at risk, switched off, under
+    the name the hour gives it and forced over one made by hand, and each set true writes none, so
+    the suspension reaches every run and can be lifted
+  '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
   '';

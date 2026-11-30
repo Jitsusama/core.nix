@@ -2,7 +2,6 @@
 //! measured apart from those the list set itself, and asks carried for
 //! another owner count in neither.
 
-use super::slips::KEEPER;
 use super::*;
 
 const NOW: i64 = 1_794_700_000;
@@ -68,14 +67,14 @@ fn a_slipped_date_naming_no_owner_says_no_keeper() {
     assert_eq!(
         slipped.behind,
         [
-            format!("nobody's · {KEEPER}"),
+            "nobody's · no keeper".to_owned(),
             "his own · Y2YBTS".to_owned()
         ],
         "a date naming no owner didn't say no keeper, or the dates weren't ordered \
          by when each was due"
     );
     assert_eq!(
-        slipped.owner, KEEPER,
+        slipped.owner, "no keeper",
         "an ownerless oldest date left the measure no owner to fall back on"
     );
 }

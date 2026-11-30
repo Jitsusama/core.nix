@@ -126,10 +126,10 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // none's why for a day, and the asks track a carried one's fix.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
-    let (asking, misses_asked) = switches(&home, &mut measures);
     if !whole {
         unread_misses(&mut measures);
     }
+    let (asking, owners) = switches(&home, &mut measures);
     // A realm whose node doesn't answer says nothing of its machines.
     if !realms.is_empty() {
         let answers: Vec<String> = realms
@@ -237,7 +237,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     let before = ledger.clone();
     let date = today(now);
-    let told = file_asking(&mut ledger, &measures, &date, now, misses_asked);
+    let told = file_asking(&mut ledger, &measures, &date, now, owners);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
     // kept before the card or any failure is said, so their ids stand
@@ -269,17 +269,19 @@ fn rulings_asked(home: &Path, measures: &mut [Measure]) -> bool {
     asking
 }
 
-/// Whether the hour asks senders about their claims of his rule, and the
-/// owners of Joel's misses about theirs, each switch read once.
-fn switches(home: &Path, measures: &mut [Measure]) -> (bool, bool) {
-    (rulings_asked(home, measures), misses_asked(home, measures))
+/// Whether the hour asks senders about their claims of his rule, and whom
+/// it asks of Joel's misses and of dates, each switch read once.
+fn switches(home: &Path, measures: &mut [Measure]) -> (bool, measures::spared::Asking) {
+    (rulings_asked(home, measures), owners_asked(home, measures))
 }
 
-/// Whether the hour asks the owners of Joel's misses, as the account's
-/// config folder under `home` says, read as the rulings' switch is; off,
-/// each misses count among `measures` says no owner is asked.
-fn misses_asked(home: &Path, measures: &mut [Measure]) -> bool {
-    let asking = measures::spared::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
+/// Whom the hour asks of Joel's misses and of slipped dates and dates at
+/// risk, as the account's config folder under `home` says, read as the
+/// rulings' switch is; each count among `measures` no one is asked of
+/// says so.
+fn owners_asked(home: &Path, measures: &mut [Measure]) -> measures::spared::Asking {
+    let asking =
+        measures::spared::Asking::read(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
     measures::spared::spared(measures, asking);
     asking
 }

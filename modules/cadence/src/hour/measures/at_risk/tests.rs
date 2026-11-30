@@ -120,9 +120,7 @@ fn a_date_at_risk_naming_no_owner_says_no_keeper() {
     )]);
     let m = read(&text);
     assert!(
-        m.behind.len() == 1
-            && m.behind[0].ends_with(&format!(" · {}", super::super::unproven::KEEPER))
-            && m.owner == super::super::unproven::KEEPER,
+        m.behind.len() == 1 && m.behind[0].ends_with(" · no keeper") && m.owner == "no keeper",
         "a date at risk naming no owner didn't say no keeper: {:?} {}",
         m.behind,
         m.owner
