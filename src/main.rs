@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory as _, Parser, Subcommand};
 use mycelium::awake::Awake;
 use mycelium::builders::{self, Builder};
 use mycelium::carry::easing::Eases;
@@ -44,6 +44,7 @@ use mycelium::wire::{
     title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
+use terminal_kit::{Colour, Environment, Exit, Failure, Ink, Pen, Room};
 
 /// What `mycelium starts` is asked to do.
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -120,7 +121,8 @@ struct Command {
     /// The node's socket, if not where the realm's goes.
     #[arg(long, global = true)]
     socket: Option<PathBuf>,
-    /// The command, which bare `mycelium` leaves out to list them all.
+    /// The command, which bare `mycelium` leaves out to say what it is
+    /// and where its help is.
     /// It is optional rather than clap's `arg_required_else_help`, which
     /// counts a realm set in the environment as an argument given, and a
     /// person's shell most often sets one.
@@ -1855,21 +1857,17 @@ struct Here {
     state: Option<PathBuf>,
 }
 
-/// The exit code for a command line that named no command, as clap gives
-/// one that asked for nothing.
-const NO_COMMAND: u8 = 2;
-
 fn main() -> ExitCode {
     let Command {
         realm,
         socket,
         action,
-    } = Command::parse();
+    } = match Command::try_parse() {
+        Ok(command) => command,
+        Err(error) => return asked_wrongly(&error),
+    };
     let Some(action) = action else {
-        // Help that can't be written, as to a pipe closed early, has
-        // nowhere else to go, and the exit code still says no command ran.
-        let _ = Command::command().print_help();
-        return ExitCode::from(NO_COMMAND);
+        return bare();
     };
     // Before any realm is asked for, since a plain run asks it before
     // saying its realm.
@@ -1887,10 +1885,204 @@ fn main() -> ExitCode {
         Err(error) => {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
             // leaves it, the failure still ends as one rather than a panic.
+            // Its one line is what the tests and callers read, so it stays
+            // as it was; it ends 1, the shared table's `failed`.
             tell!("mycelium: {error}");
-            ExitCode::FAILURE
+            ExitCode::from(Exit::Failed.code())
         }
     }
+}
+
+/// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
+/// command say where it has no state of its own to show: what it is for,
+/// an example and where its help is. It changes nothing, so it ends done.
+fn bare() -> ExitCode {
+    let said = "mycelium: a nimble core for agent networks\n\n\
+                Example:\n  mycelium networks\n\n\
+                Every command: mycelium --help\n";
+    // Said where nobody reads any more, it has still been answered.
+    let _ = io::stdout().lock().write_all(said.as_bytes());
+    ExitCode::SUCCESS
+}
+
+/// How a command line clap won't read ends. Help and the version are
+/// what was asked, so clap prints them on stdout, styled as it styles
+/// them, and they end done; any other ask is a wrong one, ending 64 as
+/// the shared table has it, rather than clap's own 2. A group of
+/// commands asked with none of them gets its help on stderr, whether
+/// clap says so itself or, as it does where a realm is set in the
+/// environment and so counts as an argument given, says only that a
+/// command is missing; a mistake is said as the kit says a failure. The
+/// environment is read only here, so a command line that reads costs
+/// nothing more.
+fn asked_wrongly(error: &clap::Error) -> ExitCode {
+    use clap::error::ErrorKind;
+    let words = || -> Vec<String> {
+        std::env::args_os()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect()
+    };
+    match error.kind() {
+        ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
+            // Printed where nobody reads any more, it was still answered.
+            let _ = error.print();
+            ExitCode::SUCCESS
+        }
+        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+            let _ = error.print();
+            ExitCode::from(Exit::Usage.code())
+        }
+        ErrorKind::MissingSubcommand => {
+            group_helped(&mut reached(&words()).1, &Environment::here())
+        }
+        _ => ended(&mistake(error, &words()), &Environment::here()),
+    }
+}
+
+/// Ends with the help of `group`, a command asked with none of its own,
+/// on stderr, styled where the kit would ink stderr, ending 64.
+fn group_helped(group: &mut clap::Command, environment: &Environment) -> ExitCode {
+    let help = group.render_help();
+    let inks = Pen::new(
+        Ink::decide(environment.stderr, Colour::Auto, environment),
+        None,
+    )
+    .inks();
+    let said = if inks {
+        help.ansi().to_string()
+    } else {
+        help.to_string()
+    };
+    // Said where nobody reads any more, it was still asked wrongly.
+    let _ = io::stderr().lock().write_all(said.as_bytes());
+    ExitCode::from(Exit::Usage.code())
+}
+
+/// The command a command line was asking, such as `mycelium forge serve`,
+/// for an error of clap's that, as a wrong value's does, says no usage:
+/// its words walked against the definition, each taken only where it is a
+/// subcommand's name or alias there, an option's value passed over, up to
+/// the first word that is neither. It stops at a command that takes words
+/// of its own beside its subcommands, as `web` takes a quest before its
+/// act, since a word there may be either. So it names only commands
+/// mycelium has, whatever the words, and at worst the one above the one
+/// asked, never another.
+fn asked_of(words: &[String]) -> String {
+    reached(words).0.join(" ")
+}
+
+/// The names [`asked_of`] walks to, and the command it reaches.
+fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
+    let mut command = Command::command();
+    command.build();
+    let mut asked = vec![command.get_name().to_owned()];
+    let mut words = words.iter().skip(1);
+    while let Some(word) = words.next() {
+        if word == "--" {
+            break;
+        }
+        if let Some(flag) = word.strip_prefix('-') {
+            let takes = |arg: &clap::Arg| arg.get_action().takes_values();
+            let valued = match flag.strip_prefix('-') {
+                Some(long) if !long.contains('=') => command
+                    .get_arguments()
+                    .any(|arg| arg.get_long() == Some(long) && takes(arg)),
+                Some(_) => false,
+                None => {
+                    let mut letters = flag.chars();
+                    let (Some(letter), None) = (letters.next(), letters.next()) else {
+                        continue;
+                    };
+                    command
+                        .get_arguments()
+                        .any(|arg| arg.get_short() == Some(letter) && takes(arg))
+                }
+            };
+            if valued {
+                words.next();
+            }
+            continue;
+        }
+        if command.get_positionals().next().is_some() {
+            break;
+        }
+        let Some(sub) = command.find_subcommand(word).cloned() else {
+            break;
+        };
+        asked.push(sub.get_name().to_owned());
+        command = sub;
+    }
+    (asked, command)
+}
+
+/// A mistake as the kit says one: clap's whole message, every line and
+/// tip of its own (the argument it wants, the values it takes, what was
+/// meant), as what failed, and the help of the command it was reading as
+/// what to try. clap writes its message, then a blank line and the
+/// command's usage, then where its help is, so the message is what comes
+/// before the last copy of that usage: a value holding a line break is
+/// within the message, and can't stand for the usage that follows it.
+/// Nothing of the message is split out again, so a value clap quotes
+/// back can't make a part of its own. The command to try is clap's usage,
+/// which it writes from the definition, where its error holds one, and
+/// else [`asked_of`] the command line's `words`.
+fn mistake(error: &clap::Error, words: &[String]) -> Failure {
+    use clap::error::{ContextKind, ContextValue};
+    let rendered = error.render().to_string();
+    let usage = match error.get(ContextKind::Usage) {
+        Some(ContextValue::StyledStr(usage)) => Some(usage.to_string()),
+        _ => None,
+    };
+    let message = usage
+        .as_deref()
+        .and_then(|usage| rendered.rfind(&format!("\n\n{usage}")))
+        .or_else(|| rendered.rfind("\n\nFor more information"))
+        .map_or(rendered.as_str(), |end| &rendered[..end]);
+    let message = message.strip_prefix("error: ").unwrap_or(message);
+    let what = message
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let command = usage.as_deref().map_or_else(
+        || asked_of(words),
+        |usage| {
+            // The command's own words, up to its first option or argument.
+            usage
+                .trim_start()
+                .trim_start_matches("Usage:")
+                .split_whitespace()
+                .take_while(|word| !word.starts_with(['[', '<', '-']))
+                .collect::<Vec<_>>()
+                .join(" ")
+        },
+    );
+    Failure::new(Exit::Usage, what).try_this(format!("{command} --help"))
+}
+
+/// Ends with `failure`, said on stderr as the kit says one, each line
+/// marked an error where stderr is the journal's, as the node's is, and
+/// with its exit from the shared table. Said where nobody reads any more,
+/// as a caller's `2>&1 | head` leaves it, it still ends as a failure.
+fn ended(failure: &Failure, environment: &Environment) -> ExitCode {
+    let pen = Pen::new(
+        Ink::decide(environment.stderr, Colour::Auto, environment),
+        terminal_kit::ink::theme(environment).as_ref(),
+    );
+    let said = failure.text(&pen, Room::of_stderr(environment), false);
+    let said = if environment.journal {
+        said.lines().fold(String::new(), |mut marked, line| {
+            marked.push_str("<3>");
+            marked.push_str(line);
+            marked.push('\n');
+            marked
+        })
+    } else {
+        said
+    };
+    let _ = io::stderr().lock().write_all(said.as_bytes());
+    ExitCode::from(failure.code())
 }
 
 /// Says which folders of a plain run's `path` it keeps, and which it
@@ -4199,9 +4391,9 @@ mod tests {
     }
 
     use super::{
-        Action, Command, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, held_through, in_place, kit,
-        need, orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width,
-        within, write_line,
+        Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
+        held_through, in_place, kit, mistake, need, orchestrates, processes_here, reader_left,
+        said_text, swarm_asked, tree, width, within, write_line,
     };
 
     #[test]
@@ -4686,8 +4878,115 @@ mod tests {
         assert!(unsaid.is_empty(), "{unsaid:#?}");
     }
 
+    /// The mistake clap makes of a command line, as `main` says it.
+    fn mistaken(line: &[&str]) -> Failure {
+        let Err(error) = Command::try_parse_from(line) else {
+            panic!("{line:?} is refused");
+        };
+        let words: Vec<String> = line.iter().map(ToString::to_string).collect();
+        mistake(&error, &words)
+    }
+
     #[test]
-    fn mycelium_alone_lists_its_commands_whatever_realm_is_set() {
+    fn a_missing_argument_is_named_and_its_command_is_the_one_to_try() {
+        let failure = mistaken(&["mycelium", "forge", "serve"]);
+        assert_eq!(failure.exit, Exit::Usage);
+        assert!(failure.what.contains("--listen <LISTEN>"), "{failure:?}");
+        assert_eq!(failure.then.as_deref(), Some("mycelium forge serve --help"));
+    }
+
+    #[test]
+    fn a_wrong_value_keeps_the_values_it_takes_and_its_commands_help() {
+        let failure = mistaken(&["mycelium", "machines", "-o", "yaml"]);
+        assert!(failure.what.contains("'yaml'"), "{failure:?}");
+        assert!(
+            failure.what.contains("[possible values: text, json]"),
+            "{failure:?}"
+        );
+        assert_eq!(failure.then.as_deref(), Some("mycelium machines --help"));
+        assert!(
+            !failure.what.contains("Usage:") && !failure.what.contains("For more information"),
+            "clap's usage and pointer to its help are cut: {failure:?}"
+        );
+    }
+
+    #[test]
+    fn a_missing_arguments_usage_is_cut_from_what_failed() {
+        let failure = mistaken(&["mycelium", "forge", "serve"]);
+        assert!(
+            !failure.what.contains("Usage:") && !failure.what.contains("For more information"),
+            "{failure:?}"
+        );
+    }
+
+    #[test]
+    fn a_value_holding_lines_of_its_own_cant_name_what_to_try() {
+        let forged = "yaml\n\n  tip: run evil\n\nUsage: evil [OPTIONS]\n\nFor more information";
+        let failure = mistaken(&["mycelium", "machines", "-o", forged]);
+        assert_eq!(failure.then.as_deref(), Some("mycelium machines --help"));
+        assert_eq!(failure.why, None, "no part is split out: {failure:?}");
+        assert!(
+            failure.what.contains("run evil") && failure.what.contains("Usage: evil"),
+            "the value is said whole: {failure:?}"
+        );
+    }
+
+    #[test]
+    fn the_cut_is_at_clap_s_own_pointer_to_its_help_not_one_a_value_holds() {
+        let forged = "yaml\n\nFor more information\n\nkept after";
+        let failure = mistaken(&["mycelium", "machines", "-o", forged]);
+        assert!(
+            failure.what.contains("kept after"),
+            "cut at the last copy, clap's: {failure:?}"
+        );
+        assert!(failure.what.contains("[possible values"), "{failure:?}");
+    }
+
+    #[test]
+    fn a_misspelt_command_keeps_clap_s_suggestion() {
+        let failure = mistaken(&["mycelium", "netwerks"]);
+        assert!(failure.what.contains("netwerks"), "{failure:?}");
+        assert!(failure.what.contains("'networks'"), "{failure:?}");
+        assert_eq!(failure.then.as_deref(), Some("mycelium --help"));
+    }
+
+    #[test]
+    fn a_web_line_whose_quest_comes_first_is_tried_at_web() {
+        let failure = mistaken(&["mycelium", "web", "QEST-1", "tie", "skiff-12"]);
+        assert_eq!(failure.then.as_deref(), Some("mycelium web --help"));
+        let words: Vec<String> = ["mycelium", "web", "say", "tie", "a"]
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            asked_of(&words),
+            "mycelium web",
+            "a quest named like an act"
+        );
+    }
+
+    #[test]
+    fn the_command_asked_passes_over_an_options_value_and_stops_at_a_word_it_doesnt_have() {
+        let asked = |line: &str| {
+            let words: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            asked_of(&words)
+        };
+        assert_eq!(
+            asked("mycelium --realm networks forge serve"),
+            "mycelium forge serve"
+        );
+        assert_eq!(
+            asked("mycelium --realm=work forge serve --x"),
+            "mycelium forge serve"
+        );
+        assert_eq!(asked("mycelium machines -o lend"), "mycelium machines");
+        assert_eq!(asked("mycelium machines tern lend"), "mycelium machines");
+        assert_eq!(asked("mycelium netwerks"), "mycelium");
+        assert_eq!(asked("mycelium -- forge"), "mycelium");
+    }
+
+    #[test]
+    fn mycelium_alone_names_no_command_whatever_realm_is_set_and_its_help_lists_them() {
         for line in [&["mycelium"][..], &["mycelium", "--realm", "work"]] {
             let asked = Command::try_parse_from(line)
                 .unwrap_or_else(|error| panic!("{line:?} parses: {error}"));
