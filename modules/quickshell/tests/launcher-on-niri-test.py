@@ -278,12 +278,18 @@ def test_ctrl_y_puts_in_a_sums_place_what_its_return_copies(shell: Shell) -> Non
     them, said in the field's grey, grouped as it's shown but bare as it's copied. Ctrl+Y puts
     in what's copied (KeyActs.answerPut), so the sum can be carried on as a number.
     """
+    # The clipboard holds something else first, so a Return that never copied leaves it
+    # there and fails here, rather than passing on a copy an earlier case left behind.
+    stale = "a copy from before the sum"
+    # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
+    with shell.told(f"heard copy {stale}"):
+        shell.as_account(f"printf %s {shlex.quote(stale)} | wl-copy > /dev/null 2>&1")
     shell.answer("1000*1000")
     with shell.told("parted copied"):
         shell.send_key("ret")
     shell.launcher_closed()
     copy = shell.copied()
-    assert copy not in {"", "1,000,000"}, f"Return on 1000*1000 copied {copy!r}"
+    assert copy not in {"", stale, "1,000,000"}, f"Return on 1000*1000 copied {copy!r}"
     shell.answer("1000*1000")
     shell.launcher_until(
         lambda shown: shown["current"] == -1 and shown["completion"] == " = 1,000,000"
