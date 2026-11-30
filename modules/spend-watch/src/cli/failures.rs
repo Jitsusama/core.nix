@@ -15,7 +15,7 @@ pub(super) fn unread(why: String) -> Failure {
     }
     // The words `History::open_taking` gives a history only the lock's
     // holder may build, which the watch does as it starts.
-    if why.contains("only one spend-watch at a time may do") {
+    if why.contains(crate::history::ONLY_THE_HOLDER) {
         return Failure::new(Exit::TryAgain, "the history is to be built again")
             .because(why)
             .try_this("systemctl --user restart spend-watch");

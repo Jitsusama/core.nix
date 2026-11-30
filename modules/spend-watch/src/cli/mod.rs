@@ -203,7 +203,7 @@ fn config(path: &Path) -> Result<Config, Failure> {
 fn readable(context: &Context, config: &Config) -> Result<History, Failure> {
     let path = config.history();
     let Some(shape) = History::older(&path) else {
-        return History::open_taking(&path, || crate::daemon::lock(&config.state)).map_err(unread);
+        return History::open_taking(&path, || crate::daemon::taken(&config.state)).map_err(unread);
     };
     let _lock = moving(config, shape)?;
     moved(context, &path, shape)
