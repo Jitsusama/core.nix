@@ -390,7 +390,7 @@ fn hear_fixes(
     if said.is_empty() {
         return;
     }
-    let at = state_home.join("integration/switches.jsonl");
+    let at = state_home.join(SWITCHES);
     let switches = match fs::read_to_string(&at) {
         Ok(switches) => switches,
         // No journal yet means no switch has run here, so nothing named

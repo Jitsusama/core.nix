@@ -1,5 +1,96 @@
 use super::*;
 
+/// A line asked, whose owner's reply named a change judged merged, and
+/// the mesh and state folder the hour hears it from.
+fn named_and_merged() -> (Vec<Entry>, tempfile::TempDir, crate::mesh::Mesh) {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    let dir = tempfile::tempdir().expect("a folder for the test");
+    let mesh = crate::mesh::Mesh {
+        root: dir.path().to_owned(),
+    };
+    std::fs::create_dir_all(dir.path().join("mesh-workflow/messages")).expect("the messages");
+    let reply = message(
+        NOW + 600,
+        "OWNER",
+        "CADENCE",
+        Some(&questions[0].id),
+        "OWNER: Fixed: core #7196.",
+    );
+    for sent in [&questions[0], &reply] {
+        mesh.send(sent).expect("a message sent");
+    }
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
+    let filed = start_of("2026-11-14");
+    judge(
+        &mut ledger,
+        &BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), Live::Merged)]),
+    );
+    (ledger, dir, mesh)
+}
+
+fn live_of(ledger: &[Entry]) -> Option<Live> {
+    match ledger[0].shown.word.as_ref().map(|w| &w.said) {
+        Some(Said::Change { live, .. }) => Some(*live),
+        _ => None,
+    }
+}
+
+/// Makes `repo` a history of one commit on main, which merges nothing.
+fn a_history(repo: &std::path::Path) {
+    std::fs::create_dir_all(repo).expect("a scratch history");
+    for args in [
+        &["init", "-q", "-b", "main"][..],
+        &["commit", "-q", "--allow-empty", "-m", "the root"][..],
+    ] {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(args)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_NAME", "here")
+            .env("GIT_AUTHOR_EMAIL", "here@example.org")
+            .env("GIT_COMMITTER_NAME", "here")
+            .env("GIT_COMMITTER_EMAIL", "here@example.org")
+            .output()
+            .expect("git runs");
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
+
+/// A switches journal that can't be read would read as no switch, so
+/// every named fix would look not yet running: the hour judges none,
+/// leaving each as it stood. One not there yet means no switch has run,
+/// so the hour judges as usual, and a change its main never merged is no
+/// fix.
+#[test]
+fn an_unread_switches_journal_leaves_each_named_fix_as_it_stood() {
+    let (mut ledger, dir, mesh) = named_and_merged();
+    let repo = dir.path().join("core");
+    a_history(&repo);
+    let checkouts = [format!("core={}", repo.display())];
+    std::fs::create_dir_all(dir.path().join(crate::hour::SWITCHES)).expect("a folder in its place");
+    let now = NOW + 7200;
+    crate::hour::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &checkouts, now);
+    assert_eq!(
+        live_of(&ledger),
+        Some(Live::Merged),
+        "a named fix was judged in an hour whose switches journal couldn't be read"
+    );
+    std::fs::remove_dir(dir.path().join(crate::hour::SWITCHES)).expect("the folder gone");
+    crate::hour::hear_fixes(&mesh, &mut ledger, dir.path(), dir.path(), &checkouts, now);
+    assert_eq!(
+        live_of(&ledger),
+        Some(Live::No),
+        "a named fix wasn't judged in an hour with no switches journal yet"
+    );
+}
+
 /// A line waits on a switch only two days from the first change its run
 /// named that merged, so a reply every day or so naming one more merged
 /// change can't keep a red line from ever going late.
