@@ -239,16 +239,15 @@ fn while_slack_cant_be_read_it_is_failing_and_names_no_change() {
 }
 
 #[test]
-fn a_round_slack_only_partly_answered_names_no_change() {
+fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
     let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
     round.whole = false;
     let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
     let words = words(&arguments);
-    assert_eq!(words[6], "reading", "the counts are still said");
     assert_eq!(
-        words.len(),
-        17,
-        "no owner, so mycelium clears nothing it kept, and no item: {words:?}"
+        words.last(),
+        Some(&"acme/world#2533597"),
+        "a conversation too long to read whole mustn't hide the change: {words:?}"
     );
 }
 
