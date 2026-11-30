@@ -9523,7 +9523,10 @@ mod tests {
             }
         })
         .await;
-        assert!(judged.is_ok(), "zz-after's keeping brought no pass over the unkept");
+        assert!(
+            judged.is_ok(),
+            "zz-after's keeping brought no pass over the unkept"
+        );
         skiff.miss_start("moved", session, false);
         skiff.mend_told_reads_unseen();
         until(&skiff, |store| {
