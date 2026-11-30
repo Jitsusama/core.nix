@@ -43,6 +43,10 @@ Each names the reading that would hold it:
 - A key ends the cat's stroll, or its visit, within 1 s of the press.
 - A wake that waits on a frame from a stopped niri stops waiting within
   300 ms, from the slice's length while niri is held.
+- Each of the launcher's wake slices ends within its 8 ms budget, half a
+  frame, so a slice and its frame's drawing fit in one, from the woke
+  line's `longestSlice`; on niri, the wake case charges each source the
+  whole budget, so it sees slices end on their count, never their time.
 - The daemon presses a paste within 20 ms of the keys being let go, from
   the stand-in's times of the release and the press.
 

@@ -249,10 +249,14 @@ def layered(shell: Shell, wanted: int) -> list[Json]:
 
 
 def steps(shell: Shell, since: int) -> list[Json]:
-    """Give each step of a walk the cat said since the mark, in the order it took them."""
+    """Give each step of a walk the cat said since the mark, in the order it took them.
+
+    A hold under the card opening or ending says the walk too, but it's no step, so it's
+    passed over (MarginCatScreen.qml's holdSaid).
+    """
     said, _ = shell.said_since(since)
     reports = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]
-    return [at for at in reports if at is not None and at.get("walk")]
+    return [at for at in reports if at is not None and at.get("walk") and not at.get("holdSaid")]
 
 
 def jumps(walked: list[Json], high: float) -> list[str]:
@@ -451,7 +455,11 @@ def test_a_walk_holds_where_it_got_to_while_the_launcher_is_up(shell: Shell) -> 
     # is too, from the card's rise, before the launcher said it was ready.
     held_steps = [step for step in steps(shell, toggled) if step.get("stilled")]
     assert not held_steps, f"the cat stepped while held under the launcher: {held_steps[:3]}"
-    sat = [report for report in under if report.startswith(SITS)]
+    sat = [
+        report
+        for report in under
+        if report.startswith(SITS) and not (placed(report[len(SITS) :]) or {}).get("holdSaid")
+    ]
     assert not sat, f"the cat walked on under the launcher: {sat[:3]}"
     sat_last = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)][-1:]
     # A walk done before the card rose has nothing to go on with, so the case says so here

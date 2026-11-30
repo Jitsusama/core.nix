@@ -270,14 +270,25 @@ PanelWindow {
     property var walkHolds: []
     // Said as a hold opens or ends, so a check hears a walk set off held
     // under the card, before its first step, by the cat's word (say's
-    // walkHeld) rather than a wait.
-    onWalkHoldsChanged: say()
+    // walkHeld) rather than a wait. Such a report is no step, though it
+    // says the walk, so it says it's of the hold (holdSaid), and a check
+    // counting steps passes it over.
+    property bool holdSaid: false
+    onWalkHoldsChanged: {
+        holdSaid = true;
+        say();
+        holdSaid = false;
+    }
     function unheld(): void {
         heldBegun = 0;
         heldAt = -1;
         resumedAt = [];
         releasedAt = [];
         walkHolds = [];
+    }
+    // Whether a hold under the card is open on the walk's clock.
+    function walkHoldOpen(): bool {
+        return walkHolds.length > 0 && walkHolds[walkHolds.length - 1].released === null;
     }
     // Where the walk's clock stands, in tenths of a ms, as its steps say.
     function walkClock(): real {
@@ -1580,7 +1591,9 @@ PanelWindow {
         if (stilled) {
             if (!byHand)
                 heldAt = window.FramePresentation.framesBegun;
-            if (!byHand && going !== null)
+            // One hold open at a time: goes() may have opened it already,
+            // for a walk set off in the same change.
+            if (!byHand && going !== null && !walkHoldOpen())
                 walkHolds = walkHolds.concat([{ held: walkClock(), released: null }]);
             return;
         }
@@ -1616,8 +1629,12 @@ PanelWindow {
             clock.pause();
             if (clock !== yarnFades && clock !== puppyFades && heldAt < 0)
                 heldAt = window.FramePresentation.framesBegun;
-            if (clock === walker)
-                walkHolds = walkHolds.concat([{ held: walkClock(), released: null }]);
+            // A walk planned again under the card restarts its clock, so
+            // the hold open on it is read from there, never opened twice.
+            if (clock === walker) {
+                const closed = walkHoldOpen() ? walkHolds.slice(0, -1) : walkHolds;
+                walkHolds = closed.concat([{ held: walkClock(), released: null }]);
+            }
         }
     }
 
@@ -1932,8 +1949,9 @@ PanelWindow {
             stilled: window.stilled && !window.byHand,
             // Whether a walk is under way with its hold under the card
             // open, a walk set off there held before it takes a step.
-            walkHeld: going !== null && walkHolds.length > 0
-                && walkHolds[walkHolds.length - 1].released === null,
+            walkHeld: going !== null && walkHoldOpen(),
+            // Whether a hold opening or ending said this, not a step.
+            holdSaid: window.holdSaid,
             landed: window.landedOn,
             yarn: yarnLies ? { x: yarnAt.x, y: yarnAt.y } : null,
             // Whether the puppy's drawn, visiting or fading where a key

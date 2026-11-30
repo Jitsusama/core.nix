@@ -866,7 +866,8 @@ def rode_or_sat(reports: tuple[Json, Json], seat: Json, motion: tuple[str, str, 
     cat that heard none, or only an older one, fails; read at rest, since the report as a ride
     sets off can come before the shell has read the rest of the layout that set it off: riding
     on niri's scroll, it dates no column's move yet (MarginCatScreen.qml's rideTo asks
-    scrolling() first, and the column's word is read with each revision after). It gives which it took, for the run.
+    scrolling() first, and the column's word is read with each revision after). It gives
+    which it took, for the run.
     """
     carried, rested = reports
     began, ago, called = motion
