@@ -78,6 +78,9 @@ fi
 #   window", exposureChanged() or handleExposure() naming the still window
 #   since that animationStarted(), which would be its own change or niri
 #   showing it again.
+# - Still that start's: its animationStopped() ends what it may answer
+#   for, since Qt asks its updates while the animations it started run,
+#   and a request after the stop and before the next start is no start's.
 # An update the still window is asked for on that branch, with nothing of
 # its own, is the frame the patch ends, and fails the case. Every start
 # must also have the moving window's updates named, and the still
@@ -104,6 +107,7 @@ counts=$(awk '
     own = 0
     next
   }
+  /- animationStopped\(\)/ { started = 0; branch = ""; next }
   started && /is determined to have broken vsync throttling/ {
     started = 0
     if (branch == "pending") branch = "asks"
