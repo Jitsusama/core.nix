@@ -3620,6 +3620,9 @@ in
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
       mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
     in
+    # Kept in Nix because the locked mycelium and the names it's held to
+    # come from this evaluation, and a script of its own would only be
+    # handed them back as words, beside a comparison of two lines.
     pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
       # Each act the first list holds and the second doesn't, and each the
       # second holds and the first doesn't, a line each saying which.
