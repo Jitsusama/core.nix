@@ -404,7 +404,7 @@ screens themselves are the machine's, in Machine.
 | check | the command that settles a to-do, which succeeds once it's done, apart from the checks core.nix holds | | `doneWhen.check` |
 | look | something a session points Joel at to see, a pull request, a page, a file, a diff or a terminal, kept in For You until he opens or clears it | | `on:waiting:look`, the looks folder |
 | asker | who a look comes from, in plain words: what its session writes, else its quest's name without its id, said in its row's note and its drawer's eyebrow | the quest's title, its id | a look's `asker` |
-| ask | what a look asks of Joel, at its row's side, with its choices first in its step, each answered by one Return once Joel has stepped in; Return on the row opens it and never answers | | a look's `ask` |
+| ask | what waits on Joel, any row For You holds, as omni's noun lists them; a look's ask is what that look asks of him, at its row's side, with its choices first in its step, each answered by one Return once Joel has stepped in; Return on the row opens it and never answers | | omni's `ask`, a look's `ask` |
 | if you do nothing | what happens if Joel leaves a look as it is: what its session writes, else that it expires into History at its time where it has one, or goes quiet into History three days after it came | | a look's `ifNothing` |
 | to look at | a look For You holds in its row of them, one that neither blocks a session nor is due | | `for-you:kind:look` |
 | to try | a landing whose line asks Joel to try something, kept in For You until he opens or clears it, or a day from when it landed | | |
