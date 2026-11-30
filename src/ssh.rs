@@ -260,6 +260,7 @@ mod tests {
             "Have",
             "Message",
             "Presence",
+            "Patch",
             "Ended",
             "Share",
             "Machine",
