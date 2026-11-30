@@ -1039,7 +1039,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
             Some(*waited),
             part,
             ran,
-            pressures,
+            chose_by(&parts, part, pressures),
         );
         // The first that failed says how the whole did.
         if status == 0 {
@@ -1539,9 +1539,14 @@ impl Kept {
 /// for yet and the second's does: it would wait on root with the second
 /// idle. Says too whether both stand full, as `there::both_full` decides,
 /// so what's left may go to an idle VM builder instead, and the pressures
-/// it chose by.
-fn more_than(first: &Path, more: &Path, scratch: &Path) -> (PathBuf, bool, there::Pressures) {
-    let unread = there::Pressures::default();
+/// it chose by: none while the first doesn't stand, since then no
+/// pressure was asked for, so a first asked and unread is told apart.
+fn more_than(
+    first: &Path,
+    more: &Path,
+    scratch: &Path,
+) -> (PathBuf, bool, Option<there::Pressures>) {
+    let unread = None;
     let Some(stands) = standing(first) else {
         if there::unvouched(first) && standing(more).is_some() {
             eprintln!(
@@ -1567,10 +1572,10 @@ fn more_than(first: &Path, more: &Path, scratch: &Path) -> (PathBuf, bool, there
         Some(waits) if waits >= there::FULL => {
             let second = second();
             let full = there::both_full(Some(waits), &second);
-            let read = there::Pressures {
+            let read = Some(there::Pressures {
                 first: Some(waits),
                 second: there::Pressures::of_second(&second),
-            };
+            });
             if there::to_second(Some(waits), &second) {
                 eprintln!(
                     "nix-offload: the lent builder's tasks wait {waits:.0}% of the time for its \
@@ -1582,10 +1587,10 @@ fn more_than(first: &Path, more: &Path, scratch: &Path) -> (PathBuf, bool, there
         }
         None => {
             let second = second();
-            let read = there::Pressures {
+            let read = Some(there::Pressures {
                 first: None,
                 second: there::Pressures::of_second(&second),
-            };
+            });
             if there::to_second(None, &second) {
                 eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
                 return (more.to_owned(), false, read);
@@ -1595,12 +1600,25 @@ fn more_than(first: &Path, more: &Path, scratch: &Path) -> (PathBuf, bool, there
         Some(waits) => (
             first.to_owned(),
             false,
-            there::Pressures {
+            Some(there::Pressures {
                 first: Some(waits),
                 second: None,
-            },
+            }),
         ),
     }
+}
+
+/// The pressures a part of `parts` went by: those its run chose the lent
+/// builder by when it's what was left, the last of `parts`, and none for
+/// a VM test, which goes where `vm_apart_from` places it, whatever they
+/// said.
+fn chose_by(
+    parts: &[(&PathBuf, Option<there::Asked>)],
+    part: &there::Asked,
+    pressures: Option<there::Pressures>,
+) -> Option<there::Pressures> {
+    let left = parts.last().and_then(|(_, left)| left.as_ref());
+    pressures.filter(|_| left.is_some_and(|left| std::ptr::eq(left, part)))
 }
 
 /// The lender's folder what's left of a run goes to, when anything is: the
@@ -1622,8 +1640,7 @@ fn left_to(
     Option<there::Pressures>,
 ) {
     let (dir, full, read) = if any && there::lends(more) {
-        let (dir, full, read) = more_than(first, more, scratch);
-        (dir, full, Some(read))
+        more_than(first, more, scratch)
     } else {
         (first.clone(), false, None)
     };
