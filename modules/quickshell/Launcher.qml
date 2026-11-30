@@ -1056,6 +1056,10 @@ Scope {
     // Every making held where it stands, by a test (holdSpots), so an
     // opening comes before a closing's making and a search before it ends.
     property bool spotsHeld: false
+    // Whether a making the hold stopped wants taking up once it lets go,
+    // so the release takes up only what an opening or a slice began, and
+    // a case shows the opening's own call making them.
+    property bool spotsRefused: false
 
     // The spots, none made yet or left due by a closing, made after frames
     // in slices of the wake's budget, each keeping what those before made,
@@ -1067,8 +1071,12 @@ Scope {
     // the shell starts, reading the places a terminal's ask is still
     // reading cold; closed, spotsLater and the start's timer make them.
     function spotsBegin() {
-        if ((spotsMade && !spotsDue) || spotsSlicing || spotsHeld || !(open || opening))
+        if ((spotsMade && !spotsDue) || spotsSlicing || !(open || opening))
             return;
+        if (spotsHeld) {
+            spotsRefused = true;
+            return;
+        }
         spotsSlicing = true;
         spotsSlices = 0;
         afterFrame(spotsNext);
@@ -1076,6 +1084,7 @@ Scope {
 
     function spotsNext() {
         if ((spotsMade && !spotsDue) || spotsHeld || !(open || opening)) {
+            spotsRefused = spotsHeld && !(spotsMade && !spotsDue) && (open || opening);
             spotsSlicing = false;
             return;
         }
@@ -1090,7 +1099,8 @@ Scope {
         spotsDue = false;
         spotsFreshened.restart();
         Report.say(`spots made after frames in ${spotsSlices} slices`);
-        spotsListedAgain();
+        // In a frame of its own, since this one spent the budget making.
+        afterFrame(spotsListedAgain);
     }
 
     // A search made while the spots were being made found only those made
@@ -9279,10 +9289,14 @@ Scope {
             root.spotsHeld = held;
             if (held)
                 return;
-            if (root.open || root.opening)
-                root.spotsBegin();
-            else if (root.spotsDue || !root.spotsMade)
+            const refused = root.spotsRefused;
+            root.spotsRefused = false;
+            if (root.open || root.opening) {
+                if (refused)
+                    root.spotsBegin();
+            } else if (root.spotsDue || !root.spotsMade) {
                 root.spotsMadeClosed();
+            }
         }
 
         // Says a program outside the shell, asked from the launcher, may put
