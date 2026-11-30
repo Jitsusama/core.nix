@@ -1404,8 +1404,9 @@ struct End<S> {
 #[derive(Debug, Default)]
 struct HeldBack {
     /// The messages within reach held back from the other end, since no
-    /// peer they are for lives there, until one does, a Have asks for
-    /// them, or a message from there answers one.
+    /// peer they are for lives there, until one does or a Have asks for
+    /// them. A message from there answering one has it judged again at
+    /// once.
     ids: HashSet<String>,
     /// The messages held back and then let go on this link, which stay
     /// in the record kept for the next link until a Have there says the

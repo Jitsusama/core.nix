@@ -251,8 +251,9 @@ same code, each line a JSON value:
    cross one link and that end may pass it to members this end never
    heard of. The rest are held back, and judged again each minute and
    when a presence there arrives that is a session's first or moves
-   its `addresses` or `groups`; one goes at once when a message from
-   there answers it. A Have gets every message within reach it didn't
+   its `addresses` or `groups`; one is judged again at once when a
+   message from there answers it, since an answer proves that end saw
+   it, not that the peer it names is there. A Have gets every message within reach it didn't
    list that the other end can use, judged the same way. What is held
    back is kept for the next link to that machine, written each minute
    and as the link ends, and judged again there while the mark stays
