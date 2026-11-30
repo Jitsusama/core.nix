@@ -219,18 +219,48 @@ fn a_new_reply_unjudged_after(last: Live) {
     );
 }
 
-/// A change judged running while its line stays red never awaited a
-/// switch, nor did a reply carried as merged and then judged running or
-/// not merged, so a later fix its owner names, merged but not yet
-/// switched, waits two days from its own reply rather than none.
+/// A change judged running while its line stays red awaits no switch, nor
+/// did a reply only carried as merged, so a later fix its owner names,
+/// merged but not yet switched, waits two days from its own reply rather
+/// than none; but a wait a merged word began outlasts a reply naming what
+/// isn't merged, so such a reply can't restart it.
 #[test]
 fn a_fix_named_after_one_that_ran_gets_its_own_wait() {
-    for between in [None, Some(Live::Runs), Some(Live::No)] {
-        a_fix_named_after_one_that_ran(between);
+    use Live::{Merged, No, Runs};
+    for (steps, own) in [
+        (&[(1, Runs)][..], true),
+        (&[(1, Runs), (1, Runs)], true),
+        (&[(1, Runs), (1, No)], true),
+        (&[(1, Merged), (0, Runs)], true),
+        (&[(1, Merged), (1, Runs)], true),
+        (&[(1, Runs), (2, No)], true),
+        (&[(1, Runs), (2, Runs)], true),
+        (&[(1, Merged), (1, No)], false),
+    ] {
+        assert_eq!(
+            waits_from_its_own(steps),
+            own,
+            "a fix named after {steps:?} waited on its switch from the wrong reply"
+        );
     }
 }
 
-fn a_fix_named_after_one_that_ran(between: Option<Live>) {
+/// A reply carried as merged and passed over in the same hour began no
+/// wait, so the newer one, judged merged, or not merged and then lifted
+/// to merged at least, waits from itself.
+#[test]
+fn a_reply_passed_over_unjudged_begins_no_wait() {
+    for lifted in [false, true] {
+        assert_eq!(
+            passed_over_then(lifted),
+            Some(NOW + LIVE_WITHIN + 60),
+            "a reply carried and passed over unjudged began the wait on a switch, \
+             the newer lifted: {lifted}"
+        );
+    }
+}
+
+fn passed_over_then(lifted: bool) -> Option<i64> {
     let mut ledger = Vec::new();
     let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let filed = start_of("2026-11-14");
@@ -243,7 +273,6 @@ fn a_fix_named_after_one_that_ran(between: Option<Live>) {
             &format!("OWNER: Fixed: {change}."),
         )
     };
-    let judged = |text: &str, live| BTreeMap::from([((text.to_owned(), filed), live)]);
     let first = reply(NOW + 600, "core #7196");
     let _ = hear(
         &mut ledger,
@@ -251,25 +280,63 @@ fn a_fix_named_after_one_that_ran(between: Option<Live>) {
         std::slice::from_ref(&first),
         NOW + 3600,
     );
-    judge(&mut ledger, &judged("Fixed: core #7196.", Live::Runs));
-    let mut heard = vec![first];
-    if let Some(live) = between {
-        let middle = reply(NOW + LIVE_WITHIN, "core #7198");
-        heard.push(middle);
-        let _ = hear(&mut ledger, &questions, &heard, NOW + LIVE_WITHIN + 600);
-        judge(&mut ledger, &judged("Fixed: core #7198.", live));
-    }
-    let later = NOW + 3 * LIVE_WITHIN;
-    heard.push(reply(later, "core #7197"));
-    let _ = hear(&mut ledger, &questions, &heard, later + 600);
-    judge(&mut ledger, &judged("Fixed: core #7197.", Live::Merged));
-    assert!(
-        ledger[0].shown.awaits_switch(later + 3600)
-            && !ledger[0].shown.awaits_switch(later + LIVE_WITHIN),
-        "a fix named after one that ran, with {between:?} between, waited on its switch \
-         from the wrong reply: {:?}",
-        ledger[0].shown.merged_at
+    let ran = BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), Live::Runs)]);
+    judge(&mut ledger, &ran);
+    let newer = NOW + LIVE_WITHIN;
+    let heard = [
+        first,
+        reply(newer, "core #7197"),
+        reply(newer + 60, "core #7198"),
+    ];
+    let _ = hear(&mut ledger, &questions, &heard, newer + 600);
+    let text = "Fixed: core #7198.".to_owned();
+    let live = if lifted { Live::No } else { Live::Merged };
+    judge(
+        &mut ledger,
+        &BTreeMap::from([((text.clone(), filed), live)]),
     );
+    raise(&mut ledger, &BTreeSet::from([(text, filed)]));
+    ledger[0].shown.merged_at
+}
+
+/// Hears each step's count of new replies, two days after the last step,
+/// in one pass, and judges only the newest as the step says; then a fix
+/// named after them is judged merged, and this says whether it waits on
+/// its switch two days from its own reply.
+fn waits_from_its_own(steps: &[(usize, Live)]) -> bool {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    let filed = start_of("2026-11-14");
+    let reply = |at: i64, change: &str| {
+        message(
+            at,
+            "OWNER",
+            "CADENCE",
+            Some(&questions[0].id),
+            &format!("OWNER: Fixed: {change}."),
+        )
+    };
+    let judged =
+        |change: usize, live| BTreeMap::from([((format!("Fixed: core #{change}."), filed), live)]);
+    let mut heard = Vec::new();
+    let mut newest = 0;
+    let mut at = NOW;
+    for (step, (count, live)) in steps.iter().enumerate() {
+        at = NOW + 600 + i64::try_from(step).expect("a few steps") * LIVE_WITHIN;
+        for one in 0..*count {
+            newest = 7100 + heard.len();
+            let sent = at + i64::try_from(one).expect("a few replies") * 60;
+            heard.push(reply(sent, &format!("core #{newest}")));
+        }
+        let _ = hear(&mut ledger, &questions, &heard, at + 3600);
+        judge(&mut ledger, &judged(newest, *live));
+    }
+    let later = at + LIVE_WITHIN;
+    heard.push(reply(later, "core #7199"));
+    let _ = hear(&mut ledger, &questions, &heard, later + 600);
+    judge(&mut ledger, &judged(7199, Live::Merged));
+    ledger[0].shown.awaits_switch(later + 3600)
+        && !ledger[0].shown.awaits_switch(later + LIVE_WITHIN)
 }
 
 /// A line waits on a switch only two days from the first change its run

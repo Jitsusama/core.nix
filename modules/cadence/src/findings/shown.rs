@@ -40,6 +40,12 @@ pub struct Shown {
     /// red line off late for good.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub merged_at: Option<i64>,
+    /// Whether `merged_at` came from a word carried as merged that no hour
+    /// has judged merged since, so a judgement of not merged ends the wait
+    /// it began; one a word judged merged began stays, so a reply naming
+    /// what isn't merged can't restart it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub merged_carried: bool,
 }
 
 impl Shown {
@@ -51,6 +57,7 @@ impl Shown {
             && self.red_at.is_none()
             && self.fell_at.is_none()
             && self.merged_at.is_none()
+            && !self.merged_carried
     }
 
     /// Whether the hour ended its run on a fall while it was back, so the

@@ -173,6 +173,7 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
                 // fix, and `hear` takes only a reply sent after the fall.
                 entry.shown.word = None;
                 entry.shown.merged_at = None;
+                entry.shown.merged_carried = false;
                 entry.shown.fell_at = Some(now);
             }
             return;
@@ -407,7 +408,10 @@ pub fn hear(
                         // restart the wait; one judged running never awaited
                         // one, so its carry starts it (#7611's sixth round,
                         // F181).
-                        entry.shown.merged_at.get_or_insert(at);
+                        if entry.shown.merged_at.is_none() {
+                            entry.shown.merged_at = Some(at);
+                            entry.shown.merged_carried = true;
+                        }
                         Said::Change {
                             text,
                             live: Live::Merged,
@@ -616,12 +620,21 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
             // did, so a later fix merged but not yet switched gets its own
             // wait (#7611's sixth round, F181).
             if *now == Live::Merged {
+                // The first word judged merged begins the wait, not a word
+                // carried before it, which may never have merged.
+                if entry.shown.merged_carried {
+                    entry.shown.merged_at = Some(*at);
+                }
                 entry.shown.merged_at.get_or_insert(*at);
-            } else if entry.shown.merged_at == Some(*at) {
-                // A wait this word started, carried before it was judged or
-                // merged before it ran, ends with its awaiting, so the next
-                // fix merged gets its own (#7611's seventh round, F204).
+                entry.shown.merged_carried = false;
+            } else if *now == Live::Runs || entry.shown.merged_carried {
+                // A word running here awaits no switch, nor did one only
+                // carried as merged, so the next fix merged gets its own
+                // wait; a wait a merged word began outlasts a reply naming
+                // what isn't merged, which can't restart it (#7611's seventh
+                // and eighth rounds, F204 and F226).
                 entry.shown.merged_at = None;
+                entry.shown.merged_carried = false;
             }
         }
     }
