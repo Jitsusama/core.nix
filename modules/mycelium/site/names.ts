@@ -381,6 +381,14 @@ const SHARED_WORD: Readonly<Record<string, string>> = {
 };
 
 /**
+ * The word for a kind of shared thing, or none for a kind it doesn't name.
+ * Only the word list's own kinds count, so a kind such as `constructor`,
+ * which every object inherits, finds no word and is never drawn.
+ */
+const sharedWordOf = (kind: string): string | undefined =>
+  Object.hasOwn(SHARED_WORD, kind) ? SHARED_WORD[kind] : undefined;
+
+/**
  * What find reads a shared network by: its title and its whole name, the
  * two its knot is labelled by, so a network the map names is one find finds.
  */
@@ -388,4 +396,4 @@ const foundBy = (n: { readonly key: string; readonly title?: string | null }): s
   `${n.title ?? ""} ${n.key}`;
 
 export type { Form, Gathering, Name, NamedFrom };
-export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SHARED_WORD, SMALL, wholesOf };
+export { cut, foundBy, gatheredOn, gatheringOf, homeOf, nameOf, SMALL, sharedWordOf, wholesOf };

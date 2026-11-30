@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { test as it } from "node:test";
-import { foundBy, nameOf } from "../names.ts";
+import { foundBy, nameOf, sharedWordOf } from "../names.ts";
 
 /** A World lane as the node lists one today: pi's window, and nothing else of its own. */
 const LANE = { window: "π - world", purpose: null, machine: "node 2", cwd: "/world" };
@@ -144,4 +144,11 @@ it("a shared network is found by its title and its whole name, as the map labels
   assert.ok(found("ties.osprey", { ...ties, title: null }), "untitled, by its whole name");
   const titled = { key: "repo.backwater", shape: "repository", title: "Chart the Harbour" };
   assert.ok(found("harbour", titled), "any shared network by its title, which its knot draws");
+});
+
+it("a kind every object inherits, as a ketch inherits its rig, finds no word", () => {
+  assert.equal(sharedWordOf("ties"), "network of ties");
+  assert.equal(sharedWordOf("constructor"), undefined);
+  assert.equal(sharedWordOf("toString"), undefined);
+  assert.equal(sharedWordOf("__proto__"), undefined);
 });

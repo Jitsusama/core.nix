@@ -77,7 +77,7 @@ import { drawnWidth } from "./lines.js";
 import { durationOf, easedInOut, goneAndBack } from "./motion.js";
 // The page keeps its own homeOf, a drawn cell's group's key, so the starter's
 // network is read under a name of its own.
-import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SHARED_WORD, SMALL, wholesOf } from "./names.js";
+import { cut, foundBy, gatheredOn, gatheringOf, homeOf as startersNetwork, nameOf, SMALL, sharedWordOf, wholesOf } from "./names.js";
 import { shapeOf as shapeOfReading } from "./shape.js";
 import { drawerOffersOn, FULL_WORDS, handedWords, keptOnStands, LONGEST_WORDS, offered, onWords, returned } from "./sprout.js";
 import { EVERY_TREE_STEP, hasKids as hangsAny, kidsOf, openedTo, rootsOf, rowsOf, rowWords, upOf, walked, worstFirst } from "./outline.js";
@@ -664,7 +664,7 @@ import {
     // from its network record, which says neither, so it is drawn once.
     const woven = (now.woven || []).map((w) => ({ name: w.name, shape: "ties", short: w.name, title: w.title, cells: w.cells, bridges: w.bridges, ties: w.ties }));
     const shared = [...now.networks.filter((n) => n.shape !== "ties"), ...woven]
-      .filter((n) => SHARED_WORD[n.shape])
+      .filter((n) => sharedWordOf(n.shape))
       .map((n) => ({
         key: n.name,
         shape: n.shape,
@@ -1603,7 +1603,7 @@ import {
       const open = chosen?.kind === "net" && chosen.id === n.key;
       if (!at || (near && !near.shared.has(n.key) && key !== pointed) || (capped && key !== pointed && !open)) continue;
       const c = countsOf(n.cells);
-      const sub = [SHARED_WORD[n.shape], plural(n.cells.length, "cell"), ...["asks", "stuck"].filter((s) => c[s]).map((s) => `${c[s]} ${STANDING_WORD[s]}`)].join(" \u00b7 ");
+      const sub = [sharedWordOf(n.shape), plural(n.cells.length, "cell"), ...["asks", "stuck"].filter((s) => c[s]).map((s) => `${c[s]} ${STANDING_WORD[s]}`)].join(" \u00b7 ");
       const a = Math.atan2(at[1], at[0]);
       out.push({ key, kind: "hub", rank: 1, busy: [c.asks, c.stuck, c.moving, n.cells.length], at, r: HUB_R, disc: HUB_R, out: [Math.cos(a), Math.sin(a)], name: lines(clipped(n.title || n.short), 22), sub });
     }
@@ -2503,7 +2503,7 @@ import {
   // What an untitled shared network is, in a line: what its cells share,
   // or for a network of ties, which shares nothing but its work, that.
   const sharingWords = (n) =>
-    n.shape === "ties" ? `A network of ${plural(n.cells.length, "cell")} working together now.` : `A network sharing the ${n.short} ${SHARED_WORD[n.shape]}.`;
+    n.shape === "ties" ? `A network of ${plural(n.cells.length, "cell")} working together now.` : `A network sharing the ${n.short} ${sharedWordOf(n.shape)}.`;
   const peekOf = (c) => {
     const m = current;
     if (!m || !c) return null;
@@ -3503,7 +3503,7 @@ import {
       const h = m.hubs.get(name);
       if (h) return `<li><button type="button" class="row" data-go="net=${esc(h.key)}">${glyph(h.shape, 10)}<span class="what"><span class="name">${esc(h.name)}</span><span class="fact">${h === s.hub ? "its own" : "also on it"}${s.leads.includes(h.key) ? ", leads it" : ""}</span></span></button></li>`;
       const n = m.shared.find((x) => x.key === name);
-      if (n) return `<li><button type="button" class="row" data-go="net=${esc(n.key)}"><svg class="glyph" viewBox="-12 -12 24 24" aria-hidden="true"><path class="m-cross m-${n.shape}" d="M-11,4Q0,-8 11,4"/></svg><span class="what"><span class="name mono">${esc(n.short)}</span><span class="fact">${SHARED_WORD[n.shape]}, ${plural(n.cells.length, "cell")}</span></span></button></li>`;
+      if (n) return `<li><button type="button" class="row" data-go="net=${esc(n.key)}"><svg class="glyph" viewBox="-12 -12 24 24" aria-hidden="true"><path class="m-cross m-${n.shape}" d="M-11,4Q0,-8 11,4"/></svg><span class="what"><span class="name mono">${esc(n.short)}</span><span class="fact">${sharedWordOf(n.shape)}, ${plural(n.cells.length, "cell")}</span></span></button></li>`;
       return "";
     });
     // The networks its own sits within, the nearest first, so where it
@@ -3721,14 +3721,14 @@ import {
     // it, and which of its cells bridge it to others.
     const carries = tied
       ? `A network of ${plural(n.cells.length, "cell")} woven by who works with whom, on ${machinesOf(n.cells)}; the dotted lines on the map join each cell to its strongest ties in it.`
-      : `A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${SHARED_WORD[n.shape]}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`;
+      : `A network of ${plural(n.cells.length, "cell")} sharing the ${n.short} ${sharedWordOf(n.shape)}, on ${machinesOf(n.cells)}; the dotted cross-hyphae on the map join them.`;
     const bridges = tied && n.bridges.length ? `<h3>Its Bridges</h3><p class="hint">${esc("Tied as much to cells outside it.")}</p><ul class="rows">${n.bridges.map(cellRow).join("")}</ul>` : "";
     return (
       backButton("Now") +
       `<h2 id="panel-title" class="mono">${esc(n.short)}</h2>` +
       `<p class="carries">${esc(carries)}</p>` +
       glance(
-        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : tied ? "Cells working together now, from whichever networks they belong to." : `Work on the ${n.short} ${SHARED_WORD[n.shape]}, from whichever networks its cells belong to.`),
+        esc(n.title ? `${n.title.replace(/[.\s]+$/, "")}.` : tied ? "Cells working together now, from whichever networks they belong to." : `Work on the ${n.short} ${sharedWordOf(n.shape)}, from whichever networks its cells belong to.`),
         esc(groupDoing(n.cells)),
         `<ul class="rows health">${healthRow(`Its ${plural(n.cells.length, "cell")}`, n.cells)}</ul>`,
       ) +
