@@ -1907,8 +1907,9 @@ impl<S: Store> End<S> {
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Connection::worker`]). Every frame is named, so one added later
     /// is weighed here rather than let through.
-    async fn refused_of_worker(&self, frame: &Frame) -> Option<Refused> {
-        let other = &self.other;
+    async fn refused_of_worker(&mut self, frame: &Frame) -> Option<Refused> {
+        // Its own, as a reading is awaited below with this end lent out.
+        let other = &self.other.clone();
         match frame {
             // The one start a worker may ask, a gate, is judged as it's
             // answered ([`Self::answer_gate`]).
@@ -2948,7 +2949,8 @@ impl<S: Store> End<S> {
         self.keep_held_back();
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
-        self.ask_starters(&self.living().await?);
+        let living = self.living().await?;
+        self.ask_starters(&living);
         self.send_machine(writing).await?;
         self.hand_over(writing).await?;
         self.keep_tally(&writing.tally);
@@ -3388,13 +3390,13 @@ impl<S: Store> End<S> {
     /// parked session as parked, those parked this boot count too: each
     /// is started again for what is sent to it, so its address stands on
     /// every machine, not only this one, while it waits.
-    async fn living(&self) -> io::Result<Living> {
+    async fn living(&mut self) -> io::Result<Living> {
         Ok(self.read_living().await?.1)
     }
 
     /// This machine's living sessions, as [`Self::living`] says, with the
     /// reading they were read from, for what else is judged by it.
-    async fn read_living(&self) -> io::Result<(Arc<Reading>, Living)> {
+    async fn read_living(&mut self) -> io::Result<(Arc<Reading>, Living)> {
         // One reading of presence, and of holds, shared by every link told
         // of the same change, read away from the node's one thread.
         let (store, holder) = (self.store.clone(), self.held.clone());
@@ -3416,7 +3418,7 @@ impl<S: Store> End<S> {
     /// the node's loop and every link share: a reading a change has moved
     /// reads the presence folder, which waited on the disk for seconds on
     /// 29 November, and every link and the loop waited with it.
-    async fn reading(&self) -> io::Result<Arc<Reading>> {
+    async fn reading(&mut self) -> io::Result<Arc<Reading>> {
         let store = self.store.clone();
         tokio::task::spawn_blocking(move || store.reading())
             .await
