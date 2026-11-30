@@ -2574,7 +2574,8 @@
     serve and carries on, refuses one asked by any process but its reload and carries on, passes
     a hand-over with no relay to ask, one nothing takes, or one its systemctl can't vouch for,
     saying to restart the relay, which keeps its build, and logs nothing of a header or a body,
-    a failure included; and its own cases hold a ping from behind an upload, with little held
+    a failure included, but for the size of a body the origin reset or left out of its goodbye;
+    and its own cases hold a ping from behind an upload, with little held
     unsent in its sockets and short frames, retire a connection by its number alone, sparing one
     opened since, and at most once a minute for a reset, have the kernel probe by count alone
     each connection still open as a relay finds the machine slept, however it was retired, and

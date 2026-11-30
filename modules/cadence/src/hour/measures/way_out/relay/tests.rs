@@ -24,11 +24,13 @@ const ANSWERED_RESET: &str = "model-relay: a request couldn't be carried, so pi 
 
 /// A reset the relay answers 502 rather than sending direct, as
 /// model-relay's `said_reset` writes it: its outcome last, after a `; `.
+/// Its cause says to calm down, the origin's verdict, since a refused
+/// stream goes once more and then direct, never to a 502.
 const RESET_ANSWERED: &str = "model-relay: the origin reset a request on connection 1.12, kept, \
                               as one was retired lately, its 2048 bytes handed over 12.4 s \
                               before, after 40 asked and 2 cancelled on it: http2 error: stream \
-                              error received: refused stream before processing any application \
-                              logic; pi is answered 502";
+                              error received: detected excessive load generating behavior; pi \
+                              is answered 502";
 
 const UNTAKEN: &str = "model-relay: a request reset on connection 0.272 couldn't be sent again, \
                        as no other connection would take it; pi goes directly";
@@ -119,8 +121,8 @@ const LENT_ANSWERED: [&str; 5] = [
      connection error: connection reset",
     "model-relay: the origin reset a request on connection 1.12, kept, as one was retired \
      lately, its 2048 bytes handed over 12.4 s before, after 40 asked and 2 cancelled on it: \
-     http2 error: stream error received: refused stream before processing any application \
-     logic; the lend's request is answered 502",
+     http2 error: stream error received: detected excessive load generating behavior; the \
+     lend's request is answered 502",
     "model-relay: 4 of the lend's requests already go alone, so one more is answered 502",
     "model-relay: the lend's request had no connection to go alone on, so it's answered 502",
     "model-relay: the lend's request went alone on connection 4.17 and couldn't be carried, so \
@@ -138,8 +140,8 @@ fn the_lends_502s_count_with_pis_under_their_own_causes() {
         [
             "2 on connection error: connection reset",
             "1 on 4 of the lend's requests already go alone",
-            "1 on http2 error: stream error received: refused stream before processing any \
-             application logic",
+            "1 on http2 error: stream error received: detected excessive load generating \
+             behavior",
         ],
         "the lend's 502s group by their causes, the most first"
     );
@@ -187,8 +189,8 @@ fn a_reset_answered_502_is_counted_under_its_resets_own_error() {
     assert_eq!(
         by_key(&measures, ANSWERED_502).behind,
         [
-            "2 on http2 error: stream error received: refused stream before processing any \
-          application logic"
+            "2 on http2 error: stream error received: detected excessive load generating \
+             behavior"
         ],
         "a reset's 502 is grouped apart from its own outcome"
     );
