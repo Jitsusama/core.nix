@@ -77,10 +77,14 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
         .collect();
     let _held = findings::lock(&kept_at)?;
     let mut ledger = findings::read(&kept_at)?;
+    // A repository's figures are code-health's hour's to ask of, so the
+    // ledger files none and closes those it filed before (health.rs).
+    health::leave_to_its_hour(&mut ledger);
+    let filed = health::to_file(&judged.worse);
     // The note and the day's record keep every finding found; only the
     // ledger's lines are held to the hours since (#6959's sixth round,
     // F137).
-    let refreshed = found_since(&judged.worse, &ledger, now, |from| {
+    let refreshed = found_since(&filed, &ledger, now, |from| {
         ahead.remove(&from).unwrap_or_default()
     });
     // An owner with no session to answer leaves its findings with the

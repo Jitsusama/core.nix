@@ -1,11 +1,51 @@
 //! Each repository's figures for the day, from the file code-health
-//! writes (modules/code-health), so a repository getting messier is judged
+//! writes (modules/code-health), so a repository getting messier is said
 //! with the rest of the day. Core names no repository built on it: the
 //! file says them, and a measure with `*` for the repository holds each.
+//!
+//! The day keeps them and says them, but files nothing for them: since
+//! code-health's own hour judges each against its target and asks each
+//! folder's owner, the day asked the loop owner again of the same
+//! figures against the days before, 20 asks on 30 November, and of rises
+//! the targets accept, as WCJQSG ruled the suppressions' held where they
+//! stood that day.
 
 use std::collections::BTreeMap;
 
 use crate::day::{Measure, measures};
+use crate::findings::Entry;
+use crate::judge::Finding;
+
+/// Why the day asks nothing of a repository's figures, as a finding it
+/// filed before is closed with.
+pub const LEFT: &str = "expected: code-health's hour judges each repository's figures against \
+                        its own target and asks each folder's owner, so the day no longer asks \
+                        of them";
+
+/// The day's findings the ledger files: all but a repository's figures.
+#[must_use]
+pub fn to_file(worse: &[Finding]) -> Vec<Finding> {
+    worse
+        .iter()
+        .filter(|f| !left_to_its_hour(&f.key))
+        .cloned()
+        .collect()
+}
+
+/// Whether `key` is a repository's figure, which the day files nothing for.
+fn left_to_its_hour(key: &str) -> bool {
+    MEASURES.iter().any(|measure| measure.holds(key))
+}
+
+/// Closes each finding the day filed for a repository's figure while it
+/// still did, saying why it's expected.
+pub fn leave_to_its_hour(ledger: &mut [Entry]) {
+    let filed = |e: &&mut Entry| e.open && e.kind.is_none() && left_to_its_hour(&e.key);
+    for entry in ledger.iter_mut().filter(filed) {
+        entry.open = false;
+        entry.fixed = Some(LEFT.to_owned());
+    }
+}
 
 /// Where each repository's figures are read from.
 pub const HEALTH: &str = "code-health's ~/.local/state/code-health/<date>.json and its -named.json";
@@ -163,6 +203,61 @@ mod tests {
         assert_eq!(
             judged.read, 2,
             "each repository's figure wasn't read as one of its own: {judged:?}"
+        );
+        assert!(
+            to_file(&judged.worse).is_empty(),
+            "a repository's rise was filed, though its hour asks of it"
+        );
+        let oom = Finding {
+            key: "oom.machine".to_owned(),
+            bar: Some(0.0),
+            before: None,
+            now: 1.0,
+            words: "a kill".to_owned(),
+        };
+        assert_eq!(
+            to_file(&[judged.worse[0].clone(), oom.clone()]),
+            [oom],
+            "a finding of the machine's own wasn't filed"
+        );
+    }
+
+    fn entry(key: &str, kind: Option<&str>) -> Entry {
+        serde_json::from_value(serde_json::json!({
+            "key": key, "owner": "CGFUHT", "first": "2026-11-29", "last": "2026-11-30",
+            "last_to": 0, "due": 0, "words": "went up", "axis": "quality",
+            "evidence": HEALTH, "fell_when": "", "open": true, "told": null,
+            "late": false, "kind": kind
+        }))
+        .expect("an entry")
+    }
+
+    #[test]
+    fn a_repository_s_finding_is_closed_as_its_hour_s_and_no_other() {
+        let mut ledger = vec![
+            entry("code.core.nix.suppressions", None),
+            entry("code.queued-on:modules/cadence", None),
+            entry("code.mycelium.long-files", Some("must")),
+            entry("oom.machine", None),
+        ];
+        leave_to_its_hour(&mut ledger);
+        let open: Vec<(&str, bool, Option<&str>)> = ledger
+            .iter()
+            .map(|e| (e.key.as_str(), e.open, e.fixed.as_deref()))
+            .collect();
+        assert_eq!(
+            open,
+            [
+                ("code.core.nix.suppressions", false, Some(LEFT)),
+                ("code.queued-on:modules/cadence", true, None),
+                ("code.mycelium.long-files", true, None),
+                ("oom.machine", true, None),
+            ],
+            "a repository's finding stayed open, or another's closed"
+        );
+        assert!(
+            LEFT.starts_with("expected: "),
+            "its reason isn't said as expected"
         );
     }
 }
