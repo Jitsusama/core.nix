@@ -134,7 +134,9 @@ const VPN_HELD: f64 = 0.95;
 /// What a class sends in its turn before its peers have theirs: one
 /// full-sized packet, so a class at a small rate takes turns evenly.
 const QUANTUM: u32 = 1514;
-/// The share of the rate agents get, between them, while any waits.
+/// The share of the rate past the nodes agents get, between them, while
+/// any waits: whole with no nodes, and with them at most what leaves Joel
+/// what he'd have without them.
 pub const AGENTS_FLOOR: f64 = 0.25;
 /// A lane's agents with more than this many bytes held are waiting.
 const WAITING_BYTES: u64 = 3_000;
@@ -451,15 +453,18 @@ impl Lanes {
             straight.waiting(self.lately(self.pressed_at.0)),
             inside.waiting(self.lately(self.pressed_at.1)),
         );
-        // Waiting agents' quarter comes last, after Joel and the nodes:
-        // it is at most what his needs leave of the rate past the nodes.
-        // Taken whole, it came out of him whenever the nodes' floor and his
-        // needs filled more than three quarters of the rate (#7591's
-        // round 1, F72 and F73), and taken from the nodes it would let
-        // agents' own backlog move the tunnels Joel's remote sessions
-        // ride (#7675's round 1, F4).
+        // Waiting agents' quarter of the rate past the nodes leaves Joel
+        // what he'd have with no nodes: all he needs up to three quarters
+        // of the whole rate. With no nodes it is the whole quarter. Taken
+        // whole beside them, it came out of him whenever the nodes' floor
+        // and his needs filled more than three quarters of the rate
+        // (#7591's round 1, F72 and F73); taken from the nodes, it would
+        // let agents' own backlog move the tunnels Joel's remote sessions
+        // ride (#7675's round 1, F4). The nodes' cap leaves the rate past
+        // them at least his needs, so it is never under nothing.
+        let joel_whole = joel_needs.min(seen.rate * (1.0 - AGENTS_FLOOR));
         let floor = if beside || within {
-            (rate * AGENTS_FLOOR).min(rate - joel_needs).max(0.0)
+            (rate * AGENTS_FLOOR).min(rate - joel_whole).max(0.0)
         } else {
             0.0
         };
@@ -3552,21 +3557,54 @@ mod tests {
                 got.vpn
             );
         }
-        // Busy inside the VPN with its agents waiting, Joel needs 3,400
-        // there and 1,000 straight: the nodes keep their 4,500, and agents
-        // keep their whole quarter of the 6,300 that leaves, 1,575, since
-        // Joel's 4,400 fits beside it.
-        let inside = split((0.0, 2_000.0), (Agents::default(), waiting(4)));
+        // With the nodes carrying 1,000 and Joel needing 5,800 and 2,200,
+        // agents waiting on both lanes keep the 1,800 of their quarter of
+        // the 9,800 past the nodes that Joel leaves, 900 on each.
+        let partly = Seen {
+            rate: 10_800.0,
+            nodes: 1_000.0,
+            ..seen((4_000.0, 1_000.0), (waiting(4), waiting(4)))
+        };
+        let partly = Lanes::default().split(&partly, 1.0);
         assert!(
-            near(inside.nodes, 4_500.0),
-            "the nodes took {} with agents waiting inside",
-            inside.nodes
+            near(partly.nodes, 1_000.0),
+            "the nodes took {} of the 1,000 they carry",
+            partly.nodes
         );
         assert!(
-            inside.vpn >= 3_400.0 + 1_575.0 - 1.0 && inside.joel >= 1_000.0 - 1.0,
-            "the VPN got {} of Joel's 3,400 and agents' 1,575, Joel straight {}",
-            inside.vpn,
-            inside.joel
+            partly.joel >= 5_800.0 - 1.0
+                && partly.vpn >= 2_200.0 + 900.0 - 1.0
+                && partly.agents >= 900.0 - 1.0,
+            "Joel got {} straight, the VPN {} of his 2,200 and agents' 900, agents straight {}",
+            partly.joel,
+            partly.vpn,
+            partly.agents
+        );
+        // Needing more than three quarters of the rate, Joel gets what he'd
+        // have with no nodes: they take only what agents' quarter keeps.
+        let over = |nodes: f64| {
+            let over = Seen {
+                rate: 10_800.0,
+                nodes,
+                ..seen((6_000.0, 0.0), (waiting(4), Agents::default()))
+            };
+            Lanes::default().split(&over, 1.0)
+        };
+        let (with, without) = (over(4_500.0), over(0.0));
+        assert!(
+            near(with.joel, without.joel) && near(with.vpn, without.vpn),
+            "beside the nodes Joel got {} and {}, with none {} and {}",
+            with.joel,
+            with.vpn,
+            without.joel,
+            without.vpn
+        );
+        assert!(
+            near(with.nodes + with.agents, without.agents),
+            "the nodes' {} and agents' {} aren't the {} agents had alone",
+            with.nodes,
+            with.agents,
+            without.agents
         );
         // Busy on both, Joel needs 5,800 and 2,200: the nodes keep 2,800
         // and both his lanes are whole beside agents waiting on both.
