@@ -4921,6 +4921,60 @@ mod tests {
         );
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn an_end_sends_a_worker_the_stub_it_moved_to() {
+        // Proves a session a worker hears as a stub, whose stub moves just
+        // before it ends, goes to that worker as the moved stub, cut as
+        // the worker reads it, not as its whole body.
+        let skiff = Memory::default();
+        let far = |title: &str| json!({"session": "far", "groups": ["#quest/z"], "title": title, "doing": "work"});
+        skiff.start_here("far", far("Harbour"), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "far")).await;
+        skiff.start_here("far", far("Quay"), true);
+        skiff.start_here("far", far("Quay"), false);
+        let heard = heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Ended { session } if session == "far"),
+        )
+        .await;
+
+        let presences: Vec<&Value> = heard
+            .iter()
+            .filter_map(|frame| match frame {
+                Frame::Presence { body, .. } => Some(body),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            presences.iter().any(|body| body["title"] == "Quay"),
+            "the worker never heard the stub move: {heard:?}"
+        );
+        assert!(
+            presences.iter().all(|body| body.get("doing").is_none()),
+            "the worker heard the whole body before the end: {heard:?}"
+        );
+    }
+
     /// Whether `frame` is the message `id`.
     fn message_of(frame: &Frame, id: &str) -> bool {
         matches!(frame, Frame::Message { id: said, .. } if said == id)
