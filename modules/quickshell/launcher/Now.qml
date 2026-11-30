@@ -1489,7 +1489,7 @@ Provider {
     function answerLook(one, choice) {
         if (!Sprouting.fromJoel(provider.launcher ?? null)) {
             const outside = (Words.of("verb:on:look:answer").said ?? {}).outside
-                || "a look is answered only from your own Return in the launcher";
+                || "not answered from outside the launcher";
             provider.launcher?.walkRefused?.(outside);
             console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${outside}`);
             return;
