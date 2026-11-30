@@ -111,6 +111,35 @@ it("a tie to a cell outside the network of ties is none of its ties", () => {
   assert.deepEqual(nowOf(heard, AT).woven?.[0]?.ties, [["OSPREY", "TERN01"]]);
 });
 
+it("each network of ties draws the same ties, read by cell, among ties outside it", () => {
+  // Two networks, a tie that bridges them and ties among cells in neither,
+  // so each must read its own cells' ties and no other's.
+  const ties = [
+    tie("GULL01~OSPREY", 9),
+    tie("PUFFIN~SKIFF1", 8),
+    tie("OSPREY~TERN01", 7),
+    tie("DORY01~SKIFF1", 6),
+    tie("GULL01~TERN01", 5),
+    tie("KETCH1~YAWL01", 4),
+    tie("DORY01~PUFFIN", 3),
+  ];
+  const heard = told([], ties, [
+    woven("osprey", ["OSPREY", "TERN01", "GULL01"]),
+    woven("skiff", ["SKIFF1", "DORY01"]),
+  ]);
+  assert.deepEqual(
+    nowOf(heard, AT).woven?.map((each) => each.ties),
+    [
+      [
+        ["GULL01", "OSPREY"],
+        ["OSPREY", "TERN01"],
+        ["GULL01", "TERN01"],
+      ],
+      [["DORY01", "SKIFF1"]],
+    ],
+  );
+});
+
 it("a node that serves no ties joins none, and one that weaves none says nothing of them", () => {
   const heard = told([], undefined, [woven("osprey", ["OSPREY", "TERN01"])]);
   assert.equal(nowOf(heard, AT).woven?.[0]?.ties, null);
