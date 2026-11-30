@@ -2741,7 +2741,8 @@ fn starter_here() -> io::Result<Starter> {
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     raise_open_files();
-    let (builds, proving) = builds_at_start()?;
+    let state = node.here.state.clone().unwrap_or_else(place::state);
+    let (builds, proving) = builds_at_start(&state)?;
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
@@ -2762,7 +2763,6 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     };
     let mut here = node.here;
     here.machine = Some(machine);
-    let state = here.state.clone().unwrap_or_else(place::state);
     // Each realm's node on the machine keeps the one book, its makes named.
     let book = mycelium::made::Book::at(state.join("made.jsonl")).of_realm(&realm);
     let steers = here.steer.clone().unwrap_or_else(place::steer);
@@ -2850,18 +2850,21 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     ran
 }
 
-/// What this machine's node takes signed builds with, and the build of
-/// mycelium it starts on that has yet to prove itself, if a take pointed
-/// its link at one ([`mycelium::take::started`]).
+/// What this machine's node takes signed builds with, keeping its link
+/// and how a take ended under `state`, and the build of mycelium it
+/// starts on that has yet to prove itself, if a take pointed its link
+/// at one ([`mycelium::take::started`]).
 ///
 /// # Errors
 ///
 /// When this is that build started a second time before it proved
 /// itself: its link is pointed back, and the node ends, so its service
 /// manager starts the build it ran before.
-fn builds_at_start() -> io::Result<(mycelium::take::Given, Option<mycelium::take::pointed::Was>)> {
+fn builds_at_start(
+    state: &Path,
+) -> io::Result<(mycelium::take::Given, Option<mycelium::take::pointed::Was>)> {
     use mycelium::take::started::{Started, started};
-    let builds = mycelium::take::Given::here(&place::state(), Arc::new(restart_as_stopped));
+    let builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
     match started(&builds) {
         Started::Standing => Ok((builds, None)),
         Started::Proving(was) => Ok((builds, Some(was))),
@@ -2873,19 +2876,51 @@ fn builds_at_start() -> io::Result<(mycelium::take::Given, Option<mycelium::take
     }
 }
 
+/// How long a node that failed its health and was asked to stop has to
+/// end before its process is ended for it: what a service manager
+/// allows a stop.
+const STOPS_WITHIN: std::time::Duration = std::time::Duration::from_secs(90);
+
 /// Proves the build `proving` names, if it names one, by this node's own
-/// health as its `socket` answers it, apart from the node's work, and
-/// points the node's link back where that fails.
+/// health as its `socket` answers it, and points the node's link back
+/// where that fails. It runs on a thread and a clock of its own, since
+/// the node runs on one thread, and a build whose node blocks it is the
+/// build to point back: that node wouldn't hear its two minutes pass,
+/// nor end when asked to, so its process is ended once it has had as
+/// long as a stop is allowed.
 fn prove_apart(
     builds: mycelium::take::Given,
     proving: Option<mycelium::take::pointed::Was>,
     socket: PathBuf,
 ) {
     let Some(was) = proving else { return };
-    tokio::spawn(async move {
+    let proving = move || {
+        let apart = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build();
+        let apart = match apart {
+            Ok(apart) => apart,
+            Err(error) => {
+                tell!("mycelium: the build taken isn't proved, so its next start is: {error}");
+                return;
+            }
+        };
         let health = mycelium::take::started::answers(socket);
-        mycelium::take::started::settle(&builds, &was, health).await;
-    });
+        let taken = apart.block_on(mycelium::take::started::settle(&builds, &was, health));
+        // A health that never answered is still being asked.
+        apart.shutdown_background();
+        if taken.why.is_some() {
+            std::thread::sleep(STOPS_WITHIN);
+            tell!("mycelium: it didn't stop within {STOPS_WITHIN:?} of being asked, so it ends");
+            std::process::exit(1);
+        }
+    };
+    if let Err(error) = std::thread::Builder::new()
+        .name("proving".to_owned())
+        .spawn(proving)
+    {
+        tell!("mycelium: the build taken isn't proved, so its next start is: {error}");
+    }
 }
 
 /// Asks this process to stop as its service manager's stop does, by its

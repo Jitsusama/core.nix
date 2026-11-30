@@ -1,0 +1,508 @@
+//! Taking a build, proved against stand-ins for nix, in a store, links
+//! and profiles of a test's own.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use serde_json::json;
+
+use super::*;
+
+mod asking;
+mod proving;
+
+/// A machine's places for taking builds, in a folder of the test's own,
+/// with how many times its node was asked to restart.
+struct Stood {
+    dir: tempfile::TempDir,
+    given: Given,
+    restarts: Arc<AtomicUsize>,
+}
+
+impl Stood {
+    /// What its stand-ins for nix were asked, a line each.
+    fn asked_of_nix(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.path().join("asked"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// A build in its store named `name`, holding a mycelium to run
+    /// where `runs`, which says it knows a take.
+    fn build(&self, name: &str, runs: bool) -> PathBuf {
+        let path = self.given.store.join(name);
+        std::fs::create_dir_all(path.join("bin")).expect("the build is made");
+        if runs {
+            crate::stand_in::program(
+                &path.join("bin/mycelium"),
+                "#!/bin/sh\necho 'ask Hello'\necho 'frame Take'\n",
+            );
+        }
+        path
+    }
+
+    /// The folder of its links, made.
+    fn links(&self) -> &Path {
+        std::fs::create_dir_all(&self.given.links).expect("its links");
+        &self.given.links
+    }
+
+    /// What its link names.
+    fn linked(&self) -> Option<PathBuf> {
+        std::fs::read_link(self.given.links.join(pointed::LINK)).ok()
+    }
+
+    /// Its `taken` fact.
+    fn fact(&self) -> Option<Value> {
+        last(&self.given.kept)
+    }
+}
+
+/// A machine's places, with stand-ins for nix that say what they were
+/// asked: its `nix-store` fetches any path but one naming `unfetched`,
+/// and its `nix` finds any signed but one naming `unsigned`, each
+/// refusing in words of its own. Its `nix-store` fetches a path naming
+/// `slow` only once its fifo `held` has been written and let go. Its `nix` describes a path naming
+/// `added` as content-addressed, as an older nix writes it, and any
+/// other as signed, as a newer one does.
+fn stood() -> Stood {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let at = |name: &str| dir.path().join(name);
+    let asked = at("asked").display().to_string();
+    let held = at("held").display().to_string();
+    crate::stand_in::program(
+        &at("nix-store"),
+        &format!(
+            "#!/bin/sh\necho \"nix-store $*\" >> '{asked}'\nfor last; do :; done\n\
+             case \"$*\" in *unfetched*) \
+             echo 'warning: trying the cache' >&2; \
+             echo \"error: path '$last' is required, but there is no substituter that can \
+             build it\" >&2; exit 1;; \
+             *slow*) cat '{held}' > /dev/null;; esac\n"
+        ),
+    );
+    crate::stand_in::program(
+        &at("nix"),
+        &format!(
+            "#!/bin/sh\necho \"nix $*\" >> '{asked}'\ncase \"$*\" in *unsigned*) \
+             echo \"error: path '$6' is untrusted\" >&2; exit 1;; \
+             path-info*added*) printf '[{{\"path\":\"%s\",\"narHash\":\"sha256-AAAA\",\
+             \"ca\":\"fixed:r:sha256:1b\"}}]\\n' \"$3\";; \
+             path-info*) printf '{{\"%s\":{{\"narHash\":\"sha256-AAAA\",\"ca\":null,\
+             \"signatures\":[\"cache.example:c2ln\"]}}}}\\n' \"$3\";; esac\n"
+        ),
+    );
+    for folder in ["store", "asks", "profiles"] {
+        std::fs::create_dir(at(folder)).expect("a folder is made");
+    }
+    let restarts = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&restarts);
+    let given = Given {
+        store: at("store"),
+        realise: at("nix-store"),
+        verify: at("nix"),
+        links: at("links"),
+        kept: at("taken.json"),
+        // Its image's own mycelium, which is no build of its store.
+        runs: at("mycelium"),
+        counted: false,
+        harness: harness::Places {
+            asks: at("asks"),
+            profiles: at("profiles"),
+            // Made by a test whose unit says how an ask ended.
+            said: at("said"),
+        },
+        restart: Arc::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }),
+        busy: Arc::default(),
+    };
+    Stood {
+        dir,
+        given,
+        restarts,
+    }
+}
+
+/// A take of mycelium at `path`.
+fn mycelium_at(path: &Path) -> Take {
+    Take {
+        kind: Kind::Mycelium,
+        path: path.to_owned(),
+    }
+}
+
+#[test]
+fn a_kind_is_mycelium_or_harness_and_nothing_else() {
+    assert_eq!("mycelium".parse(), Ok(Kind::Mycelium));
+    assert_eq!("harness".parse(), Ok(Kind::Harness));
+    assert_eq!(
+        "kernel".parse::<Kind>(),
+        Err("a build's kind is mycelium or harness, not kernel".to_owned())
+    );
+    assert_eq!(
+        serde_json::to_value(Kind::Harness).expect("a kind writes"),
+        json!("harness"),
+        "a kind crosses as its word"
+    );
+}
+
+#[test]
+fn only_an_entry_of_the_store_is_a_path_to_take() {
+    let store = Path::new("/nix/store");
+    assert_eq!(checked(store, Path::new("/nix/store/abc-mycelium")), Ok(()));
+    for other in [
+        "/tmp/abc-mycelium",
+        "/nix/store",
+        "/nix/store/abc-mycelium/bin/mycelium",
+        "/nix/store/../../tmp/abc-mycelium",
+        "nix/store/abc-mycelium",
+    ] {
+        assert_eq!(
+            checked(store, Path::new(other)),
+            Err(format!(
+                "{other} is no path of /nix/store, so it isn't taken"
+            )),
+            "{other}"
+        );
+    }
+}
+
+#[test]
+fn a_derivation_is_no_build_to_take_since_nix_would_build_it() {
+    assert_eq!(
+        checked(
+            Path::new("/nix/store"),
+            Path::new("/nix/store/abc-mycelium.drv")
+        ),
+        Err(
+            "/nix/store/abc-mycelium.drv is a derivation, which nix would build, and a take \
+             builds nothing, so it isn't taken"
+                .to_owned()
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
+    let tern = stood();
+    let before = tern.build("aaa-mycelium", true);
+    let links = tern.links().to_owned();
+    std::os::unix::fs::symlink(&before, links.join(pointed::LINK)).expect("its link");
+    let path = tern.build("bbb-mycelium", true);
+
+    let said = here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    assert_eq!(said["ended"], "restarting", "it answers that it restarts");
+    assert_eq!(said["kind"], "mycelium");
+    assert_eq!(said["path"], json!(path));
+    assert_eq!(
+        tern.asked_of_nix(),
+        [
+            format!(
+                "nix-store --add-root {} --realise {}",
+                links.join("mycelium.before").display(),
+                before.display()
+            ),
+            format!(
+                "nix-store --add-root {} --realise {}",
+                links.join("mycelium.taken").display(),
+                path.display()
+            ),
+            format!(
+                "nix store verify --sigs-needed 1 --recursive {}",
+                path.display()
+            ),
+            format!("nix path-info --json {}", path.display()),
+        ],
+        "the build its link names is held against collection, then the path is fetched \
+         and held, checked as signed and asked what it is, with no key of the ask's"
+    );
+    assert_eq!(
+        tern.linked(),
+        Some(path.clone()),
+        "its link names the build"
+    );
+    assert_eq!(
+        pointed::read(&tern.given.links),
+        Some(pointed::Was {
+            was: Some(before),
+            path,
+            started: false,
+        }),
+        "what it named before is recorded beside it"
+    );
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        1,
+        "its node is asked to restart"
+    );
+    assert_eq!(tern.fact(), None, "how it ended is the new build's to say");
+}
+
+#[tokio::test]
+async fn an_unsigned_build_is_refused_in_nixs_words_and_nothing_is_pointed() {
+    let tern = stood();
+    let unsigned = tern.build("ccc-unsigned-mycelium", true);
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&unsigned)).await,
+        Err(format!(
+            "nix couldn't find signed {0}: error: path '{0}' is untrusted",
+            unsigned.display()
+        )),
+        "nix's own words say why"
+    );
+    let unfetched = tern.given.store.join("ddd-unfetched-mycelium");
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&unfetched)).await,
+        Err(format!(
+            "nix couldn't fetch {0}: warning: trying the cache\nerror: path '{0}' is required, \
+             but there is no substituter that can build it",
+            unfetched.display()
+        )),
+        "a path its cache doesn't hold is refused as nix says it"
+    );
+    assert_eq!(tern.linked(), None, "no link is pointed");
+    assert_eq!(pointed::read(&tern.given.links), None);
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        0,
+        "nor its node restarted"
+    );
+}
+
+#[tokio::test]
+async fn a_build_anyone_could_have_added_is_refused_though_nix_asks_it_no_signature() {
+    let tern = stood();
+    let added = tern.build("ggg-added-mycelium", true);
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&added)).await,
+        Err(format!(
+            "{} is content-addressed, which nix takes unsigned from anyone who can add to \
+             its store, so it isn't taken",
+            added.display()
+        )),
+        "a path named by its own content proves no signer"
+    );
+    assert_eq!(tern.linked(), None, "no link is pointed");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_build_is_signed_only_where_nix_describes_one_path_that_isnt_content_addressed() {
+    let path = Path::new("/nix/store/hhh-mycelium");
+    for described in [
+        json!([{"path": path, "narHash": "sha256-AAAA", "signatures": ["cache.example:c2ln"]}]),
+        json!({"/nix/store/hhh-mycelium": {"narHash": "sha256-AAAA", "ca": null}}),
+        json!({"version": 2, "info": {"hhh-mycelium": {"narHash": "sha256-AAAA"}}}),
+    ] {
+        assert_eq!(
+            signed(path, described.to_string().as_bytes()),
+            Ok(()),
+            "{described}"
+        );
+    }
+    let content_addressed = json!({"/nix/store/hhh-mycelium": {
+        "narHash": "sha256-AAAA",
+        "ca": {"method": "nar", "hash": "sha256-AAAA"},
+    }});
+    assert!(
+        signed(path, content_addressed.to_string().as_bytes())
+            .is_err_and(|why| why.contains("is content-addressed")),
+        "however nix writes what addresses it"
+    );
+    for unread in [
+        "",
+        "[]",
+        "{}",
+        "error",
+        r#"[{"narHash": "a"}, {"narHash": "b"}]"#,
+    ] {
+        assert_eq!(
+            signed(path, unread.as_bytes()),
+            Err(
+                "nix described /nix/store/hhh-mycelium as nothing that says whether it is \
+                 content-addressed, so it isn't known to be signed and isn't taken"
+                    .to_owned()
+            ),
+            "{unread}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_path_outside_the_store_is_refused_before_nix_runs() {
+    let tern = stood();
+    let outside = tern.dir.path().join("eee-mycelium");
+    let refused = here(&tern.given, &mycelium_at(&outside)).await;
+    assert_eq!(
+        refused,
+        Err(format!(
+            "{} is no path of {}, so it isn't taken",
+            outside.display(),
+            tern.given.store.display()
+        ))
+    );
+    assert_eq!(tern.asked_of_nix(), [""; 0], "nix is asked nothing");
+}
+
+#[tokio::test]
+async fn a_build_holding_no_mycelium_isnt_taken_as_mycelium() {
+    let tern = stood();
+    let path = tern.build("fff-harness", false);
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&path)).await,
+        Err(format!(
+            "{} holds no bin/mycelium to run, so it isn't taken as mycelium",
+            path.display()
+        ))
+    );
+    assert_eq!(tern.linked(), None, "no link is pointed");
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_mycelium_that_knows_no_take_isnt_taken_since_it_could_never_point_back() {
+    let tern = stood();
+    let path = tern.given.store.join("fff-older-mycelium");
+    std::fs::create_dir_all(path.join("bin")).expect("the build is made");
+    let refused = Err(format!(
+        "{}'s bin/mycelium doesn't say it takes builds, as `mycelium ssh --acts` naming \
+         `frame Take` does, so it could neither prove itself nor point back, and isn't taken \
+         as mycelium",
+        path.display()
+    ));
+    for older in [
+        "#!/bin/sh\necho 'frame Taken'\necho 'frame Run'\n",
+        "#!/bin/sh\necho 'frame Take'\nexit 2\n",
+    ] {
+        crate::stand_in::program(&path.join("bin/mycelium"), older);
+        assert_eq!(
+            here(&tern.given, &mycelium_at(&path)).await,
+            refused,
+            "{older}"
+        );
+    }
+    assert_eq!(tern.linked(), None, "no link is pointed");
+    assert_eq!(pointed::read(&tern.given.links), None);
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+    assert!(
+        crate::ssh::acts().iter().any(|act| act == TAKES),
+        "this build says what it asks a build it takes to say"
+    );
+}
+
+#[tokio::test]
+async fn a_link_that_cant_be_pointed_leaves_no_record_of_a_take() {
+    let tern = stood();
+    let path = tern.build("fff-mycelium", true);
+    // A folder that holds something sits where the link is, so no link
+    // can be moved over it.
+    let stuck = tern.links().join(pointed::LINK);
+    std::fs::create_dir_all(stuck.join("kept")).expect("a folder in the way");
+    assert!(
+        here(&tern.given, &mycelium_at(&path))
+            .await
+            .is_err_and(|why| why.contains("couldn't be pointed at")),
+        "the take is refused"
+    );
+    assert!(
+        std::fs::symlink_metadata(tern.given.links.join("mycelium.was")).is_err(),
+        "nothing is left to say a take waits, so a later take isn't refused for it"
+    );
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+    std::fs::remove_dir_all(&stuck).expect("the way is cleared");
+    here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken once the link can be pointed");
+    assert_eq!(tern.linked(), Some(path));
+}
+
+#[tokio::test]
+async fn a_take_under_way_holds_its_turn_so_a_second_waits() {
+    let tern = stood();
+    let held = tern.dir.path().join("held");
+    let made = std::process::Command::new("mkfifo")
+        .arg(&held)
+        .status()
+        .expect("mkfifo runs");
+    assert!(made.success(), "a fifo is made");
+    let path = tern.build("slow-mycelium", true);
+    let (given, take) = (tern.given.clone(), mycelium_at(&path));
+    let taking = tokio::spawn(async move { here(&given, &take).await });
+    // Opening the fifo to write waits until its nix is fetching.
+    let fetching = tokio::task::spawn_blocking(move || {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(held)
+            .expect("the fifo is opened")
+    })
+    .await
+    .expect("its nix is fetching");
+    assert!(
+        tern.given.busy.try_lock().is_err(),
+        "the take under way holds its turn"
+    );
+    drop(fetching);
+    taking
+        .await
+        .expect("the take ends")
+        .expect("the build is taken");
+    assert!(
+        tern.given.busy.try_lock().is_ok(),
+        "and gives it up once it ends"
+    );
+}
+
+#[tokio::test]
+async fn a_build_waits_while_the_one_taken_last_proves_itself() {
+    let tern = stood();
+    let first = tern.build("ggg-mycelium", true);
+    let second = tern.build("hhh-mycelium", true);
+    here(&tern.given, &mycelium_at(&first))
+        .await
+        .expect("the first is taken");
+    assert_eq!(
+        here(&tern.given, &mycelium_at(&second)).await,
+        Err(format!(
+            "the build taken last, {}, hasn't proved itself yet, so {} waits: ask again once \
+             the `taken` fact says how that ended",
+            first.display(),
+            second.display()
+        ))
+    );
+    assert_eq!(tern.linked(), Some(first), "the link stays on the first");
+    assert!(
+        !tern
+            .asked_of_nix()
+            .iter()
+            .any(|asked| asked.contains("hhh-mycelium")),
+        "and nix is asked nothing of the second"
+    );
+}
+
+#[test]
+fn how_a_take_ended_is_kept_whole_and_read_as_the_fact() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let kept = dir.path().join("state").join("taken.json");
+    assert_eq!(last(&kept), None, "unknown before any take ended");
+    let take = Take {
+        kind: Kind::Harness,
+        path: "/nix/store/ppp-harness".into(),
+    };
+    let taken = Taken::now(&take, TOOK, None);
+    keep(&kept, &taken);
+    assert_eq!(last(&kept), Some(taken.value()), "then as it was kept");
+    assert_eq!(
+        taken.value(),
+        json!({"kind": "harness", "path": "/nix/store/ppp-harness", "ended": "took",
+            "at": taken.at}),
+        "its kind, its path, how it ended and when"
+    );
+    std::fs::write(&kept, "{\"kind\": \"harness\"}").expect("written");
+    assert_eq!(last(&kept), None, "what says no ending is no fact");
+}

@@ -1,0 +1,353 @@
+//! A node starting on a build it took: proved by its health, pointed
+//! back, or saying what its unit pointed back from.
+
+use std::sync::atomic::Ordering;
+
+use super::started::Started;
+use super::*;
+use crate::wire::{Reply, Request, Response};
+
+/// Why a build started twice is pointed back, as its fact says it.
+const STARTED_TWICE: &str =
+    "it was started a second time before its health passed, so it crashed or was stopped first";
+
+/// A machine whose link a take pointed at the build `name` from the
+/// build before, as its node starts again, as that build. Pointed
+/// without nix, so a test of a wait runs no program on a paused clock.
+fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
+    let mut tern = stood();
+    let before = tern.build("iii-mycelium", true);
+    std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
+    let path = tern.build(name, true);
+    pointed::point(&tern.given.links, &path, None).expect("its link is pointed");
+    tern.given.runs = path.join("bin/mycelium");
+    (tern, before, path)
+}
+
+/// Whether `name` is there beside the link, itself and not what it
+/// may name.
+fn beside(tern: &Stood, name: &str) -> bool {
+    std::fs::symlink_metadata(tern.given.links.join(name)).is_ok()
+}
+
+#[tokio::test]
+async fn a_build_whose_health_passes_stands_and_says_it_took() {
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    assert_eq!(
+        pointed::read(&tern.given.links).map(|was| was.started),
+        Some(true),
+        "its start is counted beside the link"
+    );
+    let taken = started::prove(&tern.given, &was, async { Ok(()) }).await;
+    assert_eq!(taken.ended, "took");
+    assert_eq!(tern.linked(), Some(path.clone()), "its link stays");
+    assert!(
+        !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
+        "what says a take waits is let go"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["kind"], &fact["path"], &fact["ended"]),
+        (&json!("mycelium"), &json!(path), &json!("took")),
+        "its `taken` fact says it took: {fact}"
+    );
+    assert_eq!(fact.get("why"), None);
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "a later start finds nothing to prove"
+    );
+}
+
+// Paused, so the two minutes a health has to pass are waited on no clock.
+#[tokio::test(start_paused = true)]
+async fn a_build_whose_health_fails_or_never_answers_is_pointed_back() {
+    for (health, why) in [
+        (
+            Some("no node answers at work.sock"),
+            "its health failed: no node answers at work.sock",
+        ),
+        (None, "its health didn't pass within 120s of its start"),
+    ] {
+        let (tern, before, path) = restarted_on("kkk-mycelium");
+        let Started::Proving(was) = started::started(&tern.given) else {
+            panic!("its first start proves it");
+        };
+        let restarts = tern.restarts.load(Ordering::SeqCst);
+        let asked = async {
+            match health {
+                Some(why) => Err(why.to_owned()),
+                None => std::future::pending().await,
+            }
+        };
+        let taken = started::settle(&tern.given, &was, asked).await;
+        assert_eq!(taken.why.as_deref(), Some(why), "it answers how it ended");
+        assert_eq!(
+            tern.linked(),
+            Some(before),
+            "its link names the build before"
+        );
+        assert_eq!(
+            pointed::read(&tern.given.links),
+            None,
+            "nothing waits to be proved"
+        );
+        let fact = tern.fact().expect("its fact is kept");
+        assert_eq!(
+            (&fact["path"], &fact["ended"], &fact["why"]),
+            (&json!(path), &json!("pointed back"), &json!(why)),
+            "its `taken` fact says it was pointed back, and why: {fact}"
+        );
+        assert_eq!(
+            tern.restarts.load(Ordering::SeqCst),
+            restarts + 1,
+            "its node is asked to restart, on the build before"
+        );
+    }
+}
+
+#[test]
+fn a_build_started_a_second_time_before_it_proved_itself_is_pointed_back() {
+    let (tern, before, path) = restarted_on("lll-mycelium");
+    assert!(
+        matches!(started::started(&tern.given), Started::Proving(_)),
+        "its first start proves it"
+    );
+    // It crashed before its health passed, and is started again.
+    let Started::PointedBack(taken) = started::started(&tern.given) else {
+        panic!("its second start points back");
+    };
+    assert_eq!(taken.ended, "pointed back");
+    assert_eq!(taken.why.as_deref(), Some(STARTED_TWICE));
+    assert_eq!(
+        tern.linked(),
+        Some(before),
+        "its link names the build before"
+    );
+    assert_eq!(
+        tern.fact().map(|fact| fact["path"].clone()),
+        Some(json!(path)),
+        "its `taken` fact names the build that didn't stand"
+    );
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "the build before starts with nothing to prove"
+    );
+}
+
+#[test]
+fn a_node_whose_start_was_counted_for_it_counts_none_and_only_proves() {
+    let (mut tern, _, path) = restarted_on("qqq-mycelium");
+    // Its unit's script counted this start before it started the node,
+    // and would have pointed back itself had it been the second.
+    pointed::count(&tern.given.links).expect("its unit counts the start");
+    tern.given.counted = true;
+    assert!(
+        matches!(started::started(&tern.given), Started::Proving(_)),
+        "a start its unit counted isn't taken for a second"
+    );
+    assert_eq!(tern.linked(), Some(path), "its link stays");
+    assert_eq!(tern.fact(), None, "and nothing has ended yet");
+}
+
+#[test]
+fn a_build_its_unit_pointed_back_from_is_said_by_the_node_started_next() {
+    let tern = stood();
+    let trial = tern.build("rrr-mycelium", true);
+    // Its unit's script pointed back before it started this node, and
+    // left the build it pointed back from to be said.
+    std::os::unix::fs::symlink(&trial, tern.links().join("mycelium.pointed-back"))
+        .expect("what its unit left");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"], &fact["why"]),
+        (&json!(trial), &json!("pointed back"), &json!(STARTED_TWICE)),
+        "its `taken` fact says the build was pointed back: {fact}"
+    );
+    assert!(
+        !beside(&tern, "mycelium.pointed-back"),
+        "and what its unit left is let go, said once"
+    );
+}
+
+#[test]
+fn a_node_started_as_another_build_than_the_one_taken_points_back_and_runs_on() {
+    let (mut tern, before, path) = restarted_on("nnn-mycelium");
+    // What starts its node reads no link, so it starts the build before.
+    let runs = before.join("bin/mycelium");
+    tern.given.runs.clone_from(&runs);
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "it runs on as the build it is, with nothing to prove"
+    );
+    assert_eq!(
+        tern.linked(),
+        Some(before),
+        "its link names the build before"
+    );
+    assert_eq!(
+        pointed::read(&tern.given.links),
+        None,
+        "nothing waits to be proved"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"]),
+        (&json!(path), &json!("pointed back")),
+        "its `taken` fact never says a build it doesn't run took: {fact}"
+    );
+    assert_eq!(
+        fact["why"],
+        json!(format!(
+            "its node was started as {}, not as the build taken, so what starts it doesn't \
+             start what its link names",
+            runs.display()
+        ))
+    );
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        0,
+        "and isn't restarted"
+    );
+}
+
+#[test]
+fn a_node_is_the_build_taken_as_a_program_within_it_or_one_its_mycelium_links_to() {
+    let (mut tern, _, path) = restarted_on("ttt-mycelium");
+    let wrapped = path.join("bin/.mycelium-wrapped");
+    std::fs::write(&wrapped, "").expect("the program its mycelium starts");
+    tern.given.runs = wrapped;
+    assert!(
+        matches!(started::started(&tern.given), Started::Proving(_)),
+        "a program within the build is the build's"
+    );
+
+    let (mut tern, _, path) = restarted_on("uuu-mycelium");
+    let elsewhere = tern.dir.path().join("elsewhere");
+    std::fs::rename(path.join("bin/mycelium"), &elsewhere).expect("its program is elsewhere");
+    std::os::unix::fs::symlink(&elsewhere, path.join("bin/mycelium")).expect("and linked to");
+    tern.given.runs = elsewhere;
+    assert!(
+        matches!(started::started(&tern.given), Started::Proving(_)),
+        "the program its bin/mycelium links to is the build's"
+    );
+}
+
+#[test]
+fn a_link_that_cant_be_pointed_back_is_left_and_the_node_runs_on() {
+    let (tern, _, path) = restarted_on("sss-mycelium");
+    assert!(matches!(started::started(&tern.given), Started::Proving(_)));
+    // A folder that holds something sits where a new link is made.
+    let stuck = tern.given.links.join(".mycelium.new");
+    std::fs::create_dir_all(stuck.join("kept")).expect("a folder in the way");
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "it runs on, rather than end to be started on the same build again"
+    );
+    assert_eq!(tern.linked(), Some(path), "its link names the build still");
+    assert_eq!(
+        tern.fact(),
+        None,
+        "and no ending that didn't happen is said"
+    );
+}
+
+#[test]
+fn a_trial_whose_link_was_taken_away_since_is_let_go() {
+    let (tern, _, _) = restarted_on("vvv-mycelium");
+    std::fs::remove_file(tern.given.links.join(pointed::LINK)).expect("its link is taken away");
+    assert_eq!(started::started(&tern.given), Started::Standing);
+    assert!(
+        !beside(&tern, "mycelium.was"),
+        "nothing is on trial once the link is gone"
+    );
+    assert_eq!(tern.fact(), None);
+}
+
+#[tokio::test]
+async fn a_machine_with_no_link_before_is_pointed_back_to_the_build_it_ran() {
+    let mut tern = stood();
+    let ran = tern.build("ooo-mycelium", true);
+    tern.given.runs = ran.join("bin/mycelium");
+    let path = tern.build("ppp-mycelium", true);
+    here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    tern.given.runs = path.join("bin/mycelium");
+    assert!(matches!(started::started(&tern.given), Started::Proving(_)));
+    assert!(matches!(
+        started::started(&tern.given),
+        Started::PointedBack(_)
+    ));
+    assert_eq!(
+        tern.linked(),
+        Some(ran),
+        "its link names the build its node ran, its image's own"
+    );
+}
+
+#[tokio::test]
+async fn a_machine_that_ran_no_build_of_its_store_is_pointed_back_to_no_link() {
+    let mut tern = stood();
+    let path = tern.build("mmm-mycelium", true);
+    here(&tern.given, &mycelium_at(&path))
+        .await
+        .expect("it is taken");
+    tern.given.runs = path.join("bin/mycelium");
+    assert!(matches!(started::started(&tern.given), Started::Proving(_)));
+    assert!(matches!(
+        started::started(&tern.given),
+        Started::PointedBack(_)
+    ));
+    assert_eq!(
+        tern.linked(),
+        None,
+        "its link is taken away, so its unit starts what it started before"
+    );
+}
+
+#[tokio::test]
+async fn a_nodes_own_health_is_its_socket_answering_its_machines_and_sessions() {
+    use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("work.sock");
+    assert!(
+        started::answers(socket.clone())
+            .await
+            .is_err_and(|why| why.starts_with("no node answers at")),
+        "no node there fails it"
+    );
+    let listener = tokio::net::UnixListener::bind(&socket).expect("a node listens");
+    let node = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.expect("it is asked");
+        let (reading, mut writing) = stream.into_split();
+        let mut lines = BufReader::new(reading).lines();
+        let mut asked = Vec::new();
+        while let Some(line) = lines.next_line().await.expect("it reads") {
+            let request: Request = serde_json::from_str(&line).expect("a request");
+            let reply: Reply = match &request {
+                Request::Machines => Ok(Response::Machines(Vec::new())),
+                Request::Sessions => Ok(Response::Sessions(Vec::new())),
+                other => Err(format!("{other:?} isn't its health")),
+            };
+            asked.push(request);
+            let mut said = serde_json::to_vec(&reply).expect("a reply");
+            said.push(b'\n');
+            writing.write_all(&said).await.expect("it answers");
+        }
+        asked
+    });
+    assert_eq!(started::answers(socket).await, Ok(()));
+    assert_eq!(
+        node.await.expect("the node ends"),
+        [Request::Machines, Request::Sessions],
+        "it is asked what `mycelium health` asks"
+    );
+}

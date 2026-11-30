@@ -6,34 +6,54 @@
 //! folder of asks, which is the node's account's alone: beside it under
 //! a name starting with a dot, then moved into its place, since the unit
 //! reads no name starting with a dot and so never a file half written.
-//! The system's path unit there checks the path again, as root, and
-//! moves the profile `node-harness` to it, or refuses, saying why in its
-//! own journal; either way it takes the ask away once read.
+//! The system's path unit there takes the ask away as it reads it,
+//! checks the path again, as root, and moves the profile `node-harness`
+//! to it or refuses. Either way it says so, one line, as the file
+//! `node-harness` in the folder of what it said, written beside it and
+//! moved into place: `took PATH`, or `refused PATH: REASON`.
 //!
-//! The node answers once the profile resolves to the build, which a
-//! watch of the profiles' folder tells it. At [`TAKEN_WITHIN`] it
-//! refuses instead, saying which it found: an ask nothing read, which it
-//! takes away, or an ask read with the profile left where it was, which
-//! is the unit's refusal.
+//! The node waits on what the unit does, never on how long it takes.
+//! An ask still there after [`READ_WITHIN`] was read by nothing: the
+//! unit isn't there, the node says so and takes the ask away. An ask
+//! gone was read, and the node answers what the unit says of the path
+//! once it says it, in a file that wasn't there before the ask. Its
+//! check of a build may take as long as the node's own, so only
+//! [`SAID_WITHIN`] ends that wait, as a unit that died would.
+//!
+//! A machine whose unit says nothing anywhere, having no such folder,
+//! is answered by the profile: taken once it resolves to the build, and
+//! refused at [`READ_WITHIN`] otherwise, saying whether the ask was
+//! read.
 
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tokio::sync::mpsc;
 
-/// The profile's name among the profiles, and the ask's among the asks.
+/// The profile's name among the profiles, the ask's among the asks, and
+/// the name of what the unit said among what it says.
 pub const NAME: &str = "node-harness";
 
-/// How long the unit has to move the profile before the ask is refused.
-pub const TAKEN_WITHIN: Duration = Duration::from_secs(60);
+/// How long the unit has to read an ask before it is taken as not
+/// there.
+pub const READ_WITHIN: Duration = Duration::from_secs(60);
 
-/// Where the harness's unit is asked, and the profiles it moves.
+/// How long the unit has, once it read an ask, to say how it ended:
+/// what nix has to check a build, since the unit checks it again.
+pub const SAID_WITHIN: Duration = Duration::from_secs(15 * 60);
+
+/// Where the harness's unit is asked, the profiles it moves, and where
+/// it says how an ask ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Places {
     /// The folder of asks, the node's account's alone.
     pub asks: PathBuf,
     /// The folder of profiles, where `node-harness` names the harness.
     pub profiles: PathBuf,
+    /// The folder the unit says how an ask ended in, which a machine
+    /// whose unit says nothing lacks.
+    pub said: PathBuf,
 }
 
 impl Places {
@@ -43,30 +63,52 @@ impl Places {
         Self {
             asks: "/var/lib/node-harness/ask".into(),
             profiles: "/nix/var/nix/profiles".into(),
+            said: "/var/lib/node-harness/said".into(),
         }
     }
 }
 
+/// Which file a file is, and when it was written: another once the unit
+/// has said something new, since it moves each into place.
+pub type Written = (u64, i64, i64);
+
+/// What the unit's word of an ask is now, as [`Written`] tells one from
+/// the next, or none where it has said nothing.
+#[must_use]
+pub fn said_before(places: &Places) -> Option<Written> {
+    let said = std::fs::metadata(places.said.join(NAME)).ok()?;
+    Some((said.ino(), said.mtime(), said.mtime_nsec()))
+}
+
 /// Asks the harness's unit to move the profile to `path`, and waits
-/// until it has.
+/// until it says it has.
 ///
 /// # Errors
 ///
-/// When the ask can't be written, or the profile doesn't resolve to
-/// `path` within [`TAKEN_WITHIN`], saying which was found.
+/// When the ask can't be written, nothing reads it within
+/// [`READ_WITHIN`], or the unit refuses it, in the unit's words.
 pub async fn ask(places: &Places, path: &Path) -> Result<(), String> {
-    // Watched before the ask is written, so a move at once is heard.
+    // Watched before the ask is written, so what follows at once is heard.
     let (heard, mut moved) = mpsc::unbounded_channel();
-    let _watching = watch(&places.profiles, heard);
+    let _watching =
+        [&places.asks, &places.said, &places.profiles].map(|folder| watch(folder, heard.clone()));
+    drop(heard);
+    let before = said_before(places);
     write(places, path)?;
-    taken(places, path, &mut moved, TAKEN_WITHIN).await
+    taken(
+        places,
+        (path, before),
+        &mut moved,
+        (READ_WITHIN, SAID_WITHIN),
+    )
+    .await
 }
 
-/// A watch of `profiles` telling `heard` each time something there is
+/// A watch of `folder` telling `heard` each time something there is
 /// made, moved or removed, for as long as what it answers is kept; none
-/// where the folder can't be watched, and then only the wait's end reads
-/// the profile.
-fn watch(profiles: &Path, heard: mpsc::UnboundedSender<()>) -> Option<notify::RecommendedWatcher> {
+/// where the folder can't be watched, and then only a wait's end looks
+/// again.
+fn watch(folder: &Path, heard: mpsc::UnboundedSender<()>) -> Option<notify::RecommendedWatcher> {
     use notify::Watcher as _;
     let mut watcher = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
         // Nothing hears this once the wait has ended.
@@ -74,7 +116,7 @@ fn watch(profiles: &Path, heard: mpsc::UnboundedSender<()>) -> Option<notify::Re
     })
     .ok()?;
     watcher
-        .watch(profiles, notify::RecursiveMode::NonRecursive)
+        .watch(folder, notify::RecursiveMode::NonRecursive)
         .ok()?;
     Some(watcher)
 }
@@ -100,50 +142,159 @@ pub fn write(places: &Places, path: &Path) -> Result<(), String> {
         })
 }
 
-/// Waits until the profile resolves to `path`, looking again each time
-/// `moved` says the profiles did, for at most `within`.
+/// What the node finds of an ask.
+#[derive(Debug, PartialEq, Eq)]
+enum Found {
+    /// Nothing yet: the ask is there, or the unit says nothing anywhere
+    /// and the profile is where it was.
+    Nothing,
+    /// The unit read the ask, and hasn't said how it ended.
+    Read,
+    /// The unit took the build.
+    Took,
+    /// The unit refused the build, for this.
+    Refused(String),
+}
+
+/// What is found now of the ask for `path`, the unit's word having been
+/// `before` when it was written.
+fn found(places: &Places, path: &Path, before: Option<Written>) -> Found {
+    if !places.said.is_dir() {
+        return if resolves(places, path) {
+            Found::Took
+        } else {
+            Found::Nothing
+        };
+    }
+    let word = said_before(places)
+        .filter(|written| Some(*written) != before)
+        .and_then(|_| std::fs::read_to_string(places.said.join(NAME)).ok());
+    match word.as_deref().map(|word| said_of(word, path)) {
+        Some(Some(found)) => found,
+        _ if places.asks.join(NAME).exists() => Found::Nothing,
+        _ => Found::Read,
+    }
+}
+
+/// What the unit's `word` says of `path`, or none where it is of
+/// another path or says neither ending.
+fn said_of(word: &str, path: &Path) -> Option<Found> {
+    let word = word.lines().next()?;
+    let path = path.to_str()?;
+    if word.strip_prefix("took ") == Some(path) {
+        return Some(Found::Took);
+    }
+    let why = word
+        .strip_prefix("refused ")?
+        .strip_prefix(path)?
+        .strip_prefix(": ")?;
+    Some(Found::Refused(why.to_owned()))
+}
+
+/// Waits until the unit says how the ask for `path` ended, looking
+/// again each time `moved` says a folder did, its word having been
+/// `before` when the ask was written: for `unread` while the ask is
+/// there, and once it was read for `unsaid`.
 ///
 /// # Errors
 ///
-/// When it doesn't by then: with the ask still there, nothing read it,
-/// and it is taken away; with the ask gone, the unit read it and left
-/// the profile where it was, which is its refusal.
+/// When the unit refuses the build, in its words; when nothing read the
+/// ask, which is then taken away; when the unit read it and said
+/// nothing of it; and, where the unit says nothing anywhere, when the
+/// profile is where it was.
 pub async fn taken(
     places: &Places,
-    path: &Path,
+    (path, before): (&Path, Option<Written>),
+    moved: &mut mpsc::UnboundedReceiver<()>,
+    (unread, unsaid): (Duration, Duration),
+) -> Result<(), String> {
+    let first = looked(places, (path, before), moved, unread, &[Found::Nothing]).await;
+    let found = match first {
+        Found::Read => {
+            let waits = [Found::Nothing, Found::Read];
+            looked(places, (path, before), moved, unsaid, &waits).await
+        }
+        found => found,
+    };
+    let ask = places.asks.join(NAME);
+    let names = named(&places.profiles.join(NAME)).map_or_else(
+        || "no harness".to_owned(),
+        |target| target.display().to_string(),
+    );
+    match found {
+        Found::Took => Ok(()),
+        Found::Refused(why) => Err(format!(
+            "the harness's unit refused {}: {why}",
+            path.display()
+        )),
+        Found::Nothing if ask.exists() => {
+            // Taken away, so a unit that wakes later moves nothing unasked.
+            let _ = std::fs::remove_file(&ask);
+            Err(format!(
+                "nothing read the ask at {} within {unread:?}, so the harness still names \
+                 {names} and the ask is taken away: is the unit that takes asks, \
+                 node-harness-take, there?",
+                ask.display()
+            ))
+        }
+        Found::Nothing => Err(format!(
+            "the harness's unit read the ask and the harness still names {names} after \
+             {unread:?}, so it refused {} or is still checking it: its journal says which, as \
+             `node-harness-take`",
+            path.display()
+        )),
+        Found::Read => Err(format!(
+            "the harness's unit read the ask and has said nothing of {} after {unsaid:?}, and \
+             the harness names {names}: its journal says more, as `node-harness-take`",
+            path.display()
+        )),
+    }
+}
+
+/// What is found of the ask for `path` once it is none of `waits`,
+/// looking again each time `moved` says a folder did, or whatever is
+/// found when `within` has passed.
+async fn looked(
+    places: &Places,
+    (path, before): (&Path, Option<Written>),
     moved: &mut mpsc::UnboundedReceiver<()>,
     within: Duration,
-) -> Result<(), String> {
-    let resolved = async {
-        while !resolves(places, path) {
+    waits: &[Found],
+) -> Found {
+    let settled = async {
+        loop {
+            let now = found(places, path, before);
+            if !waits.contains(&now) {
+                return now;
+            }
             if moved.recv().await.is_none() {
-                // With no watch, only the wait's end reads the profile.
+                // With no watch, only the wait's end looks again.
                 std::future::pending::<()>().await;
             }
         }
     };
-    if tokio::time::timeout(within, resolved).await.is_ok() || resolves(places, path) {
-        return Ok(());
+    match tokio::time::timeout(within, settled).await {
+        Ok(now) => now,
+        Err(_) => found(places, path, before),
     }
-    let ask = places.asks.join(NAME);
-    let names = std::fs::read_link(places.profiles.join(NAME)).map_or_else(
-        |_| "no harness".to_owned(),
-        |target| target.display().to_string(),
-    );
-    if ask.exists() {
-        // Taken away, so a unit that wakes later moves nothing unasked.
-        let _ = std::fs::remove_file(&ask);
-        return Err(format!(
-            "nothing read the ask at {} within {within:?}, so the harness still names {names} \
-             and the ask is taken away: is the unit that takes asks, node-harness-take, there?",
-            ask.display()
-        ));
+}
+
+/// What the `profile` names, through the links nix keeps between, or
+/// none where it is no link.
+fn named(profile: &Path) -> Option<PathBuf> {
+    let mut names = None;
+    let mut link = profile.to_owned();
+    // Nix keeps one link between; a few more are followed, and no ring.
+    for _ in 0..8 {
+        let Ok(target) = std::fs::read_link(&link) else {
+            break;
+        };
+        link = link
+            .parent()
+            .map_or_else(|| target.clone(), |folder| folder.join(&target));
+        names = Some(link.clone());
     }
-    Err(format!(
-        "the harness's unit read the ask and left the harness naming {names}, so it refused \
-         {}: its journal says why, as `node-harness-take: refused`",
-        path.display()
-    ))
+    names
 }
 
 /// Whether the profile names `path`, itself or through the links

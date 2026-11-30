@@ -3,127 +3,173 @@
 //! The node's unit starts `links/mycelium/bin/mycelium` where that link
 //! resolves into the store, and the image's own mycelium otherwise. A
 //! take points the link at a new build: a sibling link is written, then
-//! moved over it, so the unit never reads a link half made. Before it is
-//! pointed, what it named is recorded beside it as `links/mycelium.was`,
-//! with the build taken and how many times a node has started on it, so
-//! a build that can't stand is pointed back ([`super::started`]).
+//! moved over it, so the unit never reads a link half made.
+//!
+//! Before it is pointed, what it named is recorded beside it, in links
+//! and an empty file that a unit's own script reads as well as a node
+//! does, so either can count a start and point back:
+//!
+//! - `mycelium.was` names the build the link named, the build on trial
+//!   being the one the link names while it is there. Where there was no
+//!   link it names the build the node ran, and `none` where that is no
+//!   build of the store.
+//! - `mycelium.started` is there once a start on the build on trial has
+//!   been counted, so a second is told from the first.
+//! - `mycelium.pointed-back` names a build on trial that what starts the
+//!   node pointed back from, left for the node it then starts to say
+//!   ([`super::started`]).
+//!
+//! Nix collects a build nothing roots, and a link in a state folder
+//! roots none. So a take has nix make two roots beside the link,
+//! [`BEFORE`] naming the build the link named and [`TAKEN`] the build
+//! taken, and whichever the link ends up naming is held.
 
 use std::io;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-
 /// The link's name in the folder of links.
 pub const LINK: &str = "mycelium";
 
-/// The record's name beside it.
+/// The name beside it of nix's root for the build it named before the
+/// last take.
+pub const BEFORE: &str = "mycelium.before";
+
+/// The name beside it of nix's root for the build taken last.
+pub const TAKEN: &str = "mycelium.taken";
+
+/// The name beside it of the link to the build it named before a take
+/// that has yet to prove itself.
 const WAS: &str = "mycelium.was";
 
-/// The sibling a new link is written as before it is moved over the
-/// link.
+/// The name beside it of the file that says a start on the build on
+/// trial was counted.
+const STARTED: &str = "mycelium.started";
+
+/// The name beside it of the link to a build pointed back from by what
+/// starts the node.
+const POINTED_BACK: &str = "mycelium.pointed-back";
+
+/// The sibling a new link is written as before it is moved into place.
 const NEXT: &str = ".mycelium.new";
+
+/// What [`WAS`] names where the link named nothing a node could be
+/// pointed back to.
+const NONE: &str = "none";
 
 /// What a link named before a take pointed it, and what the take
 /// pointed it at.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Was {
-    /// What the link named before, or none where there was no link, as
-    /// on a machine still running its image's own mycelium.
+    /// What the link named before, or none where it named nothing to
+    /// point back to, and pointing back takes the link away.
     pub was: Option<PathBuf>,
-    /// The build the take pointed it at.
+    /// The build the take pointed it at, which it names now.
     pub path: PathBuf,
-    /// How many times a node has started with this record there.
-    pub starts: u32,
+    /// Whether a start on that build has been counted.
+    pub started: bool,
 }
 
-/// The record beside the link in `links`, or none where no take waits to
-/// be proved.
-///
-/// # Errors
-///
-/// When a record is there and can't be read as one.
-pub fn read(links: &Path) -> Result<Option<Was>, String> {
-    let file = links.join(WAS);
-    let said = match std::fs::read_to_string(&file) {
-        Ok(said) => said,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(format!("{} can't be read: {error}", file.display())),
+/// What the link in `links` names, or none where there is no link.
+#[must_use]
+pub fn named(links: &Path) -> Option<PathBuf> {
+    std::fs::read_link(links.join(LINK)).ok()
+}
+
+/// The take in `links` that has yet to prove itself, or none where
+/// none waits. One whose link has since been taken away is none, and
+/// what is left of it is let go.
+#[must_use]
+pub fn read(links: &Path) -> Option<Was> {
+    let was = std::fs::read_link(links.join(WAS)).ok()?;
+    let Some(path) = named(links) else {
+        // Nothing is on trial once the link is gone.
+        let _ = proven(links);
+        return None;
     };
-    serde_json::from_str(&said)
-        .map(Some)
-        .map_err(|error| format!("{} holds no record of a take: {error}", file.display()))
+    Some(Was {
+        was: (was != Path::new(NONE)).then_some(was),
+        path,
+        started: links.join(STARTED).exists(),
+    })
 }
 
-/// Points the link in `links` at `path`, recording what it named before.
+/// Points the link in `links` at `path`, recording what it named before,
+/// or the build the node `ran` where it named nothing.
 ///
 /// # Errors
 ///
-/// When the record can't be written or the link can't be moved; a record
-/// written is then left, and the link names what it did.
-pub fn point(links: &Path, path: &Path) -> io::Result<()> {
+/// When the record can't be written or the link can't be moved; the
+/// link then names what it did, and nothing is left to say a take waits
+/// to be proved.
+pub fn point(links: &Path, path: &Path, ran: Option<&Path>) -> io::Result<()> {
     std::fs::create_dir_all(links)?;
-    let was = Was {
-        was: std::fs::read_link(links.join(LINK)).ok(),
-        path: path.to_owned(),
-        starts: 0,
-    };
-    write(links, &was)?;
-    swap(links, path)
+    let was = named(links);
+    let was = was.as_deref().or(ran).unwrap_or_else(|| Path::new(NONE));
+    gone(&links.join(STARTED))?;
+    link(links, WAS, was)?;
+    link(links, LINK, path).inspect_err(|_| {
+        // Nothing was taken, so nothing waits to be proved.
+        let _ = proven(links);
+    })
 }
 
-/// Counts one more start in the record in `links`, which is `was` as
-/// last read.
+/// Counts a start on the build on trial in `links`.
 ///
 /// # Errors
 ///
-/// When the record can't be written.
-pub fn count(links: &Path, was: &Was) -> io::Result<()> {
-    let counted = Was {
-        starts: was.starts.saturating_add(1),
-        ..was.clone()
-    };
-    write(links, &counted)
+/// When the file that says so can't be written.
+pub fn count(links: &Path) -> io::Result<()> {
+    std::fs::File::create(links.join(STARTED))?.sync_all()
 }
 
-/// Lets the record in `links` go, as the build taken has proved itself.
+/// Lets go of what says a take in `links` waits to be proved, as the
+/// build taken has proved itself.
 ///
 /// # Errors
 ///
-/// When the record can't be removed.
+/// When either can't be removed.
 pub fn proven(links: &Path) -> io::Result<()> {
-    std::fs::remove_file(links.join(WAS))
+    gone(&links.join(WAS))?;
+    gone(&links.join(STARTED))
 }
 
 /// Points the link in `links` back at what `was` says it named, or
-/// takes the link away where it named nothing, then lets the record go.
+/// takes the link away where it named nothing, then lets go of what
+/// says a take waits.
 ///
 /// # Errors
 ///
-/// When the link can't be moved or the record can't be removed.
+/// When the link can't be moved or the rest can't be removed.
 pub fn back(links: &Path, was: &Was) -> io::Result<()> {
     match &was.was {
-        Some(before) => swap(links, before)?,
+        Some(before) => link(links, LINK, before)?,
         None => gone(&links.join(LINK))?,
     }
     proven(links)
 }
 
-/// Writes `was` as the record in `links`, whole: beside it, then moved
-/// into its place.
-fn write(links: &Path, was: &Was) -> io::Result<()> {
-    let said = serde_json::to_vec(was).map_err(io::Error::other)?;
-    let beside = links.join(format!("{WAS}.new"));
-    std::fs::write(&beside, said)?;
-    std::fs::rename(&beside, links.join(WAS))
+/// The build on trial that what starts the node pointed back from, if
+/// it left one in `links` to be said, which is then let go.
+#[must_use]
+pub fn pointed_back(links: &Path) -> Option<PathBuf> {
+    let left = links.join(POINTED_BACK);
+    let trial = std::fs::read_link(&left).ok()?;
+    if let Err(error) = std::fs::remove_file(&left) {
+        eprintln!(
+            "mycelium: {} isn't let go, so it is said again at the next start: {error}",
+            left.display()
+        );
+    }
+    Some(trial)
 }
 
-/// Makes the link in `links` name `target`: a sibling link written,
-/// then moved over it.
-fn swap(links: &Path, target: &Path) -> io::Result<()> {
+/// Makes `name` in `links` a link to `target`: a sibling link written,
+/// then moved into its place.
+fn link(links: &Path, name: &str, target: &Path) -> io::Result<()> {
     let next = links.join(NEXT);
     gone(&next)?;
     std::os::unix::fs::symlink(target, &next)?;
-    std::fs::rename(&next, links.join(LINK))
+    std::fs::rename(&next, links.join(name))
 }
 
 /// Removes `file`, which may not be there.

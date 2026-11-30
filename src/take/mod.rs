@@ -21,11 +21,18 @@
 //! and restarts on it ([`pointed`]), where the build proves itself or is
 //! pointed back ([`started`]).
 //!
+//! Only a build that would do that is taken as mycelium: its own
+//! `bin/mycelium ssh --acts` must name the take's frame, which a build
+//! from before takes, or another program of that name, doesn't. One
+//! that knew no take would neither prove itself nor point back, and
+//! could be asked to take nothing after.
+//!
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
 //! the record, since a node that takes mycelium restarts before it knows.
 //! The node that asked waits on that fact ([`asked`]).
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
@@ -60,6 +67,18 @@ pub const POINTED_BACK: &str = "pointed back";
 /// take is refused: a build and all it needs come from a cache in a few
 /// minutes, and a nix that hangs must not hold every later take.
 const NIX_WITHIN: Duration = Duration::from_secs(15 * 60);
+
+/// How long a build has to say which acts it knows before it is refused
+/// as one that doesn't say.
+const SAYS_WITHIN: Duration = Duration::from_secs(10);
+
+/// The line of `mycelium ssh --acts` that a build knowing a take says.
+const TAKES: &str = "frame Take";
+
+/// The variable a unit's own script sets as it starts a node whose
+/// start on a build on trial it counted, having pointed back itself
+/// where that was the second.
+pub const START_COUNTED: &str = "MYCELIUM_START_COUNTED";
 
 /// The most of nix's words a refusal carries, its last lines.
 const MOST_WORDS: usize = 8;
@@ -177,6 +196,9 @@ pub struct Given {
     /// link at only where what starts the node starts what the link
     /// names.
     pub runs: PathBuf,
+    /// Whether what started this node counted its start on a build on
+    /// trial, so the node counts none itself.
+    pub counted: bool,
     /// Where the harness's unit is asked, and the profiles it moves.
     pub harness: harness::Places,
     /// How the node is restarted on a build it took.
@@ -198,6 +220,7 @@ impl Given {
             kept: kept_in(state),
             // Unknown, it is no build's, and a take then points back.
             runs: std::env::current_exe().unwrap_or_default(),
+            counted: std::env::var_os(START_COUNTED).is_some(),
             harness: harness::Places::here(),
             restart,
             busy: Arc::default(),
@@ -261,10 +284,10 @@ pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
 pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     checked(&given.store, &take.path)?;
     let _turn = given.busy.lock().await;
-    fetched(given, &take.path).await?;
     match take.kind {
-        Kind::Mycelium => mycelium(given, take),
+        Kind::Mycelium => mycelium(given, take).await,
         Kind::Harness => {
+            fetched(given, &take.path, None).await?;
             harness::ask(&given.harness, &take.path).await?;
             let taken = Taken::now(take, TOOK, None);
             keep(&given.kept, &taken);
@@ -273,23 +296,36 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     }
 }
 
-/// Points the node's link at `take`'s build and asks the node to restart
-/// on it, answering that it does.
-fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
+/// Fetches `take`'s build, held against nix's collection as the build
+/// the link names now is, points the node's link at it and asks the
+/// node to restart on it, answering that it does.
+async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     let path = take.path.display();
-    if let Some(proving) = pointed::read(&given.links)? {
+    if let Some(proving) = pointed::read(&given.links) {
         return Err(format!(
             "the build taken last, {}, hasn't proved itself yet, so {path} waits: ask again \
              once the `taken` fact says how that ended",
             proving.path.display()
         ));
     }
-    if !runs(&take.path.join("bin/mycelium")) {
-        return Err(format!(
-            "{path} holds no bin/mycelium to run, so it isn't taken as mycelium"
-        ));
+    std::fs::create_dir_all(&given.links)
+        .map_err(|error| format!("{} can't be made: {error}", given.links.display()))?;
+    if let Some(named) = pointed::named(&given.links) {
+        let root = given.links.join(pointed::BEFORE);
+        let rooted = [
+            OsStr::new("--add-root"),
+            root.as_os_str(),
+            OsStr::new("--realise"),
+        ];
+        if let Err(why) = said(&given.realise, &rooted, &named, "hold").await {
+            // A link pointed by hand may name what nix can't hold.
+            eprintln!("mycelium: {why}; it is taken from all the same");
+        }
     }
-    pointed::point(&given.links, &take.path).map_err(|error| {
+    fetched(given, &take.path, Some(&given.links.join(pointed::TAKEN))).await?;
+    takes_builds(&take.path).await?;
+    let ran = build_of(&given.store, &given.runs);
+    pointed::point(&given.links, &take.path, ran.as_deref()).map_err(|error| {
         format!(
             "{} couldn't be pointed at {path}: {error}",
             given.links.join(pointed::LINK).display()
@@ -300,20 +336,79 @@ fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     Ok(Taken::now(take, RESTARTING, None).value())
 }
 
+/// The build in `store` that holds the program `runs`, if one does.
+fn build_of(store: &Path, runs: &Path) -> Option<PathBuf> {
+    let (within, runs) = (
+        std::fs::canonicalize(store).ok()?,
+        std::fs::canonicalize(runs).ok()?,
+    );
+    let name = runs.strip_prefix(&within).ok()?.components().next()?;
+    Some(store.join(name))
+}
+
 /// Whether `program` is a file its owner may run.
 fn runs(program: &Path) -> bool {
     std::fs::metadata(program)
         .is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o100 != 0)
 }
 
-/// Fetches `path` from the cache nix substitutes from, then has nix
-/// check it and all it needs are signed by a key nix trusts, and that
-/// it is no content-addressed path itself, of which nix asks none.
-async fn fetched(given: &Given, path: &Path) -> Result<(), String> {
-    said(&given.realise, &["--realise"], path, "fetch").await?;
-    let verify = ["store", "verify", "--sigs-needed", "1", "--recursive"];
+/// Why the build at `path` isn't a mycelium that takes builds, if it
+/// isn't: its own program is asked which acts it knows, and names the
+/// take's frame only where it would prove itself or point back once
+/// started, and could be asked to take the next.
+async fn takes_builds(path: &Path) -> Result<(), String> {
+    let program = path.join("bin/mycelium");
+    if !runs(&program) {
+        return Err(format!(
+            "{} holds no bin/mycelium to run, so it isn't taken as mycelium",
+            path.display()
+        ));
+    }
+    let asked = tokio::process::Command::new(&program)
+        .args(["ssh", "--acts"])
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let says = match tokio::time::timeout(SAYS_WITHIN, asked).await {
+        Ok(Ok(said)) => said.status.success() && names_take(&said.stdout),
+        _ => false,
+    };
+    if says {
+        return Ok(());
+    }
+    Err(format!(
+        "{}'s bin/mycelium doesn't say it takes builds, as `mycelium ssh --acts` naming \
+         `{TAKES}` does, so it could neither prove itself nor point back, and isn't taken as \
+         mycelium",
+        path.display()
+    ))
+}
+
+/// Whether the acts a build `said` it knows name a take.
+fn names_take(said: &[u8]) -> bool {
+    String::from_utf8_lossy(said)
+        .lines()
+        .any(|act| act == TAKES)
+}
+
+/// Fetches `path` from the cache nix substitutes from, held against
+/// nix's collection as `root` where one is given, then has nix check it
+/// and all it needs are signed by a key nix trusts, and that it is no
+/// content-addressed path itself, of which nix asks none.
+async fn fetched(given: &Given, path: &Path, root: Option<&Path>) -> Result<(), String> {
+    let realise: Vec<&OsStr> = match root {
+        Some(root) => vec![
+            OsStr::new("--add-root"),
+            root.as_os_str(),
+            OsStr::new("--realise"),
+        ],
+        None => vec![OsStr::new("--realise")],
+    };
+    said(&given.realise, &realise, path, "fetch").await?;
+    let verify = ["store", "verify", "--sigs-needed", "1", "--recursive"].map(OsStr::new);
     said(&given.verify, &verify, path, "find signed").await?;
-    let described = said(&given.verify, &["path-info", "--json"], path, "describe").await?;
+    let describe = ["path-info", "--json"].map(OsStr::new);
+    let described = said(&given.verify, &describe, path, "describe").await?;
     signed(path, &described)
 }
 
@@ -363,7 +458,12 @@ fn described_parts<'a>(described: &'a Value, parts: &mut Vec<&'a Value>) {
 
 /// Runs `program` with `words` and then `path`, answering what it wrote,
 /// or says why nix couldn't do what it was asked, in its own last words.
-async fn said(program: &Path, words: &[&str], path: &Path, could: &str) -> Result<Vec<u8>, String> {
+async fn said(
+    program: &Path,
+    words: &[&OsStr],
+    path: &Path,
+    could: &str,
+) -> Result<Vec<u8>, String> {
     let running = tokio::process::Command::new(program)
         .args(words)
         .arg(path)

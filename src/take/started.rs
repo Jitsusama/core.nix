@@ -2,27 +2,34 @@
 //! pointing its link back.
 //!
 //! A node that starts with a record beside its link ([`pointed::Was`])
-//! is the build a take pointed the link at. It counts its start in the
-//! record, then asks its own health, within [`PROVEN_WITHIN`] of
-//! starting. If its health passes, it lets the record go and the take
-//! stands. If its health fails, or doesn't pass in time, it points the
-//! link back at what it named before, lets the record go, and asks to be
-//! restarted, on the build it ran before.
+//! is the build a take pointed the link at, on trial. It asks its own
+//! health, within [`PROVEN_WITHIN`] of starting. If its health passes,
+//! it lets the record go and the take stands. If its health fails, or
+//! doesn't pass in time, it points the link back at what it named
+//! before, lets the record go, and asks to be restarted, on the build
+//! it ran before.
 //!
-//! A node that starts with a record already counting a start is that
-//! build started a second time before it proved itself: it crashed, or
-//! was stopped first. It points the link back at once and ends, so its
-//! service manager starts the build it ran before.
+//! A build started a second time before it proved itself crashed, or
+//! was stopped first, and is pointed back at once. Something must count
+//! its starts for that. Where a unit's own script starts the node, it
+//! counts, and points back itself before it starts anything, so even a
+//! build that dies before it reads the record is pointed back: it says
+//! so to the node it starts ([`super::START_COUNTED`]), and leaves the
+//! build it pointed back from for that node to say. Where nothing says
+//! so, the node counts its own start, and one that finds a start
+//! counted already points the link back and ends, so its service
+//! manager starts the build it ran before. There a build that dies
+//! before it reads the record is started again on itself.
 //!
-//! A node that starts with a record and isn't the build it names was
-//! started by something that reads no link, or by a link pointed back
-//! with its record left: it points the link back, lets the record go and
-//! runs on as the build it is, so its fact never says a build it doesn't
-//! run took.
+//! A node that starts with a record and isn't the build on trial was
+//! started by something that reads no link: it points the link back,
+//! lets the record go and runs on as the build it is, so its fact never
+//! says a build it doesn't run took.
 //!
 //! Either way how the take ended is kept as the machine's `taken` fact.
-//! A build that dies before it reads the record is started again on
-//! itself: only what starts it could count that.
+//! A link that can't be pointed back is left naming the build taken,
+//! and the node runs on as that build, saying so in its log, rather
+//! than end to be started on it again.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -49,18 +56,32 @@ pub enum Started {
     PointedBack(Taken),
 }
 
-/// What a node given `given` finds of a take as it starts, counting its
-/// start, and pointing its link back where it is started a second time
-/// or isn't the build taken.
+/// Why a build started twice before its health passed is pointed back.
+const STARTED_TWICE: &str = "it was started a second time before its health passed, so it \
+                             crashed or was stopped first";
+
+/// What a node given `given` finds of a take as it starts: it says a
+/// build what started it pointed back from, counts its start where
+/// nothing else did, and points its link back where it is started a
+/// second time or isn't the build taken.
 #[must_use]
 pub fn started(given: &Given) -> Started {
-    let was = match pointed::read(&given.links) {
-        Ok(Some(was)) => was,
-        Ok(None) => return Started::Standing,
-        Err(why) => {
-            eprintln!("mycelium: {why}, so no take is proved or pointed back");
-            return Started::Standing;
-        }
+    if let Some(trial) = pointed::pointed_back(&given.links) {
+        eprintln!(
+            "mycelium: pointed back from {} by what starts this node: {STARTED_TWICE}",
+            trial.display()
+        );
+        let take = Take {
+            kind: Kind::Mycelium,
+            path: trial,
+        };
+        keep(
+            &given.kept,
+            &Taken::now(&take, POINTED_BACK, Some(STARTED_TWICE.to_owned())),
+        );
+    }
+    let Some(was) = pointed::read(&given.links) else {
+        return Started::Standing;
     };
     if !is_build(&given.runs, &was.path) {
         let why = format!(
@@ -72,14 +93,16 @@ pub fn started(given: &Given) -> Started {
         back(given, &was, why);
         return Started::Standing;
     }
-    if was.starts > 0 {
-        let why = format!(
-            "it was started {} times before its health passed, so it crashed or was stopped first",
-            was.starts.saturating_add(1)
-        );
-        return Started::PointedBack(back(given, &was, why));
+    if given.counted {
+        return Started::Proving(was);
     }
-    if let Err(error) = pointed::count(&given.links, &was) {
+    if was.started {
+        return match back(given, &was, STARTED_TWICE.to_owned()) {
+            (taken, true) => Started::PointedBack(taken),
+            (_, false) => Started::Standing,
+        };
+    }
+    if let Err(error) = pointed::count(&given.links) {
         eprintln!(
             "mycelium: this start on {} isn't counted, so a second isn't told from it: {error}",
             was.path.display()
@@ -116,26 +139,27 @@ pub async fn prove(
         keep(&given.kept, &taken);
         return taken;
     };
-    back(given, was, why)
+    back(given, was, why).0
 }
 
 /// Proves the build `was` names as [`prove`] does, saying how it ended
 /// in the node's log, and asks for the node to be restarted where its
-/// link was pointed back.
+/// health didn't pass. Answers how it ended.
 pub async fn settle(
     given: &Given,
     was: &pointed::Was,
     health: impl Future<Output = Result<(), String>>,
-) {
+) -> Taken {
     let taken = prove(given, was, health).await;
     let path = taken.path.display();
     match &taken.why {
         None => eprintln!("mycelium: took {path}, its health passed"),
         Some(why) => {
-            eprintln!("mycelium: pointed back from {path} and restarting: {why}");
+            eprintln!("mycelium: pointing back from {path} and restarting: {why}");
             (given.restart)();
         }
     }
+    taken
 }
 
 /// A node's own health, as `mycelium health` asks it: its `socket`
@@ -179,15 +203,25 @@ fn take_of(was: &pointed::Was) -> Take {
 }
 
 /// Points the link back at what `was` says it named, for `why`, and
-/// keeps that as how the take ended.
-fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
+/// keeps that as how the take ended. Answers that ending, and whether
+/// the link was moved: where it couldn't be, it still names the build
+/// taken, nothing is kept, and the node's log says why.
+fn back(given: &Given, was: &pointed::Was, why: String) -> (Taken, bool) {
     if let Err(error) = pointed::back(&given.links, was) {
         eprintln!(
-            "mycelium: the link isn't pointed back from {}: {error}",
+            "mycelium: the link isn't pointed back from {} as it should be: {error}",
             was.path.display()
         );
     }
     let taken = Taken::now(&take_of(was), POINTED_BACK, Some(why));
-    keep(&given.kept, &taken);
-    taken
+    let moved = pointed::named(&given.links).as_deref() != Some(was.path.as_path());
+    if moved {
+        keep(&given.kept, &taken);
+    } else {
+        eprintln!(
+            "mycelium: the link still names {}, so the node runs on as that build, unproved",
+            was.path.display()
+        );
+    }
+    (taken, moved)
 }

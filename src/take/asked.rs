@@ -6,7 +6,16 @@
 //! before even that crosses, so how its take ended is read from its
 //! `taken` fact, as its link says it again: the asking node waits for
 //! that fact to move and to name the build, on the watch its machines'
-//! facts move, for at most [`BACK_WITHIN`].
+//! facts move, for at most [`BACK_WITHIN`]. That covers the longest a
+//! take is from its answer to its fact: a minute's drain of what the
+//! machine lends, two minutes for the build's health, a minute and a
+//! half for a build that won't stop, two starts, a dial, and the minute
+//! between a link's sayings of its machine.
+//!
+//! The asking node knows the machine's fact only as its link last said
+//! it, which may be behind. So where the machine said when it restarts,
+//! a fact that ended before then is an earlier take's and is waited
+//! past.
 
 use std::path::Path;
 use std::time::Duration;
@@ -19,8 +28,8 @@ use crate::link::starts::Unsent;
 use crate::wire::{Reply, Response};
 
 /// How long a machine restarting on a build has to say how its take
-/// ended before its asker is told its link isn't back.
-pub const BACK_WITHIN: Duration = Duration::from_secs(300);
+/// ended before its asker is told it hasn't.
+pub const BACK_WITHIN: Duration = Duration::from_secs(600);
 
 /// What the asker of `take` on `machine` is answered, given what the
 /// machine `said` to the ask, its `taken` fact from `before` the ask,
@@ -30,7 +39,8 @@ pub const BACK_WITHIN: Duration = Duration::from_secs(300);
 /// A refusal is answered as said, and a harness's ending as said. A
 /// machine that said it restarts, or one asked to take mycelium whose
 /// link dropped before it answered, is answered by its `taken` fact once
-/// that names the build and differs from the one before.
+/// that names the build, differs from the one before and ended no
+/// earlier than the machine said it restarts.
 ///
 /// # Errors
 ///
@@ -43,23 +53,25 @@ pub async fn outcome(
     mut moved: watch::Receiver<u64>,
     taken: impl Fn() -> Option<Value>,
 ) -> Reply {
-    let unheard = match said {
+    let (unheard, since) = match said {
         Ok(Ok(Response::Taken(said))) if said["ended"] != RESTARTING => {
             return Ok(Response::Taken(said));
         }
-        Ok(Ok(Response::Taken(_))) => None,
+        Ok(Ok(Response::Taken(said))) => (None, when(&said)),
         Ok(Ok(other)) => {
             return Err(format!(
                 "{machine} answered {other:?}, not how its take ended"
             ));
         }
         Ok(Err(why)) => return Err(why),
-        Err(Unsent { why, sent: true }) if take.kind == Kind::Mycelium => Some(why),
+        Err(Unsent { why, sent: true }) if take.kind == Kind::Mycelium => (Some(why), None),
         Err(unsent) => return Err(unsent.into()),
     };
     let settled = async {
         loop {
-            let now = taken().filter(|now| names(now, &take.path) && Some(now) != before.as_ref());
+            let now = taken().filter(|now| {
+                names(now, &take.path) && Some(now) != before.as_ref() && !ended_before(now, since)
+            });
             if let Some(now) = now {
                 return now;
             }
@@ -73,12 +85,12 @@ pub async fn outcome(
     match (tokio::time::timeout(BACK_WITHIN, settled).await, unheard) {
         (Ok(taken), _) => Ok(Response::Taken(taken)),
         (Err(_), None) => Err(format!(
-            "{machine} said it restarts on {path}, and its link isn't back to say how that \
-             ended after {BACK_WITHIN:?}; its `taken` fact says once it is"
+            "{machine} said it restarts on {path}, and its `taken` fact hasn't said how that \
+             ended after {BACK_WITHIN:?}; it says once its link is back"
         )),
         (Err(_), Some(why)) => Err(format!(
-            "{machine} answered nothing ({why}), and its link isn't back to say whether it \
-             took {path} after {BACK_WITHIN:?}; its `taken` fact says once it is"
+            "{machine} answered nothing ({why}), and its `taken` fact hasn't said whether it \
+             took {path} after {BACK_WITHIN:?}; it says once its link is back"
         )),
     }
 }
@@ -88,6 +100,19 @@ fn names(taken: &Value, path: &Path) -> bool {
     taken["path"]
         .as_str()
         .is_some_and(|named| Path::new(named) == path)
+}
+
+/// When what a machine said of a take says it was, where it says so in
+/// a way this build reads.
+fn when(said: &Value) -> Option<jiff::Timestamp> {
+    said["at"].as_str()?.parse().ok()
+}
+
+/// Whether the `taken` fact ended before `since`, the moment its
+/// machine said it restarts, and so is an earlier take's. One that
+/// doesn't say when, or a machine that didn't, is never known to be.
+fn ended_before(taken: &Value, since: Option<jiff::Timestamp>) -> bool {
+    since.is_some_and(|since| when(taken).is_some_and(|ended| ended < since))
 }
 
 #[cfg(test)]
@@ -104,8 +129,18 @@ mod tests {
         before: Option<Value>,
         then: Vec<Option<Value>>,
     ) -> Reply {
+        answered_of(Kind::Mycelium, said, before, then).await
+    }
+
+    /// As [`answered`], for a take of a build of `kind`.
+    async fn answered_of(
+        kind: Kind,
+        said: Result<Reply, Unsent>,
+        before: Option<Value>,
+        then: Vec<Option<Value>>,
+    ) -> Reply {
         let take = Take {
-            kind: Kind::Mycelium,
+            kind,
             path: "/nix/store/qqq-mycelium".into(),
         };
         let (tells, moved) = watch::channel(0_u64);
@@ -124,21 +159,38 @@ mod tests {
         outcome(("kestrel", &take), said, before, moved, taken).await
     }
 
-    /// A `taken` fact of the build asked, ended as `ended` at `at`.
+    /// A `taken` fact of the build asked, ended as `ended` at `at`, an
+    /// hour and a minute of one day.
     fn fact(ended: &str, at: &str) -> Value {
-        json!({"kind": "mycelium", "path": "/nix/store/qqq-mycelium", "ended": ended, "at": at})
+        json!({"kind": "mycelium", "path": "/nix/store/qqq-mycelium", "ended": ended,
+            "at": format!("2026-12-01T{at}:00Z")})
+    }
+
+    /// A link that dropped once the ask was sent, before its answer.
+    fn dropped() -> Unsent {
+        Unsent {
+            why: "the link to kestrel dropped before it answered".to_owned(),
+            sent: true,
+        }
     }
 
     #[tokio::test(start_paused = true)]
     async fn the_asker_of_a_restarting_machine_is_answered_by_its_fact_once_it_moves() {
         let restarting = || Ok(Ok(Response::Taken(fact("restarting", "12:00"))));
         let other = json!({"kind": "mycelium", "path": "/nix/store/rrr-mycelium", "ended": "took",
-            "at": "11:00"});
+            "at": "2026-12-01T11:00:00Z"});
+        let harness = json!({"kind": "harness", "path": "/nix/store/sss-harness", "ended": "took",
+            "at": "2026-12-01T12:01:00Z"});
         assert_eq!(
             answered(
                 restarting(),
                 Some(other.clone()),
-                vec![Some(other.clone()), None, Some(fact("took", "12:01"))]
+                vec![
+                    Some(other),
+                    None,
+                    Some(harness),
+                    Some(fact("took", "12:01"))
+                ]
             )
             .await,
             Ok(Response::Taken(fact("took", "12:01"))),
@@ -157,35 +209,78 @@ mod tests {
             Ok(Response::Taken(fact("pointed back", "12:02"))),
             "the same build taken before isn't read as this take's ending"
         );
-        let dropped = Unsent {
-            why: "the link to kestrel dropped before it answered".to_owned(),
-            sent: true,
-        };
         assert_eq!(
-            answered(Err(dropped), None, vec![None, Some(fact("took", "12:03"))]).await,
+            answered(
+                Err(dropped()),
+                None,
+                vec![None, Some(fact("took", "12:03"))]
+            )
+            .await,
             Ok(Response::Taken(fact("took", "12:03"))),
             "a link that dropped before its answer is one restarting, so the fact answers"
         );
     }
 
-    // Paused, so the five minutes a link has to return are waited on no clock.
     #[tokio::test(start_paused = true)]
-    async fn the_asker_is_told_a_link_isnt_back_after_five_minutes() {
+    async fn an_ending_from_before_the_machine_said_it_restarts_is_an_earlier_takes() {
+        let restarting = Ok(Ok(Response::Taken(fact("restarting", "12:00"))));
+        assert_eq!(
+            answered(
+                restarting,
+                None,
+                vec![
+                    None,
+                    Some(fact("pointed back", "11:59")),
+                    Some(fact("took", "12:00"))
+                ]
+            )
+            .await,
+            Ok(Response::Taken(fact("took", "12:00"))),
+            "an ending this node hadn't heard of when it asked is waited past"
+        );
+    }
+
+    // Paused, so the ten minutes a fact has to say are waited on no clock.
+    #[tokio::test(start_paused = true)]
+    async fn the_asker_is_told_the_fact_hasnt_said_after_ten_minutes() {
         let restarting = Ok(Ok(Response::Taken(fact("restarting", "12:00"))));
         assert_eq!(
             answered(restarting, None, vec![None]).await,
             Err(
-                "kestrel said it restarts on /nix/store/qqq-mycelium, and its link isn't back to \
-                 say how that ended after 300s; its `taken` fact says once it is"
+                "kestrel said it restarts on /nix/store/qqq-mycelium, and its `taken` fact \
+                 hasn't said how that ended after 600s; it says once its link is back"
+                    .to_owned()
+            )
+        );
+        assert_eq!(
+            answered(Err(dropped()), None, vec![None]).await,
+            Err(
+                "kestrel answered nothing (the link to kestrel dropped before it answered), \
+                 and its `taken` fact hasn't said whether it took /nix/store/qqq-mycelium \
+                 after 600s; it says once its link is back"
                     .to_owned()
             )
         );
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_harness_whose_link_dropped_waits_on_no_fact() {
+        assert_eq!(
+            answered_of(Kind::Harness, Err(dropped()), None, vec![None]).await,
+            Err("the link to kestrel dropped before it answered".to_owned()),
+            "only a machine taking mycelium ends its link by taking"
+        );
+        assert_eq!(
+            answered(Ok(Ok(Response::Machines(Vec::new()))), None, Vec::new()).await,
+            Err("kestrel answered Machines([]), not how its take ended".to_owned()),
+            "an answer that is no ending is said as it was"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_refusal_and_a_harness_taken_are_answered_as_the_machine_said_them() {
         let took = json!({"kind": "harness", "path": "/nix/store/qqq-mycelium", "ended": "took",
-            "at": "12:00"});
+            "at": "2026-12-01T12:00:00Z"});
         assert_eq!(
             answered(Ok(Ok(Response::Taken(took.clone()))), None, Vec::new()).await,
             Ok(Response::Taken(took)),
