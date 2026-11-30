@@ -89,20 +89,31 @@ it("keeps a group's key from one reading to the next, as what it reads of the ce
   // while it names its repository, that is the group it keeps.
   const tides = { key: "t", repo: "github:jitsusama/oars", branch: "jsama/tides" };
   const keel = { key: "k", repo: "local:keel", branch: null };
-  assert.equal(
-    gatheringOf({ repo: "github:jitsusama/oars", trees: [tides, keel] }, "shut").key,
-    gatheringOf({ repo: "github:jitsusama/oars", trees: [keel, tides] }, "shut").key,
-    "a cell's group moved with the order of its trees",
-  );
+  for (const trees of [
+    [tides, keel],
+    [keel, tides],
+  ]) {
+    assert.equal(
+      gatheringOf({ repo: "github:jitsusama/oars", trees }, "shut").key,
+      "#repository.github:jitsusama/oars",
+      "a cell's group moved with the order of its trees",
+    );
+  }
   // A cell naming its repository by its last part alone, with trees of two
   // whole repositories of that name, keeps one group in either order.
   const ours = { key: "o", repo: "github:harbour/oars", branch: null };
   const theirs = { key: "s", repo: "github:shore/oars", branch: null };
-  assert.equal(
-    gatheringOf({ repo: "oars", trees: [ours, theirs] }, "shut").key,
-    gatheringOf({ repo: "oars", trees: [theirs, ours] }, "shut").key,
-    "a bare-named cell's group moved with the order of its trees",
-  );
+  // Neither is more its own than the other, so it keeps the word it said.
+  for (const trees of [
+    [ours, theirs],
+    [theirs, ours],
+  ]) {
+    assert.equal(
+      gatheringOf({ repo: "oars", trees }, "shut").key,
+      "#repository.oars",
+      "a bare-named cell's group moved with the order of its trees",
+    );
+  }
 });
 
 it("draws a cell in no network in the network of the cell that started it", () => {

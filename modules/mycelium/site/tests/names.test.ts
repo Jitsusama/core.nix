@@ -98,6 +98,26 @@ it("names a lane whose start-world title was cut short by its purpose, where tha
     { short: "Mend the...", from: "purpose" },
     "a purpose of other words took the place of the window's title",
   );
+  // Each guard alone: a title not cut short, one cut inside rather than at
+  // its end, and a purpose that says no more than the cut kept.
+  const titled = (title: string, purpose: string) =>
+    nameOf({ ...LANE, window: `π - ${SAYS.quest} SKIFF1 ${title}`, purpose }).short;
+  assert.equal(
+    titled("Mend Sails", "Mend Sails and the Jib"),
+    "Mend Sails",
+    "a whole title gave way to a purpose",
+  );
+  assert.equal(
+    titled("Wait... Then Sail", "Wait Then Sail Home"),
+    "Wait... Then Sail",
+    "an ellipsis written inside a title was read as a cut",
+  );
+  assert.equal(
+    titled("Mend Sails...", "Mend Sails"),
+    "Mend Sails...",
+    "a purpose saying only what the cut kept took the title's place",
+  );
+  assert.equal(titled("Mend the\u2026", "Mend the Mainsail"), "Mend the Mainsail");
 });
 
 it("names a cell with no window or title of its own by the best it has, in order", () => {
