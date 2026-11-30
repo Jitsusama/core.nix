@@ -94,6 +94,8 @@ fn stood() -> Stood {
         verify: at("nix"),
         links: at("links"),
         kept: at("taken.json"),
+        // Its image's own mycelium, which is no build of its store.
+        runs: at("mycelium"),
         harness: harness::Places {
             asks: at("asks"),
             profiles: at("profiles"),
@@ -345,15 +347,16 @@ async fn a_build_waits_while_the_one_taken_last_proves_itself() {
 }
 
 /// A machine whose link a take pointed at the build `name` from the
-/// build before, as its node starts again. Pointed without nix, so a
-/// test of a wait runs no program on a paused clock.
+/// build before, as its node starts again, as that build. Pointed
+/// without nix, so a test of a wait runs no program on a paused clock.
 fn restarted_on(name: &str) -> (Stood, PathBuf, PathBuf) {
-    let tern = stood();
+    let mut tern = stood();
     let before = tern.build("iii-mycelium", true);
     std::fs::create_dir(&tern.given.links).expect("its links");
     std::os::unix::fs::symlink(&before, tern.given.links.join(pointed::LINK)).expect("its link");
     let path = tern.build(name, true);
     pointed::point(&tern.given.links, &path).expect("its link is pointed");
+    tern.given.runs = path.join("bin/mycelium");
     (tern, before, path)
 }
 
@@ -469,13 +472,52 @@ fn a_build_started_a_second_time_before_it_proved_itself_is_pointed_back() {
     );
 }
 
+#[test]
+fn a_node_started_as_another_build_than_the_one_taken_points_back_and_runs_on() {
+    let (mut tern, before, path) = restarted_on("nnn-mycelium");
+    // What starts its node reads no link, so it starts the build before.
+    let runs = before.join("bin/mycelium");
+    tern.given.runs.clone_from(&runs);
+    assert_eq!(
+        started::started(&tern.given),
+        Started::Standing,
+        "it runs on as the build it is, with nothing to prove"
+    );
+    assert_eq!(
+        tern.linked(),
+        Some(before),
+        "its link names the build before"
+    );
+    assert_eq!(
+        pointed::read(&tern.given.links),
+        Ok(None),
+        "the record is let go"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"]),
+        (&json!(path), &json!("pointed back")),
+        "its `taken` fact never says a build it doesn't run took: {fact}"
+    );
+    assert_eq!(
+        fact["why"],
+        json!(format!(
+            "its node was started as {}, not as the build taken, so what starts it doesn't \
+             start what its link names",
+            runs.display()
+        ))
+    );
+    assert_eq!(tern.restarts.load(Ordering::SeqCst), 0, "and isn't restarted");
+}
+
 #[tokio::test]
 async fn a_machine_with_no_link_before_is_pointed_back_to_none() {
-    let tern = stood();
+    let mut tern = stood();
     let path = tern.build("mmm-mycelium", true);
     here(&tern.given, &mycelium_at(&path))
         .await
         .expect("it is taken");
+    tern.given.runs = path.join("bin/mycelium");
     assert!(matches!(started::started(&tern.given), Started::Proving(_)));
     assert!(matches!(
         started::started(&tern.given),

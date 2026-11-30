@@ -14135,6 +14135,7 @@ mod tests {
             verify: beside("nix"),
             links: beside("links"),
             kept: beside("taken.json"),
+            runs: beside("mycelium"),
             harness: crate::take::harness::Places {
                 asks: beside("asks"),
                 profiles: beside("profiles"),
