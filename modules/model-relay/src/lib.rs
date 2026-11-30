@@ -2134,15 +2134,7 @@ impl Relay {
             // Dropped while it waits for the answer, as when pi hangs up, it's
             // counted as cancelled here.
             let on_the_way = OnTheWay::sent(&tally, &self.counts);
-            down = (
-                at,
-                number,
-                tally,
-                Went {
-                    bytes: whole.len(),
-                    when: Instant::now(),
-                },
-            );
+            down = (at, number, tally, Went::now(whole.len()));
             let tried = sender.try_send_request(request).await;
             let mut unread = None;
             let failed = match tried {
@@ -2961,6 +2953,16 @@ type Down = (usize, u64, Arc<Tally>, Went);
 struct Went {
     bytes: usize,
     when: Instant,
+}
+
+impl Went {
+    /// A body of `bytes` handed to its connection now.
+    fn now(bytes: usize) -> Went {
+        Went {
+            bytes,
+            when: Instant::now(),
+        }
+    }
 }
 
 /// The request `parts` names with its body `whole`, made afresh each time
