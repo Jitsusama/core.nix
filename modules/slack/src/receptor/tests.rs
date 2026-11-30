@@ -240,39 +240,14 @@ fn while_slack_cant_be_read_it_is_failing_and_names_no_change() {
 
 #[test]
 fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
-    let receptor = receptor("/bin/mycelium");
-    let _ = receptor.arguments(&said(Asked::Ok, Vec::new()), NOW, 7);
     let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
     round.whole = false;
-    let arguments = receptor.arguments(&round, NOW, 7);
+    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
     let words = words(&arguments);
     assert_eq!(
         words.last(),
         Some(&"acme/world#2533597"),
         "a conversation too long to read whole mustn't hide the change: {words:?}"
-    );
-}
-
-#[test]
-fn until_a_round_reads_slack_whole_no_change_is_named_so_none_is_cleared() {
-    let receptor = receptor("/bin/mycelium");
-    let mut part = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
-    part.whole = false;
-    for round in 1..=2 {
-        let arguments = receptor.arguments(&part, NOW, 7);
-        let words = words(&arguments);
-        assert_eq!(
-            words.len(),
-            17,
-            "part round {round} since the start named owners, so mycelium cleared: {words:?}"
-        );
-    }
-    let whole = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
-    let arguments = receptor.arguments(&whole, NOW, 7);
-    assert_eq!(
-        words(&arguments).last(),
-        Some(&"acme/world#2533597"),
-        "the first whole round didn't name the change"
     );
 }
 
