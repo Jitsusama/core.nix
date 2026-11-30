@@ -3712,18 +3712,31 @@ A session started after takes the new harness, and those running
 keep theirs.
 
 `mycelium` is taken by the node's own link, `links/mycelium` in its
-state folder, which its unit resolves as it starts the node. Only a
-build that can prove itself is taken: its own `bin/mycelium ssh
---acts` must name `frame Take`, so one from before takes, or another
-program of that name, is refused. A take never goes back: the build
-says its revision, its commit's time in whole seconds, as the file
+state folder, which its unit resolves as it starts the node. A take
+has a floor, ordered by commit time, not by ancestry: the build says
+its revision, its commit's time in whole seconds, as the file
 `share/mycelium/revision`, inside the signed path, since a cache's
 times are signed by nothing; a build from a tree with no commit to
 time says 0, which is none. One that says none, or a revision older
 than the one the build the node runs says, is refused; one as new is
-taken. Where the node runs no build that says one, as an image's own
-mycelium from before the floor may, any that says one is taken. A
+taken, whichever commit either came of. Where the node runs no build
+that says one, as an image's own mycelium from before the floor may,
+any that says one is taken. One that says a revision more than a day
+past the machine's own clock is refused too: once taken it would be
+the floor, and no build made before then could be taken after it. A
 `harness` is held to its own floor by the harness's unit, not here.
+Then, and only of a build the floor passed, the node runs the build's
+own program: only a build that can prove itself is taken, so its
+`bin/mycelium ssh --acts` must name `frame Take`, and one from before
+takes, or another program of that name, is refused.
+
+The floor refuses the build before a bad one, so the way back from a
+build that passed its trial and is wrong all the same is by hand, on
+the machine: make `links/mycelium` a link to what
+`links/mycelium.before` names, which nix keeps rooted, or take the
+link away where there is none, for the image's own mycelium; see that
+no `links/mycelium.was` is left, and restart the node.
+
 The node has nix root the build
 the link names as `links/mycelium.before`, and the build taken as
 `links/mycelium.taken` (`nix-store --add-root`), since nix collects

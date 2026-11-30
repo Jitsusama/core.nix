@@ -32,7 +32,11 @@
 //! a later fix is no less signed. A cache's times are signed by
 //! nothing, so the age comes from inside the build, its commit's time
 //! as [`REVISION`] says it, and a build older than the one the node
-//! runs, or saying none, is refused.
+//! runs, or saying none, is refused, before its own program is run to
+//! ask what it knows. That orders builds by when they were committed,
+//! not by which came of which. One timed more than a day past this
+//! machine's clock is refused too, since it would be the floor for
+//! every build made before then.
 //!
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
@@ -87,6 +91,10 @@ const SAYS_WITHIN: Duration = Duration::from_secs(10);
 /// The file in a build that says its revision, the time of the commit
 /// it was built from in whole seconds, as `nix/package.nix` writes it.
 pub const REVISION: &str = "share/mycelium/revision";
+
+/// How far past this machine's clock a build's revision may be: a
+/// builder's clock may run ahead of a node's, by far less than a day.
+const AHEAD: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// The line of `mycelium ssh --acts` that a build knowing a take says.
 const TAKES: &str = "frame Take";
@@ -389,9 +397,11 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
         }
     }
     fetched(given, &take.path, Some(&given.links.join(pointed::TAKEN))).await?;
-    takes_builds(&take.path).await?;
     let ran = build_of(&given.store, &given.runs);
-    floor(&take.path, ran.as_deref())?;
+    let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0);
+    // Before its own program is asked anything: the floor only reads.
+    floor(&take.path, ran.as_deref(), now)?;
+    takes_builds(&take.path).await?;
     pointed::point(&given.links, &take.path, ran.as_deref()).map_err(|error| {
         format!(
             "{} couldn't be pointed at {path}: {error}",
@@ -453,8 +463,11 @@ async fn takes_builds(path: &Path) -> Result<(), String> {
 
 /// Why the build at `path` would take the node back, if it would: it
 /// says no revision, or one older than the build `ran` says, where the
-/// node runs a build that says one.
-fn floor(path: &Path, ran: Option<&Path>) -> Result<(), String> {
+/// node runs a build that says one. Or why it would keep the node from
+/// going on: it says one more than [`AHEAD`] after `now`, in seconds
+/// as a revision counts them, and once taken would be the floor for
+/// every build timed before it.
+fn floor(path: &Path, ran: Option<&Path>, now: u64) -> Result<(), String> {
     let Some(revision) = revision_of(path) else {
         return Err(format!(
             "{} says no revision in {REVISION}, as every build that keeps take's floor does, \
@@ -462,6 +475,13 @@ fn floor(path: &Path, ran: Option<&Path>) -> Result<(), String> {
             path.display()
         ));
     };
+    if revision > now.saturating_add(AHEAD.as_secs()) {
+        return Err(format!(
+            "{} is revision {revision}, more than a day after {now}, the time by this \
+             machine's clock, so it isn't taken: once it was, no build timed before it could be",
+            path.display()
+        ));
+    }
     match ran.and_then(revision_of) {
         Some(running) if revision < running => Err(format!(
             "{} is revision {revision}, older than the {running} this node runs, so it isn't \
