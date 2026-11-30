@@ -895,6 +895,37 @@ mod tests {
     }
 
     #[test]
+    fn a_wide_opening_is_cut_at_two_lines_by_its_cells() {
+        // A question in a wide script takes two cells a letter, and its
+        // cut tail is measured the same way, as it is where the script
+        // puts no space between its words, and one is broken across lines.
+        let spaced = "港湾のビルドをマージしていいですか ".repeat(20);
+        let unspaced = spaced.replace(' ', "");
+        for (asked, width) in [&spaced, &unspaced]
+            .into_iter()
+            .flat_map(|asked| [40, 60, 80].map(|width| (asked, width)))
+        {
+            let drawn = drawn(&records(asked), &look(), Some(width));
+            let long: Vec<&str> = drawn
+                .lines()
+                .filter(|line| crate::swarm::drawn_width(line) > width)
+                .collect();
+            assert!(
+                long.is_empty(),
+                "lines past {width} columns: {long:?}\n{drawn}"
+            );
+            let said: Vec<&str> = drawn
+                .lines()
+                .filter(|line| line.starts_with("    "))
+                .collect();
+            assert!(
+                said.len() == 3 && said[1].ends_with('\u{2026}'),
+                "the wide question isn't cut at two lines, then the hold's one, at {width}:\n{drawn}"
+            );
+        }
+    }
+
+    #[test]
     fn no_line_passes_the_terminal_and_a_long_opening_is_cut_at_two_lines() {
         for width in [40, 60, 80] {
             let drawn = drawn(&records(ASKED), &look(), Some(width));
@@ -991,6 +1022,46 @@ mod tests {
                     && crate::swarm::drawn_width(heading) <= width
                     && !heading.contains("deadbeef"),
                 "the wait or the id was lost at {width}:\n{drawn}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_wide_name_is_cut_in_cells_before_the_wait_and_the_id() {
+        // A name of Han characters takes two cells each, so cut by its
+        // characters it would push the wait and the id past the edge. At
+        // 50 the lead leaves one cell, too few for one, so none is drawn;
+        // at 51 the lead leaves two, room for one exactly, so a room a
+        // cell short draws none; at 80 fifteen are, and a sixteenth would
+        // straddle the mark. A room a cell long draws one at 50 and a
+        // sixteenth at 80, so each row bounds a side.
+        let mut wide = asked_of(&["SKIFF1"], 5, "c0cd280e");
+        wide["waiting_on"] = json!(["港湾".repeat(20)]);
+        for (width, expected) in [
+            (
+                50,
+                "  12:05  TERN01 asks\u{2026}, 25 min so far  [c0cd280e]".to_owned(),
+            ),
+            (
+                51,
+                "  12:05  TERN01 asks 港\u{2026}, 25 min so far  [c0cd280e]".to_owned(),
+            ),
+            (
+                80,
+                format!(
+                    "  12:05  TERN01 asks {}港\u{2026}, 25 min so far  [c0cd280e]",
+                    "港湾".repeat(7)
+                ),
+            ),
+        ] {
+            let drawn = drawn(&[wide.clone()], &look(), Some(width));
+            let heading = drawn
+                .lines()
+                .find(|line| line.starts_with("  12:05"))
+                .expect("the question's line");
+            assert_eq!(
+                heading, expected,
+                "at {width} the name wasn't cut to its cells:\n{drawn}"
             );
         }
     }
