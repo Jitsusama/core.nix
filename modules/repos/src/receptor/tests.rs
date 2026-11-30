@@ -89,14 +89,14 @@ fn only_the_realms_own_owners_count_matched_as_github_matches_them() {
         "gitlab:kestrel-co/tool",
         "kestrel-co/tool",
     ]
-    .map(|key| work.hold(key));
+    .map(|key| holds(&work, key));
     assert_eq!(
         held,
         [true, true, false, false, false, false, false],
         "an owner outside the realm, or listed for two, was counted"
     );
     assert!(
-        !Owners::of(DECLARED, "elsewhere").hold("github:kestrel-co/tool"),
+        !holds(&Owners::of(DECLARED, "elsewhere"), "github:kestrel-co/tool"),
         "a realm the machine didn't list held another's owner"
     );
 }
@@ -112,12 +112,12 @@ fn owners_with_whitespace_among_them_count_nowhere() {
     ] {
         let personal = Owners::of(split, "personal");
         assert!(
-            !personal.hold("github:jsama/tool") && !personal.hold("github:shared/tool"),
+            !holds(&personal, "github:jsama/tool") && !holds(&personal, "github:shared/tool"),
             "owners declared with whitespace counted: {split:?}"
         );
     }
     assert!(
-        Owners::of(DECLARED, "personal").hold("github:jsama/tool"),
+        holds(&Owners::of(DECLARED, "personal"), "github:jsama/tool"),
         "owners declared as one word didn't count"
     );
 }

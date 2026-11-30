@@ -27,7 +27,7 @@
 use std::ffi::OsString;
 use std::time::Duration;
 
-use receptor_say::{Source, Speaker, State, Told};
+use receptor_say::{Owners, Source, Speaker, State, Told, named};
 
 use crate::messages::Raised;
 use crate::unreads::{self, Said};
@@ -45,53 +45,8 @@ const HOUR: u64 = 3_600_000;
 /// this for a receptor.
 const MOST_ITEMS: usize = 200;
 
-/// The longest owner or repository name mycelium takes.
-const LONGEST_NAME: usize = 100;
-
 /// The longest host name DNS allows.
 const LONGEST_HOST: usize = 253;
-
-/// The owners whose changes are the realm's, as the machine declares them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Owners(Vec<String>);
-
-impl Owners {
-    /// The owners `declared` lists for `realm`, as `realm=owner,owner`
-    /// separated by `;`, less any it lists for another realm too: the
-    /// shape repos' GitHub receptor reads, for the same reason. It's one
-    /// word, since systemd splits an unquoted `Environment=` at
-    /// whitespace, so a value holding any holds nobody.
-    pub fn of(declared: &str, realm: &str) -> Self {
-        if declared.contains(char::is_whitespace) {
-            return Self(Vec::new());
-        }
-        let listed: Vec<(&str, Vec<&str>)> = declared
-            .split(';')
-            .filter_map(|one| one.split_once('='))
-            .map(|(realm, owners)| (realm, owners.split(',').filter(|o| !o.is_empty()).collect()))
-            .collect();
-        let elsewhere = |owner: &str| {
-            listed.iter().any(|(other, owners)| {
-                *other != realm && owners.iter().any(|o| o.eq_ignore_ascii_case(owner))
-            })
-        };
-        Self(
-            listed
-                .iter()
-                .filter(|(one, _)| *one == realm)
-                .flat_map(|(_, owners)| owners.iter().copied())
-                .filter(|owner| !elsewhere(owner))
-                .map(str::to_owned)
-                .collect(),
-        )
-    }
-
-    /// Whether `owner` is one of these, ASCII case aside, as GitHub
-    /// matches one.
-    fn hold(&self, owner: &str) -> bool {
-        self.0.iter().any(|one| one.eq_ignore_ascii_case(owner))
-    }
-}
 
 /// The hosts whose pull requests a link may name, as the machine declares
 /// them.
@@ -210,20 +165,6 @@ fn spelled(link: &str, hosts: &Hosts) -> Option<String> {
     sound.then(|| format!("{owner}/{name}#{number}"))
 }
 
-/// Whether `word` is an owner or a repository name as mycelium takes one:
-/// its letters, at most [`LONGEST_NAME`] of them and not dots alone. One
-/// opening with a dash is refused too, since mycelium would read it as a
-/// flag of its own.
-fn named(word: &str) -> bool {
-    !word.is_empty()
-        && word.len() <= LONGEST_NAME
-        && !word.starts_with('-')
-        && word.bytes().any(|letter| letter != b'.')
-        && word
-            .bytes()
-            .all(|letter| letter.is_ascii_alphanumeric() || b"-_.".contains(&letter))
-}
-
 /// How many there are, as mycelium counts.
 fn count<T>(items: impl Iterator<Item = T>) -> u64 {
     u64::try_from(items.count()).unwrap_or(u64::MAX)
@@ -252,7 +193,7 @@ impl Receptor {
         let realm = realm?.into_string().ok()?;
         let hosts = Hosts::of(&hosts?.into_string().ok()?);
         let owners = Owners::of(&owners?.into_string().ok()?, &realm);
-        if hosts.0.is_empty() || owners.0.is_empty() {
+        if hosts.0.is_empty() || owners.is_empty() {
             return None;
         }
         Some(Self {
@@ -280,11 +221,9 @@ impl Receptor {
             .arguments_with(told, EVERY, pid, self.items(said, told.state))
     }
 
-    /// The words naming the changes, after the counts: each owner that may
-    /// be named, the declared ones mycelium takes and those the items
-    /// spell, as `--owner`, then each change as `--item`. The owners are
-    /// named even with no item, so mycelium clears what it kept. None is
-    /// said while Slack couldn't be read, since a change then is missing
+    /// The words naming the changes, after the counts, as
+    /// `Owners::naming` words them. None is said while Slack couldn't be
+    /// read, since a change then is missing
     /// rather than answered, and clearing it would feed its cell again
     /// once Slack came back. A round Slack answered only in part still
     /// names them, since every message held is kept across rounds until
@@ -293,25 +232,7 @@ impl Receptor {
         if state == State::Failing {
             return Vec::new();
         }
-        let asked = asked(said, &self.hosts, &self.owners);
-        let mut owners: Vec<&str> = self
-            .owners
-            .0
-            .iter()
-            .map(String::as_str)
-            .filter(|owner| named(owner))
-            .collect();
-        owners.extend(
-            asked
-                .iter()
-                .filter_map(|item| item.split_once('/'))
-                .map(|(owner, _)| owner),
-        );
-        owners.sort_unstable();
-        owners.dedup();
-        let owners = owners.into_iter().flat_map(|owner| ["--owner", owner]);
-        let items = asked.iter().flat_map(|item| ["--item", item.as_str()]);
-        owners.chain(items).map(OsString::from).collect()
+        self.owners.naming(&asked(said, &self.hosts, &self.owners))
     }
 
     /// Says what a round read at `now`.
