@@ -197,6 +197,13 @@ impl Memory {
         self.held().asks_garbled.insert(machine.to_owned());
     }
 
+    /// Takes `machine`'s ask mark away, as a hand removing its file would.
+    pub fn remove_ask(&self, machine: &str) {
+        let mut held = self.held();
+        held.asks_garbled.remove(machine);
+        held.superseded.remove(machine);
+    }
+
     /// Writes an ask for `machine`'s claim marked `mark`, over whatever
     /// mark stood, as a link in a process of its own would, its clock
     /// gone back to it.

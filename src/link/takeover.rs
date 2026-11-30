@@ -199,6 +199,31 @@ mod tests {
         );
     }
 
+    // #653's look (B): a mark taken away after the claim was taken is
+    // gone as a garbled one is, so the next ask at the kept mark is seen.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_over_a_removed_mark_is_seen_even_at_the_mark_kept() {
+        let skiff = Memory::default();
+        skiff.supersede("kestrel").expect("a memory store asks");
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        let Asked::Stood(Some(kept)) = asked else {
+            panic!("the ask that stood reads as {asked:?}");
+        };
+        skiff.remove_ask("kestrel");
+        let mut waiting = std::pin::pin!(superseded(&skiff, "kestrel", asked));
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, &mut waiting).await;
+        assert!(
+            seen.is_err(),
+            "a mark taken away let go a claim no link asked for"
+        );
+        skiff.ask_at("kestrel", kept);
+        let seen = tokio::time::timeout(PATIENCE, waiting).await;
+        assert!(
+            seen.is_ok(),
+            "an ask at the kept mark, over one taken away, went unseen for {PATIENCE:?}"
+        );
+    }
+
     // #653's look (D): only a mark that holds none ends the one kept; a
     // read that fails otherwise, then reads the same mark, lets nothing go.
     #[tokio::test(start_paused = true)]
