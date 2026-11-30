@@ -740,7 +740,7 @@ impl Chooser {
         if let Some(judged) = self.judge(now, (point, measured), judging) {
             return judged;
         }
-        if self.holds_still(now, point, failing) {
+        if self.holds_still(now, point, failing, carrying) {
             self.held = failing.then(|| point.to_owned());
             return Choice::Stay;
         }
@@ -872,7 +872,8 @@ impl Chooser {
     }
 
     /// Whether the card stays where it is whatever else it hears: a link
-    /// not failing holds until the last move settles, and a card just sent
+    /// not failing holds until the last move settles, unless it carried
+    /// badly its last two minutes past arriving, and a card just sent
     /// back leaves a failing link only once a whole span since says it's
     /// failing, as echoes lost on the way back may fall in the first, and
     /// the point it left was just judged no better. Only that span is: a
@@ -881,13 +882,18 @@ impl Chooser {
     /// back on the point by the next choice, so the hold then ends as a
     /// keep-off that yields gives way. A roam back landing later starts
     /// `young` on landing, so the keep-off holds up to that much longer.
-    fn holds_still(&self, now: Instant, point: &str, failing: bool) -> bool {
+    /// A settle held through carrying badly kept a call on a bad point: at
+    /// 08:12 on 30 Nov 2026 a trial on a 2.4 GHz radio stood on a quick
+    /// span, then carried video at 147 to 240 ms at p95 from 08:13 to
+    /// 08:16, held there by the settle, where video on the 5 GHz radio it
+    /// left had carried 11 to 27 ms.
+    fn holds_still(&self, now: Instant, point: &str, failing: bool, carrying: Carrying) -> bool {
         if failing {
             self.back_to.as_ref().is_some_and(|(to, back)| {
                 to == point && now.saturating_duration_since(*back) < SPAN
             })
         } else {
-            !self.settled(now)
+            !self.settled(now) && carrying != Carrying::Badly
         }
     }
 
@@ -3418,6 +3424,36 @@ pub(crate) mod tests {
         let after = chooser.choose(at + minute * 2, (HALL, &worse, -53, CH52), &narrower, false);
 
         assert_ne!(after, Choice::Back(DESK.into()), "its trial ended unjudged");
+    }
+
+    #[test]
+    fn a_trial_that_stood_and_then_carries_badly_leaves_inside_its_settle() {
+        let mut chooser = after_a_bad_minute(NEAR);
+        let start = Instant::now();
+        let desk = [desk_at(-45, Some(carried(20, 0.0)))];
+        let slow = carried(150, 0.0);
+        let tried = chooser.choose(start, (NEAR, &slow, -45, CH6), &desk, false);
+        assert_eq!(tried, Choice::Try(DESK.into()), "the first move is asked");
+
+        let minute = Duration::from_secs(60);
+        let well = carried(20, 0.0);
+        let stood = chooser.choose(start + TRIAL, (DESK, &well, -45, CH52), &[], false);
+        assert_eq!(stood, Choice::Stay, "the trial stands, carrying well");
+
+        let hall = [hall(-46, Some(20), Some(carried(20, 0.0)))];
+        let lossy = carried(60, 5.0);
+        let mut choices = Vec::new();
+        for at in [start + TRIAL + minute, start + TRIAL + minute * 2] {
+            chooser.took_minute(at, DESK, &lossy);
+            choices.push(chooser.choose(at, (DESK, &lossy, -45, CH52), &hall, false));
+        }
+
+        assert!(TRIAL + minute * 2 < SETTLE, "both inside the settle");
+        assert_eq!(
+            choices,
+            [Choice::Stay, Choice::Try(HALL.into())],
+            "one bad minute holds, two running leave"
+        );
     }
 
     #[test]
