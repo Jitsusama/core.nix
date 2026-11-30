@@ -2804,6 +2804,10 @@ struct Shared<S> {
     /// Told after each judgement apart whether what this machine holds is
     /// at work, so the node's loop keeps it awake by what was just read.
     judged: mpsc::UnboundedSender<bool>,
+    /// How many judgements apart have begun and which last ended, so an
+    /// ask that weighs who may reopen what waits for one begun after it
+    /// ([`Shared::judged_since_asked`]).
+    judgements: Arc<Judgements>,
 }
 
 /// What changes each time the node's sessions or the realm's machines may
@@ -2964,6 +2968,7 @@ impl<S: Clone> Clone for Shared<S> {
             to_read: self.to_read.clone(),
             judging: Arc::clone(&self.judging),
             judged: self.judged.clone(),
+            judgements: Arc::clone(&self.judgements),
         }
     }
 }
@@ -3547,6 +3552,21 @@ impl Reads {
         asked.running
     }
 }
+
+/// The judgements apart of this machine's sessions, each numbered as it
+/// begins: `begun` counts those begun, and `ended` says the number of the
+/// last to end, which a waiting ask watches.
+#[derive(Default)]
+struct Judgements {
+    begun: std::sync::atomic::AtomicU64,
+    ended: watch::Sender<u64>,
+}
+
+/// The longest an ask that weighs a reopening waits for a judgement of
+/// the sessions begun after it ([`Shared::judged_since_asked`]): the
+/// presence folder waited on a contended disk for seconds on 29
+/// November, and one past this is refused rather than judged stale.
+const JUDGED_WITHIN: Duration = Duration::from_secs(60);
 
 /// A read running ([`Reads::begin`]), which ends where it panics too, so
 /// the next ask reads again.
@@ -4493,6 +4513,7 @@ impl<S: Store> Shared<S> {
             to_read,
             judging: Arc::default(),
             judged,
+            judgements: Arc::default(),
         };
         let kept = Kept {
             sharing,
@@ -4592,7 +4613,15 @@ impl<S: Store> Shared<S> {
         Some(tokio::task::spawn_blocking(move || {
             let judging = Reading(&shared.judging);
             loop {
+                // Numbered before it reads, so a pass numbered past what
+                // an ask saw began reading after that ask.
+                let pass = shared
+                    .judgements
+                    .begun
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                    + 1;
                 shared.read_sessions();
+                shared.judgements.ended.send_replace(pass);
                 // A node whose loop has ended keeps nothing awake.
                 let _ = shared.judged.send(shared.holds_work());
                 if !judging.0.again() {
@@ -4600,6 +4629,32 @@ impl<S: Store> Shared<S> {
                 }
             }
         }))
+    }
+
+    /// Waits for a judgement of the sessions begun after this ask, asking
+    /// for one, so who may reopen what is weighed from a presence written
+    /// just before the ask, never from the judgement before it: a session
+    /// that ended a moment ago, or an asker that just wrote its own
+    /// presence, would be judged as it stood before. Refused where none
+    /// ends within [`JUDGED_WITHIN`], since a reopening weighed stale may
+    /// slip its fence.
+    async fn judged_since_asked(&self) -> Result<(), String> {
+        let asked = self
+            .judgements
+            .begun
+            .load(std::sync::atomic::Ordering::SeqCst);
+        let mut ended = self.judgements.ended.subscribe();
+        drop(self.judge_sessions_apart());
+        let judged = async { ended.wait_for(|pass| *pass > asked).await.map(|_| ()) };
+        match tokio::time::timeout(JUDGED_WITHIN, judged).await {
+            Ok(Ok(())) => Ok(()),
+            Ok(Err(_)) | Err(_) => Err(format!(
+                "the sessions on {} weren't judged again within {} s, so who may reopen what \
+                 can't be told yet; ask again",
+                self.machine,
+                JUDGED_WITHIN.as_secs()
+            )),
+        }
     }
 
     /// Judges every session again and sends what changed, with what is
@@ -9244,6 +9299,9 @@ impl<S: Store> Shared<S> {
         reopening: Option<&(String, String)>,
     ) -> Option<Result<(), String>> {
         let (machine, session) = reopening?;
+        if let Err(why) = self.judged_since_asked().await {
+            return Some(Err(why));
+        }
         let proved = self.session_alone().await;
         let all = self.lock().state.sessions();
         let gone = || {
@@ -9644,6 +9702,10 @@ impl<S: Store> Shared<S> {
         // first, an ask could judge the holders from before the start
         // and take the hold just after it was let go (followup 52).
         let mut holds = self.hold_reopenings(&sessions, None, &begins)?;
+        // Judged from sessions read after the holds were taken, so a
+        // session that ended, or a start that left its presence, just
+        // before this ask is seen as it is now.
+        self.judged_since_asked().await?;
         let judging = match judged {
             Some(ended_here) => self.reopenable(&sessions, &begins, ended_here),
             None => self.carried_unbegun(&sessions).map(|()| Vec::new()),
