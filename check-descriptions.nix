@@ -648,8 +648,8 @@
     and tells a merge's owner once when no Mac compared its Mac checks, saying how to run them,
     and says how far the machines' loads spread over the hour, each machine's share busiest first
     and the minutes each of balance's flags was held, from the newer definition alone, and a
-    file it keeps is named in one of its files outside its tests, or listed with the files that
-    name it until it is
+    JSON record it keeps is named in one of its files outside its tests, or listed with the
+    files that name it until it is
   '';
   cadence-hour-finds-nix-store = ''
     the hour's unit has the Nix of the user's config on its PATH, so it can list the closure of
@@ -2882,8 +2882,8 @@
     is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
     seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
     into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
-    them and no field attribute but default, which a scan shown to refuse eleven other layouts
-    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    them and no field attribute but default or skip, a skipped field left out as never read
+    from the file, which a scan shown to refuse eleven other layouts reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
     the lend takes, and the one it writes where none is said, are the lowercased variants of
     the lender's Kind and the one marked default, read from an enum that derives Deserialize
     with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
@@ -2894,8 +2894,8 @@
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
-    budget or pricing none, and a machine lending models only beside a forge, each still meeting
-    every assertion; a lend whose every models budget is priced and watched and whose machines
+    budget or pricing none, a machine lending models only beside a forge, and one handed an
+    uncapped models budget, each still meeting every assertion; a lend whose every models budget is priced and watched and whose machines
     are capped is warned of by neither warning, nor is a machine lending only a forge or its
     forge budget; a price leaving its cache's prices unset is written without them, and a model
     with any of its four prices at nothing is refused by the option's type; a
@@ -2905,7 +2905,8 @@
     key packages are taken, and a lend with no realm, naming a budget it lacks, with a prefix that
     is empty, starts another, either way round, or is named twice, a key that is empty or whose
     program is outside the store, climbs out of it with .. or is named as text no package keeps
-    alive, a whole upstream or one with a dot part, a host with a scheme, a header holding a
+    alive, a machine handed a budget the lend lacks or a forge budget, a whole upstream or one
+    with a dot part, a host with a scheme, a header holding a
     space, a budget of a kind the lender lacks, or a path of / or /* alone or holding .. is
     refused, each by its own message or the option's type
   '';
@@ -3885,6 +3886,12 @@
     harness's program, with the build proving the realm's node takes it, while its hosts and
     every process of a realm that names none keep V8's own growth, and 10 and 100 percent are
     taken while 9 and 101 are refused outright
+  '';
+  pi-conversations-cap-the-young-generation = ''
+    a realm's conversationSemiSpaceMb reaches each of its conversations' own processes, attended
+    and background, as V8's --max-semi-space-size before the harness's program, while its hosts
+    and every process of a realm that names none keep V8's own, and 0, 12 and 32 MB, which V8
+    wouldn't keep as given, are refused
   '';
   pi-conversations-refuse-a-node-without-growth = ''
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its

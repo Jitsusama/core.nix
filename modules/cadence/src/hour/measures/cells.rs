@@ -510,10 +510,12 @@ pub fn mid_resume(measures: &mut [Measure], started: Option<&[i64]>, now: i64) {
 
 /// The cells `mycelium-map-check --json` says the map draws wrongly, from
 /// its exit and what it printed; unjudged where it couldn't read the node
-/// or didn't run.
+/// or didn't run. Each cell's line names the check's own reason, so the
+/// headline lists none: the check adds reasons, as "unnamed" and
+/// "ungrouped" came with core #7537, and a list here goes stale.
 #[must_use]
 pub fn mapped(exit: Option<i32>, out: &str, fallback: &str) -> Measure {
-    let says = "cells the map draws wrongly: alone, on an unnamed network or out of reach";
+    let says = "cells the map draws wrongly, each with the map check's reason";
     // Exit 2 is the check failing to read the node, which says nothing of
     // the map: H2VYOB's contract of 16 November.
     let read: Option<Value> = matches!(exit, Some(0 | 1))
@@ -1213,6 +1215,23 @@ pub(super) mod tests {
                 ]
             ),
             "the check's failures were misread"
+        );
+        // A reason the check added later counts as well, under the
+        // fallback where it names no owner, and the headline names none.
+        let later = json!({"at": "", "cells": 40, "count": 1, "failures": [
+            {"cell": "CCCCCC", "orchestration": null, "owner": null, "why": "ungrouped"},
+        ]})
+        .to_string();
+        let later = mapped(Some(1), &later, "F");
+        assert_eq!(
+            (later.now, later.behind.clone()),
+            (1.0, vec!["CCCCCC ungrouped · F".to_owned()]),
+            "a reason the check added later was misread"
+        );
+        assert!(
+            !later.says.contains("alone") && !later.says.contains("out of reach"),
+            "the headline lists reasons the check may outgrow: {}",
+            later.says
         );
         let none = json!({"at": "", "cells": 40, "count": 0, "failures": []}).to_string();
         assert_eq!(mapped(Some(0), &none, "F").now, 0.0, "a clean map counted");

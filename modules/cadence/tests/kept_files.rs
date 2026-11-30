@@ -7,6 +7,10 @@
 //! when it came wait on a list, each with its files, until each is read
 //! through one module; a listed name that gains a file, or keeps only one,
 //! fails too, so the list stays true and each name leaves it once fixed.
+//! It pins where a name is spelled, not who opens the file: a module that
+//! takes the name from the keeper's constant and reads the file its own way
+//! passes, as unproven.rs does with probes.jsonl and switches.jsonl
+//! (#6959's round, F171).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -18,7 +22,6 @@ const SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src");
 /// Each kept file's name more than one file of `src` names today, with
 /// those files, waiting to be read through the one module that keeps it.
 const WAITING: &[(&str, &[&str])] = &[
-    ("asks.jsonl", &["axes/asks.rs", "hour.rs"]),
     ("collection.json", &["axes/landings.rs", "hour.rs"]),
     (
         "findings.jsonl",
@@ -44,10 +47,13 @@ const WAITING: &[(&str, &[&str])] = &[
 
 /// Names different files share, each in a folder of its own, so the files
 /// naming one aren't two readers of one thing and wait on nothing. Of
-/// `hour.json`, `hour.rs` reads the hour's own, code-health's and
-/// pain-points', and `hour/measures/apps.rs` apps-under-load's, which
-/// `hour.rs` reads through it.
-const APART: &[(&str, &[&str])] = &[("hour.json", &["hour.rs", "hour/measures/apps.rs"])];
+/// `hour.json`, `hour.rs` reads the hour's own and code-health's,
+/// `hour/measures/apps.rs` apps-under-load's and `hour/measures/pains.rs`
+/// pain-points', which `hour.rs` reads through them.
+const APART: &[(&str, &[&str])] = &[(
+    "hour.json",
+    &["hour.rs", "hour/measures/apps.rs", "hour/measures/pains.rs"],
+)];
 
 /// The names on either list, with the files each is listed with.
 fn on_the_lists() -> impl Iterator<Item = &'static (&'static str, &'static [&'static str])> {
@@ -55,7 +61,7 @@ fn on_the_lists() -> impl Iterator<Item = &'static (&'static str, &'static [&'st
 }
 
 #[test]
-fn no_kept_file_gains_a_second_reader() {
+fn no_kept_file_s_name_is_spelled_in_a_second_file() {
     let listed: BTreeSet<&str> = on_the_lists().map(|(name, _)| *name).collect();
     let new: Vec<String> = readers(Path::new(SOURCE))
         .into_iter()
@@ -152,6 +158,20 @@ fn test_code_names_no_reader() {
         ["stand_in"],
         "a test module kept in a file of its own isn't found"
     );
+    // A test's variant, arm or one-line item ends on its own line, so what
+    // follows it is still read (#6959's round, F164, F173, F179, F184).
+    let shapes = "enum Runs {\n    #[cfg(test)]\n    Newest,\n    Generation,\n}\n\
+                  fn variant() { open(\"variant.json\") }\n\
+                  fn arm(r: Runs) {\n    match r {\n        #[cfg(test)]\n        \
+                  Runs::Newest => 1,\n        Runs::Generation => open(\"arm.json\"),\n    }\n}\n\
+                  #[cfg(test)]\n\
+                  fn one() { open(\"one.json\") }\n\
+                  fn line() { open(\"line.json\") }\n";
+    assert_eq!(
+        names(&outside_tests(shapes).0),
+        ["variant.json", "arm.json", "line.json"],
+        "what follows a test's variant, arm or one-line item went unread, or the item was read"
+    );
     let tests = BTreeSet::from([format!("{}stand_in", folder_of("hour/measures.rs"))]);
     for path in [
         "hour/tests.rs",
@@ -242,8 +262,9 @@ fn is_test(path: &str, tests: &BTreeSet<String>) -> bool {
 
 /// A file's text less each item marked `#[cfg(test)]`, from the mark to
 /// the line closing the item at its own indent, or to the item's own line
-/// when it ends there; and the names of the modules so marked that are
-/// kept in files of their own.
+/// when it ends there: on a `;` or a `,`, as a variant, field or arm does,
+/// or with its braces closed; and the names of the modules so marked that
+/// are kept in files of their own.
 fn outside_tests(text: &str) -> (String, Vec<String>) {
     let indent = |line: &str| line.len() - line.trim_start().len();
     let mut kept = String::new();
@@ -266,6 +287,10 @@ fn outside_tests(text: &str) -> (String, Vec<String>) {
             if let Some(name) = module.nth(1) {
                 modules.push(name.trim_end_matches(';').to_owned());
             }
+            continue;
+        }
+        let braces = item.matches('{').count();
+        if item.trim_end().ends_with(',') || (braces > 0 && braces == item.matches('}').count()) {
             continue;
         }
         let at = indent(item);

@@ -8,7 +8,7 @@
 //! measure's lines by owner, is filed and closed by rules of its own, and
 //! its tests sit beside them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::DAY;
 use crate::findings::Entry;
@@ -20,7 +20,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, SLIPS, UNRUN, UNSEEN, UNTESTED, apps,
-    causes, held_for_good, held_unseen, holds, rounds, ruled, site, told_late, unproven, worst,
+    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, told_late, unproven,
+    worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -55,6 +56,16 @@ pub(super) const RULED_HOURLY: usize = 6;
 /// the timer's fall out of the next timer's count too, so that hour may
 /// send up to its cap again.
 const RULED_SPELL: i64 = 50 * 60;
+
+/// How many owners of slipped dates, dates at risk and holds one hour
+/// newly asks, across those measures, the oldest line's owner first, the
+/// rest left to the hours after. Split by owner, the first hour after
+/// the split went live would wake every owner of a day's backlog at once,
+/// and pass each ended one's ask to the same orchestrator, one question
+/// each (#7532's whole round, F61, F86 and F87). Counted from the asks
+/// the ledger holds over a [`RULED_SPELL`], as [`RULED_HOURLY`] is, so a
+/// second run in the hour asks only what is left of the cap.
+pub(super) const OWNERS_HOURLY: usize = 6;
 
 /// The kind of what the hour files for its owner by name, red lines among
 /// them, marked `red`: those go late as one count, and which keep a late
@@ -342,7 +353,24 @@ fn filed_by_kind(m: &Measure, rank: Option<usize>, says: String) -> Vec<Filed> {
     if let Some(what) = on_the_way(&m.key) {
         return vec![on_the_way_asked(m, &what, says)];
     }
-    let owners = by_owner(m);
+    let mut owners: Vec<(String, Vec<String>)> = by_owner(m).into_iter().collect();
+    // A slip's, a date at risk's or a hold's lines come oldest first, so
+    // their owners are asked in that order under [`OWNERS_HOURLY`], each
+    // by the first line [`by_owner`] gave them: by its owner, as two
+    // owners' lines can read alike (#7554's round, F2).
+    if by_line(m) {
+        let first = |owner: &str| {
+            m.behind
+                .iter()
+                .position(|line| {
+                    line.rsplit_once(" · ").is_some_and(|(_, by)| {
+                        (if by.is_empty() { m.owner.as_str() } else { by }) == owner
+                    })
+                })
+                .unwrap_or(usize::MAX)
+        };
+        owners.sort_by_key(|(owner, _)| first(owner));
+    }
     let (is, yours) = told_as(rank);
     if !owners.is_empty() {
         return owners
@@ -727,12 +755,16 @@ fn routed(m: &Measure) -> bool {
 /// Whether `m` is a slip measure whose lines each name their owner, and
 /// whose owner's ask closes once none of its lines names them, as a
 /// cell's does.
-/// Only the slips of each kind are: not the parked asks' count, whose
-/// lines are rulings, whatever its key opens with (#7532's round, F3).
+/// Only the slips and the dates at risk of each kind are: not the parked
+/// asks' count, whose lines are rulings, whatever its key opens with
+/// (#7532's round, F3). Filed whole, the soonest date's owner was asked
+/// of every other owner's (#7532's whole round, F85). No hour counts the
+/// carried kind yet; it's named so one that does isn't filed whole again
+/// (#7532's whole round, F68).
 fn by_line(m: &Measure) -> bool {
     let slips = [Tracking::His, Tracking::Derived, Tracking::Carried]
         .into_iter()
-        .any(|which| m.key == which.key(SLIPS));
+        .any(|which| m.key == which.key(SLIPS) || m.key == which.key(at_risk::KEY));
     m.class == Class::Slip && (slips || m.key == holds::KEY)
 }
 
@@ -1217,6 +1249,55 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
     (!owed_already && !held_by_why).then_some(heard)
 }
 
+/// The owner a slip's, a date at risk's or a hold's ask `key` of `m` is
+/// put to, or none when `m` isn't split by line or `key` isn't its.
+fn owner_in<'k>(m: &Measure, key: &'k str) -> Option<&'k str> {
+    by_line(m)
+        .then(|| key.strip_prefix(&format!("hour:{}:", m.key)))
+        .flatten()
+}
+
+/// Which of `filings`' asks of the owners of slips, dates at risk and
+/// holds go out this hour, by key: at most [`OWNERS_HOURLY`] owners in a
+/// [`RULED_SPELL`], those asked already within it counted. They're taken
+/// in turns across measures, each one's oldest first, so a backlog of
+/// one kind can't starve a hold that lasts two hours, and an owner
+/// already counted takes no second place (#7554's round, F1, F3).
+fn owners_asked(
+    ledger: &mut [Entry],
+    measures: &[Measure],
+    filings: &[(&Measure, Filed)],
+    now: i64,
+) -> BTreeSet<String> {
+    let mut counted: BTreeSet<String> = ledger
+        .iter()
+        .filter(|e| is_asked(e) && e.last_to > now - RULED_SPELL)
+        .filter_map(|e| measures.iter().find_map(|m| owner_in(m, &e.key)))
+        .map(str::to_owned)
+        .collect();
+    let mut turns: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut owned: Vec<(usize, usize, &Filed, &str)> = Vec::new();
+    for (at, (m, one)) in filings.iter().enumerate() {
+        if let Some(owner) = owner_in(m, &one.key) {
+            let turn = turns.entry(m.key.as_str()).or_default();
+            owned.push((*turn, at, one, owner));
+            *turn += 1;
+        }
+    }
+    owned.sort_by_key(|&(turn, at, ..)| (turn, at));
+    let mut asked = BTreeSet::new();
+    for (_, _, one, owner) in owned {
+        if unheard(ledger, one, now).is_none() {
+            continue;
+        }
+        if counted.contains(owner) || counted.len() < OWNERS_HOURLY {
+            counted.insert(owner.to_owned());
+            asked.insert(one.key.clone());
+        }
+    }
+    asked
+}
+
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
 /// due a day on, unless it's open there already, and closes each drag
 /// filed before that is back in. Says what to tell the owner of each one
@@ -1296,14 +1377,19 @@ pub fn file(
         .iter()
         .any(|e| e.key.starts_with(&format!("hour:{QUEUE}")) && e.first == date);
     dragging.extend(queues::worst(measures).filter(|_| !asked_today));
-    let mut told = Vec::new();
-    for (m, one) in dragging
+    let filings: Vec<(&Measure, Filed)> = dragging
         .into_iter()
         .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
-    {
+        .collect();
+    let asked_now = owners_asked(ledger, measures, &filings, now);
+    let mut told = Vec::new();
+    for (m, one) in filings {
         let Some(heard) = unheard(ledger, &one, now) else {
             continue;
         };
+        if owner_in(m, &one.key).is_some() && !asked_now.contains(&one.key) {
+            continue;
+        }
         let key = one.key.clone();
         owe::file(
             ledger,
@@ -2452,16 +2538,24 @@ mod tests {
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(
             owners,
-            ["LATER1", "OLDEST", "HOLDER"],
+            ["OLDEST", "LATER1", "HOLDER"],
             "each slipped date's and hold's owner wasn't told, or the oldest's owner took all"
         );
         assert!(
-            told[0]
+            told[1]
                 .1
                 .contains("these of its dates are yours: \"merge the fix\", \"answer the round\"")
-                && !told[0].1.contains("land the guard"),
+                && !told[1].1.contains("land the guard"),
             "an owner heard of another's dates: {}",
-            told[0].1
+            told[1].1
+        );
+        // A holder hears of its holds, not dates (#7532's whole round, F83).
+        assert!(
+            told[2]
+                .1
+                .contains("these of its holds are yours: \"[0000000a] hold the switch\""),
+            "a holder wasn't told its holds as holds: {}",
+            told[2].1
         );
         // OLDEST lands its ask; LATER1's two still slip, so only its own
         // ask stays open.
@@ -2480,9 +2574,10 @@ mod tests {
         );
     }
 
-    /// An ask with no owner slips as `words · `, with nothing after the
-    /// mark (slips.rs); filed to no owner, it was put to nobody (#7532's
-    /// round, F2).
+    /// `slips()` names the asks list's keeper for an ask with no owner, so
+    /// this line, ending at its mark, is `by_owner`'s guard for any routed
+    /// line naming none, as a hand-written or older card's might: filed to
+    /// no owner, it was put to nobody (#7532's rounds, F2, F53, F79).
     #[test]
     fn a_slipped_date_naming_no_owner_goes_to_the_measures_owner() {
         let mut slips = measure("slips", Class::Slip, 2.0, Some(0.0));
@@ -2501,13 +2596,13 @@ mod tests {
         let owners: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
         assert_eq!(
             owners,
-            ["LATER1", "OLDEST"],
+            ["OLDEST", "LATER1"],
             "a date naming no owner wasn't told to the measure's owner: {told:?}"
         );
         assert!(
-            told[1].1.contains("\"land the guard\""),
+            told[0].1.contains("\"land the guard\""),
             "the measure's owner wasn't told of the date naming none: {}",
-            told[1].1
+            told[0].1
         );
         file(&mut ledger, &[slips], "2026-11-29", 4600);
         assert!(
@@ -2518,6 +2613,9 @@ mod tests {
         );
     }
 
+    /// Each Slip measure the hour files, by its key: the slipped, parked,
+    /// at-risk and told-late dates' in each kind, and the holds
+    /// (#7532's whole round, F82).
     #[test]
     fn only_each_kinds_slips_and_the_holds_are_split_by_owner() {
         let split = |key: &str| {
@@ -2532,15 +2630,29 @@ mod tests {
             holds::KEY,
             "slips-parked",
             "slips-parked-derived",
-            "slips-moved",
+            "slips-parked-carried",
+            at_risk::KEY,
+            "dates-at-risk-derived",
+            "dates-at-risk-carried",
+            told_late::KEY,
+            "dates-told-late-carried",
         ]
         .into_iter()
         .filter(|key| split(key))
         .collect();
         assert_eq!(
             routed,
-            ["slips", "slips-derived", "slips-carried", holds::KEY],
-            "a slip measure other than each kind's slips and the holds was split by owner"
+            [
+                "slips",
+                "slips-derived",
+                "slips-carried",
+                holds::KEY,
+                at_risk::KEY,
+                "dates-at-risk-derived",
+                "dates-at-risk-carried",
+            ],
+            "a slip measure other than each kind's slips and dates at risk and the holds \
+             was split by owner, or one of those wasn't"
         );
     }
 
@@ -2553,15 +2665,86 @@ mod tests {
         holds.owner = "HOLDER".to_owned();
         holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
         let mut ledger = Vec::new();
-        file(&mut ledger, &[holds.clone()], "2026-11-29", 1000);
-        holds.owner = "KEEPER".to_owned();
-        holds.behind = vec!["no mesh messages folder here, so no hold could be read".to_owned()];
-        file(&mut ledger, &[holds], "2026-11-29", 4600);
+        file(&mut ledger, &[holds], "2026-11-29", 1000);
+        // As `read` makes it, so a line naming its keeper as owners are
+        // named would fail here (#7532's whole round, F81).
+        let home = tempfile::tempdir().expect("a home with no mesh");
+        let blind = holds::read(home.path(), "", 4600);
+        file(&mut ledger, &[blind], "2026-11-29", 4600);
         assert!(
             ledger
                 .iter()
                 .any(|e| e.open && e.key == "hour:holds-undated:HOLDER"),
             "an hour that couldn't read the mesh closed a holder's ask: {ledger:?}"
+        );
+    }
+
+    /// Taken in measure order, eight slips' owners would spend the cap
+    /// before the hold, which lasts two hours (#7554's round, F1).
+    #[test]
+    fn an_hour_newly_asks_at_most_six_owners_of_dates_and_holds_in_turns_the_oldest_first() {
+        let mut slips = measure("slips", Class::Slip, 8.0, Some(0.0));
+        // Named so the oldest date's owner comes last by name.
+        slips.owner = "OWNER8".to_owned();
+        slips.behind = (1..=8)
+            .map(|n| format!("date {n} · OWNER{}", 9 - n))
+            .collect();
+        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
+        holds.behind = vec!["[0000000a] hold the switch · HOLDER".to_owned()];
+        let both = [slips, holds];
+        let mut ledger = Vec::new();
+        let asked = |told: &[(String, String)]| -> Vec<String> {
+            told.iter().map(|(to, _)| to.clone()).collect()
+        };
+        let first = asked(&file(&mut ledger, &both, "2026-11-29", 1000));
+        assert_eq!(
+            first,
+            ["OWNER8", "OWNER7", "OWNER6", "OWNER5", "OWNER4", "HOLDER"],
+            "the first hour didn't ask the holder in its turn and the five oldest dates' \
+             owners, oldest first"
+        );
+        let again = asked(&file(&mut ledger, &both, "2026-11-29", 1600));
+        assert!(
+            again.is_empty(),
+            "a second run in the hour asked past the cap: {again:?}"
+        );
+        let next = asked(&file(&mut ledger, &both, "2026-11-29", 4600));
+        assert_eq!(
+            next,
+            ["OWNER3", "OWNER2", "OWNER1"],
+            "the next hour didn't ask the owners the cap left"
+        );
+    }
+
+    /// The cap counts owners, not asks (#7554's round, F3).
+    #[test]
+    fn an_owner_asked_of_a_date_and_a_hold_takes_one_place_under_the_cap() {
+        let mut slips = measure("slips", Class::Slip, 6.0, Some(0.0));
+        slips.behind = (1..=6).map(|n| format!("date {n} · OWNER{n}")).collect();
+        let mut holds = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
+        holds.behind = vec!["[0000000a] hold the switch · OWNER1".to_owned()];
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[slips, holds], "2026-11-29", 1000);
+        let open = |key: &str| ledger.iter().any(|e| e.open && e.key == key);
+        assert!(
+            told.len() == 7 && open("hour:holds-undated:OWNER1") && open("hour:slips:OWNER6"),
+            "six owners' seven asks weren't all filed, as if each ask took a place: {told:?}"
+        );
+    }
+
+    /// Two owners' lines can read alike; each is ordered by its own
+    /// (#7554's round, F2).
+    #[test]
+    fn owners_of_lines_reading_alike_are_asked_by_their_own_lines_age() {
+        let mut slips = measure("slips", Class::Slip, 2.0, Some(0.0));
+        slips.behind = vec!["land it · ZED".to_owned(), "land it · ALPHA".to_owned()];
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[slips], "2026-11-29", 1000);
+        let to: Vec<&str> = told.iter().map(|(to, _)| to.as_str()).collect();
+        assert_eq!(
+            to,
+            ["ZED", "ALPHA"],
+            "the owner of the older of two lines reading alike wasn't asked first"
         );
     }
 
@@ -2579,6 +2762,17 @@ mod tests {
             "2026-11-29",
             1000,
         );
+        // Else its closing below proves nothing (#7532's whole round, F58).
+        let whole: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.key.as_str())
+            .collect();
+        assert_eq!(
+            whole,
+            ["hour:slips-derived"],
+            "an hour whose lines named no owner didn't file the whole list's ask alone"
+        );
         slips.behind = vec![
             "land the guard · OLDEST".to_owned(),
             "merge the fix · LATER1".to_owned(),
@@ -2591,7 +2785,7 @@ mod tests {
             .collect();
         assert_eq!(
             open,
-            ["hour:slips-derived:LATER1", "hour:slips-derived:OLDEST"],
+            ["hour:slips-derived:OLDEST", "hour:slips-derived:LATER1"],
             "the whole list's ask stayed open beside each owner's, or an owner's wasn't filed"
         );
     }

@@ -98,7 +98,7 @@ def address(node_ip: str) -> str:
 
 def shaped(queues: list[Queue]) -> bool:
     """Say whether a link's queues are the shaper's HTB with its lanes beneath it."""
-    lanes = {("cake", "1:3"), ("fq_codel", "1:4"), ("cake", "1:5")}
+    lanes = {("cake", "1:3"), ("fq_codel", "1:4"), ("cake", "1:5"), ("cake", "1:6")}
     return ("htb", "root") in queues and lanes <= set(queues)
 
 

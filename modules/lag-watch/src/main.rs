@@ -5,16 +5,17 @@
 //! feeling it, and by then nobody knew which change it was. lag-watch
 //! reads, every ten seconds and without privilege, what the kernel already
 //! counts: how long the desktop's and the apps' slices stalled on the CPU,
-//! memory and the disk; what their memory lost to swap; how long niri's
-//! main thread and PipeWire's data loops waited for a CPU each time they
-//! were ready, and in a call the worst of Tuple's and of Chrome's call
-//! threads, each apart; how long Chrome's and Slack's drawing threads
-//! waited, at all times, leaving out tabs the app lowered as hidden, for
-//! the hourly measure cadence judges to read; and, every two seconds,
-//! how long niri takes to answer on its socket, which it does from the
-//! same loop that reads input and draws. Each window is tagged with the
-//! system generation and how hard the work behind Joel was working, so
-//! like is compared with like.
+//! memory and the disk, and the agents', the work's and the machine's
+//! with its memory left, for cadence's hour; what their memory lost to
+//! swap; how long niri's main thread and PipeWire's data loops waited for
+//! a CPU each time they were ready, and in a call the worst of Tuple's
+//! and of Chrome's call threads, each apart; how long Chrome's and Slack's
+//! drawing threads waited, at all times, leaving out tabs the app lowered
+//! as hidden, for the hourly measure cadence judges to read; and, every
+//! two seconds, how long niri takes to answer on its socket, which it does
+//! from the same loop that reads input and draws. Each window is tagged
+//! with the system generation and how hard the work behind Joel was
+//! working, so like is compared with like.
 //!
 //! The latest window goes to $XDG_RUNTIME_DIR/lag-watch/status.json, for
 //! the shell to show: its `trouble` in sentences; `worst`, one word for
@@ -31,14 +32,14 @@
 
 mod apps;
 mod kernel;
+mod niri;
 mod now;
 mod report;
 mod window;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, OpenOptions};
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::thread;
@@ -200,12 +201,17 @@ fn snapshot(
         ("session", account.join("session.slice")),
         ("app", account.join("app.slice")),
         ("jobs", account.join("jobs.slice")),
+        ("agents", account.join("agents.slice")),
         ("build", cgroups.join("build.slice")),
     ] {
         if let Some(g) = kernel::group(&dir) {
             s.groups.insert(name.to_string(), g);
         }
     }
+    let proc = Path::new("/proc");
+    let machine = kernel::machine(proc).map(|g| (window::MACHINE.to_string(), g));
+    s.groups.extend(machine);
+    s.available_mib = kernel::available_mib(&kernel::text(&proc.join("meminfo")));
     for entry in fs::read_dir(account.join("app.slice"))
         .into_iter()
         .flatten()
@@ -317,57 +323,6 @@ fn started() -> Instant {
     use std::sync::OnceLock;
     static START: OnceLock<Instant> = OnceLock::new();
     *START.get_or_init(Instant::now)
-}
-
-/// niri's socket, as niri names it to the session, or the first one in
-/// the runtime directory.
-fn niri_socket() -> Option<PathBuf> {
-    if let Some(s) = std::env::var_os("NIRI_SOCKET") {
-        return Some(PathBuf::from(s));
-    }
-    let dir = env_dir("XDG_RUNTIME_DIR", ".cache");
-    let mut found: Vec<PathBuf> = fs::read_dir(dir)
-        .ok()?
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| {
-            let n = p
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            n.starts_with("niri.") && p.extension().is_some_and(|e| e == "sock")
-        })
-        .collect();
-    found.sort();
-    found.into_iter().next()
-}
-
-/// The pid of the niri a socket belongs to, which niri writes into its
-/// name: `niri.<display>.<pid>.sock`.
-fn socket_pid(socket: &Path) -> Option<u32> {
-    let name = socket.file_name()?.to_str()?;
-    let stem = name.strip_prefix("niri.")?.strip_suffix(".sock")?;
-    stem.rsplit_once('.')?.1.parse().ok()
-}
-
-/// The niri drawing the desktop: the one answering on the session's socket.
-fn compositor() -> Option<u32> {
-    niri_socket().as_deref().and_then(socket_pid)
-}
-
-/// Asks niri its version and times the answer, in milliseconds.
-fn ask_niri(socket: &Path) -> Option<f64> {
-    let at = Instant::now();
-    let mut stream = UnixStream::connect(socket).ok()?;
-    stream.set_read_timeout(Some(Duration::from_secs(1))).ok()?;
-    stream
-        .set_write_timeout(Some(Duration::from_secs(1)))
-        .ok()?;
-    stream.write_all(b"\"Version\"\n").ok()?;
-    let mut line = String::new();
-    BufReader::new(stream).read_line(&mut line).ok()?;
-    line.contains("Ok")
-        .then(|| at.elapsed().as_secs_f64() * 1000.0)
 }
 
 fn system() -> String {
@@ -505,7 +460,7 @@ fn run() -> Result<(), Failure> {
     let mut apps = apps::Apps::of_account(manager).reading_transient_units_from(
         env_dir("XDG_RUNTIME_DIR", ".cache").join("systemd/transient"),
     );
-    let mut threads = kernel::threads(&proc, compositor(), &tuple_unit(&account), &mut apps);
+    let mut threads = kernel::threads(&proc, niri::compositor(), &tuple_unit(&account), &mut apps);
     let (at, sleeping) = (clock(), asleep(&threads));
     let mut then = snapshot(&cgroups, &account, &threads, apps.unwatched());
     // Each tick's read of the threads, and what those reads booked rather
@@ -525,7 +480,7 @@ fn run() -> Result<(), Failure> {
     let mut last: Option<Window> = None;
     loop {
         thread::sleep(TICK);
-        match niri_socket().and_then(|s| ask_niri(&s)) {
+        match niri::socket().and_then(|s| niri::ask(&s)) {
             Some(ms) => answers.push(ms),
             None => unanswered += 1,
         }
@@ -566,7 +521,7 @@ fn run() -> Result<(), Failure> {
         // Threads come and go with their programs: looked for again each
         // minute, with the snapshot taken again so no window spans two.
         if windows.is_multiple_of(6) {
-            threads = kernel::threads(&proc, compositor(), &tuple_unit(&account), &mut apps);
+            threads = kernel::threads(&proc, niri::compositor(), &tuple_unit(&account), &mut apps);
             let (at, sleeping) = (clock(), asleep(&threads));
             then = snapshot(&cgroups, &account, &threads, apps.unwatched());
             read = Read {
@@ -786,15 +741,5 @@ mod tests {
             account(Path::new("/sys/fs/cgroup"), manager(own).unwrap()),
             Path::new("/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service")
         );
-    }
-
-    #[test]
-    fn the_compositor_is_the_niri_its_socket_names() {
-        assert_eq!(
-            socket_pid(Path::new("/run/user/1000/niri.wayland-1.2005.sock")),
-            Some(2005)
-        );
-        assert_eq!(socket_pid(Path::new("/run/user/1000/niri.sock")), None);
-        assert_eq!(socket_pid(Path::new("/run/user/1000/other")), None);
     }
 }
