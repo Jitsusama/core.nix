@@ -258,7 +258,9 @@ mod tests {
 
     #[test]
     fn a_held_mark_says_the_holds_words() {
-        let root = std::env::temp_dir().join(format!("merge-net-held-{}", std::process::id()));
+        // Not merge-net-held-{pid}, which turn's tests use, since tests run
+        // beside each other in the one binary.
+        let root = std::env::temp_dir().join(format!("merge-net-held-macs-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).expect("the state wasn't made");
         fs::write(root.join("macs"), "held for a reboot\n").expect("the note wasn't written");
