@@ -382,7 +382,8 @@ class Reading:
             if within(entry, "customType") == "quest-workflow":
                 self.hypha = words(within(entry, "data", "questId")) or self.hypha
         elif kind == "custom_message":
-            if (brings := within(entry, "customType")) in BRINGS_WORK:
+            # A kind that isn't a word, as a malformed entry's may not be, brings nothing.
+            if (brings := words(within(entry, "customType"))) in BRINGS_WORK:
                 self._brought(said(within(entry, "content")), takes_back=brings == PEERS_WORD)
         elif kind == "message":
             self._message(within(entry, "message"))
@@ -706,12 +707,14 @@ class Told:
 
 
 def ending(
-    reading: Reading, record: object, presence: object
+    reading: Reading, record: object, presence: object, before: object
 ) -> tuple[str | None, datetime | None]:
     """Give the harness's reason for a cell's end, and when it ended.
 
     A record's close, or a presence's word, from before the log's last write is from before
-    a resume and says nothing of this end.
+    a resume and says nothing of this end. Where neither says when, the line the humus held
+    of this end `before` does, so one written anew is filed under the same day and stays
+    the newest of the two; the log's last entry says it where nothing else does.
     """
     reason = words(within(record, "endReason"))
     closed = moment(within(record, "closedAt"))
@@ -721,7 +724,7 @@ def ending(
     said = moment(within(presence, "ended"))
     if said is not None and last is not None and said + SLACK < last:
         said = None
-    return reason, closed or said or last
+    return reason, closed or said or moment(within(before, "ended")) or last
 
 
 def rebuilt(reading: Reading, session: str, places: Places) -> bool:
@@ -805,6 +808,11 @@ def tip(reading: Reading, presence: object, before: object) -> dict[str, str | N
     }
 
 
+def derived(hypha: str | None, session: str) -> str:
+    """Give the address a cell is known by when nothing says: its hypha's or its id's end."""
+    return hypha.rsplit("-", 1)[-1] if hypha else session[-8:].upper()
+
+
 def own_lines(own: object, named: str, at_most: int) -> list[str]:
     """Take a cell's own lines under a name, as many and as long as a necromass keeps."""
     lines = [line for line in each(within(own, named)) if isinstance(line, str)]
@@ -839,8 +847,11 @@ def necromass(
     reading.landings, ticked = landed(reading, presence, before)
     learnt = own_lines(reading.own, "learnt", LEARNT_AT_MOST)
     undone = own_lines(reading.own, "undone", UNDONE_AT_MOST)
-    reason, ended = ending(reading, record, presence)
-    asker = told.ended_by or reading.asked
+    reason, ended = ending(reading, record, presence, before)
+    asker = told.ended_by or reading.asked or words(within(before, "ended_by"))
+    # An address the older line only worked out says nothing a hypha learnt since doesn't.
+    was = words(within(before, "cell"))
+    worked_out = was == derived(words(within(before, "hypha")), session)
     if dropped:
         how: str | None = DIEBACK
         why = f"{dropped.stood}, its log unwritten for thirty days"
@@ -855,8 +866,8 @@ def necromass(
         # The address it went by: its presence's, its hypha's, or its id's end.
         "cell": told.cell
         or words(addresses[0] if addresses else None)
-        or words(within(before, "cell"))
-        or (hypha.rsplit("-", 1)[-1] if hypha else session[-8:].upper()),
+        or (None if worked_out else was)
+        or derived(hypha, session),
         "session": session,
         "machine": places.machine,
         "hypha": hypha,
@@ -891,7 +902,8 @@ def necromass(
 
 # What is held of each line the humus has: what a count and a later line ask of it.
 KEPT_OF_A_LINE = frozenset(
-    {"ended", "how", "learnt", "undone", "cell", "hypha", "landings", "ticked", "tip", "title"}
+    {"v", "ended", "how", "ended_by", "learnt", "undone", "cell", "hypha", "landings"}
+    | {"ticked", "tip", "title"}
 )
 
 
@@ -908,9 +920,16 @@ class Kept:
     current: set[int] = field(default_factory=set)
 
     def take(self, line: object) -> None:
-        """Take in one of its lines, the newest so far."""
+        """Take in one of its lines, the newest so far.
+
+        Of two lines of one end, the one a newer version wrote is the newer wherever each
+        is filed.
+        """
         size = int(figure(within(line, "log_bytes")))
-        self.ends.pop(size, None)
+        held = self.ends.pop(size, None)
+        if held is not None and figure(held["v"]) > figure(within(line, "v")):
+            self.ends[size] = held
+            return
         self.ends[size] = {name: within(line, name) for name in KEPT_OF_A_LINE}
         if within(line, "v") == VERSION:
             self.current.add(size)
@@ -929,9 +948,10 @@ class Kept:
         others = [line for at, line in self.ends.items() if at != size]
         if not others:
             return None
-        how = words(others[-1]["how"])
+        newest = others[-1]
+        how = words(newest["how"])
         # The first version's word for what it couldn't tell, which this one leaves unsaid.
-        return {"ended": words(others[-1]["ended"]), "how": None if how == "unknown" else how}
+        return {"ended": words(newest["ended"]), "how": None if how == "unknown" else how}
 
 
 def already(places: Places) -> dict[str, Kept]:

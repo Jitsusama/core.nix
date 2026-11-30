@@ -442,7 +442,16 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
     # A background command's result landing after the ask takes nothing back.
     done = brought("2026-11-29T21:00:30.000Z", "j4 exited 0 after 2 minutes.", "job-results")
     machine.log("reported", turn, brought("2026-11-29T21:00:00.000Z", END_ASK), done, said)
-    for session in ("asked", "sealed", "kept-on", "quoted", "reported"):
+    # Nor does a digest of peers' words, and a word typed after the ask does.
+    digest = brought("2026-11-29T21:00:30.000Z", "Two peers said nothing of this.", "mesh-glances")
+    # The ask itself may come in a digest, which the one after doesn't take back.
+    machine.log(
+        "digested", turn, brought("2026-11-29T21:00:00.000Z", END_ASK, "mesh-glances"), digest, said
+    )
+    on = typed("2026-11-29T21:00:30.000Z", "Carry on with the plan.")
+    machine.log("typed-on", turn, brought("2026-11-29T21:00:00.000Z", END_ASK), on, said)
+    sessions = ("asked", "sealed", "kept-on", "quoted", "reported", "digested", "typed-on")
+    for session in sessions:
         machine.keep("quest-workflow/sessions", session, closed_as("signalled"))
     machine.sweep()
     by = {str(line["session"]): (line["how"], line["ended_by"]) for line in machine.humus()}
@@ -453,6 +462,8 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
         "kept-on": (None, None),
         "quoted": (None, None),
         "reported": ("ended by tending", "mesh_end from WCJQSG"),
+        "digested": ("ended by tending", "mesh_end from WCJQSG"),
+        "typed-on": (None, None),
     }, by
 
 
@@ -803,11 +814,13 @@ def it_answers_as_a_command_does(machine: Machine) -> None:
 
 
 def a_line_an_older_version_wrote_is_written_anew(machine: Machine) -> None:
-    machine.ended("old", closed_as("quit"))
+    machine.ended("old", closed_as("quit", quest=QUEST))
     log = machine.root / "sessions/--home-joel-src--/2026-11-29T19-50-00-000Z_old.jsonl"
-    # What the first version said of a cell that quit having landed nothing.
+    # What the first version said of a cell that quit having landed nothing, before its
+    # record named its hypha: an address worked out from its id.
     first = {"v": 1, "session": "old", "how": "unknown", "end_reason": "quit", "log": str(log)}
     first |= {"ended": "2026-11-29T20:00:00+00:00", "log_bytes": log.stat().st_size}
+    first |= {"cell": "OLD", "hypha": None}
     day = machine.root / f"humus/a-machine/{DAY}.jsonl"
     day.parent.mkdir(parents=True)
     day.write_text(json.dumps(first) + "\n")
@@ -816,27 +829,33 @@ def a_line_an_older_version_wrote_is_written_anew(machine: Machine) -> None:
     newest = machine.humus()[-1]
     # It is of the same end, so it names no line before it.
     assert (newest["v"], newest["how"], newest["earlier"]) == (2, "ended by tending", None), newest
+    # An address the older line only worked out gives way to the hypha's.
+    assert newest["cell"] == "SJ9KW9", newest
     assert machine.sweep()["wrote"] == 0, "a line this version wrote is written again"
 
 
 def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
-    machine.ended("faded", closed_as("quit"))
-    log = machine.root / "sessions/--home-joel-src--/2026-11-29T19-50-00-000Z_faded.jsonl"
-    # What the first version said of it at an end before this one, and then of this end
-    # while its presence still held its address, its landing, its tick, its tree and its
-    # title, all of which the presence has since let go.
+    log = machine.log("faded", assistant("2026-11-29T20:00:00.000Z", 0.1))
+    machine.keep("quest-workflow/sessions", "faded", {})
+    # What the first version said of it at two ends before this one, and then of this end
+    # while its presence still held when it ended, its address, its landing, its tick, its
+    # tree and its title, all of which the presence has since let go.
     of_it = {"v": 1, "session": "faded", "how": "unknown", "log": str(log)}
+    soonest = of_it | {"ended": "2026-11-27T09:00:00+00:00", "log_bytes": 5, "how": "lost"}
     sooner = of_it | {"ended": "2026-11-28T09:00:00+00:00", "log_bytes": 7}
     tree = {"tree": "a-tree", "branch": "a-branch", "commit": "4444444"}
     held: dict[str, object] = {"cell": "ADDR01", "hypha": QUEST, "landings": ["x#7"]}
     held |= {"ticked": ["PLAN-1#2"], "tip": tree, "title": "What It Was Called"}
-    later = of_it | held | {"ended": "2026-11-29T20:00:00+00:00"}
-    later |= {"log_bytes": log.stat().st_size}
-    for name, line in (("2026-11-28", sooner), (DAY, later)):
+    # It was seen to have ended a day after its log's last entry.
+    held |= {"ended": "2026-11-30T20:00:00+00:00"}
+    later = of_it | held | {"log_bytes": log.stat().st_size}
+    days = (("2026-11-27", soonest), ("2026-11-28", sooner), ("2026-11-30", later))
+    for name, line in days:
         day = machine.root / f"humus/a-machine/{name}.jsonl"
         day.parent.mkdir(parents=True, exist_ok=True)
         day.write_text(json.dumps(line) + "\n")
     assert machine.sweep()["wrote"] == 1
+    # Filed under the day the older was, it is the newest of the two.
     newest = machine.humus()[-1]
     assert {name: newest[name] for name in held} == held, newest
     # What it landed says how it ended, and the end before this one is named, in this
@@ -863,6 +882,14 @@ def a_days_count_is_of_cells_that_left_their_own_words(machine: Machine) -> None
     assert (counted["ended"], counted["own"], counted["written"]) == (3, 1, 3), counted
     said = machine.run("count", f"--day={DAY}").stdout
     assert said == f"{DAY} on a-machine: 3 cells ended, 1 left its own words\n", said
+    # A line an older version wrote of the same end, filed under a later day, isn't the
+    # newer of the two: the words this version read still count.
+    [spoke] = [line for line in machine.humus() if line["session"] == "spoke"]
+    older = {"v": 1, "session": "spoke", "log": spoke["log"], "log_bytes": spoke["log_bytes"]}
+    later = machine.root / "humus/a-machine/2100-01-01.jsonl"
+    later.write_text(json.dumps(older | {"learnt": [], "undone": []}) + "\n")
+    again = json.loads(machine.run("count", "--json", f"--day={DAY}").stdout)
+    assert again["own"] == 1, f"an older version's line outranked a newer's: {again}"
 
 
 def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
@@ -911,19 +938,44 @@ def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
         "ended_by": "its owner",
         "ended": "2026-11-30T07:17:03+00:00",
     }, newest
-    # Asked again and told nothing, it keeps the cell and the hypha the humus holds of this
-    # end, and what it was told of who ended it and when is whoever asks's to say again.
+    # Asked again and told nothing, it keeps what the humus holds of this end.
     assert machine.run("write", str(log), machine=elsewhere).returncode == 0
-    untold = json.loads(day.read_text().splitlines()[-1])
-    assert (untold["cell"], untold["hypha"], untold["how"]) == ("B8F3A2E4", QUEST, "lost"), untold
-    assert (untold["ended_by"], untold["earlier"]) == (None, None), untold
+    untold = machine.humus(elsewhere)[-1]
+    assert untold == newest, (untold, newest)
+    assert len(into.read_text().splitlines()) == len(("told", "untold")), into.read_text()
     # Brought again once its session has gone on, its line names the one before.
     machine.log("far", turn, assistant("2026-11-29T20:30:00.000Z", 0.1), written=time.time())
     assert machine.run("write", str(log), machine=elsewhere).returncode == 0
     longer = json.loads(day.read_text().splitlines()[-1])
-    # The one before is the humus's newest of that end, by the day each is filed under.
     assert longer["earlier"] == {"ended": newest["ended"], "how": "ended by tending"}, longer
     assert machine.humus() == [], "a log from elsewhere left a line under this machine's name"
+
+
+def a_log_from_elsewhere_is_carried_on_by_one_beside_it(machine: Machine) -> None:
+    log = machine.log("far", assistant("2026-11-29T20:00:00.000Z", 0.1))
+    # Told no folder of logs, write looks where the log was brought to, two folders up.
+    machine.log("next", assistant("2026-11-29T20:05:00.000Z", 0.1), parent=str(log), began=AFTER)
+    wrote = machine.run(
+        "write", str(log), "--json", machine="a-cloud-machine", unsaid=("sessions",)
+    )
+    assert wrote.returncode == 0, wrote.stderr
+    line = json.loads(wrote.stdout)["line"]
+    assert line["how"] == "septum", line
+
+
+def a_log_holding_what_it_shouldnt_still_gets_its_line(machine: Machine) -> None:
+    # A spore whose figure is too long to be a number of dollars, and work brought as a
+    # kind that isn't a word.
+    spore = typed("2026-11-29T19:59:00.000Z", f"SPORE: this part may eat ${'9' * 400}.")
+    odd = entry("custom_message", "2026-11-29T19:59:30.000Z", customType=["mesh"], content="x")
+    machine.log("odd", spore, odd, assistant("2026-11-29T20:00:00.000Z", 0.1))
+    machine.keep("quest-workflow/sessions", "odd", closed_as("quit"))
+    # A log beside it with nothing in it names no parent, and stops no other's line.
+    machine.log("blank").write_text("")
+    counted = machine.sweep()
+    assert (counted["wrote"], counted["unread"]) == (1, []), counted
+    kept = machine.kept("session", "expected_usd", "how")
+    assert kept == {"session": "odd", "expected_usd": None, "how": "ended by tending"}, kept
 
 
 def a_wrong_ask_for_a_log_from_elsewhere_writes_nothing(machine: Machine) -> None:
@@ -1069,6 +1121,8 @@ def main() -> None:
         a_line_written_anew_keeps_what_the_older_held,
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,
+        a_log_from_elsewhere_is_carried_on_by_one_beside_it,
+        a_log_holding_what_it_shouldnt_still_gets_its_line,
         a_wrong_ask_for_a_log_from_elsewhere_writes_nothing,
         a_state_file_nothing_can_read_costs_no_other_its_line,
         it_answers_as_a_command_does,
