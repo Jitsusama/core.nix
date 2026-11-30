@@ -63,11 +63,11 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
   # builder or laptop makes every step take several times as long, so a
   # bound that doesn't allow for the host's pace fails changes that never
   # touched it. Those before the rule wait, counted by file, in
-  # tests/rules/every-timed-step-allows-for-load-waiting.nix, and a count
+  # tests/rules/every-timed-step-allows-for-load-waiting/, and a count
   # may only fall.
   every-timed-step-allows-for-load = pkgs.callPackage ./every-timed-step-allows-for-load.nix { } {
     src = ../..;
-    waiting = import ./every-timed-step-allows-for-load-waiting.nix;
+    waiting = waitingLists.counts ./every-timed-step-allows-for-load-waiting;
   };
 
   # A failure that says only "assertion failed" makes the reader run the test

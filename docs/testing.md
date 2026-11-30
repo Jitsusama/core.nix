@@ -825,7 +825,7 @@ Python, take the `min` of the paced bound and the wrong time less a
 margin. `every-timed-step-allows-for-load` holds the pace, though not the
 cap, which only the test's author can judge, and the bounds at idle
 before the rule wait, counted by file, in
-`tests/rules/every-timed-step-allows-for-load-waiting.nix`.
+`tests/rules/every-timed-step-allows-for-load-waiting/`.
 
 A test that can't run, for want of a filesystem, a device or a tool, fails
 rather than returning early, since a skip nobody sees passes a gate that
