@@ -25,3 +25,8 @@ jq -e '.version == 1 and .sections.review == {"a": 1}
   echo "the harness's config keeps a record that would drop its settings"
   exit 1
 }
+left=$(find "$work" -name 'config.json.*')
+[ -z "$left" ] || {
+  echo "the harness's config left a file of its run behind: $left"
+  exit 1
+}

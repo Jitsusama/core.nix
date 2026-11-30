@@ -51,8 +51,17 @@ if [ "$forgets" = yes ] && [ -s "$ledger" ] &&
   before=$(cat "$ledger")
 fi
 merged=$(mktemp "$file.XXXXXX")
-kept=$(mktemp "$ledger.XXXXXX")
-trap 'rm -f "$merged" "$kept"' EXIT
+kept=
+trap 'rm -f "$merged" ${kept:+"$kept"}' EXIT
+# Replaces the record with $1, as one write, when this program keeps one.
+record() {
+  [ "$forgets" = yes ] || return 0
+  kept=$(mktemp "$ledger.XXXXXX")
+  printf '%s\n' "$1" > "$kept"
+  chmod 0644 "$kept"
+  mv "$kept" "$ledger"
+  kept=
+}
 # A leaf declared before and not now goes only while pi's file still holds
 # the value declared, since a value pi or a person wrote since is theirs.
 # A path into an array is a whole value, never taken apart.
@@ -71,18 +80,19 @@ if ! jq --slurpfile declared "$DECLARED" --argjson before "[$before]" "$forget" 
   echo "pi-settings: $file isn't JSON, so it's left as it is" >&2
   exit 1
 fi
+# The record first names what was declared and what is now, then pi's file
+# is written, then the record names what is now alone: a switch cut anywhere
+# leaves a record naming every declared setting pi's file may hold, so the
+# next switch can still drop one, added or dropped.
+was=$(jq -S . <<< "$before")
+now=$(jq -S . "$DECLARED")
+if [ "$now" != "$was" ]; then
+  both=$(jq -S -n --argjson was "$before" --argjson now "$now" '$was * $now')
+  [ "$both" = "$was" ] || record "$both"
+fi
 # Written only when something changed, so pi's file keeps its time.
 if ! { [ -s "$file" ] && cmp -s <(jq -S . <<< "$current") <(jq -S . "$merged"); }; then
   chmod 0644 "$merged"
   mv "$merged" "$file"
 fi
-# The record moves only after pi's file, so a switch cut between the two
-# drops the setting at the next one rather than forgetting it was declared.
-[ "$forgets" = yes ] || exit 0
-was=$(jq -S . <<< "$before")
-now=$(jq -S . "$DECLARED")
-if [ "$now" != "$was" ]; then
-  printf '%s\n' "$now" > "$kept"
-  chmod 0644 "$kept"
-  mv "$kept" "$ledger"
-fi
+[ "$now" = "$was" ] || record "$now"
