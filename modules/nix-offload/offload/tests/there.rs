@@ -5954,10 +5954,27 @@ fn a_build_goes_to_a_second_builder_while_the_first_is_full() {
             .filter(|(_, command)| command.contains("nix build"))
             .map(|(host, _)| host)
             .collect();
-        built.join(" ")
+        let journal = fs::read_to_string(folder.path().join("nix-offload/there.jsonl")).unwrap();
+        let last: serde_json::Value =
+            serde_json::from_str(journal.lines().last().unwrap()).unwrap();
+        (built.join(" "), last["pressures"].clone())
     };
-    assert_eq!(built_on("55.00"), "nix-offload-more", "the first is full");
-    assert_eq!(built_on("10.00"), "nix-offload", "the first has room");
+    // Each run journals what it read as it chose, so where runs went can
+    // be held against what they saw: the second's only once it was read.
+    let (built, read) = built_on("55.00");
+    assert_eq!(built, "nix-offload-more", "the first is full");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 55.0, "second": 5.0 }),
+        "the full first's pressure and the second's are journalled"
+    );
+    let (built, read) = built_on("10.00");
+    assert_eq!(built, "nix-offload", "the first has room");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 10.0, "second": null }),
+        "a first with room is journalled with no second read"
+    );
 }
 
 #[test]
