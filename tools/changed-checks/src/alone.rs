@@ -194,6 +194,13 @@ fn waiting(head: &str, system: &str) -> BTreeMap<String, u64> {
         .unwrap_or_default()
 }
 
+/// `records`, each under its name as the traced ones are kept.
+fn by_name(records: &BTreeMap<String, Reads>) -> impl Iterator<Item = (&str, Reads)> {
+    records
+        .iter()
+        .map(|(name, reads)| (name.as_str(), reads.clone()))
+}
+
 /// Now, in seconds since 1970.
 fn now() -> u64 {
     SystemTime::now()
@@ -247,10 +254,6 @@ fn record(
             })
             .collect()
     };
-    let copied: BTreeMap<&str, Reads> = copied
-        .iter()
-        .map(|(name, reads)| (name.as_str(), reads.clone()))
-        .collect();
     let tracing = (source.as_str(), system, at);
     // The floor is what every check read, so the record is narrowed whole.
     let gathering = gathered::files(&source, system);
@@ -273,7 +276,7 @@ fn record(
         return Err("no check's trace could be read".to_owned());
     }
     let mut each = ungathered(each);
-    each.extend(copied);
+    each.extend(by_name(&copied));
     let record = |each: &BTreeMap<&str, Reads>| {
         written(
             at,
@@ -283,6 +286,7 @@ fn record(
         )
     };
     record(&each)?;
+    let mut whole = each.clone();
     if !vm.is_empty() {
         let paced = gating::Paced::beside_gates();
         // Kept after each, so a keep stopped part way loses one trace.
@@ -303,10 +307,11 @@ fn record(
             &mut evaluation,
             (|asked| paced.may_begin(asked), || paced.stops(), keep_each),
         );
-        let kept = vm_each
-            .into_inner()
-            .unwrap_or_else(PoisonError::into_inner)
-            .len();
+        whole.extend(ungathered(
+            vm_each.into_inner().unwrap_or_else(PoisonError::into_inner),
+        ));
+        // The VM tests' names are none of the ordinary checks'.
+        let kept = whole.len() - each.len();
         eprintln!(
             "changed-checks: traced {kept} of the {} VM tests {system} had to trace alone at {}, \
              leaving {} for a later keep",
@@ -315,6 +320,11 @@ fn record(
             vm.len() - kept
         );
     }
+    // Said once the record stands whole, rather than at each write of it.
+    inputs::say_distrusted(
+        whole.values().map(|reads| reads.distrusted),
+        "for each check alone",
+    );
     noted.evaluated(evaluation);
     Ok(())
 }
@@ -526,6 +536,7 @@ fn from_kept(text: &str, tree: &str) -> Option<BTreeMap<String, Reads>> {
                 missing: placed(read.get("missing")?)?,
                 listed: placed(read.get("listed")?)?,
                 inputs: read.get("inputs").and_then(placed),
+                distrusted: None,
             };
             Some((name.clone(), reads))
         })

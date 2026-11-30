@@ -26,12 +26,12 @@ fn at(hash: &str) -> Option<String> {
 fn a_lock_that_moved_where_inputs_are_locked_names_each_by_its_old_source() {
     assert_eq!(
         moved(&lock(("one", "two")), &lock(("one", "three")), &at),
-        Some(BTreeSet::from(["/nix/store/two-source".to_owned()])),
+        Ok(BTreeSet::from(["/nix/store/two-source".to_owned()])),
         "the input moved, by its old source"
     );
     assert_eq!(
         moved(&lock(("one", "two")), &lock(("one", "two")), &at),
-        Some(BTreeSet::new()),
+        Ok(BTreeSet::new()),
         "a lock that moved nothing moved an input"
     );
 }
@@ -40,32 +40,48 @@ fn a_lock_that_moved_where_inputs_are_locked_names_each_by_its_old_source() {
 fn a_lock_that_moved_more_than_where_inputs_are_locked_reaches_every_check() {
     let before = lock(("one", "two"));
     let changed = |from: &str, to: &str| lock(("one", "two")).replacen(from, to, 1);
-    for (after, why) in [
+    let follows = "what b follows, or where it's asked for from, changed";
+    for (after, said) in [
         (
             changed(r#""nixpkgs": ["a"]"#, r#""nixpkgs": ["b"]"#),
-            "what an input follows",
+            follows,
         ),
-        (changed(r#""b": "b"}"#, r#""b": "a"}"#), "the root's inputs"),
+        (
+            changed(r#""b": "b"}"#, r#""b": "a"}"#),
+            "what root follows, or where it's asked for from, changed",
+        ),
         (
             changed(r#""version": 7"#, r#""version": 8"#),
-            "the lock's version",
+            "the lock's root or version changed",
         ),
-        (changed(r#""root": "root""#, r#""root": "a""#), "its root"),
+        (
+            changed(r#""root": "root""#, r#""root": "a""#),
+            "the lock's root or version changed",
+        ),
         (
             changed(
                 r#""original": {"type": "github"}"#,
                 r#""original": {"type": "git"}"#,
             ),
-            "where an input is asked for from",
+            "what a follows, or where it's asked for from, changed",
         ),
         (
             changed(r#""root": {"#, r#""c": {"locked": {}}, "root": {"#),
-            "an input added",
+            "an input was added or removed",
         ),
-        ("not a lock".to_owned(), "what isn't a lock"),
+        ("not a lock".to_owned(), "the lock after it can't be read"),
     ] {
-        assert_eq!(moved(&before, &after, &at), None, "{why} moved inputs only");
+        assert_eq!(
+            moved(&before, &after, &at),
+            Err(said.to_owned()),
+            "the wrong cause, or inputs only"
+        );
     }
+    assert_eq!(
+        moved("not a lock", &before, &at),
+        Err("the lock before it can't be read".to_owned()),
+        "the wrong side was blamed"
+    );
 }
 
 #[test]
@@ -76,18 +92,18 @@ fn a_moved_input_that_isnt_a_flake_reaches_every_check() {
         |hash: &str| lock(("one", hash)).replacen(r#""b": {"#, r#""b": {"flake": false, "#, 1);
     assert_eq!(
         moved(&not_a_flake("two"), &not_a_flake("three"), &at),
-        None,
+        Err("b, which isn't a flake, moved".to_owned()),
         "an input that isn't a flake moved alone"
     );
     assert_eq!(
         moved(&not_a_flake("two"), &lock(("one", "two")), &at),
-        None,
+        Err("what b follows, or where it's asked for from, changed".to_owned()),
         "an input becoming a flake moved alone"
     );
     let a_moved = not_a_flake("two").replacen(r#""one""#, r#""four""#, 2);
     assert_eq!(
         moved(&not_a_flake("two"), &a_moved, &at),
-        Some(BTreeSet::from(["/nix/store/one-source".to_owned()])),
+        Ok(BTreeSet::from(["/nix/store/one-source".to_owned()])),
         "a flake moved beside an unmoved input that isn't one reached more than its readers"
     );
 }
@@ -97,18 +113,18 @@ fn a_moved_input_whose_source_cant_be_said_reaches_every_check() {
     let unhashed = lock(("one", "three")).replacen(r#", "narHash": "three""#, "", 1);
     assert_eq!(
         moved(&lock(("one", "two")), &unhashed, &at),
-        Some(BTreeSet::from(["/nix/store/two-source".to_owned()])),
+        Ok(BTreeSet::from(["/nix/store/two-source".to_owned()])),
         "the new lock's hash was asked for, not the old one's"
     );
     let unhashed_before = lock(("one", "two")).replacen(r#", "narHash": "two""#, "", 1);
     assert_eq!(
         moved(&unhashed_before, &lock(("one", "three")), &at),
-        None,
+        Err("b was locked with no NAR hash".to_owned()),
         "an input locked without a hash moved alone"
     );
     assert_eq!(
         moved(&lock(("one", "two")), &lock(("one", "three")), &|_| None),
-        None,
+        Err("nix-store couldn't place b's source".to_owned()),
         "a source nix-store couldn't place moved alone"
     );
 }
@@ -168,7 +184,7 @@ fn a_distrusted_trace_says_the_guard_that_refused_it() {
         );
         assert_eq!(
             why.is_none(),
-            trusted(read, Some(&known).filter(|_| !fetched)).is_some(),
+            trusted(read, (!fetched).then_some(&known)).is_some(),
             "a guard was said that trusted judged otherwise"
         );
     }

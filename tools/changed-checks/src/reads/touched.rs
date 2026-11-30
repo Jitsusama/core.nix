@@ -4,6 +4,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
+use std::sync::Mutex;
 
 use crate::reads::{self, Reads, Touched};
 
@@ -52,33 +53,58 @@ pub fn touched_since(root: &str, base: &str, to: Option<&str>) -> Option<Vec<(St
     let mut asked = vec!["-C", root, "diff", "--name-status", "--no-renames", base];
     asked.extend(to);
     let touched = touched(&crate::run("git", &asked).ok()?)?;
-    Some(inputs_apart(touched, || {
-        super::inputs::moved_since(root, base, to)
+    let moved = inputs_apart(touched, || super::inputs::moved_since(root, base, to));
+    Some(moved.unwrap_or_else(|(touched, why)| {
+        say_whole(base, to, &why);
+        touched
     }))
 }
 
+/// Each file a change touched, and how.
+type Files = Vec<(String, Touched)>;
+
 /// `touched`, with a changed `flake.lock` given as each input `moved`
-/// says it moved, unless it says the change reaches every check.
+/// says it moved, or whole with why when it says the change reaches every
+/// check.
 fn inputs_apart(
-    mut touched: Vec<(String, Touched)>,
-    moved: impl FnOnce() -> Option<BTreeSet<String>>,
-) -> Vec<(String, Touched)> {
+    mut touched: Files,
+    moved: impl FnOnce() -> Result<BTreeSet<String>, String>,
+) -> Result<Files, (Files, String)> {
     let locked = (LOCK.to_owned(), Touched::Changed);
     let Some(at) = touched.iter().position(|change| *change == locked) else {
-        return touched;
+        return Ok(touched);
     };
-    let Some(moved) = moved() else {
-        // Said, since a bump costing every check again looks otherwise
-        // like one that reached them all.
+    match moved() {
+        Ok(moved) => {
+            touched.remove(at);
+            touched.extend(moved.into_iter().map(|path| (path, Touched::Input)));
+            Ok(touched)
+        }
+        Err(why) => Err((touched, why)),
+    }
+}
+
+/// Say why the lock's change from `base` to `to`, a commit or the working
+/// tree, reaches every check, since a bump costing every check again looks
+/// otherwise like one that reached them all. A run measures one change
+/// from several places, and from the recorded head too, which is main's
+/// change rather than the gate's, so each is named and said once.
+fn say_whole(base: &str, to: Option<&str>, why: &str) {
+    static SAID: Mutex<BTreeSet<(String, Option<String>)>> = Mutex::new(BTreeSet::new());
+    let span = (base.to_owned(), to.map(str::to_owned));
+    // A thread that panicked holding the set left it whole: it only adds.
+    let first = SAID
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(span);
+    if first {
+        let short = |commit: &str| commit.chars().take(12).collect::<String>();
+        let to = to.map_or_else(|| "the working tree".to_owned(), short);
         eprintln!(
-            "changed-checks: {LOCK} moved more than where its inputs are locked, or an input \
-             that moved can't be placed, so it reaches every check"
+            "changed-checks: {LOCK}'s change from {} to {to} reaches every check, since {why}",
+            short(base)
         );
-        return touched;
-    };
-    touched.remove(at);
-    touched.extend(moved.into_iter().map(|path| (path, Touched::Input)));
-    touched
+    }
 }
 
 /// Each file `git diff --name-status` names, and how; nothing when a line

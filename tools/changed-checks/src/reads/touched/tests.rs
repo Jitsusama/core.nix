@@ -30,19 +30,19 @@ fn a_lock_that_moved_inputs_is_touched_as_them_and_one_that_cant_say_whole() {
     let other = ("a.nix".to_owned(), Changed);
     assert_eq!(
         inputs_apart(vec![other.clone(), lock()], || {
-            Some(BTreeSet::from([input.clone()]))
+            Ok(BTreeSet::from([input.clone()]))
         }),
-        vec![other.clone(), (input, Input)],
+        Ok(vec![other.clone(), (input, Input)]),
         "the lock wasn't given as the input it moved"
     );
     assert_eq!(
-        inputs_apart(vec![lock()], || None),
-        vec![lock()],
-        "a lock change that reaches every check was dropped"
+        inputs_apart(vec![lock()], || Err("why".to_owned())),
+        Err((vec![lock()], "why".to_owned())),
+        "a lock change that reaches every check was dropped, or its cause"
     );
     assert_eq!(
         inputs_apart(vec![other.clone()], || panic!("the lock was read")),
-        vec![other],
+        Ok(vec![other]),
         "an untouched lock was read"
     );
 }

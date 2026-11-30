@@ -221,6 +221,13 @@ fn kept_with_reads(test: &str, diff: &str) -> StandIn {
     fs::write(stand_in.path("trace"), TRACE).expect("written");
     let ran = stand_in.run(&KEEPING);
     assert!(ran.status.success(), "{}", text(&ran.stderr));
+    // Its source holds no lock, so no input it names can be placed.
+    assert!(
+        text(&ran.stderr).contains("couldn't place every input ")
+            && text(&ran.stderr).contains("/flake.lock names, so no record keeps the inputs"),
+        "a keep of a source with no lock didn't say no record keeps inputs: {}",
+        text(&ran.stderr)
+    );
     stand_in.checks("working", WORKING);
     fs::write(stand_in.path("diff"), diff).expect("written");
     stand_in
@@ -316,6 +323,16 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
             "KIND     CHECK\nadded    new\nchanged  a\nchanged  vm-x\nremoved  gone\n",
             "{diff:?} reaches the VM test, so it was evaluated"
         );
+        // The working tree holds no lock, so the lock's change can't be
+        // read apart into inputs, and why is said.
+        let whole = "flake.lock's change from 0123456789ab to the working tree reaches every \
+                     check, since there's no flake.lock in the working tree to read";
+        assert_eq!(
+            text(&ran.stderr).matches(whole).count(),
+            usize::from(diff.contains("flake.lock")),
+            "{diff:?}'s lock line, said once: {}",
+            text(&ran.stderr)
+        );
     }
 }
 
@@ -365,11 +382,31 @@ fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated()
         fs::write(stand_in.path("lock.0123456789abcdef0123"), &before).expect("written");
         let ran = stand_in.run(&KEEPING);
         assert!(ran.status.success(), "{}", text(&ran.stderr));
+        // The keep traces the VM tests together and each check alone,
+        // ordinary and VM test, and says once of each record, whole, why
+        // its records keep no inputs.
+        for said in [
+            "of the 1 records kept for the VM tests, 1 keep no inputs, so a lock moving any \
+             reaches them: 1 since it read a source the lock doesn't name",
+            "of the 4 records kept for each check alone, 4 keep no inputs, so a lock moving \
+             any reaches them: 4 since it read a source the lock doesn't name",
+        ] {
+            assert_eq!(
+                text(&ran.stderr).contains(said),
+                also.is_some(),
+                "with {also:?} read, the keep said why it trusted no input: {}",
+                text(&ran.stderr)
+            );
+        }
         assert_eq!(
+            text(&ran.stderr).matches("keep no inputs").count(),
+            2 * usize::from(also.is_some()),
+            "with {also:?} read, records were said to keep no inputs, once a record: {}",
             text(&ran.stderr)
-                .contains("a record keeps no inputs, since it read a source the lock doesn't name"),
-            also.is_some(),
-            "with {also:?} read, the keep said why it trusted no input: {}",
+        );
+        assert!(
+            !text(&ran.stderr).contains("couldn't place every input"),
+            "a lock naming each input couldn't place one: {}",
             text(&ran.stderr)
         );
         if !alone {
@@ -398,15 +435,24 @@ fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated()
             "moving {after:?} with {also:?} read, alone {alone}, should reach the VM test: \
              {reached}"
         );
-        let kept = if alone {
-            "reaches nothing the other "
-        } else {
-            "the change reaches nothing x86_64-linux's 1 VM tests read at 0123456789ab"
-        };
+        // The VM tests' own record judges them first, alone or not, and an
+        // ordinary check's record alone judges it.
+        let vm_kept = "the change reaches nothing x86_64-linux's 1 VM tests read at 0123456789ab";
         assert_eq!(
-            text(&ran.stderr).contains(kept),
+            text(&ran.stderr).contains(vm_kept),
             !reached,
             "moving {after:?} with {also:?} read, alone {alone}, kept the VM test: {}",
+            text(&ran.stderr)
+        );
+        assert_eq!(
+            text(&ran.stderr).contains("reaches nothing the other "),
+            !reached && alone,
+            "moving {after:?} with {also:?} read, alone {alone}, kept check a: {}",
+            text(&ran.stderr)
+        );
+        assert!(
+            !text(&ran.stderr).contains("reaches every check, since"),
+            "a lock moving inputs alone reached every check: {}",
             text(&ran.stderr)
         );
     }

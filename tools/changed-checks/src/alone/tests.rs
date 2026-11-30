@@ -31,6 +31,7 @@ fn reads(paths: &[&str], inputs: Option<&[&str]>) -> Reads {
         missing: BTreeSet::new(),
         listed: BTreeSet::new(),
         inputs: inputs.map(set),
+        distrusted: None,
     }
 }
 

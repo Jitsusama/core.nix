@@ -87,31 +87,41 @@ pub fn fetched(line: &str) -> bool {
 }
 
 /// What a change to the lock moved, from `before`'s text to `after`'s: the
-/// store path of each moved input's source before it, or nothing when the
-/// change reaches every check.
+/// store path of each moved input's source before it, or, when the change
+/// reaches every check, why, since each cause is mended in its own place.
 pub fn moved(
     before: &str,
     after: &str,
     stored: &dyn Fn(&str) -> Option<String>,
-) -> Option<BTreeSet<String>> {
-    let (before, after) = (nodes(before)?, nodes(after)?);
-    if before.0 != after.0 || !before.1.keys().eq(after.1.keys()) {
-        return None;
+) -> Result<BTreeSet<String>, String> {
+    let unread = |side: &str| format!("the lock {side} it can't be read");
+    let before = nodes(before).ok_or_else(|| unread("before"))?;
+    let after = nodes(after).ok_or_else(|| unread("after"))?;
+    if before.0 != after.0 {
+        return Err("the lock's root or version changed".to_owned());
+    }
+    if !before.1.keys().eq(after.1.keys()) {
+        return Err("an input was added or removed".to_owned());
     }
     let mut moved = BTreeSet::new();
     for (name, was) in &before.1 {
         let now = &after.1[name];
         if without_locked(was) != without_locked(now) {
-            return None;
+            return Err(format!(
+                "what {name} follows, or where it's asked for from, changed"
+            ));
         }
         if was.get("locked") != now.get("locked") {
             if !is_flake(was) {
-                return None;
+                return Err(format!("{name}, which isn't a flake, moved"));
             }
-            moved.insert(stored(narred(was)?)?);
+            let hash = narred(was).ok_or_else(|| format!("{name} was locked with no NAR hash"))?;
+            let source =
+                stored(hash).ok_or_else(|| format!("nix-store couldn't place {name}'s source"))?;
+            moved.insert(source);
         }
     }
-    Some(moved)
+    Ok(moved)
 }
 
 /// The store path of every input's source the lock at `text` names, or
@@ -160,31 +170,49 @@ pub fn distrusted(
     }
 }
 
-/// Say, once a run, why a record keeps no inputs, since every record
-/// losing them makes every lock bump reach each check again unseen, and a
-/// line for each of 1,317 checks would bury the rest.
-pub fn say_distrusted(why: &str) {
-    static SAID: std::sync::Once = std::sync::Once::new();
-    SAID.call_once(|| {
-        eprintln!(
-            "changed-checks: a record keeps no inputs, since {why}, so a lock moving any \
-             reaches it (said for the first such record alone)"
-        );
-    });
+/// Say, in one line for the records a keep wrote `kept` (for what), how
+/// many keep no inputs, by each of their `causes`, since every record losing them makes
+/// every lock bump reach each check again unseen, and a line for each of
+/// 1,317 checks would bury the rest. Said only of records kept, since a
+/// trace dropped for another reason says nothing of the lock.
+pub fn say_distrusted(causes: impl IntoIterator<Item = Option<&'static str>>, kept: &str) {
+    let mut counted = std::collections::BTreeMap::<&str, usize>::new();
+    let mut records = 0;
+    for cause in causes {
+        records += 1;
+        if let Some(why) = cause {
+            *counted.entry(why).or_default() += 1;
+        }
+    }
+    if counted.is_empty() {
+        return;
+    }
+    let distrusted: usize = counted.values().sum();
+    let each = counted
+        .iter()
+        .map(|(why, count)| format!("{count} since {why}"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    eprintln!(
+        "changed-checks: of the {records} records kept {kept}, {distrusted} keep no inputs, so \
+         a lock moving any reaches them: {each}"
+    );
 }
 
 /// What the change from `base` to `to`, a commit or, when none, the
 /// working tree at `root`, moved in the lock, as [`moved`] says.
-pub fn moved_since(root: &str, base: &str, to: Option<&str>) -> Option<BTreeSet<String>> {
+pub fn moved_since(root: &str, base: &str, to: Option<&str>) -> Result<BTreeSet<String>, String> {
+    // A lock gone or unreadable says nothing moved alone, so the change
+    // reaches every check.
+    let gone = |at: &str| format!("there's no {LOCK} {at} to read");
     let at = |commit: &str| {
         let named = format!("{commit}:{LOCK}");
-        crate::run("git", &["-C", root, "show", &named]).ok()
+        crate::run("git", &["-C", root, "show", &named]).map_err(|_| gone(&format!("at {commit}")))
     };
     let after = match to {
         Some(to) => at(to)?,
-        // A lock gone or unreadable says nothing moved alone, so the
-        // change reaches every check.
-        None => std::fs::read_to_string(std::path::Path::new(root).join(LOCK)).ok()?,
+        None => std::fs::read_to_string(std::path::Path::new(root).join(LOCK))
+            .map_err(|_| gone("in the working tree"))?,
     };
     moved(&at(base)?, &after, &stored)
 }
