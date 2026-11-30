@@ -4345,8 +4345,10 @@
   receptor-say-gives-mycelium-words-and-numbers-alone = ''
     a receptor is said by running mycelium's absolute path with fixed words, a realm of
     mycelium's letters and counts held to the most it takes, with any words its caller adds
-    put after its own and given as built; said off, each count is none; and only the account
-    or login declared, ASCII case aside, is taken as the source's own
+    put after its own and given as built; said off, each count is none; only the account
+    or login declared, ASCII case aside, is taken as the source's own; a realm's owners are
+    those it alone lists, none if declared with whitespace; and changes are named after the
+    realm's owners, each once in byte order, in names mycelium takes
   '';
   receptor-say-passes-clippy = ''
     clippy finds nothing in receptor-say, how the daemons say mycelium's receptors
