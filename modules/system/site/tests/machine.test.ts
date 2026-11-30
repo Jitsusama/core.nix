@@ -15,9 +15,8 @@ import {
   whenSaid,
 } from "../machine.ts";
 import { tiesOf } from "../ties.ts";
-import { keyOf, type Part, type System, type Thing } from "../model.ts";
-
-const deeper = { command: "mycelium machines", site: "mycelium/", launcher: "Machines" };
+import { keyOf, type System, type Thing } from "../model.ts";
+import { systemMade } from "./told.ts";
 
 const ties = {
   cells: { busy: 45, idle: 27, ended: 50 },
@@ -66,27 +65,13 @@ function machine(name: string, health: Thing["health"], side: string[] = []): Th
   };
 }
 
-function system(things: Thing[], others: Part[] = []): System {
-  const machines: Part = {
-    part: "machines",
-    health: "watch",
-    says: "",
-    side: [],
-    holds: undefined,
-    things,
-    named: things.map((thing) => thing.name),
-    untold: 0,
-    machinesUntold: 0,
-    deeper,
-  };
-  return {
+function system(things: Thing[]): System {
+  return systemMade({
     machine: "kestrel",
     readAt: "2026-11-18T02:20:00Z",
     health: "watch",
-    parts: [machines, ...others],
-    unread: [],
-    untold: [],
-  };
+    things,
+  });
 }
 
 it("the headline counts the machines, then how they stand", () => {

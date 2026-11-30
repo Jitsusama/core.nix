@@ -10,7 +10,7 @@ use super::*;
 #[test]
 fn a_stranger_s_answer_is_said_once_rid_of_control_characters() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let mut reply = message(
         NOW + 600,
         "STRANGER",
@@ -38,7 +38,7 @@ fn a_stranger_s_answer_is_said_once_rid_of_control_characters() {
 #[test]
 fn a_word_stamped_ahead_of_the_hour_gives_way_to_the_word_after() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let ahead = message(
         NOW + 10 * DAY,
         "OWNER",
@@ -102,7 +102,7 @@ fn a_quoted_or_numbered_answer_still_names_its_fix() {
         "a quoted None: wasn't read as needing no fix"
     );
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     for (n, numbered) in [
         "1. None: a holiday.",
         "1) None: a holiday.",
@@ -136,7 +136,7 @@ fn a_word_counts_from_whoever_the_line_was_put_to_or_its_question_went_to() {
         ("STRANGER", false, false),
     ] {
         let mut ledger = Vec::new();
-        let mut questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+        let mut questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
         ledger[0].put_to.push("HELPER".to_owned());
         questions[0].to.push("@DELEGATE".to_owned());
         let reply = message(
@@ -183,7 +183,7 @@ fn after_a_fall_only_a_reply_sent_since_names_the_fix() {
     );
     file(
         &mut ledger,
-        &[pains(2.0), red("slips")],
+        &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 7200,
     );
@@ -214,7 +214,7 @@ fn after_a_fall_only_a_reply_sent_since_names_the_fix() {
     *live = Live::Runs;
     file(
         &mut ledger,
-        &[pains(0.0), back("slips")],
+        &[pains(0.0), back("drift")],
         "2026-11-14",
         NOW + 10_800,
     );
@@ -231,7 +231,7 @@ fn after_a_fall_only_a_reply_sent_since_names_the_fix() {
 #[test]
 fn a_reopened_line_keeps_its_question_and_hears_only_since() {
     let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("slips")], "2026-11-14", NOW);
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let reply = |at: i64, text: &str| message(at, "OWNER", "CADENCE", Some(&questions[0].id), text);
     let before = reply(NOW + 600, "None: a holiday.");
     let _ = hear(
@@ -240,8 +240,8 @@ fn a_reopened_line_keeps_its_question_and_hears_only_since() {
         std::slice::from_ref(&before),
         NOW + 3600,
     );
-    file(&mut ledger, &[back("slips")], "2026-11-14", NOW + 3600);
-    file(&mut ledger, &[red("slips")], "2026-11-16", NOW + 2 * DAY);
+    file(&mut ledger, &[back("drift")], "2026-11-14", NOW + 3600);
+    file(&mut ledger, &[red("drift")], "2026-11-16", NOW + 2 * DAY);
     let text: Vec<String> = ledger
         .iter()
         .map(|e| serde_json::to_string(e).expect("an entry as JSON"))
@@ -286,14 +286,14 @@ fn a_second_fall_passes_over_the_reply_between_the_falls() {
     file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
     file(
         &mut ledger,
-        &[pains(2.0), red("slips")],
+        &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 7200,
     );
     let _ = hear(&mut ledger, &questions, replies, NOW + 10_800);
     file(
         &mut ledger,
-        &[pains(0.0), back("slips")],
+        &[pains(0.0), back("drift")],
         "2026-11-14",
         NOW + 10_800,
     );
@@ -303,7 +303,7 @@ fn a_second_fall_passes_over_the_reply_between_the_falls() {
     );
     file(
         &mut ledger,
-        &[pains(2.0), red("slips")],
+        &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 14_400,
     );

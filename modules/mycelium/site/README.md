@@ -42,7 +42,8 @@ written (site.sh). Then its seams: site.ts hands it each reading, layout.ts says
 stands, canvas.ts what the ground layer touches and says, shape.ts when
 a reading draws the whole map again, keys.ts what each key it hears asks,
 outline.ts which rows the tree shows and where its keys go, words.ts what
-each thing is in words, names.ts what each cell is called and where one in
+each thing is in words, names.ts what each cell is called, what each kind of
+network its cells share is called and found by, and where one in
 no network gathers, when.ts how a time is said, health.ts how each
 thing stands, doing.ts what each is doing, spend.ts what each spent,
 waits.ts what waits and what holds, sprout.ts what new work hands the
@@ -63,6 +64,11 @@ of an orchestration or receptor drawn in no network, no network named only
 by its address, none the map holds nowhere, no session named only by where
 it runs, and none drawn in no network of the node's with only its machine's
 cells, since one gathered by its repository is grouped by its work.
+Each miss names whom to tell (reach.ts's `ownerOf`): for a session named
+only by where it runs or drawn with only its machine's cells, its starter,
+else the lead of its orchestration, and nobody where that would be the
+session itself; for any other cell, the lead of its orchestration, else
+the cell itself, and nobody for a cell with no name in no orchestration.
 `live-reach-test.py`
 asks the same of the page this machine serves, for `mycelium-map-check`.
 

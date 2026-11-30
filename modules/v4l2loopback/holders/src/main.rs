@@ -581,7 +581,9 @@ fn watch(
     // What the file holds, as last written, and what it was last meant to
     // say, written or not, which a read that fails keeps. It begins meaning
     // what the file already says, as a run before left it, so a run started
-    // again whose first read fails never says a camera held off.
+    // again whose first read fails never says a camera held off: the unit
+    // empties the file only after a run that ended well, keeping a failed
+    // run's for the next (../nixos.nix's ExecStopPost).
     let mut said = None;
     let mut meant = said_in(output);
     let mut pids = HashSet::new();

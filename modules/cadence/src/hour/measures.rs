@@ -55,7 +55,7 @@ pub use balanced::balanced;
 pub use broken::{Main, broken, failed_in};
 pub use card::{card_if_fresh, commit_to_merge, merge_to_on};
 pub use carried::{carried, world_here};
-pub use cells::{Quest, cells, mapped, mid_resume, quest};
+pub use cells::{Quest, cells, mapped, mid_resume, quest, resuming};
 pub use locked::read as unlocked;
 pub use misses::{
     BLIND, FINDINGS, HELD, SAID_NONE, UNREAD, UNRUN, UNSEEN, UNTESTED, checked_beside, findings,
@@ -65,7 +65,7 @@ pub use misses::{
 pub use pains::{keeper, pains};
 pub use parked::parked;
 pub use reports::{REPORTS_SINCE, Report, report, unasked};
-pub use slips::slips;
+pub use slips::{SLIPS, slips};
 pub use told_late::told_late;
 
 const DAY: i64 = 86_400;
@@ -166,16 +166,31 @@ pub fn unread(mut measure: Measure, why: &str) -> Measure {
 /// else drags.
 #[must_use]
 pub fn drag(measures: &[Measure]) -> Option<&Measure> {
+    worst(measures, 1).into_iter().next()
+}
+
+/// How many of the hour's worst red lines are their owners' first work.
+pub const FIRST_WORK: usize = 3;
+
+/// The `most` worst measures past their targets, worst first, ranked as
+/// the drag is: by class, then by how far past. The first is the drag;
+/// the first three are their owners' first work (1JQPPC's report of 26
+/// November: the card's top three reds are their owners' first work).
+#[must_use]
+pub fn worst(measures: &[Measure], most: usize) -> Vec<&Measure> {
     let apart = [rounds::FRUITLESS, told_late::KEY, ruled::KEY];
-    measures
+    let mut past: Vec<(&Measure, f64)> = measures
         .iter()
         .filter(|m| !apart.iter().any(|key| m.key.starts_with(key)))
         .filter(|m| m.key != super::falling::KEY && m.key != causes::KEY)
+        .filter(|m| m.key != super::stuck::A_WEEK_KEY)
         .filter(|m| m.key != unproven::KEY && !way_out::on_the_way(&m.key))
         .filter(|m| m.class != Class::Queues)
         .filter_map(|m| m.past().map(|past| (m, past)))
-        .min_by(|(a, pa), (b, pb)| a.class.cmp(&b.class).then(pb.total_cmp(pa)))
-        .map(|(m, _)| m)
+        .collect();
+    // Stable, so of two alike the first listed leads, as `min_by` chose.
+    past.sort_by(|(a, pa), (b, pb)| a.class.cmp(&b.class).then(pb.total_cmp(pa)));
+    past.into_iter().take(most).map(|(m, _)| m).collect()
 }
 
 /// The measures read from the mesh's messages under `state_home`: the
@@ -603,6 +618,46 @@ mod tests {
             owner: "OWNER".to_owned(),
             behind: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_three_worst_rank_as_the_drag_does_and_the_first_is_the_drag() {
+        let measures = [
+            measure("ship", Class::Ship, 90.0, Some(18.0)),
+            measure("near", Class::Ship, 19.0, Some(18.0)),
+            measure(
+                super::super::stuck::A_WEEK_KEY,
+                Class::Functional,
+                9.0,
+                Some(5.0),
+            ),
+            measure("misses", Class::Miss, 1.0, Some(0.0)),
+            measure("in", Class::Functional, 1.0, Some(4.0)),
+            measure("broken", Class::Functional, 4.0, Some(0.0)),
+            measure("tie", Class::Functional, 4.0, Some(0.0)),
+        ];
+        let keys = |most| -> Vec<&str> {
+            worst(&measures, most)
+                .into_iter()
+                .map(|m| m.key.as_str())
+                .collect()
+        };
+        assert_eq!(
+            keys(FIRST_WORK),
+            ["misses", "broken", "tie"],
+            "the three worst weren't ranked by class then by how far past, the first listed of \
+             two alike first; or the count of those out a week ranked among them"
+        );
+        assert_eq!(
+            keys(9),
+            ["misses", "broken", "tie", "ship", "near"],
+            "one in its target was ranked, or one past was left out"
+        );
+        assert_eq!(
+            drag(&measures).map(|m| m.key.as_str()),
+            Some("misses"),
+            "the drag isn't the worst"
+        );
     }
 
     #[test]

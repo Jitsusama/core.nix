@@ -14,7 +14,7 @@ const PAGE: &str = include_str!("../../good.md");
 pub const KEY: &str = "measures-undefined";
 
 /// Who keeps the page, and writes a new measure's line.
-const KEEPER: &str = "1JQPPC";
+const KEEPER: &str = crate::KEEPER;
 
 /// What a section holds its measures to.
 #[derive(Debug, Clone, Copy, PartialEq)]

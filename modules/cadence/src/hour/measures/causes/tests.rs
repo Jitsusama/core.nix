@@ -62,6 +62,29 @@ fn case(class: &str, change: &str, ago: i64) -> Case {
     }
 }
 
+/// The keeper changed on 28 November, and cells still send the keeper
+/// before, so a cause line to either is heard, and one to anyone else
+/// isn't.
+#[test]
+fn a_cause_line_to_the_keeper_or_the_keeper_before_is_heard_and_to_another_not() {
+    let line = "cause: racy test | change: core.nix#1";
+    for to in [
+        format!("@{KEEPER}"),
+        KEEPER.to_owned(),
+        "@1JQPPC".to_owned(),
+    ] {
+        assert_eq!(
+            said(&[heard(sent(line, 60, &to))]).len(),
+            1,
+            "a cause line sent to {to} wasn't heard"
+        );
+    }
+    assert!(
+        said(&[heard(sent(line, 60, "@WCJQSG"))]).is_empty(),
+        "a cause line sent to another cell was heard as the keeper's"
+    );
+}
+
 /// On 26 November cells sent the loop's keeper lines like these, several
 /// in one finding, one naming two changes.
 #[test]
@@ -384,9 +407,8 @@ fn a_class_on_three_changes_in_a_week_is_over_and_names_its_owner() {
     );
     assert_eq!(
         m.behind,
-        [concat!(
-            "stale docs: on 3 changes in a week, ",
-            "agentic-harness.pi#3, core.nix#1, core.nix#2 · 1JQPPC"
+        [format!(
+            "stale docs: on 3 changes in a week, agentic-harness.pi#3, core.nix#1, core.nix#2 · {KEEPER}"
         )],
         "the class over wasn't named with its changes and the keeper as its owner"
     );
@@ -736,7 +758,7 @@ fn with_no_mesh_to_read_it_is_past_its_target_for_the_keeper() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     let m = read(home.path(), folder.path(), NOW, true);
     assert!(
-        m.past().is_some() && class_of(&m.behind[0]) == "unread" && m.behind[0].ends_with("1JQPPC"),
+        m.past().is_some() && class_of(&m.behind[0]) == "unread" && m.behind[0].ends_with(KEEPER),
         "no mesh to read passed as no cause recurring: {:?}",
         m.behind
     );

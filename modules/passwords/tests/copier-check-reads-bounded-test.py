@@ -10,7 +10,9 @@ fails its case, and one that would hang is run on a thread of its own, so it fai
 than hanging this test. A line is answered as the daemon hears it, exactly, and a half line
 only once the copier closed its standard output, as the daemon reads whole lines and would
 never hear one held open after. What a read took past its line is pinned too: it comes
-first in how the copier ended, and a refusal keeps none of it.
+first in how the copier ended, and a refusal keeps none of it. Long because every case
+here pins one file's reads and kills with the same fake copiers and the one loaded check,
+so a split would only part cases that change together when those reads do.
 
 usage: copier-check-reads-bounded-test.py <bash> <copier-keeps-a-secret-in-memory.py>
 """
@@ -18,16 +20,22 @@ usage: copier-check-reads-bounded-test.py <bash> <copier-keeps-a-secret-in-memor
 import contextlib
 import importlib.util
 import os
+import select
 import signal
 import subprocess
 import sys
 import threading
 import time
-from typing import TYPE_CHECKING
+import traceback
+import unittest
+from typing import TYPE_CHECKING, override
+from unittest import mock
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
     from types import ModuleType
+
+    from _typeshed import OptExcInfo
 
 # How long each read is given, in seconds, set on the copier check as its PATIENCE.
 PATIENCE = 2.0
@@ -38,8 +46,19 @@ SLACK = 1.0
 HUNG = 5.0
 # The data fed to a reader, of a MiB, the copier's cap, so it outgrows a pipe's buffer.
 DATA = b"x" * (1024 * 1024)
+# The reads answered_in_time began, each on a thread of its own, in the order begun, so a
+# fake copier's cleanup knows which of them may still be reading its pipes.
+READS: list[threading.Thread] = []
+# What each read's thread raised, by its thread, as heard raises it.
+RAISED: dict[threading.Thread, BaseException] = {}
 # Why a fake copier refused, for the refusals it's judged by.
 WHY = "wl-copy: refused a sensitive copy: it is past 1 MiB"
+# A fake copier that moves itself into this test's own group, the one group of its session
+# sure to be there, says so, and holds on.
+WANDERING = (
+    "import os, time; os.setpgid(0, os.getpgid(os.getppid())); print('left', flush=True); "
+    "time.sleep(30)"
+)
 
 
 def loaded(path: str) -> ModuleType:
@@ -64,18 +83,23 @@ CHECK = loaded(sys.argv[2])
 
 
 @contextlib.contextmanager
-def copier(script: str, stdin: int | None = None) -> Iterator[subprocess.Popen[bytes]]:
+def copier(
+    script: str, stdin: int | None = None, kept: tuple[int, ...] = ()
+) -> Iterator[subprocess.Popen[bytes]]:
     """Start a fake copier running `script`, and kill it and whatever it left once done.
 
     It starts in a session of its own, so a child it left behind is killed with its group.
-    Its standard input is `stdin` where given, so the test says what it reads and when.
+    Its standard input is `stdin` where given, so the test says what it reads and when, and
+    the descriptors in `kept` stay open in it, under the same numbers.
     """
+    begun = len(READS)
     started = subprocess.Popen(
         [BASH, "-c", script],
         stdin=stdin,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         start_new_session=True,
+        pass_fds=kept,
     )
     try:
         yield started
@@ -85,9 +109,57 @@ def copier(script: str, stdin: int | None = None) -> Iterator[subprocess.Popen[b
         with contextlib.suppress(ProcessLookupError, PermissionError):
             os.killpg(started.pid, signal.SIGKILL)
         started.wait()
-        for pipe in (started.stdout, started.stderr):
-            if pipe is not None:
-                pipe.close()
+        let_go(started, begun)
+
+
+@contextlib.contextmanager
+def wandering() -> Iterator[subprocess.Popen[bytes]]:
+    """Start a fake copier that moves itself out of its own group, and kill it once done.
+
+    It leads a group in this test's session, as the copier check starts a copier, since a
+    session's leader can't move to another group. Outside its group, it's killed by its pid.
+    """
+    begun = len(READS)
+    started = subprocess.Popen(
+        [sys.executable, "-c", WANDERING],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        process_group=0,
+    )
+    try:
+        yield started
+    finally:
+        started.kill()
+        started.wait()
+        let_go(started, begun)
+
+
+def let_go(started: subprocess.Popen[bytes], begun: int) -> None:
+    """Close a fake copier's pipes once each read begun since the `begun`th has ended.
+
+    Each is waited on for PATIENCE and SLACK, as the copier's kill ends a read of it within
+    that. A read still going then is left the pipes open, never closed, so their numbers
+    can't be given to a later case's pipes for it to read in place of its own.
+    """
+    reads = READS[begun:]
+    for reading in reads:
+        reading.join(PATIENCE + SLACK)
+    if any(reading.is_alive() for reading in reads):
+        return
+    for pipe in (started.stdout, started.stderr):
+        if pipe is not None:
+            pipe.close()
+
+
+def all_ended(reading: int) -> bool:
+    """Answer whether all that held a pipe's writing end has ended, given SLACK to.
+
+    The pipe ends once every holder has, a zombie not waited for included, as it holds no
+    descriptors, so this is never fooled by one, as a signal sent to a pid is.
+    """
+    if not select.select([reading], [], [], SLACK)[0]:
+        return False
+    return os.read(reading, 1) == b""
 
 
 def timed[T](read: Callable[[], T]) -> tuple[T, float]:
@@ -101,25 +173,32 @@ def answered_in_time[T](read: Callable[[], T]) -> tuple[T, float] | None:
     """Answer what `read` answers and how long it took, or None if it's still reading.
 
     It's read on a thread of its own, waited on for PATIENCE, SLACK and HUNG, so a read that
-    hangs fails its case rather than this test; the thread is left to end with the copier.
-    A read that raised fails its case saying what it raised, not that it hung.
+    hangs fails its case rather than this test; the thread is left to end with the copier,
+    whose cleanup waits for it before letting go of its pipes. A read that raised fails its
+    case saying what it raised, not that it hung, as threading.excepthook, set to heard, keeps
+    what the thread raised; the thread stays a daemon, so a read that hangs still fails by
+    time and never holds the test open.
     """
     answered: list[tuple[T, float]] = []
-    raised: list[Exception] = []
-
-    def answering() -> None:
-        try:
-            answered.append(timed(read))
-        except Exception as wrong:  # noqa: BLE001 - whatever it raised is its case's failure
-            raised.append(wrong)
-
-    reading = threading.Thread(target=answering, daemon=True)
+    reading = threading.Thread(target=lambda: answered.append(timed(read)), daemon=True)
+    READS.append(reading)
     reading.start()
     reading.join(PATIENCE + SLACK + HUNG)
-    if raised:
-        why = f"the read raised {raised[0]!r} rather than answering"
-        raise AssertionError(why) from raised[0]
+    raised = RAISED.pop(reading, None)
+    if raised is not None:
+        why = f"the read raised {raised!r} rather than answering"
+        raise AssertionError(why) from raised
     return answered[0] if answered else None
+
+
+def heard(raised: threading.ExceptHookArgs) -> None:
+    """Keep what a read's thread raised, by its thread, for answered_in_time to fail by.
+
+    It's set as threading.excepthook, which a thread calls with what it raised before it ends,
+    so a join that saw the thread end sees what it raised too.
+    """
+    if raised.thread is not None and raised.exc_value is not None:
+        RAISED[raised.thread] = raised.exc_value
 
 
 def a_running_copier_has_not_refused() -> None:
@@ -175,14 +254,23 @@ def a_copier_never_ending_is_ended_with_its_children_after_patience() -> None:
     """ended_within kills a copier that never ends with its group, and answers within PATIENCE.
 
     Its child holds its pipes open, so a read waiting for them to close once the copier
-    alone was killed would wait for the child.
+    alone was killed would wait for the child. The child alone holds a pipe of the test's
+    too, whose end says it died, as a read that gave up on the pipes in time wouldn't.
     """
-    with copier("sleep 30 & exec sleep 30") as holding:
-        answer = answered_in_time(lambda: CHECK.ended_within(holding))
+    reading, writing = os.pipe()
+    script = f"sleep 30 & exec {writing}>&-; exec sleep 30"
+    try:
+        with copier(script, kept=(writing,)) as holding:
+            os.close(writing)
+            answer = answered_in_time(lambda: CHECK.ended_within(holding))
+            died = all_ended(reading)
+    finally:
+        os.close(reading)
     waited = PATIENCE + SLACK + HUNG
     assert answer is not None, f"a copier whose child holds its pipes held it past {waited:g} s"
     (code, _, _), took = answer
     assert code is None, f"a copier that never ends was said to end with {code}"
+    assert died, "a copier's child in its group was left running once it was ended"
     assert took < PATIENCE + SLACK, f"a copier whose child holds its pipes held it {took:.1f} s"
 
 
@@ -190,25 +278,127 @@ def a_child_left_outside_the_copiers_group_is_waited_on_no_longer_than_patience(
     """ended_within gives up on pipes held past the copier's group after PATIENCE once more.
 
     The child is a job of its own, outside the group killed, so it holds the pipes open past
-    it; ended_within still says what the copier said by then.
+    it; ended_within still says what the copier said by then. The copier says the child's
+    pid first, so the test sees it left the group, and kills it however the read went, so a
+    read that hung leaves no child behind.
     """
     script = "set -m; sleep 20 & set +m; echo $!; echo gone >&2; exec sleep 30"
     with copier(script) as holding:
-        answer = answered_in_time(lambda: CHECK.ended_within(holding))
+        child = int(CHECK.said_next(holding))
+        try:
+            left = os.getpgid(child) != holding.pid
+            answer = answered_in_time(lambda: CHECK.ended_within(holding))
+        finally:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(child, signal.SIGKILL)
+    assert left, "a child meant to be outside the copier's group was in it"
     waited = PATIENCE + SLACK + HUNG
     assert answer is not None, f"a child outside the copier's group held it past {waited:g} s"
-    (code, said, told), took = answer
-    with contextlib.suppress(ValueError, ProcessLookupError):
-        os.kill(int(told), signal.SIGKILL)
+    (code, said, _), took = answer
     assert code is None, f"a copier that never ends was said to end with {code}"
     assert took < 2 * PATIENCE + SLACK, f"a child outside its group held it {took:.1f} s"
     assert said == "gone\n", f"a copier saying 'gone' was said to say {said!r}"
 
 
+def a_copier_leaving_its_own_group_is_killed_by_its_pid_within_patience() -> None:
+    """ended_within kills a copier that moved out of its own group by its pid, within PATIENCE.
+
+    Its group's kill misses it, so a check killing only the group, then waiting for it to
+    end, would wait on it for good.
+    """
+    with wandering() as leaving:
+        moved = CHECK.said_next(leaving)
+        answer = answered_in_time(lambda: CHECK.ended_within(leaving))
+        ran_on = leaving.poll() is None
+    assert moved == "left", f"a copier moving out of its group said {moved!r}, not 'left'"
+    waited = PATIENCE + SLACK + HUNG
+    assert answer is not None, f"a copier outside its own group held it past {waited:g} s"
+    (code, _, _), took = answer
+    assert code is None, f"a copier that never ends was said to end with {code}"
+    assert took < PATIENCE + SLACK, f"a copier outside its own group held it {took:.1f} s"
+    assert not ran_on, "a copier outside its own group was left running"
+
+
+def a_waited_copiers_group_is_never_killed() -> None:
+    """Check killed kills no group of a copier Popen waited for, as its pid may be reused.
+
+    No pid can be made to be reused on cue, so every group signal is watched for instead.
+    """
+    signalled: list[int] = []
+
+    def watched(group: int, _: int) -> None:
+        signalled.append(group)
+
+    with copier("exit 3") as ending:
+        ending.wait()
+        with mock.patch.object(os, "killpg", watched):
+            CHECK.killed(ending)
+    assert signalled == [], f"a copier waited for had its group {signalled} signalled"
+
+
+def an_ended_copier_is_refused_once_its_group_is_killed() -> None:
+    """refused_instead kills what a copier that ended left in its group, then says why.
+
+    The copier ended unwaited, as the check sees one end, so its pid still names its group.
+    Its child holds its standard error, so a read waiting for it to close would wait for the
+    child, and alone holds a pipe of the test's too, whose end says it died.
+    """
+    reading, writing = os.pipe()
+    script = f"sleep 30 & exec {writing}>&-; echo gone >&2; exit 3"
+    try:
+        with copier(script, kept=(writing,)) as ending:
+            os.close(writing)
+            unwaited(ending)
+            refused, took = timed(lambda: CHECK.refused_instead(ending))
+            died = all_ended(reading)
+    finally:
+        os.close(reading)
+    assert died, "a child left in an ended copier's group ran on once it was refused"
+    assert took < PATIENCE, f"a child left in an ended copier's group held it {took:.1f} s"
+    wanted = "it ended with 3, saying 'gone'"
+    assert refused == wanted, f"an ended copier was said {refused!r}, not {wanted!r}"
+
+
+def a_copier_seen_to_end_is_killed_with_its_group() -> None:
+    """Killed kills what a copier left in its group once ended saw it end, as cleanups do.
+
+    ended leaves the copier unwaited, so killed still reaches its group by its pid. Its child
+    alone holds a pipe of the test's, whose end says it died.
+    """
+    reading, writing = os.pipe()
+    script = f"sleep 30 & exec {writing}>&-; exit 3"
+    try:
+        with copier(script, kept=(writing,)) as ending:
+            os.close(writing)
+            unwaited(ending)
+            said = CHECK.ended(ending)
+            CHECK.killed(ending)
+            died = all_ended(reading)
+    finally:
+        os.close(reading)
+    wanted = "it ended with 3 while it should hold the copy"
+    assert said == wanted, f"an ended copier was said {said!r}, not {wanted!r}"
+    assert died, "a child left in an ended copier's group ran on once it was killed"
+
+
+def unwaited(started: subprocess.Popen[bytes]) -> None:
+    """Wait until a fake copier has ended, leaving it unwaited, a zombie, as the check would.
+
+    It waits without a bound, as each copier given it ends the moment its child has begun.
+    """
+    os.waitid(os.P_PID, started.pid, os.WEXITED | os.WNOWAIT)
+
+
 def each_refusal_names_what_was_wrong() -> None:
-    """Check refusal says a copier held on, ended well or said the wrong thing, alone."""
+    """Check refusal says a copier held on, ended well or said the wrong thing, alone.
+
+    One that held on is said with what it said by then, as that's all there is to tell why.
+    """
     held = CHECK.refusal(None, "", WHY)
     assert held == "it held the clipboard", f"a copier holding on was said {held!r}"
+    saying = CHECK.refusal(None, "gone\n", WHY)
+    wanted = "it held the clipboard, saying 'gone'"
+    assert saying == wanted, f"a copier holding on saying 'gone' was said {saying!r}"
     copied = CHECK.refusal(0, "", WHY)
     assert copied == "it ended as if it had copied", f"one ending with 0 was said {copied!r}"
     other = CHECK.refusal(2, "other", WHY) or ""
@@ -412,6 +602,28 @@ def a_line_cut_at_the_cap_is_read_on_and_never_ready() -> None:
     assert took < SLACK, f"the end of a line past the cap took {took:.1f} s to answer"
 
 
+def a_line_after_one_cut_at_the_cap_is_answered_whole() -> None:
+    """said_next answers the line after one it cut at SAID_CAP whole, once that one has ended.
+
+    The copier says the cap's worth, the rest of that line and the next at once, so the
+    second read ends the cut line and keeps the next, and the third answers it as said: from
+    what was kept, as the copier says nothing more, and no longer cut, as it's a line of its
+    own.
+    """
+    told = said_at_once(b"x" * CHECK.SAID_CAP + b"rest\nready\n")
+    with copier("cat; exec sleep 30", stdin=told) as pouring:
+        os.close(told)
+        first = CHECK.said_next(pouring)
+        second = CHECK.said_next(pouring)
+        third, took = timed(lambda: CHECK.said_next(pouring))
+    cut = f"{'x' * CHECK.SAID_CAP} {CHECK.UNFINISHED}"
+    assert first == cut, f"a line past the cap was first said {first[-80:]!r}, not cut at it"
+    rest = f"rest {CHECK.UNFINISHED}"
+    assert second == rest, f"the end of a line past the cap was said {second[-80:]!r}"
+    assert third == "ready", f"the line after one cut at the cap was said {third[-80:]!r}"
+    assert took < SLACK, f"the line after one cut at the cap took {took:.1f} s to answer"
+
+
 def a_copier_saying_two_lines_at_once_is_answered_each_in_turn() -> None:
     """said_next answers two lines a copier said at once one at a time, the first first.
 
@@ -463,18 +675,27 @@ def a_read_that_raised_fails_saying_so() -> None:
 
 
 def a_case_that_raised_fails_by_what_it_raised_and_the_run_goes_on() -> None:
-    """Check failure fails a case that raised, as one calling said_next may, by what it raised.
+    """Check a case that raised, as one calling said_next may, fails by what it raised.
 
-    Its failure is answered rather than raised, so the cases after it still run.
+    Its failure says where it raised, and the case after it still runs, by its own name.
     """
 
     def raising() -> None:
         why = "no pipe"
         raise ValueError(why)
 
-    failed = failure(raising)
+    def holding() -> None:
+        """Hold, as a case after one that raised should be let to."""
+
+    told = list(outcomes([raising, holding]))
+    names = [name for name, _ in told]
+    assert names == ["raising", "holding"], f"a run of a case that raised, then one, ran {names}"
+    (_, raised), (_, held) = told
     wanted = "it raised ValueError('no pipe')"
-    assert failed == wanted, f"a case that raised failed as {failed!r}, not {wanted!r}"
+    assert raised is not None, "a case that raised was said to hold"
+    assert raised.startswith(wanted), f"a case that raised failed as {raised!r}, not {wanted!r}"
+    assert "in raising" in raised, f"a case that raised failed as {raised!r}, not where it did"
+    assert held is None, f"the case after one that raised failed as {held!r}"
 
 
 def what_said_next_read_past_its_line_is_kept_for_how_the_copier_ended() -> None:
@@ -514,6 +735,8 @@ CASES = [
     a_copier_never_ending_is_ended_after_patience,
     a_copier_never_ending_is_ended_with_its_children_after_patience,
     a_child_left_outside_the_copiers_group_is_waited_on_no_longer_than_patience,
+    a_copier_leaving_its_own_group_is_killed_by_its_pid_within_patience,
+    a_waited_copiers_group_is_never_killed,
     each_refusal_names_what_was_wrong,
     a_reader_never_reading_is_fed_no_longer_than_patience,
     a_reader_that_closed_is_fed_without_fault,
@@ -528,39 +751,85 @@ CASES = [
     a_copier_pouring_out_one_line_is_answered_at_the_cap,
     a_line_is_cut_at_the_cap_never_past_it,
     a_line_cut_at_the_cap_is_read_on_and_never_ready,
+    a_line_after_one_cut_at_the_cap_is_answered_whole,
     a_copier_with_no_pipe_to_read_raises_as_the_checks_own_fault,
     a_read_that_raised_fails_saying_so,
     a_case_that_raised_fails_by_what_it_raised_and_the_run_goes_on,
     what_said_next_read_past_its_line_is_kept_for_how_the_copier_ended,
     what_said_next_read_past_its_line_is_dropped_for_a_refusal,
 ]
+# A copier is seen to end unwaited only through waitid, which Darwin's Python lacks before
+# 3.14, so there these two can't be made, and the check polls instead, as exited says.
+if hasattr(os, "waitid"):
+    CASES += [
+        an_ended_copier_is_refused_once_its_group_is_killed,
+        a_copier_seen_to_end_is_killed_with_its_group,
+    ]
+
+
+class Heard(unittest.TestResult):
+    """unittest's account of a case it ran, keeping what the case raised as it raised it."""
+
+    def __init__(self) -> None:
+        """Begin with nothing raised."""
+        super().__init__()
+        self.raised: BaseException | None = None
+
+    @override
+    def addFailure(self, test: unittest.TestCase, err: OptExcInfo) -> None:
+        """Keep the assertion that failed, as unittest's account does its traceback."""
+        super().addFailure(test, err)
+        self.raised = err[1]
+
+    @override
+    def addError(self, test: unittest.TestCase, err: OptExcInfo) -> None:
+        """Keep what else the case raised, as unittest's account does its traceback."""
+        super().addError(test, err)
+        self.raised = err[1]
 
 
 def failure(case: Callable[[], None]) -> str | None:
     """Run `case`, answering how it failed, or None if it held.
 
-    A case that raised fails saying what it raised, as answered_in_time fails a read, so one
-    calling said_next itself fails by its name and the cases after it still run.
+    unittest runs it, so whatever it raised is its failure and never this test's: one that
+    raised fails saying what it raised, as answered_in_time fails a read, so one calling
+    said_next itself fails by its name and the cases after it still run. Its traceback
+    follows, as does that of what a failed assertion was raised from, so where it raised is
+    found; a failed assertion alone says what was wrong itself.
     """
-    try:
-        case()
-    except AssertionError as wrong:
-        return str(wrong)
-    except Exception as wrong:  # noqa: BLE001 - whatever it raised is its case's failure
-        return f"it raised {wrong!r}"
-    return None
+    account = Heard()
+    unittest.FunctionTestCase(case).run(account)
+    wrong = account.raised
+    if wrong is None:
+        return None
+    if isinstance(wrong, AssertionError):
+        return str(wrong) + traced(wrong.__cause__)
+    return f"it raised {wrong!r}" + traced(wrong)
+
+
+def traced(raised: BaseException | None) -> str:
+    """Answer the traceback of what was `raised`, after a newline, or nothing for None."""
+    if raised is None:
+        return ""
+    return "\n" + "".join(traceback.format_exception(raised)).rstrip()
+
+
+def outcomes(cases: Iterable[Callable[[], None]]) -> Iterator[tuple[str, str | None]]:
+    """Run each case in turn, answering its name and how it failed, or None if it held."""
+    for case in cases:
+        yield case.__name__, failure(case)
 
 
 def main() -> None:
     """Run every case, and fail naming each that didn't hold."""
+    threading.excepthook = heard
     failed: list[str] = []
-    for case in CASES:
-        wrong = failure(case)
+    for name, wrong in outcomes(CASES):
         if wrong is None:
-            print(f"{case.__name__}: held")
+            print(f"{name}: held")
         else:
-            failed.append(case.__name__)
-            print(f"{case.__name__}: {wrong}", file=sys.stderr)
+            failed.append(name)
+            print(f"{name}: {wrong}", file=sys.stderr)
     if failed:
         print(f"failed: {', '.join(failed)}", file=sys.stderr)
         sys.exit(1)

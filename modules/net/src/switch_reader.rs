@@ -13,7 +13,7 @@ use std::io::{self, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ureq::Agent;
 
@@ -33,8 +33,10 @@ const PAGE: Duration = Duration::from_secs(5);
 /// needn't end the round either, since the next read is what tells.
 const SIGN_IN: Duration = Duration::from_secs(20);
 
-/// How many times each request is made before the switch reads as
-/// unreachable, and the pause between them. The switch's web server closes
+/// How many times every request is made before the switch reads as
+/// unreachable, past which only one it has just hung up on is asked again,
+/// and the first pause between tries; a round signs in at most this often
+/// too. The switch's web server closes
 /// about one connection in four without a reply, at times twice running
 /// (5 of 20 asks on 15 Nov), so a round of nine requests asked twice each
 /// mostly lost one; five tries leave each about a 1 in 1000 chance. The
@@ -43,6 +45,35 @@ const SIGN_IN: Duration = Duration::from_secs(20);
 /// minutes, and answered the next round each time.
 const TRIES: usize = 5;
 const PAUSE: Duration = Duration::from_millis(300);
+
+/// How long a round asks the switch again, and how its pauses grow. A
+/// hang-up means its web server took the connection, so the switch is up:
+/// from 00:00 on 28 Nov to 10:40 on 29 Nov its pages read as unreachable
+/// 144 times while it answered every ping, each time five hang-ups running
+/// over 4.5 s, and each time the next round answered, 61 to 66 s later. So
+/// every request is made `TRIES` times, and one it only hangs up on is
+/// asked again past that until the round's 45 s are spent, the pause
+/// doubling from 300 ms and stopping at 4.8 s, which asks about once each
+/// 5 s through a burst. A request that fails any other way stops at
+/// `TRIES`, so a switch that's off isn't waited on longer. Every page read
+/// in a round, after a sign-in too, shares the round's time, not 45 s a
+/// page. So hang-ups lengthen a round by at most 45 s and a last ask of up
+/// to `PAGE`; past that, each page still to read gets only its `TRIES`, as
+/// every page did before. The sign-ins keep their own `TRIES`.
+struct Patience {
+    pause: Duration,
+    longest: Duration,
+    round: Duration,
+}
+
+const PATIENCE: Patience = Patience {
+    pause: PAUSE,
+    longest: Duration::from_millis(4800),
+    round: Duration::from_secs(45),
+};
+
+/// What a connection the switch closed without a reply is called.
+const HUNG_UP: &str = "it closed the connection without a reply";
 
 /// The switch's one account; its name can't be changed on these switches'
 /// status pages, only its password.
@@ -61,7 +92,13 @@ pub fn run(address: &str) -> Result<(), String> {
     let agent = agent();
     let mut told = None;
     loop {
-        let said = round(&agent, address, password().as_deref(), time::now());
+        let said = round(
+            &agent,
+            address,
+            password().as_deref(),
+            time::now(),
+            &PATIENCE,
+        );
         // Each change of state goes to the journal, so a spell that has
         // passed can still be told apart by its reason. The reason never
         // holds the password: `kind` keeps only the failure's kind.
@@ -113,7 +150,14 @@ fn password() -> Option<String> {
 /// still hold no status was refused, so the password isn't sent again; one
 /// it didn't answer may still have started the session, so only the read
 /// after it says whether to send it again.
-fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Report {
+fn round(
+    agent: &Agent,
+    address: &str,
+    password: Option<&str>,
+    now: u64,
+    patience: &Patience,
+) -> Report {
+    let until = Instant::now() + patience.round;
     let report = |state, reason: Option<String>, status| Report {
         schema: switch::SCHEMA.into(),
         read_at: now,
@@ -121,7 +165,7 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
         reason,
         status,
     };
-    let first = match pages(agent, address) {
+    let first = match pages(agent, address, patience, until) {
         Ok(first) => first,
         Err(why) => return report(SourceState::Unreachable, Some(why), None),
     };
@@ -138,7 +182,7 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
     let mut unanswered = "";
     for _ in 0..TRIES {
         let answered = sign_in(address, password);
-        match pages(agent, address).map(|pages| switch::parse(&pages)) {
+        match pages(agent, address, patience, until).map(|pages| switch::parse(&pages)) {
             Ok(Ok(status)) => return report(SourceState::Answering, None, Some(status)),
             Ok(Err(why)) if answered.is_ok() => {
                 return report(
@@ -150,7 +194,7 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
             Ok(Err(_)) => unanswered = answered.err().unwrap_or_default(),
             Err(why) => return report(SourceState::Unreachable, Some(why), None),
         }
-        thread::sleep(PAUSE);
+        thread::sleep(patience.pause);
     }
     report(
         SourceState::Unreachable,
@@ -164,11 +208,16 @@ fn round(agent: &Agent, address: &str, password: Option<&str>, now: u64) -> Repo
 /// read there: signed out, the switch may hang up on every other page
 /// rather than serve its sign-in form, as it did for 16 rounds on 17 Nov,
 /// and a read that waited on them would never reach the sign-in.
-fn pages(agent: &Agent, address: &str) -> Result<Pages, String> {
+fn pages(
+    agent: &Agent,
+    address: &str,
+    patience: &Patience,
+    until: Instant,
+) -> Result<Pages, String> {
     let mut pages = Pages::new();
     for page in switch::PAGES {
         let url = format!("http://{address}/{page}.htm");
-        let text = again(|| {
+        let text = again(patience, until, || {
             let text = agent
                 .get(&url)
                 .call()
@@ -229,7 +278,7 @@ fn sign_in(address: &str, password: &str) -> Result<(), &'static str> {
     // whether the session started.
     let mut first = [0; 1];
     match stream.read(&mut first) {
-        Ok(0) => Err("it closed the connection without a reply"),
+        Ok(0) => Err(HUNG_UP),
         Ok(_) => Ok(()),
         Err(error) => Err(io_kind(&error)),
     }
@@ -270,29 +319,45 @@ fn io_kind(error: &io::Error) -> &'static str {
     match error.kind() {
         ErrorKind::ConnectionRefused => "it refused the connection",
         ErrorKind::ConnectionReset | ErrorKind::ConnectionAborted | ErrorKind::UnexpectedEof => {
-            "it closed the connection without a reply"
+            HUNG_UP
         }
         ErrorKind::TimedOut | ErrorKind::WouldBlock => "it took too long",
         _ => "the connection failed",
     }
 }
 
-/// Makes one request until the switch answers it, at most `TRIES` times,
-/// the pauses between them as `pauses` says.
-fn again<T>(mut ask: impl FnMut() -> Result<T, &'static str>) -> Result<T, &'static str> {
-    for pause in pauses() {
-        if let Ok(answer) = ask() {
-            return Ok(answer);
+/// Makes one request until the switch answers it, the pause between tries
+/// growing as `longer` says. It's made `TRIES` times however late in the
+/// round; while it only hangs up, it's asked again past that until a pause
+/// would end past `until`, and once it has failed any other way, it stops
+/// at `TRIES`, or at once if it has been made that often.
+fn again<T>(
+    patience: &Patience,
+    until: Instant,
+    mut ask: impl FnMut() -> Result<T, &'static str>,
+) -> Result<T, &'static str> {
+    let mut tries = 0;
+    let mut only_hung_up = true;
+    let mut pause = patience.pause;
+    loop {
+        let why = match ask() {
+            Ok(answer) => return Ok(answer),
+            Err(why) => why,
+        };
+        tries += 1;
+        only_hung_up &= why == HUNG_UP;
+        let spent = Instant::now() + pause > until;
+        if tries >= TRIES && (!only_hung_up || spent) {
+            return Err(why);
         }
         thread::sleep(pause);
+        pause = longer(pause, patience);
     }
-    ask()
 }
 
-/// The pauses between one request's tries, one fewer than the tries,
-/// each twice the one before.
-fn pauses() -> impl Iterator<Item = Duration> {
-    (0..).take(TRIES - 1).map(|nth: u32| PAUSE * 2_u32.pow(nth))
+/// The pause after `pause`: twice it, up to the longest.
+fn longer(pause: Duration, patience: &Patience) -> Duration {
+    (pause * 2).min(patience.longest)
 }
 
 /// Writes a file whole, so net's daemon never reads half of one.
@@ -303,316 +368,5 @@ fn write(file: &Path, contents: &str) -> io::Result<()> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-    use std::sync::{Arc, Mutex};
-
-    const PASSWORD: &str = "a test password & more";
-
-    /// A stand-in switch on a loopback port: it serves the contract's pages
-    /// once signed in with `PASSWORD`, and the sign-in form until then, and
-    /// keeps every request it was sent. Like the real switch's web server,
-    /// it reads a request in one read and hangs up on one whose body hasn't
-    /// come with it: the reader's sign-in, sent as headers then body, was
-    /// closed without a reply every time on 15 Nov.
-    fn switch_on_loopback(signed_in: bool) -> (String, Arc<Mutex<Vec<String>>>) {
-        stand_in(signed_in, Behaves::Well)
-    }
-
-    /// How the stand-in's web server behaves.
-    #[derive(Clone, Copy, PartialEq)]
-    enum Behaves {
-        Well,
-        /// It closes about one connection in three without a reply, at
-        /// random but the same each run, before acting on what was asked, as
-        /// the real switch's web server closes about one in four. A fixed
-        /// rhythm would fall in step with the round's requests.
-        Flakily,
-        /// It starts the session, then answers the sign-in only after longer
-        /// than a page may take.
-        SlowlyOverTheSignIn,
-        /// It starts the session, then closes the sign-in's connection
-        /// without a reply.
-        SilentlyOverTheSignIn,
-        /// Signed out, it serves System Info as its sign-in form but closes
-        /// every other page's connection without a reply, as the real switch
-        /// was read doing for 16 rounds from 03:10 on 17 Nov.
-        HangsUpSignedOut,
-        /// Signed in or not, it closes Port Statistics' connection without a
-        /// reply, as the real switch did for one round at 03:51 on 17 Nov.
-        HangsUpOnPortStatistics,
-    }
-
-    fn stand_in(signed_in: bool, behaves: Behaves) -> (String, Arc<Mutex<Vec<String>>>) {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
-        let address = listener.local_addr().expect("its address").to_string();
-        let heard = Arc::new(Mutex::new(Vec::new()));
-        let kept = Arc::clone(&heard);
-        thread::spawn(move || {
-            let mut session = signed_in;
-            let mut dice: u32 = 0x9e37_79b9;
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let mut buffer = [0; 8192];
-                let read = stream.read(&mut buffer).unwrap_or(0);
-                let request = String::from_utf8_lossy(&buffer[..read]).into_owned();
-                let (headers, body) = request.split_once("\r\n\r\n").unwrap_or((&request, ""));
-                let length = headers
-                    .lines()
-                    .find_map(|line| {
-                        let line = line.to_ascii_lowercase();
-                        let value = line.strip_prefix("content-length:")?;
-                        value.trim().parse().ok()
-                    })
-                    .unwrap_or(0);
-                if body.len() < length {
-                    kept.lock().expect("the log").push(format!("cut {request}"));
-                    continue;
-                }
-                let body = body.to_owned();
-                dice ^= dice << 13;
-                dice ^= dice >> 17;
-                dice ^= dice << 5;
-                if behaves == Behaves::Flakily && dice.is_multiple_of(3) {
-                    kept.lock()
-                        .expect("the log")
-                        .push(format!("dropped {request}"));
-                    continue;
-                }
-                let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
-                if behaves == Behaves::HangsUpSignedOut
-                    && !session
-                    && path.ends_with("Rpm.htm")
-                    && path != "/SystemInfoRpm.htm"
-                {
-                    kept.lock()
-                        .expect("the log")
-                        .push(format!("hung up {request}"));
-                    continue;
-                }
-                if behaves == Behaves::HangsUpOnPortStatistics && path == "/PortStatisticsRpm.htm" {
-                    kept.lock()
-                        .expect("the log")
-                        .push(format!("hung up {request}"));
-                    continue;
-                }
-                kept.lock().expect("the log").push(request);
-                if path == "/logon.cgi" {
-                    session = body.contains("password=a+test+password+%26+more");
-                    match behaves {
-                        Behaves::SlowlyOverTheSignIn => thread::sleep(PAGE + PAUSE),
-                        Behaves::SilentlyOverTheSignIn => continue,
-                        _ => {}
-                    }
-                }
-                let page = path.trim_start_matches('/').trim_end_matches(".htm");
-                let text = if session && switch::PAGES.contains(&page) {
-                    fs::read_to_string(format!(
-                        "{}/contract/switch/{page}.htm",
-                        env!("CARGO_MANIFEST_DIR")
-                    ))
-                    .expect("the contract has the page")
-                } else {
-                    "<html><form action=logon.cgi></form></html>".to_owned()
-                };
-                let _ = write!(
-                    stream,
-                    "HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nContent-Length: {}\r\n\r\n{text}",
-                    text.len()
-                );
-            }
-        });
-        (address, heard)
-    }
-
-    fn signed_in(heard: &Arc<Mutex<Vec<String>>>) -> usize {
-        heard
-            .lock()
-            .expect("the log")
-            .iter()
-            .filter(|request| request.starts_with("POST /logon.cgi"))
-            .count()
-    }
-
-    #[test]
-    fn with_no_password_it_says_signed_out_and_never_signs_in() {
-        let (address, heard) = switch_on_loopback(false);
-        let report = round(&agent(), &address, None, 10);
-        assert_eq!(report.state, SourceState::SignedOut);
-        assert_eq!(report.reason.as_deref(), Some("no password is set for it"));
-        assert_eq!(signed_in(&heard), 0, "it signed in with nothing");
-    }
-
-    #[test]
-    fn it_signs_in_once_when_the_session_has_ended_and_reads_the_status() {
-        let (address, heard) = switch_on_loopback(false);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-        assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-        assert_eq!(signed_in(&heard), 1);
-        let sign_in = heard
-            .lock()
-            .expect("the log")
-            .iter()
-            .find(|request| request.starts_with("POST /logon.cgi"))
-            .cloned()
-            .expect("a sign-in was sent");
-        assert!(
-            sign_in.contains(&format!("\r\nReferer: http://{address}/\r\n")),
-            "the sign-in lacks the Referer the switch's own page sends: {sign_in}"
-        );
-    }
-
-    #[test]
-    fn while_the_session_lasts_it_doesnt_sign_in_again() {
-        let (address, heard) = switch_on_loopback(true);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-        assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
-    }
-
-    #[test]
-    fn a_switch_that_drops_connections_is_asked_again_until_it_answers() {
-        let (address, heard) = stand_in(false, Behaves::Flakily);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-        assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-        assert_eq!(signed_in(&heard), 1, "a sign-in it answered was sent again");
-        let dropped = |what: &str| {
-            heard
-                .lock()
-                .expect("the log")
-                .iter()
-                .any(|request| request.starts_with(&format!("dropped {what}")))
-        };
-        assert!(dropped("GET"), "the stand-in dropped no page");
-        assert!(dropped("POST"), "the stand-in dropped no sign-in");
-    }
-
-    #[test]
-    fn a_sign_in_answered_slowly_still_reads_the_status() {
-        let (address, heard) = stand_in(false, Behaves::SlowlyOverTheSignIn);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-        assert_eq!(
-            signed_in(&heard),
-            1,
-            "it signed in again over a session it had"
-        );
-    }
-
-    #[test]
-    fn a_sign_in_closed_without_a_reply_is_judged_by_the_next_read() {
-        let (address, heard) = stand_in(false, Behaves::SilentlyOverTheSignIn);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-        assert_eq!(
-            signed_in(&heard),
-            1,
-            "it signed in again over a session it had"
-        );
-    }
-
-    #[test]
-    fn a_signed_out_switch_that_hangs_up_on_its_other_pages_is_signed_in_to() {
-        let (address, heard) = stand_in(false, Behaves::HangsUpSignedOut);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Answering, "{:?}", report.reason);
-        assert_eq!(report.status.map(|status| status.ports.len()), Some(8));
-        assert_eq!(signed_in(&heard), 1);
-    }
-
-    #[test]
-    fn a_refused_password_on_a_switch_that_hangs_up_reads_as_signed_out() {
-        let (address, heard) = stand_in(false, Behaves::HangsUpSignedOut);
-        let report = round(&agent(), &address, Some("not it"), 10);
-        assert_eq!(report.state, SourceState::SignedOut, "{:?}", report.reason);
-        assert_eq!(
-            report.reason.as_deref(),
-            Some("its sign-in was refused: its System Info page holds no status, as if signed out")
-        );
-        assert_eq!(signed_in(&heard), 1, "a refused password was sent again");
-    }
-
-    #[test]
-    fn a_signed_in_switch_that_hangs_up_on_a_later_page_is_never_signed_in_to() {
-        let (address, heard) = stand_in(true, Behaves::HangsUpOnPortStatistics);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(
-            report.state,
-            SourceState::Unreachable,
-            "{:?}",
-            report.reason
-        );
-        assert_eq!(
-            report.reason.as_deref(),
-            Some(
-                "its Port Statistics page didn't answer: it closed the connection without a \
-                 reply"
-            )
-        );
-        assert_eq!(signed_in(&heard), 0, "it signed in over a live session");
-    }
-
-    #[test]
-    fn each_pause_between_tries_doubles_from_the_first() {
-        let pauses: Vec<u128> = pauses().map(|pause| pause.as_millis()).collect();
-        assert_eq!(pauses, [300, 600, 1200, 2400]);
-    }
-
-    #[test]
-    fn the_journal_says_the_state_and_why_but_never_the_password() {
-        let (address, _) = switch_on_loopback(false);
-        let refused = journalled(&round(&agent(), &address, Some("not it"), 10));
-        assert_eq!(
-            refused,
-            "the switch reads signed-out: its sign-in was refused: its System Info page holds \
-             no status, as if signed out"
-        );
-        let answered = journalled(&round(&agent(), &address, Some(PASSWORD), 10));
-        assert_eq!(answered, "the switch reads answering");
-        assert!(
-            !refused.contains("not it") && !answered.contains(PASSWORD),
-            "the journal holds a password: {refused} / {answered}"
-        );
-    }
-
-    #[test]
-    fn a_refused_password_reads_as_signed_out_and_is_sent_once() {
-        let (address, heard) = switch_on_loopback(false);
-        let report = round(&agent(), &address, Some("not it"), 10);
-        assert_eq!(report.state, SourceState::SignedOut);
-        assert_eq!(signed_in(&heard), 1, "a refused password was sent again");
-    }
-
-    #[test]
-    fn the_password_is_in_no_report() {
-        let (address, _) = switch_on_loopback(false);
-        for password in [PASSWORD, "not it"] {
-            let report = round(&agent(), &address, Some(password), 10);
-            let written = serde_json::to_string(&report).expect("it writes");
-            assert!(!written.contains(password), "the report holds the password");
-        }
-    }
-
-    #[test]
-    fn a_switch_that_doesnt_answer_reads_as_unreachable() {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
-        let address = listener.local_addr().expect("its address").to_string();
-        drop(listener);
-        let report = round(&agent(), &address, Some(PASSWORD), 10);
-        assert_eq!(report.state, SourceState::Unreachable);
-        assert_eq!(
-            report.reason.as_deref(),
-            Some("its System Info page didn't answer: it refused the connection")
-        );
-        let written = serde_json::to_string(&report).expect("it writes");
-        assert!(
-            !written.contains(PASSWORD),
-            "the password reached the report: {written}"
-        );
-    }
-}
+#[path = "switch_reader_tests.rs"]
+mod tests;

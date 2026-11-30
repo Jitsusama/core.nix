@@ -26,7 +26,7 @@ pub fn help() -> Help {
                     "[words]...",
                     "a period and by a cut, or waste, caps, quests, outliers or forecast",
                 )
-                .option("--wait", "read the whole history however long it takes")
+                .option("--wait", "read past 4 s when the watch can't answer")
                 .exit(Exit::TryAgain, "cut off, giving what the watch last wrote"),
         )
         .subcommand(

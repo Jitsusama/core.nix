@@ -40,10 +40,9 @@ pub(crate) fn fill(path: &Path, bytes: u64) {
     let mut file = std::fs::File::create(path).unwrap();
     let mut left = bytes;
     while left > 0 {
-        let size = left.min(chunk.len() as u64);
-        #[expect(clippy::cast_possible_truncation, reason = "at most a chunk's length")]
-        file.write_all(&chunk[..size as usize]).unwrap();
-        left -= size;
+        let size = usize::try_from(left).map_or(chunk.len(), |left| left.min(chunk.len()));
+        file.write_all(&chunk[..size]).unwrap();
+        left -= u64::try_from(size).unwrap();
     }
     file.sync_all().unwrap();
 }

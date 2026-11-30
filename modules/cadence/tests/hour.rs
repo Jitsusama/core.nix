@@ -16,20 +16,14 @@ const MISS: &str = r#"{"at": "2026-11-14T11:15:00-05:00", "words": "the notice s
 /// `cadence hour` with `args` over the account in `folder`, with nothing it
 /// reads by command able to run, so only the files there count.
 fn hour(folder: &Path, args: &[&str]) -> Output {
-    hour_set(folder, args, &[])
-}
-
-/// `cadence hour` as [`hour`] runs it, with each of `set` set as home.nix
-/// would set it in the unit.
-fn hour_set(folder: &Path, args: &[&str], set: &[(&str, &str)]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_cadence"))
         .arg("hour")
         .args(args)
         .env("HOME", folder)
         .env("XDG_STATE_HOME", folder.join("state"))
         .env("XDG_DATA_HOME", folder.join("data"))
+        .env("XDG_CONFIG_HOME", folder.join("config"))
         .env("PATH", "")
-        .envs(set.iter().copied())
         .output()
         .expect("cadence runs")
 }
@@ -482,11 +476,12 @@ fn asks(messages: &Path) -> usize {
 
 /// A claim of Joel's rule an hour old, with no word of his, is named on
 /// the card and asked of its sender by the run sending the card; the next
-/// run, straight after, finds that ask open in the ledger it kept and asks
-/// no one again. That a sender is asked at most once a day, its ask open
-/// or closed, is owing.rs's to test, with a clock it can set.
+/// run, straight after, finds that ask in the ledger it kept and asks no
+/// one again. Which of the ledger's holds keeps it from asking, the ask
+/// still open or its sender asked within the day, is owing.rs's to test,
+/// with a clock it can set.
 #[test]
-fn a_claim_of_his_rule_is_asked_of_its_sender_once_while_its_ask_is_open() {
+fn a_claim_of_his_rule_is_asked_of_its_sender_and_not_again_the_next_run() {
     let account = account();
     let messages = claimed(account.path());
     for run in ["first", "second"] {
@@ -507,24 +502,28 @@ fn a_claim_of_his_rule_is_asked_of_its_sender_once_while_its_ask_is_open() {
     }
 }
 
-/// With the asks switched off, as home.nix's `askRulings = false` sets
-/// it, the run sending the card still names a claim of his rule there and
-/// asks its sender nothing.
+/// With the asks switched off by the file home.nix's `askRulings = false`
+/// writes in the account's config folder, a run sending the card, the
+/// timer's or one by hand, still names a claim of his rule there, says
+/// its sender isn't asked, and asks it nothing.
 #[test]
 fn switched_off_the_hour_names_a_claim_of_his_rule_and_asks_no_one() {
     let account = account();
     let messages = claimed(account.path());
-    let ran = hour_set(
-        account.path(),
-        &["--to", "WCJQSG"],
-        &[("CADENCE_RULINGS_ASK", "off")],
-    );
+    let config = account.path().join("config/cadence");
+    fs::create_dir_all(&config).expect("cadence's config folder");
+    fs::write(config.join("rulings-asks-off"), "").expect("the switch set off");
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(ran.status.success(), "cadence failed: {said}");
     let card = String::from_utf8_lossy(&ran.stdout);
     assert!(
         card.contains("[1f2e3d4c] I broke Joel's rule. · T6E7X6"),
         "the hour switched off didn't name the unanswered claim: {card}"
+    );
+    assert!(
+        card.contains("(asks switched off: no sender is asked)"),
+        "the card didn't say the claims' senders aren't asked: {card}"
     );
     assert_eq!(
         asks(&messages),

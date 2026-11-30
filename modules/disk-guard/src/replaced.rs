@@ -89,6 +89,14 @@ const VARIANT: [&str; 7] = [
 pub struct Uses {
     pub opened: BTreeMap<PathBuf, f64>,
     pub watched: BTreeMap<PathBuf, f64>,
+    /// When anything in each entry of a quest's `tmp/` was last opened or
+    /// run, as the watch heard it, by the entry: the file or folder right
+    /// in `tmp/` a survey offers. Kept by the entry, not the file, so it
+    /// holds one line a thing a survey could take. On 29 November a
+    /// script a timer ran every minute went as two days unwritten, as `/`
+    /// is mounted without access times and no survey met it running.
+    #[serde(default)]
+    pub scratch: BTreeMap<PathBuf, f64>,
     /// Each folder this guard holds a mark on: when the mark landed, and
     /// the folder it landed on. Never kept, since a mark dies with the
     /// guard that placed it, and one on a folder since made anew hears
@@ -113,6 +121,21 @@ impl Uses {
     pub fn opened(&mut self, path: &Path, at: f64) {
         let last = self.opened.entry(path.to_owned()).or_insert(at);
         *last = last.max(at);
+    }
+
+    /// Notes that something in the scratch `entry` was opened or run at
+    /// `at`.
+    pub fn opened_scratch(&mut self, entry: &Path, at: f64) {
+        let last = self.scratch.entry(entry.to_owned()).or_insert(at);
+        *last = last.max(at);
+    }
+
+    /// When anything in the scratch `entry` was last heard opened or run.
+    /// Nothing when nothing was heard: a lost event, or a folder too deep
+    /// to mark, leaves the entry dated by its writes, as before.
+    #[must_use]
+    pub fn scratch_opened(&self, entry: &Path) -> Option<f64> {
+        self.scratch.get(entry).copied()
     }
 
     /// Notes that `dir` is watched from `at`, unless it already was.
@@ -172,6 +195,7 @@ impl Uses {
         let there = |path: &PathBuf| path.symlink_metadata().is_ok();
         self.opened.retain(|path, _| there(path));
         self.watched.retain(|path, _| there(path));
+        self.scratch.retain(|path, _| there(path));
         self.heard.retain(|path, _| there(path));
     }
 

@@ -146,25 +146,30 @@ onLinux {
           ${lib.getExe' copier "wl-copy"} ${lib.getExe pkgs.bash}
         touch $out
       '';
-  # The copier check's reads of a copier are bounded, each answering
-  # within its patience: a copier still running hasn't refused, one that
-  # ended is said with its code and what it said, even with a child
-  # holding its standard error open, one that never ends is killed with
-  # its group, a child it left outside the group holding its pipes waited
-  # on no longer than the patience again, a reader that never reads is
-  # given up on without spinning, and a copier saying nothing says
-  # nothing. A line is read whole and exactly, as the daemon reads it: one
+  # The copier check's reads of a copier are bounded, each answering within
+  # its patience: a copier still running hasn't refused, one that ended is
+  # said with its code and what it said, even with a child holding its
+  # standard error open, one that never ends is killed with its group, its
+  # child seen to die, a child it left outside the group, seen to have left
+  # it, holding its pipes waited on no longer than the patience again, one
+  # that moved out of its group killed by its pid, a reader that never reads
+  # given up on without spinning, and a copier saying nothing says nothing.
+  # No group is killed once its copier was waited for, as its pid may be
+  # reused, so a copier that ended is seen to end unwaited, and refused or
+  # cleaned up with what it left in its group killed, its child seen to die.
+  # A line is read whole and exactly, as the daemon reads it: one
   # said in pieces is joined, two said at once are answered in turn,
   # 'ready ' is never 'ready', nor is 'ready' and a carriage return said
   # last, one with no end is cut off at a cap, never answered past it, the
-  # next read reading on and never answering its rest as a word, and a
-  # half line is answered as said only once the copier closed its standard
-  # output, the next read finishing one held open. What was read past a
-  # line comes first in how the copier ended, and a refusal keeps none of
-  # it. A copier with no pipe to read raises as the check's own wiring
-  # fault, and a read or a case that raised fails by what it raised, not
-  # as a hang, the cases after it still run. Its copiers are bash scripts,
-  # so it needs no display (tests/copier-check-reads-bounded-test.py).
+  # next read reading on and never answering its rest as a word but the line
+  # after it whole, and a half line is answered as said only once the copier
+  # closed its standard output, the next read finishing one held open. What
+  # was read past a line comes first in how the copier ended, and a refusal
+  # keeps none of it. A copier with no pipe to read raises as the check's
+  # own wiring fault, and a read or a case that raised fails by what it
+  # raised and where, not as a hang, the cases after it still run. Its
+  # copiers are bash scripts, so it needs no display
+  # (tests/copier-check-reads-bounded-test.py).
   passwords-copier-check-reads-are-bounded =
     pkgs.runCommandLocal "passwords-copier-check-reads-are-bounded"
       { nativeBuildInputs = [ pkgs.python3 ]; }
@@ -173,6 +178,24 @@ onLinux {
           ${./tests/copier-keeps-a-secret-in-memory.py}
         touch $out
       '';
+  # The passwords daemon a machine installs is built with no cargo feature:
+  # none named for its build or its tests, and none on by default in its
+  # Cargo.toml. Only passwords-holds-no-secret's build, handed words, lets
+  # holding kitty's socket stand alone on a kernel before 6.5, and a
+  # machine's daemon that did would type into a kitty it can't prove made
+  # its own listener. It's read from the account's packages, and fails
+  # too when it finds no passwords there, rather than proving nothing.
+  a-machines-passwords-build-has-no-cargo-feature =
+    let
+      built =
+        lib.filter (package: (package.pname or null) == "passwords")
+          (account graphical).home.packages;
+      cargo = builtins.fromTOML (builtins.readFile ./Cargo.toml);
+      featureless = package: package.cargoBuildFeatures == [ ] && package.cargoCheckFeatures == [ ];
+    in
+    holds "a-machines-passwords-build-has-no-cargo-feature"
+      "A machine's passwords daemon is built with a cargo feature, or none is installed to read."
+      (lib.length built == 1 && lib.all featureless built && (cargo.features.default or [ ]) == [ ]);
   # clippy finds nothing in the passwords daemon, its tests included.
   passwords-passes-clippy = passesClippy "passwords-passes-clippy" (
     pkgs.callPackage ./package.nix { }

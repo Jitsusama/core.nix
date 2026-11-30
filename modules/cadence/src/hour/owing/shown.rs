@@ -51,18 +51,32 @@ const OWN_RULE: [&str; 9] = [
 /// Whether the hour's line filed as `key` on `axis` closes only on a fix
 /// shown: every drag and red line the hour files, but those with a rule of
 /// their own and those filed for each line's owner. A line routed to its
-/// owner names each cell or file it holds, which goes only once that one
+/// owner names each cell, file, date or hold it holds, which goes only once that one
 /// is dealt with, so its going shows the fix; and another of theirs gone
 /// red within the day is asked anew, which a line held open would stop.
 #[must_use]
 pub fn held_to_a_fix(key: &str, axis: &str) -> bool {
-    let routed = [Class::Clean, Class::Cells]
+    let Some(key) = key.strip_prefix("hour:") else {
+        return false;
+    };
+    // Whether a measure routes its lines to each owner turns on its class
+    // and, for a slip, its key, so the line's measure is rebuilt from both
+    // and read by the very rule that routes it, rather than a copy of it.
+    let routed = [Class::Clean, Class::Cells, Class::Slip]
         .into_iter()
-        .any(|class| routed(class) && class.name() == axis);
-    !routed
-        && key
-            .strip_prefix("hour:")
-            .is_some_and(|key| !OWN_RULE.iter().any(|rule| key.starts_with(rule)))
+        .find(|class| class.name() == axis)
+        .is_some_and(|class| {
+            routed(&Measure {
+                key: key.split(':').next().unwrap_or(key).to_owned(),
+                class,
+                says: String::new(),
+                now: 0.0,
+                target: None,
+                owner: String::new(),
+                behind: Vec::new(),
+            })
+        });
+    !routed && !OWN_RULE.iter().any(|rule| key.starts_with(rule))
 }
 
 /// What an owner is told of how a line filed as `key` closes, naming the
