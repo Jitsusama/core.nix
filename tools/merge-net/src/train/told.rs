@@ -43,8 +43,8 @@ const MYCELIUM: &str = "mycelium";
 #[cfg(test)]
 const MYCELIUM: &str = "/nonexistent/mycelium";
 
-/// What starts a send's unit: none in a test, so a case's sends run in
-/// the test, where they're kept before it reads them.
+/// What starts a send's unit: none in a test, so a case's tellings are
+/// kept as not handed and reach no peer.
 #[cfg(not(test))]
 const SYSTEMD_RUN: &str = "systemd-run";
 #[cfg(test)]
@@ -69,14 +69,20 @@ pub(super) fn asker() -> Option<String> {
 }
 
 /// The address an asker named by `told`, or on the quest `quest`, is
-/// reached at, lowercased as the mesh names its groups; none for a word
-/// that isn't one, so nothing reaches `mycelium` as an option or a unit's
-/// name as anything but letters and digits.
+/// reached at, lowercased as the mesh names its groups. A named address
+/// may carry the mesh's own `peer.` before it; one that isn't an address
+/// leaves the quest's, and none at all is none, so nothing reaches
+/// `mycelium` as an option or a unit's name as anything but letters and
+/// digits.
 fn address(told: Option<&str>, quest: Option<&str>) -> Option<String> {
-    let word = told.or_else(|| quest?.rsplit('-').next())?;
-    let fits = (4..=LONGEST).contains(&word.len())
-        && word.chars().all(|letter| letter.is_ascii_alphanumeric());
-    fits.then(|| word.to_ascii_lowercase())
+    let fits = |word: &str| {
+        (4..=LONGEST).contains(&word.len())
+            && word.chars().all(|letter| letter.is_ascii_alphanumeric())
+    };
+    told.map(|word| word.strip_prefix("peer.").unwrap_or(word))
+        .filter(|word| fits(word))
+        .or_else(|| quest?.rsplit('-').next().filter(|word| fits(word)))
+        .map(str::to_ascii_lowercase)
 }
 
 /// What a rider at `head` from `branch` is told as it lands, main then at
@@ -179,6 +185,9 @@ fn handed_words(unit: &str, slice: &str, path: &str) -> Vec<String> {
         "--quiet".to_owned(),
         "--no-block".to_owned(),
         "--collect".to_owned(),
+        // The text as told, never with the manager's environment put in
+        // for a `$` it holds.
+        "--expand-environment=no".to_owned(),
         format!("--unit={unit}"),
         format!("--slice={slice}"),
         format!("--setenv=PATH={path}"),
@@ -281,7 +290,12 @@ mod tests {
             unit.starts_with("merge-net-tell-cgfuht-") && unit_of(&later) != Some(unit.clone()),
             "two sends to one asker weren't each a unit of its own name: {options:?} {later:?}"
         );
-        for word in ["--user", "--no-block", "--collect"] {
+        for word in [
+            "--user",
+            "--no-block",
+            "--collect",
+            "--expand-environment=no",
+        ] {
             assert!(
                 options.iter().any(|said| said == word),
                 "the send's unit wasn't started with {word}: {options:?}"
@@ -296,7 +310,23 @@ mod tests {
             send_words(&["mycelium"], "cgfuht", "landed"),
             "the unit wasn't given the send"
         );
-        tell_with(&root, &["/bin/false"], &[MYCELIUM], Some("ncfyok"), "fell");
+        // A mycelium that would leave a mark, so a telling no unit took is
+        // seen to send nothing from the landing.
+        let mark = root.join("sent-here");
+        let mycelium = root.join("mycelium");
+        std::fs::write(&mycelium, format!("touch '{}'\n", mark.display())).unwrap();
+        let marking = mycelium.to_string_lossy();
+        tell_with(
+            &root,
+            &["/bin/false"],
+            &["/bin/sh", &marking],
+            Some("ncfyok"),
+            "fell",
+        );
+        assert!(
+            !mark.exists(),
+            "a telling no unit took was sent from the landing"
+        );
         let lines = kept(&root);
         assert!(
             lines.len() == 3
@@ -356,11 +386,21 @@ mod tests {
             None,
             "an asker outside a session was told"
         );
-        for word in ["--help", "a b", "x", "peer.1234", "0123456789abc"] {
+        assert_eq!(
+            address(Some("peer.CGFUHT"), None),
+            Some("cgfuht".to_owned()),
+            "an address named as the mesh names it wasn't the one told"
+        );
+        for word in ["--help", "a b", "x", "peer.--help", "0123456789abc"] {
             assert_eq!(
                 address(Some(word), None),
                 None,
                 "{word:?} read as an address"
+            );
+            assert_eq!(
+                address(Some(word), Some("QEST-1-80ECO2")),
+                Some("80eco2".to_owned()),
+                "{word:?}, refused, left its asker's quest untold"
             );
         }
     }
@@ -369,7 +409,12 @@ mod tests {
     fn a_telling_goes_as_mycelium_takes_it_and_a_fall_gives_only_its_why() {
         let root = super::super::tests::root("told-by");
         std::fs::create_dir_all(folder(&root)).unwrap();
-        let word = landed_word(&"a".repeat(40), "jitsusama/x", "bbbbbbbbbbbb");
+        let word = landed_word(&"a".repeat(40), "jitsusama/x", &"b".repeat(40));
+        assert!(
+            word.contains(&format!("jitsusama/x at {}", "a".repeat(12)))
+                && word.contains(&format!("from {} on", "b".repeat(12))),
+            "a landing didn't name its branch, its head and main's commit: {word}"
+        );
         let said = send_words(&["mycelium"], "cgfuht", &word);
         let sending = [
             "mycelium",
