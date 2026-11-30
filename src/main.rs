@@ -3643,16 +3643,17 @@ fn sprout(socket: &Path, asked: Sprouting) -> io::Result<()> {
         None => place::machine(None, &place::state())?,
         Some(_) => place::machine(None, &place::state()).unwrap_or_default(),
     };
-    let sprout::Sprouted { start, left_out } =
-        match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
-            Ok(sprouted) => sprouted,
-            Err(refused) if asked.output.json() => {
-                return print_line(&Answer::Refused(refused));
-            }
-            Err(refused) => {
-                return Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why));
-            }
-        };
+    let sprout::Sprouted {
+        start, left_out, ..
+    } = match sprout::starting(&sprouting, &cwd, &home, &here, &sprout::ThisDisk) {
+        Ok(sprouted) => sprouted,
+        Err(refused) if asked.output.json() => {
+            return print_line(&Answer::Refused(refused));
+        }
+        Err(refused) => {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, refused.why));
+        }
+    };
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(sprouting))?;
     // A node from before sprouts were its own to judge is asked for the
     // Start judged here, as it was then. It knows nothing of what the

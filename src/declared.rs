@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
@@ -201,12 +201,20 @@ pub struct PrefersIn {
     /// The words, as [`NeedsIn::words`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub words: Vec<String>,
-    /// What such work would rather a machine were, most wanted first.
+    /// What such work would rather a machine were, most wanted first; at
+    /// least one, since a rule preferring nothing would still move where
+    /// work begins while saying nothing of where it would go.
+    #[serde(deserialize_with = "some_preferred")]
     pub prefers: Vec<Need>,
     /// The folder such work begins in instead, within home or whole,
     /// where one is named: one every machine it would rather go to has,
-    /// since its start there is strict about its folder.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// since its start there is strict about its folder. It goes down
+    /// from home or the root alone ([`downward`]).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "downward"
+    )]
     pub begins_in: Option<PathBuf>,
     /// What its session is told after its first words, as how to cut a
     /// tree of its own there and keep its work.
@@ -342,6 +350,44 @@ fn rules_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<NeedsIn>,
 /// [`rules_read`] reads one of what work needs.
 fn preferences_read<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<PrefersIn>, D::Error> {
     listed(said, "prefers_in")
+}
+
+/// What a rule of what work would rather prefers, read only where it
+/// prefers something.
+fn some_preferred<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Vec<Need>, D::Error> {
+    let prefers = Vec::<Need>::deserialize(said)?;
+    if prefers.is_empty() {
+        return Err(serde::de::Error::custom(
+            "a rule preferring nothing is no preference",
+        ));
+    }
+    Ok(prefers)
+}
+
+/// Where a rule of what work would rather begins it, read only as a
+/// folder going down from home or the root: one that's empty, the root
+/// alone, `.`, climbs with `..` or is written from `~`, which only a
+/// shell reads as home, would begin work somewhere the rule never meant.
+fn downward<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<PathBuf>, D::Error> {
+    let Some(folder) = Option::<PathBuf>::deserialize(said)? else {
+        return Ok(None);
+    };
+    let parts: Vec<Component<'_>> = folder
+        .components()
+        .filter(|part| *part != Component::RootDir)
+        .collect();
+    let goes_down = !parts.is_empty()
+        && parts
+            .iter()
+            .all(|part| matches!(part, Component::Normal(_)))
+        && folder.as_os_str().as_encoded_bytes().first() != Some(&b'~');
+    if !goes_down {
+        return Err(serde::de::Error::custom(format!(
+            "begins_in {} doesn't go down from home or the root",
+            folder.display()
+        )));
+    }
+    Ok(Some(folder))
 }
 
 /// The rules declared as `key`, each one not in the shape this build

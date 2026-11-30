@@ -6448,7 +6448,7 @@ impl<S: Store> Shared<S> {
         let mut at = 0;
         machines.retain(|one| {
             at += 1;
-            let named = work.needs.contains(&Need::Machine(one.name.clone()));
+            let named = placement::names_by_name(work, &one.name);
             at == 1 || self.admitted_among(&one.name, admits, &rooms, named)
         });
         let mut refused = fence
@@ -9288,26 +9288,24 @@ impl<S: Store> Shared<S> {
         let judged = tokio::task::spawn_blocking(move || {
             let mut judged = sprouted(&asked, by, client.zip(started), &processes, &home, &here)?;
             // Read as it starts, so a switch's new word counts from then.
-            if let Some(declared) = crate::declared::read(&declared_at) {
-                sprout::needs_as_declared(
-                    &mut judged.start,
-                    &asked.words,
+            let moved = crate::declared::read(&declared_at).and_then(|declared| {
+                sprout::as_declared(
+                    &mut judged,
+                    &asked,
                     &home,
-                    &declared.needs_in,
+                    (&declared.needs_in, &declared.prefers_in),
                     &sprout::ThisDisk,
-                );
-                sprout::prefers_as_declared(
-                    &mut judged.start,
-                    &asked.words,
-                    &home,
-                    &declared.prefers_in,
-                    &sprout::ThisDisk,
-                );
+                )
+            });
+            if let Some(moved) = moved {
+                eprintln!("{moved}");
             }
             Ok(judged)
         })
         .await;
-        let sprout::Sprouted { start, left_out } = match judged {
+        let sprout::Sprouted {
+            start, left_out, ..
+        } = match judged {
             Ok(Ok(sprouted)) => sprouted,
             Ok(Err(refused)) => return refused,
             Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),

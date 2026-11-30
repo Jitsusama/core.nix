@@ -1484,9 +1484,11 @@ fn names_worker(work: &Work, lasting: &BTreeSet<&str>) -> bool {
 
 /// Whether `work` names the machine `name` outright, needed or only
 /// preferred: whoever may say it would rather a machine may say it needs
-/// it, so either names a worker, while a preference for what a worker is,
-/// as the cloud, names none.
-fn names_by_name(work: &Work, name: &str) -> bool {
+/// it, so either names a worker, or a machine booked for another, while a
+/// preference for what a worker is, as the cloud, names none. Whether a
+/// start of the person's may cost unasked reads its needs alone, since a
+/// machine's rule of what work would rather is never his asking to pay.
+pub(crate) fn names_by_name(work: &Work, name: &str) -> bool {
     work.needs
         .iter()
         .chain(&work.prefers)
@@ -1513,11 +1515,9 @@ pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine]) -> Work {
     let mut work = work.clone();
     let is_worker = |one: &Machine| one.declared.as_ref().is_some_and(Declared::is_worker);
     let names_one = names_worker(&work, &lasting_reach(machines))
-        || work.needs.iter().any(|need| {
-            machines
-                .iter()
-                .any(|one| is_worker(one) && *need == Need::Machine(one.name.clone()))
-        });
+        || machines
+            .iter()
+            .any(|one| is_worker(one) && names_by_name(&work, &one.name));
     if is_worker(here) && !names_one {
         work.needs.push(Need::Machine(here.name.clone()));
     }

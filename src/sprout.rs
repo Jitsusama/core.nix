@@ -584,6 +584,11 @@ pub struct Sprouted {
     pub start: Start,
     /// What its seed leaves out, said once the start answers.
     pub left_out: LeftOut,
+    /// Whether it's kept on this machine only because the folder it
+    /// begins in is this machine's alone, rather than because its asker
+    /// named this machine, so a rule beginning it where other machines
+    /// have its repository may set it free ([`freed_as_declared`]).
+    pub kept_here: bool,
 }
 
 /// What a sprout's seed leaves out, kept to be said once its start has
@@ -750,10 +755,11 @@ pub fn starting(
     };
     // Work that needs what this machine may not be, such as the cloud, is
     // placed by its needs, wherever its folder is.
+    let kept_here =
+        asked.on.is_none() && asked.needs.is_empty() && stays(&found, &disk.resolved(home), disk);
     let machine = match asked.on.as_deref() {
         Some(on) => Some(on),
-        None if !asked.needs.is_empty() => None,
-        None if stays(&found, &disk.resolved(home), disk) => Some(here),
+        None if kept_here => Some(here),
         None => None,
     };
     let mut sprouted = start(
@@ -763,6 +769,7 @@ pub fn starting(
         (from, note.as_deref()),
         &sprout_id(),
     );
+    sprouted.kept_here = kept_here;
     placed_by_needs(&mut sprouted.start.work, asked);
     Ok(sprouted)
 }
@@ -804,18 +811,91 @@ pub fn needs_as_declared(
     }
 }
 
+/// `sprouted`, as `asked`, as this machine declares work like it should
+/// go, by its rules of what work needs and would rather: first set free
+/// of this machine where it was kept here only by its folder and a rule
+/// of what it would rather begins it elsewhere ([`freed_as_declared`]),
+/// then needing what's declared ([`needs_as_declared`]), then preferring
+/// it ([`prefers_as_declared`]), in that order, so work set free needs
+/// what its folder declares as any work does, and a need naming a
+/// machine keeps it where that says. Each is judged on the folder it was
+/// asked to begin in. What it says is the move a rule made, if one did,
+/// for the node's log, so a refusal naming the rule's folder is traced
+/// back to the rule.
+#[must_use]
+pub fn as_declared(
+    sprouted: &mut Sprouted,
+    asked: &Sprout,
+    home: &Path,
+    (needs, prefers): (&[NeedsIn], &[PrefersIn]),
+    disk: &impl Disk,
+) -> Option<String> {
+    let asking = Rather {
+        words: &asked.words,
+        named_folder: asked.folder.is_some(),
+        kept_here: sprouted.kept_here,
+    };
+    freed_as_declared(&mut sprouted.start, asking, home, prefers, disk);
+    needs_as_declared(&mut sprouted.start, &asked.words, home, needs, disk);
+    let was = sprouted.start.folder.clone();
+    prefers_as_declared(&mut sprouted.start, asking, home, prefers, disk);
+    let now = sprouted
+        .start
+        .folder
+        .as_ref()
+        .filter(|now| was.as_ref() != Some(*now))?;
+    Some(format!(
+        "sprout {} begins in {} rather than {}, as a prefers_in rule says",
+        sprouted.left_out.id,
+        from_home(now),
+        was.as_deref().map_or_else(|| "home".to_owned(), from_home)
+    ))
+}
+
+/// How a sprout was asked, as a rule of what work would rather reads it.
+#[derive(Debug, Clone, Copy)]
+pub struct Rather<'a> {
+    /// What its work says.
+    pub words: &'a [String],
+    /// Whether its asker named the folder it begins in, which words
+    /// alone never move it out of.
+    pub named_folder: bool,
+    /// Whether it's kept on this machine only because the folder it
+    /// begins in is this machine's alone ([`Sprouted::kept_here`]).
+    pub kept_here: bool,
+}
+
+/// `start` no longer kept on this machine, where it was kept here only by
+/// its folder ([`Rather::kept_here`]) and the first of `rules` naming it
+/// begins it in a folder of its own ([`moved_by`]), which each machine it
+/// would rather has, so the tree only this machine holds no longer
+/// holds it here.
+pub fn freed_as_declared(
+    start: &mut Start,
+    asking: Rather<'_>,
+    home: &Path,
+    rules: &[PrefersIn],
+    disk: &impl Disk,
+) {
+    if asking.kept_here
+        && moved_by(start, asking, home, rules, disk).is_some_and(|(_, to)| to.is_some())
+    {
+        start.work.needs.clear();
+    }
+}
+
 /// `start` preferring what this machine declares work like it would
 /// rather ([`PrefersIn`]), by the first rule that names it as
-/// [`needs_as_declared`] judges one: beginning in that rule's folder
-/// instead where it names one, its session told where it was asked to
-/// begin and what the rule tells it. Only a start placement chooses the
-/// machine for is touched, with needs of its own or none, since a
-/// preference never narrows where it may go; one that names a machine
-/// or stays here is left as asked. Judged after the needs declared, on
-/// the folder it was asked to begin in.
+/// [`needs_as_declared`] judges one: beginning in the folder that rule
+/// names instead where [`moved_by`] says, its session told where it was
+/// asked to begin, and told what the rule tells it. Only a start
+/// placement chooses the machine for is touched, with needs of its own
+/// or none, since a preference never narrows where it may go; one that
+/// names a machine or stays here is left as asked. Judged after the
+/// needs declared, on the folder it was asked to begin in.
 pub fn prefers_as_declared(
     start: &mut Start,
-    words: &[String],
+    asking: Rather<'_>,
     home: &Path,
     rules: &[PrefersIn],
     disk: &impl Disk,
@@ -828,11 +908,7 @@ pub fn prefers_as_declared(
     {
         return;
     }
-    let judging = Ruled::of(start, words, home, disk);
-    let Some(rule) = rules
-        .iter()
-        .find(|rule| judging.named_by(&rule.folders, &rule.words))
-    else {
+    let Some((rule, moved)) = moved_by(start, asking, home, rules, disk) else {
         return;
     };
     for need in &rule.prefers {
@@ -841,24 +917,15 @@ pub fn prefers_as_declared(
         }
     }
     let mut told = Vec::new();
-    if let Some(folder) = rule
-        .begins_in
-        .as_ref()
-        .filter(|folder| !folder.as_os_str().is_empty())
+    if let Some(folder) = moved
+        && let Some(asked) = start.folder.replace(folder.clone())
     {
-        let folder = within_home(folder.clone(), home);
-        if let Some(asked) = start
-            .folder
-            .replace(folder.clone())
-            .filter(|asked| *asked != folder)
-        {
-            told.push(format!(
-                "It was asked to begin in {}, and begins in {} instead, where each machine \
-                 work like it would rather go to has its repository.",
-                from_home(&asked),
-                from_home(&folder)
-            ));
-        }
+        told.push(format!(
+            "It was asked to begin in {}, and begins in {} instead, where each machine \
+             work like it would rather go to has its repository.",
+            from_home(&asked),
+            from_home(&folder)
+        ));
     }
     told.extend(
         rule.told
@@ -870,6 +937,35 @@ pub fn prefers_as_declared(
     if !told.is_empty() {
         tell_too(&mut start.command, &told.join(" "));
     }
+}
+
+/// The first of `rules` naming `start` as [`needs_as_declared`] judges
+/// one, and the folder within home it begins in instead, if any: the
+/// rule's `begins_in`, where that's a folder on this machine other than
+/// home itself and other than where it begins already, so a start kept
+/// here or placed nowhere better begins where it can; and only where it
+/// was begun in one of the rule's folders or its asker named none, since
+/// words alone never move work out of a folder its asker chose.
+fn moved_by<'r>(
+    start: &Start,
+    asking: Rather<'_>,
+    home: &Path,
+    rules: &'r [PrefersIn],
+    disk: &impl Disk,
+) -> Option<(&'r PrefersIn, Option<PathBuf>)> {
+    let judging = Ruled::of(start, asking.words, home, disk);
+    let rule = rules
+        .iter()
+        .find(|rule| judging.named_by(&rule.folders, &rule.words))?;
+    let moved = rule
+        .begins_in
+        .as_ref()
+        .filter(|_| !asking.named_folder || judging.begun_in(&rule.folders))
+        .map(|folder| within_home(folder.clone(), home))
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .filter(|folder| start.folder.as_ref() != Some(folder))
+        .filter(|folder| disk.is_folder(&home.join(folder)));
+    Some((rule, moved))
 }
 
 /// `folder` as the person names it: from `~` where it's within home.
@@ -916,7 +1012,13 @@ impl<'a, D: Disk> Ruled<'a, D> {
     /// as its own folder is, or its words name one of `words` in any case,
     /// standing on its own rather than inside a longer word.
     fn named_by(&self, folders: &[PathBuf], words: &[String]) -> bool {
-        let begun_in = self.begun.as_ref().is_some_and(|folder| {
+        self.begun_in(folders) || self.says(words)
+    }
+
+    /// Whether the start begins in one of `folders` or below, each judged
+    /// as its own folder is.
+    fn begun_in(&self, folders: &[PathBuf]) -> bool {
+        self.begun.as_ref().is_some_and(|folder| {
             folders
                 .iter()
                 .filter(|one| !one.as_os_str().is_empty())
@@ -925,12 +1027,16 @@ impl<'a, D: Disk> Ruled<'a, D> {
                 // so it names none.
                 .filter(|one| !one.as_os_str().is_empty())
                 .any(|one| folder.starts_with(one))
-        });
-        begun_in
-            || words.iter().any(|word| {
-                let word = word.to_lowercase();
-                !word.is_empty() && self.said.iter().any(|one| names(one, &word))
-            })
+        })
+    }
+
+    /// Whether its words name one of `words` in any case, standing on its
+    /// own rather than inside a longer word.
+    fn says(&self, words: &[String]) -> bool {
+        words.iter().any(|word| {
+            let word = word.to_lowercase();
+            !word.is_empty() && self.said.iter().any(|one| names(one, &word))
+        })
     }
 }
 
@@ -1036,6 +1142,7 @@ pub fn start(
             id: id.to_owned(),
             reasons: left_out,
         },
+        kept_here: false,
     }
 }
 
