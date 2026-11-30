@@ -435,6 +435,58 @@ The kit walks the words down the tree the command declares
 commands-agree's `subcommands` point walks every subcommand of every
 command on the kit and fails one whose help is its parent's.
 
+### One Command
+
+`omni` is one command over every command of ours, so Joel learns one way
+in rather than a hundred names: it routes and replaces nothing, and each
+command keeps its own name, help and answers. Its words are Omnipotus's,
+as [the glossary][omnipotus] names them: eight parts, each holding nouns,
+and one set of actions.
+
+```text
+omni                          how the whole system stands, as system says
+omni <part>                   the part's nouns
+omni <part> <noun> ...        the noun, reached through its part
+omni <noun>                   its things, by its list action, else its show
+omni <noun> <action> [words]  the action's command, given the words after it
+```
+
+- **A noun is singular, and its plural answers too**, unlisted:
+  `omni cell` and `omni cells` are one word, listed once. One word per
+  thing still holds, as above; it's spelled singular because its actions
+  come from one set and read as `omni cell new`, and because many of its
+  nouns, such as spend, the lan and vita, have no plural.
+- **A noun is typed alone**, so `omni solum disk` and `omni disk` are
+  the same. A noun is a line of omni's table, the few things a command
+  acts on, not every word a part's contexts hold. A part is typed only
+  where two parts' tables hold one noun, as node might be Mycelium's
+  and the eero's in Radix: then bare `omni node` is refused with 64
+  naming both. A table holding one noun twice in one part is refused
+  when it's built.
+- **A noun may share only its own part's name**, as vita and flumen do:
+  then `omni vita` is that noun, the word after it is always its action,
+  and `omni vita --help` still lists the part's other nouns, each of
+  which is typed alone.
+- **The word after a noun is always its action**, and a name follows
+  the action, as `omni cell talk ABC`. Unlike a collection's command
+  above, whose next word is a name, every noun takes its actions from
+  one set, so a word that isn't one of its actions is a mistake, refused
+  with 64 and the nearest action, and never looked up as a name; a new
+  action can't change what an old line does.
+- **Everything after the action is its command's**, its flags included,
+  and omni becomes that command, so its terminal, signals, answers and
+  exit are the command's own. Before the action, the shared flags read
+  omni's own answers, its help and its glance; `-n/--dry-run`, `-y/--yes`
+  and `--no-input` there are refused with 64, so `omni -n cell end ABC`
+  never runs for real. An action whose command this machine doesn't
+  have ends 69, naming the command.
+- **A route is a line of omni's table**, core's own in the omni module.
+  A machine's own routes, which core can't name, wait on its next
+  version. commands-agree walks omni as it walks any command: each part,
+  noun and action answers a help of its own under omni's name, an
+  action's saying which command it runs; that command's own options are
+  in its own `--help`, which commands-agree checks where it's named.
+
 ## Errors
 
 An error is a conversation, not a trace (clig), and says three things in
@@ -664,6 +716,7 @@ it off, and a new command keeps every point from its first commit.
 [check]: ../tests/rules/commands-agree.py
 [waiting]: ../tests/rules/commands-agree-waiting.nix
 [clig]: https://clig.dev/
+[omnipotus]: glossary.md#omnipotus
 [kubectl]: https://kubernetes.io/docs/reference/kubectl/#resource-types
 [nocolor]: https://no-color.org/
 [force]: https://force-color.org/

@@ -54,7 +54,8 @@ Network and Keyboards, so home has ten rows. Disk's place is inside Machine,
 beside Processor, Memory and Heat, and Mail and Calendar are places inside
 Programs. Security, which the others lean on, has one place, Passwords, on a
 machine with a password manager. The Library and Checks, which are core.nix's
-own, are never places.
+own, are never places, and nor is Omnipotus, the whole's own name, whose
+words are the `omni` command's.
 
 - **People reaches across Programs**: a person is found in mail, meetings,
   calls and chat at once, each program a source of people.
@@ -77,6 +78,61 @@ own, are never places.
 - **The system reads four at once**: Machine for every machine of the realm,
   Agents' mycelium, Network and Code, each part good, watch or bad as its own
   owner answers, and the whole as its worst part. `system` says it.
+
+## Omnipotus
+
+The whole of Joel's system, named as one picture read top to bottom: the
+garden, the cat in it, the stream through it, the trees and roots, the
+fungus joining them, the soil under all of it, and the life in every part.
+Each part's name is that thing's real word, and what the thing does in
+nature is what the part does, since a mix of pictures can't be followed
+(Joel, 2026-11-14: "you are mixing way too many metaphors"). Joel chose
+the names on 2026-11-28. Each is a word of one command, `omni`, which
+reaches every command of ours through them, as [One Command][one-command]
+says; inside a part, each context below keeps its own words.
+
+| Word | Means | Not | In code |
+| ---- | ----- | --- | ------- |
+| Omnipotus | everything of Joel's as one thing, whose three faces are the launcher, the sites and the `omni` command | | `omni` |
+| part | one of Omnipotus's eight areas, each a word of `omni` listing what it holds | | `omni <part>` |
+| Solum | the part for the ground everything stands on: the machines and the system each runs, its disk, network, keyboards, desktop and security; soil science's word for the living horizons of soil | | `omni solum` |
+| Mycelium | the part for the agents: every cell, network, node, link and realm, and the harness each cell runs, by Agents' own word for them | | `omni mycelium` |
+| Arboretum | the part for code: repositories, their trees, changes and checks; a garden of trees kept, labelled and studied | | `omni arboretum` |
+| Radix | the part for the tools of others Omnipotus joins, such as the eero or a password manager, each in its tool's own words; a root, which a fungus joins to feed both | | `omni radix` |
+| Flumen | the part for the stream of everything receptors and parts say, which every reader follows and catches up on from where it left; a river | receptor bus | `omni flumen` |
+| Hortus | the part for the sites, all on one home; a walled garden | | `omni hortus` |
+| Felis | the part for the cat in the margin | | `omni felis` |
+| Vita | the part for how well every part lives: its health, its healing of itself, and what it costs in machines, cloud and AI spend | | `omni vita` |
+| noun | a word of `omni` naming one kind of thing, singular, its plural answered too, and typed with its part only where two parts hold it | | `omni <noun>` |
+| action | a word of `omni` saying what to do to a noun's thing, from one set: list, show, new, edit, end, drop, watch, pause, resume, move, fork, talk, go and answer | | `omni <noun> <action>` |
+| route | one line of `omni`'s table: a noun's action and the command it runs | | the omni module's table |
+
+A cell's actions are what a fungal cell does: new is germination, pause is
+dormancy, resume regrowth, move dispersal (today's carry), fork a hyphal tip
+branching in two, and end autolysis, what the cell held returning to its
+work. Four words inside the parts are chosen and wait on the code that
+says them, moving into Agents' table as the launcher, the quest tool and
+the node take them up:
+
+- **hypha**, replacing quest and forage: one thread of fungal growth, for
+  a piece of Joel's work with its purpose, its documents, its journey and
+  every cell that has worked on it. Its fields are its purpose, what it
+  seeks (the needs it has out and its next open item), what it offers and
+  its reach (the machines and networks its cells are on). A sidequest
+  becomes a hypha tied to the one it came up beside. A hypha takes new,
+  end once it has landed, and drop.
+- **ramus**, replacing subquest: a branch, for a hypha that is part of
+  another's work.
+- **rivus**: a channel drawn off a stream, for one reader's filtered view
+  of the flumen, such as the launcher's or Joel's asks.
+- **tie**: what joins two cells, by its cause: talk between them, a tree
+  or a file they share, one starting the other, a need one answers or a
+  change one reviews; a link joins machines. A network then becomes the
+  cells working with each other now, across quests, joined by their ties
+  and named by what most of them share.
+
+Until then quest, subquest, sidequest and forage stay Agents' words, and
+a network keeps the meaning Agents' table gives it.
 
 ## Agents
 
@@ -103,7 +159,7 @@ the queue and conclude. The trees, checkouts and changes agents work in are
 | research | a quest's document for finding something out: question, method, findings, verdict | | `RSCH-` ids |
 | brief | a quest's document asking someone for something: audience, ask, background, recommendation | | `BRIF-` ids |
 | report | a quest's document on what happened, its outcomes and lessons | | |
-| landing | what a session finished and handed Joel: a merged change, a built plan or a hand-off, at its ref, with a line saying what to try | | presence `landings` |
+| landing | what a session finished and handed Joel: a merged change, a built plan or a hand-off, at its ref, with a line saying what to try | fruiting body | presence `landings` |
 | Landed | the group of landings in Agents, named for its state as Unread and Recent are | | `agents:landed` |
 | read | a landing Joel has seen, by its drawer or Return, which leaves For You for its History, as mail he has opened is read | | `agents:landed`'s mark |
 | Journey | a quest's dated log of what happened | | `quest journal` |
@@ -716,20 +772,12 @@ each keeps to fungal biology or plain words. Delegate and split were
 settled by what each does to a cell's identity (Joel, 2026-11-15, of the
 page that set it out: "i love this page and what it describes"):
 
-- **Whether forage replaces quest**: a forage is read today from the quest
-  its cell works on (Joel, 2026-11-15: "each cell should have a forage"),
-  so quest stays the word for the work and its folder. If forage takes its
-  place, quest joins forage's Not.
-- **The tie between two cells**: link already means two machines' nodes
-  joined, so it needs another word.
 - **What a cell lives on**: host already names a machine, which is its word,
   and a pi host is the harness's process; the choice is whether machine
   stays the word.
 - **An audit of a forage**: audit already means Security's record of what
   was done, so judging a forage's outcome and a cell's fitness to its
   purpose may need its own word.
-- **fruiting body**: what a forage puts out when it's done, such as a merged
-  change, waiting on whether it's a landing.
 - **basin**: the mycelium map's mark for a pool of borrowed cloud
   machines, drawn as one bowl since none of them is drawn alone. Each is a
   machine cells run on, not a cell (the design page's owner, 2026-11-17),
@@ -739,8 +787,9 @@ page that set it out: "i love this page and what it describes"):
   cells under two networks or more: a ring with spokes, empty in the
   middle, standing among its cells so they're the bridge between their
   networks. Once no network has a leader (the design page's owner,
-  2026-11-17), every network may be drawn this way, so the choice sits
-  beside the tie between two cells: whether knot is the word for a
-  network's mark, or stays in the map's legend alone.
+  2026-11-17), every network may be drawn this way, so the choice is
+  whether knot is the word for a network's mark, or stays in the map's
+  legend alone.
 
 [design]: design.md
+[one-command]: commands.md#one-command
