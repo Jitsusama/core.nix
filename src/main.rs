@@ -413,9 +413,12 @@ enum Action {
     /// The build is mycelium itself or the harness, named by its store
     /// path, on this machine or one this machine's node dialled. The
     /// machine fetches it from its own cache, and takes it only where a
-    /// key its nix trusts signed it. This prints how that ended, as the
-    /// machine's `taken` fact says it.
-    #[command(after_help = "Example:\n  mycelium take tern mycelium /nix/store/abc-mycelium")]
+    /// key its nix trusts signed it and all it needs, and a build of
+    /// mycelium only where the one key its node was started with signed
+    /// it. This prints how that ended, as the machine's `taken` fact
+    /// says it.
+    #[command(after_help = "Example:\n  mycelium take tern mycelium \
+                      /nix/store/0123456789abcdfghijklmnpqrsvwxyz-mycelium")]
     Take {
         /// The machine, such as `tern`.
         machine: String,
