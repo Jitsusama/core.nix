@@ -49,6 +49,10 @@ pub(super) struct Shared {
     /// a caller away from the thread then makes its own beside one under
     /// way, as waiting for one it couldn't take would only line them up.
     fleeting: AtomicBool,
+    /// How many callers have waited for a reading under way, so a test
+    /// sees one waiting rather than guess when it does.
+    #[cfg(test)]
+    waited: AtomicUsize,
 }
 
 /// A reading kept, and what it was made at.
@@ -157,7 +161,14 @@ impl Shared {
         if let Some(kept) = self.standing(ends, &still) {
             return kept;
         }
-        let making = if waits && !self.fleeting.load(Ordering::Acquire) {
+        // While no watch stands, nothing made now could be taken, however
+        // the last reading was made.
+        let waits = waits
+            && self.watching.load(Ordering::Acquire) > 0
+            && !self.fleeting.load(Ordering::Acquire);
+        let making = if waits {
+            #[cfg(test)]
+            self.waited.fetch_add(1, Ordering::AcqRel);
             Some(self.making.lock().unwrap_or_else(PoisonError::into_inner))
         } else {
             match self.making.try_lock() {
@@ -228,6 +239,56 @@ mod tests {
 
     use super::*;
 
+    /// Longer than any step here takes, so a test that would hang fails.
+    const PATIENCE: Duration = Duration::from_secs(30);
+
+    /// A reading made, standing a minute.
+    fn fresh() -> Made {
+        Made {
+            reading: Reading::new(Vec::new()),
+            until: Instant::now() + Duration::from_secs(60),
+        }
+    }
+
+    /// A judgement no end told moves, for a minute.
+    fn unmoved() -> impl Fn(&Reading) -> Option<Instant> + Copy + Send + 'static {
+        |_| Some(Instant::now() + Duration::from_secs(60))
+    }
+
+    /// Whether a caller away from the node's thread, asking while a
+    /// reading is being made, waits for it rather than make its own: it
+    /// waited once the count of waits moves, and made its own once it
+    /// answers first. Nothing must stand when it asks, or it takes that.
+    fn waits_beside_one_under_way(shared: &Arc<Shared>, ends: &Arc<AtomicU64>) -> bool {
+        let making = shared.making.lock().expect("the making lock");
+        let waited = shared.waited.load(Ordering::Acquire);
+        let (answered, answer) = std::sync::mpsc::channel();
+        let away = std::thread::spawn({
+            let (shared, ends) = (Arc::clone(shared), Arc::clone(ends));
+            move || {
+                shared.awaited(&ends, fresh, unmoved());
+                answered.send(()).expect("the test listens");
+            }
+        });
+        let deadline = Instant::now() + PATIENCE;
+        let waits = loop {
+            if shared.waited.load(Ordering::Acquire) > waited {
+                break true;
+            }
+            if answer.try_recv().is_ok() {
+                break false;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "the one away neither waited nor answered"
+            );
+            std::thread::yield_now();
+        };
+        drop(making);
+        away.join().expect("the caller away from the thread");
+        waits
+    }
+
     /// A reading made, numbered by how many have been, standing until
     /// `until`.
     fn made(count: &Cell<u32>, until: Instant) -> Made {
@@ -286,22 +347,37 @@ mod tests {
 
     #[test]
     fn one_away_takes_the_reading_being_made_and_one_on_the_thread_never_waits() {
-        // Proves that a caller on the node's thread makes its own reading
-        // while another is being made, and one away from the thread takes
-        // that reading once it is made rather than list the folder again.
+        // Proves that a caller away from the thread waits for a reading
+        // being made, that one on the node's thread makes its own beside
+        // it rather than wait too, and that the one away takes that
+        // reading once it is made rather than list the folder again.
         let shared = Arc::new(Shared::default());
         let _watching = shared.watch();
         let ends = Arc::new(AtomicU64::new(0));
-        let later = || Instant::now() + Duration::from_secs(60);
-        let unmoved = |_: &Reading| Some(Instant::now() + Duration::from_secs(60));
-        let count = Cell::new(0);
         let making = shared.making.lock().expect("the making lock");
         let away = std::thread::spawn({
             let (shared, ends) = (Arc::clone(&shared), Arc::clone(&ends));
-            move || shared.awaited(&ends, || unreachable!("made beside one"), unmoved)
+            move || shared.awaited(&ends, || unreachable!("made beside one"), unmoved())
         });
-        let here = shared.reading(&ends, || made(&count, later()), unmoved);
-        assert_eq!(count.get(), 1, "one on the thread made its own beside one being made");
+        let deadline = Instant::now() + PATIENCE;
+        while shared.waited.load(Ordering::Acquire) == 0 {
+            assert!(
+                Instant::now() < deadline,
+                "the one away waits for the one being made"
+            );
+            std::thread::yield_now();
+        }
+        let (made_here, here) = std::sync::mpsc::channel();
+        std::thread::spawn({
+            let (shared, ends) = (Arc::clone(&shared), Arc::clone(&ends));
+            move || {
+                let made = shared.reading(&ends, fresh, unmoved());
+                made_here.send(made).expect("the test listens");
+            }
+        });
+        let here = here
+            .recv_timeout(PATIENCE)
+            .expect("one on the thread made its own beside one being made, never waiting");
         drop(making);
         let taken = away.join().expect("the caller away from the thread");
         assert!(Arc::ptr_eq(&here, &taken), "the one away took the reading made");
@@ -309,34 +385,50 @@ mod tests {
 
     #[test]
     fn one_away_never_waits_for_a_reading_none_could_take() {
-        // Proves that where the last reading made could stand for none
-        // after it, as while no watch stands, a caller away from the
+        // Proves that while no watch stands, a caller away from the
         // thread makes its own beside one being made, as it could take
-        // nothing by waiting.
+        // nothing by waiting, even where the last reading was made while
+        // a watch stood.
         let shared = Arc::new(Shared::default());
         let ends = Arc::new(AtomicU64::new(0));
-        let later = || Instant::now() + Duration::from_secs(60);
-        let unmoved = |_: &Reading| Some(Instant::now() + Duration::from_secs(60));
-        let count = Cell::new(0);
-        shared.awaited(&ends, || made(&count, later()), unmoved);
-        let making = shared.making.lock().expect("the making lock");
-        let (made_one, was_made) = std::sync::mpsc::channel();
-        let away = std::thread::spawn({
-            let (shared, ends) = (Arc::clone(&shared), Arc::clone(&ends));
-            move || {
-                let fresh = || Made {
-                    reading: Reading::new(Vec::new()),
-                    until: later(),
-                };
-                shared.awaited(&ends, fresh, unmoved);
-                made_one.send(()).expect("the test listens");
-            }
-        });
-        was_made
-            .recv_timeout(Duration::from_secs(30))
-            .expect("made beside the reading being made, not waiting for it");
-        drop(making);
-        away.join().expect("the caller away from the thread");
+        assert!(
+            !waits_beside_one_under_way(&shared, &ends),
+            "none waits while no watch stands"
+        );
+        let watching = shared.watch();
+        shared.awaited(&ends, fresh, unmoved());
+        drop(watching);
+        assert!(
+            !waits_beside_one_under_way(&shared, &ends),
+            "nor once the watch a reading was made under has gone"
+        );
+    }
+
+    #[test]
+    fn one_away_waits_only_while_the_last_reading_made_could_stand() {
+        // Proves that while a watch stands, a caller away from the thread
+        // makes its own beside a reading being made where the last one
+        // held a verdict already due, and waits again once one made after
+        // it can stand.
+        let shared = Arc::new(Shared::default());
+        let _watching = shared.watch();
+        let ends = Arc::new(AtomicU64::new(0));
+        let due = || Made {
+            reading: Reading::new(Vec::new()),
+            until: Instant::now(),
+        };
+        shared.awaited(&ends, due, unmoved());
+        assert!(
+            !waits_beside_one_under_way(&shared, &ends),
+            "none waits after a reading made due"
+        );
+        // The one it made then can stand; a move leaves none standing, so
+        // the next is made rather than taken.
+        shared.moved();
+        assert!(
+            waits_beside_one_under_way(&shared, &ends),
+            "one waits once a reading made can stand"
+        );
     }
 
     #[test]

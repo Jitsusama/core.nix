@@ -135,6 +135,16 @@ const LOOK_EVERY: Duration = Duration::from_secs(1);
 /// presence moves as each is made, before it leaves them to the next.
 const SETTLING_READS: usize = 3;
 
+/// The most looks a pass that gave up waits before the next tries again:
+/// each give-up in a row doubles the wait, from two looks to this, so
+/// presence that keeps moving costs a worker's link a few readings each
+/// eight seconds rather than each second.
+const UNSETTLED_LOOKS_MOST: u32 = 8;
+
+/// How many give-ups in a row are said in the log once: about an hour's
+/// at the longest wait, so one that never settles is said again hourly.
+const UNSETTLED_SAID_EVERY: u32 = 450;
+
 /// One line on a link.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Frame {
@@ -480,6 +490,7 @@ pub async fn run(
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
         unsettled: 0,
+        unsettled_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
         _claim: claim,
     };
@@ -551,7 +562,11 @@ pub async fn run(
 /// said all of it, and when it looks at what it carries.
 fn paces() -> (tokio::time::Interval, tokio::time::Interval) {
     let keeping = tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
-    (keeping, tokio::time::interval(LOOK_EVERY))
+    // A look that ran long is followed a whole look later, never by the
+    // looks it missed back to back.
+    let mut looking = tokio::time::interval(LOOK_EVERY);
+    looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    (keeping, looking)
 }
 
 /// The next of what `asked` holds, or never when there is none.
@@ -1396,6 +1411,9 @@ struct End<S> {
     /// them as presence moved through each reading: while any did, each
     /// look puts them again, as the move may have told this end nothing.
     unsettled: u32,
+    /// When a look next puts them again while [`Self::unsettled`] says a
+    /// pass gave up, later the more passes in a row did.
+    unsettled_next: tokio::time::Instant,
     /// The presences the other end sent that the store refused as not
     /// its to say, and that the log was told of.
     refusals: Refusals,
@@ -2443,6 +2461,12 @@ impl<S: Store> End<S> {
     /// stays taken.
     async fn put_unkept(&mut self) {
         if self.unkept.is_empty() {
+            if self.unsettled > 0 {
+                eprintln!(
+                    "{}'s unkept were taken otherwise, {} passes on",
+                    self.other, self.unsettled
+                );
+            }
             self.unsettled = 0;
             return;
         }
@@ -2501,15 +2525,22 @@ impl<S: Store> End<S> {
                 }
             }
         }
-        // Said once a run, as a busy machine may give up each look.
-        if self.unsettled == 0 {
+        // Said once a run, and again hourly while it never settles, as a
+        // busy machine may give up at each try.
+        if self.unsettled.is_multiple_of(UNSETTLED_SAID_EVERY) {
             eprintln!(
                 "kept {}'s unkept as they were, as presence moved through each of \
-                 {SETTLING_READS} readings; each look puts them again until it settles",
-                self.other
+                 {SETTLING_READS} readings, {} passes in a row; looks put them again \
+                 until it settles",
+                self.other, self.unsettled + 1
             );
         }
         self.unsettled = self.unsettled.saturating_add(1);
+        let looks = 1_u32
+            .checked_shl(self.unsettled)
+            .unwrap_or(u32::MAX)
+            .min(UNSETTLED_LOOKS_MOST);
+        self.unsettled_next = tokio::time::Instant::now() + LOOK_EVERY * looks;
         None
     }
 
@@ -2539,7 +2570,7 @@ impl<S: Store> End<S> {
     /// Looks for changes in the quests shared and the talks followed,
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        if self.unsettled > 0 {
+        if self.unsettled > 0 && tokio::time::Instant::now() >= self.unsettled_next {
             self.put_unkept().await;
         }
         self.share(Exchange::look, writing).await?;
