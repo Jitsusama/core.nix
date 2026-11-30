@@ -227,7 +227,9 @@ feed speaks.
   waiting on a writer, and left to the next open while one holds the
   history; any other failure to make it, locked included, fails the
   open. One that doesn't read is set aside under a name nothing holds
-  yet, failing the open if a file won't move, and built again, and each
+  yet for it or its -wal and -shm, failing the open with what moved put
+  back if a file won't move, and left to the opener that set it aside
+  first when it's gone, and built again, and each
   feed is told what's kept of its bill, none
   of it then, so it tells the bill again. One a newer spend-watch keeps,
   as when an older system boots again, is never touched: the watch holds,
