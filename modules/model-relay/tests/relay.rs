@@ -27,7 +27,8 @@
 //! vouch for keeps its build, saying to restart it, its socket
 //! is the account's alone and never taken from a relay that answers it,
 //! and nothing of a header or a body reaches the relay's log, a failure
-//! included.
+//! included, but for the size of a body the origin reset or left out of
+//! its goodbye.
 //!
 //! A request hyper hands back unsent goes again on another connection;
 //! no test makes that happen when it's wanted, since it needs a goodbye
@@ -126,9 +127,6 @@ const COUNTS_SAID: &str = " taking requests;";
 const USAGE: i32 = 64;
 /// How long the origin holds each request the sharing test sends.
 const HELD: Duration = Duration::from_millis(300);
-/// How often the test of the most connections looks for one still being
-/// opened.
-const OPENED_LOOKED_FOR_EVERY: Duration = Duration::from_millis(50);
 
 /// How long `/cut` waits after its first half before its connection falls,
 /// and `/broken` before its answer breaks, so the relay has the half first.
@@ -1214,7 +1212,7 @@ async fn the_most_connections_it_takes_are_each_opened_and_shared() {
     let opened_by = Instant::now() + LISTENS_WITHIN;
     let mut connections = origin.connections.load(Ordering::SeqCst);
     while connections < MOST && Instant::now() < opened_by {
-        tokio::time::sleep(OPENED_LOOKED_FOR_EVERY).await;
+        tokio::time::sleep(LOOK_EVERY).await;
         connections = origin.connections.load(Ordering::SeqCst);
     }
     assert_eq!(
@@ -2905,13 +2903,14 @@ async fn a_connection_says_how_many_requests_pi_gave_up_on_it() {
     );
     assert!(left.is_some(), "the relay didn't leave once idle");
     let said = relay.said();
+    // One line says both, so the count is the reset connection's own.
     assert!(
-        said.contains("connection 0.0, so it's retired, its "),
-        "the reset didn't say its connection was retired: {said}"
-    );
-    assert!(
-        said.contains(" s before, after 6 asked and"),
-        "the reset didn't say how many requests its connection carried: {said}"
+        said.lines().any(|line| {
+            line.contains("connection 0.0, so it's retired, its ")
+                && line.contains(" s before, after 6 asked and")
+        }),
+        "the reset didn't say its connection was retired and how many requests it carried: \
+         {said}"
     );
     assert!(
         said.contains("connection 0.0 carried 6 asked, 2 of them cancelled and 0 cut"),
