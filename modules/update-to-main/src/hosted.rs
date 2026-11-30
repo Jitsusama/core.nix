@@ -107,8 +107,9 @@ pub fn head(config: &Config, hosted: &Hosted, last: Option<&str>) -> Result<Stri
 /// with root's copy made able to read it as `head` makes it able to read
 /// main's head; or why it's refused, when main doesn't hold it. The host's
 /// word on main's head, over TLS, is what makes the pin good: a commit main
-/// holds is one the host named, as its head's parents are. When the folder
-/// is where it was at `last`, that's the commit instead, unread.
+/// holds is one the host named, as its head's parents are. The pin is
+/// given back even when its folder is `last`'s, so it's judged against
+/// what the machine last switched to as any head is (`update::untrusted`).
 pub fn head_at(
     config: &Config,
     hosted: &Hosted,
@@ -128,22 +129,36 @@ pub fn head_at(
     if hosted.api.is_none() && unseen {
         if !may_fetch(hosted, &account) {
             return Err(Failure::new(format!(
-                "{} hasn't both {} and main's head {}, no host's API is configured to ask, and main mayn't be fetched now",
+                "{} hasn't both {} and main's head {}, {}",
                 hosted.checkout.display(),
                 git::short(own),
-                git::short(&head)
+                git::short(&head),
+                "no host's API is configured to ask, and main mayn't be fetched now"
             )));
         }
         fetch(config, hosted, &account)?;
     }
-    if !holds(config, hosted, own, &head)? {
+    // A host whose answer fails can't show main holds the pin, so main is
+    // fetched, when it may be, for root's copy to walk instead, as a plain
+    // ask falls back to a fetch when the host's read fails.
+    let on_main = match holds(config, hosted, own, &head) {
+        Ok(on_main) => on_main,
+        Err(failure) if hosted.api.is_some() && may_fetch(hosted, &account) => {
+            eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
+            fetch(config, hosted, &account)?;
+            holds(config, hosted, own, &head)?
+        }
+        Err(failure) => return Err(failure),
+    };
+    if !on_main {
         return Ok(Err(crate::update::off_main(own, &head)));
     }
     if git::has(&main, own) {
         return Ok(Ok(own.to_owned()));
     }
     // With no API, `holds` shows main holds the pin only from a copy that
-    // has it, so a pin the copy lacks has already failed there.
+    // has it, so this is reached only if that ever changes, and fails
+    // rather than build a commit nothing vouched for.
     let Some(api) = &hosted.api else {
         return Err(Failure::new(format!(
             "{} isn't in {}",
@@ -152,12 +167,7 @@ pub fn head_at(
         )));
     };
     match read::read(config, hosted, api, &token, own, last) {
-        Ok(found) => match last {
-            Some(last) if folder(config, hosted, last).as_ref() == Some(&found.folder) => {
-                return Ok(Ok(last.to_owned()));
-            }
-            _ => return Ok(Ok(own.to_owned())),
-        },
+        Ok(_) => return Ok(Ok(own.to_owned())),
         // A pin neither the copy nor the host's API gives is fetched, when
         // main may be; otherwise the ask fails, since taking another
         // commit would build what it didn't ask for.

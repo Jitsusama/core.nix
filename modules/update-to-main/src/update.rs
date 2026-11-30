@@ -734,7 +734,8 @@ fn switch_from(
     previous: Option<std::path::PathBuf>,
     default: Result<std::path::PathBuf, String>,
 ) -> Line {
-    // Whatever waited for a hold is older than what switches now.
+    // Whatever waited for a hold is let go: what switches now is what was
+    // asked for since, a newer head or the commit an ask pinned main to.
     let _ = fs::remove_file(waiting_file(config));
     let switched = system::switch(config, built.system)
         .and_then(|switched| system::healthy(config).map(|()| switched));

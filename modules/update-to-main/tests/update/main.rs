@@ -4318,9 +4318,12 @@ fn an_ask_at_self_unsigned_is_refused_and_nothing_is_built() {
     let unsigned = world.unsigned("unsigned");
     world.signed("newer");
     let built = world.builds();
+    let Line::Refused { why, .. } = world.update_at("self", &unsigned) else {
+        panic!("an unsigned pin wasn't refused")
+    };
     assert!(
-        matches!(world.update_at("self", &unsigned), Line::Refused { .. }),
-        "an unsigned pin wasn't refused"
+        why.contains("isn't signed"),
+        "refused for another reason: {why}"
     );
     assert_eq!(world.builds(), built, "an unsigned pin was built");
 }
@@ -4532,7 +4535,71 @@ fn a_hosted_ask_at_self_the_api_shows_off_main_is_refused() {
         "refused for another reason: {why}"
     );
     assert_eq!(world.builds(), built, "a pin off main was built");
-    assert!(!world.checkout_has(&aside), "main was fetched");
+}
+
+/// A pin behind what runs is refused through the host's API too, though
+/// its folder is the one that runs.
+#[test]
+fn a_hosted_ask_at_self_behind_what_runs_is_refused_though_its_folder_is_the_same() {
+    let world = unfetchable();
+    let one = world.hosted_commit("one", None);
+    let two = world.unsigned("outside the folder");
+    world.answer();
+    world.system(&two);
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "main's head wasn't switched to"
+    );
+    let built = world.builds();
+    let Line::Refused { why, .. } = world.update_at("self", &one) else {
+        panic!("a pin behind what runs wasn't refused")
+    };
+    assert!(
+        why.contains("doesn't descend"),
+        "refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), built, "a pin behind what runs was built");
+}
+
+/// A host whose compare fails can't show main holds the pin, so main is
+/// fetched, when it may be, and root's copy walks it.
+#[test]
+fn a_hosted_ask_at_self_whose_compare_fails_fetches_main_and_builds_it() {
+    let world = with_api();
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    world.answer();
+    let compare = world.root.join("api/compare");
+    fs::remove_dir_all(&compare).unwrap();
+    fs::create_dir_all(&compare).unwrap();
+    let system = world.system(&pinned);
+    assert_eq!(
+        world.update_at("self", &pinned),
+        done(&pinned),
+        "the pin wasn't switched to"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+    assert!(world.checkout_has(&pinned), "main wasn't fetched");
+}
+
+/// A pin whose folder the host's API can't give is fetched, when main
+/// may be, and built.
+#[test]
+fn a_hosted_ask_at_self_the_api_cant_give_fetches_main_and_builds_it() {
+    let world = with_api();
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    world.answer();
+    world.unanswer(&pinned);
+    let system = world.system(&pinned);
+    assert_eq!(
+        world.update_at("self", &pinned),
+        done(&pinned),
+        "the pin wasn't switched to"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+    assert!(world.checkout_has(&pinned), "main wasn't fetched");
 }
 
 /// With no host's API, a pin the checkout lacks while main mayn't be
