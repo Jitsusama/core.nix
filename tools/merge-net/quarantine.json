@@ -250,5 +250,14 @@
       "test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden"
     ],
     "test": "the-margin-cat-plays-more-the-less-he-types-on-niri"
+  },
+  {
+    "at": 1796057731,
+    "commit": "617116c26b83afceefd1cc620ea7ca17f8e24d8f",
+    "due": "2026-12-02",
+    "owner_pr": 7698,
+    "owner_session": "orchestrator",
+    "reason": "failed, then passed, at 617116c26b83",
+    "test": "vm-screens-keep-places"
   }
 ]
