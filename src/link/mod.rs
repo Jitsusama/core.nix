@@ -514,6 +514,7 @@ pub async fn run(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
@@ -1437,6 +1438,12 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// The unkept a worker said while what judges them couldn't be read:
+    /// each gets in only once the carries told say this machine's node
+    /// carried its session to the other end, and is dropped where they
+    /// say it didn't, since judged later, against what stands then, a
+    /// session that has ended here would let any worker take its name.
+    unproven: BTreeSet<String>,
     /// How many passes over a worker's unkept presences in a row left
     /// them as presence moved through each reading: while any did, each
     /// look puts them again, as the move may have told this end nothing.
@@ -1752,7 +1759,12 @@ impl<S: Store> End<S> {
             Change::Rescan => self.catch_up(writing).await,
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
-            Change::Carries(machine) if machine == self.here => self.send_carries(writing).await,
+            // A word held back owes a carry, so it is judged again as the
+            // carries change.
+            Change::Carries(machine) if machine == self.here => {
+                self.put_unkept().await;
+                self.send_carries(writing).await
+            }
             Change::Machine(_) | Change::Carries(_) => Ok(()),
         }
     }
@@ -1917,6 +1929,7 @@ impl<S: Store> End<S> {
                     } = frame
                     {
                         let body = self.stamped(body, held, started_by);
+                        self.unproven.insert(session.clone());
                         self.unkept.insert(session, (body, leases));
                     }
                     Ok(())
@@ -2469,6 +2482,7 @@ impl<S: Store> End<S> {
         self.carried.remove(session);
         self.routes.remove(session);
         self.unkept.remove(session);
+        self.unproven.remove(session);
         self.refusals.forget(session);
         self.store.remove_presence(session, &self.other)
     }
@@ -2483,6 +2497,7 @@ impl<S: Store> End<S> {
         held: Option<String>,
         started_by: Option<String>,
     ) {
+        self.unproven.remove(session);
         let body = self.stamped(body, held, started_by);
         let put = self.keep_presence(session, body, leases);
         if self.refusals.first(session, &put) {
@@ -2578,6 +2593,27 @@ impl<S: Store> End<S> {
         };
         let mut unjudged = None;
         for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
+            if self.unproven.contains(&session) {
+                match self.carried_to_it(&session) {
+                    Ok(true) => {
+                        self.unproven.remove(&session);
+                    }
+                    Ok(false) => {
+                        self.unproven.remove(&session);
+                        eprintln!(
+                            "{} spoke for {session}, which this machine's node didn't carry \
+                             to it, and it isn't taken",
+                            self.other
+                        );
+                        continue;
+                    }
+                    Err(error) => {
+                        unjudged.get_or_insert(error);
+                        self.unkept.insert(session, (body, leases));
+                        continue;
+                    }
+                }
+            }
             let taken = match &standing {
                 Some(standing) => self.taken_name(&standing.presences, &session, &body),
                 None => Ok(None),
