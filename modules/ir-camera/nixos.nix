@@ -24,12 +24,21 @@ let
   # The loopback announces itself as an output as well as a camera, which
   # browsers take as not a camera, so it's never offered for a call.
   # The node is root's alone until udev gives it to the video group, so the
-  # relay is let at it only once udev is done with it.
+  # relay is let at it only once udev is done with it. udev answers in a
+  # second on a quiet machine; ten seconds may not be enough on a loaded
+  # one, the untested reading of a VM test that failed once on a builder
+  # running 33 builds. The wait ends as soon as udev is done, so two
+  # minutes costs nothing when it's quick. Until the sink names the node,
+  # a start that fails or is stopped deletes it, since the stop below
+  # finds it only through the sink, and a restart would leave two IR
+  # cameras for udev to name.
   add = pkgs.writeShellScript "ir-camera-add" ''
     set -eu
     device=$(${loopback} add -n '${name}' -x 0 -b 2)
-    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 10 "$device"
+    trap '${loopback} delete "$device"' EXIT
+    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 120 "$device"
     ln -sfn "$device" ${sink}
+    trap - EXIT
   '';
   delete = pkgs.writeShellScript "ir-camera-delete" ''
     if device=$(readlink ${sink}); then
@@ -109,6 +118,17 @@ in
     # Making the loopback needs root, so it's a unit of its own, and the
     # relay's, which needs none, can be closed off. The loopback outlasts a
     # relay that fails, so the camera programs open stays where it is.
+    # The relay's device fails the relay at systemd's 90 s, counted from
+    # when boot first asks for it, which is before the loopback's two
+    # minutes for udev start; three minutes outlasts both.
+    systemd.units.${device} = {
+      overrideStrategy = "asDropin";
+      text = ''
+        [Unit]
+        JobRunningTimeoutSec=3min
+      '';
+    };
+
     systemd.services.ir-camera-loopback = {
       description = "The loopback camera the IR camera is relayed to";
       wants = [ "modprobe@v4l2loopback.service" ];
