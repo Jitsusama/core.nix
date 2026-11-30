@@ -1136,7 +1136,9 @@ fn escaped(each: char) -> String {
         | '\u{3003}'
         | '\u{300C}'..='\u{300F}'
         | '\u{301D}'..='\u{301F}'
+        | '\u{309B}'
         | '\u{FF02}'
+        | '\u{FF9E}'
         | '\u{1F676}'..='\u{1F678}' => {
             format!("\\u{{{:x}}}", u32::from(each))
         }
@@ -2922,8 +2924,8 @@ pub(super) mod tests {
         assert_eq!(
             one_line("ok\u{FF9E}; down\u{2BC}\u{30B}; x\u{275C}\u{30E}"),
             "\"ok\\u{ff9e}; down\u{2BC}\\u{30b}; x\u{275C}\\u{30e}\"",
-            "a halfwidth sound mark, and a mark on a modifier apostrophe or a quote \
-             ornament, are written as codes"
+            "a sound mark drawn as two ticks, and a mark on a modifier apostrophe or a \
+             quote ornament, are written as codes"
         );
         assert_eq!(
             one_line("tern's \u{A0}stay"),
