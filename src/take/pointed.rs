@@ -157,6 +157,17 @@ pub fn proven(links: &Path) -> io::Result<()> {
     gone(&links.join(LINKED))
 }
 
+/// Takes away the link in `links`, and what says a take there waits
+/// to be proved, so what starts the node starts its unit's own build.
+///
+/// # Errors
+///
+/// When any of it can't be removed.
+pub fn let_go(links: &Path) -> io::Result<()> {
+    gone(&links.join(LINK))?;
+    proven(links)
+}
+
 /// Points the link in `links` back at what `was` says it named, or
 /// takes the link away where it named nothing, then lets go of what
 /// says a take waits.

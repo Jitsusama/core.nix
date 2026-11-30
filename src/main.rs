@@ -975,6 +975,15 @@ struct Node {
     /// the node takes out of it as it does its key.
     #[arg(long)]
     start_counted: bool,
+    /// The build of mycelium this node's unit starts where its link
+    /// names none, its own. A node started as an older build its link
+    /// names takes the link away and ends, to be started as this one.
+    /// A unit says it as `MYCELIUM_OWN_BUILD` in the node's
+    /// environment, which the node takes out of it as it does its key.
+    /// Unnamed, a build taken is started for as long as its link names
+    /// it.
+    #[arg(long, value_name = "PATH")]
+    own_build: Option<PathBuf>,
     #[command(flatten)]
     easing: EasesAsked,
     /// The machine this one borrows model calls from, through the link
@@ -2876,11 +2885,13 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
 
 /// What the node `node` asks for takes builds with, its records kept in
 /// `state`: by the key it was given, its start counted or not as it was
-/// told, and linked with no machine until its store says with which.
+/// told, its unit's own build where it was told one, and linked with no
+/// machine until its store says with which.
 fn builds_given(node: &Node, state: &Path) -> mycelium::take::Given {
     let mut builds = mycelium::take::Given::here(state, Arc::new(restart_as_stopped));
     builds.key.clone_from(&node.take_key);
     builds.counted = node.start_counted;
+    builds.own.clone_from(&node.own_build);
     builds
 }
 
@@ -2920,29 +2931,39 @@ fn on_trial_at_start(
 /// environment, starts the node again as it was asked for, with each
 /// said as its flag instead, unless `node` was given that flag too, and
 /// with none of it in its environment: the key it takes mycelium by
-/// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key, and
-/// that its start was counted ([`mycelium::take::START_COUNTED`]).
-/// Whatever the node starts inherits its environment, and a node a
-/// session started with these there would take builds by the key, and
-/// count no start of its own. It returns only where the unit said
-/// nothing there.
+/// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key,
+/// that its start was counted ([`mycelium::take::START_COUNTED`]), and
+/// its unit's own build ([`mycelium::take::started::OWN_BUILD`]), which
+/// said as nothing is none. Whatever the node starts inherits its
+/// environment, and a node a session started with these there would
+/// take builds by the key, count no start of its own, and let its link
+/// go for a build its own unit never said. It returns only where the
+/// unit said nothing there.
 ///
 /// # Errors
 ///
 /// When what it was given is no key ([`mycelium::take::key`]), or the
 /// node can't be started again.
 fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
+    use mycelium::take::started::OWN_BUILD;
     use mycelium::take::{KEY_GIVEN, START_COUNTED};
     use std::os::unix::process::CommandExt as _;
     let (key, counted) = (std::env::var_os(KEY_GIVEN), std::env::var_os(START_COUNTED));
-    if key.is_none() && counted.is_none() {
+    let own = std::env::var_os(OWN_BUILD);
+    if key.is_none() && counted.is_none() && own.is_none() {
         return Ok(());
     }
     let mut again = std::process::Command::new(std::env::current_exe()?);
     again
         .args(std::env::args_os().skip(1))
         .env_remove(KEY_GIVEN)
-        .env_remove(START_COUNTED);
+        .env_remove(START_COUNTED)
+        .env_remove(OWN_BUILD);
+    if let Some(own) = own.filter(|own| !own.is_empty() && node.own_build.is_none()) {
+        let mut said = std::ffi::OsString::from("--own-build=");
+        said.push(own);
+        again.arg(said);
+    }
     if let Some(key) = key.filter(|key| !key.is_empty() && node.take_key.is_none()) {
         let key = mycelium::take::key(&key.to_string_lossy()).map_err(io::Error::other)?;
         again.arg(format!("--take-key={key}"));
@@ -2963,7 +2984,9 @@ fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
 ///
 /// When this is that build started a second time before it proved
 /// itself: its link is pointed back, and the node ends, so its service
-/// manager starts the build it ran before.
+/// manager starts the build it ran before. And when its unit's own
+/// build is newer than the build its link names, which it runs: the
+/// link is let go, and the node ends to be started as its unit's own.
 fn proving_at_start(
     builds: &mycelium::take::Given,
 ) -> io::Result<Option<mycelium::take::pointed::Was>> {
@@ -2973,6 +2996,11 @@ fn proving_at_start(
         Started::Proving(was) => Ok(Some(was)),
         Started::PointedBack(taken) => Err(io::Error::other(format!(
             "pointed back from {}, and ending for the build it ran before: {}",
+            taken.path.display(),
+            taken.why.unwrap_or_default()
+        ))),
+        Started::LetGo(taken) => Err(io::Error::other(format!(
+            "let go of {}, and ending for its unit's own build: {}",
             taken.path.display(),
             taken.why.unwrap_or_default()
         ))),

@@ -91,6 +91,10 @@ pub const POINTED_BACK: &str = "pointed back";
 /// nothing proved it.
 pub const UNPROVED: &str = "unproved";
 
+/// How a take of mycelium ended whose link the node let go, once its
+/// unit's own build was the newer ([`started`]).
+pub const LET_GO: &str = "let go";
+
 /// How long nix has to fetch a path, and again to check it, before the
 /// take is refused: a build and all it needs come from a cache in a few
 /// minutes, and a nix that hangs must not hold every later take.
@@ -184,8 +188,8 @@ pub struct Taken {
     pub kind: Kind,
     /// Its store path.
     pub path: PathBuf,
-    /// How it ended: [`TOOK`], [`POINTED_BACK`] or [`UNPROVED`], or
-    /// [`RESTARTING`] in an answer, which is never kept.
+    /// How it ended: [`TOOK`], [`POINTED_BACK`], [`UNPROVED`] or
+    /// [`LET_GO`], or [`RESTARTING`] in an answer, which is never kept.
     pub ended: String,
     /// Why, where it didn't take.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -251,6 +255,9 @@ pub struct Given {
     /// Whether the node stands linked with another machine, which a
     /// build of mycelium it then takes must do again to prove itself.
     pub linked: Linked,
+    /// The build of mycelium the node's unit starts where its link
+    /// names none, if the unit said it ([`started::OWN_BUILD`]).
+    pub own: Option<PathBuf>,
     /// Whether what started this node counted its start on a build on
     /// trial, so the node counts none itself.
     pub counted: bool,
@@ -279,6 +286,7 @@ impl Given {
             key: None,
             // Until the node says what its store marks of its links.
             linked: Arc::new(|_| false),
+            own: None,
             counted: false,
             harness: harness::Places::here(),
             restart,

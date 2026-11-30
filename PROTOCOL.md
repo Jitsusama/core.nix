@@ -3728,9 +3728,10 @@ whichever build its link names, and a build from before takes refuses
 a flag it doesn't know, so a unit gives the key as `MYCELIUM_TAKE_KEY`
 in the node's environment instead, which such a build ignores, and
 which set to nothing gives no key. A node given it there, or
-`MYCELIUM_START_COUNTED` below, starts itself again with each as its
-flag (`--take-key`, `--start-counted`) and with neither in its
-environment, so nothing the node starts is given them. A take
+`MYCELIUM_START_COUNTED` or `MYCELIUM_OWN_BUILD` below, starts
+itself again with each as its flag (`--take-key`, `--start-counted`,
+`--own-build`) and with none of them in its environment, so nothing
+the node starts is given them. A take
 has a floor, ordered by commit time, not by ancestry: the build says
 its revision, its commit's time in whole seconds, as the file
 `share/mycelium/revision`, inside the signed path, since a cache's
@@ -3824,10 +3825,25 @@ comes when its dialler next tries, and it removes the file with the
 other two however the trial ends. A node with no link as it took
 the build proves itself by its socket alone.
 
+What starts the node starts what the link names for as long as it
+names it, so a build taken is started over every build the unit
+comes to hold after, by a new configuration or a new image, until
+the link is let go. A unit says its own build, the one it starts
+where the link names none, as `MYCELIUM_OWN_BUILD` in the
+environment of the node it starts, a store path, which set to
+nothing says none. A node that runs the build its link names, and
+finds its unit's own says a newer revision, removes the link, and
+`links/mycelium.was`, `links/mycelium.started` and
+`links/mycelium.linked` with it, says so as `let go`, and ends
+badly, to be started as its unit's own. Where the two say the same
+revision, or either says none, the link stays. A node told no build
+of its unit's keeps its link until a hand removes it.
+
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
-`took`, or `pointed back` or `unproved` with `why`, the last where
-the link couldn't be pointed back and still names the build, and `at`
-when, to the second. It
+`took`, or `pointed back`, `unproved` or `let go` with `why`:
+`unproved` where the link couldn't be pointed back and still names
+the build, and `let go` where the node removed its link for its
+unit's newer build. `at` is when, to the second. It
 is kept as the machine's `taken` fact, which is the record, since a
 node that restarts answers before it knows. An answer alone may say
 `restarting`, which is never kept. The node asked to have another

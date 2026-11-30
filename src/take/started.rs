@@ -35,6 +35,14 @@
 //! lets the record go and runs on as the build it is, so its fact never
 //! says a build it doesn't run took.
 //!
+//! A unit starts whatever its link names, for as long as it names it,
+//! so a build taken would be started over every build the unit comes
+//! to hold after. A unit says its own build to the node it starts
+//! ([`OWN_BUILD`]), and a node that runs the build its link names and
+//! finds its unit's own says a newer revision takes the link away, with
+//! any trial there, and ends, so it is started as its unit's own. A
+//! build as new, or one whose revision can't be read, leaves the link.
+//!
 //! Either way how the take ended is kept as the machine's `taken` fact.
 //! A link that can't be pointed back is left naming the build taken,
 //! and the node runs on, rather than end to be started on that build
@@ -45,7 +53,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{Given, Kind, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed};
+use super::{Given, Kind, LET_GO, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed};
 use crate::client::Client;
 use crate::store::{self, Changes, Store};
 use crate::wire::Request;
@@ -58,6 +66,11 @@ pub const PROVEN_WITHIN: Duration = Duration::from_secs(120);
 /// as it took the build, for a link to stand again.
 pub const LINKED_WITHIN: Duration = Duration::from_secs(5 * 60);
 
+/// The variable a unit says its own build of mycelium in, the one it
+/// starts where its link names none, as `mycelium node --own-build`
+/// says it too.
+pub const OWN_BUILD: &str = "MYCELIUM_OWN_BUILD";
+
 /// What a node finds of a take as it starts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Started {
@@ -69,6 +82,9 @@ pub enum Started {
     /// It is that build started again before it proved itself, and its
     /// link is pointed back, so it ends for the build it ran before.
     PointedBack(Taken),
+    /// It is the build its link names, and its unit's own is newer: its
+    /// link is let go, so it ends for its unit's own build.
+    LetGo(Taken),
 }
 
 /// Why a build started twice before its health passed is pointed back.
@@ -78,7 +94,8 @@ const STARTED_TWICE: &str = "it was started a second time before its health pass
 /// What a node given `given` finds of a take as it starts: it says a
 /// build what started it pointed back from, counts its start where
 /// nothing else did, and points its link back where it is started a
-/// second time or isn't the build taken.
+/// second time or isn't the build taken. Before either it lets its
+/// link go where its unit's own build is the newer.
 #[must_use]
 pub fn started(given: &Given) -> Started {
     if let Some(trial) = pointed::pointed_back(&given.links) {
@@ -94,6 +111,9 @@ pub fn started(given: &Given) -> Started {
             &given.kept,
             &Taken::now(&take, POINTED_BACK, Some(STARTED_TWICE.to_owned())),
         );
+    }
+    if let Some(taken) = let_go(given) {
+        return Started::LetGo(taken);
     }
     let Some(was) = pointed::read(&given.links) else {
         return Started::Standing;
@@ -126,6 +146,43 @@ pub fn started(given: &Given) -> Started {
         );
     }
     Started::Proving(was)
+}
+
+/// Lets the link of a node given `given` go, with any trial there,
+/// where the node runs the build it names and its unit's own build
+/// says a newer revision: how that is kept, or none where the link
+/// stays, as it does where either says none.
+fn let_go(given: &Given) -> Option<Taken> {
+    let own = given.own.as_deref()?;
+    let path = pointed::named(&given.links)?;
+    if !is_build(&given.runs, &path) {
+        return None;
+    }
+    let (newer, ran) = (super::revision_of(own)?, super::revision_of(&path)?);
+    if newer <= ran {
+        return None;
+    }
+    if let Err(error) = pointed::let_go(&given.links) {
+        eprintln!(
+            "mycelium: the link to {} isn't let go for its unit's newer build, {}, so the node \
+             runs on as it: {error}",
+            path.display(),
+            own.display()
+        );
+        return None;
+    }
+    let why = format!(
+        "its unit's own build, {}, is newer, at revision {newer} to its {ran}, so its link is \
+         let go",
+        own.display()
+    );
+    let take = Take {
+        kind: Kind::Mycelium,
+        path,
+    };
+    let taken = Taken::now(&take, LET_GO, Some(why));
+    keep(&given.kept, &taken);
+    Some(taken)
 }
 
 /// Proves the build `was` names by `health`, this node's own, answered
