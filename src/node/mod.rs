@@ -11615,7 +11615,7 @@ impl<S: Store> Shared<S> {
             "from": from,
             "on": machine,
             "folder": asked.folder,
-            "command": asked.command,
+            "command": run::kept_command(&asked.command),
         });
         // Who asked is kept beside how it ran, so the journal tells the
         // person's run sent to a room from an agent's own, here and on the

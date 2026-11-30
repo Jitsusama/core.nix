@@ -3638,7 +3638,11 @@ only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run here was told no session, and `"asked_by"`
 only where the person's run was sent to a room as an agent's, then
 `{"run", "at", "ended"}`, the last `Ran`
-or `{"Stopped": why}` where its asker let go.
+or `{"Stopped": why}` where its asker let go. A word of `"command"`
+past 512 bytes, such as a lent job's script, is kept as its first 512
+or fewer, cut on a character's edge, then `... (N bytes, blake3
+HASH)`, its whole length and hash, so the record stays small.
+The command run is the whole one, never the kept one.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 

@@ -106,6 +106,38 @@ impl Untold {
     }
 }
 
+/// The most of one word of a run's command the record of runs keeps
+/// whole. A lent job's command carries its whole script: a tenth of one
+/// node's record held 1,053 starts of about 94 KB each, the record grew
+/// to 932 MB in ten days, and the machine's journal took each again.
+pub const WORD_KEPT: usize = 512;
+
+/// `command` as the record of runs keeps it: each word past
+/// [`WORD_KEPT`] bytes cut to its start and said by its length and its
+/// BLAKE3 hash, so two runs of one script still read alike and a script
+/// can still be matched to its runs.
+#[must_use]
+pub fn kept_command(command: &[String]) -> Vec<String> {
+    command
+        .iter()
+        .map(|word| {
+            if word.len() <= WORD_KEPT {
+                return word.clone();
+            }
+            let mut cut = WORD_KEPT;
+            while !word.is_char_boundary(cut) {
+                cut -= 1;
+            }
+            format!(
+                "{}... ({} bytes, blake3 {})",
+                &word[..cut],
+                word.len(),
+                blake3::hash(word.as_bytes()).to_hex()
+            )
+        })
+        .collect()
+}
+
 /// Keeps `line` in the record of runs at `journal`, and tells the
 /// machine's journal of it too.
 pub fn journal(journal: &Path, line: &Value) {
@@ -503,6 +535,33 @@ mod tests {
 
     /// How long a test waits on a run before failing.
     const PATIENCE: Duration = Duration::from_secs(10);
+
+    #[test]
+    fn a_long_word_is_kept_by_its_start_length_and_hash() {
+        // Two bytes a character after the first, so the bound falls
+        // inside one.
+        let script = format!("a{}", "é".repeat(WORD_KEPT));
+        let command = vec!["sh".to_owned(), "-c".to_owned(), script.clone()];
+        let kept = kept_command(&command);
+
+        assert_eq!(kept[..2], command[..2], "short words are kept whole");
+        let hash = blake3::hash(script.as_bytes()).to_hex();
+        assert_eq!(
+            kept[2],
+            format!(
+                "a{}... ({} bytes, blake3 {hash})",
+                "é".repeat(WORD_KEPT / 2 - 1),
+                WORD_KEPT * 2 + 1
+            ),
+            "a long one is cut on a character's edge, its length and hash said"
+        );
+        let at_most = "a".repeat(WORD_KEPT);
+        assert_eq!(
+            kept_command(std::slice::from_ref(&at_most)),
+            [at_most],
+            "a word of just the bound is kept whole"
+        );
+    }
 
     #[test]
     fn why_a_run_is_told_no_session_is_said_once_for_each_reason() {
