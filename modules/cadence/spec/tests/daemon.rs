@@ -22,7 +22,8 @@ fn started(name: &str, body: &str) -> Daemon {
     // rather than running what they put there. Only the second's
     // nanoseconds name it, not all since the epoch, since the daemon's
     // socket sits in this folder and a Mac's socket paths are held to 104
-    // bytes, which the longer name would pass.
+    // bytes, which the longer name would pass. Even so, a long test name
+    // leaves little room, so test names here stay short.
     let nanos = std::time::UNIX_EPOCH
         .elapsed()
         .map_or(0, |d| d.subsec_nanos());
