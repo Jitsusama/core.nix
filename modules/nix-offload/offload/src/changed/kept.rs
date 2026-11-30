@@ -21,6 +21,26 @@ pub fn keeps_base(base: &str, system: &str) -> Option<String> {
     })
 }
 
+/// [`keeps_base`], or the file changed-checks keeps `base`'s `tree` in
+/// (its `by_tree.rs`), since a commit holding a tree a run evaluated
+/// evaluates nothing there. The train lands each candidate as another
+/// commit holding the candidate's tree, which becomes the next candidate's
+/// base; asked by commit alone, no builder kept it. On 30 November the
+/// train's run on 8af98d90c5e7, landed holding the tree of a candidate a
+/// lent builder had just evaluated, went to a VM builder and spent 369 s
+/// of its 2772 evaluating that base again. A tree that isn't one hex word is left out.
+pub fn keeps_base_or_tree(base: &str, tree: Option<&str>, system: &str) -> Option<String> {
+    let by_commit = keeps_base(base, system)?;
+    let tree = tree.filter(|tree| !tree.is_empty() && tree.chars().all(|c| c.is_ascii_hexdigit()));
+    Some(match tree {
+        Some(tree) => {
+            let cache = "${XDG_CACHE_HOME:-$HOME/.cache}";
+            format!("{by_commit} || test -e \"{cache}/changed-checks/trees/{tree}-{system}.json\"")
+        }
+        None => by_commit,
+    })
+}
+
 /// What the lent builder that ran a run is asked to print the checks it
 /// keeps evaluated at `base` for `system` by, for the other to take in as
 /// [`taking_kept`] says. keep-main keeps each head

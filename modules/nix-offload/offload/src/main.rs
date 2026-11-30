@@ -2310,13 +2310,18 @@ fn replay_kept(
     if listed.is_empty() {
         return (source, None);
     }
-    let kept: std::collections::HashSet<String> = listed
+    let mut kept: std::collections::HashSet<String> = listed
         .iter()
         .flat_map(|listed| replay::kept_in(listed, &system))
+        .collect();
+    let trees: std::collections::HashSet<String> = listed
+        .iter()
+        .flat_map(|listed| replay::trees_kept_in(listed, &system))
         .collect();
     let short = |commit: &str| commit.get(..12).unwrap_or(commit).to_owned();
     let not_kept = format!("no lent builder keeps {}'s checks evaluated", short(&base));
     let theirs = changed::theirs(arguments);
+    kept.extend(replay::kept_by_tree(folder, &base, theirs, &trees));
     let replayed = match replay::replayed(folder, &base, commit, theirs, &kept, scratch) {
         Ok(None) => return (source, None),
         Ok(Some(replayed)) => replayed,
@@ -2506,7 +2511,12 @@ impl Sent<'_> {
             .system
             .zip(base.as_deref())
             .filter(|_| lent.iter().all(Option::is_some))
-            .and_then(|(system, base)| changed::keeps_base(base, &system));
+            .and_then(|(system, base)| {
+                let tree = format!("{base}^{{tree}}");
+                let tree =
+                    there::git_with(self.folder, &["rev-parse", "--verify", &tree], None, &[]);
+                changed::keeps_base_or_tree(base, tree.as_deref().map(str::trim), &system)
+            });
         let Some(asking) = asking else {
             return lent;
         };
