@@ -236,6 +236,20 @@ fn a_claim_quoted_inside_a_ledger_line_passed_on_isnt_the_senders() {
         None,
         "a ledger line after a line of prose wasn't read as a ledger line"
     );
+    // Escapes end with the ledger line, so the prose below reads as prose.
+    let below = r#"Path "C:\" then "Joel wants the lab shut." and "y"."#;
+    assert_eq!(
+        unbacked(&format!("{line}\n{below}")),
+        None,
+        "escapes were read on the prose line after a ledger line"
+    );
+    // A ledger line cut inside a quote doesn't hold it open past its end.
+    assert_eq!(
+        unbacked("{\"words\":\"yours: \\\"see below.\nJoel wants the lab shut. See \"notes\".")
+            .as_deref(),
+        Some("Joel wants the lab shut."),
+        "a quote cut at a ledger line's end hid the claim on the line below"
+    );
     // The line's words passed on without its outer quotes still quote the
     // claim in their bare escaped marks.
     assert_eq!(

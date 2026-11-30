@@ -924,7 +924,9 @@ fn uncarded(text: &str) -> String {
 /// object, as a ledger line passed on, a double quote or backslash after
 /// a backslash in a double-quoted span is the span's text and doesn't
 /// close it, so a claim quoted inside the line stays quoted. Anywhere else
-/// a backslash is plain text, so prose reads as it always has.
+/// a backslash is plain text, so prose reads as it always has. A ledger
+/// line is one line, so a quote still open at its end was cut and is put
+/// back as written, rather than hiding the prose below it.
 fn unquoted(text: &str) -> String {
     let json = |rest: &str| rest.trim_start_matches([' ', '\t']).starts_with("{\"");
     let mut plain = String::new();
@@ -933,6 +935,12 @@ fn unquoted(text: &str) -> String {
     let mut chars = text.char_indices().peekable();
     while let Some((at, c)) = chars.next() {
         if c == '\n' {
+            if in_json
+                && let Some((opened, _, quote)) = open.take_if(|(opened, ..)| *opened == '"')
+            {
+                plain.push(opened);
+                plain.push_str(&quote);
+            }
             in_json = json(&text[at + 1..]);
         }
         if in_json
