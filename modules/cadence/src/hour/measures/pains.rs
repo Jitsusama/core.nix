@@ -128,7 +128,7 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     if lost > 0 {
         measure.behind.push(format!(
             "{lost} lost: past a day, no thread of theirs seen, so only a landing naming its \
-             entry closes one"
+             entry, or its keeper setting it aside with pain-points aside, closes one"
         ));
     }
     if let Some(why) = unread(&read, now) {
