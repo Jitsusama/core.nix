@@ -4338,6 +4338,40 @@ pub fn takes_spill(pressure: Option<f64>) -> bool {
     pressure.is_some_and(|pressure| pressure < FULL / 2.0)
 }
 
+/// What a builder prints of its build slots, for [`slots_full`]: the
+/// builds it runs, counted by their users as [`ROOM_SAID`] counts them,
+/// then its `max-jobs`.
+pub const SLOTS_READ: &str = "running=$(ps -eo uid= 2>/dev/null | awk '$1 >= 872415232 \
+     { print int(($1 - 872415232) / 65536) } $1 > 30000 && $1 < 31000 { print \"b\" $1 }' \
+     | sort -u | wc -l); echo \"$running $(nix config show max-jobs 2>/dev/null)\"";
+
+/// Whether a builder's slots, as [`SLOTS_READ`] printed them, all run
+/// builds, so a run sent there waits for room however few CPUs wait: on
+/// 29 November a lent builder said so through a gate whose 27 checks took
+/// 1671 s to build, while an idle VM builder built 27 in 202 s. Slots
+/// that can't be read, or a `max-jobs` of none, are no full ones.
+pub fn slots_full(printed: &str) -> bool {
+    let mut words = printed.split_whitespace().map(str::parse::<u32>);
+    matches!(
+        (words.next(), words.next()),
+        (Some(Ok(running)), Some(Ok(most))) if most > 0 && running >= most
+    )
+}
+
+/// The host of the builder a store names when it runs as many builds as
+/// it runs at once, read there, or none when it has room or that can't be
+/// read.
+pub fn full_slots(store: &str, scratch: &Path, ssh: &str) -> Option<String> {
+    let builder = store.lines().next().and_then(|line| builder(line.trim()))?;
+    let reading = Sending {
+        command: SLOTS_READ.to_owned(),
+        bundle: None,
+    };
+    printed_on(&builder, &reading, scratch, ssh)
+        .is_ok_and(|(ran, printed)| ran.status == 0 && slots_full(&printed))
+        .then_some(builder.host)
+}
+
 /// Whether a pid runs, as signal 0 says.
 fn runs(pid: i32) -> bool {
     // SAFETY: signal 0 only asks whether the process exists.
@@ -10245,6 +10279,53 @@ mod tests {
             takes_spill(Some(FULL / 2.0 - 1.0)),
             "one just under half as busy as full must take it"
         );
+    }
+
+    #[test]
+    fn a_builder_running_its_max_jobs_has_its_slots_full() {
+        assert!(slots_full("32 32\n"), "as many as it runs at once is full");
+        assert!(slots_full("33 32\n"), "more than that is full too");
+        assert!(!slots_full("31 32\n"), "one free slot is room");
+        assert!(!slots_full("4 0\n"), "a max-jobs of none is no bound");
+        assert!(!slots_full("4 \n"), "a max-jobs unread is no full one");
+        assert!(!slots_full(""), "nothing printed is no full one");
+    }
+
+    #[test]
+    fn the_slots_read_count_each_build_user_once_beside_max_jobs() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().expect("a folder");
+        for (name, script) in [
+            // Two builds by allocated range, one with two processes, and
+            // one by build user, also with two, beside a process of
+            // nobody's.
+            (
+                "ps",
+                "printf '872415232\\n872415300\\n872480768\\n30001\\n30001\\n1000\\n'",
+            ),
+            ("nix", "echo 5"),
+        ] {
+            let path = folder.path().join(name);
+            fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("written");
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("made runnable");
+        }
+        let path = format!(
+            "{}:{}",
+            folder.path().display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let read = Command::new("sh")
+            .args(["-c", SLOTS_READ])
+            .env("PATH", path)
+            .output()
+            .expect("the read runs");
+        let printed = String::from_utf8_lossy(&read.stdout);
+        assert_eq!(
+            printed.split_whitespace().collect::<Vec<_>>(),
+            ["3", "5"],
+            "three builds, then a max-jobs of 5, from {printed:?}"
+        );
+        assert!(!slots_full(&printed), "three of five is room");
     }
 
     #[test]

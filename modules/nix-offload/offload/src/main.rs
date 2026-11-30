@@ -2588,8 +2588,9 @@ impl Sent<'_> {
     /// first, else the two taken in turn, then on a warm VM builder of
     /// `vm`'s, or none when none stood or ssh reached none.
     /// While more than one stands, each is asked to turn it away rather
-    /// than make it wait, so it goes to the next; when all do, it waits at
-    /// the first it asked. On 10 November an evaluation took 4.7 minutes
+    /// than make it wait, and one whose slots all run builds is passed over
+    /// ([`Self::full_at`]), so it goes to the next; when all do, it waits
+    /// at the first it asked or passed over. On 10 November an evaluation took 4.7 minutes
     /// with three or fewer on a lent builder and 7.5 with seven or more,
     /// while warm VM builders, whose gate keeps the same turns, stood idle.
     fn lent_somewhere(
@@ -2619,6 +2620,14 @@ impl Sent<'_> {
         let on_vm = |index: usize| index >= lent_builders;
         let mut busy = None;
         for (index, store) in stores.iter().enumerate() {
+            if let Some(host) = moving.full_at(store.as_deref()) {
+                eprintln!(
+                    "nix-offload: {host} runs as many builds as it runs at once, so this run \
+                     asks the next"
+                );
+                busy = busy.or_else(|| Some((index, store.clone()?)));
+                continue;
+            }
             match moving.lent_to(arguments, vm_apart, store.clone(), on_vm(index)) {
                 Some(finished) if moving.moves && finished.status == there::BUSY => {
                     busy = busy.or_else(|| Some((index, store.clone()?)));
@@ -2636,6 +2645,22 @@ impl Sent<'_> {
             self.share_kept(arguments, Some(&store), &stores);
         }
         finished
+    }
+
+    /// The host of the builder `store` names when it runs as many builds
+    /// as it runs at once, read there just before it would be asked, while
+    /// more than one stands to move to (`moves`), so a run passes over a
+    /// full one as it does one that turned it away: a builder with a turn
+    /// free but no slot free took whole runs in turn on 29 November, and
+    /// one gate's 27 checks took 1671 s to build there. With one alone
+    /// there's nowhere else, so none is read. Each is read in turn, never
+    /// side by side, since one run's ssh keeps one host key file and one
+    /// log, named by its process.
+    fn full_at(&self, store: Option<&str>) -> Option<String> {
+        if !self.moves {
+            return None;
+        }
+        store.and_then(|store| there::full_slots(store, self.scratch, "ssh"))
     }
 
     /// Copy what the run's base keeps evaluated on `ran`, the lent builder
