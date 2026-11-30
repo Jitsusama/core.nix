@@ -502,12 +502,41 @@ fn set_aside(
                 )];
                 for (from, to) in moved.iter().rev() {
                     if let Err(back) = rename(to, from) {
-                        why.push(format!("couldn't put {} back: {back}", from.display()));
+                        why.push(format!(
+                            "couldn't put {} back, so it's kept at {}: {back}",
+                            from.display(),
+                            to.display()
+                        ));
                     }
                 }
                 return Err(why.join("; and "));
             }
         }
+    }
+    Ok(())
+}
+
+/// Moves `from` to `to` only where nothing is at `to`, as a link to the
+/// new name and the old name then removed. A rename would replace a file
+/// at `to` unsaid, and with two openers about, that file can be the
+/// history the other just built or one set aside before. Where the
+/// filesystem can't link, it renames once nothing is there, which leaves
+/// only the moment between the look and the rename.
+fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    use std::io::ErrorKind;
+    match std::fs::hard_link(from, to) {
+        Ok(()) => {}
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::AlreadyExists) => {
+            return Err(error);
+        }
+        Err(_) if to.symlink_metadata().is_ok() => return Err(ErrorKind::AlreadyExists.into()),
+        Err(_) => return std::fs::rename(from, to),
+    }
+    if let Err(error) = std::fs::remove_file(from) {
+        // The move failed, so the new name is taken back. Were that to
+        // fail too, both names hold the same file, which loses nothing.
+        let _ = std::fs::remove_file(to);
+        return Err(error);
     }
     Ok(())
 }
@@ -587,7 +616,7 @@ impl History {
         }
         if existing {
             let aside = History::aside(path, schema.unwrap_or(0));
-            set_aside(path, &aside, |from, to| std::fs::rename(from, to))?;
+            set_aside(path, &aside, move_new)?;
         }
         let history = History::connect(path)?;
         history.db.execute_batch(TABLES).map_err(sql)?;
@@ -1474,21 +1503,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history.db");
         let wal = dir.path().join("history.db-wal");
+        let shm = dir.path().join("history.db-shm");
         let aside = dir.path().join("history.db.schema-0");
         fs::write(&path, "kept").unwrap();
         fs::write(&wal, "its log").unwrap();
+        fs::write(&shm, "its index").unwrap();
         let why = set_aside(&path, &aside, |from, to| {
-            if from == wal {
+            if from == shm {
                 Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
             } else {
-                fs::rename(from, to)
+                move_new(from, to)
             }
         })
         .expect_err("a move that failed partway was taken as done");
         assert!(
-            why.contains(&wal.display().to_string()) && why.contains("schema-0-wal"),
+            why.contains(&shm.display().to_string()) && why.contains("schema-0-shm"),
             "the failed move didn't say what stayed and where it was going: {why}"
         );
+        assert!(
+            !dir.path().join("history.db.schema-0-wal").exists(),
+            "the log moved before the failure wasn't put back"
+        );
+        assert_eq!(fs::read_to_string(&shm).unwrap(), "its index");
         assert_eq!(
             fs::read_to_string(&path).unwrap(),
             "kept",
@@ -1500,6 +1536,83 @@ mod tests {
             "its log was moved"
         );
         assert!(!aside.exists(), "the history was left set aside");
+    }
+
+    // A put-back that finds another's history where it was keeps the one it
+    // moved where it is, and says so, rather than replacing the other.
+    #[test]
+    fn a_put_back_never_replaces_a_history_built_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let wal = dir.path().join("history.db-wal");
+        let aside = dir.path().join("history.db.schema-0");
+        fs::write(&path, "kept").unwrap();
+        fs::write(&wal, "its log").unwrap();
+        let why = set_aside(&path, &aside, |from, to| {
+            if from == wal {
+                fs::write(&path, "another's new history").unwrap();
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            } else {
+                move_new(from, to)
+            }
+        })
+        .expect_err("a move that failed partway was taken as done");
+        assert!(
+            why.contains(&format!("so it's kept at {}", aside.display())),
+            "a put-back that couldn't be made didn't say where the history is: {why}"
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), "another's new history");
+        assert_eq!(fs::read_to_string(&aside).unwrap(), "kept");
+    }
+
+    #[test]
+    fn a_move_never_replaces_what_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::write(&from, "moving").unwrap();
+        fs::write(&to, "there").unwrap();
+        let error = move_new(&from, &to).expect_err("a move replaced what was there");
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(&to).unwrap(), "there");
+        assert_eq!(fs::read_to_string(&from).unwrap(), "moving");
+        fs::remove_file(&to).unwrap();
+        move_new(&from, &to).unwrap();
+        assert!(!from.exists(), "a move left its old name");
+        assert_eq!(fs::read_to_string(&to).unwrap(), "moving");
+    }
+
+    // The open's own guard: a history that doesn't read and can't be moved,
+    // here in a folder this user can't write, fails the open, named, and
+    // stays where it is rather than having a new one built beside it.
+    #[test]
+    fn a_history_that_wont_move_fails_the_open_and_stays() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let held = dir.path().join("held");
+        fs::create_dir(&held).unwrap();
+        let path = held.join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let mode = |bits| fs::set_permissions(&held, fs::Permissions::from_mode(bits)).unwrap();
+        mode(0o555);
+        // Where a folder's mode doesn't bind, as for root, nothing fails
+        // to move, so there's nothing here to show.
+        if fs::write(held.join("probe"), "").is_ok() {
+            mode(0o755);
+            return;
+        }
+        let opened = History::open(&path);
+        mode(0o755);
+        let why = opened.err().unwrap_or_default();
+        assert!(
+            why.contains("couldn't set") && why.contains(&path.display().to_string()),
+            "a history that wouldn't move didn't fail the open, named: {why:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            words,
+            "the history didn't stay"
+        );
     }
 
     // Another opener set the history aside first, so the log beside where

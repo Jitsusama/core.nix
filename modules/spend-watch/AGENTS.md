@@ -226,12 +226,13 @@ feed speaks.
   unless it's busy or locked. A missing sessions index is made without
   waiting on a writer, and left to the next open while one holds the
   history; any other failure to make it, locked included, fails the
-  open. One that doesn't read is set aside under a name nothing holds
-  yet for it or its -wal and -shm, failing the open with what moved put
-  back if a file won't move, and left to the opener that set it aside
-  first when it's gone, and built again, and each
-  feed is told what's kept of its bill, none
-  of it then, so it tells the bill again. One a newer spend-watch keeps,
+  open. One that doesn't read is set aside, with its -wal and -shm,
+  under a name nothing holds yet for any of the three, and built again.
+  Each move is a link and an unlink, so it never replaces a file another
+  opener put there since. If one won't move, what moved is put back and
+  the open fails, naming where each file is; one found gone is left to
+  the opener that moved it first. Each feed of a history built again is
+  told none of its bill is kept, so it tells the bill again. One a newer spend-watch keeps,
   as when an older system boots again, is never touched: the watch holds,
   says so in the margin and the collection, and carries on once it's a
   shape it reads, or the newer one replaces it. To take the history back
