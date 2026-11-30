@@ -1499,9 +1499,13 @@ fn a_copy_back_the_shared_port_refuses_comes_through_the_builders_own_way() {
     let offload = folder.path().join("lenders").join("nix-offload");
     fs::create_dir_all(offload.join("ways.d")).unwrap();
     fs::write(offload.join("store"), STORE).unwrap();
-    // Named for a relay that runs, as this test's own process does.
-    let way = format!("lend-0.{}", std::process::id());
-    fs::write(offload.join("ways.d").join(way), "127.0.0.1:4242\n").unwrap();
+    // Held locked for the test's life, as a relay that runs holds its way.
+    let way = offload
+        .join("ways.d")
+        .join(format!("lend-0.{}", std::process::id()));
+    fs::write(&way, "127.0.0.1:4242\n").unwrap();
+    let held = fs::File::open(&way).unwrap();
+    held.lock().unwrap();
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
     fs::write(folder.path().join("nix-fails"), "1").unwrap();
