@@ -6295,11 +6295,7 @@ def moved_presented(shell: Shell, written: float, deadline: float) -> list[Json]
     """Give Power's changes said presented from no sooner than `written`, once there are any."""
     while time.monotonic() < deadline:
         presented = json.loads(shell.as_account(shell.ipc("updatesPresented")))
-        moved = [
-            one
-            for one in presented
-            if one["place"] == "power" and one["from"] >= written
-        ]
+        moved = [one for one in presented if one["place"] == "power" and one["from"] >= written]
         if moved:
             return moved
         time.sleep(launcher_on_niri.POLL)
