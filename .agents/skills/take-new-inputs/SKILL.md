@@ -137,22 +137,29 @@ OpenSSH, systemd, a browser, the Nix daemon) doesn't wait for the weekend.
 Take only that input, or only the kernel's point release, and if
 it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
-with it, whose every commit passed that gate. When that gate can't pass
-in time, and the fix is in nothing mycelium's package was built from (read
-it with `nix path-info -r --derivation` on core's mycelium for each system
-core builds, since a Rust binary carries std and anything else linked
-statically, which its runtime closure doesn't list), drop
-`inputs.nixpkgs.follows`
-from mycelium in `flake.nix` for the fix: core then ships the gated
-mycelium on mycelium's own nixpkgs, which the check accepts. When the fix
-is in what it was built from, glibc, OpenSSL or rustc say, mycelium would
-ship without it, so wait for its gate, fixing there what fails. The check
-passes a dropped follows, so as not to block this escape, so the fix's own
-change dates the
-follows' return, and the next take's step 2 puts it back before it
-merges. And if
-`merge-net needs` names no VM test, `changed-checks` alone gates it
-([docs/delivery.md][delivery]).
+with it, whose every commit passed that gate.
+
+When that gate can't pass in time, read what core's mycelium is built
+from on each system core builds. A Rust binary carries std and anything
+else linked statically, which its runtime closure doesn't list, so read
+the derivation's closure:
+
+```sh
+for system in x86_64-linux aarch64-linux aarch64-darwin; do
+  nix path-info -r "$(nix eval --impure --raw --expr \
+    "(builtins.getFlake (toString ./.)).inputs.mycelium.packages.$system.default.drvPath")"
+done
+```
+
+When the fix is in none of it, drop `inputs.nixpkgs.follows` from mycelium
+in `flake.nix` for the fix: core then ships the gated mycelium on
+mycelium's own nixpkgs, which the check accepts. When the fix is in it,
+glibc, OpenSSL or rustc say, mycelium would ship without it, so wait for
+its gate, fixing there what fails. The check passes a dropped follows, so
+as not to block this escape, and nothing else notices one left dropped:
+the fix's own change dates the follows' return, and the next take's step
+2 puts it back before it merges. And if `merge-net needs` names no VM
+test, `changed-checks` alone gates it ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md
