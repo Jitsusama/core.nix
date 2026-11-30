@@ -14,6 +14,7 @@ use super::*;
 
 mod asked_again;
 mod draining;
+mod feeding;
 mod spending;
 
 /// Longer than any of these waits should take, so a test fails rather
@@ -962,6 +963,7 @@ fn hands(relay: &Path, key: &str) -> Hands {
             }},
         }),
         key: Key(key.to_owned()),
+        feeds: Vec::new(),
     }
 }
 

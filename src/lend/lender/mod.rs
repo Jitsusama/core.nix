@@ -15,6 +15,7 @@
 //! for the lends in flight, as [`drain`] says.
 
 mod drain;
+pub mod feeds;
 mod health;
 mod plain_file;
 mod spend;
@@ -350,6 +351,8 @@ pub struct Lender {
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
     lends: Lends,
+    /// The tokens fed beside what is handed, if a feeds file is named.
+    feeds: Option<feeds::Feeds>,
 }
 
 impl Lender {
@@ -371,7 +374,20 @@ impl Lender {
             lasts: HANDED_LASTS,
             counting: Mutex::new(()),
             lends: Lends::default(),
+            feeds: None,
         }
+    }
+
+    /// This lender, feeding `feeds` beside what it hands.
+    #[must_use]
+    pub fn feeding(self, feeds: Option<feeds::Feeds>) -> Self {
+        Self { feeds, ..self }
+    }
+
+    /// The tokens it feeds beside what it hands, if it feeds any.
+    #[must_use]
+    pub fn feeds(&self) -> Option<&feeds::Feeds> {
+        self.feeds.as_ref()
     }
 
     /// A lender of what the machine that made this one hands it, lending
@@ -388,6 +404,7 @@ impl Lender {
             lasts: HANDED_LASTS,
             counting: Mutex::new(()),
             lends: Lends::default(),
+            feeds: None,
         }
     }
 
@@ -517,10 +534,25 @@ impl Lender {
     }
 
     /// The lender `file` says, if one is named, as [`Lender::from_file`]
-    /// reads it: one, shared by the node's links and its stop.
+    /// reads it, feeding what the feeds file `fed` names: one, shared by
+    /// the node's links and its stop. Feeds ride what is handed, so with
+    /// no lend named none is fed, and the log says so.
     #[must_use]
-    pub fn named(file: Option<PathBuf>, declarers: &[u32]) -> Option<Arc<Self>> {
-        file.map(|file| Arc::new(Self::from_file(file, declarers.to_vec())))
+    pub fn named(
+        file: Option<PathBuf>,
+        fed: Option<PathBuf>,
+        declarers: &[u32],
+    ) -> Option<Arc<Self>> {
+        let feeds = fed.map(|fed| feeds::Feeds::new(fed, declarers.to_vec()));
+        if file.is_none()
+            && let Some(feeds) = &feeds
+        {
+            eprintln!(
+                "mycelium: {} feeds nothing, as feeds ride a lend and none is named",
+                feeds.file().display()
+            );
+        }
+        file.map(|file| Arc::new(Self::from_file(file, declarers.to_vec()).feeding(feeds)))
     }
 
     /// What may be lent, as the file says now. Why it isn't taken goes to
@@ -586,6 +618,7 @@ impl Lender {
         Ok(Some(Hands {
             lend,
             key: Key(key),
+            feeds: Vec::new(),
         }))
     }
 
@@ -598,6 +631,31 @@ impl Lender {
     /// that can't be read from one that reads and refuses ([`Unhanded`]).
     pub fn hands_to(&self, machine: &str) -> Result<bool, Unhanded> {
         self.to_hand(machine).map(|to_hand| to_hand.is_some())
+    }
+
+    /// Whether `machine` is fed what this machine feeds, beside its hand:
+    /// only while the lend file reads and names one lend for it, and it
+    /// isn't cut off here, so a cut stops its tokens as it stops its
+    /// model calls, and a machine the file doesn't lend to is fed nothing.
+    #[must_use]
+    pub fn feeds_to(&self, machine: &str) -> bool {
+        let Source::File(file, declarers) = &self.source else {
+            return false;
+        };
+        if self.feeds.is_none() || self.cut_off_why(machine).is_some() {
+            return false;
+        }
+        let Ok(written) = raw(file, declarers).and_then(|raw| {
+            serde_json::from_value::<Written>(raw).map_err(|error| unparsed(&error))
+        }) else {
+            return false;
+        };
+        written
+            .vms
+            .iter()
+            .filter(|vm| machine.starts_with(vm.prefix.as_str()))
+            .count()
+            == 1
     }
 
     /// The key command and the lend [`Self::handing`] hands `machine`,
@@ -1718,11 +1776,22 @@ async fn asked(
 /// The header's value a budget's key command prints, which is never
 /// said, logged or handed to the borrower.
 async fn key(command: &[String]) -> Result<String, Refusal> {
-    let unhad = || refused(502, "this machine's key for the budget couldn't be had");
-    let (program, words) = command.split_first().ok_or_else(unhad)?;
-    if !Path::new(program).is_absolute() {
-        return Err(unhad());
-    }
+    printed(command)
+        .await
+        .map_err(|_| refused(502, "this machine's key for the budget couldn't be had"))
+}
+
+/// What `command` prints, run from its program named whole within
+/// [`KEY_WITHIN`], where it succeeds and prints one line that can stand
+/// in a request's head; why not otherwise, saying nothing of what it
+/// printed, which may be a secret.
+async fn printed(command: &[String]) -> Result<String, String> {
+    let Some((program, words)) = command
+        .split_first()
+        .filter(|(program, _)| Path::new(program).is_absolute())
+    else {
+        return Err("its command names no program whole".to_owned());
+    };
     let run = tokio::process::Command::new(program)
         .args(words)
         .stdin(std::process::Stdio::null())
@@ -1731,12 +1800,15 @@ async fn key(command: &[String]) -> Result<String, Refusal> {
         .output();
     let output = tokio::time::timeout(KEY_WITHIN, run)
         .await
-        .map_err(|_| unhad())?
-        .map_err(|_| unhad())?;
-    let printed = String::from_utf8(output.stdout).map_err(|_| unhad())?;
+        .map_err(|_| format!("its command ran past {} s", KEY_WITHIN.as_secs()))?
+        .map_err(|error| format!("its command couldn't be run: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("its command ended {}", output.status));
+    }
+    let printed = String::from_utf8(output.stdout).unwrap_or_default();
     let key = printed.trim_end_matches(['\r', '\n']);
-    if !output.status.success() || key.is_empty() || !spoken(key) {
-        return Err(unhad());
+    if key.is_empty() || !spoken(key) {
+        return Err("its command printed nothing that can stand as one line".to_owned());
     }
     Ok(key.to_owned())
 }

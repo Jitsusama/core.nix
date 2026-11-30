@@ -1580,6 +1580,11 @@ pub struct Given {
     /// Named on the node's own command line; with none, a lend asked
     /// here is refused, so a lender's own node hands on no lend.
     pub lends_from: Option<String>,
+    /// The folder this machine writes the tokens the machine it borrows
+    /// from feeds it into, if it takes any (`lend::lender::feeds`): its
+    /// set-group bit gives each file the folder's group, whose members
+    /// alone read them.
+    pub feeds_to: Option<PathBuf>,
     /// What this machine lends the machines it made, as its sealed file
     /// says, if it lends any (`lend::lender`): their links' ends answer
     /// each lend they ask by it, and refuse every one without it. Made
@@ -2998,6 +3003,9 @@ struct Shared<S> {
     stimuli: Option<PathBuf>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
+    /// Where the tokens that machine feeds this one are written: nowhere,
+    /// said once in the log, where the node is given no folder.
+    feeds_to: Arc<crate::lend::lender::feeds::Writing>,
     /// What this machine lends the machines it made, if it lends any.
     lender: Option<Arc<crate::lend::lender::Lender>>,
     /// What the machine this one borrows from handed it to lend its own
@@ -3194,6 +3202,7 @@ impl<S: Clone> Clone for Shared<S> {
             receptors: self.receptors.clone(),
             stimuli: self.stimuli.clone(),
             lends_from: self.lends_from.clone(),
+            feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
             handed: Arc::clone(&self.handed),
             gates: self.gates.clone(),
@@ -3493,6 +3502,14 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
                 self.lender
                     .as_deref()
                     .map(crate::lend::lender::Lender::health),
+            )
+            // A token running out stops what workers do with it, so it
+            // is said before it does.
+            .chain(
+                self.lender
+                    .as_deref()
+                    .and_then(crate::lend::lender::Lender::feeds)
+                    .map(|feeds| feeds.health(jiff::Timestamp::now().as_second())),
             )
             .collect();
         serde_json::Map::from_iter([
@@ -4696,6 +4713,7 @@ impl<S: Store> Shared<S> {
             eases: _,
             settles,
             lends_from,
+            feeds_to,
             lend: lender,
             // Bound and served by `run` alone; here only whose account
             // its sessions run as is kept.
@@ -4783,6 +4801,10 @@ impl<S: Store> Shared<S> {
             receptors: held,
             stimuli,
             lends_from: lends_from.map(Into::into),
+            feeds_to: Arc::new(feeds_to.map_or_else(
+                crate::lend::lender::feeds::Writing::nowhere,
+                crate::lend::lender::feeds::Writing::to,
+            )),
             lender,
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
@@ -6661,8 +6683,9 @@ impl<S: Store> Shared<S> {
     /// the link reaching `from` carried it, where `from` is the machine
     /// this one borrows from; refused from any other. Only a link's end
     /// asks it ([`Self::take_hands_asked`]): a key and the budget it came
-    /// with are taken together, and never said back.
-    fn take_hands(&self, from: &str, hands: crate::lend::Hands) -> Result<Response, String> {
+    /// with are taken together, and never said back. The tokens fed with
+    /// them are written where this node is told to, and held nowhere.
+    fn take_hands(&self, from: &str, mut hands: crate::lend::Hands) -> Result<Response, String> {
         if self.lends_from.as_deref() != Some(from) {
             // A machine that hands nothing here takes nothing back, so its
             // lender's end saying so as a link comes up is let pass unsaid.
@@ -6673,6 +6696,8 @@ impl<S: Store> Shared<S> {
                 "{from} isn't the machine this one borrows from, so it hands nothing here"
             ));
         }
+        let fed = std::mem::take(&mut hands.feeds);
+        self.feeds_to.take(&fed, jiff::Timestamp::now().as_second());
         let held = self.handed.lends();
         // What isn't a lend replaces what was handed with nothing, so it
         // fails closed, said once as it goes rather than each time after.
@@ -13694,6 +13719,7 @@ mod tests {
             scratch: None,
             eases: None,
             lends_from: None,
+            feeds_to: None,
             lend: None,
             worker: None,
             gates: None,
@@ -14048,6 +14074,7 @@ mod tests {
             eases: None,
             settles,
             lends_from: None,
+            feeds_to: None,
             lend: None,
             worker: None,
             gates: None,
@@ -23552,7 +23579,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let given = Given {
-            lend: crate::lend::lender::Lender::named(Some(dir.path().join("lend.json")), &[]),
+            lend: crate::lend::lender::Lender::named(Some(dir.path().join("lend.json")), None, &[]),
             ..given_beside(&socket, None, None)
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
@@ -23590,6 +23617,55 @@ esac
     }
 
     #[test]
+    fn what_the_machine_it_borrows_from_feeds_is_written_and_nobody_elses() {
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let given = Given {
+            lends_from: Some("osprey".to_owned()),
+            feeds_to: Some(folder.path().to_owned()),
+            ..bare("/nowhere/steer".into(), None)
+        };
+        let (shared, _) = Shared::of(
+            Memory::default(),
+            (membership.hello(), "/nowhere/node".into()),
+            given,
+            to_dial,
+        );
+        let fed = |token: &str| crate::lend::Hands {
+            feeds: vec![crate::lend::Fed {
+                name: "forge".to_owned(),
+                token: crate::lend::Key(token.to_owned()),
+                until: i64::MAX,
+            }],
+            ..crate::lend::Hands::taken_back()
+        };
+        let written = || fs::read_to_string(folder.path().join("forge")).ok();
+        assert_eq!(
+            shared.take_hands("kestrel", fed("planted")),
+            Ok(Response::Handed)
+        );
+        assert_eq!(
+            written(),
+            None,
+            "a machine skiff doesn't borrow from feeds it nothing"
+        );
+        assert_eq!(
+            shared.take_hands("osprey", fed("minted")),
+            Ok(Response::Handed)
+        );
+        assert_eq!(
+            written().as_deref(),
+            Some("minted"),
+            "what osprey feeds skiff is written"
+        );
+        assert!(!shared.handed.lends(), "and a take-back hands no lend");
+    }
+
+    #[test]
     fn a_lend_is_handed_this_machine_only_by_the_machine_it_borrows_from() {
         let (to_dial, _) = mpsc::unbounded_channel();
         let membership = Realm {
@@ -23615,6 +23691,7 @@ esac
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
+            feeds: Vec::new(),
         };
         let refused = shared.take_hands("kestrel", hands());
         assert!(
@@ -23682,6 +23759,7 @@ esac
                 }},
             }),
             key: crate::lend::Key("Bearer chosen-key".to_owned()),
+            feeds: Vec::new(),
         };
         for client in [None, Some(1)] {
             shared.client = client;
@@ -23722,6 +23800,7 @@ esac
                 }},
             }),
             key: crate::lend::Key("Bearer planted-key".to_owned()),
+            feeds: Vec::new(),
         };
         let own = i32::try_from(std::process::id()).ok();
         for (processes, client, taken) in [
@@ -23858,6 +23937,7 @@ esac
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
+            feeds: Vec::new(),
         };
         shared.handed.hand(hands).expect("the lend is taken");
         let lend = |budget: Option<&str>| Lend {
@@ -23918,6 +23998,7 @@ esac
                 }},
             }),
             key: crate::lend::Key("Bearer handed-key".to_owned()),
+            feeds: Vec::new(),
         };
         shared.handed.hand(hands).expect("the lend is taken");
         let lend = Lend {

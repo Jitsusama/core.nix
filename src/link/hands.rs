@@ -14,6 +14,11 @@
 //! takes it only from there, and only from the machine it borrows from,
 //! and keeps it in memory alone, for
 //! [`crate::lend::lender::HANDED_LASTS`] past the last it was handed.
+//! To a worker its lend file names and that isn't cut off, each hand, a
+//! budget or a take-back alike, carries the tokens the lender feeds too
+//! ([`crate::lend::lender::feeds`]), which the worker writes where its
+//! node is told to. Feeds ride only a hand said, so while none can be
+//! made (its key not had, its lend file unread) none is fed.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -47,13 +52,15 @@ impl Handing {
     /// Hands `machine` what `lender` says it hands it, through `saying`
     /// to the link's loop, now and every [`EVERY`] after, looking every
     /// [`LOOKED_EVERY`] whether it still does, until the loop is gone or
-    /// this is dropped.
+    /// this is dropped. Where `feeding`, as it is for a worker alone,
+    /// each hand carries what the lender feeds.
     pub(super) fn start(
         lender: Arc<Lender>,
         machine: String,
         saying: mpsc::UnboundedSender<RunSaid>,
+        feeding: bool,
     ) -> Self {
-        Self::start_paced(lender, machine, saying, (LOOKED_EVERY, EVERY))
+        Self::start_paced(lender, machine, saying, feeding, (LOOKED_EVERY, EVERY))
     }
 
     /// Hands as [`Self::start`] does, looking and handing again at the
@@ -69,6 +76,7 @@ impl Handing {
         lender: Arc<Lender>,
         machine: String,
         saying: mpsc::UnboundedSender<RunSaid>,
+        feeding: bool,
         (looked, every): (Duration, Duration),
     ) -> Self {
         Self(tokio::spawn(async move {
@@ -103,10 +111,19 @@ impl Handing {
                     }
                     Err(why) => unhanded(&machine, why, (&mut said_last, &mut said_why), every),
                 };
-                if let Some(said) = said
-                    && saying.send(RunSaid::Hands(said)).is_err()
-                {
-                    return;
+                if let Some(mut said) = said {
+                    // A mint runs only when a token is due, within its
+                    // command's 30 s, and the hand waits for it. A cut
+                    // machine's take-back is fed nothing.
+                    if feeding
+                        && lender.feeds_to(&machine)
+                        && let Some(feeds) = lender.feeds()
+                    {
+                        said.feeds = feeds.fed(jiff::Timestamp::now().as_second()).await;
+                    }
+                    if saying.send(RunSaid::Hands(said)).is_err() {
+                        return;
+                    }
                 }
             }
         }))

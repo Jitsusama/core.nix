@@ -9,6 +9,9 @@ a module of `tests.rs` that shares its helpers:
 - `draining.rs`: the node's stop and the lends in flight. None is taken
   once it has begun, each in flight runs to its end, and what is left at
   the bound, or at a second stop, is cut and says so.
+- `feeding.rs`: the tokens fed beside a lend. Each is minted when none is
+  held or the one held runs short, fed only while its own `exp` says it
+  stands, and written on a worker for its folder's group alone.
 - `spending.rs`: what a model's lend may spend. The machine's cap holds
   through what each request reserves before it is sent, and each request
   is settled to what its answer says it used. Spend-watch's word on the

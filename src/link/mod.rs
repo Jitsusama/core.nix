@@ -530,6 +530,7 @@ pub async fn run(
             Arc::clone(lender),
             end.other.clone(),
             end.runs.saying.clone(),
+            end.worker,
         )
     });
 
@@ -10453,6 +10454,7 @@ mod tests {
         let hands = |which: &str| Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "room"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),
+            feeds: Vec::new(),
         };
         handed_on.send_replace(Some(hands("older")));
         handed_on.send_replace(Some(Hands::taken_back()));
@@ -10515,6 +10517,7 @@ mod tests {
         let hands = Frame::Hands(Hands {
             lend: json!({"vms": [{"prefix": "skiff", "budget": "room"}], "budgets": {}}),
             key: crate::lend::Key(format!("Bearer {which}")),
+            feeds: Vec::new(),
         });
         let said = Frame::Message {
             id: message.to_owned(),
@@ -10555,7 +10558,7 @@ mod tests {
         // Looked at every few milliseconds and handed again only hourly,
         // so each frame after the first is a look's.
         let paces = (Duration::from_millis(5), Duration::from_secs(3600));
-        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, paces);
+        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
         assert!(
             handed_next(&mut said).await.is_taken_back(),
             "a link coming up to a machine cut off takes back what an older one handed"
@@ -10624,7 +10627,7 @@ mod tests {
         // it is made and read here only later, by however long a loaded
         // machine takes to get to it.
         let started = tokio::time::Instant::now();
-        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, paces);
+        let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, false, paces);
         let first = handed_next(&mut said).await;
         assert!(!first.is_taken_back(), "it is handed as it starts");
         // The key's command fails once, putting back the one that works
@@ -10657,6 +10660,56 @@ mod tests {
             "and it is taken back again"
         );
         assert!(taken_at.elapsed() >= every, "after every, not at each look");
+    }
+
+    /// A token whose claims say it runs out late in the century, as a
+    /// JSON web token says it.
+    const FED: &str = "e30.eyJleHAiOjQwMDAwMDAwMDB9.signed";
+
+    #[tokio::test]
+    async fn a_worker_is_fed_with_each_hand_and_no_other_end_is() {
+        use crate::lend::lender::feeds::Feeds;
+        use crate::lend::lender::{Cut, cut};
+
+        for feeding in [true, false] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let fed = dir.path().join("feeds.json");
+            let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
+            let printed = format!("printf '%s\\n' {FED}");
+            let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
+            std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
+            let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
+            let lender = handing_tern(dir.path()).feeding(Some(Feeds::new(fed, declarers)));
+            let (saying, mut said) = mpsc::unbounded_channel();
+            let paces = (Duration::from_millis(5), Duration::from_secs(3600));
+            let _handing = hands::Handing::start_paced(
+                Arc::new(lender),
+                "tern".to_owned(),
+                saying,
+                feeding,
+                paces,
+            );
+            let handed = handed_next(&mut said).await;
+            assert!(!handed.is_taken_back(), "it is handed");
+            assert_eq!(
+                handed.feeds.len(),
+                usize::from(feeding),
+                "fed with it only where feeding: {feeding}"
+            );
+            let minted = crate::lend::Fed {
+                name: "delta".to_owned(),
+                token: crate::lend::Key(FED.to_owned()),
+                until: 4_000_000_000,
+            };
+            assert!(
+                handed.feeds.iter().all(|fed| *fed == minted),
+                "the token is fed as it was minted"
+            );
+            cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
+            let taken = handed_next(&mut said).await;
+            assert!(taken.is_taken_back(), "a cut takes it back");
+            assert!(taken.feeds.is_empty(), "and a cut machine is fed nothing");
+        }
     }
 
     /// The next lend a link's handing says.

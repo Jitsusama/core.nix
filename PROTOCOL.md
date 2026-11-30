@@ -586,8 +586,10 @@ same code, each line a JSON value:
     `{"Unlend": {"ask"}}` says the asker let go, and the lend is let
     go; a link that drops lets go every lend it carried, and the
     asking end hears nothing more of them, which it judges itself.
-20. `{"Hands": {"lend", "key"}}`: lend the other end's sessions from
-    this, in place of all handed before (Borrowing a Lend). An end
+20. `{"Hands": {"lend", "key", "feeds"}}`: lend the other end's
+    sessions from this, in place of all handed before (Borrowing a
+    Lend), and feed it the tokens it carries (Tokens Fed Beside a
+    Lend). An end
     whose node lends to the other end, its file naming a budget it
     `hands` that machine, sends it to an end saying `hands`, as the
     link comes up and every ten minutes after. The other end hands its
@@ -4045,6 +4047,62 @@ had sent; it is charged as any answer cut short is. A second stop
 meanwhile cuts them at once. Either way the stop waits as long as 5 s
 more for each cut lend to write its line. A node with no lend in
 flight stops at once.
+
+#### Tokens Fed Beside a Lend
+
+A lender may feed the workers it lends to tokens their own programs
+read, such as a forge's for their git, minted where the lender holds
+what mints them. Its node names them with `--feeds FILE`, sealed as
+the lend file is, since it names commands the node runs, and read
+afresh each time a token is asked for:
+`{NAME: {"command": [PROGRAM, ARG...]}}`. A name is lower-case
+letters, digits and hyphens, at most 32, starting with a letter; a
+program is named whole, and prints the token alone on one line within
+30 s. The token must be a JSON web token whose claims say `exp`, as
+whole seconds since the epoch: one that says none, or has run out, is
+never fed, so no time is made up for it. A file not taken feeds
+nothing and says why in the log once a change. Feeds ride a lend, so
+a node given `--feeds` and no `--lend` feeds nothing and says so as
+it starts, and nothing is fed while the lend file can't be read.
+
+Each `"Hands"` the lender says to a worker its lend file names and
+that isn't cut off, a budget or a take-back alike, carries `"feeds":
+[{"name", "token", "until"}]`, `until` the token's `exp`. One to a
+machine cut off, or one the lend file doesn't name, carries none, so
+a cut stops its tokens as it stops its calls; so does one to an end
+that isn't a worker, and an end of an older build reads none. Feeds
+ride a hand said, so while none can be made, its key not had or its
+lend file unread, none is fed. A token is minted as a hand is made,
+when none is held or the one held runs out within two hours, or half
+its life where that is less: with tokens that last a day each is
+minted about once in 22 hours and reaches every worker within ten
+minutes, and one lasting an hour is minted each half hour. A hand
+waits for its mints, at most 30 s a feed. A mint that fails is tried
+again no sooner than five minutes on, and leaves the token held fed
+while it stands; its why says how it failed, never what it printed.
+Tokens are held in memory alone and never logged, nor said in
+`health`. The node's `health` names a source `feeds`, its file read
+afresh, `{"name": "feeds", "file", "state", "why"?, "feeds": {NAME:
+{"until", "left_s"}}}`, naming only the feeds the file names:
+`refused` with why while the file isn't taken, a token held runs out
+within the hour, or a quarter of its life where that is less, or a
+mint failed with none standing, and `answering` otherwise.
+
+A worker takes them only as it takes a hand, from the machine
+`--lends-from` names and by the paths above, and writes each standing
+one into the folder `--feeds-dir DIR` names, as the file NAME holding
+the token alone. It writes `.NAME.new` beside it, made anew with mode
+0640, and renames it into place, so a reader never meets half a
+token, and leaves a file already holding the token in the folder's
+group as it is. The node never makes the folder or changes a file's
+group: the folder needs its set-group bit, as mode 2750 gives it, so
+each file takes the folder's group, whose members alone read it. One
+that would take another group is never put in place, and what was
+beside it is removed, said in the log as not written. One feed not
+written never stops the rest, and hands are written one at a time. A
+hand with no feeds writes nothing, so a token written runs out on its
+own once its lender stops feeding it. Without `--feeds-dir` nothing
+is written, and the log says so once.
 
 #### What a Model's Lend May Spend
 

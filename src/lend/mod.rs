@@ -10,6 +10,11 @@
 //! and all, as [`Hands`], so that machine lends its own sessions' calls
 //! straight to its upstream rather than across the link: each call then
 //! goes up from the machine that made it, not through the lender's.
+//!
+//! Beside a budget, a lender feeds each worker it made the tokens its
+//! feeds file names ([`Fed`], [`lender::feeds`]), such as a forge's token
+//! the worker's git reads, which the worker's node writes where its
+//! image reads them.
 
 pub mod forge;
 pub mod lender;
@@ -30,6 +35,23 @@ pub struct Hands {
     pub lend: serde_json::Value,
     /// The header's value its budget's requests carry.
     pub key: Key,
+    /// The tokens fed with it, said only to a worker, and to it whether
+    /// or not it is handed a budget. An older end reads none and drops
+    /// them unsaid.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feeds: Vec<Fed>,
+}
+
+/// A token fed to a worker beside its lend, standing until its own `exp`
+/// says: never in a log, an error or a debug line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fed {
+    /// What it is fed as, the name of the file the worker writes it to.
+    pub name: String,
+    /// The token itself.
+    pub token: Key,
+    /// When it runs out, in whole seconds since the epoch.
+    pub until: i64,
 }
 
 impl Hands {
@@ -41,6 +63,7 @@ impl Hands {
         Self {
             lend: serde_json::json!({"vms": [], "budgets": {}}),
             key: Key(String::new()),
+            feeds: Vec::new(),
         }
     }
 
