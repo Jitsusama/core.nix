@@ -107,7 +107,9 @@ let
       "StopWhenUnneeded"
       "RefuseManualStart"
     ]
-    ++ map (key: "${key} holds a line systemd skips, which may keep an earlier yes") (
+    # A skipped line keeps whatever an earlier one said, so it's refused
+    # whether or not that was a yes: nobody writes one on purpose.
+    ++ map (key: "${key} holds a line systemd skips") (
       lib.filter unreadable [
         "StopWhenUnneeded"
         "RefuseManualStart"
@@ -167,7 +169,7 @@ lib.optional (!unit.enable) "it's masked, so it never starts"
 ) "an exit status may end its restarts: ${lib.concatStringsSep ", " ending}"
 ++ lib.optional (
   stopping != [ ]
-) "it may be stopped for good by ${lib.concatStringsSep ", " stopping}"
+) "it may be stopped for good by ${lib.concatStringsSep "; " stopping}"
 ++ lib.optional (
   beside != [ ]
 ) "it's written beside its option, where this can't see: ${lib.concatStringsSep ", " beside}"
