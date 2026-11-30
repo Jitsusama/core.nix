@@ -16,9 +16,14 @@
 let
   cfg = config.jitsusama.irCamera;
   relay = pkgs.callPackage ./package.nix { };
-  loopback = lib.getExe' config.jitsusama.v4l2loopback.package.bin "v4l2loopback-ctl";
+  ctl = config.jitsusama.v4l2loopback.package.bin;
+  loopback = lib.getExe' ctl "v4l2loopback-ctl";
+  takeLoopback = pkgs.callPackage ../v4l2loopback/loopback.nix { inherit ctl; };
   name = "IR Camera";
   sink = "/run/ir-camera-loopback/sink";
+  # The loopback's node as soon as it's made or taken, before udev is done
+  # with it and the sink names it, so the stop finds it either way.
+  node = "/run/ir-camera-loopback/node";
   device = "dev-ir\\x2dcamera.device";
 
   # The seconds the loopback waits for udev, and the device's own: its
@@ -34,20 +39,19 @@ let
   # second on a quiet machine; ten seconds may not be enough on a loaded
   # one, the untested reading of a VM test that failed once on a builder
   # running 33 builds. The wait ends as soon as udev is done, so two
-  # minutes costs nothing when it's quick. Until the sink names the node,
-  # a start that fails or is stopped deletes it, since the stop below
-  # finds it only through the sink, and a restart would leave two IR
-  # cameras for udev to name.
+  # minutes costs nothing when it's quick. The stop's delete fails while a
+  # program holds the camera open, as face unlock may, so a loopback left
+  # from before is taken rather than added beside, which would leave two IR
+  # cameras for udev to give the one link (../v4l2loopback/loopback.sh).
   add = pkgs.writeShellScript "ir-camera-add" ''
     set -eu
-    device=$(${loopback} add -n '${name}' -x 0 -b 2)
-    trap '${loopback} delete "$device"' EXIT
+    ${lib.getExe takeLoopback} '${name}' ${node} -x 0 -b 2
+    device=$(cat ${node})
     ${lib.getExe' config.systemd.package "udevadm"} wait --timeout ${toString udevWait} "$device"
     ln -sfn "$device" ${sink}
-    trap - EXIT
   '';
   delete = pkgs.writeShellScript "ir-camera-delete" ''
-    if device=$(readlink ${sink}); then
+    if device=$(cat ${node}); then
       ${loopback} delete "$device"
     fi
   '';
