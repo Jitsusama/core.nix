@@ -17,6 +17,7 @@ use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use terminal_kit::{Exit, Failure};
 
+use crate::findings::shown::{How, Said, Shown, Word};
 use crate::findings::{self, Entry};
 use crate::{failed, folders, hour, wrongly};
 
@@ -148,6 +149,14 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         entry.back = None;
         entry.fixed = None;
         entry.closed = None;
+        // A reply sent before now spoke of its closed run, so it would read
+        // as the word of this run's fix and close it at once: only one sent
+        // since is heard. Its questions stay, since they tell cadence's
+        // hourly questions from a stranger's.
+        entry.shown = Shown {
+            fell_at: Some(now),
+            ..Shown::default()
+        };
         return;
     }
     ledger.push(Entry {
@@ -175,12 +184,15 @@ pub fn file(ledger: &mut Vec<Entry>, owed: Owed, evidence: String, date: &str, n
         names: std::collections::BTreeMap::new(),
         red: false,
         closed: None,
+        shown: Shown::default(),
     });
 }
 
 /// Closes the open must filed as `key`, saying whether there was one. A
 /// finding of cadence's own isn't closed this way: its owner says what
 /// fixed it (`findings::fixed`), and it closes once its figure is back.
+/// The hour closes its lines in place, so only the tests close one so.
+#[cfg(test)]
 pub fn settle(ledger: &mut [Entry], key: &str) -> bool {
     ledger
         .iter_mut()
@@ -205,15 +217,19 @@ fn drags(kind: &str) -> bool {
 /// way keeps when, and the fix its owner named; so does a class of cause
 /// the hour already closed, when its fix is named, since a root fix often
 /// lands after its class dips under the bar, and its old cases still
-/// count. An ask unproven its cell closed is its cell's to restate, and
-/// one the hour closed holds nothing, as it says; another drag the hour
-/// closed holds nothing, so it is unfiled. A key ending in `:` that
-/// names the asks about claims of his rule, as [`hour::closed_together`]
-/// holds it, closes every open must under it, as [`done_under`] does,
-/// unless a must is filed as that key itself, which then closes alone.
-/// Any other key ending in `:` is read as a key, so a finding filed as
-/// one still closes by its fix, and one matching nothing is refused as a
-/// prefix that closes nothing at once.
+/// count. A line the hour holds to a fix shown keeps the fix named and
+/// stays open until an hour finds it back in, since the fix is shown only
+/// by its figure then, or carries it no more, as soon as it has read the
+/// line's source or a day after it last found it red; one the hour closed back
+/// unexplained takes a fix named after. An ask unproven its cell closed is
+/// its cell's to restate, and one the hour closed holds nothing, as it
+/// says; another drag the hour closed holds nothing, so it is unfiled. A
+/// key ending in `:` that names the asks about claims of his rule, as
+/// [`hour::closed_together`] holds it, closes every open must under it, as
+/// [`done_under`] does, unless a must is filed as that key itself, which
+/// then closes alone. Any other key ending in `:` is read as a key, so a
+/// finding filed as one still closes by its fix, and one matching nothing
+/// is refused as a prefix that closes nothing at once.
 pub(crate) fn done(
     ledger: &mut [Entry],
     key: &str,
@@ -224,6 +240,18 @@ pub(crate) fn done(
         .iter_mut()
         .find(|e| e.open && e.kind.is_some() && e.key == key)
     {
+        let held =
+            entry.kind.as_deref().is_some_and(drags) && hour::held_to_a_fix(key, &entry.axis);
+        if let Some(fix) = fix.filter(|_| held) {
+            entry.shown.word = Some(Word {
+                said: Said::Fix(fix.to_owned()),
+                at: now,
+            });
+            return Ok(format!(
+                "cadence: {key} is fixed by {fix}, closing once an hour finds it back in, or \
+                 carries it no more once it reads its source or a day after it was last red"
+            ));
+        }
         let drag = close(entry, fix, now);
         // A class closed with no fix named is held by nothing, so the next
         // hour that still finds it asks again: the owner is told so, rather
@@ -266,10 +294,15 @@ pub(crate) fn done(
             format!("no open must or finding is filed as {key}"),
         )
     };
+    let unexplained = |e: &Entry| {
+        e.shown
+            .ended
+            .is_some_and(|ended| ended.how == How::Unexplained)
+    };
     let settled = ledger.iter_mut().rev().find(|e| e.key == key).filter(|e| {
         !e.open
             && e.kind.as_deref().is_some_and(drags)
-            && (hour::held_when_fixed(&e.key) || e.key.starts_with(UNPROVEN))
+            && (hour::held_when_fixed(&e.key) || e.key.starts_with(UNPROVEN) || unexplained(e))
     });
     // An ask unproven the hour closed has passed or left the week, so a why
     // given after holds nothing, and the same failure coming back is asked.
@@ -302,11 +335,7 @@ pub(crate) fn done(
         });
     }
     if let (Some(entry), Some(fix)) = (settled, fix) {
-        entry.closed = Some(now);
-        entry.fixed = Some(fix.to_owned());
-        return Ok(format!(
-            "cadence: {key} was closed already, and is now held by {fix}"
-        ));
+        return Ok(fixed_after(entry, key, fix, now));
     }
     let Some(fix) = fix else {
         if ledger.iter().any(|e| e.open && e.key == key) {
@@ -324,6 +353,30 @@ pub(crate) fn done(
         )),
         None => Err(unfiled()),
     }
+}
+
+/// Takes `fix`, named at `now`, for the drag `entry` filed as `key` that the
+/// hour already closed: one closed back unexplained is counted fixed by it
+/// instead, and a class of cause is held by it for the week; says which.
+fn fixed_after(entry: &mut Entry, key: &str, fix: &str, now: i64) -> String {
+    if let Some(ended) = entry
+        .shown
+        .ended
+        .as_mut()
+        .filter(|e| e.how == How::Unexplained)
+    {
+        ended.how = How::Fixed;
+        entry.shown.word = Some(Word {
+            said: Said::Fix(fix.to_owned()),
+            at: now,
+        });
+        return format!(
+            "cadence: {key} was closed back unexplained, and is now counted fixed by {fix}"
+        );
+    }
+    entry.closed = Some(now);
+    entry.fixed = Some(fix.to_owned());
+    format!("cadence: {key} was closed already, and is now held by {fix}")
 }
 
 /// Closes the open must `entry` at `now`, saying whether it was a drag;
@@ -621,7 +674,7 @@ mod tests {
         for key in [
             "hour:miss:the host crashed",
             "hour:queue:core",
-            "hour:slips",
+            "hour:causes-recurring:racy test",
         ] {
             let drag = || Owed {
                 kind: "drag".to_owned(),
@@ -716,6 +769,63 @@ mod tests {
             "a fix named after the hour closed the drag wasn't kept"
         );
         assert!(!ledger[0].open, "naming the fix opened the drag again");
+    }
+
+    /// A line the hour holds to a fix shown keeps the fix its owner names
+    /// and stays open, closing once an hour finds it back in; one the hour
+    /// closed back unexplained takes a fix named after, counted fixed.
+    #[test]
+    fn a_fix_named_for_a_line_held_to_a_fix_waits_for_the_hour() {
+        let key = "hour:slips";
+        let mut ledger = Vec::new();
+        owe(
+            &mut ledger,
+            Owed {
+                kind: "drag".to_owned(),
+                ..owed(key, DUE)
+            },
+            "d1",
+            DAY,
+        );
+        let said = done(&mut ledger, key, Some("core #6000"), 2 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            (said, ledger[0].open, ledger[0].shown.word.clone()),
+            (
+                Ok(format!(
+                    "cadence: {key} is fixed by core #6000, closing once an hour finds it \
+                     back in, or carries it no more once it reads its source or a day after \
+                     it was last red"
+                )),
+                true,
+                Some(Word {
+                    said: Said::Fix("core #6000".to_owned()),
+                    at: 2 * DAY
+                })
+            ),
+            "a fix named for a line held to a fix closed it, or wasn't kept"
+        );
+        ledger[0].open = false;
+        ledger[0].shown.ended = Some(crate::findings::shown::Ended {
+            how: How::Unexplained,
+            at: 3 * DAY,
+        });
+        let said = done(&mut ledger, key, Some("core #6001"), 4 * DAY).map_err(|f| f.exit);
+        assert_eq!(
+            (
+                said,
+                ledger[0].open,
+                ledger[0].shown.ended.map(|ended| ended.how)
+            ),
+            (
+                Ok(format!(
+                    "cadence: {key} was closed back unexplained, and is now counted fixed by \
+                     core #6001"
+                )),
+                false,
+                Some(How::Fixed)
+            ),
+            "a fix named for a line closed back unexplained wasn't counted"
+        );
     }
 
     /// The hour files an ask a message about each claim of his rule, so a

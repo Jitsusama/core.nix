@@ -41,7 +41,7 @@ mod records;
 mod reviews;
 mod stuck;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -52,7 +52,7 @@ use jiff::tz::TimeZone;
 use terminal_kit::Failure;
 
 use crate::findings;
-use crate::mesh::{Mesh, Presence, Rosters, running};
+use crate::mesh::{Mesh, Message, Presence, Rosters, running};
 use crate::tracking::Tracking;
 use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
@@ -64,7 +64,7 @@ use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
 use owing::{ask_claims, file_asking};
-pub use owing::{closed_together, held_when_fixed};
+pub use owing::{closed_together, held_to_a_fix, held_when_fixed};
 use records::{RECORD_READ, aboard, tail};
 
 /// Who moves the measures no file names an owner for: the merge net's
@@ -140,55 +140,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         unread_misses(&mut measures);
     }
     let (asking, owners) = switches(&home, &mut measures);
-    // A realm whose node doesn't answer says nothing of its machines.
     if !realms.is_empty() {
-        let answers: Vec<String> = realms
-            .iter()
-            .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
-            .collect();
-        measures.push(measures::crowded(&answers, NET_RULES));
-        // The cells are the orchestrator's to move where no orchestration
-        // or parent owns one; a look by hand names no orchestrator.
-        // A realm whose node doesn't answer is kept, unread, so the cells
-        // aren't judged from the others alone.
-        let sessions: Vec<(String, String)> = realms
-            .iter()
-            .map(|realm| {
-                let answer =
-                    command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default();
-                (realm.clone(), answer)
-            })
-            .collect();
-        let fallback = to.unwrap_or_default();
-        let quests = quests();
-        // The kit's reader, which every tool matching mycelium's names shares.
-        let here = terminal_kit::environment::machine();
-        measures.push(measures::carried(&sessions, &answers, &here));
-        measures.push(measures::world_here(&sessions, &answers, &here));
-        measures.extend(measures::cells(
-            &sessions,
-            quests.as_deref(),
-            &here,
-            &TimeZone::system(),
-            now,
-            fallback,
-        ));
-        // A host just started still has cells the node hasn't listed again.
-        measures::mid_resume(&mut measures, measures::hosts_started(now).as_deref(), now);
-        let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
-        measures.push(measures::mapped(exit, &out, fallback));
-        let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
-        measures.push(measures::unasked(
-            // The measure judges the last 3 days alone, so older files
-            // aren't opened.
-            &reports(now - measures::REPORTS_SINCE),
-            looks.as_deref(),
-            quests.as_deref(),
-            now,
-            fallback,
-        ));
-        measures.push(spent_beside_landed(&state_home, now));
-        measures.extend(spend_watch_measures());
+        read_realms(&mut measures, realms, to, &state_home, now);
     }
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
@@ -246,8 +199,10 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         }
     };
     let before = ledger.clone();
+    hear_fixes(&mesh, &mut ledger, &folder, &state_home, checkouts, now)?;
     let date = today(now);
     let told = file_asking(&mut ledger, &measures, &date, now, owners);
+    tell_shown(&ledger, now, &mut card);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
     // kept before the card or any failure is said, so their ids stand
@@ -267,6 +222,65 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // kept, and hour.json is kept after, whether they went or not.
     let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
     send_claims_and_keep(&mesh, claims, || kept.keep(&kept_at, &next))
+}
+
+/// Reads what the nodes of `realms` say into `measures`: how crowded their
+/// machines are, their cells and where each runs, the map, the looks and
+/// the spend, with `to` the owner where no cell is named. A realm whose
+/// node doesn't answer says nothing of its machines.
+fn read_realms(
+    measures: &mut Vec<Measure>,
+    realms: &[String],
+    to: Option<&str>,
+    state_home: &Path,
+    now: i64,
+) {
+    let answers: Vec<String> = realms
+        .iter()
+        .filter_map(|realm| command("mycelium", &["--realm", realm, "machines"]).ok())
+        .collect();
+    measures.push(measures::crowded(&answers, NET_RULES));
+    // The cells are the orchestrator's to move where no orchestration
+    // or parent owns one; a look by hand names no orchestrator.
+    // A realm whose node doesn't answer is kept, unread, so the cells
+    // aren't judged from the others alone.
+    let sessions: Vec<(String, String)> = realms
+        .iter()
+        .map(|realm| {
+            let answer = command("mycelium", &["--realm", realm, "sessions"]).unwrap_or_default();
+            (realm.clone(), answer)
+        })
+        .collect();
+    let fallback = to.unwrap_or_default();
+    let quests = quests();
+    // The kit's reader, which every tool matching mycelium's names shares.
+    let here = terminal_kit::environment::machine();
+    measures.push(measures::carried(&sessions, &answers, &here));
+    measures.push(measures::world_here(&sessions, &answers, &here));
+    measures.extend(measures::cells(
+        &sessions,
+        quests.as_deref(),
+        &here,
+        &TimeZone::system(),
+        now,
+        fallback,
+    ));
+    // A host just started still has cells the node hasn't listed again.
+    measures::mid_resume(measures, measures::hosts_started(now).as_deref(), now);
+    let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
+    measures.push(measures::mapped(exit, &out, fallback));
+    let looks = looks(&state_home.join("pi/agentic-harness.pi/looks"));
+    measures.push(measures::unasked(
+        // The measure judges the last 3 days alone, so older files
+        // aren't opened.
+        &reports(now - measures::REPORTS_SINCE),
+        looks.as_deref(),
+        quests.as_deref(),
+        now,
+        fallback,
+    ));
+    measures.push(spent_beside_landed(state_home, now));
+    measures.extend(spend_watch_measures());
 }
 
 /// Keeps `card` whole in `folder` as [`CARD`], then sends the orchestrator
@@ -400,6 +414,72 @@ fn send_claims_and_keep(
     } else {
         Err(io::Error::other(failed.join("; ")))
     }
+}
+
+/// Says, and puts on `card`, how the lines held to a fix shown stand, when
+/// any does.
+fn tell_shown(ledger: &[findings::Entry], now: i64, card: &mut String) {
+    if let Some(line) = owing::shown::tally(ledger, now) {
+        print!("{line}");
+        card.push_str(&line);
+    }
+}
+
+/// Hears the replies to the hour's questions naming the fixes of the lines
+/// it holds to a fix shown, from the oldest question they were asked in, at
+/// most two weeks back, opening only
+/// the files of cadence and of those who may answer, and judges whether
+/// each change a reply names runs here, as a miss's check is judged.
+fn hear_fixes(
+    mesh: &Mesh,
+    ledger: &mut [findings::Entry],
+    folder: &Path,
+    state_home: &Path,
+    checkouts: &[String],
+    now: i64,
+) -> io::Result<()> {
+    let asked = owing::shown::asked(ledger);
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let from = owing::shown::heard_from(ledger, now);
+    let questions: Vec<Message> = mesh
+        .sent_since_by(from, &BTreeSet::from([crate::FROM.to_owned()]))
+        .into_iter()
+        .filter(|question| asked.contains(&question.id))
+        .collect();
+    let senders = owing::shown::senders(ledger, &questions);
+    let replies: Vec<Message> = mesh
+        .sent_since_by(from, &senders)
+        .into_iter()
+        .filter(|reply| reply.re.as_ref().is_some_and(|re| asked.contains(re)))
+        .collect();
+    for warning in owing::shown::hear(ledger, &questions, &replies, now) {
+        eprintln!("{warning}");
+    }
+    let said = owing::shown::changes(ledger);
+    if said.is_empty() {
+        return Ok(());
+    }
+    let at = state_home.join("integration/switches.jsonl");
+    let switches = match fs::read_to_string(&at) {
+        Ok(switches) => switches,
+        // No journal yet means no switch has run here, so nothing named
+        // runs from one.
+        Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
+        // Read as empty, every named fix would look not yet running and
+        // start its clock towards unnamed, so the hour leaves them be.
+        Err(error) => {
+            eprintln!(
+                "cadence: {} couldn't be read, so no named fix is judged this hour ({error})",
+                at.display()
+            );
+            return Ok(());
+        }
+    };
+    let live = measures::live(&said, folder, checkouts, &switches)?;
+    owing::shown::judge(ledger, &live);
+    Ok(())
 }
 
 /// Asks each owner its lines, then keeps the lines of those whose

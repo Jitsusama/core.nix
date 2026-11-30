@@ -1,6 +1,7 @@
 //! What the hour owes: its drag filed in the loop's ledger with each of
 //! its owners, due a day on, or a week for a queue's change, and each drag
-//! filed before closed once it is back in.
+//! filed before closed once it is back in and, but for those with a rule
+//! of their own, its fix is shown (`shown`).
 //!
 //! Long because each kind of drag, Joel's misses, a merge's rounds, dates
 //! told late, his asks landed unproven, the work system's findings, the
@@ -14,6 +15,10 @@ use crate::DAY;
 use crate::findings::Entry;
 use crate::owe::{self, Owed};
 use crate::tracking::Tracking;
+
+pub mod shown;
+
+pub use shown::held_to_a_fix;
 
 use super::lines::figure;
 use super::measures::queues::{self, QUEUE};
@@ -915,35 +920,8 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
     if let Some(back) = unproven_back_in(key, measures) {
         return back;
     }
-    // A path is measured for each origin the deployer names, sampled or
-    // not, so a path gone from the hour is an origin no longer named, and
-    // its ask is settled as the queues' are, rather than held open for good;
-    // a sampler that stopped leaves its paths unjudged, so their asks stay.
-    if key.starts_with(path::PREFIX) && !measures.iter().any(|m| m.key == key) {
+    if gone(key, measures) {
         return true;
-    }
-    // A relay that logged nothing carried nothing, as when it is stopped and
-    // pi goes to the origin itself, whose own calls judge that hour; its
-    // asks are settled rather than going late on a count no one can make.
-    // A journal unread says nothing, so its asks stay.
-    if key.starts_with(relay::PREFIX)
-        && measures
-            .iter()
-            .any(|m| m.key == key && m.says.ends_with(relay::QUIET))
-    {
-        return true;
-    }
-    // The site is measured each hour its feed is named, judged or not, so a
-    // site gone from the hour is one no longer sampled, settled likewise.
-    if key == site::KEY && !measures.iter().any(|m| m.key == key) {
-        return true;
-    }
-    // An unread file leaves only its one line, never a figure, so a drag
-    // isn't closed while its figure can't be seen; a figure written with no
-    // reading is still its figure, unjudged. His apps aren't routed, so a
-    // figure's drag is filed under its key alone.
-    if key.starts_with(apps::FIGURE) && !measures.iter().any(|m| m.key == key) {
-        return measures.iter().any(|m| m.key.starts_with(apps::FIGURE));
     }
     // The ask for a check closes once the check merged and only a measure
     // holds the miss; that hold is its own finding, closing once judged.
@@ -1012,6 +990,30 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
         })
 }
 
+/// Whether what the drag filed as `key` measures is gone, so its ask is
+/// settled with no figure to come back in or fix to show. A path is
+/// measured for each origin the deployer names, sampled or not, so a path
+/// gone from the hour is an origin no longer named; a sampler that stopped
+/// leaves its paths unjudged, so their asks stay. A relay that logged
+/// nothing carried nothing, as when it is stopped and pi goes to the
+/// origin itself, whose own calls judge that hour; a journal unread says
+/// nothing. The site is measured each hour its feed is named, judged or
+/// not, so a site gone from the hour is one no longer sampled. A figure of
+/// his apps gone from an hour that read their file was renamed or dropped
+/// by its owner; an unread file leaves only its one line, never a figure,
+/// so none is gone then.
+fn gone(key: &str, measures: &[Measure]) -> bool {
+    let key = key.strip_prefix("hour:").unwrap_or(key);
+    let carried = measures.iter().any(|m| m.key == key);
+    let quiet = key.starts_with(relay::PREFIX)
+        && measures
+            .iter()
+            .any(|m| m.key == key && m.says.ends_with(relay::QUIET));
+    let apps_read =
+        key.starts_with(apps::FIGURE) && measures.iter().any(|m| m.key.starts_with(apps::FIGURE));
+    quiet || (!carried && (key.starts_with(path::PREFIX) || key == site::KEY || apps_read))
+}
+
 /// Whether no measure this hour carries `key`, itself or as the measure
 /// whose owner follows it, while its source made others, so a line filed
 /// under it has nothing left to come back in: a file its repository no
@@ -1032,6 +1034,15 @@ fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
         "miss:",
         "miss-held:",
     ];
+    !own_rule.iter().any(|rule| key.starts_with(rule)) && left_by_its_source(key, owner, measures)
+}
+
+/// Whether no measure this hour carries `key`, filed without its `hour:`,
+/// itself or as the measure whose owner follows it, while its source made
+/// others: the one sign that its source was read and left it out, since a
+/// source that couldn't read may say so under a key of its own, as his
+/// apps' one unread line, or make nothing.
+fn left_by_its_source(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
     let carried = |m: &Measure| {
         key == m.key
             || key
@@ -1047,8 +1058,7 @@ fn vanished(key: &str, owner: Option<&str>, measures: &[Measure]) -> bool {
     let source = filed
         .rsplit_once(':')
         .map(|(source, _)| format!("{source}:"));
-    !own_rule.iter().any(|rule| key.starts_with(rule))
-        && !measures.iter().any(carried)
+    !measures.iter().any(carried)
         && source.is_some_and(|source| measures.iter().any(|m| m.key.starts_with(&source)))
 }
 
@@ -1239,7 +1249,8 @@ fn blinded(ledger: &mut [Entry], measures: &[Measure], now: i64) {
 /// Each is named by what stays while it's red, as a cell's address, never
 /// by its line, which says for how long, and each keeps when it was last
 /// asked, so a new one asking again holds none past its own day. A line
-/// its owner closed with `cadence owe --done` isn't held by the day: a
+/// its owner closed with `cadence owe --done` isn't held by the day, nor
+/// one the hour ended on a fall while back (`shown::close`): a
 /// bare close holds nothing, and a cause whose fix its owner named this
 /// week is held by that. An ask unproven keeps its open line's state as
 /// it moves, so the late ask the hubs show reads as it stands, and is held
@@ -1256,10 +1267,14 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
         return None;
     }
     let under: Vec<&Entry> = ledger.iter().filter(|e| e.key == one.key).collect();
+    // A run its owner closed holds nothing by the day, and nor does one
+    // the hour ended on a fall while back, since what was said of its fix
+    // didn't hold and the line is owed again at once.
+    let holds = |e: &&&Entry| e.closed.is_none() && !e.shown.fell();
     let mut heard: BTreeMap<String, i64> = BTreeMap::new();
     for (name, &at) in under
         .iter()
-        .filter(|e| e.closed.is_none())
+        .filter(holds)
         .flat_map(|e| &e.names)
         .filter(|&(_, &at)| now < at + DAY)
     {
@@ -1268,9 +1283,7 @@ fn unheard(ledger: &mut [Entry], one: &Filed, now: i64) -> Option<BTreeMap<Strin
     }
     // A line naming nothing is held by its key's own ask within the day.
     let held_by_day = if one.names.is_empty() {
-        under
-            .iter()
-            .any(|e| e.closed.is_none() && now < e.last_to + DAY)
+        under.iter().filter(holds).any(|e| now < e.last_to + DAY)
     } else {
         one.names.iter().all(|n| heard.contains_key(n))
     };
@@ -1332,8 +1345,9 @@ fn owners_asked(
 
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
 /// due a day on, unless it's open there already, and closes each drag
-/// filed before that is back in. Says what to tell the owner of each one
-/// newly filed. The drag leads, then every measure past its target is
+/// filed before that is back in, with its fix shown where it's held to
+/// one. Says what to tell the owner of each one newly filed, and how a
+/// line held to a fix shown closes. The drag leads, then every measure past its target is
 /// filed with its owner, as Joel asked of the loops (26 November): a red
 /// line only the card shows steers nothing. That takes in the ones the
 /// drag passes over, as a merge whose rounds past five caught nothing,
@@ -1351,31 +1365,29 @@ pub fn file_asking(
     now: i64,
     asking: spared::Asking,
 ) -> Vec<(String, String)> {
-    let closing: Vec<String> = ledger
-        .iter()
-        .filter(|e| e.open && is_asked(e))
-        .filter(|e| {
-            asks_of_no_one(e, asking)
-                || match e.key.strip_prefix("hour:") {
-                    Some(key) if key.starts_with(QUEUE) => queues::answered(key, measures),
-                    // An ask about a claim of his rule closes once its claim is out
-                    // of the count, or a day after it went, answered or not, since
-                    // its claim has left the count by then whatever the mesh reads.
-                    Some(key) if key.starts_with(ruled::KEY) => {
-                        e.last_to + DAY <= now || back_in(&e.key, measures)
-                    }
-                    Some(key) => {
-                        back_in(&e.key, measures)
-                            || (vanished(key, e.owner.as_deref(), measures)
-                                && now >= e.last_to + DAY)
-                    }
-                    None => back_in(&e.key, measures),
-                }
-        })
-        .map(|e| e.key.clone())
-        .collect();
-    for key in closing {
-        owe::settle(ledger, &key);
+    // A line asked of no one closes whatever holds it. A line whose
+    // subject is gone closes with nothing to show, but one held to a fix
+    // shown whose fix was named closes fixed; one held to a fix shown
+    // closes once back in with its fix shown, and any other once back in.
+    for e in ledger.iter_mut().filter(|e| e.open && is_asked(e)) {
+        let back = |e: &Entry| back_in(&e.key, measures);
+        match e.key.strip_prefix("hour:") {
+            _ if asks_of_no_one(e, asking) => e.open = false,
+            Some(key) if key.starts_with(QUEUE) => e.open = !queues::answered(key, measures),
+            // An ask about a claim of his rule closes once its claim is out
+            // of the count, or a day after it went, answered or not, since
+            // its claim has left the count by then whatever the mesh reads.
+            Some(key) if key.starts_with(ruled::KEY) => e.open = e.last_to + DAY > now && !back(e),
+            _ if shown::named_and_gone(e, measures, now) => shown::close_fixed(e, now),
+            Some(key) if vanished(key, e.owner.as_deref(), measures) && now >= e.last_to + DAY => {
+                e.open = false;
+            }
+            _ if held_to_a_fix(&e.key, &e.axis) && !gone(&e.key, measures) => {
+                let back = shown::standing(&e.key, measures);
+                shown::close(e, back, date, now);
+            }
+            _ => e.open = !back(e),
+        }
     }
     unheld(ledger, measures);
     blinded(ledger, measures, now);
@@ -1461,8 +1473,14 @@ pub fn file_asking(
             e.names
                 .extend(one.names.into_iter().map(|name| (name, now)));
         }
-        told.push((one.owner, one.text));
+        let text = if held_to_a_fix(&key, m.class.name()) {
+            shown::asked_to_show(&one.text, &key)
+        } else {
+            one.text
+        };
+        told.push((one.owner, text));
     }
+    shown::keep_the_unfiled_fallen(ledger, now);
     told
 }
 
@@ -1567,6 +1585,7 @@ mod tests {
     use super::super::measure;
     use super::super::measures::{cited, drag};
     use super::*;
+    use crate::findings::shown::{Said, Word};
 
     /// What the hour files and tells, the asks about claims of his rule
     /// after the rest, as the hour files them.
@@ -1761,10 +1780,24 @@ mod tests {
         );
     }
 
+    /// Names `fix` as the fix of each open line filed under `prefix`, as its
+    /// owner does with `cadence owe --done`, at `at`.
+    fn name_fix(ledger: &mut [Entry], prefix: &str, at: i64) {
+        for e in ledger
+            .iter_mut()
+            .filter(|e| e.open && e.key.starts_with(prefix))
+        {
+            e.shown.word = Some(Word {
+                said: Said::Fix("core #6000".to_owned()),
+                at,
+            });
+        }
+    }
+
     #[test]
-    fn a_drag_is_filed_once_with_its_owner_and_closes_once_back_in() {
+    fn a_drag_is_filed_once_with_its_owner_and_closes_once_back_in_with_its_fix() {
         let mut ledger = Vec::new();
-        let out = [measure("slips", Class::Slip, 3.0, Some(0.0))];
+        let out = [measure("drift", Class::Slip, 3.0, Some(0.0))];
         let told = file(&mut ledger, &out, "2026-11-14", 1000);
         let owners: Vec<String> = told.into_iter().map(|(to, _)| to).collect();
         assert_eq!(owners, ["OWNER"], "its owner is told");
@@ -1775,12 +1808,18 @@ mod tests {
             "told once"
         );
         assert_eq!(ledger[0].due, 1000 + DAY, "its date doesn't move");
-        let back = [measure("slips", Class::Slip, 0.0, Some(0.0))];
+        let back = [measure("drift", Class::Slip, 0.0, Some(0.0))];
         assert!(
             file(&mut ledger, &back, "2026-11-14", 8200).is_empty(),
             "none told"
         );
-        assert!(!ledger[0].open, "back in closes it");
+        assert!(ledger[0].open, "back in with no fix named closed it");
+        name_fix(&mut ledger, "hour:drift", 9000);
+        file(&mut ledger, &back, "2026-11-14", 11_800);
+        assert!(
+            !ledger[0].open,
+            "back in with its fix named didn't close it"
+        );
     }
 
     fn recurring(lines: &[&str]) -> Measure {
@@ -2086,8 +2125,12 @@ mod tests {
             file(ledger, std::slice::from_ref(m), "2026-11-26", at).len()
         };
         assert_eq!(asked(&mut ledger, &out, 1000), 1, "a red line wasn't asked");
+        name_fix(&mut ledger, "hour:ship", 2000);
         asked(&mut ledger, &back, 4600);
-        assert!(!ledger[0].open, "back in didn't close it");
+        assert!(
+            !ledger[0].open,
+            "back in with its fix named didn't close it"
+        );
         assert_eq!(
             asked(&mut ledger, &out, 8200),
             0,
@@ -2915,6 +2958,7 @@ mod tests {
             "an hour its journal went unread closed the ask"
         );
         past.now = 10.0;
+        name_fix(&mut ledger, "hour:relay:", 7000);
         file(&mut ledger, &[past], "2026-11-26", 8200);
         assert!(
             !ledger
