@@ -21613,6 +21613,58 @@ esac
     }
 
     #[tokio::test]
+    async fn a_proposal_sent_through_the_socket_is_kept_as_one_answering_its_ask() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let store = Memory::default();
+        let (_stop, _node) = alone(&store, "skiff", &socket);
+        let asked = "1793046604647-KESTRL-7-1";
+        let answered = tokio::task::spawn_blocking(move || {
+            let mut sender = Client::connect(&socket).expect("the sender connects");
+            let proposal = |re: Option<&str>| Draft {
+                from: "WCJQSG".to_owned(),
+                groups: vec![Group::new("peer.kestrl").expect("a valid group")],
+                intent: Some(Intent::Fyi),
+                text: "he says yes".to_owned(),
+                re: re.map(str::to_owned),
+                realm: None,
+                proposes: true,
+            };
+            let answering = sender
+                .ask(&Request::Send(proposal(Some(asked))))
+                .expect("the node answers");
+            let unasked = sender
+                .ask(&Request::Send(proposal(None)))
+                .expect("the node answers");
+            (answering, unasked)
+        });
+        let (answering, unasked) = tokio::time::timeout(PATIENCE, answered)
+            .await
+            .expect("the node answers in time")
+            .expect("the client runs");
+        let Ok(Response::Sent(sent)) = answering else {
+            panic!("the node sends a proposal: {answering:?}");
+        };
+        let kept = store
+            .message(&sent.id)
+            .expect("the proposal is in the mesh's store");
+        assert_eq!(
+            (&kept["proposes"], &kept["re"]),
+            (&json!(true), &json!(asked)),
+            "it is kept as a file the harness writes keeps a proposal"
+        );
+        assert!(
+            unasked.is_err(),
+            "a proposal answering nothing was sent: {unasked:?}"
+        );
+        assert_eq!(
+            store.message_ids(0).len(),
+            1,
+            "only the proposal answering its ask was stored"
+        );
+    }
+
+    #[tokio::test]
     async fn a_watch_asked_when_told_moves_holds_back_what_only_an_open_launcher_shows() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");

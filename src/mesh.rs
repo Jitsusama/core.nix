@@ -736,6 +736,36 @@ mod tests {
     }
 
     #[test]
+    fn a_proposal_is_written_as_the_unanswered_index_reads_one() {
+        let proposal = Draft {
+            from: "WCJQSG".to_owned(),
+            groups: vec![group_for("@KESTRL").expect("a valid target")],
+            intent: Some(Intent::Fyi),
+            text: "he says yes".to_owned(),
+            re: Some("1793046604647-KESTRL-7-1".to_owned()),
+            realm: None,
+            proposes: true,
+        };
+        let (_, body) = written(&proposal, 42);
+        let read = message(&body).expect("what is written reads back");
+        assert_eq!(read.re.as_deref(), Some("1793046604647-KESTRL-7-1"));
+        assert_eq!(
+            read.rest.get("proposes"),
+            Some(&json!(true)),
+            "the index reads it where a file the harness writes keeps it"
+        );
+        let answer = Draft {
+            proposes: false,
+            ..proposal
+        };
+        let (_, plain) = written(&answer, 42);
+        assert!(
+            plain.get("proposes").is_none(),
+            "an answer proposes nothing: {plain}"
+        );
+    }
+
+    #[test]
     fn a_mesh_message_reads_as_a_message() {
         let body = json!({
             "v": 1, "id": "1793046604647-0FX11G-875563-952d5879", "at": "2026-10-26T20:30:04.647Z",

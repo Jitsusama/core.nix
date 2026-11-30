@@ -4657,6 +4657,35 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_send_proposes_only_in_answer_to_something() {
+        let asked = "1793046604647-KESTRL-7-1";
+        let parsed = |words: &[&str]| {
+            let send = ["mycelium", "send", "--from", "HARBOR", "--text", "yes"];
+            Command::try_parse_from([send.as_slice(), words].concat())
+                .map(|parsed| match parsed.action {
+                    Some(Action::Send { re, proposes, .. }) => (re, proposes),
+                    _ => panic!("{words:?} is no send"),
+                })
+                .map_err(|error| error.kind())
+        };
+        assert_eq!(
+            parsed(&["--re", asked, "--proposes", "peer.kelp01"]),
+            Ok((Some(asked.to_owned()), true)),
+            "a proposal names what it answers"
+        );
+        assert_eq!(
+            parsed(&["--re", asked, "peer.kelp01"]),
+            Ok((Some(asked.to_owned()), false)),
+            "an answer proposes nothing unasked"
+        );
+        assert_eq!(
+            parsed(&["--proposes", "peer.kelp01"]),
+            Err(clap::error::ErrorKind::MissingRequiredArgument),
+            "a proposal answering nothing is refused"
+        );
+    }
+
     // A bare `orchestrates` once forgot what the session claimed, so a
     // person reading it lost the claim; it reads now, and forgets only
     // with `--forget`.
