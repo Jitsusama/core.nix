@@ -1091,22 +1091,18 @@ fn told(refused: &[String]) -> String {
 /// as [`escaped`] writes each character, and cut to [`MOST_OF_A_REFUSAL`]
 /// characters inside the quotes, escapes counted, with three dots past
 /// the quote where it was cut. Quoted, a peer's words read as what it
-/// said, never as an act of the steer's own; marks and joiners a script
-/// needs stay as they are, so words in any script read as written.
+/// said, never as an act of the steer's own.
 fn one_line(said: &str) -> String {
     let mut quoted = String::from('"');
     let mut kept = 0;
-    let mut rides = false;
     for each in crate::forage::one_line(said).chars() {
-        let escaped = escaped(each, rides);
+        let escaped = escaped(each);
         let width = escaped.chars().count();
         if kept + width > MOST_OF_A_REFUSAL {
             quoted.push_str("\"...");
             return quoted;
         }
         kept += width;
-        let as_itself = escaped.chars().eq(std::iter::once(each));
-        rides = as_itself && (bears_marks(each) || (rides && extends(each)));
         quoted.push_str(&escaped);
     }
     quoted.push('"');
@@ -1115,17 +1111,13 @@ fn one_line(said: &str) -> String {
 
 /// `each` as it goes inside a refusal's quotes: a backslash or an ASCII
 /// quote behind a backslash; a quote of another kind we know a reader
-/// may take for ours, as its code; an apostrophe, or a joiner forage
-/// kept, as it is where it `rides` what it extends; and any other as
-/// Rust's debug form writes it, so one that wouldn't print as itself,
-/// such as a mark drawn around what follows, goes as its code. A mark
-/// or joiner that rides a letter, a number or an emoji written as
-/// itself, or a mark or joiner riding one, stays as it is, so words in
-/// any script read as written. Anywhere else, on a blank, a stop, an
-/// escape or our own quote, it could draw a quote, so it goes as its
-/// code. The list of quotes can't hold every shape a reader might take
-/// for one.
-fn escaped(each: char, rides: bool) -> String {
+/// may take for ours, as its code; an apostrophe as it is; and any other
+/// as Rust's debug form of a string writes it, as main's quoting did, so
+/// one that wouldn't print as itself, and every combining mark and
+/// joiner, goes as its code, since a mark can draw a quote on whatever
+/// it rides. The list of quotes can't hold every shape a reader might
+/// take for one.
+fn escaped(each: char) -> String {
     match each {
         '\\' | '"' => format!("\\{each}"),
         '\u{AB}'
@@ -1149,28 +1141,8 @@ fn escaped(each: char, rides: bool) -> String {
             format!("\\u{{{:x}}}", u32::from(each))
         }
         '\'' => each.to_string(),
-        '\u{200C}' | '\u{200D}' if rides => each.to_string(),
-        _ if rides => format!("a{each}").escape_debug().skip(1).collect(),
         _ => each.escape_debug().collect(),
     }
-}
-
-/// Whether `each` is a mark or joiner, which extends what it rides: one
-/// Rust's debug form codes alone but prints as itself after a letter, or
-/// a joiner. An apostrophe, which it codes in both places, is neither.
-fn extends(each: char) -> bool {
-    matches!(each, '\u{200C}' | '\u{200D}')
-        || (!each.escape_debug().eq(std::iter::once(each))
-            && format!("a{each}")
-                .escape_debug()
-                .skip(1)
-                .eq(std::iter::once(each)))
-}
-
-/// Whether `each` is something a mark or joiner may ride: a letter or a
-/// number, or a character of the blocks emoji are drawn from.
-fn bears_marks(each: char) -> bool {
-    each.is_alphanumeric() || matches!(each, '\u{2600}'..='\u{27BF}' | '\u{1F000}'..='\u{1FAFF}')
 }
 
 #[cfg(test)]
@@ -2930,7 +2902,7 @@ pub(super) mod tests {
             r#""\u{338}tern""#,
             "a mark on our opening quote is written as its code"
         );
-        // #646's third round: a mark rides only what it can extend.
+        // #646's third round: a mark on a blank or a stop draws a quote.
         assert_eq!(
             one_line("down\u{2800}\u{30B}; push\u{B7}\u{30E} \u{3002}\u{30B}"),
             "\"down\u{2800}\\u{30b}; push\u{B7}\\u{30e} \u{3002}\\u{30b}\"",
