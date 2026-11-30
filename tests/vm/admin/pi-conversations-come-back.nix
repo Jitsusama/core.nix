@@ -63,7 +63,13 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "pi-conversations-come-back";
 
   nodes.machine = {
-    imports = [ self.nixosModules.home-manager ];
+    # The service manager as every machine here has it, whose account managers
+    # are killed five seconds into a reboot's stop, so a host still stopping
+    # is cut as a real reboot cuts it rather than given systemd's 90 seconds.
+    imports = [
+      self.nixosModules.home-manager
+      self.nixosModules.systemd
+    ];
     # The attended host holds every conversation in one node, with its screen,
     # and the background host runs each of its two in a node of its own.
     virtualisation.memorySize = 3072;

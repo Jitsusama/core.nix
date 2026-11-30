@@ -31,7 +31,6 @@ if TYPE_CHECKING:
 
     from test_driver.machine import BaseMachine, QemuMachine
 
-UNIT = "pi-host-work-attended.service"
 KEY = "work-attended"
 # The realm's other host, whose conversations each run in a process of its own, a unit its
 # manager stops at a reboot as it stops the host.
@@ -73,16 +72,16 @@ COMING_BACK = dt.timedelta(minutes=2)
 PARKING = dt.timedelta(minutes=6)
 # A reboot: the host parking what it holds as it stops, a boot, and the host's start.
 REBOOTING = dt.timedelta(minutes=6)
+# How long the resting one is watched once the busy one carried on, for a turn the start ran in
+# it: the scripted model answers in under a second, so a turn begun with the start shows by then.
+RESTING_SECONDS = 30
+# timeout's own status, the watch running out with no answer written.
+RAN_OUT = 124
 # How long a failure's read of how the unit stands may take, so it can't hang the failure it says.
 READING_SECONDS = 30
 # How much of each journal a failure quotes: the manager's and the host's apart, so a host's
 # chatter can't push out the manager's word on why it stopped.
 JOURNAL_LINES = 20
-# The journal's matches for the unit, as root reads alice's: --user-unit matches the caller's own
-# uid, which is root's here. The manager's lines about a unit carry USER_UNIT, and the unit's own
-# output _SYSTEMD_USER_UNIT.
-MANAGER_LINES = f"_UID=1000 USER_UNIT={UNIT}"
-HOST_LINES = f"_UID=1000 _SYSTEMD_USER_UNIT={UNIT}"
 # How long a viewer stays attached, long enough to wake a parked conversation and draw it.
 VIEWING_SECONDS = 20
 ROWS = 40
@@ -98,6 +97,10 @@ class Host:
         """Act on the host with that key on that machine, with what the tests need from Nix."""
         self.machine = machine
         self.unit = f"pi-host-{key}.service"
+        # The journal's matches for the unit, as root reads alice's: --user-unit matches the
+        # caller's own uid, which is root's here. The manager's lines about a unit carry
+        # USER_UNIT, and the unit's own output _SYSTEMD_USER_UNIT.
+        self.manager_lines = f"_UID=1000 USER_UNIT={self.unit}"
         self.host_lines = f"_UID=1000 _SYSTEMD_USER_UNIT={self.unit}"
         self.asking = f"{values['node']} {values['ask']} /run/user/1000/pi-host/{key}.sock"
         self.mycelium = str(values["mycelium"])
@@ -173,7 +176,7 @@ class Host:
             message = never_did(
                 what,
                 self.standing(),
-                self.reading(journal_tail(f"_UID=1000 USER_UNIT={self.unit}")),
+                self.reading(journal_tail(self.manager_lines)),
                 self.reading(journal_tail(own or self.host_lines)),
             )
             raise AssertionError(message) from error
@@ -183,7 +186,7 @@ class Host:
         self.waited(
             "said it holds both",
             lambda: self.until(
-                f"systemctl --user show -p StatusText --value {UNIT}"
+                f"systemctl --user show -p StatusText --value {self.unit}"
                 f" | grep -qxE {shlex.quote(HOLDING_BOTH)}",
                 timeout,
             ),
@@ -197,7 +200,7 @@ class Host:
         printed = self.waited(
             "started again",
             lambda: self.until(
-                f"pid=$(systemctl --user show -p MainPID --value {UNIT});"
+                f"pid=$(systemctl --user show -p MainPID --value {self.unit});"
                 f' test "$pid" -ne 0 && test "$pid" -ne {killed} && echo "$pid"',
             ),
         )
@@ -221,7 +224,8 @@ class Host:
         self.waited(
             "told the journal this boot that it holds both",
             lambda: self.machine.wait_until_succeeds(
-                f"journalctl --no-pager -b {HOST_LINES} | grep -qE {shlex.quote(HOLDING_BOTH)}",
+                f"journalctl --no-pager -b {self.host_lines}"
+                f" | grep -qE {shlex.quote(HOLDING_BOTH)}",
                 timeout=COMING_BACK,
             ),
         )
@@ -232,7 +236,17 @@ class Host:
 
     def said(self) -> str:
         """Give what alice's manager, and the host, told the journal about the unit this boot."""
-        return self.machine.succeed(f"journalctl --no-pager -b {MANAGER_LINES} + {HOST_LINES}")
+        return self.machine.succeed(
+            f"journalctl --no-pager -b {self.manager_lines} + {self.host_lines}"
+        )
+
+    def booted(self) -> str:
+        """Give when the machine booted, as a record's timestamps say a time, to compare with."""
+        # pi stamps each line of a record with JavaScript's toISOString, in UTC to the
+        # millisecond, so the two compare as strings.
+        return self.run(
+            "date -u -d @$(awk '/^btime/ {print $2}' /proc/stat) +%Y-%m-%dT%H:%M:%S.000Z"
+        ).strip()
 
     def view(self, name: str) -> str:
         """Attach a viewer to a conversation through a terminal and give what it was drawn."""
@@ -289,8 +303,8 @@ def held(machine: BaseMachine, values: dict[str, Any]) -> Host:
     }
     for name, value in (("settings", settings), ("trust", {WORK: True})):
         host.run(f"printf %s {shlex.quote(json.dumps(value))} > {AGENT}/{name}.json")
-    host.run(f"systemctl --user start {UNIT}")
-    host.until(f"systemctl --user is-active {UNIT}")
+    host.run(f"systemctl --user start {host.unit}")
+    host.until(f"systemctl --user is-active {host.unit}")
     for name, words in FIRST_WORDS.items():
         opened = host.ask({"op": "open", "cwd": WORK, "attended": True, "first": words})
         host.ids[name] = opened["sessionId"]
@@ -413,18 +427,42 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     resting, busy = host.ids["resting"], host.ids["busy"]
     listed = f"{host.asked({'op': 'list'})} | grep -F {resting} | grep -qF {busy}"
     host.waited("listed both after the reboot", lambda: host.until(listed, REBOOTING))
-    # Read from where the record stood before the reboot: the stop ends the cut run as aborted,
-    # so a model's answer past it is the turn carried on, or else its tool started again.
-    since = len(host.records["busy"]) + 1
+    # The turn carried on is a model's answer stamped after the boot, which nothing before the
+    # reboot could write, or else its tool started again, which no process outlives a boot to be.
+    # A stop ends the cut run as aborted, never as an answer.
+    booted = host.booted()
     record = shlex.quote(host.files["busy"])
-    answered = f"tail -c +{since} {record} | grep -qE {shlex.quote(MODEL_ANSWERED)}"
+    stamps = shlex.quote('"timestamp":"[^"]+"')
+    after = shlex.quote(f'$4 >= "{booted}" {{ found = 1 }} END {{ exit !found }}')
+    answered = (
+        f"grep -E {shlex.quote(MODEL_ANSWERED)} {record} | grep -oE {stamps} | awk -F'\"' {after}"
+    )
     dawdling = f"pgrep -u alice -fx {shlex.quote(DAWDLING)}"
     host.waited(
         "carried the busy one's cut turn on",
         lambda: host.until(f"{answered} || {dawdling} > /dev/null", COMING_BACK),
     )
+    before, now = host.records["busy"], host.record("busy")
+    assert now[: len(before)] == before, (digest(before), digest(now[: len(before)]))
     # A park lasts only as long as the boot it was written in, so the start builds the parked one
-    # again, idle until it parks once more; what a reboot must never do is run a turn in it.
+    # again, idle until it parks once more; what a reboot must never do is run a turn in it. It is
+    # watched a while past the busy one's carrying on, since a turn the start began there would
+    # show only once the scripted model answered it.
+    since = len(host.records["resting"]) + 1
+    resting_answered = (
+        f"tail -c +{since} {shlex.quote(host.files['resting'])}"
+        f" | grep -qE {shlex.quote(MODEL_ANSWERED)}"
+    )
+    # It looks again each second, as the driver's own waits do, and gives up with timeout.
+    watched = host.machine.execute(
+        "su - alice -c "
+        + shlex.quote(
+            f"timeout {RESTING_SECONDS} sh -c"
+            f" {shlex.quote(f'until {resting_answered}; do sleep 1; done')}"
+        ),
+        timeout=RESTING_SECONDS + READING_SECONDS,
+    )
+    assert watched[0] == RAN_OUT, ("the resting one ran a turn after the reboot", watched)
     assert host.states()[resting] in {"idle", "parked"}, host.states()
     before, now = host.records["resting"], host.record("resting")
     assert now[: len(before)] == before, (digest(before), digest(now[: len(before)]))
