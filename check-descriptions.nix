@@ -2017,6 +2017,10 @@
   ipu7-outlives-its-open-files = ''
     the XPS 14's capture side is freed when its last node closes, not when the IPU unbinds
   '';
+  ir-camera-device-outlasts-udevs-wait = ''
+    the IR camera's device, which udev tags for systemd, is given more time than the loopback waits
+    for udev by a drop-in, not a whole unit, and the relay binds to it and starts after it
+  '';
   ir-camera-passes-clippy = ''
     clippy finds nothing in ir-camera or its tests
   '';
