@@ -25,7 +25,10 @@ pub(super) const CUT_LINES_WITHIN: Duration = Duration::from_secs(5);
 /// Why a lend asked once the node is stopping is refused, with a 503.
 /// A borrowing node that hears it asks again, as it does a lender no
 /// link reaches, rather than handing it to pi, since nothing of it went
-/// upstream; pi asks again on it too, from a node too old to.
+/// upstream; pi asks again on it too, from a node too old to. Every
+/// borrower compares these words exactly, so they stay as they are: new
+/// words would end an older borrower's wait at once. What pi hears is
+/// the borrower's own, naming the lender.
 pub const STOPPING: &str =
     "this machine's node is stopping, so it takes no new lend; ask again soon";
 
@@ -34,7 +37,7 @@ pub const STOPPING: &str =
 pub(super) const CUT: &str = "cut by the node's stop";
 
 /// Why the borrower of a lend the node's stop cut hears it refused.
-pub(super) const CUT_WHY: &str = "this machine's node stopped before the lend ended";
+pub(super) const CUT_WHY: &str = "the lending machine's node stopped before the lend ended";
 
 /// How the lends stand.
 #[derive(Debug, Default, Clone, Copy)]

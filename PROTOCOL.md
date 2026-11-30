@@ -4024,9 +4024,13 @@ Ctrl-C, lets the lends it is answering end first. From the stop it
 takes no new lend: each is refused 503 at once, before anything of it
 goes upstream, its `why` exactly
 `this machine's node is stopping, so it takes no new lend; ask again soon`.
+Every borrower compares those words exactly, so they never change: new
+words would end an older borrower's wait at once.
 A borrowing node that hears that as the first word of a lend asks it
 again every 5 s, for as long as it waits on a lender no link reaches,
-and then tells pi 503 that its lender's node was stopping; pi asks
+and then tells pi 503 in its own words, naming the lender as the
+machine it borrows from and saying its own node runs on, since an agent
+once read a lender's stop as its own machine going away; pi asks
 again on the 503 itself where an older node hands it on. Those in
 flight run on, for at most `--lends-drain-within SECS`, 60 unless said,
 which leaves the rest of the stop time within systemd's default stop
@@ -4040,7 +4044,8 @@ node runs on as ever meanwhile, and its links, holds and watches end
 after, so its unit must send the terminate to the node alone, as
 systemd's `KillMode=mixed` does: one sent to its links' own processes
 too ends them at once. At the bound each lend still going is cut, its
-borrower is told 503 where it still takes what it is sent, and its
+borrower is told 503, `the lending machine's node stopped before the
+lend ended`, where it still takes what it is sent, and its
 line's `outcome` says `cut by the node's stop`, never
 `let go: its borrower stopped reading`, its `response_bytes` what it
 had sent; it is charged as any answer cut short is. A second stop

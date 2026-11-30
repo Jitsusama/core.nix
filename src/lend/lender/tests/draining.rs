@@ -224,9 +224,10 @@ async fn a_lend_still_going_at_the_bound_is_cut_by_the_stop_and_says_so() {
     assert!(
         matches!(
             next(&mut answers).await,
-            Some(Lent::Refused { status: 503, .. })
+            Some(Lent::Refused { status: 503, why })
+                if why == "the lending machine's node stopped before the lend ended"
         ),
-        "its borrower is told it ended short"
+        "its borrower is told it ended short, by words it never reads as its own stop"
     );
     assert_eq!(
         lending.spent("agents-kestrel"),
