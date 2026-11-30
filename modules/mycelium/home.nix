@@ -502,10 +502,13 @@ in
         lends. Its names are those of the file mycelium reads, a store file
         it reads at every request; mycelium's PROTOCOL.md says what each
         means. Lending a machine model calls through a budget hands it no
-        key: the node adds the key to each request it carries upstream. No
-        switch restarts a Linux node, so a change takes hold at its next
-        start. To stop lending, set it to null, switch, and restart the
-        node (systemctl --user restart mycelium), which drains first.
+        key: the node adds the key to each request it carries upstream. A
+        vm's hands is the one exception: the budget it names goes to the
+        machine, key and all, until the hand lapses 25 minutes after it was
+        last sent or `mycelium lend cut` takes it back. No switch restarts
+        a Linux node, so a change takes hold at its next start. To stop
+        lending, set it to null, switch, and restart the node
+        (systemctl --user restart mycelium), which drains first.
       '';
     };
     healthSocket = lib.mkOption {
@@ -582,7 +585,13 @@ in
       warnings =
         let
           models = lib.filterAttrs (_: budget: budget.kind == "models") cfg.lend.budgets;
-          lendsModels = vm: lib.any (budget: models ? ${budget}) ([ vm.budget ] ++ vm.also);
+          # A budget handed to a machine lends models from it too, so an
+          # uncapped one is warned of like one it borrows through.
+          lendsModels =
+            vm:
+            lib.any (budget: models ? ${budget}) (
+              [ vm.budget ] ++ vm.also ++ lib.optional (vm.hands != null) vm.hands
+            );
           missing =
             budget:
             lib.optional (budget.prices == null || budget.prices == { }) "prices"
@@ -637,9 +646,22 @@ in
           assertion =
             cfg.lend != null
             -> lib.all (
-              vm: lib.all (budget: cfg.lend.budgets ? ${budget}) ([ vm.budget ] ++ vm.also)
+              vm:
+              lib.all (budget: cfg.lend.budgets ? ${budget}) (
+                [ vm.budget ] ++ vm.also ++ lib.optional (vm.hands != null) vm.hands
+              )
             ) cfg.lend.vms;
-          message = "jitsusama.mycelium.lend.vms names a budget, in budget or also, jitsusama.mycelium.lend.budgets doesn't hold.";
+          message = "jitsusama.mycelium.lend.vms names a budget, in budget, also or hands, jitsusama.mycelium.lend.budgets doesn't hold.";
+        }
+        {
+          # A forge tells machines apart by the key its budget holds, so
+          # handing that key to a lent machine would let it speak as any.
+          assertion =
+            cfg.lend != null
+            -> lib.all (
+              vm: vm.hands == null || (cfg.lend.budgets.${vm.hands}.kind or "models") == "models"
+            ) cfg.lend.vms;
+          message = "jitsusama.mycelium.lend.vms hands a forge budget, whose key tells machines apart: hand only a models budget.";
         }
         {
           # mycelium refuses a machine whose name starts as two prefixes do,

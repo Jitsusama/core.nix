@@ -129,6 +129,21 @@ function idleCollectedSaid(cycle) {
         + (cycle.finishedBy ? `, finished by ${cycle.finishedBy}` : "");
 }
 
+// What the time a launcher sat shut cost, said as the next opening is
+// asked: how long it was shut, the collector's milliseconds in that time,
+// and the chunks at the closing's collection against at the ask. A small
+// room while shut lets Qt collect at a miss once the chunks pass it, so
+// whether that runs often, and whether the chunks still climb, is read
+// here (#7587's council, 2026-11-29). Nothing before the first closing.
+function shutSaid(from, at, collected, chunks) {
+    if (from === null) {
+        return "";
+    }
+    return `launcher: shut ${Math.round((at - from.at) / 60000)} min, the collector`
+        + ` ${Math.round(collected - from.collected)} ms of it, chunks`
+        + ` ${Math.round(from.chunks)} MB at the closing and ${Math.round(chunks)} at the ask`;
+}
+
 // How many milliseconds into the last idle collection a key was pressed,
 // from its press as the compositor stamped it, or as the shell heard it
 // where none was stamped, or -1 when it wasn't pressed while one ran: from

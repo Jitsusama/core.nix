@@ -2,7 +2,10 @@
 # the socket that opened it, and kept in its conntrack mark, bits 0x07000000,
 # as CAKE numbers them: 1 bulk, 2 best effort, 3 video, 4 voice. Bit
 # 0x08000000 marks what a link reaches without the router, which isn't
-# slowed at all. The shaper fills the sets every few seconds (src/classes/
+# slowed at all. Bit 0x10000000 marks a mycelium node's tunnel sent
+# straight, which goes to the nodes' class of its own; ctinfo copies
+# only the class bits, so on the download it is bulk like any other.
+# The shaper fills the sets every few seconds (src/classes/
 # says why) and its tc filters copy the mark to what arrives.
 #
 # Every packet this machine sends is looked at, not only a connection's
@@ -100,17 +103,22 @@ chain local {
   ct mark set ct mark and 0xf0ffffff or 0x0a000000
 }
 
-# Sends what the mycelium nodes send straight as bulk, which goes by
-# agents' class; a connection classed video or voice keeps its class, and
-# inside a VPN the VPN's class carries it, best effort unless it has one.
+# Sends what the mycelium nodes send straight as bulk, marked the nodes'
+# own, which goes by the nodes' class (postrouting); a connection classed
+# video or voice keeps its class, and inside a VPN the VPN's class
+# carries it, best effort unless it has one.
 # classify goes here rather than jumping, so nothing after the nodes' rule
 # there meets a node's packet, and agentsleft counts no node.
 chain agents {
   ct mark and 0x07000000 == 0x03000000 return
   ct mark and 0x07000000 == 0x04000000 return
-  oifname != @vpnlinks oifname @uplinks counter name "nodesent" goto bulk
+  oifname != @vpnlinks oifname @uplinks counter name "nodesent" goto node
   ct mark and 0x07000000 != 0 return
   goto best
+}
+
+chain node {
+  ct mark set ct mark and 0xe8ffffff or 0x11000000
 }
 
 chain bulk {
@@ -221,14 +229,14 @@ chain classify {
   # may be on, and for what chain typed holds out of video.
   socket cgroupv2 level 5 @typed5 goto best
 
-  # What the mycelium nodes send straight, their tunnels, goes by agents'
-  # class. Kept in Joel's class, they were sized from his own lane: on 29
+  # What the mycelium nodes send straight, their tunnels, goes by the
+  # nodes' class, with a floor that follows what they carry (src/lanes.rs).
+  # Kept in Joel's class, they were sized from his own lane: on 29
   # November, with him asleep, it held them to about 1 Mbit/s and dropped
-  # half their packets, and no run reached a cloud node. The cost: what
-  # Joel types into a session on another machine, and model answers lent
-  # over the links, now queue behind agents' uploads too, and their
-  # downloads take bulk's tin. The home network went local above. One
-  # line, as the build's check leaves it out.
+  # half their packets, and no run reached a cloud node; in agents' class,
+  # sized from agents' wait, they fared little better. Their downloads
+  # take bulk's tin. The home network went local above. One line, as the
+  # build's check leaves it out.
   socket cgroupv2 level 5 @node5 goto agents
 
   # What else agents.slice sends that no rule above sorted: a key agent's
@@ -328,6 +336,9 @@ chain postrouting {
   # own and kept.
   ct mark and 0x07000000 == 0x01000000 ip dscp cs0 ip dscp set cs1
   ct mark and 0x07000000 == 0x01000000 ip6 dscp cs0 ip6 dscp set cs1
+  # A node's tunnel goes to the nodes' class, 1:6, rather than to agents'
+  # bulk, where the split sized it from agents' own wait (lanes.rs).
+  ct mark and 0x17000000 == 0x11000000 meta priority set 1:6 return
   ct mark and 0x07000000 == 0x01000000 meta priority set 2:1 return
   ct mark and 0x07000000 == 0x02000000 meta priority set 2:2 return
   ct mark and 0x07000000 == 0x03000000 meta priority set 2:3 return

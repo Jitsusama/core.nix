@@ -107,6 +107,25 @@ fn a_date_waiting_on_a_change_main_has_changed_beside_is_at_risk_and_named() {
     assert_eq!(m.key, KEY, "Joel's dates go by the bare key");
 }
 
+/// Each line's owner is asked of it, so a piece naming none goes to the
+/// asks list's keeper rather than to nobody (#7532's whole round, F85).
+#[test]
+fn a_date_at_risk_naming_no_owner_goes_to_the_lists_keeper() {
+    let text = list(&[ask_waiting(
+        "nobody's merge",
+        "",
+        (NOW + 3 * 3600, "core.nix#6595"),
+        &json!({}),
+    )]);
+    let m = read(&text);
+    assert!(
+        m.behind.len() == 1 && m.behind[0].ends_with(" · J7XHQN") && m.owner == "J7XHQN",
+        "a date at risk naming no owner was put to nobody: {:?} {}",
+        m.behind,
+        m.owner
+    );
+}
+
 #[test]
 fn a_change_main_left_alone_or_a_date_already_past_is_not_at_risk() {
     let text = list(&[

@@ -558,8 +558,11 @@ in
     # overnight, found it as good or better on every bar, and a boot that
     # left it off left agents' uploads filling the router's queue until
     # someone started it. One that never named it isn't shaped by an
-    # update. A switch never starts a shaper someone stopped, so
-    # `systemctl stop shaper` stays the way to turn it off. The round
+    # update. A switch starts every unit its targets want that isn't
+    # running, so one stopped by hand starts again at the next switch, as
+    # at 11:45 on 29 November; a machine keeps it off across switches by
+    # naming no controller, and `systemctl stop shaper` turns it off only
+    # until then. The round
     # trip's controller, which set rates from pings, is gone: five faults
     # in four days came from guessing whose queue a round trip shows, and
     # on 3 November it held a 312 Mbit/s download at 81.

@@ -1619,6 +1619,38 @@ fn a_kept_walk_reads_what_main_gained_since_its_commit_however_late_it_came() {
     );
 }
 
+/// The window opens at the oldest landing ask's date less `SINCE`, so
+/// from one hour to the next it opens where the kept walk's did; the
+/// hour must still read only past the kept commit then, or each run
+/// walks main whole (#7546's whole round, F93).
+#[test]
+fn a_kept_walk_whose_window_opens_where_it_did_reads_only_past_its_commit() {
+    let home = tempfile::tempdir().expect("a state folder");
+    let (repo, _) = walked_world(home.path());
+    let since = NOW - 22 * DAY;
+    let walk = |at| super::walked::merges(&repo, "world", since, at, home.path());
+    walk(NOW - 10 * DAY).expect("the main read");
+    // #1 struck from what was kept, so a walk that read the window whole
+    // would read it again.
+    let kept = home.path().join("walked-merges.json");
+    let mut walks: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&kept).expect("the kept walks"))
+            .expect("the kept walks as JSON");
+    walks["world"]["merges"]
+        .as_object_mut()
+        .expect("world's kept merges")
+        .remove("1");
+    std::fs::write(&kept, walks.to_string()).expect("the kept walks");
+    commit(&repo, "feat: new (#6)", NOW - 3600);
+    let next = walk(NOW).expect("the main read");
+    assert_eq!(
+        next.keys().copied().collect::<Vec<_>>(),
+        [6],
+        "an hour whose window opened where the kept walk's did walked main whole, or \
+         missed what main gained: {next:?}"
+    );
+}
+
 #[test]
 fn a_kept_walk_whose_commit_main_no_longer_holds_is_walked_whole() {
     let home = tempfile::tempdir().expect("a state folder");

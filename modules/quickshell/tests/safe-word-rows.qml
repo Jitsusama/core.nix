@@ -9,13 +9,17 @@ pragma ComponentBehavior: Bound
 // it (launcher/FootReturn.js). Each stop is
 // a thing with a drawer, and only the linked one's offers Open by Return,
 // as its body says, Return opening its link through xdg-open. Each of the
-// five alerts, a saying that stopped nothing, draws a drawer too.
+// five alerts, a saying that stopped nothing, draws a drawer too. Every
+// row holds an act d clears it by, where For You shows it: a stop its
+// Resume, asked once first, and an alert its Leave It, at once (Joel, 29
+// Nov: "no way for me to remove it").
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
 import Quickshell
 import QtQuick
 import "Expect.js" as Expect
+import "Operators.js" as Operators
 import "launcher" as Launcher
 import "launcher/FootReturn.js" as FootReturn
 import "launcher/Showing.js" as Showing
@@ -209,6 +213,23 @@ ShellRoot {
                 Expect.same(`the ${what} alert's drawer offers Open by Return, then its verbs`,
                     root.actsSaid(plate), [[Words.name("pineapple:act:open"), "\u21b5"]]
                         .concat(verbs.map(verb => [Words.name(`verb:pineapple:${verb}`), ""])));
+            }
+        }],
+        ["every row is cleared by d where For You shows it", () => {
+            // The act d takes on each row, as the launcher finds it
+            // (Launcher.qml's ended), and whether it asks first.
+            const cleared = [root.linked, root.unlinked, root.pauseAll]
+                .map(key => [key, "verb:pineapple:resume", true])
+                .concat(root.alerts.map(what =>
+                    [`on:waiting:pineapple:${what}:C3:${what}`, "verb:pineapple:dismiss", false]));
+            Expect.same("every row served is one d is asked of", cleared.length,
+                root.rowsServed);
+            for (const [key, act, asks] of cleared) {
+                const row = root.served(key);
+                const ending = Operators.endingOf(row, row.verbs());
+                Expect.same(`d on ${key} does its clearing act`, ending?.key ?? null, act);
+                Expect.same(`d on ${key} asks first only where it costs`,
+                    Operators.asks([ending], Options.commands ?? {}), asks);
             }
         }],
         ["another kind's foot is unchanged", () => {

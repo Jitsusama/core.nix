@@ -243,6 +243,36 @@ pub fn group(dir: &Path) -> Option<Group> {
     })
 }
 
+/// The whole machine's stalls, from `pressure` under `proc`, as a group
+/// holding nothing else, since the root keeps no memory of its own to
+/// lose; none where the kernel keeps no pressure, so it can't read as
+/// stalling nothing.
+pub fn machine(proc: &Path) -> Option<Group> {
+    let pressure = proc.join("pressure");
+    if !pressure.is_dir() {
+        return None;
+    }
+    Some(Group {
+        cpu: stall(&text(&pressure.join("cpu"))),
+        memory: stall(&text(&pressure.join("memory"))),
+        io: stall(&text(&pressure.join("io"))),
+        ..Group::default()
+    })
+}
+
+/// The memory the kernel says it could give a program now, in MiB, from
+/// `meminfo`'s `MemAvailable`; none where it doesn't say.
+pub fn available_mib(meminfo: &str) -> Option<u64> {
+    let kib: u64 = meminfo
+        .lines()
+        .find_map(|l| l.strip_prefix("MemAvailable:"))?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()?;
+    Some(kib >> 10)
+}
+
 /// A thread worth watching: a process by its name, and within it the
 /// threads named so, or its main thread for an empty name.
 #[derive(Clone, Debug, PartialEq, Eq)]

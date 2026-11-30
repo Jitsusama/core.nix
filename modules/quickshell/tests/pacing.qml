@@ -471,6 +471,13 @@ QtObject {
         check(failures, "and one a closing finished says so",
             Collector.idleCollectedSaid(Object.assign({}, cycle, { finishedBy: "its closing" }))
                 .endsWith(" or its showing, finished by its closing"), true);
+        check(failures, "the time shut says the collector's share of it and the chunks",
+            Collector.shutSaid({ at: 100000, collected: 812.4, chunks: 201.4 }, 2020000,
+                1044.3, 207.6),
+            "launcher: shut 32 min, the collector 232 ms of it, chunks 201 MB at the"
+            + " closing and 208 at the ask");
+        check(failures, "and nothing is said before the first closing",
+            Collector.shutSaid(null, 2020000, 1044.3, 207.6), "");
         // A key pressed into one collected all at once waited all of it
         // before it was heard, and its share, counted from its hearing, was
         // none (#7457's council, 2026-11-28).
