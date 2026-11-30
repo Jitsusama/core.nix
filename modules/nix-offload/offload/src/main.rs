@@ -800,6 +800,7 @@ fn built_nearby(
             None,
             part,
             &ran,
+            None,
         );
         if ran.status != 0 {
             eprintln!(
@@ -1008,13 +1009,12 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     // lender runs to make one.
     let more_dir = more_dir();
     let first_dir = dir;
-    let general = [&first_dir, &more_dir];
     let room = vm_room();
     // The spill's claim holds its lane only while the builds spilled there
     // go, not while the run's VM tests go on elsewhere (`at_once`).
-    let (left_dir, spill, spill_claim) = left_to(
+    let (left_dir, spill, spill_claim, pressures) = left_to(
         left.is_some(),
-        general,
+        [&first_dir, &more_dir],
         (&vm_dirs, &vm_parts),
         room,
         &scratch,
@@ -1039,6 +1039,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
             Some(*waited),
             part,
             ran,
+            chose_by(&parts, part, pressures),
         );
         // The first that failed says how the whole did.
         if status == 0 {
@@ -1537,17 +1538,24 @@ impl Kept {
 /// as it always has, but not while one stands that root doesn't vouch
 /// for yet and the second's does: it would wait on root with the second
 /// idle. Says too whether both stand full, as `there::both_full` decides,
-/// so what's left may go to an idle VM builder instead.
-fn more_than(first: &Path, more: &Path, scratch: &Path) -> (PathBuf, bool) {
+/// so what's left may go to an idle VM builder instead, and the pressures
+/// it chose by: none while the first doesn't stand, since then no
+/// pressure was asked for, so a first asked and unread is told apart.
+fn more_than(
+    first: &Path,
+    more: &Path,
+    scratch: &Path,
+) -> (PathBuf, bool, Option<there::Pressures>) {
+    let unread = None;
     let Some(stands) = standing(first) else {
         if there::unvouched(first) && standing(more).is_some() {
             eprintln!(
                 "nix-offload: root doesn't vouch for the lent builder yet, and the second's it \
                  does, so this goes to the second"
             );
-            return (more.to_owned(), false);
+            return (more.to_owned(), false, unread);
         }
-        return (first.to_owned(), false);
+        return (first.to_owned(), false, unread);
     };
     let busy = |store: String| there::pressure(&store, scratch, "ssh");
     let waits = busy(stands);
@@ -1564,46 +1572,84 @@ fn more_than(first: &Path, more: &Path, scratch: &Path) -> (PathBuf, bool) {
         Some(waits) if waits >= there::FULL => {
             let second = second();
             let full = there::both_full(Some(waits), &second);
+            let read = Some(there::Pressures {
+                first: Some(waits),
+                second: there::Pressures::of_second(&second),
+            });
             if there::to_second(Some(waits), &second) {
                 eprintln!(
                     "nix-offload: the lent builder's tasks wait {waits:.0}% of the time for its \
                      CPUs, so this goes to a second"
                 );
-                return (more.to_owned(), full);
+                return (more.to_owned(), full, read);
             }
-            (first.to_owned(), full)
+            (first.to_owned(), full, read)
         }
-        None if there::to_second(None, &second()) => {
-            eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
-            (more.to_owned(), false)
+        None => {
+            let second = second();
+            let read = Some(there::Pressures {
+                first: None,
+                second: there::Pressures::of_second(&second),
+            });
+            if there::to_second(None, &second) {
+                eprintln!("nix-offload: the lent builder didn't answer, so this goes to a second");
+                return (more.to_owned(), false, read);
+            }
+            (first.to_owned(), false, read)
         }
-        _ => (first.to_owned(), false),
+        Some(waits) => (
+            first.to_owned(),
+            false,
+            Some(there::Pressures {
+                first: Some(waits),
+                second: None,
+            }),
+        ),
     }
+}
+
+/// The pressures a part of `parts` went by: those its run chose the lent
+/// builder by when it's what was left, the last of `parts`, and none for
+/// a VM test, which goes where `vm_apart_from` places it, whatever they
+/// said.
+fn chose_by(
+    parts: &[(&PathBuf, Option<there::Asked>)],
+    part: &there::Asked,
+    pressures: Option<there::Pressures>,
+) -> Option<there::Pressures> {
+    let left = parts.last().and_then(|(_, left)| left.as_ref());
+    pressures.filter(|_| left.is_some_and(|left| std::ptr::eq(left, part)))
 }
 
 /// The lender's folder what's left of a run goes to, when anything is: the
 /// second's while the first is full, as `more_than` decides, else the
 /// first's, unless both stand full and a VM builder of `vms` is idle,
 /// whose folder is said too, with the claim on its `room` that keeps VM
-/// tests off it while the run goes.
+/// tests off it while the run goes, and the pressures it chose by when it
+/// chose between two lent builders.
 fn left_to(
     any: bool,
     [first, more]: [&PathBuf; 2],
     (vm_dirs, vm_parts): (&[PathBuf], &[Option<there::Asked>]),
     room: usize,
     scratch: &Path,
-) -> (PathBuf, Option<PathBuf>, Option<there::Claim>) {
-    let (dir, full) = if any && there::lends(more) {
+) -> (
+    PathBuf,
+    Option<PathBuf>,
+    Option<there::Claim>,
+    Option<there::Pressures>,
+) {
+    let (dir, full, read) = if any && there::lends(more) {
         more_than(first, more, scratch)
     } else {
-        (first.clone(), false)
+        (first.clone(), false, None)
     };
     match full
         .then(|| spilled_onto(vm_dirs, vm_parts, room, scratch))
         .flatten()
     {
-        Some((spill, claim)) => (spill.clone(), Some(spill), Some(claim)),
-        None => (dir, None, None),
+        Some((spill, claim)) => (spill.clone(), Some(spill), Some(claim), read),
+        None => (dir, None, None, read),
     }
 }
 
@@ -1701,6 +1747,7 @@ fn built_idle(asked: &there::Asked, journal: &Path) -> Option<i32> {
         None,
         asked,
         &ran,
+        None,
     );
     Some(ran.status)
 }

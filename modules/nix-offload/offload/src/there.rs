@@ -4572,6 +4572,30 @@ pub fn both_full(first: Option<f64>, second: &Second) -> bool {
         && matches!(second, Second::Stands(Some(second)) if *second >= FULL)
 }
 
+/// The CPU pressure a run read as it chose between the lent builders,
+/// journalled beside each of its builds, so where runs went can be judged
+/// against what they saw: on 30 November the first ran past twice its
+/// cores in 104 of 107 samples, and nothing said what the runs sent
+/// there had read. Each is none when it wasn't read, as the second isn't
+/// while the first has room, or couldn't be.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pressures {
+    /// The first lent builder's.
+    pub first: Option<f64>,
+    /// The second's, read only once the first is full or doesn't answer.
+    pub second: Option<f64>,
+}
+
+impl Pressures {
+    /// The second's, as a build going there found it.
+    pub fn of_second(second: &Second) -> Option<f64> {
+        match second {
+            Second::Stands(pressure) => *pressure,
+            Second::Unlent => None,
+        }
+    }
+}
+
 /// Whether a VM builder with no VM tests sent or waiting is idle enough to
 /// take what overflows full lent builders, by its CPU pressure: under half
 /// of [`FULL`], so the VM tests that come after still find it quick.
@@ -6350,8 +6374,17 @@ fn copy_pinned(folder: &Path, host: &str, nix: &str) {
 /// Adds a line for a build to `journal`: when it ended, how long it took,
 /// what it built, where, its status and what it sent, and, where known,
 /// `waited`, the seconds of that it waited for room on its builder and for
-/// the builder to stand, so a queue shows before it's felt.
-pub fn note(journal: &Path, at: u64, seconds: u64, waited: Option<u64>, asked: &Asked, ran: &Ran) {
+/// the builder to stand, so a queue shows before it's felt, and the
+/// `pressures` its run chose a lent builder by, where it chose one.
+pub fn note(
+    journal: &Path,
+    at: u64,
+    seconds: u64,
+    waited: Option<u64>,
+    asked: &Asked,
+    ran: &Ran,
+    pressures: Option<Pressures>,
+) {
     let mut line = serde_json::json!({
         "at": at,
         "seconds": seconds,
@@ -6363,6 +6396,9 @@ pub fn note(journal: &Path, at: u64, seconds: u64, waited: Option<u64>, asked: &
     });
     if let Some(waited) = waited {
         line["waited"] = waited.into();
+    }
+    if let Some(Pressures { first, second }) = pressures {
+        line["pressures"] = serde_json::json!({ "first": first, "second": second });
     }
     // One write of the whole line: `writeln!` on a file writes each piece
     // the line formats into on its own, and runs beside each other append
