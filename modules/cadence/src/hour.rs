@@ -412,7 +412,10 @@ fn hear_fixes(
     // The hour's filing, card and keep matter more than this judging, so
     // it says why and leaves every named fix as it stood.
     match measures::live(&said, folder, checkouts, &switches) {
-        Ok(live) => owing::shown::judge(ledger, &live),
+        Ok(live) => {
+            owing::shown::judge(ledger, &live.judged);
+            owing::shown::raise(ledger, &live.merged_at_least);
+        }
         Err(error) => eprintln!(
             "cadence: the changes found merged couldn't be kept in {}, so no named fix is \
              judged this hour ({error})",

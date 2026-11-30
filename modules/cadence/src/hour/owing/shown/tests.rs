@@ -98,6 +98,8 @@ fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
         "Fixed: not yet.",
         "Fixed",
         "Fixed by restarting it.",
+        "Fixed by restarting it; it went red after core #50.",
+        "Fixed it, after core #50 broke it.",
         "Fixed-ish, see #7196",
     ] {
         assert_eq!(word_of(history), None, "{history:?} was read as a fix");

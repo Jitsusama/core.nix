@@ -36,6 +36,36 @@ fn live_of(ledger: &[Entry]) -> Option<Live> {
     }
 }
 
+/// An hour that saw a reply's change merged, but couldn't read another
+/// main it names, marks it merged, so a fall waits on its switch; one
+/// already judged running stays so.
+#[test]
+fn a_change_seen_merged_beside_an_unread_main_is_merged_at_least() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    let text = "OWNER: Fixed: core #7196.";
+    let reply = message(NOW + 600, "OWNER", "CADENCE", Some(&questions[0].id), text);
+    let _ = hear(&mut ledger, &questions, &[reply], NOW + 3600);
+    let said = ("Fixed: core #7196.".to_owned(), start_of("2026-11-14"));
+    raise(&mut ledger, &BTreeSet::from([said.clone()]));
+    assert_eq!(
+        live_of(&ledger),
+        Some(Live::Merged),
+        "a change seen merged wasn't marked merged"
+    );
+    assert!(
+        ledger[0].shown.merged_at.is_some(),
+        "a change marked merged doesn't wait on its switch"
+    );
+    judge(&mut ledger, &BTreeMap::from([(said.clone(), Live::Runs)]));
+    raise(&mut ledger, &BTreeSet::from([said]));
+    assert_eq!(
+        live_of(&ledger),
+        Some(Live::Runs),
+        "a change judged running was lowered to merged"
+    );
+}
+
 /// Makes `repo` a history of one commit on main, which merges nothing.
 fn a_history(repo: &std::path::Path) {
     std::fs::create_dir_all(repo).expect("a scratch history");

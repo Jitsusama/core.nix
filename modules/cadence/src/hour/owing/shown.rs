@@ -467,10 +467,11 @@ fn items(reply: &str) -> Vec<(usize, String)> {
 
 /// The word an item of a reply says of its line's fix: none needed, as
 /// `None:` and why, or the change that fixed it, the item opening with it,
-/// as `core #123`, or with `Fixed:` before it, or `Fixed` and a word, as
-/// "Fixed by core #123", as an owner may write it. A change named anywhere
-/// else, as "went red after core #6865", is the line's history, not its
-/// fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words,
+/// as `core #123`, or with `Fixed:` before it, or `Fixed` and at most one
+/// joining word right before it, as "Fixed by core #123", as an owner may
+/// write it. A change named anywhere else, as "went red after core #6865"
+/// or "Fixed by restarting it; it went red after core #50", is the line's
+/// history, not its fix, so it names none. Each keeps at most `SAID_AT_MOST` of its words,
 /// rid of backticks, since an owner often quotes a change as code, and a
 /// change so quoted would read as no change, here or where it runs.
 fn word_of(item: &str) -> Option<Said> {
@@ -483,20 +484,34 @@ fn word_of(item: &str) -> Option<Said> {
     {
         return Some(Said::Unneeded(said(&item[5..])));
     }
-    let fixed = item
-        .get(..6)
-        .and_then(|opens| opens.strip_suffix([':', ' ']))
-        .is_some_and(|opens| opens.eq_ignore_ascii_case("fixed"));
-    let names_its_fix = if fixed {
-        names_a_change(&item[6..])
-    } else {
-        opens_with_a_change(&item)
+    let fixed = item.get(..6).filter(|opens| {
+        opens
+            .get(..5)
+            .is_some_and(|f| f.eq_ignore_ascii_case("fixed"))
+    });
+    let names_its_fix = match fixed.map(|opens| opens.as_bytes()[5]) {
+        Some(b':') => names_a_change(&item[6..]),
+        Some(b' ') => opens_with_a_change(after_joining(&item[6..])),
+        _ => opens_with_a_change(&item),
     };
     names_its_fix.then(|| Said::Change {
         text: said(&item),
         live: Live::No,
     })
 }
+
+/// What follows the one word joining "Fixed" to what fixed it in `text`,
+/// as "by" in "Fixed by core #123", or `text` as it is without one.
+fn after_joining(text: &str) -> &str {
+    let text = text.trim_start();
+    match text.split_once(' ') {
+        Some((word, rest)) if JOINING.iter().any(|j| word.eq_ignore_ascii_case(j)) => rest,
+        _ => text,
+    }
+}
+
+/// The words that may join "Fixed" to the change that fixed it.
+const JOINING: &[&str] = &["by", "in", "with", "via"];
 
 /// Whether `text` names a change anywhere, as `#` and a digit.
 fn names_a_change(text: &str) -> bool {
@@ -570,6 +585,26 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
             }
         }
     }
+}
+
+/// Marks as merged each open line's change `merged` holds that stands as
+/// not merged: an hour that saw it merged, but couldn't read every main it
+/// names, knows it merged at least, and nothing of whether it runs.
+pub fn raise(ledger: &mut [Entry], merged: &BTreeSet<(String, i64)>) {
+    let live: BTreeMap<(String, i64), Live> = ledger
+        .iter()
+        .filter(|e| e.open)
+        .filter_map(|entry| match entry.shown.word.as_ref().map(|w| &w.said) {
+            Some(Said::Change {
+                text,
+                live: Live::No,
+            }) => Some((text.clone(), filed_at(entry))),
+            _ => None,
+        })
+        .filter(|said| merged.contains(said))
+        .map(|said| (said, Live::Merged))
+        .collect();
+    judge(ledger, &live);
 }
 
 /// The card's line of the lines held to a fix shown at `now`, in seconds:

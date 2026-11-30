@@ -337,8 +337,9 @@ pub fn checked_beside(
 /// the merges and runs the misses keep in `folder`, so a change seen
 /// running for either is known to both, keyed by its words and when. One
 /// naming a change in a main that doesn't read this hour is judged from
-/// the mains that do, and left out unless one of theirs runs, so its line
-/// stands as it was rather than its fix counting for nothing.
+/// the mains that do: wholly where one of theirs runs, as merged at least
+/// where one merged, and not at all otherwise, so its line stands as it
+/// was rather than its fix counting for nothing.
 ///
 /// # Errors
 ///
@@ -348,7 +349,7 @@ pub fn live(
     folder: &Path,
     checkouts: &[String],
     switches: &str,
-) -> io::Result<BTreeMap<(String, i64), Live>> {
+) -> io::Result<Lives> {
     let text = said
         .iter()
         .filter_map(|(text, at)| {
@@ -360,7 +361,7 @@ pub fn live(
     judged(&text, folder, checkouts, switches, |repos, judged| {
         let (merged_at, unlogged) = merged_at(said, repos, judged.merged);
         said.iter()
-            .filter_map(|(text, since)| {
+            .map(|(text, since)| {
                 let unread =
                     |c: &Named| judged.unread.contains(&c.repo) || unlogged.contains(&c.repo);
                 let (unseen, changes): (Vec<Named>, Vec<Named>) =
@@ -377,13 +378,36 @@ pub fn live(
                 } else {
                     Live::Merged
                 };
+                ((text.clone(), *since), live, unseen.is_empty())
+            })
+            .fold(Lives::default(), |mut lives, (said, live, whole)| {
                 // A change in a main unread this hour might be the one
                 // that merged or runs, so only a change seen running is
-                // sure enough to judge the reply by.
-                (live == Live::Runs || unseen.is_empty()).then(|| ((text.clone(), *since), live))
+                // sure enough to judge the reply by, and one seen merged
+                // says only that it merged at least.
+                match (live, whole) {
+                    (Live::Merged, false) => {
+                        lives.merged_at_least.insert(said);
+                    }
+                    (Live::No, false) => {}
+                    (live, _) => {
+                        lives.judged.insert(said, live);
+                    }
+                }
+                lives
             })
-            .collect()
     })
+}
+
+/// How the changes each reply names stand here this hour, keyed by the
+/// reply's words and when its line was filed.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Lives {
+    /// Each reply judged as it stands.
+    pub judged: BTreeMap<(String, i64), Live>,
+    /// Each reply a main that read shows merged, beside a change in one
+    /// that didn't: merged at least, though the unread one may run.
+    pub merged_at_least: BTreeSet<(String, i64)>,
 }
 
 /// When each change `said` names that is among `merged` merged on its
@@ -1432,7 +1456,7 @@ mod tests {
         let checkouts = [format!("elsewhere={}", repo.display())];
         let live = live(&said, &root, &checkouts, "").expect("the changes judged");
         assert_eq!(
-            live,
+            live.judged,
             BTreeMap::from([
                 (("elsewhere #100".to_owned(), filed), Live::No),
                 (("elsewhere #200".to_owned(), filed), Live::Runs),
@@ -1446,7 +1470,8 @@ mod tests {
     /// A change in a main that doesn't read this hour can't be judged, so
     /// it's left as it stood rather than judged not merged, which would
     /// start its line's clock towards unnamed for the hour's fault. A
-    /// reply naming beside it a change seen running is judged by that one.
+    /// reply naming beside it a change seen running is judged by that one,
+    /// and one naming a change seen merged is merged at least.
     #[test]
     fn a_reply_s_change_in_an_unread_main_is_left_unjudged() {
         let filed = 1_800_000_000;
@@ -1469,19 +1494,27 @@ mod tests {
             ("gone #100".to_owned(), filed),
             ("elsewhere #200, after gone #100".to_owned(), filed),
             ("elsewhere #300, after gone #100".to_owned(), filed),
+            ("core #200, after gone #100".to_owned(), filed),
         ];
+        // The same history as core, whose changes wait on a switch the
+        // empty journal never ran.
         let checkouts = [
             format!("gone={}", root.join("gone").display()),
             format!("elsewhere={}", repo.display()),
+            format!("core={}", repo.display()),
         ];
         let live = live(&said, &root, &checkouts, "").expect("the changes judged");
         assert_eq!(
             live,
-            BTreeMap::from([(
-                ("elsewhere #200, after gone #100".to_owned(), filed),
-                Live::Runs
-            )]),
-            "a change in a main that didn't read was judged, or held back one seen running"
+            Lives {
+                judged: BTreeMap::from([(
+                    ("elsewhere #200, after gone #100".to_owned(), filed),
+                    Live::Runs
+                )]),
+                merged_at_least: BTreeSet::from([("core #200, after gone #100".to_owned(), filed)]),
+            },
+            "a change in a main that didn't read was judged, or held back one seen running \
+             or merged"
         );
         std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }
