@@ -3073,7 +3073,7 @@ impl<S: Store> End<S> {
         // good too, and one whose leaving went unheard may say anything,
         // so this end lets go only of a machine it heard declare one.
         let Some(leaves) = handover::leaving(self.handover.other_leaves) else {
-            if self.handover.kept_heard % KEPT_SAID_EVERY == 0 {
+            if self.handover.kept_heard.is_multiple_of(KEPT_SAID_EVERY) {
                 let declares = self
                     .handover
                     .other_leaves
