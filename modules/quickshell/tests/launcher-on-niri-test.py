@@ -5068,6 +5068,10 @@ def test_a_held_arrow_makes_one_drawer_once_it_rests(shell: Shell) -> None:
             said, _ = shell.said_since(since)
             followed = [report for report in said if report.startswith("drawer follows ")]
             assert len(followed) == 1, f"the drawer was made for each key: {followed}"
+            # A window row's key opens "window:", which makes its kind "home window", the one
+            # taught: a key renamed past it would leave the teaching unread, and the case
+            # flaky on a quiet builder again (#7603's council, 2026-11-29).
+            assert followed[0].startswith("drawer follows window:"), followed
             assert shell.showing()["selected"] == rested, rested
         finally:
             shell.close_launcher()
