@@ -537,6 +537,24 @@ mod tests {
 
     use super::*;
 
+    // A take is asked only of a machine this one dialled, as a run is: a
+    // link the other machine dialled runs apart from the node, and may
+    // be older than the node that would hand it one.
+    #[test]
+    fn a_take_isnt_carried_to_a_link_the_other_machine_dialled() {
+        let take = Asked::Take(crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: "/nix/store/abc-mycelium".into(),
+        });
+        assert_eq!(
+            Carried::of(take).err(),
+            Some(
+                "it dialled this machine, and a take goes only where this machine dialled"
+                    .to_owned()
+            )
+        );
+    }
+
     /// A node's writing to a link, noting at its first write whether the
     /// node then reached tern through the link.
     struct Watched {

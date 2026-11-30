@@ -7996,6 +7996,7 @@ mod tests {
             plain_runs: true,
             hands: true,
             patches: false,
+            takes: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -8351,6 +8352,189 @@ mod tests {
             a_carry_as_handed_on(realm("skiff")).await,
             (a_carry(false), false),
             "one whose other end is unproven clears it, and says no key proved it"
+        );
+    }
+
+    /// A take of a build of mycelium, as tern asks it as 1, saying whose
+    /// node was asked it as `from`.
+    fn a_take(from: &str) -> Frame {
+        Frame::Take {
+            ask: 1,
+            from: from.to_owned(),
+            kind: crate::take::Kind::Mycelium,
+            path: "/nix/store/abc-mycelium".into(),
+        }
+    }
+
+    /// The take tern asks kestrel's end of a link, saying `from`'s node
+    /// was asked it, the end judging tern by `membership`: what kestrel's
+    /// end answers, and the take kestrel's node is asked, if any.
+    async fn a_take_as_handed_on(
+        membership: impl Membership + 'static,
+        from: &str,
+    ) -> (Reply, Option<crate::wire::Request>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("node.sock");
+        let (_node, mut heard) = keeping_node(&socket);
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let starting = Starting {
+            node: socket,
+            held: dir.path().join("held"),
+            asking: None,
+            steers: dir.path().join("steer"),
+            parked: dir.path().join("parked"),
+            health: None,
+            declared: None,
+            kit: None,
+            saturation: None,
+            lender: None,
+            gates: None,
+        };
+        let kestrel_end = tokio::spawn(async move {
+            run(
+                Memory::default(),
+                &membership,
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+            .map(|_| ())
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("tern").hello()), a_take(from)],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let answered = async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("kestrel answers");
+                if let Ok(Frame::Started { ask: 1, reply }) = serde_json::from_str(&line) {
+                    break reply;
+                }
+            }
+        };
+        let reply = tokio::time::timeout(PATIENCE, answered)
+            .await
+            .expect("kestrel answers in time");
+        kestrel_end.abort();
+        // The end asks its node what this machine is too, which isn't
+        // what this is about.
+        let mut taken = None;
+        while let Ok(request) = heard.try_recv() {
+            if let crate::wire::Request::Take { .. } = request {
+                taken = Some(request);
+            }
+        }
+        (reply, taken)
+    }
+
+    // A take lets a link's key cause a new build to run on a machine, so
+    // only the machine the key proved asks it, of this machine itself.
+    #[tokio::test]
+    async fn a_take_goes_to_the_node_only_from_the_machine_its_key_proved_asked() {
+        let proven = || Proven {
+            by: realm("kestrel"),
+            far: "tern".to_owned(),
+        };
+        let (reply, taken) = a_take_as_handed_on(proven(), "tern").await;
+        assert_eq!(
+            reply,
+            Err("it starts nothing".to_owned()),
+            "the node's answer"
+        );
+        assert_eq!(
+            taken,
+            Some(crate::wire::Request::Take {
+                machine: "kestrel".to_owned(),
+                kind: crate::take::Kind::Mycelium,
+                path: "/nix/store/abc-mycelium".into(),
+            }),
+            "its node is asked to take it, on this machine"
+        );
+        let (reply, taken) = a_take_as_handed_on(realm("kestrel"), "tern").await;
+        assert_eq!(
+            reply,
+            Err(
+                "kestrel takes a build only when asked over a link its key proved, which \
+                 this one isn't"
+                    .to_owned()
+            ),
+            "an unproven end is refused"
+        );
+        assert_eq!(taken, None, "its node is never asked");
+        let (reply, taken) = a_take_as_handed_on(proven(), "skiff").await;
+        assert_eq!(
+            reply,
+            Err(
+                "kestrel takes a build only from the machine whose node was asked it, and \
+                 tern handed on one asked of skiff's"
+                    .to_owned()
+            ),
+            "one relayed over a second link is refused"
+        );
+        assert_eq!(taken, None, "its node is never asked");
+    }
+
+    #[tokio::test]
+    async fn a_worker_asks_no_machine_to_take_a_build() {
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            Memory::default(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[Frame::Hello(realm("tern").hello()), a_take("tern")],
+        )
+        .await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let answered = async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let line = line.expect("skiff answers");
+                if let Ok(Frame::Started { ask: 1, reply }) = serde_json::from_str(&line) {
+                    break reply;
+                }
+            }
+        };
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, answered)
+                .await
+                .expect("skiff answers in time"),
+            Err("skiff takes no build for a worker".to_owned()),
+            "a worker is asked and asks nothing back, a take least of all"
+        );
+    }
+
+    #[test]
+    fn a_take_is_asked_only_of_an_end_that_says_it_takes_builds() {
+        let take = || {
+            Asked::Take(crate::take::Take {
+                kind: crate::take::Kind::Harness,
+                path: "/nix/store/abc-harness".into(),
+            })
+        };
+        assert_eq!(cannot_carry(&take(), &realm("kestrel").hello()), None);
+        let older: Hello = serde_json::from_value(json!({"machine": "kestrel", "realm": "work",
+                "version": VERSION, "updates": true}))
+        .expect("an older hello reads");
+        assert_eq!(
+            cannot_carry(&take(), &older),
+            Some("be asked to take a build"),
+            "an end whose hello lacks `takes` is asked none, in these words"
+        );
+        assert_eq!(
+            cannot_carry(&Asked::Update, &older),
+            None,
+            "it is still asked to update"
         );
     }
 

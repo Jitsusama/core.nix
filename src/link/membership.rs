@@ -282,6 +282,20 @@ mod tests {
         assert!(!older.patches, "{older:?}");
     }
 
+    #[test]
+    fn an_older_hello_takes_no_build() {
+        // Proves a hello from a build before takes, which names none,
+        // reads as taking none, so it is asked to take no build.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("takes"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.takes, "{older:?}");
+    }
+
     fn realm(name: &str, machine: &str) -> Realm {
         Realm {
             name: name.to_owned(),

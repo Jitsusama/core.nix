@@ -874,6 +874,34 @@ mod tests {
     }
 
     #[test]
+    fn a_take_is_said_and_answered_as_the_protocol_writes_it() {
+        let said =
+            r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium"}}"#;
+        let take = Request::Take {
+            machine: "kestrel".to_owned(),
+            kind: crate::take::Kind::Mycelium,
+            path: "/nix/store/abc-mycelium".into(),
+        };
+        assert_eq!(
+            serde_json::from_str::<Request>(said).expect("a take reads"),
+            take,
+            "{said}"
+        );
+        assert_eq!(
+            serde_json::to_string(&take).expect("a take writes"),
+            said,
+            "it names the machine, the kind and the path, and no key"
+        );
+        let taken = serde_json::json!({"kind": "harness", "path": "/nix/store/abc-harness",
+            "ended": "took", "at": "2026-12-01T12:00:00Z"});
+        assert_eq!(
+            serde_json::to_value(Response::Taken(taken.clone())).expect("its answer writes"),
+            serde_json::json!({"Taken": taken}),
+            "the answer is the `taken` fact"
+        );
+    }
+
+    #[test]
     fn a_start_with_no_title_says_nothing_of_it_so_an_older_end_reads_it() {
         let said = r#"{"work":{},"command":["pi"]}"#;
         let start = serde_json::from_str::<Start>(said).expect("a start from an older end reads");

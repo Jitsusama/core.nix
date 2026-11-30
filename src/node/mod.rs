@@ -13725,6 +13725,7 @@ mod tests {
             lend: None,
             worker: None,
             gates: None,
+            builds: crate::take::Given::here(Path::new("/nowhere"), Arc::new(|| ())),
         }
     }
 
@@ -14080,6 +14081,30 @@ mod tests {
             lend: None,
             worker: None,
             gates: None,
+            builds: builds_of(socket),
+        }
+    }
+
+    /// What a node on `socket` takes builds with, each place beside it: a
+    /// test stands in for nix as `nix-store` and `nix` there, and a
+    /// restart it asks for leaves the file `restarted`.
+    fn builds_of(socket: &Path) -> crate::take::Given {
+        let beside = |name: &str| socket.with_file_name(name);
+        let restarted = beside("restarted");
+        crate::take::Given {
+            store: beside("store"),
+            realise: beside("nix-store"),
+            verify: beside("nix"),
+            links: beside("links"),
+            kept: beside("taken.json"),
+            harness: crate::take::harness::Places {
+                asks: beside("asks"),
+                profiles: beside("profiles"),
+            },
+            restart: Arc::new(move || {
+                let _ = fs::write(&restarted, "");
+            }),
+            busy: Arc::default(),
         }
     }
 
@@ -22941,6 +22966,166 @@ esac
                     .to_owned()
             ),
             "a link nothing proved can't ask"
+        );
+        stop(nodes).await;
+    }
+
+    /// Stand-ins for nix beside the node on `socket`, in a folder that is
+    /// already there: its `nix-store` fetches every path, and its `nix`
+    /// finds every path signed but one naming `unsigned`, refused in
+    /// words of its own. Its store is made beside them.
+    fn stand_in_nix(socket: &Path) -> PathBuf {
+        crate::stand_in::program(&socket.with_file_name("nix-store"), "#!/bin/sh\n");
+        crate::stand_in::program(
+            &socket.with_file_name("nix"),
+            "#!/bin/sh\ncase \"$*\" in *unsigned*) echo \"error: path '$6' is untrusted\" >&2; \
+             exit 1;; esac\n",
+        );
+        let store = socket.with_file_name("store");
+        fs::create_dir(&store).expect("its store is made");
+        store
+    }
+
+    /// A stand-in for the harness's unit beside the node on `socket`, for
+    /// as long as what it answers is kept: each ask written among its
+    /// asks is read and taken away, and its profile moved to the path
+    /// asked.
+    fn stand_in_harness_unit(socket: &Path) -> notify::RecommendedWatcher {
+        use notify::Watcher as _;
+        let (asks, profiles) = (
+            socket.with_file_name("asks"),
+            socket.with_file_name("profiles"),
+        );
+        fs::create_dir(&asks).expect("its asks are made");
+        fs::create_dir(&profiles).expect("its profiles are made");
+        let ask = asks.join("node-harness");
+        let mut unit = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+            let Ok(asked) = fs::read_to_string(&ask) else {
+                return;
+            };
+            let _ = fs::remove_file(&ask);
+            let next = profiles.join(".node-harness.next");
+            if std::os::unix::fs::symlink(asked.trim(), &next).is_ok() {
+                let _ = fs::rename(&next, profiles.join("node-harness"));
+            }
+        })
+        .expect("a watch is made");
+        unit.watch(&asks, notify::RecursiveMode::NonRecursive)
+            .expect("its asks are watched");
+        unit
+    }
+
+    /// A take of the build of `kind` at `path`, asked of kestrel.
+    fn take_of_kestrel(kind: crate::take::Kind, path: &Path) -> Request {
+        Request::Take {
+            machine: "kestrel".to_owned(),
+            kind,
+            path: path.to_owned(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_machine_takes_a_signed_build_asked_over_a_link_its_key_proved() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+        // kestrel's node has made its folder by now, as only it may.
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let store = stand_in_nix(&kestrel);
+        let _unit = stand_in_harness_unit(&kestrel);
+        let harness = store.join("abc-harness");
+        let unsigned = store.join("abc-unsigned-harness");
+        fs::create_dir(&harness).expect("a build");
+        fs::create_dir(&unsigned).expect("a build");
+        let profile = kestrel.with_file_name("profiles").join("node-harness");
+
+        let asked = take_of_kestrel(crate::take::Kind::Harness, &harness);
+        let taken = ask(near_socket.clone(), asked).await;
+        let Ok(Response::Taken(taken)) = taken else {
+            panic!("kestrel takes a signed build skiff asks it to: {taken:?}");
+        };
+        assert_eq!(
+            (&taken["kind"], &taken["path"], &taken["ended"]),
+            (&json!("harness"), &json!(harness), &json!("took")),
+            "it answers how the take ended: {taken}"
+        );
+        assert_eq!(
+            fs::read_link(&profile).ok(),
+            Some(harness.clone()),
+            "its harness's profile names the build, as its unit moved it"
+        );
+        assert_eq!(
+            crate::take::last(&kestrel.with_file_name("taken.json")),
+            Some(taken),
+            "and it keeps that as its `taken` fact"
+        );
+
+        let asked = take_of_kestrel(crate::take::Kind::Harness, &unsigned);
+        assert_eq!(
+            ask(near_socket.clone(), asked).await,
+            Err(format!(
+                "nix couldn't find signed {0}: error: path '{0}' is untrusted",
+                unsigned.display()
+            )),
+            "an unsigned build is refused, in nix's words"
+        );
+        let asked = take_of_kestrel(crate::take::Kind::Harness, Path::new("/tmp/abc-harness"));
+        assert_eq!(
+            ask(near_socket, asked).await,
+            Err(format!(
+                "/tmp/abc-harness is no path of {}, so it isn't taken",
+                store.display()
+            )),
+            "and a path outside its store before nix is asked anything"
+        );
+        assert_eq!(
+            fs::read_link(&profile).ok(),
+            Some(harness),
+            "its harness stays the build it took"
+        );
+        stop(nodes).await;
+    }
+
+    #[tokio::test]
+    async fn a_machine_takes_mycelium_by_pointing_its_link_and_only_over_a_proven_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), false).await;
+        let kestrel = dir.path().join("kestrel").join("work.sock");
+        let store = stand_in_nix(&kestrel);
+        let build = store.join("abc-mycelium");
+        fs::create_dir_all(build.join("bin")).expect("a build");
+        crate::stand_in::program(&build.join("bin/mycelium"), "#!/bin/sh\n");
+        let asked = || take_of_kestrel(crate::take::Kind::Mycelium, &build);
+
+        assert_eq!(
+            ask(near_socket, asked()).await,
+            Err(
+                "kestrel takes a build only when asked over a link its key proved, which \
+                 this one isn't"
+                    .to_owned()
+            ),
+            "a link nothing proved can't ask"
+        );
+        let link = kestrel.with_file_name("links").join("mycelium");
+        assert_eq!(fs::read_link(&link).ok(), None, "so no link is pointed");
+
+        // Asked of its own node, as the person there asks it.
+        let taken = ask(kestrel.clone(), asked()).await;
+        let Ok(Response::Taken(taken)) = taken else {
+            panic!("kestrel takes a signed build asked of its own node: {taken:?}");
+        };
+        assert_eq!(
+            (&taken["path"], &taken["ended"]),
+            (&json!(build), &json!("restarting")),
+            "it answers that it restarts on the build: {taken}"
+        );
+        assert_eq!(
+            fs::read_link(&link).ok(),
+            Some(build),
+            "its link names the build"
+        );
+        assert!(
+            kestrel.with_file_name("restarted").exists(),
+            "and its node is asked to restart"
         );
         stop(nodes).await;
     }
