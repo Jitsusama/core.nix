@@ -3606,6 +3606,18 @@ mod tests {
             with.agents,
             without.agents
         );
+        // Joel needs 8,200 and 1,000 of 10,800, so alone agents keep the
+        // 2,700 three quarters leave, and beside the nodes those take the
+        // 1,600 his needs leave them, agents the 1,100 past it.
+        assert!(
+            near(without.agents, 2_700.0)
+                && near(with.nodes, 1_600.0)
+                && near(with.agents, 1_100.0),
+            "agents got {} alone; beside the nodes, the nodes {} and agents {}",
+            without.agents,
+            with.nodes,
+            with.agents
+        );
         // Busy on both, Joel needs 5,800 and 2,200: the nodes keep 2,800
         // and both his lanes are whole beside agents waiting on both.
         let both = split((4_000.0, 1_000.0), (waiting(4), waiting(4)));
@@ -3619,6 +3631,26 @@ mod tests {
             "Joel got {} straight and {} inside of 5,800 and 2,200",
             both.joel,
             both.vpn
+        );
+    }
+
+    // Agents' floor is a quarter of the rate past the nodes, not of the
+    // whole rate: with Joel idle and the nodes carrying 4,500 of 10,800,
+    // agents held to nothing of their split keep 1,575.
+    #[test]
+    fn waiting_agents_floor_is_a_quarter_past_the_nodes() {
+        let past = Seen {
+            rate: 10_800.0,
+            nodes: 4_500.0,
+            agents_held: Some(0.0),
+            ..seen((0.0, 0.0), (waiting(4), Agents::default()))
+        };
+        let past = Lanes::default().split(&past, 1.0);
+        assert!(
+            near(past.nodes, 4_500.0) && near(past.agents, 1_575.0),
+            "the nodes took {} and agents held to nothing kept {} of the 1,575 floor",
+            past.nodes,
+            past.agents
         );
     }
 
