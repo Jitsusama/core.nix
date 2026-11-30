@@ -438,7 +438,8 @@ fn merged_at(
             continue;
         };
         let path = path.to_string_lossy();
-        let Ok(log) = command(
+        let main = main_of(&path);
+        let log = match command(
             "git",
             &[
                 "-C",
@@ -447,11 +448,18 @@ fn merged_at(
                 "--first-parent",
                 &format!("--since=@{since}"),
                 "--format=%ct %s",
-                main_of(&path),
+                main,
             ],
-        ) else {
-            unlogged.insert(repo);
-            continue;
+        ) {
+            Ok(log) => log,
+            // A change already known merged is read only here, so a main
+            // that stops reading would leave its replies unjudged hour
+            // after hour with nothing saying why.
+            Err(error) => {
+                eprintln!("cadence: couldn't read {repo}'s {main} at {path}: {error}");
+                unlogged.insert(repo);
+                continue;
+            }
         };
         for (at, subject) in log.lines().filter_map(|line| line.split_once(' ')) {
             let Ok(at) = at.parse::<i64>() else {

@@ -389,6 +389,15 @@ pub fn hear(
                 continue;
             }
             if entry.shown.word.as_ref().is_none_or(|word| word.at < at) {
+                // A new word keeps how the last stood until the hour judges
+                // it, since an hour that can't would otherwise leave it not
+                // merged, and a fall that hour would lose it.
+                let said = match (said, entry.shown.word.as_ref().map(|w| &w.said)) {
+                    (Said::Change { text, .. }, Some(Said::Change { live, .. })) => {
+                        Said::Change { text, live: *live }
+                    }
+                    (said, _) => said,
+                };
                 entry.shown.word = Some(Word { said, at });
             }
         }
@@ -590,21 +599,22 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
 /// Marks as merged each open line's change `merged` holds that stands as
 /// not merged: an hour that saw it merged, but couldn't read every main it
 /// names, knows it merged at least, and nothing of whether it runs.
+/// Each line sharing a reply's words is lifted on its own, so one already
+/// judged running stays so.
 pub fn raise(ledger: &mut [Entry], merged: &BTreeSet<(String, i64)>) {
-    let live: BTreeMap<(String, i64), Live> = ledger
-        .iter()
-        .filter(|e| e.open)
-        .filter_map(|entry| match entry.shown.word.as_ref().map(|w| &w.said) {
-            Some(Said::Change {
-                text,
-                live: Live::No,
-            }) => Some((text.clone(), filed_at(entry))),
-            _ => None,
-        })
-        .filter(|said| merged.contains(said))
-        .map(|said| (said, Live::Merged))
-        .collect();
-    judge(ledger, &live);
+    for entry in ledger.iter_mut().filter(|e| e.open) {
+        let filed = filed_at(entry);
+        if let Some(Word {
+            said: Said::Change { text, live },
+            at,
+        }) = entry.shown.word.as_mut()
+            && *live == Live::No
+            && merged.contains(&(text.clone(), filed))
+        {
+            *live = Live::Merged;
+            entry.shown.merged_at.get_or_insert(*at);
+        }
+    }
 }
 
 /// The card's line of the lines held to a fix shown at `now`, in seconds:

@@ -58,11 +58,28 @@ fn a_change_seen_merged_beside_an_unread_main_is_merged_at_least() {
         "a change marked merged doesn't wait on its switch"
     );
     judge(&mut ledger, &BTreeMap::from([(said.clone(), Live::Runs)]));
+    // A line filed the same day, holding the same words not yet judged,
+    // is lifted without lowering the one judged running.
+    let mut sibling = ledger[0].clone();
+    sibling.key = "hour:sibling".to_owned();
+    if let Some(Word {
+        said: Said::Change { live, .. },
+        ..
+    }) = sibling.shown.word.as_mut()
+    {
+        *live = Live::No;
+    }
+    ledger.push(sibling);
     raise(&mut ledger, &BTreeSet::from([said]));
     assert_eq!(
         live_of(&ledger),
         Some(Live::Runs),
         "a change judged running was lowered to merged"
+    );
+    assert_eq!(
+        live_of(&ledger[1..]),
+        Some(Live::Merged),
+        "a line sharing the words wasn't marked merged"
     );
 }
 
@@ -118,6 +135,44 @@ fn an_unread_switches_journal_leaves_each_named_fix_as_it_stood() {
         live_of(&ledger),
         Some(Live::No),
         "a named fix wasn't judged in an hour with no switches journal yet"
+    );
+}
+
+/// A new reply heard in an hour that can't judge it keeps how the last
+/// word stood, so a fall that hour still waits on the switch rather than
+/// losing the owner's word.
+#[test]
+fn a_new_reply_an_hour_can_t_judge_keeps_how_the_last_stood() {
+    let (mut ledger, dir, mesh) = named_and_merged();
+    let asked = ledger[0].asked[0].clone();
+    let text = "OWNER: Fixed: core #7196, and harness #12.";
+    let reply = message(NOW + 4000, "OWNER", "CADENCE", Some(&asked), text);
+    mesh.send(&reply).expect("a message sent");
+    let repo = dir.path().join("core");
+    a_history(&repo);
+    let checkouts = [format!("core={}", repo.display())];
+    std::fs::create_dir_all(dir.path().join(crate::hour::SWITCHES)).expect("a folder in its place");
+    crate::hour::hear_fixes(
+        &mesh,
+        &mut ledger,
+        dir.path(),
+        dir.path(),
+        &checkouts,
+        NOW + 7200,
+    );
+    assert!(
+        ledger[0]
+            .shown
+            .word
+            .as_ref()
+            .is_some_and(|w| w.at == NOW + 4000),
+        "the new reply wasn't heard: {:?}",
+        ledger[0].shown.word
+    );
+    assert_eq!(
+        live_of(&ledger),
+        Some(Live::Merged),
+        "a new reply in an hour that couldn't judge it lost how the last stood"
     );
 }
 
