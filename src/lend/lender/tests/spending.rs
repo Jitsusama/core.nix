@@ -319,6 +319,82 @@ async fn a_stream_cut_after_it_states_its_tokens_asked_is_charged_those_and_its_
     assert_eq!(lending.spent("agents-1"), CUT);
 }
 
+/// A lend of `agents-` machines through `models`, uncapped a day, whose
+/// `a-model` costs $3 a million tokens asked, $3.75 a million written to
+/// its cache, $0.30 a million read from it and $15 a million answered.
+fn cached() -> Lending {
+    let price = json!({"input": 3.0, "output": 15.0, "cache_write": 3.75, "cache_read": 0.3,
+                       "most_output": 1000});
+    Lending::with(&json!({
+        "vms": [{"prefix": "agents-", "budget": "models", "requests_a_day": 100}],
+        "budgets": {"models": {
+            "upstream": "relay/agents.sock",
+            "host": "models.example",
+            "paths": ["/v1/messages"],
+            "auth_header": "authorization",
+            "prices": {"a-model": price},
+            "spend_watch": "proxy",
+        }},
+    }))
+}
+
+/// Carries `body` for `agents-1` until its upstream is asked, then lets
+/// it go unanswered, as a borrower that hangs up while the relay stalls:
+/// what it was charged, and the bytes it asked.
+async fn let_go_unanswered(lending: &mut Lending, body: &serde_json::Value) -> (Used, u64) {
+    let bytes = u64::try_from(body.to_string().len()).expect("a length");
+    let (sending, answers) = mpsc::channel(BACKLOG);
+    let carrying = {
+        let lender = lending.lender.clone();
+        let lend = asking(body);
+        tokio::spawn(async move {
+            let mut used = Used::default();
+            let ended = lent(&lender, "agents-1", lend, &sending, &mut used).await;
+            assert!(matches!(ended, Ended::Gone), "its borrower let it go");
+            used
+        })
+    };
+    let asked = lending.relay.asked().await;
+    drop(answers);
+    let used = carrying.await.expect("it was carried");
+    drop(asked);
+    (used, bytes)
+}
+
+#[tokio::test]
+async fn a_stream_let_go_before_its_upstream_answers_is_charged_its_asking_from_the_cache() {
+    let mut lending = cached();
+    let body = json!({"model": "a-model", "max_tokens": 64, "stream": true,
+                      "messages": [{"role": "user", "content": "x".repeat(4000)}]});
+    let (used, bytes) = let_go_unanswered(&mut lending, &body).await;
+    let reserved = (bytes * 3_750_000 + 64 * 15_000_000).div_ceil(1_000_000);
+    let from_the_cache = (bytes * 300_000).div_ceil(1_000_000);
+    assert_eq!(used.status, None, "its upstream never answered");
+    assert_eq!(
+        used.charged,
+        Some(from_the_cache),
+        "each byte as a token read from the cache, none answered"
+    );
+    assert!(
+        from_the_cache * 10 < reserved,
+        "{from_the_cache} against {reserved}"
+    );
+    assert_eq!(lending.spent("agents-1"), from_the_cache);
+}
+
+#[tokio::test]
+async fn a_request_not_streamed_let_go_before_its_upstream_answers_is_charged_its_reservation() {
+    let mut lending = cached();
+    // An answer not streamed heads it only once it is made, so one let
+    // go unanswered may have been made whole.
+    let body = json!({"model": "a-model", "max_tokens": 64,
+                      "messages": [{"role": "user", "content": "x".repeat(4000)}]});
+    let (used, bytes) = let_go_unanswered(&mut lending, &body).await;
+    let reserved = (bytes * 3_750_000 + 64 * 15_000_000).div_ceil(1_000_000);
+    assert_eq!(used.charged, Some(reserved));
+    assert_eq!(lending.spent("agents-1"), reserved);
+}
+
 #[tokio::test]
 async fn an_upstream_refusing_a_request_whole_charges_it_nothing() {
     let mut lending = capped(10.0);

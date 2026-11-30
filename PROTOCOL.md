@@ -3936,9 +3936,15 @@ charged nothing. One not answered whole, as a stream cut partway, whose
 upstream stated its tokens asked, as a stream's `message_start` does
 before any text, is charged those at their own prices and `max_tokens`
 answered, never under what it can have cost, since it may have been
-made whole upstream but never answers past its most. Any other, cut
-before it stated them or whole but never saying what it used, is
-charged its reservation.
+made whole upstream but never answers past its most. One asking
+`stream: true` whose upstream never answered, as one let go or cut
+while the relay stalled, is charged its body's every byte as a token
+read from the cache, and none answered: a stream heads its answer
+before it makes any, and a session asks again mostly what its cache
+holds. That is a fair charge, not a bound, so a cap isn't met by calls
+none answered. Any other, cut before it stated them, whole but never
+saying what it used, or not streamed and never answered, is charged
+its reservation.
 
 Before each, the lender reads spend-watch's word,
 `spend-watch/budgets.json` in the account's runtime folder. Where it
