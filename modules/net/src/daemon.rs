@@ -23,19 +23,20 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{self, Shared};
 use serde_json::Value;
 use ureq::Agent;
 
+use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::model::{self, Kept};
 use crate::record::Record;
 use crate::room;
 use crate::serve as served;
-use crate::sources::{airplay, hp, modem, samsung, sony, switch};
+use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
 use crate::time;
 
 /// How often the sources are read: the eero daemon's own pace, so each
@@ -47,6 +48,7 @@ const EVERY: Duration = Duration::from_secs(60);
 const PAGE: Duration = Duration::from_secs(2);
 
 pub fn run() -> Result<(), String> {
+    let started = Instant::now();
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .ok_or("XDG_RUNTIME_DIR isn't set")?;
@@ -79,6 +81,8 @@ pub fn run() -> Result<(), String> {
     let listener = serve::listen(&socket)
         .map_err(|error| format!("can't listen on {}: {error}", socket.display()))?;
     serve::accept(Arc::clone(&shared), listener);
+    // Said once its socket is served, so health times each restart by it.
+    eprintln!("net: ready in {} ms", started.elapsed().as_millis());
     let agent: Agent = Agent::config_builder()
         .timeout_global(Some(PAGE))
         .build()
@@ -103,8 +107,24 @@ pub fn run() -> Result<(), String> {
         "the minute's figures",
         "the record goes on without them",
     );
+    // How long eero's read and the switch's report have each stood, so a
+    // suspend never makes either look stopped.
+    let mut eero_stamp = awake::Stamp::default();
+    let mut switch_stamp = awake::Stamp::default();
     loop {
+        let now = time::now();
         let heard = read_eero(&eero);
+        let eero_age = eero_stamp.age(
+            heard.as_ref().ok().and_then(eero::stamp),
+            now,
+            Instant::now(),
+        );
+        let switch = read_switch(Path::new(switch::REPORT));
+        let switch_age = switch_stamp.age(
+            switch.as_ref().ok().map(|report| report.read_at),
+            now,
+            Instant::now(),
+        );
         let receivers = heard
             .as_ref()
             .map(sony::listed)
@@ -131,14 +151,16 @@ pub fn run() -> Result<(), String> {
         });
         let said = Said {
             eero: heard,
+            eero_age,
             modem: read_modem(&agent),
-            switch: read_switch(Path::new(switch::REPORT)),
+            switch,
+            switch_age,
             receivers,
             printers,
             apple_tvs,
             televisions,
         };
-        let mut network = collect::carried(said, time::now(), &mut kept);
+        let mut network = collect::carried(said, now, &mut kept);
         let earlier = history::read(figures.file(), network.collected_at);
         history::recall(&mut network, &earlier);
         room::work_out(&mut network);

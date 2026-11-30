@@ -4,8 +4,9 @@
 //! lost it for the minute systemd took to start it again, along with every
 //! source's carried state. Now the daemon and the switch's reader keep
 //! going, say once that a file can't be kept, again when the cause
-//! changes, and again when it is kept. What reads the files judges them by
-//! their age, so one left stale through a spell is never taken as now.
+//! changes, and again when it is kept. net judges eero's record and the
+//! switch's report by how long each has stood (src/awake.rs), so one left
+//! stale through a spell is soon taken as stopped.
 
 use std::ffi::OsString;
 use std::fs;

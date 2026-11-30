@@ -337,11 +337,18 @@ fn standalone(page: &str, start: usize) -> bool {
 /// it for the switch now, in seconds. The reader writes it each round, a
 /// minute apart and up to a couple of minutes when every page is tried
 /// again; an older report means it stopped writing, as it does through a
-/// full disk, or stopped.
+/// full disk, or stopped. It's held against how long the report has stood
+/// since net saw it change, while the machine was awake (src/awake.rs), so
+/// neither a suspend nor a round stamped as it began counts against it.
 const UNREPORTED: u64 = 5 * 60;
 
-/// The switch as its reader reported it, or why it isn't there.
-pub fn read(report: Result<Report, String>, now: u64) -> (Source, Option<Device>) {
+/// The switch as its reader reported it, or why it isn't there, with `age`
+/// how long the report has stood.
+pub fn read(
+    report: Result<Report, String>,
+    now: u64,
+    age: Option<u64>,
+) -> (Source, Option<Device>) {
     let what = "the switch's status pages, read by its own reader".to_owned();
     let report = report.and_then(|report| {
         if report.schema != SCHEMA {
@@ -349,7 +356,7 @@ pub fn read(report: Result<Report, String>, now: u64) -> (Source, Option<Device>
                 "its reader's report is {}, not {SCHEMA}",
                 report.schema
             ))
-        } else if now.saturating_sub(report.read_at) > UNREPORTED {
+        } else if age.is_some_and(|age| age > UNREPORTED) {
             Err("its reader's report stopped being written; \
                  see systemctl status net-switch"
                 .into())
@@ -620,7 +627,7 @@ mod tests {
     #[test]
     fn the_report_reads_into_one_switch() {
         let status = parse(&contract()).expect("the contract reads");
-        let (source, device) = read(Ok(answering(status)), 1_794_700_005);
+        let (source, device) = read(Ok(answering(status)), 1_794_700_005, Some(5));
         assert_eq!(source.state, SourceState::Answering);
         let device = device.expect("a switch");
         assert_eq!(device.id, "mac:02:00:00:00:00:30");
@@ -642,13 +649,31 @@ mod tests {
     #[test]
     fn a_report_long_unwritten_says_the_reader_stopped() {
         let status = parse(&contract()).expect("the contract reads");
-        let (fresh, _) = read(Ok(answering(status.clone())), 1_794_700_000 + UNREPORTED);
+        let (fresh, _) = read(
+            Ok(answering(status.clone())),
+            1_794_700_000 + UNREPORTED,
+            Some(UNREPORTED),
+        );
         assert_eq!(
             fresh.state,
             SourceState::Answering,
             "a report as old as a slow round allows wasn't taken as now"
         );
-        let (stale, device) = read(Ok(answering(status)), 1_794_700_001 + UNREPORTED);
+        let (woken, _) = read(
+            Ok(answering(status.clone())),
+            1_794_700_000 + 8 * 3600,
+            Some(60),
+        );
+        assert_eq!(
+            woken.state,
+            SourceState::Answering,
+            "a report a night's sleep made old by the wall clock was taken as stopped"
+        );
+        let (stale, device) = read(
+            Ok(answering(status)),
+            1_794_700_001 + UNREPORTED,
+            Some(UNREPORTED + 1),
+        );
         assert_eq!(
             stale.state,
             SourceState::Unreachable,
@@ -674,7 +699,7 @@ mod tests {
             reason: Some("no password is set for it".into()),
             status: None,
         };
-        let (source, device) = read(Ok(report), 1_794_700_005);
+        let (source, device) = read(Ok(report), 1_794_700_005, Some(5));
         assert_eq!(source.state, SourceState::SignedOut);
         assert_eq!(source.reason.as_deref(), Some("no password is set for it"));
         assert_eq!(
@@ -690,7 +715,7 @@ mod tests {
 
     #[test]
     fn no_report_reads_as_unreachable() {
-        let (source, device) = read(Err("its reader's report isn't there".into()), 10);
+        let (source, device) = read(Err("its reader's report isn't there".into()), 10, None);
         assert_eq!(source.state, SourceState::Unreachable);
         assert_eq!(source.since, Some(10));
         assert!(device.is_none(), "no report gave a device: {device:?}");

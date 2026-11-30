@@ -30,11 +30,22 @@ pub struct Read {
 /// net stops taking it for live, in seconds: three of the daemon's slowest
 /// network reads, five minutes apart while nothing listens. The daemon
 /// rewrites the record at each read eero answers, so an older one means
-/// it stopped writing, as it does through a full disk, or stopped.
+/// it stopped writing, as it does through a full disk, or stopped. It's
+/// held against how long the read has stood while the machine was awake
+/// (src/awake.rs), since the daemon's pace stops in a suspend too.
 const UNWRITTEN: u64 = 3 * 5 * 60;
 
-/// The record as the source says it, or why it isn't there.
-pub fn read(record: Result<Value, String>, now: u64) -> Read {
+/// When eero last read the network, as its record says.
+pub fn stamp(record: &Value) -> Option<u64> {
+    record
+        .get("read")
+        .and_then(Value::as_str)
+        .and_then(time::parse)
+}
+
+/// The record as the source says it, or why it isn't there, with `age`
+/// how long its read has stood.
+pub fn read(record: Result<Value, String>, now: u64, age: Option<u64>) -> Read {
     let record = match record {
         Ok(record) => record,
         Err(why) => {
@@ -53,14 +64,11 @@ pub fn read(record: Result<Value, String>, now: u64) -> Read {
             };
         }
     };
-    let read_at = record
-        .get("read")
-        .and_then(Value::as_str)
-        .and_then(time::parse);
+    let read_at = stamp(&record);
     let mut source = source(&record, read_at);
     if source.state == SourceState::Answering
         && let Some(at) = read_at
-        && now.saturating_sub(at) > UNWRITTEN
+        && age.is_some_and(|age| age > UNWRITTEN)
     {
         source.state = SourceState::Unreachable;
         source.since = Some(at);
@@ -560,7 +568,7 @@ mod tests {
     /// daemon writes them; the laptop also runs a virtual machine bridge,
     /// whose address eero happens to list first.
     fn laptop_at_home() -> Read {
-        read(Ok(laptop_record()), 1_794_092_100)
+        read(Ok(laptop_record()), 1_794_092_100, Some(0))
     }
 
     /// When the laptop's record says eero last answered.
@@ -593,13 +601,27 @@ mod tests {
 
     #[test]
     fn a_record_long_unwritten_says_eero_unheard_and_keeps_its_devices() {
-        let fresh = read(Ok(laptop_record()), LAPTOP_READ + UNWRITTEN);
+        let fresh = read(
+            Ok(laptop_record()),
+            LAPTOP_READ + UNWRITTEN,
+            Some(UNWRITTEN),
+        );
         assert_eq!(
             fresh.source.state,
             SourceState::Answering,
             "a record as old as eero's slowest reads allow wasn't taken as live"
         );
-        let stale = read(Ok(laptop_record()), LAPTOP_READ + UNWRITTEN + 1);
+        let woken = read(Ok(laptop_record()), LAPTOP_READ + 8 * 3600, Some(60));
+        assert_eq!(
+            woken.source.state,
+            SourceState::Answering,
+            "a record a night's sleep made old by the wall clock was taken as stopped"
+        );
+        let stale = read(
+            Ok(laptop_record()),
+            LAPTOP_READ + UNWRITTEN + 1,
+            Some(UNWRITTEN + 1),
+        );
         assert_eq!(
             (stale.source.state, stale.source.since),
             (SourceState::Unreachable, Some(LAPTOP_READ)),
@@ -623,7 +645,11 @@ mod tests {
         unreachable["cloud"] = json!({
             "state": "unreachable", "since": "2026-11-07T22:50:00Z", "reason": "timed out"
         });
-        let said = read(Ok(unreachable), LAPTOP_READ + 10 * UNWRITTEN);
+        let said = read(
+            Ok(unreachable),
+            LAPTOP_READ + 10 * UNWRITTEN,
+            Some(10 * UNWRITTEN),
+        );
         assert_eq!(
             said.source.reason.as_deref(),
             Some("timed out"),
@@ -693,6 +719,7 @@ mod tests {
                 }
             })),
             1_794_092_100,
+            None,
         );
         assert_eq!(
             read.internet,
@@ -726,6 +753,7 @@ mod tests {
                 }
             })),
             1_794_092_100,
+            None,
         );
 
         let carried = read.internet.and_then(|internet| internet.carried);
