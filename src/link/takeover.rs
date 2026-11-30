@@ -115,6 +115,36 @@ mod tests {
         assert!(seen.is_err(), "an ask older than the claim let it go");
     }
 
+    // Our round on #612 (F35, F61): an ask mark holding no mark was kept
+    // as unknown, so the first ask written over it stood for the one
+    // before, and the newer link that wrote it was refused.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_ask_over_a_mark_holding_none_takes_the_claim_over() {
+        let skiff = Memory::default();
+        skiff.garble_ask("kestrel");
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        assert_eq!(
+            asked,
+            Asked::Stood(None),
+            "a mark that holds none is no ask, and the next ask writes over it"
+        );
+        skiff.supersede("kestrel").expect("an ask writes over a mark holding none");
+        let seen = tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", asked)).await;
+        assert!(seen.is_ok(), "the newer ask went unseen for {PATIENCE:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_mark_garbled_after_the_claim_was_taken_is_looked_past() {
+        let skiff = Memory::default();
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        skiff.garble_ask("kestrel");
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, superseded(&skiff, "kestrel", asked)).await;
+        assert!(seen.is_err(), "a mark holding none let go a claim no link asked for");
+        skiff.supersede("kestrel").expect("an ask writes over a mark holding none");
+        let seen = tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", asked)).await;
+        assert!(seen.is_ok(), "the ask written over it went unseen for {PATIENCE:?}");
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_ask_unread_as_the_claim_was_taken_never_takes_it_over() {
         let skiff = Memory::default();
