@@ -1,21 +1,32 @@
 //! How the command line itself ends, before any node is asked: a wrong
-//! ask exits 64 and help or a bare `mycelium` exits 0, as core.nix's
-//! terminal kit has every command end (its docs/commands.md), rather
-//! than clap's own 2.
+//! ask exits 64 and help, the version or a bare `mycelium` exits 0, as
+//! core.nix's terminal kit has every command end (its docs/commands.md),
+//! rather than clap's own 2. Each is asked with a realm set and without,
+//! since a person's shell most often sets one.
 
 use std::process::{Command, Output};
 
-fn mycelium(words: &[&str]) -> Output {
+/// The realms each case is asked under: none, and one set as a shell sets
+/// it.
+const REALMS: [Option<&str>; 2] = [None, Some("work")];
+
+fn mycelium(words: &[&str], realm: Option<&str>) -> Output {
     let home = tempfile::tempdir().expect("a home");
-    Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    command
         .args(words)
         .env("HOME", home.path())
         .env("NO_COLOR", "1")
         .env_remove("MYCELIUM_REALM")
-        // No theme, so a failure's mark is the kit's plain one.
+        // No theme, journal or width of the shell running the tests, so a
+        // failure is drawn the same wherever they run.
         .env_remove("XDG_CONFIG_HOME")
-        .output()
-        .expect("mycelium runs")
+        .env_remove("JOURNAL_STREAM")
+        .env_remove("COLUMNS");
+    if let Some(realm) = realm {
+        command.env("MYCELIUM_REALM", realm);
+    }
+    command.output().expect("mycelium runs")
 }
 
 fn said(output: &[u8]) -> String {
@@ -23,58 +34,105 @@ fn said(output: &[u8]) -> String {
 }
 
 #[test]
-fn a_word_it_doesnt_know_is_asked_wrongly() {
-    let ran = mycelium(&["netwerks"]);
-    assert_eq!(ran.status.code(), Some(64), "{}", said(&ran.stderr));
-    let stderr = said(&ran.stderr);
-    // With no theme, the kit draws a failure's mark as its two cells of
-    // space, rather than clap's `error:`.
-    assert!(
-        stderr.starts_with("  ") && !stderr.contains("error:"),
-        "said as the kit says a failure: {stderr}"
-    );
-    assert!(stderr.contains("netwerks"), "it names the word: {stderr}");
-    assert!(
-        stderr.contains("try  mycelium --help"),
-        "it says what to try: {stderr}"
-    );
+fn a_word_it_doesnt_know_is_asked_wrongly_and_says_what_was_meant() {
+    for realm in REALMS {
+        let ran = mycelium(&["netwerks"], realm);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
+        // The kit's mark for a failure is its glyph or the console's
+        // stand-in, as TERM says, so only clap's own `error:` is looked
+        // for, and must be gone.
+        assert!(
+            !stderr.contains("error:"),
+            "said as the kit says a failure: {stderr}"
+        );
+        assert!(stderr.contains("netwerks"), "it names the word: {stderr}");
+        assert!(
+            stderr.contains("'networks'"),
+            "clap's suggestion stays: {stderr}"
+        );
+        assert!(
+            stderr.contains("try  mycelium --help"),
+            "it says what to try: {stderr}"
+        );
+    }
 }
 
 #[test]
 fn a_subcommands_wrong_flag_points_at_its_own_help() {
-    let ran = mycelium(&["networks", "--nope"]);
-    assert_eq!(ran.status.code(), Some(64), "{}", said(&ran.stderr));
+    for realm in REALMS {
+        let ran = mycelium(&["networks", "--nope"], realm);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
+        assert!(
+            stderr.contains("try  mycelium networks --help"),
+            "the help of the command it was asking: {stderr}"
+        );
+    }
+}
+
+#[test]
+fn a_missing_argument_is_named() {
+    let ran = mycelium(&["forge", "serve"], None);
     let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "{stderr}");
+    assert!(stderr.contains("--listen"), "which it wants: {stderr}");
     assert!(
-        stderr.contains("try  mycelium networks --help"),
-        "the help of the command it was asking: {stderr}"
+        stderr.contains("try  mycelium forge serve --help"),
+        "{stderr}"
     );
 }
 
 #[test]
-fn help_answers_on_stdout_and_ends_done() {
-    for words in [&["--help"][..], &["networks", "--help"], &["help"]] {
-        let ran = mycelium(words);
-        assert_eq!(ran.status.code(), Some(0), "{words:?}");
-        assert!(said(&ran.stdout).contains("Usage:"), "{words:?}");
-        assert!(ran.stderr.is_empty(), "{words:?}: {}", said(&ran.stderr));
+fn a_group_asked_with_none_of_its_commands_shows_its_help_and_is_asked_wrongly() {
+    for realm in REALMS {
+        let ran = mycelium(&["lend"], realm);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}");
+        assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+        assert!(
+            said(&ran.stderr).contains("mycelium lend"),
+            "{realm:?}: {}",
+            said(&ran.stderr)
+        );
+    }
+}
+
+#[test]
+fn help_and_the_version_answer_on_stdout_and_end_done() {
+    for realm in REALMS {
+        for words in [&["--help"][..], &["networks", "--help"], &["help"]] {
+            let ran = mycelium(words, realm);
+            assert_eq!(ran.status.code(), Some(0), "{words:?} {realm:?}");
+            assert!(said(&ran.stdout).contains("Usage:"), "{words:?}");
+            assert!(ran.stderr.is_empty(), "{words:?}: {}", said(&ran.stderr));
+        }
+        let ran = mycelium(&["--version"], realm);
+        assert_eq!(ran.status.code(), Some(0), "{realm:?}");
+        assert!(
+            said(&ran.stdout).starts_with("mycelium "),
+            "{}",
+            said(&ran.stdout)
+        );
+        assert!(ran.stderr.is_empty(), "{}", said(&ran.stderr));
     }
 }
 
 #[test]
 fn bare_says_what_it_is_and_where_its_help_is() {
-    let ran = mycelium(&[]);
-    assert_eq!(ran.status.code(), Some(0));
-    let stdout = said(&ran.stdout);
-    assert!(stdout.starts_with("mycelium: "), "{stdout}");
-    assert!(stdout.contains("mycelium networks"), "an example: {stdout}");
-    assert!(stdout.contains("mycelium --help"), "its help: {stdout}");
-    assert!(ran.stderr.is_empty(), "{}", said(&ran.stderr));
+    for realm in REALMS {
+        let ran = mycelium(&[], realm);
+        assert_eq!(ran.status.code(), Some(0), "{realm:?}");
+        let stdout = said(&ran.stdout);
+        assert!(stdout.starts_with("mycelium: "), "{stdout}");
+        assert!(stdout.contains("mycelium networks"), "an example: {stdout}");
+        assert!(stdout.contains("mycelium --help"), "its help: {stdout}");
+        assert!(ran.stderr.is_empty(), "{}", said(&ran.stderr));
+    }
 }
 
 #[test]
 fn a_failure_of_the_work_still_ends_one() {
-    let ran = mycelium(&["sessions"]);
+    let ran = mycelium(&["sessions"], None);
     assert_eq!(
         ran.status.code(),
         Some(1),
