@@ -1042,25 +1042,80 @@ Scope {
     property bool spotsSlicing: false
     property int spotsSlices: 0
 
-    // The spots, none made yet, made after frames in slices of the wake's
-    // budget, each keeping what those before made, so no key makes them:
-    // the first "bat" of a shell's life spent 82 ms making them, every
-    // later one 0 to 1 (Y2YBTS's lab, 2026-11-11). A key finds the spots
-    // made so far. Only while open, since a closed launcher's frames come
+    // Whether a closing left the spots to make again, until a making ends:
+    // one stopped by an opening, as a reopening within half a second of
+    // its closing or between the closing's slices stops it, is taken up
+    // after the opening's frames (spotsBegin). Nothing took it up while
+    // spots had been made once, so a part its daemon served since, as the
+    // battery's Health, could stay unfound from the root for the whole
+    // opening.
+    property bool spotsDue: false
+    // Whether a search read the spots before a making ended, so it's said
+    // again in place once it does (spotsListedAgain).
+    property bool spotsSearchedEarly: false
+    // Every making held where it stands, by a test (holdSpots), so an
+    // opening comes before a closing's making and a search before it ends.
+    property bool spotsHeld: false
+    // Whether a making the hold stopped wants taking up once it lets go,
+    // so the release takes up only what was asked while held: an
+    // opening's, a search's or a slice's.
+    property bool spotsRefused: false
+
+    // How many frames a making has waited for the opening's own work
+    // since its sources last woke a slice (spotsNext), the slice it last
+    // saw, and the most it waits, as openShown waits for its size.
+    property int spotsWaited: 0
+    property int spotsWakeTurn: 0
+    readonly property int spotsWaitedMost: 20
+
+    // The spots, none made yet or left due by a closing, made after frames
+    // in slices of the wake's budget, each keeping what those before made,
+    // so no key makes them: the first "bat" of a shell's life spent 82 ms
+    // making them, every later one 0 to 1 (Y2YBTS's lab, 2026-11-11). A
+    // key finds the spots made so far, and the search is said again once
+    // they're whole (spotsListedAgain). Only while open, since a closed launcher's frames come
     // at once (afterFrame), so a refresh's search would make them all as
     // the shell starts, reading the places a terminal's ask is still
     // reading cold; closed, spotsLater and the start's timer make them.
     function spotsBegin() {
-        if (spotsMade || spotsSlicing || !(open || opening))
+        if ((spotsMade && !spotsDue) || spotsSlicing || !(open || opening))
             return;
+        if (spotsHeld) {
+            spotsRefused = true;
+            return;
+        }
         spotsSlicing = true;
         spotsSlices = 0;
+        spotsWaited = 0;
+        // Said as it begins, so a check reading the rows made hears a
+        // making that's still going, not only one that ended.
+        Report.say("spots begun after frames");
         afterFrame(spotsNext);
     }
 
     function spotsNext() {
-        if (spotsMade || !(open || opening)) {
+        if ((spotsMade && !spotsDue) || spotsHeld || !(open || opening)) {
+            spotsRefused = spotsHeld && !(spotsMade && !spotsDue) && (open || opening);
             spotsSlicing = false;
+            return;
+        }
+        // Never in a frame the opening's own work holds, as a reopening
+        // soon after a closing makes them then: before an opening asked is
+        // drawn and timed, whose frame waits in the same list, or its rows
+        // count as the opening's (openDrawn); nor while its fill finds home
+        // or its sources wake, whose slices each take half a frame
+        // (wakeBudget), so two in one would overrun it. A waking that goes
+        // on is waited out whole, each slice it takes counting afresh; a
+        // wait that sees nothing move ends at as many frames as openShown
+        // waits, so an opening whose handler threw before its frame or its
+        // next slice was asked for doesn't keep it asking for more.
+        if (wakeTurn !== spotsWakeTurn) {
+            spotsWakeTurn = wakeTurn;
+            spotsWaited = 0;
+        }
+        if ((openAsked >= 0 || waking || fillFinding) && spotsWaited < spotsWaitedMost) {
+            spotsWaited += 1;
+            afterFrame(spotsNext);
             return;
         }
         spots = spotsFrom(false, KeyTimes.now() + wakeBudget);
@@ -1071,8 +1126,21 @@ Scope {
         }
         spotsSlicing = false;
         spotsMade = true;
+        spotsDue = false;
         spotsFreshened.restart();
         Report.say(`spots made after frames in ${spotsSlices} slices`);
+        // In a frame of its own, since this one spent the budget making.
+        afterFrame(spotsListedAgain);
+    }
+
+    // A search made while the spots were being made found only those made
+    // so far, so what's typed is said again in place once they're whole,
+    // or a spot made after its key stayed unfound while the letters stood.
+    function spotsListedAgain() {
+        const searched = spotsSearchedEarly;
+        spotsSearchedEarly = false;
+        if (searched && open && !asking && Fuzzy.plainly(typed).length >= spotsFewest)
+            reshow(held.length);
     }
 
     // The spots of one thing a place holds: a device collection's, each
@@ -1158,6 +1226,8 @@ Scope {
         spotsBegin();
         if (Fuzzy.plainly(letters).length < spotsFewest)
             return [];
+        if (!spotsMade || spotsDue)
+            spotsSearchedEarly = true;
         const found = [];
         for (const spot of spots) {
             // By its name, or else by a name it had.
@@ -9241,6 +9311,24 @@ Scope {
             root.askDone();
         }
 
+        // Holds every making of the spots where it stands, for a test to
+        // open the launcher before a closing's making, as a quick reopening
+        // does, and to search before the making ends; let go, it goes on as
+        // it would have.
+        function holdSpots(held: bool): void {
+            root.spotsHeld = held;
+            if (held)
+                return;
+            const refused = root.spotsRefused;
+            root.spotsRefused = false;
+            if (root.open || root.opening) {
+                if (refused)
+                    root.spotsBegin();
+            } else if (root.spotsDue || !root.spotsMade) {
+                root.spotsMadeClosed();
+            }
+        }
+
         // Says a program outside the shell, asked from the launcher, may put
         // a window up for Joel: its app ids, space apart, and how many ms
         // it may take (handing).
@@ -12106,6 +12194,7 @@ Scope {
             screenHere = focusedScreen;
             // Words typed for an ask, a talk's or a password, are never kept.
             trials.closed(asking || closing !== null ? "" : prompt.text);
+            spotsDue = true;
             spotsLater.restart();
             if (unlooked.length > 0 || unready.length > 0)
                 readying.start();
@@ -13289,6 +13378,7 @@ Scope {
         lookLetGo();
         openInto = "";
         landsOnFill = null;
+        spotsDue = true;
         spotsLater.restart();
         if (unlooked.length > 0 || unready.length > 0)
             readying.start();
@@ -14562,7 +14652,7 @@ Scope {
     property var spotsClosedSaid: ({ made: [], kept: [], slices: 0, took: 0, longest: 0 })
 
     function spotsMadeClosed() {
-        if (open || opening || spotsClosedSlicing)
+        if (open || opening || spotsClosedSlicing || spotsHeld)
             return;
         spotsClosedSlicing = true;
         spotsClosedSaid = { made: [], kept: [], slices: 0, took: 0, longest: 0 };
@@ -14580,6 +14670,11 @@ Scope {
             }
             return;
         }
+        // Held, it goes on from here once let go (holdSpots).
+        if (spotsHeld) {
+            spotsClosedSlicing = false;
+            return;
+        }
         const began = KeyTimes.now();
         spots = spotsFrom(false, began + wakeBudget);
         const took = KeyTimes.now() - began;
@@ -14594,6 +14689,8 @@ Scope {
         }
         spotsClosedSlicing = false;
         spotsMade = true;
+        spotsDue = false;
+        spotsSearchedEarly = false;
         spotsFreshened.restart();
         Report.say(`spots made while closed ${JSON.stringify(spotsClosedSaid)}`);
         if (textsAfterSpots) {
@@ -14620,7 +14717,8 @@ Scope {
 
         interval: 60000
         onTriggered: {
-            if (root.open || !root.spotsMade)
+            // Held, as every making is (holdSpots).
+            if (root.open || !root.spotsMade || root.spotsHeld)
                 return;
             root.madeSince("freshening");
             root.spots = root.spotsFrom(true);

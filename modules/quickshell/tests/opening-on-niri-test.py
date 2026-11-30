@@ -57,6 +57,10 @@ SPOTS_LATER = timedelta(milliseconds=500)
 # What the shell says as it makes a closing's spots while shut, or makes them again a minute
 # after (Launcher.qml's spotsMadeClosed and spotsFreshened).
 SPOTS_MADE_SHUT = ("spots made while closed ", "spots freshened while closed ")
+# Those, and what it says as an opening that came before a closing's making begins making the
+# spots after its frames and ends (Launcher.qml's spotsBegin and spotsNext): any of them in a
+# try lands rows not its own, the first said before any row is made.
+SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots begun after frames", "spots made after frames ")
 
 # How many closings and reopenings a case tries before a builder too busy to ask the reopening
 # within SPOTS_LATER fails it.
@@ -729,7 +733,7 @@ def test_a_viewers_command_line_makes_no_rows(shell: Shell) -> None:
         opening = viewers_line_opened(shell, timed)
         after = json.loads(shell.as_account(shell.ipc("made")))["rows"]
         said, _ = shell.said_since(began)
-        if not any(line.startswith(SPOTS_MADE_SHUT) for line in said):
+        if not any(line.startswith(SPOTS_MADE) for line in said):
             break
         closing = shell.mark()
         shell.close_launcher()
@@ -1489,7 +1493,7 @@ def made_by_others(shell: Shell, place: str) -> dict[str, int]:
         shell.launcher_ready()
         after = json.loads(shell.as_account(shell.ipc("made")))["rows"]
         said, _ = shell.said_since(began)
-        if not any(line.startswith(SPOTS_MADE_SHUT) for line in said):
+        if not any(line.startswith(SPOTS_MADE) for line in said):
             break
         closing = shell.mark()
         shell.close_launcher()
@@ -1922,7 +1926,8 @@ def test_a_reopening_puts_off_the_spots_its_closing_left(shell: Shell) -> None:
     Network's rows between its ask and its first frame (a gate of #2971, 2026-11-10). Niri is
     held from the closing until past that half second, so the reopening's first frame can't
     come before the spots are due, however quickly the shell turns. Rows follow only from a
-    place changed while shut, so the spots being made at all is what fails. Both toggles are
+    place changed while shut, so the closing's making as it reopens is what fails; the opening
+    taking that making up after its frame is as it should be. Both toggles are
     said down the launcher's socket from here, the reopening once the shell's log says it's
     closing: as two IPC calls, each starting a process, a busy builder took past the half
     second on every try (five gates, 10 to 12 November), and such a try shows nothing.

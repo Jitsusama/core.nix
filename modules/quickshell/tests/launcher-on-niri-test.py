@@ -6389,6 +6389,77 @@ def test_a_charge_told_in_batterys_step_is_said_there(shell: Shell, machine: Sta
     assert selected["side"] == "77%", selected
 
 
+def test_a_part_served_before_a_closing_is_found_from_the_root_at_the_next_opening(
+    shell: Shell, machine: StandIn
+) -> None:
+    """A part Power served before a closing is found from the root at the next opening.
+
+    A closing's spots are made in slices from half a second after it, and an opening that came
+    first stopped them, which nothing took up again once spots had been made, so a search found
+    only what the making before had. Here every making is held from before Battery's Health is
+    served, so the reopening comes before the closing's making and its letters before the
+    opening's; let go, the making ends and the search is said again. The spots are made whole
+    once first, as a shell long started has them, since a shell that never made them makes them
+    at any opening, and the case would pass on the fault.
+    """
+    where = "Machine \u203a Power \u203a Battery"
+
+    def health(shown: Json) -> bool:
+        """Say whether the battery's Health is listed, saying where it lives."""
+        return any(
+            thing["reads"].startswith("Health ") and where in thing["reads"]
+            for thing in shown["things"]
+        )
+
+    records = battery(80)
+    said = "92% of design"
+    row = {
+        "key": "row:power:health",
+        "thing": "power:health",
+        "place": "power",
+        "kind": "figure",
+        "order": 3,
+        "depth": 0,
+        "name": "Health",
+        "side": [{"said": said}],
+        "acts": [{"key": "verb:copy", "copy": said}],
+    }
+    records.append({"key": "row:power:health", "kind": "row", "row": row})
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    made = shell.mark()
+    shell.close_launcher()
+    shell.reported("spots made while closed", lambda _: True, made)
+    shell.as_account(shell.ipc("holdSpots", "true"))
+    try:
+        # Into Battery's own rows, as the charge case goes, since the battery answer lists its
+        # headline alone, so Health heard is seen as a row there.
+        shell.as_account(shell.ipc("toggle"))
+        shell.launcher_ready()
+        shell.type_in("machine", selecting="Machine")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Power" in shown["rows"])
+        shell.down_to("Power")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Battery" in shown["rows"])
+        shell.down_to("Battery")
+        shell.step_in()
+        shell.launcher_until(lambda shown: "Charge" in shown["rows"])
+        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+        assert machine.watching("place:power", deadline), "the shell never watched Power's rows"
+        machine.told(records, [])
+        shell.launcher_until(lambda shown: "Health" in shown["rows"])
+        shell.close_launcher()
+        shell.answer("health")
+        before = shell.showing()
+        assert not health(before), f"Health was found with its making held: {before['things']}"
+        shell.as_account(shell.ipc("holdSpots", "false"))
+        shell.launcher_until(health)
+    finally:
+        shell.as_account(shell.ipc("holdSpots", "false"))
+    shell.close_launcher()
+
+
 def heat(degrees: int) -> list[Json]:
     """Give Heat's headline and Processor row at `degrees`, as heat_rows.rs serves them."""
     said = f"{degrees}.0 \u00b0C"
