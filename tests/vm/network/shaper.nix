@@ -25,7 +25,7 @@ let
   # the client hasn't got: it says on while /run/call-is-on is there, each
   # second, in the runtime folder of an account other than root's, as the
   # real one does, closed to others as a real one is, so a shaper that
-  # can't read that folder hears no call.
+  # can't read that folder hears no call (calls-heard-stand-in.sh).
   callsHeard = {
     wantedBy = [ "multi-user.target" ];
     before = [ "shaper.service" ];
@@ -35,14 +35,7 @@ let
       RuntimeDirectoryMode = "0700";
     };
     path = [ pkgs.coreutils ];
-    script = ''
-      while true; do
-        if test -e /run/call-is-on; then said=on; else said=off; fi
-        echo "$said" > /run/user/65534/calls-heard.new
-        mv -f /run/user/65534/calls-heard.new /run/user/65534/calls-heard
-        sleep 1
-      done
-    '';
+    script = "exec ${lib.getExe pkgs.bash} ${./calls-heard-stand-in.sh} /run/user/65534";
   };
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
