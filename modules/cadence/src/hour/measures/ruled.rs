@@ -920,16 +920,18 @@ fn uncarded(text: &str) -> String {
 /// double quotes or backticks put by its quotes around three dots, so no
 /// claim inside one is read and no stop inside one ends a sentence. A
 /// quote left open is put back as written, since a stray quote mark would
-/// otherwise hide every claim after it. A mark after a backslash, as a
-/// JSON line's `\"`, is the quote's own text and neither opens nor closes
-/// one, so a claim quoted inside a ledger line passed on stays quoted.
+/// otherwise hide every claim after it. A double quote or backslash after
+/// a backslash, as a JSON line's `\"`, is text and neither opens nor
+/// closes a quote, so a claim quoted inside a ledger line passed on stays
+/// quoted. In a backtick span a backslash is plain text, as code spans
+/// read it, so a span ending in one still closes.
 fn unquoted(text: &str) -> String {
     let mut plain = String::new();
     let mut open: Option<(char, char, String)> = None;
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '\\' {
-            let escaped = chars.next_if(|next| ['"', '`', '\\'].contains(next));
+        if c == '\\' && !open.as_ref().is_some_and(|(opened, _, _)| *opened == '`') {
+            let escaped = chars.next_if(|next| ['"', '\\'].contains(next));
             let into = open.as_mut().map_or(&mut plain, |(_, _, quote)| quote);
             into.push(c);
             into.extend(escaped);

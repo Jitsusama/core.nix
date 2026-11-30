@@ -231,12 +231,19 @@ fn a_claim_quoted_inside_a_ledger_line_passed_on_isnt_the_senders() {
         None,
         "a claim inside a ledger line's escaped quotes was read as its sender's"
     );
-    // An escaped mark outside a quote opens none, so a claim after it is
-    // still read.
+    // An escaped mark outside a quote opens none, so it doesn't pair with
+    // a later quote and hide the claim between.
     assert_eq!(
-        unbacked(r#"I typed \" by mistake. Joel wants the lab shut."#).as_deref(),
+        unbacked(r#"The flag \"dark. Joel wants the lab shut. See "notes"."#).as_deref(),
         Some("Joel wants the lab shut."),
-        "an escaped quote mark hid the claim after it"
+        "an escaped quote mark paired with a later one and hid the claim between"
+    );
+    // A backslash ending a backtick span is code, not an escape, so the
+    // span still closes and the claim after it is read.
+    assert_eq!(
+        unbacked(r"Run `cd \` first. Joel wants the lab shut. Then `ls`.").as_deref(),
+        Some("Joel wants the lab shut."),
+        "a backslash ending a code span ate its closing mark and hid the claim"
     );
 }
 
