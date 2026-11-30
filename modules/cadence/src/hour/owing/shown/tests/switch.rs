@@ -220,10 +220,17 @@ fn a_new_reply_unjudged_after(last: Live) {
 }
 
 /// A change judged running while its line stays red never awaited a
-/// switch, so a later fix its owner names, merged but not yet switched,
-/// waits two days from its own reply rather than none.
+/// switch, nor did a reply carried as merged and then judged running or
+/// not merged, so a later fix its owner names, merged but not yet
+/// switched, waits two days from its own reply rather than none.
 #[test]
 fn a_fix_named_after_one_that_ran_gets_its_own_wait() {
+    for between in [None, Some(Live::Runs), Some(Live::No)] {
+        a_fix_named_after_one_that_ran(between);
+    }
+}
+
+fn a_fix_named_after_one_that_ran(between: Option<Live>) {
     let mut ledger = Vec::new();
     let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let filed = start_of("2026-11-14");
@@ -245,14 +252,22 @@ fn a_fix_named_after_one_that_ran_gets_its_own_wait() {
         NOW + 3600,
     );
     judge(&mut ledger, &judged("Fixed: core #7196.", Live::Runs));
+    let mut heard = vec![first];
+    if let Some(live) = between {
+        let middle = reply(NOW + LIVE_WITHIN, "core #7198");
+        heard.push(middle);
+        let _ = hear(&mut ledger, &questions, &heard, NOW + LIVE_WITHIN + 600);
+        judge(&mut ledger, &judged("Fixed: core #7198.", live));
+    }
     let later = NOW + 3 * LIVE_WITHIN;
-    let second = reply(later, "core #7197");
-    let _ = hear(&mut ledger, &questions, &[first, second], later + 600);
+    heard.push(reply(later, "core #7197"));
+    let _ = hear(&mut ledger, &questions, &heard, later + 600);
     judge(&mut ledger, &judged("Fixed: core #7197.", Live::Merged));
     assert!(
         ledger[0].shown.awaits_switch(later + 3600)
             && !ledger[0].shown.awaits_switch(later + LIVE_WITHIN),
-        "a fix named after one that ran waited on its switch from the wrong reply: {:?}",
+        "a fix named after one that ran, with {between:?} between, waited on its switch \
+         from the wrong reply: {:?}",
         ledger[0].shown.merged_at
     );
 }

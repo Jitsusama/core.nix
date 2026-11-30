@@ -617,6 +617,11 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
             // wait (#7611's sixth round, F181).
             if *now == Live::Merged {
                 entry.shown.merged_at.get_or_insert(*at);
+            } else if entry.shown.merged_at == Some(*at) {
+                // A wait this word started, carried before it was judged or
+                // merged before it ran, ends with its awaiting, so the next
+                // fix merged gets its own (#7611's seventh round, F204).
+                entry.shown.merged_at = None;
             }
         }
     }
