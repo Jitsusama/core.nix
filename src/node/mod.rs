@@ -23255,13 +23255,13 @@ esac
     /// Once `file` is there, as a watch of its folder tells it.
     async fn once_made(file: PathBuf) {
         use notify::Watcher as _;
-        let (telling, mut told) = tokio::sync::mpsc::unbounded_channel();
-        let mut watch = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
+        let (telling, mut told) = mpsc::unbounded_channel();
+        let mut folders = crate::watching::watcher(move |_: notify::Result<notify::Event>| {
             let _ = telling.send(());
         })
         .expect("a watch is made");
         let folder = file.parent().expect("its folder");
-        watch
+        folders
             .watch(folder, notify::RecursiveMode::NonRecursive)
             .expect("its folder is watched");
         let there = async {
