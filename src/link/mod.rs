@@ -9514,17 +9514,17 @@ mod tests {
         })
         .await;
 
-        // The session ends here while the carries still can't be read, so
-        // the pass its end brings keeps the word; then the read passes.
-        let failed = skiff.told_reads_failed();
-        skiff.start_here("moved", session, false);
+        // The pass zz-after's keeping brings fails too, judging the word
+        // and its own; then the session ends here and the read passes,
+        // neither telling a change.
         let judged = tokio::time::timeout(PATIENCE, async {
-            while skiff.told_reads_failed() == failed {
+            while skiff.told_reads_failed() < 2 {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })
         .await;
-        assert!(judged.is_ok(), "the end brought no pass over the unkept");
+        assert!(judged.is_ok(), "zz-after's keeping brought no pass over the unkept");
+        skiff.miss_start("moved", session, false);
         skiff.mend_told_reads_unseen();
         until(&skiff, |store| {
             store
