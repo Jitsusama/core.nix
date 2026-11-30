@@ -115,6 +115,41 @@
       "verdict": "nothing"
     },
     {
+      "name": "his robots two sentences before the stop ask nothing of them either",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> the robots say you agree. I asked around. We should stop shipping on Fridays.",
+      "verdict": "nothing"
+    },
+    {
+      "name": "a dot inside a version, a file or a host parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents bumped us to v1.2.3 in config.yaml on build.example.com and it broke e.g. the deploy, stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a wrapped line or a list parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents keep\n- reopening our PRs\n- pushing to main\n- force pushing over reviews\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a markdown link to his bots keeps their name",
+      "platform": "markdown",
+      "author": "someone",
+      "text": "@jitsusama your [bots](https://github.com/example/repo/pulls) keep pushing, stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a stray angle bracket takes no words with it",
+      "platform": "markdown",
+      "author": "someone",
+      "text": "@jitsusama with < 3 reviewers your agents merged https://example.com/x> again, stop them",
+      "verdict": "stop-asked"
+    },
+    {
       "name": "wondering whether the safe word still works",
       "platform": "slack",
       "author": "U0OTHER001",

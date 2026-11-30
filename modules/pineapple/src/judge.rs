@@ -371,8 +371,11 @@ const AGENTS: [&str; 11] = [
 /// stood in his For You as an ask to stop everything until he dismissed
 /// it. The next sentence still counts, since "Your agents keep pushing.
 /// Can you stop them?" and "stop! Your robots keep pushing" both ask.
-/// Sentences are counted, not words, so a long ask still asks, and a link
-/// or a mention is taken out first, as it's no sentence of its own.
+/// Sentences are counted, not words, so a long ask still asks, and a
+/// Slack link or mention is taken out first, as it's no sentence of its
+/// own. A sentence ends only where a stop is plainly meant (`sentences`),
+/// so a dot in a version, a file or an address, a wrapped line or a list
+/// never parts an ask: when unsure, the two words stay together.
 fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
     let sentences: Vec<(bool, bool)> = sentences(&unlinked(own))
@@ -399,9 +402,11 @@ fn asks_to_stop(own: &str) -> bool {
     })
 }
 
-/// `text` with its links and mentions taken out: a span in angle brackets
-/// as Slack sends one, keeping only a link's label after its bar, and any
-/// bare address, so that the dots in one never part a sentence.
+/// `text` with Slack's links and mentions taken out: a span in angle
+/// brackets as Slack sends one, keeping only a link's label after its
+/// bar. A span counts only when what it points at holds no space, as
+/// Slack's never do, so a stray `<` in prose, as "3 < 4", never runs to
+/// the next `>` and takes the words between.
 fn unlinked(text: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut rest = text;
@@ -409,7 +414,11 @@ fn unlinked(text: &str) -> String {
         kept.push_str(&rest[..start]);
         let after = &rest[start + 1..];
         let span = after.find('>').map(|end| &after[..end]);
-        let marked = |span: &str| span.starts_with(['@', '#', '!']) || span.contains("://");
+        let marked = |span: &str| {
+            let target = span.split_once('|').map_or(span, |(target, _)| target);
+            !target.contains(char::is_whitespace)
+                && (target.starts_with(['@', '#', '!']) || target.contains(':'))
+        };
         if let Some(span) = span.filter(|span| marked(span)) {
             kept.push(' ');
             kept.push_str(span.split_once('|').map_or("", |(_, label)| label));
@@ -421,22 +430,36 @@ fn unlinked(text: &str) -> String {
         }
     }
     kept.push_str(rest);
-    kept.split_inclusive(char::is_whitespace)
-        .map(|piece| {
-            if piece.contains("://") {
-                &piece[piece.trim_end().len()..]
-            } else {
-                piece
-            }
-        })
-        .collect()
+    kept
 }
 
 /// The sentences of `text`, parted at a full stop, a question or an
-/// exclamation mark and a line's end, holding only those with a word in
-/// them, so "agents...they" is two sentences side by side, not four.
-fn sentences(text: &str) -> Vec<&str> {
-    text.split(['.', '!', '?', '\n'])
+/// exclamation mark with a space or the end after it, and at a blank line,
+/// holding only those with a word in them. A dot inside a word, as in
+/// v1.2.3, config.yaml or an address, parts nothing, nor does one line's
+/// end, as a wrapped comment or a list goes on, so "agents...they" and
+/// "agents. Can you stop them" are each two sentences side by side.
+fn sentences(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut found = Vec::new();
+    let mut sentence = String::new();
+    for (at, &mark) in chars.iter().enumerate() {
+        let next = chars.get(at + 1).copied();
+        let ends = matches!(mark, '.' | '!' | '?')
+            && next.is_none_or(|next| next.is_whitespace() || matches!(next, '.' | '!' | '?'));
+        let blank = mark == '\n'
+            && chars[at + 1..]
+                .iter()
+                .take_while(|after| after.is_whitespace())
+                .any(|after| *after == '\n');
+        sentence.push(mark);
+        if ends || blank {
+            found.push(std::mem::take(&mut sentence));
+        }
+    }
+    found.push(sentence);
+    found
+        .into_iter()
         .filter(|sentence| sentence.chars().any(char::is_alphanumeric))
         .collect()
 }
