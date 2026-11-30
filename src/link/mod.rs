@@ -9849,10 +9849,7 @@ mod tests {
             "a key not had takes nothing back and says nothing"
         );
         assert!(!working.exists(), "the failing key was asked first");
-        assert!(
-            started.elapsed() >= every,
-            "it is handed again after every"
-        );
+        assert!(started.elapsed() >= every, "it is handed again after every");
         assert_eq!(again.key, first.key, "with the key had again");
         cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
         assert!(
