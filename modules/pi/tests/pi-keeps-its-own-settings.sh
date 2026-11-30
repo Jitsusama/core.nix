@@ -2,8 +2,9 @@
 # Runs pi's settings program (modules/pi/settings.nix) over a settings file
 # as pi leaves it. Core's settings go in and every key pi wrote stays; a
 # file already holding them isn't written again; one that isn't JSON is
-# refused and left as it was; a missing one is made; and a machine's own
-# settings, given to the second program, go in beside core's.
+# refused and left as it was; a missing one is made; a machine's own
+# settings, given to the second program, go in beside core's; and one
+# dropped from the declaration goes, unless changed since or unrecorded.
 # usage: pi-keeps-its-own-settings.sh <core's program> <a machine's program>
 set -euo pipefail
 
@@ -70,8 +71,15 @@ mv "$work/changed" "$file"
 holds '.aMachinesOwn == "picked-in-pi"' "a value pi wrote over a dropped setting was taken away"
 
 # With no record of what was declared, as at the first switch keeping one,
-# nothing goes.
+# nothing goes, though the setting was declared and is dropped now.
+"$machines" "$file"
 rm "$file.declared"
-echo '{"aMachinesOwn":"here"}' > "$file"
 "$program" "$file"
 holds '.aMachinesOwn == "here"' "a setting went with no record that it was ever declared"
+
+# A record that isn't one JSON object is no record: nothing goes, and the
+# switch carries on.
+"$machines" "$file"
+echo '{"aMachinesOwn":"here"} {}' > "$file.declared"
+"$program" "$file" || fail "a broken record of what was declared stopped the switch"
+holds '.aMachinesOwn == "here"' "a setting went on a broken record"

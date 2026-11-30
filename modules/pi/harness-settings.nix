@@ -33,7 +33,12 @@ in
   config.home.activation.piHarnessTakesItsSettings = lib.mkIf (settings != { }) (
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       run ${
-        lib.getExe (import ./settings.nix { inherit pkgs settings; })
+        lib.getExe (
+          import ./settings.nix {
+            inherit pkgs settings;
+            forgets = false;
+          }
+        )
       } ${lib.escapeShellArg "${config.xdg.configHome}/pi/agentic-harness.pi/config.json"} || :
     ''
   );

@@ -37,15 +37,17 @@ fi
 file=$1
 # What was declared at the last switch, so a setting since dropped from the
 # declaration leaves pi's file rather than outliving the revert that
-# dropped it.
+# dropped it. A program that forgets nothing keeps no such record.
 ledger=$file.declared
+forgets=${FORGETS:-yes}
 mkdir -p "$(dirname "$file")"
 current='{}'
 if [ -s "$file" ]; then
   current=$(cat "$file")
 fi
 before='{}'
-if [ -s "$ledger" ] && jq -e 'type == "object"' "$ledger" > /dev/null 2>&1; then
+if [ "$forgets" = yes ] && [ -s "$ledger" ] &&
+  jq -se 'length == 1 and (.[0] | type == "object")' "$ledger" > /dev/null 2>&1; then
   before=$(cat "$ledger")
 fi
 merged=$(mktemp "$file.XXXXXX")
@@ -69,6 +71,14 @@ if ! jq --slurpfile declared "$DECLARED" --argjson before "[$before]" "$forget" 
   echo "pi-settings: $file isn't JSON, so it's left as it is" >&2
   exit 1
 fi
+# Written only when something changed, so pi's file keeps its time.
+if ! { [ -s "$file" ] && cmp -s <(jq -S . <<< "$current") <(jq -S . "$merged"); }; then
+  chmod 0644 "$merged"
+  mv "$merged" "$file"
+fi
+# The record moves only after pi's file, so a switch cut between the two
+# drops the setting at the next one rather than forgetting it was declared.
+[ "$forgets" = yes ] || exit 0
 was=$(jq -S . <<< "$before")
 now=$(jq -S . "$DECLARED")
 if [ "$now" != "$was" ]; then
@@ -76,9 +86,3 @@ if [ "$now" != "$was" ]; then
   chmod 0644 "$kept"
   mv "$kept" "$ledger"
 fi
-# Written only when something changed, so pi's file keeps its time.
-if [ -s "$file" ] && cmp -s <(jq -S . <<< "$current") <(jq -S . "$merged"); then
-  exit 0
-fi
-chmod 0644 "$merged"
-mv "$merged" "$file"
