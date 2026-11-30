@@ -1,0 +1,504 @@
+{
+  "system": {
+    "runs": ["system"],
+    "about": "how the whole system stands"
+  },
+  "parts": [
+    {
+      "name": "mycelium",
+      "about": "the network of cells, machines and messages",
+      "nouns": [
+        {
+          "name": "cell",
+          "plural": "cells",
+          "about": "a session at work on a hypha",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["mycelium", "cells"],
+              "about": "every cell, or what one is"
+            },
+            {
+              "name": "new",
+              "runs": ["mycelium", "sprout"],
+              "about": "starts a cell on a link or words"
+            },
+            {
+              "name": "talk",
+              "runs": ["mycelium", "steer"],
+              "about": "steers a cell from standard input"
+            },
+            {
+              "name": "move",
+              "runs": ["mycelium", "carry"],
+              "about": "carries a cell to another machine"
+            }
+          ]
+        },
+        {
+          "name": "network",
+          "plural": "networks",
+          "about": "the networks the cells share",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["mycelium", "networks"],
+              "about": "the networks as a tree, or one"
+            }
+          ]
+        },
+        {
+          "name": "receptor",
+          "plural": "receptors",
+          "about": "what feeds the cells from outside",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["mycelium", "receptors"],
+              "about": "how each receptor stands"
+            }
+          ]
+        },
+        {
+          "name": "message",
+          "plural": "messages",
+          "about": "what the cells say on the mesh",
+          "actions": [
+            { "name": "list", "runs": ["mycelium", "messages"], "about": "the latest messages" },
+            {
+              "name": "new",
+              "runs": ["mycelium", "send"],
+              "about": "sends one, as a session would"
+            }
+          ]
+        },
+        {
+          "name": "job",
+          "plural": "jobs",
+          "about": "heavy work, placed where it suits",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["jobs-broker", "status"],
+              "about": "what's running and waiting"
+            },
+            {
+              "name": "new",
+              "runs": ["elsewhere", "run"],
+              "about": "runs one wherever it's placed"
+            },
+            {
+              "name": "place",
+              "runs": ["mycelium", "place"],
+              "about": "says which machine it should go to"
+            },
+            { "name": "night", "runs": ["night-shift", "run"], "about": "runs the night's work" }
+          ]
+        },
+        {
+          "name": "spend",
+          "about": "what AI use has cost",
+          "actions": [
+            { "name": "show", "runs": ["spend-watch", "show"], "about": "how spend stands now" },
+            {
+              "name": "list",
+              "runs": ["spend-watch", "sessions"],
+              "about": "what each session cost"
+            },
+            { "name": "report", "runs": ["spend-watch", "report"], "about": "a period's report" },
+            {
+              "name": "budget",
+              "runs": ["spend-watch", "budgets"],
+              "about": "each budget against its allowance"
+            },
+            {
+              "name": "finding",
+              "runs": ["spend-watch", "findings"],
+              "about": "what's worth a look"
+            }
+          ]
+        },
+        {
+          "name": "harness",
+          "about": "the pi packages agents run on",
+          "actions": [
+            {
+              "name": "show",
+              "runs": ["pi-packages", "status"],
+              "about": "which version each runs"
+            },
+            {
+              "name": "update",
+              "runs": ["pi-packages", "update"],
+              "about": "takes each package's newest"
+            },
+            {
+              "name": "hold",
+              "runs": ["pi-packages", "hold"],
+              "about": "keeps a package where it is"
+            },
+            {
+              "name": "release",
+              "runs": ["pi-packages", "release"],
+              "about": "lets a held package move"
+            }
+          ]
+        },
+        {
+          "name": "fence",
+          "about": "the sandbox an agent's command runs in",
+          "actions": [{ "name": "run", "runs": ["pi-fence"], "about": "runs a command inside it" }]
+        },
+        {
+          "name": "secret",
+          "plural": "secrets",
+          "about": "work secrets an agent asks for",
+          "actions": [
+            { "name": "list", "runs": ["secret-asks", "received"], "about": "the asks received" },
+            {
+              "name": "ask",
+              "runs": ["secret-asks", "ask"],
+              "about": "asks for one, for one command"
+            }
+          ]
+        },
+        {
+          "name": "pineapple",
+          "about": "the safe word that stops agents",
+          "actions": [
+            { "name": "list", "runs": ["pineapple", "stops"], "about": "the stops in force" },
+            {
+              "name": "resume",
+              "runs": ["pineapple", "resume"],
+              "about": "lets stopped agents go on"
+            },
+            { "name": "end", "runs": ["pineapple", "stop"], "about": "stops agents now" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "solum",
+      "about": "the machines and what's plugged into them",
+      "nouns": [
+        {
+          "name": "machine",
+          "plural": "machines",
+          "about": "a machine of the realm",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["mycelium", "machines"],
+              "about": "what each machine is, or one"
+            },
+            {
+              "name": "offer",
+              "runs": ["mycelium", "offers"],
+              "about": "machines the providers could make"
+            },
+            {
+              "name": "balance",
+              "runs": ["mycelium", "balance"],
+              "about": "how evenly they carry work"
+            },
+            { "name": "update", "runs": ["update-to-main"], "about": "takes this machine to main" }
+          ]
+        },
+        {
+          "name": "disk",
+          "plural": "disks",
+          "about": "the disk and what guards it",
+          "actions": [
+            {
+              "name": "show",
+              "runs": ["disk-guard", "status"],
+              "about": "how full it is, and why"
+            },
+            { "name": "plan", "runs": ["disk-guard", "plan"], "about": "what a sweep would clear" },
+            {
+              "name": "journal",
+              "runs": ["disk-guard", "journal"],
+              "about": "what was cleared, and when"
+            },
+            {
+              "name": "explain",
+              "runs": ["disk-guard", "explain"],
+              "about": "why a path is kept or cleared"
+            },
+            { "name": "keep", "runs": ["disk-guard", "keeps"], "about": "the paths kept" },
+            {
+              "name": "clear",
+              "runs": ["disk-guard", "clear"],
+              "about": "clears what the plan says"
+            },
+            {
+              "name": "footprint",
+              "runs": ["disk-guard", "footprint"],
+              "about": "what each owner holds"
+            },
+            {
+              "name": "thaw",
+              "runs": ["disk-guard", "thaw"],
+              "about": "lets a frozen writer go on"
+            }
+          ]
+        },
+        {
+          "name": "device",
+          "plural": "devices",
+          "about": "what's plugged in or paired",
+          "actions": [
+            { "name": "list", "runs": ["device-check"], "about": "how each device stands" },
+            { "name": "restart", "runs": ["bluetooth-again"], "about": "brings Bluetooth back" }
+          ]
+        },
+        {
+          "name": "boot",
+          "plural": "boots",
+          "about": "how the machine started and stopped",
+          "actions": [
+            { "name": "show", "runs": ["health", "boot"], "about": "how the last boot went" },
+            {
+              "name": "list",
+              "runs": ["last-seconds"],
+              "about": "the last seconds before each stop"
+            },
+            { "name": "error", "runs": ["firmware-errors"], "about": "the firmware's errors" }
+          ]
+        },
+        {
+          "name": "firmware",
+          "about": "the firmware's settings",
+          "actions": [
+            {
+              "name": "show",
+              "runs": ["firmware-settings", "check"],
+              "about": "whether they're as declared"
+            },
+            {
+              "name": "apply",
+              "runs": ["firmware-settings", "apply"],
+              "about": "sets them as declared"
+            },
+            { "name": "edit", "runs": ["firmware-settings", "set"], "about": "sets one" }
+          ]
+        },
+        {
+          "name": "lan",
+          "about": "the network this machine is on",
+          "actions": [
+            { "name": "show", "runs": ["net"], "about": "how the network stands" },
+            { "name": "list", "runs": ["net", "devices"], "about": "the devices on it" },
+            { "name": "uplink", "runs": ["net", "uplink"], "about": "how the way out stands" },
+            { "name": "shape", "runs": ["shaper", "status"], "about": "how traffic is shaped" }
+          ]
+        },
+        {
+          "name": "wifi",
+          "about": "the wireless network",
+          "actions": [
+            {
+              "name": "sign-in",
+              "runs": ["wifid-sign-in"],
+              "about": "signs in to a captive portal"
+            }
+          ]
+        },
+        {
+          "name": "screen",
+          "plural": "screens",
+          "about": "the screen and its lock",
+          "actions": [
+            { "name": "show", "runs": ["screen-kept"], "about": "whether it's kept awake" },
+            { "name": "lock", "runs": ["lock-screen"], "about": "locks it now" }
+          ]
+        },
+        {
+          "name": "light",
+          "plural": "lights",
+          "about": "the desk light",
+          "actions": [
+            { "name": "show", "runs": ["litra", "status"], "about": "how the light is set" },
+            { "name": "on", "runs": ["litra", "on"], "about": "turns it on" },
+            { "name": "off", "runs": ["litra", "off"], "about": "turns it off" }
+          ]
+        },
+        {
+          "name": "keyboard",
+          "plural": "keyboards",
+          "about": "the keyboard's layout",
+          "actions": [{ "name": "show", "runs": ["ergodox"], "about": "the keyboard's layers" }]
+        },
+        {
+          "name": "call",
+          "plural": "calls",
+          "about": "a call in progress",
+          "actions": [{ "name": "show", "runs": ["a-call-is-on"], "about": "whether a call is on" }]
+        },
+        {
+          "name": "dictation",
+          "about": "speech typed as words",
+          "actions": [
+            {
+              "name": "toggle",
+              "runs": ["dictation", "toggle"],
+              "about": "starts or stops listening"
+            },
+            { "name": "watch", "runs": ["dictation", "watch"], "about": "follows what it hears" }
+          ]
+        },
+        {
+          "name": "capture",
+          "plural": "captures",
+          "about": "recordings of the screen or camera",
+          "actions": [
+            { "name": "new", "runs": ["record-window"], "about": "records a window" },
+            { "name": "camera", "runs": ["camera"], "about": "opens the camera" }
+          ]
+        },
+        {
+          "name": "file",
+          "plural": "files",
+          "about": "files opened lately",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["recent-files", "list"],
+              "about": "the files opened lately"
+            },
+            { "name": "read", "runs": ["reader"], "about": "reads one, set for reading" }
+          ]
+        },
+        {
+          "name": "location",
+          "about": "where this machine is",
+          "actions": [
+            { "name": "show", "runs": ["location"], "about": "where it's taken to be" },
+            { "name": "edit", "runs": ["location", "set"], "about": "says where it is" },
+            {
+              "name": "follow",
+              "runs": ["clock-follows", "follow"],
+              "about": "has the clock follow it"
+            }
+          ]
+        },
+        {
+          "name": "key",
+          "plural": "keys",
+          "about": "keys the password manager holds",
+          "actions": [
+            { "name": "list", "runs": ["passwords", "keys"], "about": "the keys it holds" }
+          ]
+        },
+        {
+          "name": "launcher",
+          "about": "the launcher on the desktop",
+          "actions": [
+            { "name": "show", "runs": ["launcher", "show"], "about": "opens it" },
+            { "name": "do", "runs": ["launcher", "do"], "about": "does one of its acts" },
+            { "name": "say", "runs": ["launcher-say"], "about": "says something in it" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "arboretum",
+      "about": "the code and its checks",
+      "nouns": [
+        {
+          "name": "repo",
+          "plural": "repos",
+          "about": "a repository on this machine",
+          "actions": [
+            { "name": "list", "runs": ["repos"], "about": "every repository, or one" },
+            { "name": "health", "runs": ["code-health"], "about": "how messy each one is" }
+          ]
+        },
+        {
+          "name": "check",
+          "plural": "checks",
+          "about": "what proves a change before it merges",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["merge-net", "status"],
+              "about": "how the merge net stands"
+            },
+            {
+              "name": "needs",
+              "runs": ["merge-net", "needs"],
+              "about": "whether it needs VM tests"
+            },
+            {
+              "name": "ready",
+              "runs": ["merge-net", "ready"],
+              "about": "whether a change may merge"
+            },
+            { "name": "again", "runs": ["merge-net", "run-again"], "about": "runs the net again" },
+            {
+              "name": "run",
+              "runs": ["nix-offload", "there"],
+              "about": "builds checks on a builder"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "radix",
+      "about": "the home network and the accounts",
+      "nouns": [
+        { "name": "eero", "about": "the home network's routers", "runs": ["eero"] },
+        { "name": "onepassword", "about": "the password manager", "runs": ["passwords"] }
+      ]
+    },
+    {
+      "name": "flumen",
+      "about": "what the machines record as they run",
+      "nouns": [
+        {
+          "name": "flumen",
+          "about": "the spans and traces collected",
+          "actions": [
+            { "name": "span", "runs": ["collector", "spans"], "about": "the spans collected" },
+            { "name": "trace", "runs": ["collector", "traces"], "about": "the traces collected" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "vita",
+      "about": "how well everything lives",
+      "nouns": [
+        {
+          "name": "vita",
+          "about": "the machine's health",
+          "actions": [
+            { "name": "show", "runs": ["health"], "about": "how the machine is" },
+            { "name": "watch", "runs": ["health", "follow"], "about": "follows it as it changes" },
+            { "name": "memory", "runs": ["health", "memory"], "about": "where the memory went" },
+            { "name": "died", "runs": ["health", "died"], "about": "what died, and why" },
+            { "name": "busy", "runs": ["health", "busy"], "about": "what's keeping it busy" },
+            {
+              "name": "service",
+              "runs": ["health", "services"],
+              "about": "how each service stands"
+            },
+            { "name": "tool", "runs": ["health", "tools"], "about": "how each tool stands" },
+            { "name": "pain", "runs": ["pain-points"], "about": "what keeps hurting" },
+            { "name": "lag", "runs": ["lag-watch"], "about": "where the desktop lags" },
+            { "name": "load", "runs": ["load-proof"], "about": "how it holds up under load" },
+            {
+              "name": "call",
+              "runs": ["call-under-load"],
+              "about": "how a call holds up under load"
+            },
+            { "name": "shell", "runs": ["shell-weighs"], "about": "what the shell weighs" },
+            { "name": "cadence", "runs": ["cadence"], "about": "how fast work lands" },
+            { "name": "key", "runs": ["pi-keys"], "about": "the keys agents hold" }
+          ]
+        }
+      ]
+    }
+  ]
+}

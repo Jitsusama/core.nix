@@ -1,0 +1,215 @@
+//! Where a line of omni's goes, read before the kit sees it: to the kit,
+//! which answers omni's own help, version and refusals and runs a bare
+//! part or noun, or straight to the command an action routes to, which
+//! omni becomes with every word after the action, its flags included
+//! (docs/commands.md, One Command). The kit can't make that split
+//! itself, since it reads `--format` after a word that hands words on
+//! as the program's, and omni's help must answer `--format json` there.
+
+use terminal_kit::{Colour, Exit, Failure, Format, Shared};
+
+use crate::table::Table;
+
+/// What omni does with a line.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Plan {
+    /// The kit reads it: help, the version, a bare part or noun, or a
+    /// word no line of the table answers to.
+    Kit,
+    /// omni becomes `words`; every word after `end`, the action or a
+    /// noun run whole, is the command's.
+    Run { words: Vec<String>, end: String },
+    /// A flag before the action that omni won't pass on, refused with 64.
+    Refuse { flag: String, end: String },
+}
+
+/// The shared flags that take the word after them as their value.
+const VALUED: [&str; 2] = ["--format", "--color"];
+
+/// Plans a line: the words after `omni`.
+pub fn plan(table: &Table, args: &[String]) -> Plan {
+    let mut at = 0;
+    let mut flags = Vec::new();
+    let Some(first) = next(args, &mut at, &mut flags) else {
+        return Plan::Kit;
+    };
+    // The noun, and the word after it when that was read to find it, as
+    // a part-named noun's action is.
+    let (noun, typed, read) = if let Some(part) = table.part(first) {
+        let Some(second) = next(args, &mut at, &mut flags) else {
+            return Plan::Kit;
+        };
+        match (part.noun(second), part.noun(&part.name)) {
+            (Some(noun), _) => (noun, second, None),
+            (None, Some(own)) if own.action(second).is_some() => (own, first, Some(second)),
+            _ => return Plan::Kit,
+        }
+    } else if let Some(noun) = table.noun(first) {
+        (noun, first, None)
+    } else {
+        return Plan::Kit;
+    };
+    let (runs, end) = if let Some(whole) = &noun.whole {
+        (whole, typed)
+    } else {
+        let Some(word) = read.or_else(|| next(args, &mut at, &mut flags)) else {
+            return Plan::Kit;
+        };
+        let Some(action) = noun.action(word) else {
+            return Plan::Kit;
+        };
+        (&action.runs, word)
+    };
+    let rest = args.get(at..).unwrap_or_default();
+    if asks_omni(&flags, rest) {
+        return Plan::Kit;
+    }
+    let end = end.to_owned();
+    match passed_on(&flags) {
+        Ok(passed) => {
+            // A `--` just after the action only marks where the
+            // command's words start, so `omni cell list -- --help` asks
+            // the command for its help rather than omni.
+            let rest = rest.strip_prefix(&["--".to_owned()]).unwrap_or(rest);
+            let words = runs.iter().chain(&passed).chain(rest).cloned().collect();
+            Plan::Run { words, end }
+        }
+        Err(flag) => Plan::Refuse { flag, end },
+    }
+}
+
+/// The next word that isn't a flag, from `at`, gathering the flags
+/// passed over with any value each takes; None at the end, or at `--`,
+/// past which the kit reads the line.
+fn next<'a>(args: &'a [String], at: &mut usize, flags: &mut Vec<String>) -> Option<&'a str> {
+    while let Some(arg) = args.get(*at) {
+        *at += 1;
+        if arg == "--" {
+            return None;
+        }
+        if is_flag(arg) {
+            flags.push(arg.clone());
+            if VALUED.contains(&arg.as_str())
+                && let Some(value) = args.get(*at)
+            {
+                flags.push(value.clone());
+                *at += 1;
+            }
+            continue;
+        }
+        return Some(arg);
+    }
+    None
+}
+
+/// Whether a word is a flag, as `-n` or `--json`; `-` alone is a word,
+/// standing for standard input.
+pub fn is_flag(word: &str) -> bool {
+    word.starts_with('-') && word.len() > 1
+}
+
+/// Whether a line with a route still asks omni rather than the command:
+/// help or the version before the action, or help after it among only
+/// the shared flags, as `omni cell list --help --format json` does.
+fn asks_omni(flags: &[String], rest: &[String]) -> bool {
+    let help = |word: &String| word == "-h" || word == "--help";
+    if flags.iter().any(|flag| help(flag) || flag == "--version") {
+        return true;
+    }
+    rest.iter().any(help) && only_shared(rest)
+}
+
+/// Whether words are the shared flags alone, each valued one with its value.
+fn only_shared(words: &[String]) -> bool {
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
+        let flag = word.split_once('=').map_or(word.as_str(), |(flag, _)| flag);
+        match flag {
+            "-h" | "--help" | "--json" => {}
+            "--format" | "--color" => {
+                if !word.contains('=') && words.next().is_none() {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+/// The flags given before the action that omni passes on to the command,
+/// as typed: the answer's form, its colour and `-v`, which every command
+/// of ours reads. Any other is the flag refused, `-n`, `-y` and
+/// `--no-input` above all, since there they'd seem to hold for a command
+/// that never hears them.
+pub fn passed_on(flags: &[String]) -> Result<Vec<String>, String> {
+    let mut passed = Vec::new();
+    let mut flags = flags.iter();
+    while let Some(flag) = flags.next() {
+        let name = flag.split_once('=').map_or(flag.as_str(), |(name, _)| name);
+        match name {
+            "--json" | "-v" | "--verbose" => passed.push(flag.clone()),
+            "--format" | "--color" => {
+                passed.push(flag.clone());
+                if !flag.contains('=')
+                    && let Some(value) = flags.next()
+                {
+                    passed.push(value.clone());
+                }
+            }
+            _ => return Err(flag.clone()),
+        }
+    }
+    Ok(passed)
+}
+
+/// The shared flags the kit took from a line, as the command is given
+/// them again: only those set away from what every command starts with.
+pub fn shared_passed_on(shared: &Shared) -> Vec<String> {
+    let mut passed = Vec::new();
+    let form = match &shared.format {
+        Format::Text => None,
+        Format::Json => Some("json"),
+        Format::Jsonl => Some("jsonl"),
+        Format::Own(form) => Some(form.as_str()),
+    };
+    if let Some(form) = form {
+        passed.extend(["--format".to_owned(), form.to_owned()]);
+    }
+    let colour = match shared.colour {
+        Colour::Auto => None,
+        Colour::Always => Some("always"),
+        Colour::Never => Some("never"),
+    };
+    if let Some(colour) = colour {
+        passed.extend(["--color".to_owned(), colour.to_owned()]);
+    }
+    passed
+}
+
+/// The refusal of a flag before the action omni won't pass on.
+pub fn refusal(flag: &str) -> Failure {
+    let refused = ["-n", "--dry-run", "-y", "--yes", "--no-input"];
+    let failure = if refused.contains(&flag) {
+        Failure::new(
+            Exit::Usage,
+            format!("omni won't take {flag} before the action"),
+        )
+        .because(
+            "there it would seem to hold for the command, which would never hear it, \
+             so nothing ran",
+        )
+    } else {
+        Failure::new(
+            Exit::Usage,
+            format!("omni doesn't take {flag} before the action"),
+        )
+        .because("before it, omni reads only --format, --color, --json and -v")
+    };
+    failure.try_this(format!(
+        "put {flag} after the action, where it's the command's"
+    ))
+}
+
+#[cfg(test)]
+mod tests;
