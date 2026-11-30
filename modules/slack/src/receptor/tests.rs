@@ -240,14 +240,79 @@ fn while_slack_cant_be_read_it_is_failing_and_names_no_change() {
 
 #[test]
 fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
+    let receptor = receptor("/bin/mycelium");
+    // Past the restart's hold, once a whole round was taken.
+    receptor.took(&said(Asked::Ok, Vec::new()), State::Quiet);
     let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
     round.whole = false;
-    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    let arguments = receptor.arguments(&round, NOW, 7);
     let words = words(&arguments);
     assert_eq!(
         words.last(),
         Some(&"acme/world#2533597"),
         "a conversation too long to read whole mustn't hide the change: {words:?}"
+    );
+}
+
+/// A round Slack answered only in part, linking the change of 24 November.
+fn part_round() -> Said {
+    let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+    round.whole = false;
+    round
+}
+
+/// Whether `receptor` names the change of 24 November for `round`, its
+/// item last, rather than nothing after the counts.
+fn names_it(receptor: &Receptor, round: &Said) -> bool {
+    let arguments = receptor.arguments(round, NOW, 7);
+    words(&arguments).last() == Some(&"acme/world#2533597")
+}
+
+#[test]
+fn after_a_start_part_rounds_name_nothing_for_a_while_and_then_name_it() {
+    let receptor = receptor("/bin/mycelium");
+    let round = part_round();
+    for taken in 0..HELD_ROUNDS {
+        assert!(
+            !names_it(&receptor, &round),
+            "part round {taken} since the start named, clearing what mycelium kept"
+        );
+        receptor.took(&round, State::Reading);
+    }
+    assert!(
+        names_it(&receptor, &round),
+        "a conversation read in part for good held a review request back past the hold"
+    );
+}
+
+#[test]
+fn a_whole_round_names_at_once_and_ends_the_hold_for_good() {
+    let receptor = receptor("/bin/mycelium");
+    let whole = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+    assert!(names_it(&receptor, &whole), "a whole round was held back");
+    receptor.took(&whole, State::Reading);
+    assert!(
+        names_it(&receptor, &part_round()),
+        "a part round after a whole one was held back"
+    );
+}
+
+#[test]
+fn rounds_mycelium_didnt_take_or_slack_couldnt_answer_dont_end_the_hold() {
+    let receptor = receptor("/bin/mycelium");
+    let round = part_round();
+    let failing = said(
+        Asked::Unreachable,
+        vec![message("1.000100", NOW, REVIEW_ASKED)],
+    );
+    for _ in 0..=HELD_ROUNDS {
+        // A say mycelium refused, or that was stopped, is never taken.
+        let _ = receptor.arguments(&round, NOW, 7);
+        receptor.took(&failing, State::Failing);
+    }
+    assert!(
+        !names_it(&receptor, &round),
+        "rounds mycelium never took, or that named nothing, counted toward the hold"
     );
 }
 
@@ -282,11 +347,12 @@ fn more_changes_than_are_named_are_said_as_crowded_and_repeats_are_not() {
     let hosts = Hosts::of("code.example");
     let owners = Owners::of(DECLARED, "work");
     let crowded_by = |text: String| {
-        crowded(
+        reading(
             &said(Asked::Ok, vec![message("1.000100", NOW, &text)]),
             &hosts,
             &owners,
         )
+        .1
     };
     let cases = [
         (
@@ -337,16 +403,25 @@ fn crowding_is_said_as_it_starts_and_again_only_once_it_has_ended() {
 }
 
 #[test]
-fn a_round_slack_couldnt_read_is_never_crowded() {
+fn a_round_naming_nothing_is_never_crowded() {
     let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
     let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
+    let crowded =
+        |receptor: &Receptor, round: &Said| receptor.naming(round, told(round, NOW).state).1;
     let receptor = receptor("/bin/mycelium");
+    let mut part = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
+    part.whole = false;
+    assert!(
+        !crowded(&receptor, &part),
+        "a part round held back after the start was said as crowded"
+    );
+    receptor.took(&said(Asked::Ok, Vec::new()), State::Quiet);
     for state in [Asked::Ok, Asked::SignedOut, Asked::Unreachable] {
         let round = said(state, vec![message("1.000100", NOW, &text)]);
         assert_eq!(
-            receptor.crowded(&round),
+            crowded(&receptor, &round),
             state == Asked::Ok,
-            "{state:?} was said wrongly as crowded or not, though it names no change"
+            "{state:?} was said wrongly as crowded or not"
         );
     }
 }
