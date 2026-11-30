@@ -5146,9 +5146,12 @@ claims it, and one typed in another case claims nothing rather than too
 much. Each such session of this machine, running and not ended or out of reach,
 is fed, and two that claim one change are both fed. A change both
 GitHub's and Slack's receptors name is fed to a cell by GitHub's, and
-Slack's says it only where GitHub's hasn't, so a review isn't started
-twice. GitHub's never defers: a review it asks again is fed again,
-whatever Slack still names. Feeding happens
+Slack's says it only where GitHub's hasn't. GitHub's never defers: a
+review it asks again is fed again, whatever Slack still names, and a
+change Slack named first is said once more when GitHub's names it,
+since a Slack message can stay unread long after its review is done,
+and deferring to it would leave a review asked again unsaid. Feeding
+happens
 only for a source the person's table names and whose receptor keeps a
 record not reading `off`, as the node reads the folder's changes, a
 quest's README, and every 30 seconds. An items file that is there but

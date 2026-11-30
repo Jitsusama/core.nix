@@ -614,8 +614,9 @@ impl Feeder {
 
     /// As [`Feeder::feed_saying`], with what another source's feeder fed
     /// already, `beside`, kept as fed here and never said again: GitHub's
-    /// receptor and Slack's can name one change, and Slack's says it only
-    /// where GitHub's hasn't, so a review isn't started twice.
+    /// receptor and Slack's can name one change, and the node gives Slack's
+    /// GitHub's feedings as `beside`, never the other way, so Slack's says
+    /// it only where GitHub's hasn't, and GitHub's asking again is heard.
     pub fn feed_beside(
         &mut self,
         items: &[Item],
@@ -1067,42 +1068,57 @@ mod tests {
     }
 
     #[test]
-    fn a_change_two_sources_name_is_fed_once_while_either_names_it() {
+    fn a_change_github_fed_is_said_by_slack_only_where_github_has_not() {
+        // As the node feeds them: GitHub's feeder is given nothing beside,
+        // and Slack's is given GitHub's feedings.
+        let none = BTreeSet::new();
         let (mut github, mut slack) = (Feeder::default(), Feeder::default());
         let cells = [cell("KSTRL1", &["jsama/tern#12"])];
         let items = [item("jsama/tern", 12)];
-        let first = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
-        assert_eq!(
-            fed_cells(&first.fed),
-            ["KSTRL1"],
-            "the first to name it feeds it"
-        );
-        let second = github.feed_beside(&items, &cells, "work", at(NOW), slack.heard(), |_| {
-            panic!("a change fed by Slack was said again by GitHub")
+        let first = github.feed_beside(&items, &cells, "work", at(NOW), &none, |_| true);
+        assert_eq!(fed_cells(&first.fed), ["KSTRL1"], "GitHub's ask unheard");
+        let second = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| {
+            panic!("a change fed by GitHub was said again by Slack")
         });
         assert_eq!(
             fed_cells(&second.fed),
             [] as [&str; 0],
-            "GitHub said what Slack fed"
+            "Slack said what GitHub fed"
         );
-        // Slack's message read, its change goes from Slack's items; GitHub
-        // still names it, and doesn't say it again.
-        let gone = slack.feed_beside(&[], &cells, "work", at(NOW), github.heard(), |_| true);
+        // The review done, GitHub drops it while Slack's message stays
+        // unread: Slack's doesn't say it.
+        github.feed_beside(&[], &cells, "work", at(NOW), &none, |_| true);
+        let stale = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
         assert_eq!(
-            fed_cells(&gone.fed),
+            fed_cells(&stale.fed),
             [] as [&str; 0],
-            "a read message fed again"
+            "an unread message fed again"
         );
-        let still = github.feed_beside(&items, &cells, "work", at(NOW), slack.heard(), |_| true);
+        // GitHub asks again, and is heard whatever Slack still names.
+        let again = github.feed_beside(&items, &cells, "work", at(NOW), &none, |_| true);
         assert_eq!(
-            fed_cells(&still.fed),
-            [] as [&str; 0],
-            "GitHub said again what Slack fed"
+            fed_cells(&again.fed),
+            ["KSTRL1"],
+            "a review asked again went unheard"
         );
-        // Gone from both and back, it's fed again, once.
-        github.feed_beside(&[], &cells, "work", at(NOW), slack.heard(), |_| true);
-        let back = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
-        assert_eq!(fed_cells(&back.fed), ["KSTRL1"]);
+    }
+
+    #[test]
+    fn a_change_slack_named_first_is_said_again_by_github() {
+        // The cost of GitHub's never deferring: a change Slack names first
+        // is said once more when GitHub names it.
+        let none = BTreeSet::new();
+        let (mut github, mut slack) = (Feeder::default(), Feeder::default());
+        let cells = [cell("KSTRL1", &["jsama/tern#12"])];
+        let items = [item("jsama/tern", 12)];
+        let first = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
+        assert_eq!(fed_cells(&first.fed), ["KSTRL1"], "Slack's change unheard");
+        let second = github.feed_beside(&items, &cells, "work", at(NOW), &none, |_| true);
+        assert_eq!(
+            fed_cells(&second.fed),
+            ["KSTRL1"],
+            "GitHub deferred to Slack"
+        );
     }
 
     #[test]
