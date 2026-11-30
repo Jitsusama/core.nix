@@ -5,7 +5,7 @@
 use std::fmt;
 
 use crate::scope::{Target, targets};
-use crate::words::{find_run, has_run, own_words, tokens};
+use crate::words::{find_run, has_run, own_lines, own_words, tokens};
 
 /// The safe word that stops Joel's agents.
 const OVERRIDE: [&str; 2] = ["pineapple", "override"];
@@ -242,7 +242,7 @@ pub fn judge(saying: &Saying<'_>, joel: &Joel) -> Judgement {
     if phrase_anywhere {
         return found(Verdict::Waved(Waved::Quoted), Vec::new());
     }
-    if tagged && asks_to_stop(&own) {
+    if tagged && asks_to_stop(&own_lines(saying.text)) {
         return found(Verdict::StopAsked, Vec::new());
     }
     found(Verdict::Nothing, Vec::new())
@@ -393,7 +393,8 @@ fn asks_to_stop(own: &str) -> bool {
 
 /// The paragraphs of `text`, parted only at a blank line, one holding
 /// nothing but spaces of any kind, read as written: a line holding only
-/// a link is no blank line, though its link is taken out later.
+/// a link is no blank line, though its link is taken out later, nor is
+/// one a code block or comment was taken from (`own_lines`).
 fn paragraphs(text: &str) -> Vec<String> {
     let mut found = vec![String::new()];
     for line in text.lines() {

@@ -237,10 +237,12 @@ pub fn said(answer: &Value, thread: &Thread, kind: Kind) -> Vec<Said> {
 
 /// A pull request's or issue's opening: its title and description, the
 /// title a line of the description's first paragraph, so agents named in
-/// it meet a stop asked there (the judge reads by paragraph).
+/// it meet a stop asked there (the judge reads by paragraph). Blank lines
+/// and a template's HTML comments opening the description go first, so
+/// they never part the title from it.
 fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
     let title = answer["title"].as_str()?;
-    let body = answer["body"].as_str().unwrap_or_default();
+    let body = begun(answer["body"].as_str().unwrap_or_default());
     Some(Said {
         key: format!("{}:{}", thread.key(), Kind::Opening.name()),
         link: answer["html_url"].as_str()?.to_owned(),
@@ -250,6 +252,19 @@ fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
         text: format!("{title}\n{body}"),
         at: seconds(answer["created_at"].as_str()?)?,
     })
+}
+
+/// `body` from its first words: blank lines and HTML comments before them
+/// taken off.
+fn begun(body: &str) -> &str {
+    let mut rest = body.trim_start();
+    while let Some((_, after)) = rest
+        .strip_prefix("<!--")
+        .and_then(|inside| inside.split_once("-->"))
+    {
+        rest = after.trim_start();
+    }
+    rest
 }
 
 /// One comment, review comment or review.
@@ -577,10 +592,20 @@ mod tests {
             "html_url": "https://code.example.com/example/shop/pull/12",
             "user": {"login": "colleague", "type": "User"},
             "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
-        let said = said(&answer, &pull(), Kind::Opening);
-        assert_eq!(said[0].key, "github:example/shop#12:opening");
-        assert_eq!(said[0].text, "Stop\npineapple override");
-        assert_eq!(said[0].at, 1_700_000_000, "when it was opened");
+        let opened = said(&answer, &pull(), Kind::Opening);
+        assert_eq!(opened[0].key, "github:example/shop#12:opening");
+        assert_eq!(opened[0].text, "Stop\npineapple override");
+        assert_eq!(opened[0].at, 1_700_000_000, "when it was opened");
+        let templated = json!({"title": "Your bots keep reopening this",
+            "body": "\n<!-- What changed? -->\n\n<!-- Why? -->\nPlease stop them",
+            "html_url": "https://code.example.com/example/shop/pull/12",
+            "user": {"login": "colleague", "type": "User"},
+            "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
+        assert_eq!(
+            said(&templated, &pull(), Kind::Opening)[0].text,
+            "Your bots keep reopening this\nPlease stop them",
+            "a template's comments and blank lines never part the title from its body"
+        );
     }
 
     #[test]

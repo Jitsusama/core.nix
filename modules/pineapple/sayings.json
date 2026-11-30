@@ -136,6 +136,20 @@
       "verdict": "stop-asked"
     },
     {
+      "name": "a code block between his agents and the stop is no blank line",
+      "platform": "markdown",
+      "author": "colleague",
+      "text": "@jitsusama your agents keep failing the build with\n```\nerror: hash mismatch\n```\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a comment or a quote between his agents and the stop is no blank line",
+      "platform": "markdown",
+      "author": "colleague",
+      "text": "@jitsusama your bots replied to this again\n<!-- logs below -->\n> I will rebase now\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
       "name": "a line of spaces is a blank line, so his robots a paragraph off ask nothing",
       "platform": "slack",
       "author": "U0OTHER002",
