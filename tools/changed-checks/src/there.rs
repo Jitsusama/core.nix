@@ -67,14 +67,14 @@ pub fn fetched(url: &str, commit: &str) -> String {
 /// log coming here as it goes, and read what it journalled in `journal`.
 pub fn build(flake: &str, system: &str, checks: &[&str], journal: &Path) -> Result<Sent, String> {
     eprintln!("changed-checks: building on the lent builder, {flake}");
+    let attributes: Vec<String> = checks
+        .iter()
+        .map(|check| format!("checks.{system}.{check}"))
+        .collect();
     let (status, failed) = quarantine::heard(
         Command::new("nix-offload")
             .args(["there", "-L", "--keep-going", flake])
-            .args(
-                checks
-                    .iter()
-                    .map(|check| format!("checks.{system}.{check}")),
-            ),
+            .args(&attributes),
     )
     .map_err(|error| format!("running nix-offload: {error}"))?;
     // It refuses what it can't read as 64, its usage's status, which no
@@ -87,7 +87,7 @@ pub fn build(flake: &str, system: &str, checks: &[&str], journal: &Path) -> Resu
     }
     let noted = fs::read_to_string(journal)
         .ok()
-        .and_then(|journal| last_of(&journal, flake));
+        .and_then(|journal| last_of(&journal, flake, &attributes));
     Ok(Sent {
         passed: status.success(),
         there: noted.as_ref().is_some_and(|line| line["on"].is_string()),
@@ -102,12 +102,19 @@ const USAGE: i32 = 64;
 /// The status nix-offload builds nothing with when no builder took it.
 const UNSENT: i32 = 75;
 
-/// The journal's last line for a build of `flake`.
-fn last_of(journal: &str, flake: &str) -> Option<serde_json::Value> {
+/// The journal's last line for a build of `attributes` of `flake`. The
+/// checks main quarantines are built beside each other from one flake, so
+/// a line is known for its build by what it built too; one from a
+/// nix-offload that doesn't journal that is known by its flake alone.
+fn last_of(journal: &str, flake: &str, attributes: &[String]) -> Option<serde_json::Value> {
     journal.lines().rev().find_map(|line| {
         serde_json::from_str::<serde_json::Value>(line)
             .ok()
             .filter(|line| line["flake"] == flake)
+            .filter(|line| {
+                line.get("attributes")
+                    .is_none_or(|said| *said == serde_json::json!(attributes))
+            })
     })
 }
 
@@ -159,11 +166,35 @@ mod tests {
             r#"{"flake":"github:o/r/a","on":"far","sent":3}"#,
         ]
         .join("\n");
-        assert_eq!(last_of(&journal, "github:o/r/a").expect("found")["sent"], 3);
         assert_eq!(
-            last_of(&journal, "github:o/r/c"),
+            last_of(&journal, "github:o/r/a", &[]).expect("found")["sent"],
+            3
+        );
+        assert_eq!(
+            last_of(&journal, "github:o/r/c", &[]),
             None,
             "a flake never built was found in the journal"
+        );
+    }
+
+    #[test]
+    fn of_builds_of_one_flake_beside_each_other_each_reads_its_own_line() {
+        let journal = [
+            r#"{"flake":"github:o/r/a","attributes":["checks.x.p"],"on":"far","sent":1}"#,
+            r#"{"flake":"github:o/r/a","attributes":["checks.x.q"],"on":"far","sent":2}"#,
+        ]
+        .join("\n");
+        let read = |check: &str| last_of(&journal, "github:o/r/a", &[check.to_owned()]);
+        assert_eq!(
+            read("checks.x.p").expect("found")["sent"],
+            1,
+            "p's build read the line of q's, journalled after it"
+        );
+        assert_eq!(read("checks.x.q").expect("found")["sent"], 2);
+        assert_eq!(
+            read("checks.x.r"),
+            None,
+            "a build that journalled nothing read another's line"
         );
     }
 }

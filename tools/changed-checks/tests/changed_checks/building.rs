@@ -147,10 +147,16 @@ fn checks_main_quarantines_are_built_beside_each_other_each_alone() {
     )
     .expect("written");
     fs::write(stand_in.path("failing"), "new\na\n").expect("written");
+    fs::write(stand_in.path("builds-meet"), "").expect("written");
 
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert!(
+        stand_in.path("builds-met").exists(),
+        "the quarantined checks were built in turn, not beside each other: {}",
+        text(&ran.stderr)
+    );
     let repo = stand_in.path("repo");
     let flake = format!("git+file://{}#checks.x86_64-linux", repo.display());
     let mut built: Vec<String> = stand_in.built().lines().map(str::to_owned).collect();
@@ -160,15 +166,20 @@ fn checks_main_quarantines_are_built_beside_each_other_each_alone() {
         [format!("{BUILT} {flake}.a"), format!("{BUILT} {flake}.new")],
         "each quarantined check wasn't built once, alone"
     );
-    for (name, owner) in [("new", 7), ("a", 8)] {
-        assert!(
-            text(&ran.stderr).contains(&format!(
+    // Each is said, in the order the run named them, however they ended.
+    let said = text(&ran.stderr);
+    let excused: Vec<Option<usize>> = [("new", 7), ("a", 8)]
+        .iter()
+        .map(|(name, owner)| {
+            said.find(&format!(
                 "{name} failed, but main quarantines it (r; #{owner} owns it), so it blocks nothing"
-            )),
-            "{name}'s excuse wasn't said: {}",
-            text(&ran.stderr)
-        );
-    }
+            ))
+        })
+        .collect();
+    assert!(
+        matches!(excused[..], [Some(new), Some(a)] if new < a),
+        "the excuses weren't each said, new's before a's: {said}"
+    );
 }
 
 #[test]

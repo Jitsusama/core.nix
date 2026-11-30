@@ -91,26 +91,7 @@ pub fn built(
     if !blocking.is_empty() {
         sent = build(flake, system, &blocking, after)?;
     }
-    // Each is built alone, so a failure is known for the check it was.
-    let mut alone_builds = Vec::new();
-    for some in quarantined.chunks(ALONE_AT_ONCE) {
-        let ended = std::thread::scope(|scope| {
-            let started: Vec<_> = some
-                .iter()
-                .map(|name| scope.spawn(move || build(flake, system, &[name], after)))
-                .collect();
-            started
-                .into_iter()
-                .map(|one| {
-                    one.join()
-                        .unwrap_or_else(|_| Err("a quarantined check's build panicked".to_owned()))
-                })
-                .collect::<Vec<_>>()
-        });
-        alone_builds.extend(some.iter().copied().zip(ended));
-    }
-    for (name, alone) in alone_builds {
-        let alone = alone?;
+    for (name, alone) in each_alone(flake, system, &quarantined, after)? {
         if let Some(entry) = quarantine::find(held, name).filter(|_| !alone.passed) {
             if entry.excuses(&alone.failed) {
                 let why = entry.said(&alone.failed);
@@ -141,6 +122,39 @@ pub fn built(
         took: began.elapsed(),
         sent,
     })
+}
+
+/// Build each of `names` alone, so a failure is known for the check it
+/// was, `ALONE_AT_ONCE` beside each other, and say how each ended in the
+/// order named. A build that can't be run ends it once those beside it
+/// have, so no later one is sent for a run that has already failed.
+fn each_alone<'a>(
+    flake: &str,
+    system: &str,
+    names: &[&'a str],
+    after: &Derivations,
+) -> Result<Vec<(&'a str, Sent)>, String> {
+    let mut ended = Vec::new();
+    for some in names.chunks(ALONE_AT_ONCE) {
+        let these = std::thread::scope(|scope| {
+            let started: Vec<_> = some
+                .iter()
+                .map(|name| scope.spawn(move || build(flake, system, &[name], after)))
+                .collect();
+            // Every one is joined, so none outlives the scope, before the
+            // first that couldn't be run ends the rest.
+            let joined: Vec<_> = started
+                .into_iter()
+                .map(|one| {
+                    one.join()
+                        .unwrap_or_else(|_| Err("a quarantined check's build panicked".to_owned()))
+                })
+                .collect();
+            joined.into_iter().collect::<Result<Vec<_>, _>>()
+        })?;
+        ended.extend(some.iter().copied().zip(these));
+    }
+    Ok(ended)
 }
 
 /// Build `targets` on the lent builder while one stands, and otherwise
