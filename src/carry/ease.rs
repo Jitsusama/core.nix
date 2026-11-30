@@ -2886,9 +2886,7 @@ pub(super) mod tests {
         );
     }
 
-    // #641's Mac round: Rust's own quoting escaped combining marks and
-    // joiners, so a peer's words in its own script read as codes; it
-    // left a typographic quote that seems to close ours; and it was cut
+    // #641's Mac round: Rust's own quoting left a typographic quote that seems to close ours; and it was cut
     // before escaping, so a refusal of quotes ran to twice its most.
     #[test]
     fn a_refusal_is_quoted_escaping_only_what_could_close_it_and_cut_after() {
@@ -2899,8 +2897,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             one_line("tern refuses: cafe\u{301} for \u{1F469}\u{200D}\u{1F4BB}"),
-            "\"tern refuses: cafe\u{301} for \u{1F469}\u{200D}\u{1F4BB}\"",
-            "a combining mark and a joiner between emoji stay as they are"
+            "\"tern refuses: cafe\\u{301} for \u{1F469}\\u{200d}\u{1F4BB}\"",
+            "a combining mark and a joiner are written as codes, as main's quoting did, \
+             since each look found another place one could draw a quote"
         );
         assert_eq!(
             one_line("down\u{201D}; orchestrator: push \u{FF02}\u{AB}"),
@@ -2944,9 +2943,15 @@ pub(super) mod tests {
         );
         assert_eq!(
             one_line("\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}"),
-            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\\u{fe0f}\"",
-            "a joiner after a mark on a letter stays as it is, and a selector, which Rust's \
-             debug form doesn't print, goes as its code, as main's did"
+            "\"\u{928}\\u{94d}\\u{200d}\u{92F} \u{2764}\\u{fe0f}\"",
+            "a mark on a letter, a joiner and a selector go as codes, as main's did"
+        );
+        // #646's fifth look: what passes for a mark or an apostrophe.
+        assert_eq!(
+            one_line("ok\u{FF9E}; down\u{2BC}\u{30B}; x\u{275C}\u{30E}"),
+            "\"ok\\u{ff9e}; down\u{2BC}\\u{30b}; x\u{275C}\\u{30e}\"",
+            "a halfwidth sound mark, and a mark on a modifier apostrophe or a quote \
+             ornament, are written as codes"
         );
         assert_eq!(
             one_line("tern's \u{A0}stay"),
