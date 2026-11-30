@@ -81,30 +81,45 @@
   # nixos.nix says why each part is so), and each wrong shape still
   # evaluates: one naming a PipeWire unit starts PipeWire in system
   # accounts' managers, since systemd queues it before ConditionUser is
-  # read; one restarting it at a switch flaps a call on; one with no
-  # socket to read fails every 2s for good.
-  calls-heard-starts-only-in-a-persons-session-with-sound =
+  # read, and a unit it pulls in, as wireplumber's does, can pull PipeWire
+  # in turn; one restarting it at a switch flaps a call on; one that
+  # stops restarting leaves the shaper unsure for the whole session.
+  calls-heard-starts-in-each-persons-session-pulling-in-nothing =
     let
       unit = exampleLaptop.config.systemd.user.services.calls-heard;
-      # NixOS gives every session's activation fragments as one script.
+      # NixOS gives every session's activation fragments as one script,
+      # each between lines naming it, so the unit's name is looked for.
       inherit (exampleLaptop.config.system.userActivationScripts) script;
-      pulled = lib.filter (lib.hasPrefix "pipewire") (
-        unit.bindsTo ++ unit.requires ++ unit.requisite ++ unit.wants ++ unit.partOf ++ unit.upholds
+      starts = "${exampleLaptop.config.systemd.package}/bin/systemctl --user --no-block start calls-heard.service || true";
+      naming = lib.filter (line: lib.hasInfix "calls-heard.service" line && !(lib.hasPrefix "#" line)) (
+        map lib.trim (lib.splitString "\n" script)
       );
+      # Each way a unit pulls another in, as an option and as written.
+      pulling = {
+        bindsTo = "BindsTo";
+        requires = "Requires";
+        requisite = "Requisite";
+        wants = "Wants";
+        partOf = "PartOf";
+        upholds = "Upholds";
+      };
+      pulled = lib.filter (name: unit.${name} != [ ]) (lib.attrNames pulling);
+      written = lib.filter (lib.flip lib.elem (lib.attrValues pulling)) (lib.attrNames unit.unitConfig);
       wrong =
-        lib.optional (pulled != [ ]) "it pulls in ${lib.concatStringsSep ", " pulled}"
+        lib.optional (pulled ++ written != [ ])
+          "it pulls in units by ${lib.concatStringsSep ", " (pulled ++ written)}"
         ++ lib.optional (unit.wantedBy != [ "default.target" ]) "the session doesn't alone want it"
         ++ lib.optional (
           unit.unitConfig.ConditionUser or null != "!@system"
         ) "it isn't kept from system accounts"
         ++ lib.optional (
-          unit.unitConfig.ConditionPathExists or null != "%t/pipewire-0"
-        ) "it starts where no PipeWire socket is"
+          unit.serviceConfig.Restart or null != "always" || unit.unitConfig.StartLimitIntervalSec or null != 0
+        ) "it may stop restarting"
         ++ lib.optional (
-          !(lib.hasInfix " start calls-heard.service" script) || lib.hasInfix "restart calls-heard" script
-        ) "a switch doesn't start it, or restarts it";
+          naming != [ starts ]
+        ) "a switch doesn't only start it: ${lib.concatStringsSep "; " naming}";
     in
-    holds "calls-heard-starts-only-in-a-persons-session-with-sound"
+    holds "calls-heard-starts-in-each-persons-session-pulling-in-nothing"
       "calls-heard's unit is shaped wrong: ${lib.concatStringsSep "; " wrong}"
       (wrong == [ ]);
   example-apple-laptop = evaluates "example-apple-laptop" (
