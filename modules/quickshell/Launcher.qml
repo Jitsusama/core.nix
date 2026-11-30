@@ -9463,6 +9463,20 @@ Scope {
             return String(root.searched);
         }
 
+        // Begin an idle collection on the next input heard while it's open
+        // (idleAsked), for the check of a key pressed into one.
+        function collectOnNextInput(): void {
+            root.idleAsked = true;
+        }
+
+        // Hold the idle timer's collections off, or let them come again,
+        // for the idle check to grow the chunks and chord into a place
+        // with none beginning between (idleHeld); one asked on the next
+        // input still begins.
+        function holdIdle(held: bool): void {
+            root.idleHeld = held;
+        }
+
         // When each of the last keys, typed or arrowed, was pressed, when
         // the launcher's handler took it, when that handler was done, when
         // the frame it's drawn in began, when that frame's swap began and
@@ -10115,6 +10129,10 @@ Scope {
         if (!open || !drawerOut || !drawerWaitsOn())
             return;
         drawerShows = { eyebrow: kindOf(selected), title: selected.name ?? "", waits: true };
+        // Said for the desktop test, which judges what the drawer out names
+        // while the letters rest by this rather than by a showing, made a
+        // turn later, which a drawer following first leaves unsaid.
+        Report.say(`drawer waits on ${selected.key ?? ""}, titled ${drawerShows.title}`);
     }
     // Whether the drawer's row is another than the one selected while the
     // letters rest or an arrow's held, and the drawer is a row's.
@@ -13462,22 +13480,53 @@ Scope {
     property int keysIntoIdle: 0
     // When the timer last looked, so the idle check aims a key at a look.
     property real idleTicked: 0
+    // Whether the idle check holds the timer's collections off (holdIdle):
+    // its keys and IPC calls come slower than 700 ms apart on a loaded
+    // builder, so a collection the case didn't ask for began between them
+    // and left the room, and the chunks it waited to grow never grew
+    // (2026-11-30).
+    property bool idleHeld: false
     function collectIdle() {
         const began = KeyTimes.now();
         idleTicked = began;
+        if (idleHeld)
+            return;
         const quietFrom = Collector.idleQuietFrom(KeyTimes.lastInputHeard(), idleShown);
         const before = Heap.standing().chunks;
         if (!Collector.idleCollectionDue(began, quietFrom, before, idleChunksFrom))
             return;
-        // One still running, or ended with its end not yet heard, grows
-        // nothing it hasn't yet freed, so it would be due again at once;
-        // the heap refuses a second while one runs, Qt's own included.
+        idleCollectionBegins(began, quietFrom, before);
+    }
+    // An idle collection begins, from the monotonic clock at its start,
+    // since when it's been quiet and the chunks then, or false where it
+    // can't. One still running, or ended with its end not yet heard, grows
+    // nothing it hasn't yet freed, so it would be due again at once; the
+    // heap refuses a second while one runs, Qt's own included.
+    function idleCollectionBegins(began, quietFrom, before) {
         if ((idleCycle !== null && idleCycle.end < 0) || !Heap.collectInSlices())
-            return;
+            return false;
         idleCycle = { began, end: -1, before, quiet: began - quietFrom, leaves: true };
         // A heap small enough to collect in its first slice ends here.
         if (!Heap.standing().collecting)
             idleCycleEnded("");
+        return true;
+    }
+    // Asked through IPC (collectOnNextInput), the next input heard while
+    // it's open begins an idle collection before Qt hands that input on,
+    // so the input lands inside one as a key pressed into it would, for
+    // the desktop test of what such a key is marked: a key aimed by the
+    // clock at the timer's start missed every one of 24 on a loaded
+    // builder (2026-11-29). It stays asked until one begins.
+    property bool idleAsked: false
+    Connections {
+        target: KeyTimes
+        enabled: root.idleAsked
+
+        function onInputArriving() {
+            if (root.open && root.idleCollectionBegins(KeyTimes.now(),
+                KeyTimes.lastInputHeard(), Heap.standing().chunks))
+                root.idleAsked = false;
+        }
     }
     Connections {
         target: Heap

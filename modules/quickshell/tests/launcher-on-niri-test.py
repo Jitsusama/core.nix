@@ -5100,7 +5100,7 @@ def drawer_trace(said: list[str]) -> list[str]:
     """Give each drawer followed, and each showing as what's typed, selected and drawn beside."""
     trace = []
     for one in said:
-        if one.startswith(("drawer follows ", CHEAP_AFTER_LETTER)):
+        if one.startswith(("drawer follows ", CHEAP_AFTER_LETTER, DRAWER_WAITS)):
             trace.append(one)
         elif one.startswith("showing "):
             shown = json.loads(one[len("showing ") :])
@@ -5116,6 +5116,8 @@ def drawer_trace(said: list[str]) -> list[str]:
 LETTER_TYPED = re.compile(r"letter typed (\d+) ms after the one before, resting (\d+)")
 # What the shell says before a drawer it judged cheap follows its letter rather than resting.
 CHEAP_AFTER_LETTER = "letter's drawer is cheap: "
+# What the shell says as the drawer out waits for the letters, naming the row selected.
+DRAWER_WAITS = "drawer waits on "
 
 
 def drawers_under_the_rest(said: list[str], *, before_the_first: bool = True) -> list[str]:
@@ -5151,10 +5153,14 @@ def drawers_under_the_rest(said: list[str], *, before_the_first: bool = True) ->
     return wrong
 
 
-def typed_from_home(shell: Shell, text: str, until: Callable[[int], None]) -> list[str]:
+def typed_from_home(
+    shell: Shell, text: str, until: Callable[[int], None], *, frozen: bool = False
+) -> list[str]:
     """Type the text from home, its first row's drawer followed, and say what came of it.
 
-    `until` waits from the mark for what the typing should end on.
+    `until` waits from the mark for what the typing should end on. `frozen` types it while the
+    shell is held stopped, so it hears every letter in one turn, within the rest, however a
+    loaded builder spaces wtype's keys.
     """
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
@@ -5164,7 +5170,11 @@ def typed_from_home(shell: Shell, text: str, until: Callable[[int], None]) -> li
         shell.launcher_until(lambda shown: shown["drawer"]["out"] and selecting("Now", shown))
         shell.held_still()
         since = shell.mark()
-        shell.send_chars(text)
+        if frozen:
+            with shell.frozen():
+                shell.send_chars(text)
+        else:
+            shell.send_chars(text)
         until(since)
         said, _ = shell.said_since(since)
     finally:
@@ -5218,6 +5228,10 @@ def test_a_drawer_resting_for_the_letters_names_the_row_selected(
     Calendar for the whole word (VKCF3Z, c842849d). Typing a program's name from home moves
     the selection from Now, whose drawer is out, to the program, whose drawer never comes in its
     letter's frame, and before that drawer follows the drawer out must say the program's name.
+    Taught dear, the letters are typed with the shell held stopped, so they all come within the
+    rest: a loaded builder spaced them past it, so the drawer rightly followed at once and no
+    showing came between (2026-11-29). What the waiting drawer named is judged by what the
+    shell says as it's set, not by a showing, which is made a turn later.
     One cheap enough to follow its letter rather than rest names it by being made, so the first
     showing after it is judged instead, and it never rests: in the frame after its letter, or
     in its key's frame once a loaded builder has spaced the letters past the rest. A program's
@@ -5234,28 +5248,37 @@ def test_a_drawer_resting_for_the_letters_names_the_row_selected(
             shell.held_still()
 
     with taught(shell, {"home program": CHEAP if cheap else DEAR}):
-        said = typed_from_home(shell, "foot", footed)
+        said = typed_from_home(shell, "foot", footed, frozen=not cheap)
     follow = said.index("drawer follows program:foot")
-    judged = said[follow:] if cheap else said[:follow]
-    shown = [json.loads(one[len("showing ") :]) for one in judged if one.startswith("showing ")]
+    if not cheap:
+        judged_cheap = f"{CHEAP_AFTER_LETTER}program:foot" in said[:follow]
+        assert not judged_cheap, f"Foot's drawer, taught dear, was judged cheap: {said}"
+        waited = [one for one in said[:follow] if one.startswith(DRAWER_WAITS)]
+        assert waited, f"no drawer waited for the letters: {drawer_trace(said)}"
+        assert waited[-1] == f"{DRAWER_WAITS}program:foot, titled Foot", (
+            f"the drawer named another row: {drawer_trace(said)}"
+        )
+        return
+    shown = [
+        json.loads(one[len("showing ") :]) for one in said[follow:] if one.startswith("showing ")
+    ]
     # How Foot's drawers came (in its key's frame, the frame after its letter or after
     # resting), as the showings after it follows time them.
     timed = [one["drawer"].get("timed") or {} for one in shown]
     came = [one.get("came", "") for one in timed if one.get("key") == "program:foot"]
-    # Taught dear, it's never judged cheap after its letter. Taught cheap, it's said cheap only
-    # while letters still come, which a loaded builder's spacing can end first, joining its
-    # key's frame unsaid, so it's judged by never resting for them, and by joining only the
-    # frame of a letter heard at or past the rest (#6737's council, 2026-11-26).
-    judged_cheap = f"{CHEAP_AFTER_LETTER}program:foot" in said[:follow]
+    # Taught cheap, it's said cheap only while letters still come, which a loaded builder's
+    # spacing can end first, joining its key's frame unsaid, so it's judged by never resting
+    # for them, and by joining only the frame of a letter heard at or past the rest (#6737's
+    # council, 2026-11-26).
     rested = [how for how in came if how.startswith("after resting")]
     joined = drawers_under_the_rest(said, before_the_first=False)
-    assert (bool(came) and not rested and not joined) if cheap else not judged_cheap, (
-        f"Foot's drawer, taught {'cheap' if cheap else 'dear'}, was judged otherwise: "
-        f"{drawer_trace(said)}; came {came!r}; joined under the rest {joined!r}"
-    )
+    judged = f"{drawer_trace(said)}; came {came!r}; joined under the rest {joined!r}"
+    assert came, f"Foot's drawer, taught cheap, never came: {judged}"
+    assert not rested, f"Foot's drawer, taught cheap, waited for a rest: {judged}"
+    assert not joined, f"Foot's drawer, taught cheap, joined a frame under the rest: {judged}"
     on_foot = [one for one in shown if one["drawer"]["out"] and selecting("Foot", one)]
     assert on_foot, f"the drawer was never out beside Foot: {drawer_trace(said)}"
-    assert on_foot[0 if cheap else -1]["drawer"]["title"] == "Foot", (
+    assert on_foot[0]["drawer"]["title"] == "Foot", (
         f"the drawer named another row: {drawer_trace(said)}"
     )
 

@@ -239,18 +239,16 @@
     "test": "the-margin-cat-follows-the-keys-on-niri"
   },
   {
-    "at": 1796013794,
-    "commit": "de6b49eaed3299938bbcc0641a74a63e4462f99d",
+    "at": 1796025046,
+    "commit": "ac1d0429f5bd5533431bac1299878d5ea673ee0a",
     "due": "2026-12-01",
-    "due_why": "Its owner, XY9H5C, is taking the time judgement out of every nested-niri test in #7647, and that PR takes this entry out itself. came_quiet failed at the train's candidate de6b49ea on 29 Nov, while its base 6550c70a passed all three of the check's subtests, and at #7608's 0b132ec1 with main at bc7d01e3 merged in, a change that doesn't touch idle collection. At de6b49ea it said 'a collection began 700 ms after a key'; the message rounds to whole milliseconds, so that is a collection that began a fraction of a millisecond short of 700 ms after the key as the test reads it. The source says why: the collector's quiet runs from KeyTimes' event filter stamp (keytimes.cpp's inputHeard), while came_quiet measures from each key's heard, the later KeyTimes.now() its own handler takes as it begins (arrowed in Launcher.qml for the arrows this check presses, kept by keyTimed), so a collection on time can read as early. All three subtests call came_quiet, so all three are listed, and every failure in the check is excused while it stands. Its owner's PR takes this entry out once came_quiet measures from the event filter's stamp or the check judges state instead of time. While it stands, nothing catches a change that removes idle collection, lets the key after an idle collection start another collection, lets a collection start inside 700 ms of a key or the first frame, stops a chord into a place holding one off, or leaves a key pressed into a collection unmarked or past its one slice.",
-    "owner_pr": 7647,
+    "due_why": "Its owner, XY9H5C, takes it off in #7652, which takes the time judgement out of every margin-cat case on niri: there the cat's rests are held through IPC, so the case no longer needs its two niri calls to come inside the 1.5 s left of the rest. It failed in #7647's gate at ac1d0429 on a builder running 33 builds, which doesn't touch the cat: the case's own precondition read 1.53 s, so the keys may have rested on the column before it moved. #7526 renamed the case as it rewrote what it judges, keeping that precondition. While it stands, nothing catches a change that leaves a cut puppy visit behind on a column moved past the cat.",
+    "owner_pr": 7652,
     "owner_session": "XY9H5C",
-    "reason": "came_quiet failed at de6b49ea, a collection beginning under a millisecond short of 700 ms after a key, and at 0b132ec1 (#7608 with main merged in)",
+    "reason": "failed at ac1d0429 on a loaded builder, the case's own rest precondition at 1.53 s against 1.5",
     "subtests": [
-      "test_a_chord_into_a_place_holds_a_collection_off",
-      "test_a_key_pressed_into_a_collection_is_marked",
-      "test_an_idle_opening_collects_between_keys"
+      "test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden"
     ],
-    "test": "the-launcher-collects-while-idle-in-an-opening-on-niri"
+    "test": "the-margin-cat-plays-more-the-less-he-types-on-niri"
   }
 ]
