@@ -376,6 +376,13 @@ fn a_damaged_history_beside_a_daemon_is_left_to_it() {
     for line in [&["findings"][..], &["report", "today", "by", "budget"]] {
         let read = ran(dir.path(), line);
         assert_eq!(read.exit, Exit::TryAgain, "{line:?}: {}", read.stderr);
+        // Only the words a history left for its holder gives point at a
+        // restart; a busy one points at trying again in a moment.
+        assert!(
+            read.stderr.contains("systemctl --user restart spend-watch"),
+            "{line:?} wasn't told a restart builds the history: {}",
+            read.stderr
+        );
         assert_eq!(
             std::fs::read(&path).expect("the history is still there"),
             damaged,
