@@ -41,7 +41,11 @@ cell for want of growth.
 
 A log from elsewhere, as a cloud machine's cell leaves, gets its line from `write`, which is
 told the machine and may be told the cell, the hypha, who asked it to end and when, and
-doesn't ask whether the session still runs here.
+doesn't ask whether the session still runs here. It reads the harness's state only where
+it is given the state brought from that machine, never this machine's own.
+
+A line written again for an end the humus already holds, as each is once by a newer version
+of this program, keeps what the older line held that the harness's state has since let go.
 
 The program fills everything but the cell's own words from three places: the log, the
 harness's record of the session (its hypha and how it closed) and its presence (its address,
@@ -102,7 +106,8 @@ COMMANDS
 OPTIONS
   --day <YYYY-MM-DD>         the day counted; today's unsaid
   --sessions <folder>        pi's session logs
-  --state <folder>           the harness's state
+  --state <folder>           the harness's state; write
+                             reads none unless given it
   --humus <folder>           where every necromass is kept
   --machine <name>           the machine, as its lines say
   --settled <minutes>        how long a log goes unwritten
@@ -118,7 +123,8 @@ OPTIONS
 
 EXIT
   0 done, with any log it couldn't read said on stderr
-  1 the humus couldn't be read or written
+  1 the humus couldn't be read or written, or the
+    log write was given couldn't be read
   64 asked wrongly · 66 the logs asked for aren't there
 """
 
@@ -140,6 +146,8 @@ UNSETTLED = {
     "vanished": "the harness took it up already running and found it gone, having seen "
     "nothing close it",
     "no record": "the harness kept none of it, and its log stops between turns",
+    "no state": "whoever wrote this brought none of the harness's state from the cell's "
+    "machine, and its log stops between turns",
     "parked": "it parked to give back its memory, and nothing says what became of it",
 }
 # How long a session that hasn't ended goes unwritten before the rule drops it, in seconds.
@@ -170,8 +178,11 @@ HEADER_AT_MOST = 65536
 # How much of a line is read at once, in characters: more than all but a few lines run to.
 PIECE = 1 << 20
 # The custom messages that bring a session work, as the harness names them: a peer's word,
-# a digest of several, and a background command's result.
-BRINGS_WORK = frozenset({"mesh", "mesh-glances", "job-results"})
+# a digest of several, and a background command's result. Any may carry the ask to end, and
+# only a peer's word takes it back: a digest or a result landing in a session's last turn
+# says nothing of whether it carries on.
+PEERS_WORD = "mesh"
+BRINGS_WORK = frozenset({PEERS_WORD, "mesh-glances", "job-results"})
 
 # How a tool's result opens, as pi writes a message: nowhere else does a line say so this
 # early, whatever it quotes further in.
@@ -183,7 +194,8 @@ DOLLARS = re.compile(r"\$\s?(\d+(?:\.\d+)?)")
 # or as where a commit was recorded.
 TREE_SAID = re.compile(r"\A\S (\S+)$|\bin (\S+) at [0-9a-f]{7,40}\b", re.MULTILINE)
 # What a merge that went through says it merged, and a change named by where it is.
-MERGED_SAID = re.compile(r"(\S+#\d+) merged\b")
+# It is looked for only where a word starts, so a long run of anything is passed once.
+MERGED_SAID = re.compile(r"(?<!\S)(\S+#\d+) merged\b")
 PULL = re.compile(r"https?://[^/\s]+/[^/\s]+/([^/\s]+)/pull/(\d+)")
 # The ask the harness sends a session it is about to end, naming who ends it: alone at a
 # line's start, in a peer's word or the session's own prompt.
@@ -327,8 +339,9 @@ class Reading:
     # Who asked the session to end, by the ask the harness sent it, while nothing since
     # has brought it more to do.
     asked: str | None = None
-    # Whether the log stops in the middle of a turn: on a word nothing answered, or after a
-    # turn that stopped to use a tool, whose results say nothing of whether it went on.
+    # Whether the log stops in the middle of a turn: on a typed word nothing answered, or
+    # after a turn that stopped to use a tool, whose results say nothing of whether it went
+    # on. A peer's word may wait for the session's next turn, so one unanswered says nothing.
     midway: bool = False
     # The calls whose results say something, by id: the tool called, and what it was asked.
     waiting: dict[str, tuple[str, object]] = field(default_factory=dict)
@@ -369,8 +382,8 @@ class Reading:
             if within(entry, "customType") == "quest-workflow":
                 self.hypha = words(within(entry, "data", "questId")) or self.hypha
         elif kind == "custom_message":
-            if within(entry, "customType") in BRINGS_WORK:
-                self._brought(said(within(entry, "content")))
+            if (brings := within(entry, "customType")) in BRINGS_WORK:
+                self._brought(said(within(entry, "content")), takes_back=brings == PEERS_WORD)
         elif kind == "message":
             self._message(within(entry, "message"))
         else:
@@ -394,20 +407,24 @@ class Reading:
         elif role == "user":
             self.midway = True
             typed = said(within(message, "content"))
-            self._brought(typed)
+            self._brought(typed, takes_back=True)
             # A spore says what its part may eat; any other first message says nothing of it.
             if not self.opened and "SPORE" in typed and (dollars := DOLLARS.search(typed)):
-                self.expected = float(dollars[1])
+                # A figure too long to be a number of dollars is none.
+                expected = float(dollars[1])
+                self.expected = expected if math.isfinite(expected) else None
             self.opened = True
 
-    def _brought(self, text: str) -> None:
+    def _brought(self, text: str, *, takes_back: bool) -> None:
         """Take what a message brought the session: the ask to end, or more to do.
 
-        Anything after the ask that isn't the ask takes it back, as the harness's own word
-        that the session carries on does.
+        A typed word or a peer's after the ask, that isn't the ask, takes it back, as the
+        harness's own word that the session carries on does.
         """
-        asked = END_ASKED.search(text)
-        self.asked = asked[1] if asked else None
+        if asked := END_ASKED.search(text):
+            self.asked = asked[1]
+        elif takes_back:
+            self.asked = None
 
     def _assistant(self, message: object) -> None:
         self.turns += 1
@@ -476,7 +493,8 @@ class Places:
     """Where the program reads and writes, and what it calls the machine."""
 
     sessions: Path
-    state: Path
+    # Nothing where whoever brought a log from elsewhere brought no state with it.
+    state: Path | None
     humus: Path
     machine: str
     settled: float
@@ -494,6 +512,8 @@ class Places:
         The machine's own realm keeps it at the root, and each further realm keeps its
         presences and records in a folder of its own under `realms`.
         """
+        if self.state is None:
+            return []
         return [self.state, *sorted((self.state / "realms").glob("*"))]
 
     def record(self, session: str) -> object:
@@ -671,7 +691,10 @@ class Told:
     """What whoever asks for a line knows of its cell that nothing read says.
 
     Whoever brings a log from elsewhere may know the cell, its hypha, who asked it to end
-    and when; a sweep knows when the rule dropped a session that hadn't ended.
+    and when; a sweep knows when the rule dropped a session that hadn't ended. Either may
+    hold the line the humus already has of this end, written while the harness's state
+    still said what it has since let go: a presence keeps a landing, a tree and an address
+    a month.
     """
 
     cell: str | None = None
@@ -679,6 +702,7 @@ class Told:
     ended_by: str | None = None
     ended: datetime | None = None
     dropped: Dropped | None = None
+    before: object = None
 
 
 def ending(
@@ -736,11 +760,12 @@ def manner(
     return None, f"{basis}: {why}"
 
 
-def landed(reading: Reading, presence: object) -> tuple[list[str], list[str]]:
+def landed(reading: Reading, presence: object, before: object) -> tuple[list[str], list[str]]:
     """List what a cell landed, and the plan items it ticked, from its presence then its log.
 
     A presence keeps each landing a month: a change merged carries where it is, and a plan's
-    item ticked doesn't. The log's own merges stand in once the presence is gone.
+    item ticked doesn't. The log's own merges stand in once the presence is gone, and so
+    does what a line `before` this one, of the same end, held.
     """
     changes: list[str] = []
     ticked: list[str] = []
@@ -750,20 +775,33 @@ def landed(reading: Reading, presence: object) -> tuple[list[str], list[str]]:
         if ref and ref not in changes + ticked:
             (changes if merged else ticked).append(ref)
     changes += [merged for merged in reading.landings if merged not in changes]
-    return changes, ticked
+    for name, held in (("landings", changes), ("ticked", ticked)):
+        held += [ref for ref in each(within(before, name)) if isinstance(ref, str)]
+    return list(dict.fromkeys(changes)), list(dict.fromkeys(ticked))
 
 
-def tip(reading: Reading, presence: object) -> dict[str, str | None]:
-    """Where a cell's tip was: what its log last named, then its presence's last tree."""
+def tip(reading: Reading, presence: object, before: object) -> dict[str, str | None]:
+    """Where a cell's tip was: what its log last named, then its presence's last tree.
+
+    What a line `before` this one, of the same end, said of the tree stands in where
+    neither says, its branch and commit only for the tree it named.
+    """
     trees = each(within(presence, "trees"))
+    was = within(before, "tip")
     # The presence speaks for the log's tree only where it holds that tree: a branch or a
     # commit of another tree isn't this one's.
     named = [tree for tree in trees if within(tree, "key") == reading.tip.tree]
     held = (named or [None])[-1] if reading.tip.tree else (trees or [None])[-1]
+    tree = reading.tip.tree or words(within(held, "key")) or words(within(was, "tree"))
+    same = was if tree is not None and within(was, "tree") == tree else None
     return {
-        "tree": reading.tip.tree or words(within(held, "key")) or reading.folder,
-        "branch": reading.tip.branch or words(within(held, "branch")),
-        "commit": reading.tip.commit or words(within(held, "commit")),
+        "tree": tree or reading.folder,
+        "branch": reading.tip.branch
+        or words(within(held, "branch"))
+        or words(within(same, "branch")),
+        "commit": reading.tip.commit
+        or words(within(held, "commit"))
+        or words(within(same, "commit")),
     }
 
 
@@ -779,10 +817,12 @@ def necromass(
     """Make the line for the session whose log this is, as it was found.
 
     What it is `told` outranks what the log, the record and the presence say, and a session
-    the rule dropped ended by dieback when its thirty days were up.
+    the rule dropped ended by dieback when its thirty days were up. Where none of them says,
+    what the humus held of this end before does.
     """
     told = told or Told()
     dropped = told.dropped
+    before = told.before
     reading = read_log(log)
     # The log's name says which session it is, as every lookup of it is keyed.
     session = session_of(log)
@@ -793,9 +833,10 @@ def necromass(
         or words(within(record, "quest"))
         or reading.hypha
         or words(within(presence, "quest"))
+        or words(within(before, "hypha"))
     )
     addresses = each(within(presence, "addresses"))
-    reading.landings, ticked = landed(reading, presence)
+    reading.landings, ticked = landed(reading, presence, before)
     learnt = own_lines(reading.own, "learnt", LEARNT_AT_MOST)
     undone = own_lines(reading.own, "undone", UNDONE_AT_MOST)
     reason, ended = ending(reading, record, presence)
@@ -805,7 +846,8 @@ def necromass(
         why = f"{dropped.stood}, its log unwritten for thirty days"
         ended = dropped.at
     else:
-        basis = reason or ("no close" if record is not None else "no record")
+        unkept = "no state" if places.state is None else "no record"
+        basis = reason or ("no close" if record is not None else unkept)
         carried = rebuilt(reading, session, places)
         how, why = manner(reading, basis, asker, carried=carried, own=bool(learnt or undone))
     return {
@@ -813,6 +855,7 @@ def necromass(
         # The address it went by: its presence's, its hypha's, or its id's end.
         "cell": told.cell
         or words(addresses[0] if addresses else None)
+        or words(within(before, "cell"))
         or (hypha.rsplit("-", 1)[-1] if hypha else session[-8:].upper()),
         "session": session,
         "machine": places.machine,
@@ -833,10 +876,12 @@ def necromass(
         "expected_usd": reading.expected,
         "landings": reading.landings,
         "ticked": ticked,
-        "tip": tip(reading, presence),
+        "tip": tip(reading, presence, before),
         "learnt": learnt,
         "undone": undone,
-        "title": reading.title or words(within(presence, "title")),
+        "title": reading.title
+        or words(within(presence, "title"))
+        or words(within(before, "title")),
         "log": str(log),
         # The size it was found at, which the next run holds it against: a log that grew
         # while it was read is read again.
@@ -844,34 +889,49 @@ def necromass(
     }
 
 
+# What is held of each line the humus has: what a count and a later line ask of it.
+KEPT_OF_A_LINE = frozenset(
+    {"ended", "how", "learnt", "undone", "cell", "hypha", "landings", "ticked", "tip", "title"}
+)
+
+
 @dataclass
 class Kept:
     """What the humus holds of one log."""
 
-    # Each size it was read at, with whether the line then held words of the cell's own.
-    sizes: dict[int, bool] = field(default_factory=dict)
+    # Its newest line at each size it was read at, the newest of them last, with only what
+    # a later line or a count asks of it. A size is an end: the log of a session that went
+    # on is longer.
+    ends: dict[int, dict[str, object]] = field(default_factory=dict)
     # The sizes read as this version reads a log, which aren't read again: a line an older
     # version wrote is written anew, once, and a reader takes the newer.
     current: set[int] = field(default_factory=set)
-    # Its newest line: the size it was read at, when it says the cell ended, and how.
-    newest: tuple[int, str | None, str | None] | None = None
 
     def take(self, line: object) -> None:
         """Take in one of its lines, the newest so far."""
         size = int(figure(within(line, "log_bytes")))
-        self.sizes[size] = bool(each(within(line, "learnt")) or each(within(line, "undone")))
+        self.ends.pop(size, None)
+        self.ends[size] = {name: within(line, name) for name in KEPT_OF_A_LINE}
         if within(line, "v") == VERSION:
             self.current.add(size)
-        self.newest = (size, words(within(line, "ended")), words(within(line, "how")))
+
+    def own(self, size: int) -> bool | None:
+        """Say whether its line at a size holds words of the cell's own, or nothing with none."""
+        if (line := self.ends.get(size)) is None:
+            return None
+        return bool(each(line["learnt"]) or each(line["undone"]))
 
     def earlier(self, size: int) -> dict[str, str | None] | None:
-        """Name its line before one read at `size`, when that was of another end.
+        """Name its newest line of an end before the one read at `size`.
 
         A line read at the same size is of the same end, written by an older version.
         """
-        if self.newest is None or self.newest[0] == size:
+        others = [line for at, line in self.ends.items() if at != size]
+        if not others:
             return None
-        return {"ended": self.newest[1], "how": self.newest[2]}
+        how = words(others[-1]["how"])
+        # The first version's word for what it couldn't tell, which this one leaves unsaid.
+        return {"ended": words(others[-1]["ended"]), "how": None if how == "unknown" else how}
 
 
 def already(places: Places) -> dict[str, Kept]:
@@ -927,7 +987,7 @@ def file(places: Places, line: dict[str, object], fallback: float) -> Path:
     """Add a line to the humus, under the day its cell ended, and give the day's file."""
     ended = moment(line["ended"]) or local(fallback)
     day = places.lines / f"{ended.date().isoformat()}.jsonl"
-    keep(day, json.dumps(line, ensure_ascii=True))
+    keep(day, json.dumps(line, ensure_ascii=True, allow_nan=False))
     return day
 
 
@@ -950,10 +1010,11 @@ def sweep(
                 continue
             at, stood = ended
             dropped = Dropped(local(at), stood) if stood else None
-            line = necromass(log, found, places, standing, Told(dropped=dropped))
+            told = Told(dropped=dropped, before=kept.ends.get(found.st_size))
+            line = necromass(log, found, places, standing, told)
             line["earlier"] = kept.earlier(found.st_size)
             # A line that can't be written down costs its log's line like one unread.
-            json.dumps(line, ensure_ascii=True)
+            json.dumps(line, ensure_ascii=True, allow_nan=False)
         # Whatever one log holds, it costs that log's line and no other's: a sweep that
         # stopped at it would stop there every run.
         except Exception as why:  # noqa: BLE001
@@ -986,7 +1047,7 @@ def count(
         if at is None or local(at[0]).date().isoformat() != day:
             continue
         ended += 1
-        left = read.get(str(log), Kept()).sizes.get(found.st_size)
+        left = read.get(str(log), Kept()).own(found.st_size)
         if left is None:
             without.append({"session": session_of(log), "log": str(log)})
         own += bool(left)
@@ -1069,7 +1130,7 @@ def asked(arguments: list[str]) -> argparse.Namespace:
     ask.add_argument("log", nargs="?", type=Path)
     ask.add_argument("--day", type=a_day)
     ask.add_argument("--sessions", type=Path)
-    ask.add_argument("--state", type=Path, default=state / "pi/agentic-harness.pi")
+    ask.add_argument("--state", type=Path)
     ask.add_argument("--humus", type=Path, default=state / "humus")
     ask.add_argument("--machine", type=a_machine)
     ask.add_argument("--settled", type=float, default=30.0)
@@ -1087,11 +1148,14 @@ def asked(arguments: list[str]) -> argparse.Namespace:
         if read.log is None or read.machine is None:
             ask.error("write takes a log and --machine, the machine its cell ran on")
         # Its neighbours are the logs kept beside it, where one carrying it on would be.
+        # Its state is what was brought with it, or nothing: this machine's is of other
+        # sessions, and would say of this one only that it kept no record.
         read.sessions = read.sessions or read.log.absolute().parent.parent
         return read
     if stray := [said for name, said in OF_WRITE.items() if getattr(read, name) is not None]:
         ask.error(f"{', '.join(stray)} is for write alone")
     read.sessions = read.sessions or home / ".pi/agent/sessions"
+    read.state = read.state or state / "pi/agentic-harness.pi"
     # The bare name, as the mesh's presences name a machine: a Mac dresses its own with
     # `.local` or a domain.
     read.machine = read.machine or socket.gethostname().split(".", 1)[0]
@@ -1110,10 +1174,20 @@ def write(ask: argparse.Namespace, places: Places, standing: Standing) -> int:
         found = log.stat()
     except OSError as why:
         fail(NOT_FOUND, "the log isn't there", str(why))
-    told = Told(ask.cell, ask.hypha, ask.ended_by, ask.ended)
+    try:
+        kept = already(places).get(str(log), Kept())
+    except OSError as why:
+        fail(FAILED, "the humus couldn't be read", str(why))
+    before = kept.ends.get(found.st_size)
+    told = Told(ask.cell, ask.hypha, ask.ended_by, ask.ended, before=before)
     try:
         line = necromass(log, found, places, standing, told)
-        line["earlier"] = already(places).get(str(log), Kept()).earlier(found.st_size)
+        line["earlier"] = kept.earlier(found.st_size)
+        json.dumps(line, ensure_ascii=True, allow_nan=False)
+    # Whatever the log holds, it is said as the one thing that failed, as a sweep says it.
+    except Exception as why:  # noqa: BLE001
+        fail(FAILED, "the log couldn't be read", f"{log}: {type(why).__name__}: {why}")
+    try:
         day = file(places, line, found.st_mtime)
     except OSError as why:
         fail(FAILED, "its necromass couldn't be written", str(why))

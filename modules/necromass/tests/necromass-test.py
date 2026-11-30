@@ -48,6 +48,8 @@ BEFORE = "2026-11-29T19:55:00.000Z"
 # process's: well under the one long line it is given, and well over what Python starts at.
 HELD_AT_MOST = 64 * 1024
 LONG_LINE = 96
+# How long a turn's line runs that is read in more than one piece, in characters.
+LONG_TURN = 3 * 1024 * 1024
 MEGABYTE = "x" * 1024 * 1024
 MACHINE = "a-machine"
 # The ask the harness sends a session it is about to end, as a peer's word carries it.
@@ -86,9 +88,9 @@ def typed(at: str, text: str) -> dict[str, object]:
     return entry("message", at, message={"role": "user", "content": text})
 
 
-def brought(at: str, text: str) -> dict[str, object]:
-    """Make a peer's word, as the mesh brings it."""
-    return entry("custom_message", at, customType="mesh", content=text, display=True)
+def brought(at: str, text: str, kind: str = "mesh") -> dict[str, object]:
+    """Make a peer's word, as the mesh brings it, or another kind of work brought."""
+    return entry("custom_message", at, customType=kind, content=text, display=True)
 
 
 def closed_as(reason: object, **rest: object) -> dict[str, object]:
@@ -123,10 +125,15 @@ class Long:
     """
 
     megabytes: int
-    opening: str = (
-        '{"type":"message","id":"r1","parentId":null,"timestamp":"2026-11-29T20:00:01.000Z",'
-        '"message":{"role":"toolResult","toolCallId":"b1","content":"'
-    )
+    at: str = "2026-11-29T20:00:01.000Z"
+
+    @property
+    def opening(self) -> str:
+        """Give how the line opens, as pi writes a result: its time before its content."""
+        return (
+            f'{{"type":"message","id":"r1","parentId":null,"timestamp":"{self.at}",'
+            '"message":{"role":"toolResult","toolCallId":"b1","content":"'
+        )
 
 
 @dataclass
@@ -188,9 +195,15 @@ class Machine:
         boot.parent.mkdir(parents=True, exist_ok=True)
         boot.write_text(BOOT + "\n")
 
-    def run(self, *asked: str, machine: str | None = MACHINE) -> subprocess.CompletedProcess[str]:
-        """Run the program over the machine, in a zone that's the same everywhere."""
-        places = [f"--{name}={self.root / name}" for name in ("sessions", "state", "humus", "proc")]
+    def run(
+        self, *asked: str, machine: str | None = MACHINE, unsaid: tuple[str, ...] = ()
+    ) -> subprocess.CompletedProcess[str]:
+        """Run the program over the machine, in a zone that's the same everywhere.
+
+        Each place `unsaid` is left for the program to find as it does when nobody says.
+        """
+        named = [name for name in ("sessions", "state", "humus", "proc") if name not in unsaid]
+        places = [f"--{name}={self.root / name}" for name in named]
         places += [f"--machine={machine}"] if machine is not None else []
         # The command as built runs by its own first line; the file alone, by this Python.
         built = os.access(self.program, os.X_OK)
@@ -426,7 +439,10 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
     # An ask the session only quotes, mid-line, is nobody's.
     quoted = f"It said: {END_ASK.splitlines()[-1]}"
     machine.log("quoted", turn, brought("2026-11-29T21:00:00.000Z", quoted), said)
-    for session in ("asked", "sealed", "kept-on", "quoted"):
+    # A background command's result landing after the ask takes nothing back.
+    done = brought("2026-11-29T21:00:30.000Z", "j4 exited 0 after 2 minutes.", "job-results")
+    machine.log("reported", turn, brought("2026-11-29T21:00:00.000Z", END_ASK), done, said)
+    for session in ("asked", "sealed", "kept-on", "quoted", "reported"):
         machine.keep("quest-workflow/sessions", session, closed_as("signalled"))
     machine.sweep()
     by = {str(line["session"]): (line["how"], line["ended_by"]) for line in machine.humus()}
@@ -436,6 +452,7 @@ def a_cell_closed_on_a_word_was_ended_by_tending(machine: Machine) -> None:
         "sealed": ("ended by tending", by_quest),
         "kept-on": (None, None),
         "quoted": (None, None),
+        "reported": ("ended by tending", "mesh_end from WCJQSG"),
     }, by
 
 
@@ -552,6 +569,9 @@ def a_cell_thirty_days_unwritten_dies_back(machine: Machine) -> None:
     }, how
     first = {line["session"]: line["ended"] for line in machine.humus()}["dormant"]
     assert first == dropped.isoformat(timespec="seconds"), first
+    wrote_last = datetime.fromtimestamp(DROPPED, UTC).date().isoformat()
+    then = json.loads(machine.run("count", "--json", f"--day={wrote_last}").stdout)
+    assert then["ended"] == 0, f"a cell the rule dropped ended on its last write's day: {then}"
     assert machine.sweep()["wrote"] == 0, "a cell the rule dropped is dropped every sweep"
     # Reopened, it writes on and then ends for real: a second line, naming the first.
     machine.log("dormant", turn, assistant("2026-11-29T20:30:00.000Z", 0.1))
@@ -585,7 +605,7 @@ def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
         "fork",
         # What the parent did, copied in at the times it did it, before the fork's header's.
         assistant("2026-11-29T19:40:00.000Z", 5.0, call("p1", "review_offer", action="merge")),
-        result("2026-11-29T19:40:01.000Z", "p1", "merged", ok=True, change="Jitsusama/x#1"),
+        result("2026-11-29T19:40:01.000Z", "p1", "✔ Jitsusama/x#1 merged.", ok=True, merged=True),
         entry("session_info", "2026-11-29T19:41:00.000Z", name="The Parent's"),
         assistant("2026-11-29T19:55:00.000Z", 0.25),
         parent=PARENT,
@@ -799,6 +819,32 @@ def a_line_an_older_version_wrote_is_written_anew(machine: Machine) -> None:
     assert machine.sweep()["wrote"] == 0, "a line this version wrote is written again"
 
 
+def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
+    machine.ended("faded", closed_as("quit"))
+    log = machine.root / "sessions/--home-joel-src--/2026-11-29T19-50-00-000Z_faded.jsonl"
+    # What the first version said of it at an end before this one, and then of this end
+    # while its presence still held its address, its landing, its tick, its tree and its
+    # title, all of which the presence has since let go.
+    of_it = {"v": 1, "session": "faded", "how": "unknown", "log": str(log)}
+    sooner = of_it | {"ended": "2026-11-28T09:00:00+00:00", "log_bytes": 7}
+    tree = {"tree": "a-tree", "branch": "a-branch", "commit": "4444444"}
+    held: dict[str, object] = {"cell": "ADDR01", "hypha": QUEST, "landings": ["x#7"]}
+    held |= {"ticked": ["PLAN-1#2"], "tip": tree, "title": "What It Was Called"}
+    later = of_it | held | {"ended": "2026-11-29T20:00:00+00:00"}
+    later |= {"log_bytes": log.stat().st_size}
+    for name, line in (("2026-11-28", sooner), (DAY, later)):
+        day = machine.root / f"humus/a-machine/{name}.jsonl"
+        day.parent.mkdir(parents=True, exist_ok=True)
+        day.write_text(json.dumps(line) + "\n")
+    assert machine.sweep()["wrote"] == 1
+    newest = machine.humus()[-1]
+    assert {name: newest[name] for name in held} == held, newest
+    # What it landed says how it ended, and the end before this one is named, in this
+    # version's words: the first's word for what it couldn't tell is left unsaid.
+    assert (newest["v"], newest["how"]) == (2, "landed"), newest
+    assert newest["earlier"] == {"ended": "2026-11-28T09:00:00+00:00", "how": None}, newest
+
+
 def a_days_count_is_of_cells_that_left_their_own_words(machine: Machine) -> None:
     own = 'necromass: {"learnt": ["what the code doesn\'t say"], "undone": []}'
     machine.log("spoke", assistant("2026-11-29T20:00:00.000Z", 0.1, {"type": "text", "text": own}))
@@ -821,17 +867,30 @@ def a_days_count_is_of_cells_that_left_their_own_words(machine: Machine) -> None
 
 def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
     elsewhere = "a-cloud-machine"
-    # Its session runs here by every sign this machine has, which is nothing to its line.
-    machine.process(41, b"pi")
     turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
     log = machine.log("far", turn, written=time.time())
+    # What this machine's own state says of a session by that name is of another session:
+    # asked with no state, write reads none, and says so.
+    own = machine.root / ".local/state/pi/agentic-harness.pi/quest-workflow/sessions/far.json"
+    own.parent.mkdir(parents=True)
+    own.write_text(json.dumps(closed_as("quit", quest=QUEST)))
+    alone = machine.run(
+        "write", str(log), "--json", machine=elsewhere, unsaid=("sessions", "state")
+    )
+    assert alone.returncode == 0, alone.stderr
+    unkept = json.loads(alone.stdout)["line"]
+    assert (unkept["hypha"], unkept["how"]) == (None, None), unkept
+    assert unkept["end_reason"].startswith("no state: "), unkept
+    # Given the state brought with the log, it reads that. Its session runs here by every
+    # sign in it, which is nothing to its line: whoever asks says it has ended.
+    machine.process(41, b"pi")
     machine.keep("quest-workflow/sessions", "far", {"process": {"pid": 41, "bootToken": BOOT}})
     bare = machine.run("write", str(log), "--json", machine=elsewhere)
     assert bare.returncode == 0, bare.stderr
     answered = json.loads(bare.stdout)
     day = machine.root / "humus" / elsewhere / "2026-11-29.jsonl"
     assert (answered["schema"], answered["into"]) == ("necromass.written/1", str(day)), answered
-    [line] = machine.humus(elsewhere)
+    line = machine.humus(elsewhere)[-1]
     assert line == answered["line"], (line, answered)
     told = (line["machine"], line["cell"], line["hypha"], line["how"], line["ended_by"])
     assert told == (elsewhere, "FAR", None, "lost", None), line
@@ -866,7 +925,14 @@ def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
         assert wrong.stderr.startswith("x necromass was asked wrongly\n"), wrong.stderr
     gone = machine.run("write", str(log.with_name("gone.jsonl")), machine=elsewhere)
     assert gone.returncode == NOT_FOUND, gone
-    assert len(machine.humus(elsewhere)) == len(("bare", "told")), "a wrong ask wrote a line"
+    # A log that can't be read is said as that, with nothing written and no traceback.
+    folder = machine.root / "sessions/--home-joel-src--/a-folder.jsonl"
+    folder.mkdir()
+    unread = machine.run("write", str(folder), machine=elsewhere)
+    assert unread.returncode == 1, unread
+    assert unread.stderr.startswith("x the log couldn't be read\n"), unread.stderr
+    wrote = len(machine.humus(elsewhere))
+    assert wrote == len(("alone", "bare", "told")), "a wrong ask wrote a line"
 
 
 def a_state_file_nothing_can_read_costs_no_other_its_line(machine: Machine) -> None:
@@ -940,16 +1006,29 @@ def a_sweep_holds_little_however_long_a_line_runs(machine: Machine) -> None:
         "ended": datetime.fromtimestamp(SETTLED + 1, UTC).isoformat(timespec="seconds"),
         "how": "ended by tending",
     }, kept
-    # Ending on the long line, the log ends mid-turn at the line's own time.
-    machine.log(
-        "cut",
-        assistant("2026-11-29T20:00:00.000Z", 0.1, call("b1", "bash", command="true")),
-        Long(2),
-    )
+    # Ending on the long line, the log ends mid-turn.
+    asks = assistant("2026-11-29T20:00:00.000Z", 0.1, call("b1", "bash", command="true"))
+    machine.log("cut", asks, Long(2))
     machine.keep("quest-workflow/sessions", "cut", closed_as("signalled"))
+    # The long line's own time is the log's last: a close from well before it is from
+    # before the session went on, and says nothing of this end.
+    machine.log("late", asks, Long(2, at="2026-11-29T20:05:00.000Z"))
+    sooner = {"closedAt": "2026-11-29T20:00:00.500Z", "endReason": "quit"}
+    machine.keep("quest-workflow/sessions", "late", sooner)
+    # A long line that is a turn is read whole, since what it cost is at its end.
+    wordy: dict[str, object] = {"type": "text", "text": "word " * (LONG_TURN // len("word "))}
+    machine.log("wordy", assistant("2026-11-29T20:00:00.000Z", 0.4, wordy))
+    machine.keep("quest-workflow/sessions", "wordy", closed_as("quit"))
     machine.sweep()
-    cut = machine.humus()[-1]
+    said = {line["session"]: line for line in machine.humus()}
+    cut, late, long_turn = said["cut"], said["late"], said["wordy"]
     assert (cut["how"], cut["end_reason"]) == ("lost", "signalled, mid-turn"), cut
+    assert (late["how"], late["end_reason"], late["ended"]) == (
+        "lost",
+        "no close",
+        "2026-11-29T20:05:00+00:00",
+    ), late
+    assert (long_turn["turns"], long_turn["eaten_usd"]) == (1, 0.4), long_turn
 
 
 def main() -> None:
@@ -970,6 +1049,7 @@ def main() -> None:
         what_cant_be_read_costs_only_itself,
         a_cell_resumed_and_ended_again_leaves_a_newer_one,
         a_line_an_older_version_wrote_is_written_anew,
+        a_line_written_anew_keeps_what_the_older_held,
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,
         a_state_file_nothing_can_read_costs_no_other_its_line,
