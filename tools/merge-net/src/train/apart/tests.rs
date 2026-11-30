@@ -184,11 +184,14 @@ fn found_in(case: &Case<'_>, checkout: &Checkout) -> (Found, Vec<(String, Vec<St
     fs::create_dir_all(&root).unwrap();
     let log = root.join("candidate.log");
     fs::write(&log, said).unwrap();
-    let riders = Riders {
+    let red = flaky::Red {
         checkout: &root,
         base: "base",
         candidate: "candidate",
         log: &log,
+    };
+    let riders = Riders {
+        red: &red,
         riding,
         listed: &case.listed,
         until: case.until,

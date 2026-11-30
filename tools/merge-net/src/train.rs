@@ -282,25 +282,39 @@ pub fn cut(
     git(&["checkout", "--quiet", "--force", "-B", "train", base])?;
     let mut done = Cut::default();
     for rider in riders {
-        let merged = git(&[
-            "merge",
-            "--quiet",
-            "--no-ff",
-            "--no-edit",
-            "-m",
-            &rider.subject,
-            "-m",
-            &rider.title,
-            &rider.head,
-        ]);
-        if merged.is_ok() {
+        if merge_one(git, rider)? {
             done.merged.push(rider.head.clone());
         } else {
-            git(&["merge", "--abort"])?;
             done.conflicted.push(rider.head.clone());
         }
     }
     Ok(done)
+}
+
+/// Merge `rider` onto the train's checkout where it stands, through
+/// `git`: whether it merged, the merge undone where it conflicted. A
+/// candidate and a rider cut apart merge the same way, so building apart
+/// tells of the merge the candidate held. An error says a conflicted
+/// merge couldn't be undone.
+fn merge_one(
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+    rider: &Merging,
+) -> Result<bool, String> {
+    let merged = git(&[
+        "merge",
+        "--quiet",
+        "--no-ff",
+        "--no-edit",
+        "-m",
+        &rider.subject,
+        "-m",
+        &rider.title,
+        &rider.head,
+    ]);
+    if merged.is_err() {
+        git(&["merge", "--abort"])?;
+    }
+    Ok(merged.is_ok())
 }
 
 /// The unit the train goes as: one, so a second boarding finds it.
@@ -843,10 +857,7 @@ fn after_red(
         .collect();
     let listed = flaky::listed_at(gated.checkout, gated.base);
     let riders = apart::Riders {
-        checkout: gated.checkout,
-        base: gated.base,
-        candidate: gated.candidate,
-        log: gated.log,
+        red: gated,
         riding: &riding,
         listed: &listed,
         until: std::time::Instant::now() + apart::MOST_TIME,
@@ -866,13 +877,14 @@ fn told_apart(
     riders: &apart::Riders<'_>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> bool {
+    let red = riders.red;
     let breaking = match apart::find(root, riders, git, &mut flaky::Lenders) {
         apart::Found::Breaking(breaking) => breaking,
         apart::Found::Unfound(why) => {
             println!(
                 "merge-net: the candidate {}'s riders weren't told apart, as {why}, so the \
                  train halves them",
-                short(riders.candidate)
+                short(red.candidate)
             );
             return false;
         }
@@ -880,19 +892,19 @@ fn told_apart(
     println!(
         "merge-net: the candidate {} failed changed-checks, and {} of its {} riders failed \
          it built alone on {}, so they fall and the rest ride the next candidate",
-        short(riders.candidate),
+        short(red.candidate),
         breaking.len(),
         riders.riding.len(),
-        short(riders.base)
+        short(red.base)
     );
     for (head, built) in &breaking {
         let said = format!(
             "the train's candidate {} failed changed-checks, and this rider, built alone on \
              {}, failed it too; its words are in {}, and the candidate's in {}",
-            short(riders.candidate),
-            short(riders.base),
+            short(red.candidate),
+            short(red.base),
             built.display(),
-            riders.log.display()
+            red.log.display()
         );
         let _ = fall(root, head, &said);
     }
