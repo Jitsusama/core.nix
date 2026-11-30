@@ -6821,8 +6821,12 @@ impl<S: Store> Shared<S> {
     /// Has `machine` take the signed build `take` names: this one itself
     /// ([`crate::take::here`]), and another through the link reaching it,
     /// answered by its `taken` fact once that says how the take ended
-    /// ([`crate::take::asked::outcome`]).
+    /// ([`crate::take::asked::outcome`]). A path spelled as no store
+    /// path is goes to neither: the far end of a link says what it is
+    /// asked in a log this machine's dialler reads for words that say it
+    /// was turned away, which such a path could hold.
     async fn has_take(&self, machine: &str, take: crate::take::Take) -> Reply {
+        crate::take::spelled(&take.path)?;
         if machine == self.machine {
             let taken = crate::take::here(&self.builds, &take).await?;
             return Ok(Response::Taken(taken));

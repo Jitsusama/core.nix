@@ -6,8 +6,9 @@
 //! already substitutes from (`nix-store --realise`), then has nix check
 //! that it and all it needs are signed by a key nix's own configuration
 //! trusts (`nix store verify --sigs-needed 1 --recursive`). A path that
-//! is no entry of the store is refused before either runs, and what nix
-//! refuses is refused in nix's words.
+//! is no entry of the store, spelled as nix spells one, is refused
+//! before either runs ([`spelled`], [`checked`]), and what nix refuses
+//! is refused in nix's words.
 //!
 //! Nix asks no signature of a content-addressed path, which its own
 //! content names, so anyone who can add to the store can make one. The
@@ -46,7 +47,7 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::io;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::str::FromStr;
 use std::sync::Arc;
@@ -255,37 +256,87 @@ pub fn kept_in(state: &Path) -> PathBuf {
     state.join("taken.json")
 }
 
+/// The letters nix writes a store path's hash in.
+const HASH_LETTERS: &str = "0123456789abcdfghijklmnpqrsvwxyz";
+
+/// How many of them a store path's hash is.
+const HASH_LENGTH: usize = 32;
+
+/// The letters a store path's name may hold besides letters and digits.
+const NAME_MARKS: &str = "+-._?=";
+
+/// The name a store's entry called `part` goes by after its hash, if
+/// `part` is spelled as one is: a hash in nix's own letters, a dash,
+/// and a name.
+fn name_of(part: &str) -> Option<&str> {
+    let (hash, name) = part.split_once('-')?;
+    let hashed = hash.len() == HASH_LENGTH && hash.chars().all(|one| HASH_LETTERS.contains(one));
+    (hashed && !name.is_empty()).then_some(name)
+}
+
+/// Why `path` is spelled as no store path is, if it isn't: one is a
+/// folder and, below it, a single name, which is a hash in nix's own
+/// letters, a dash, and a name of letters, digits and [`NAME_MARKS`],
+/// with no entry of a store among the folder's own names. So it holds
+/// no space, bracket or line's end, and can be said in a log's line as
+/// it is; it names no file below a build nor a path that climbs out;
+/// and nix reads nothing more into it, as it reads an output to build
+/// into `x.drv!out`. A derivation is spelled so too, and is refused,
+/// since nix would build it where it is asked to fetch.
+///
+/// Which store it is an entry of is for the machine taking it to say
+/// ([`checked`]): the node asked and the end of a link ask only this.
+///
+/// # Errors
+///
+/// When it is spelled any other way, or names a derivation.
+pub fn spelled(path: &Path) -> Result<(), String> {
+    let plain = |part: &str| {
+        !matches!(part, "" | "." | "..")
+            && part
+                .chars()
+                .all(|letter| letter.is_ascii_alphanumeric() || NAME_MARKS.contains(letter))
+    };
+    let name = path
+        .to_str()
+        .and_then(|said| said.strip_prefix('/'))
+        .filter(|below| below.split('/').all(plain))
+        .and_then(|below| below.rsplit_once('/'))
+        .filter(|(folder, _)| !folder.split('/').any(|part| name_of(part).is_some()))
+        .and_then(|(_, entry)| name_of(entry));
+    match name {
+        Some(name) if name.rsplit_once('.').is_some_and(|(_, kind)| kind == "drv") => Err(format!(
+            "{} is a derivation, which nix would build, and a take builds nothing, so it \
+             isn't taken",
+            path.display()
+        )),
+        Some(_) => Ok(()),
+        None => Err(format!(
+            "{} is spelled as no store path is, so it isn't taken: one is a folder and, below \
+             it, a name of {HASH_LENGTH} letters of nix's hash, a dash, and letters, digits \
+             and + - . _ ? =",
+            path.display()
+        )),
+    }
+}
+
 /// Why `path` is no build in `store`, if it isn't: a take names a store
-/// path itself, never a file below one nor a path that climbs out, and
-/// never a derivation, which nix would build where it is asked to fetch.
+/// path itself, spelled as one is ([`spelled`]), in this machine's own
+/// store.
 ///
 /// # Errors
 ///
 /// When it is anything else.
 pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
-    let below = path
-        .strip_prefix(store)
-        .ok()
-        .map(|rest| rest.components().collect::<Vec<_>>());
-    match below.as_deref() {
-        Some([Component::Normal(name)])
-            if Path::new(name)
-                .extension()
-                .is_some_and(|kind| kind == "drv") =>
-        {
-            Err(format!(
-                "{} is a derivation, which nix would build, and a take builds nothing, so it \
-                 isn't taken",
-                path.display()
-            ))
-        }
-        Some([Component::Normal(_)]) => Ok(()),
-        _ => Err(format!(
-            "{} is no path of {}, so it isn't taken",
-            path.display(),
-            store.display()
-        )),
+    spelled(path)?;
+    if path.parent() == Some(store) {
+        return Ok(());
     }
+    Err(format!(
+        "{} is no path of {}, so it isn't taken",
+        path.display(),
+        store.display()
+    ))
 }
 
 /// Takes `take` on this machine: fetched, checked as signed, and then by

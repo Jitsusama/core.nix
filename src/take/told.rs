@@ -134,6 +134,27 @@ pub fn ended(asker: &Asker, machine: &str, take: &Take, reply: &Reply) -> String
     )
 }
 
+/// What the end of a link says in its own log of the `take` the other
+/// machine asked this one, as `between` names the two, `refused` in
+/// words of this build's own where it was.
+///
+/// That log is read a line at a time by the machine that dialled the
+/// link, for words that say its key was turned away. So nothing an
+/// asker chose is said in it: the path only where it is spelled as a
+/// store path is ([`super::spelled`]), which holds none of those words.
+#[must_use]
+pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -> String {
+    let path = match super::spelled(&take.path) {
+        Ok(()) => take.path.display().to_string(),
+        Err(_) => "a path spelled as no store path is".to_owned(),
+    };
+    let refused = refused.map_or_else(String::new, |why| format!(", refused: {why}"));
+    format!(
+        "{other} asked {here} to take {} at {path}{refused}",
+        take.kind
+    )
+}
+
 /// `said` as one line of a log: nothing in it ends a line or moves
 /// within one, and no more than [`MOST`] of it is kept.
 fn plain(said: &str) -> String {

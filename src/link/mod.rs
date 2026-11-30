@@ -2935,43 +2935,52 @@ impl<S: Store> End<S> {
     /// take has a new build run here, so it is handed on only when the
     /// other end is proven to be its machine and says its own node was
     /// asked it: one it hands on for a third machine, over a second link,
-    /// is refused.
+    /// is refused. So is a path spelled as no store path is, before this
+    /// end says anything of it: the machine that dialled this end reads
+    /// its log for words that say it was turned away, so the log says
+    /// why a take was refused in words of its own, never the asker's.
     fn take_build(&self, ask: u64, from: &str, take: crate::take::Take) {
+        use crate::take::told::handed;
         let answering = self.answering.clone();
-        let refused = if !self.proven {
-            Err(format!(
-                "{} takes a build only when asked over a link its key proved, which this one \
-                 isn't",
-                self.here
+        let between = (self.other.as_str(), self.here.as_str());
+        let refused = if let Err(why) = crate::take::spelled(&take.path) {
+            Err(("its path is spelled as no store path is", why))
+        } else if !self.proven {
+            Err((
+                "no key proved this link",
+                format!(
+                    "{} takes a build only when asked over a link its key proved, which \
+                     this one isn't",
+                    self.here
+                ),
             ))
         } else if from != self.other {
-            Err(format!(
-                "{} takes a build only from the machine whose node was asked it, and {} \
-                 handed on one asked of {from}'s",
-                self.here, self.other
+            Err((
+                "it was handed on for another machine",
+                format!(
+                    "{} takes a build only from the machine whose node was asked it, and {} \
+                     handed on one asked of {from}'s",
+                    self.here, self.other
+                ),
             ))
         } else {
-            self.node
-                .clone()
-                .ok_or_else(|| format!("{} takes builds over no link", self.here))
+            self.node.clone().ok_or_else(|| {
+                (
+                    "this end has no node",
+                    format!("{} takes builds over no link", self.here),
+                )
+            })
         };
-        let (kind, path) = (take.kind, take.path.display().to_string());
         let node = match refused {
             Ok(node) => node,
-            Err(why) => {
-                eprintln!(
-                    "{} asked {} to take {kind} at {path}, refused: {why}",
-                    self.other, self.here
-                );
+            Err((said, why)) => {
+                eprintln!("{}", handed(between, &take, Some(said)));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = answering.send((ask, Err(why)));
                 return;
             }
         };
-        eprintln!(
-            "{} asked {} to take {kind} at {path}",
-            self.other, self.here
-        );
+        eprintln!("{}", handed(between, &take, None));
         let between = (self.here.clone(), self.other.clone());
         tokio::spawn(async move {
             let reply = starts::take(node, between, take).await;

@@ -3663,9 +3663,21 @@ the kernel says them. A link's end handing a take to its node adds
 `from`, the machine whose node asked, which is logged with it and
 decides nothing; a client asking for itself leaves it out.
 
-The machine taking it refuses a `path` that is not one entry of its
-store, `/nix/store`, or that names a derivation (`.drv`), which nix
-would build, before anything runs. It fetches the path from
+A `path` is taken only where it is spelled as a store path is: a
+folder and, below it, one name, which is 32 letters of nix's hash, a
+dash, and a name of letters, digits and `+ - . _ ? =`, the folder's
+own names being of those letters and none of them such a name. One
+spelled any other way is refused by the node asked, before any link is, and
+again by the far end of a link, before it says or asks anything: so a
+path names no file below a build, holds nothing nix reads more into,
+as it reads an output to build into `.drv!out`, and holds no words
+the machine that dialled the link would read, in the far end's log, as
+its key being turned away. That log says a take with the path only
+where it is so spelled, and a refusal in words of its own. The machine
+taking it refuses, too, a path that is no entry of its own store,
+`/nix/store`, and each of the three one that names a derivation
+(`.drv`), which nix would build, before anything runs. It fetches the
+path from
 the cache its nix already substitutes from (`nix-store --realise`),
 then has nix check that the path and all it needs carry a signature
 of a key its own configuration trusts (`nix store verify
