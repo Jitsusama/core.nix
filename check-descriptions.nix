@@ -1719,16 +1719,16 @@
   formatting = ''
     everything is formatted and passes the linters
   '';
+  gate-probe-finds-focus-come-back = ''
+    the web-design skill's first probe passes a page whose Escape closes its Keys list with focus
+    kept, or handed back to the same control drawn again, at once or a frame later, and fails one
+    that leaves focus on the body or hands it to another link or icon-only button
+  '';
   gate-probe-finds-the-sites-mark = ''
     the web-design skill's first probe passes a page whose mark is drawn in its head or in the one
     element just before it, and asks for the mark on a page whose mark sits only further up, only in
     a skip link or an in-page link just before its head, whose head draws only the theme switch's
     icons, or which has no head
-  '';
-  gate-probe-sees-focus-come-back = ''
-    the web-design skill's first probe passes a page whose Escape closes its Keys list with focus
-    kept, or handed back to the same control drawn again, at once or a frame later, and fails one
-    that leaves focus on the body or hands it to another link or icon-only button
   '';
   gcloud-broker-asks-as-the-named-account = ''
     gcloud-broker is installed only where a machine names a service account, and asks only as it

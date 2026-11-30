@@ -79,34 +79,41 @@ def test_a_list_closed_in_place_keeps_focus(tab: Page) -> None:
     tab.route("**/*", lambda route: route.fulfill(status=404, body=""))
     tab.route(ORIGIN, lambda route: route.fulfill(content_type=sent, body=page))
     tab.goto(ORIGIN)
-    assert not lost(list(tab.evaluate(PROBE)))
+    answer = list(tab.evaluate(PROBE))
+    assert not lost(answer), f"a list closed in place lost focus: {answer}"
 
 
 def test_a_page_drawn_again_that_hands_focus_back_passes(tab: Page) -> None:
     after = 'document.querySelector("a.skip").focus();'
-    assert not lost(escaped(tab, SKIP, after))
+    answer = escaped(tab, SKIP, after)
+    assert not lost(answer), f"the skip link handed back was counted lost: {answer}"
 
 
 def test_a_page_drawn_again_that_hands_focus_back_a_frame_later_passes(tab: Page) -> None:
     after = 'requestAnimationFrame(() => document.querySelector("a.skip").focus());'
-    assert not lost(escaped(tab, SKIP, after))
+    answer = escaped(tab, SKIP, after)
+    assert not lost(answer), f"a frame-later handback was counted lost: {answer}"
 
 
 def test_a_page_drawn_again_that_leaves_focus_on_the_body_fails(tab: Page) -> None:
-    assert lost(escaped(tab, SKIP, ""))
+    answer = escaped(tab, SKIP, "")
+    assert lost(answer), f"focus left on the body passed: {answer}"
 
 
 def test_a_page_drawn_again_that_hands_focus_to_another_link_fails(tab: Page) -> None:
     head = f'{SKIP}<a href="/elsewhere/">Elsewhere</a>'
     after = 'document.querySelector("a[href=\\"/elsewhere/\\"]").focus();'
-    assert lost(escaped(tab, head, after))
+    answer = escaped(tab, head, after)
+    assert lost(answer), f"focus on another link passed: {answer}"
 
 
 def test_a_page_drawn_again_that_hands_focus_to_another_icon_button_fails(tab: Page) -> None:
     after = 'document.querySelector("button[aria-label=Search]").focus();'
-    assert lost(escaped(tab, MENU + SEARCH, after))
+    answer = escaped(tab, MENU + SEARCH, after)
+    assert lost(answer), f"focus on another icon button passed: {answer}"
 
 
 def test_a_page_drawn_again_that_hands_focus_to_the_same_icon_button_passes(tab: Page) -> None:
     after = 'document.querySelector("button[aria-label=Menu]").focus();'
-    assert not lost(escaped(tab, MENU + SEARCH, after))
+    answer = escaped(tab, MENU + SEARCH, after)
+    assert not lost(answer), f"the same icon button handed back was counted lost: {answer}"
