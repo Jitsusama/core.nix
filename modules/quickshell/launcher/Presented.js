@@ -189,18 +189,15 @@ function asksAgain(dropped, begun, opening) {
         && begun <= dropped;
 }
 
-// `openings` with the newest one presented `ms` after its chord or ask, where the opening shown
-// was timed: only a timed opening has made its record, so one shut before it was timed leaves the
-// opening before it as it was, rather than writing its figure onto that one. `at`, when niri
-// presented it in CLOCK_MONOTONIC ms, goes on with it, so a check orders it against what it read
-// on that clock rather than adding a figure rounded from a chord read on another.
+// `openings` with the newest one presented `ms` after its chord or ask, and at niri's `at` in
+// CLOCK_MONOTONIC ms for a check to order, where it was timed: only a timed opening has made its
+// record, so one shut untimed leaves the opening before it as it was, not given its figure.
 function openingsPresented(openings, timed, ms, at = -1) {
     if (!timed || openings.length === 0) {
         return openings;
     }
-    const last = openings[openings.length - 1];
     const said = ms >= 0 && at >= 0 ? { presented: ms, presentedAt: at } : { presented: ms };
-    return openings.slice(0, -1).concat([Object.assign({}, last, said)]);
+    return openings.slice(0, -1).concat([Object.assign({}, openings[openings.length - 1], said)]);
 }
 
 // When each key was pressed, its frame swapped and niri showed it, in CLOCK_MONOTONIC ms as
