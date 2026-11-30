@@ -242,12 +242,12 @@
     "at": 1796025046,
     "commit": "ac1d0429f5bd5533431bac1299878d5ea673ee0a",
     "due": "2026-12-01",
-    "due_why": "Its owner, XY9H5C, takes it off in #7652, which takes the time judgement out of every margin-cat case on niri: there the cat's rests are held through IPC, so the case no longer needs its two niri calls to come inside the 1.5 s left of the rest. It failed in #7647's gate at ac1d0429 on a builder running 33 builds, which doesn't touch the cat: the case's own precondition read 1.53 s, so the keys may have rested on the column before it moved. While it stands, nothing catches a change that leaves a cut puppy visit behind on a column moved past the cat.",
+    "due_why": "Its owner, XY9H5C, takes it off in #7652, which takes the time judgement out of every margin-cat case on niri: there the cat's rests are held through IPC, so the case no longer needs its two niri calls to come inside the 1.5 s left of the rest. It failed in #7647's gate at ac1d0429 on a builder running 33 builds, which doesn't touch the cat: the case's own precondition read 1.53 s, so the keys may have rested on the column before it moved. #7526 renamed the case as it rewrote what it judges, keeping that precondition. While it stands, nothing catches a change that leaves a cut puppy visit behind on a column moved past the cat.",
     "owner_pr": 7652,
     "owner_session": "XY9H5C",
     "reason": "failed at ac1d0429 on a loaded builder, the case's own rest precondition at 1.53 s against 1.5",
     "subtests": [
-      "test_a_cut_puppy_visit_rides_a_column_moved_past_it"
+      "test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden"
     ],
     "test": "the-margin-cat-plays-more-the-less-he-types-on-niri"
   }
