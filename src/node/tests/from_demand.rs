@@ -894,12 +894,22 @@ impl Dial for HandsOver {
                 name: "work".to_owned(),
                 machine: "wren".to_owned(),
             };
+            // Only a machine heard to declare its leaving is let go.
+            let mut leaving = facts::measure("wren", &facts::Sources::nowhere());
+            leaving.declared = Some(
+                serde_json::from_value(serde_json::json!({
+                    "reach": [], "outlives": [], "costs_money": true, "taints": [],
+                    "leaves_at": jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24),
+                }))
+                .expect("a declaration"),
+            );
             let said = [
                 link::Frame::Hello(wren.hello()),
                 link::Frame::Have {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
+                link::Frame::Machine(Box::new(leaving)),
                 link::Frame::HandedOver,
             ];
             for frame in said {

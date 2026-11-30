@@ -470,12 +470,17 @@ same code, each line a JSON value:
     nothing written.
 13. `"HandedOver"`: the sending end's machine has handed over, sent at
     each minute's Machine to an end that `releases`, once that machine
-    declares `leaves_at`, no work runs there, and some ran there since
-    the link came or its handover has begun. Work is a session living
+    declares `leaves_at` before the year 9999, no work runs there, and
+    some ran there since the link came or its handover has begun. A
+    `leaves_at` from 9999 on says the machine is kept for good, as a
+    provider says it, so it never hands over. Work is a session living
     there or a program held there, such as a build; a start this end
     answered counts as some having run, however soon it ended. The
-    sender first says all
-    it holds of the quests it shares. Frames cross in order, so if the
+    sender first says all it holds of the quests it shares. The other
+    end takes its word only where the machine's last Machine declared
+    such a leaving, saying in its log the leaving it took the word on;
+    otherwise it says, hourly while it is told so, that the machine
+    isn't let go. Frames cross in order, so if the
     other end then waits on no file from it, it holds all of them: its
     link ends, and its node releases the machine and dials it no more,
     but for a room made for agents with more than ten minutes left,

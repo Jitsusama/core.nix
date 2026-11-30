@@ -27,6 +27,20 @@ use crate::steer::Steer;
 /// time to commit and push what it has and say what's next.
 pub const HANDOVER: SignedDuration = SignedDuration::from_mins(10);
 
+/// The first time a declared leaving reads as none. A provider that keeps
+/// a machine for good says so as a leaving at the start of the year 9999,
+/// near the last time it can write, rather than declaring nothing; no
+/// machine leaves that late in truth, and one taken at its word would be
+/// let go as soon as its last session ended.
+pub const KEPT_FROM: Timestamp = Timestamp::constant(253_370_764_800, 0);
+
+/// When a machine that declares it leaves at `leaves` truly leaves: never,
+/// where it declares nothing or a time from [`KEPT_FROM`] on.
+#[must_use]
+pub fn leaving(leaves: Option<Timestamp>) -> Option<Timestamp> {
+    leaves.filter(|leaves| *leaves < KEPT_FROM)
+}
+
 /// Who a steer from the machine itself says it is from.
 pub const FROM: &str = "machine";
 
@@ -152,12 +166,13 @@ pub fn running(held_as: &[Option<String>], held: &[Held]) -> usize {
 
 /// Whether a machine that leaves at `leaves` has handed over at `now`,
 /// with `running` sessions there now and, as `ran` says, whether any ran
-/// there since it linked: it says when it leaves, and none runs there now
-/// after one has, or after its handover has begun. So a machine lent for
-/// work isn't let go before any work reaches it, nor kept once it's done.
+/// there since it linked: it says when it leaves ([`leaving`]), and none
+/// runs there now after one has, or after its handover has begun. So a
+/// machine lent for work isn't let go before any work reaches it, nor
+/// kept once it's done, and one kept for good is never let go.
 #[must_use]
 pub fn handed_over(leaves: Option<Timestamp>, now: Timestamp, ran: bool, running: usize) -> bool {
-    leaves.is_some_and(|leaves| running == 0 && (ran || now >= leaves - HANDOVER))
+    leaving(leaves).is_some_and(|leaves| running == 0 && (ran || now >= leaves - HANDOVER))
 }
 
 /// What a session is told, at `now`, of its machine leaving at `leaves`.
@@ -263,6 +278,33 @@ mod tests {
         assert!(
             !handed_over(None, leaves(), true, 0),
             "a machine that says nothing of leaving never hands over"
+        );
+    }
+
+    #[test]
+    fn a_machine_kept_for_good_never_hands_over() {
+        let kept: Timestamp = "9999-01-01T00:00:00Z".parse().expect("a time");
+        assert_eq!(
+            kept, KEPT_FROM,
+            "a provider's kept machine leaves from there"
+        );
+        assert!(
+            !handed_over(Some(kept), leaves(), true, 0),
+            "one declaring it is kept doesn't hand over once its sessions end"
+        );
+        assert!(
+            !handed_over(Some(Timestamp::MAX), Timestamp::MAX, true, 0),
+            "nor at any time after"
+        );
+        let last = KEPT_FROM - SignedDuration::from_secs(1);
+        assert_eq!(
+            leaving(Some(last)),
+            Some(last),
+            "a second before, it leaves"
+        );
+        assert!(
+            handed_over(Some(last), leaves(), true, 0),
+            "and hands over once its sessions end, as any lent machine does"
         );
     }
 
