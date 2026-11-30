@@ -242,6 +242,21 @@ pub enum Frame {
         /// Which ask, so its answer finds it.
         ask: u64,
     },
+    /// Have the other end's machine take a signed build
+    /// ([`crate::take`]).
+    Take {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// The machine whose node was asked it by a client of its own,
+        /// which the other end takes it from only where its key proved
+        /// that machine is this end's, so none handed on over a second
+        /// link is taken.
+        from: String,
+        /// Which build it is.
+        kind: crate::take::Kind,
+        /// Its store path.
+        path: PathBuf,
+    },
     /// Carry a quest's sessions off the other end's machine, as the
     /// person asked on this one.
     Carry {
@@ -1227,6 +1242,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Reopen(_) => (said.starts && said.reopens, "judge a reopening"),
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
+        Asked::Take(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
             "run the person's command without its home's profile and tools",
@@ -1971,6 +1987,12 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
             Frame::Update { ask } => self.update(ask),
+            Frame::Take {
+                ask,
+                from,
+                kind,
+                path,
+            } => self.take(ask, &from, crate::take::Take { kind, path }),
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -2040,6 +2062,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.refused(*ask, "starts nothing for")),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
+            Frame::Take { ask, .. } => Some(self.refused(*ask, "takes no build for")),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, .. } => Some(self.refused(*ask, "ends nothing for")),
             Frame::Run { ask, .. } => Some(Refused::Answered(Box::new(Frame::Ran {
@@ -2292,6 +2315,12 @@ impl<S: Store> End<S> {
                 checked: steer.checked,
             },
             Asked::Update => Frame::Update { ask: id },
+            Asked::Take(take) => Frame::Take {
+                ask: id,
+                from: self.here.clone(),
+                kind: take.kind,
+                path: take.path,
+            },
             Asked::Carry { quest, to, checked } => Frame::Carry {
                 ask: id,
                 quest,
@@ -2886,6 +2915,56 @@ impl<S: Store> End<S> {
         let here = self.here.clone();
         tokio::spawn(async move {
             let reply = starts::update(node, here).await;
+            // A link that dropped meanwhile has nobody to answer.
+            let _ = answering.send((ask, reply));
+        });
+    }
+
+    /// Hands a take the other end asks of this machine to its node, away
+    /// from the link's own work, since fetching a build takes minutes. A
+    /// take has a new build run here, so it is handed on only when the
+    /// other end is proven to be its machine and says its own node was
+    /// asked it: one it hands on for a third machine, over a second link,
+    /// is refused.
+    fn take(&self, ask: u64, from: &str, take: crate::take::Take) {
+        let answering = self.answering.clone();
+        let refused = if !self.proven {
+            Err(format!(
+                "{} takes a build only when asked over a link its key proved, which this one \
+                 isn't",
+                self.here
+            ))
+        } else if from != self.other {
+            Err(format!(
+                "{} takes a build only from the machine whose node was asked it, and {} \
+                 handed on one asked of {from}'s",
+                self.here, self.other
+            ))
+        } else {
+            self.node
+                .clone()
+                .ok_or_else(|| format!("{} takes builds over no link", self.here))
+        };
+        let (kind, path) = (take.kind, take.path.display().to_string());
+        let node = match refused {
+            Ok(node) => node,
+            Err(why) => {
+                eprintln!(
+                    "{} asked {} to take {kind} at {path}, refused: {why}",
+                    self.other, self.here
+                );
+                // The link outlives this call, so its loop is there to send it.
+                let _ = answering.send((ask, Err(why)));
+                return;
+            }
+        };
+        eprintln!(
+            "{} asked {} to take {kind} at {path}",
+            self.other, self.here
+        );
+        let here = self.here.clone();
+        tokio::spawn(async move {
+            let reply = starts::take(node, here, take).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });

@@ -104,6 +104,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Start { .. } => "Start",
         Frame::Steer { .. } => "Steer",
         Frame::Update { .. } => "Update",
+        Frame::Take { .. } => "Take",
         Frame::Carry { .. } => "Carry",
         Frame::End { .. } => "End",
         Frame::Follow { .. } => "Follow",

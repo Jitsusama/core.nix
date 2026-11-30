@@ -102,6 +102,13 @@ impl Carried {
                             machine dialled"
                     .to_owned());
             }
+            // A link the other machine dialled may be older than the node
+            // handing it this, and couldn't read it.
+            Asked::Take(_) => {
+                return Err("it dialled this machine, and a take goes only where this \
+                            machine dialled"
+                    .to_owned());
+            }
         };
         Ok((carried, None))
     }

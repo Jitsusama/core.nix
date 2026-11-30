@@ -23,6 +23,7 @@ use crate::link::dial::{Dial, Ssh};
 use crate::placement::Need;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
+use crate::take::{Kind, RESTARTING, Take, Taken};
 use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started};
 
 /// How long a run, a lend or a steer asked of another machine has to be
@@ -117,6 +118,8 @@ pub(super) enum Asked {
     Steer(Steer),
     /// Update that machine to its configuration's main.
     Update,
+    /// Have that machine take a signed build.
+    Take(Take),
     /// Run a command there, handing what it says to the sender as it
     /// comes; answered once the run is asked of the other end.
     Run(Run, mpsc::Sender<Ran>),
@@ -311,6 +314,20 @@ impl Asks {
     /// machine's `updated` fact says how it ended.
     pub async fn update(&self, machine: &str) -> Reply {
         self.send(machine, Asked::Update, None).await?
+    }
+
+    /// Asks `machine` to take the signed build `take` names, through the
+    /// link reaching it, answering how that ended. Fetching a build takes
+    /// minutes, so the answer is waited on for as long as the link
+    /// stands; a machine that takes mycelium restarts its node, which
+    /// may end the link first, and then its `taken` fact says how it
+    /// ended.
+    ///
+    /// # Errors
+    ///
+    /// When `machine` answered nothing, and whether it was asked first.
+    pub async fn take(&self, machine: &str, take: Take) -> Result<Reply, Unsent> {
+        self.send(machine, Asked::Take(take), None).await
     }
 
     /// Asks `machine` to carry `quest`'s sessions to the machine `to`, as
@@ -573,6 +590,32 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
              and its `updated` fact says how it ended: {error}"
         )),
         Err(error) => Err(format!("its update stopped: {error}")),
+    }
+}
+
+/// Hands a take the other end asks of `here` to this machine's node at
+/// `node`, which fetches and checks the build, and answers how the take
+/// ended. A node that takes mycelium restarts on it, and may stop before
+/// it has answered; a node that was asked and then went is answered as
+/// restarting, since the machine's `taken` fact says how it ended either
+/// way.
+pub(super) async fn take(node: PathBuf, here: String, take: Take) -> Reply {
+    let (kind, restarting) = (take.kind, Taken::now(&take, RESTARTING, None));
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let take = Request::Take {
+            machine: here,
+            kind: take.kind,
+            path: take.path,
+        };
+        client.ask(&take).map_err(|error| (true, error))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err((true, _))) if kind == Kind::Mycelium => Ok(Response::Taken(restarting.value())),
+        Ok(Err((_, error))) => Err(format!("its node didn't answer the take: {error}")),
+        Err(error) => Err(format!("its take stopped: {error}")),
     }
 }
 

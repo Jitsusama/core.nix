@@ -161,6 +161,12 @@ pub struct Machine {
     /// one, as since the machine last started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated: Option<serde_json::Value>,
+    /// How the last take of a signed build it was asked ended, as its
+    /// node keeps it ([`crate::take::Taken`]): the build's kind and
+    /// path, and whether it took or was pointed back, and why. Unknown
+    /// where it has taken none, or its node is too old to say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<serde_json::Value>,
     /// How it stands, as its own health daemon says ([`own_health`]):
     /// unknown where its node asks none, none answers, or the node is too
     /// old to say. Measuring leaves it unknown; the node and its links set
@@ -304,6 +310,8 @@ pub struct Sources {
     pub reached: PathBuf,
     /// Its updater's last update's ending.
     pub updated: PathBuf,
+    /// Its node's last take's ending.
+    pub taken: PathBuf,
     /// Its kernel's folder of what it says, `/proc` or a stand-in, whose
     /// processor pressure over the last minute its room carries.
     pub procs: PathBuf,
@@ -328,6 +336,7 @@ impl Sources {
             declared: Some(place::declared()),
             reached: place::reached(),
             updated: place::updated(),
+            taken: crate::take::kept_in(&place::state()),
             procs: "/proc".into(),
             cgroups: "/sys/fs/cgroup".into(),
             busy: true,
@@ -348,6 +357,7 @@ impl Sources {
             declared: None,
             reached: "/nowhere".into(),
             updated: "/nowhere".into(),
+            taken: "/nowhere".into(),
             procs: "/nowhere/proc".into(),
             cgroups: "/nowhere/cgroup".into(),
             busy: false,
@@ -562,6 +572,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         declares_nothing: false,
         reached: reach::read(&sources.reached, now.as_second()),
         updated: update::last(&sources.updated),
+        taken: crate::take::last(&sources.taken),
         health: None,
         kit: None,
         worker: false,

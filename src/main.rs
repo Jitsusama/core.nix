@@ -408,6 +408,22 @@ enum Action {
         /// The machine, such as `tern`.
         machine: String,
     },
+    /// Asks a machine to take a signed build.
+    ///
+    /// The build is mycelium itself or the harness, named by its store
+    /// path, on this machine or one this machine's node dialled. The
+    /// machine fetches it from its own cache, and takes it only where a
+    /// key its nix trusts signed it. This prints how that ended, as the
+    /// machine's `taken` fact says it.
+    #[command(after_help = "Example:\n  mycelium take tern mycelium /nix/store/abc-mycelium")]
+    Take {
+        /// The machine, such as `tern`.
+        machine: String,
+        /// Which build it is: `mycelium` or `harness`.
+        kind: mycelium::take::Kind,
+        /// The build's store path.
+        path: PathBuf,
+    },
     /// Lists recent starts here, or stops or resumes agents' starts.
     ///
     /// Stopping holds till resumed, through a restart, and only on this
@@ -2280,6 +2296,18 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Offers => print_reply(&socket, &Request::Offers),
         Action::Place(asked) => print_reply(&socket, &Request::Place(asked.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
+        Action::Take {
+            machine,
+            kind,
+            path,
+        } => {
+            let take = Request::Take {
+                machine,
+                kind,
+                path,
+            };
+            print_reply(&socket, &take)
+        }
         Action::Starts { act } => print_reply(&socket, &Request::Starts { act: act.into() }),
         Action::Rooms { act, machine } => {
             let act = act.into();
@@ -2713,6 +2741,7 @@ fn starter_here() -> io::Result<Starter> {
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     raise_open_files();
+    let (builds, proving) = builds_at_start()?;
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
@@ -2787,6 +2816,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         lend: None,
         worker: worker_given(node.worker_socket, node.worker_uid),
         gates: gates_given(node.answers_with, node.answers_for)?,
+        builds: builds.clone(),
     };
     tell!(
         "mycelium: {}",
@@ -2804,6 +2834,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     let runtime = runtime()?;
     let ran = runtime.block_on(async {
         let bound = bound_where_it_serves(&socket, former.as_deref())?;
+        prove_apart(builds, proving, socket.clone());
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
@@ -2817,6 +2848,54 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // service.
     std::mem::forget(runtime);
     ran
+}
+
+/// What this machine's node takes signed builds with, and the build of
+/// mycelium it starts on that has yet to prove itself, if a take pointed
+/// its link at one ([`mycelium::take::started`]).
+///
+/// # Errors
+///
+/// When this is that build started a second time before it proved
+/// itself: its link is pointed back, and the node ends, so its service
+/// manager starts the build it ran before.
+fn builds_at_start() -> io::Result<(mycelium::take::Given, Option<mycelium::take::pointed::Was>)> {
+    use mycelium::take::started::{Started, started};
+    let builds = mycelium::take::Given::here(&place::state(), Arc::new(restart_as_stopped));
+    match started(&builds) {
+        Started::Standing => Ok((builds, None)),
+        Started::Proving(was) => Ok((builds, Some(was))),
+        Started::PointedBack(taken) => Err(io::Error::other(format!(
+            "pointed back from {}, and ending for the build it ran before: {}",
+            taken.path.display(),
+            taken.why.unwrap_or_default()
+        ))),
+    }
+}
+
+/// Proves the build `proving` names, if it names one, by this node's own
+/// health as its `socket` answers it, apart from the node's work, and
+/// points the node's link back where that fails.
+fn prove_apart(
+    builds: mycelium::take::Given,
+    proving: Option<mycelium::take::pointed::Was>,
+    socket: PathBuf,
+) {
+    let Some(was) = proving else { return };
+    tokio::spawn(async move {
+        let health = mycelium::take::started::answers(socket);
+        mycelium::take::started::settle(&builds, &was, health).await;
+    });
+}
+
+/// Asks this process to stop as its service manager's stop does, by its
+/// terminate signal, so the node drains as it does for any stop and its
+/// service manager starts it again, on the build its link names.
+fn restart_as_stopped() {
+    let this = rustix::process::getpid();
+    if let Err(error) = rustix::process::kill_process(this, rustix::process::Signal::TERM) {
+        tell!("mycelium: it couldn't ask itself to stop, so it runs on as it is: {error}");
+    }
 }
 
 /// Where a realm's node serves: the socket in the runtime folder now, and

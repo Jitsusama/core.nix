@@ -1597,6 +1597,8 @@ pub struct Given {
     /// The gates this machine answers for the workers it names, the one
     /// start a worker may ask of it, if it answers any (`gate`).
     pub gates: Option<Arc<crate::gate::Gates>>,
+    /// What it takes a signed build with when asked (`take`).
+    pub builds: crate::take::Given,
 }
 
 /// How long a machine made has to link: a provider's machine is ready in
@@ -3013,6 +3015,8 @@ struct Shared<S> {
     handed: Arc<crate::lend::lender::Lender>,
     /// The gates this machine answers its workers, if it answers any.
     gates: Option<Arc<crate::gate::Gates>>,
+    /// What it takes a signed build with when asked.
+    builds: crate::take::Given,
     /// The account its fences' launchers run what it starts as, where it
     /// is another than the node's own, as a worker machine's is
     /// (`worker`); none otherwise, and then no folder is judged for it.
@@ -3206,6 +3210,7 @@ impl<S: Clone> Clone for Shared<S> {
             lender: self.lender.clone(),
             handed: Arc::clone(&self.handed),
             gates: self.gates.clone(),
+            builds: self.builds.clone(),
             launches_as: self.launches_as,
             spoken: Arc::clone(&self.spoken),
             refused: Arc::clone(&self.refused),
@@ -4719,6 +4724,7 @@ impl<S: Store> Shared<S> {
             // its sessions run as is kept.
             worker,
             gates,
+            builds,
         } = given;
         let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let said = Arc::<Said>::default();
@@ -4808,6 +4814,7 @@ impl<S: Store> Shared<S> {
             lender,
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
+            builds,
             launches_as: worker
                 .map(|worker| worker.uid)
                 .filter(|uid| *uid != rustix::process::geteuid().as_raw()),
@@ -5859,6 +5866,7 @@ impl<S: Store> Shared<S> {
     fn measure(&self) -> facts::Machine {
         let mut sources = facts::Sources {
             declared: Some(self.declared.clone()),
+            taken: self.builds.kept.clone(),
             ..facts::Sources::here()
         };
         // Its room's minute is read from the kernel easing reads, so the
@@ -6601,6 +6609,7 @@ impl<S: Store> Shared<S> {
             Request::Rooms { .. } => Err("rooms are answered by `rooms_asked`".to_owned()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
+            Request::Take { .. } => Err("a take is answered by `take`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
@@ -6780,6 +6789,27 @@ impl<S: Store> Shared<S> {
         .await?;
         eprintln!("updated {machine}: {ending}");
         Ok(Response::Updated(ending))
+    }
+
+    /// Has `machine` take the signed build `take` names: this one itself
+    /// ([`crate::take::here`]), and another through the link reaching it,
+    /// answered by its `taken` fact once that says how the take ended
+    /// ([`crate::take::asked::outcome`]).
+    async fn take(&self, machine: &str, take: crate::take::Take) -> Reply {
+        if machine == self.machine {
+            let taken = crate::take::here(&self.builds, &take).await?;
+            return Ok(Response::Taken(taken));
+        }
+        let taken = || {
+            let known = self.known_machines();
+            known
+                .into_iter()
+                .find(|one| one.name == machine)
+                .and_then(|one| one.taken)
+        };
+        let (before, moved) = (taken(), self.said.machines.subscribe());
+        let said = self.asks.take(machine, take.clone()).await;
+        crate::take::asked::outcome((machine, &take), said, before, moved, taken).await
     }
 
     /// Carries `quest` to machine `to` in one act, where the person's own
@@ -12692,6 +12722,14 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             session,
         }) => shared.spawned((pid, started), session).await.into(),
         Ok(Request::Update { machine }) => shared.update(&machine).await.into(),
+        Ok(Request::Take {
+            machine,
+            kind,
+            path,
+        }) => {
+            let take = crate::take::Take { kind, path };
+            shared.take(&machine, take).await.into()
+        }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.

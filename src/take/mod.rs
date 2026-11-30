@@ -1,0 +1,361 @@
+//! A machine taking a signed build of mycelium or of the harness, when
+//! asked, without being remade from an image.
+//!
+//! A take names a kind and a store path, nothing else: no key, no cache
+//! and no command. The node fetches the path from the cache its nix
+//! already substitutes from (`nix-store --realise`), then has nix check
+//! that it and all it needs are signed by a key nix's own configuration
+//! trusts (`nix store verify --sigs-needed 1 --recursive`). A path that
+//! is no entry of the store is refused before either runs, and what nix
+//! refuses is refused in nix's words.
+//!
+//! By kind, the node then asks the harness's own unit to move the
+//! harness's profile ([`harness`]), or points its own link at the build
+//! and restarts on it ([`pointed`]), where the build proves itself or is
+//! pointed back ([`started`]).
+//!
+//! How a take ended is kept in a file the machine says as its `taken`
+//! fact, as its `updated` fact is kept: that, not what an asker heard, is
+//! the record, since a node that takes mycelium restarts before it knows.
+//! The node that asked waits on that fact ([`asked`]).
+
+use std::fmt;
+use std::io;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::{Component, Path, PathBuf};
+use std::process::Stdio;
+use std::str::FromStr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+pub mod asked;
+pub mod harness;
+pub mod pointed;
+pub mod started;
+#[cfg(test)]
+mod tests;
+
+/// How a take that restarts its node is answered: the node goes on to
+/// start on the build, and its `taken` fact says how that ended.
+pub const RESTARTING: &str = "restarting";
+
+/// How a take that stands ended.
+pub const TOOK: &str = "took";
+
+/// How a take of mycelium that didn't stand ended: its link names what it
+/// named before.
+pub const POINTED_BACK: &str = "pointed back";
+
+/// How long nix has to fetch a path, and again to check it, before the
+/// take is refused: a build and all it needs come from a cache in a few
+/// minutes, and a nix that hangs must not hold every later take.
+const NIX_WITHIN: Duration = Duration::from_secs(15 * 60);
+
+/// The most of nix's words a refusal carries, its last lines.
+const MOST_WORDS: usize = 8;
+
+/// Which build a take names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// Mycelium itself: the node restarts on it.
+    Mycelium,
+    /// The harness its sessions start with: a session started after
+    /// takes it, and those running keep theirs.
+    Harness,
+}
+
+impl Kind {
+    /// The word a kind goes by.
+    #[must_use]
+    pub const fn word(self) -> &'static str {
+        match self {
+            Self::Mycelium => "mycelium",
+            Self::Harness => "harness",
+        }
+    }
+}
+
+impl fmt::Display for Kind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.word())
+    }
+}
+
+impl FromStr for Kind {
+    type Err = String;
+
+    fn from_str(said: &str) -> Result<Self, Self::Err> {
+        match said {
+            "mycelium" => Ok(Self::Mycelium),
+            "harness" => Ok(Self::Harness),
+            other => Err(format!(
+                "a build's kind is mycelium or harness, not {other}"
+            )),
+        }
+    }
+}
+
+/// A build a machine is asked to take.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Take {
+    /// Which build it is.
+    pub kind: Kind,
+    /// Its store path.
+    pub path: PathBuf,
+}
+
+/// How a take ended, as a machine's `taken` fact says it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Taken {
+    /// Which build it was.
+    pub kind: Kind,
+    /// Its store path.
+    pub path: PathBuf,
+    /// How it ended: [`TOOK`] or [`POINTED_BACK`], or [`RESTARTING`] in
+    /// an answer, which is never kept.
+    pub ended: String,
+    /// Why, where it was pointed back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+    /// When it ended, to the second.
+    pub at: String,
+}
+
+impl Taken {
+    /// `take` as having `ended` now, for `why`.
+    #[must_use]
+    pub fn now(take: &Take, ended: &str, why: Option<String>) -> Self {
+        let now = jiff::Timestamp::now();
+        // To the second, as every other time a machine says.
+        let at = jiff::Timestamp::from_second(now.as_second()).unwrap_or(now);
+        Self {
+            kind: take.kind,
+            path: take.path.clone(),
+            ended: ended.to_owned(),
+            why,
+            at: at.to_string(),
+        }
+    }
+
+    /// It as a fact or an answer carries it.
+    #[must_use]
+    pub fn value(&self) -> Value {
+        serde_json::to_value(self).unwrap_or(Value::Null)
+    }
+}
+
+/// Asks the node to stop as its service manager's stop does, so the
+/// service manager starts it again.
+pub type Restart = Arc<dyn Fn() + Send + Sync>;
+
+/// What a node takes builds with.
+#[derive(Clone)]
+pub struct Given {
+    /// The store a build's path must be an entry of.
+    pub store: PathBuf,
+    /// The program that fetches a path, `nix-store`.
+    pub realise: PathBuf,
+    /// The program that checks a path's signatures, `nix`.
+    pub verify: PathBuf,
+    /// The folder of the node's own links, where `mycelium` names the
+    /// build its unit starts.
+    pub links: PathBuf,
+    /// The file the last take's ending is kept in.
+    pub kept: PathBuf,
+    /// Where the harness's unit is asked, and the profiles it moves.
+    pub harness: harness::Places,
+    /// How the node is restarted on a build it took.
+    pub restart: Restart,
+    /// Held by the take under way, so a second waits its turn.
+    pub busy: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl Given {
+    /// What this machine's node takes builds with, keeping its links and
+    /// the last take's ending under `state`.
+    #[must_use]
+    pub fn here(state: &Path, restart: Restart) -> Self {
+        Self {
+            store: "/nix/store".into(),
+            realise: "nix-store".into(),
+            verify: "nix".into(),
+            links: links_in(state),
+            kept: kept_in(state),
+            harness: harness::Places::here(),
+            restart,
+            busy: Arc::default(),
+        }
+    }
+}
+
+/// The folder of a node's own links, in its `state` folder.
+#[must_use]
+pub fn links_in(state: &Path) -> PathBuf {
+    state.join("links")
+}
+
+/// The file a node keeps its last take's ending in, in its `state` folder.
+#[must_use]
+pub fn kept_in(state: &Path) -> PathBuf {
+    state.join("taken.json")
+}
+
+/// Why `path` is no entry of `store`, if it isn't: a take names a store
+/// path itself, never a file below one nor a path that climbs out.
+///
+/// # Errors
+///
+/// When it is anything else.
+pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
+    let below = path
+        .strip_prefix(store)
+        .ok()
+        .map(|rest| rest.components().collect::<Vec<_>>());
+    match below.as_deref() {
+        Some([Component::Normal(_)]) => Ok(()),
+        _ => Err(format!(
+            "{} is no path of {}, so it isn't taken",
+            path.display(),
+            store.display()
+        )),
+    }
+}
+
+/// Takes `take` on this machine: fetched, checked as signed, and then by
+/// its kind. Answers how it ended, as [`Taken::value`] says it: a harness
+/// as taken, mycelium as restarting.
+///
+/// # Errors
+///
+/// When the path is no store path, nix can't fetch it or doesn't find it
+/// signed, in nix's words, or its kind's own step refuses it.
+pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
+    checked(&given.store, &take.path)?;
+    let _turn = given.busy.lock().await;
+    fetched(given, &take.path).await?;
+    match take.kind {
+        Kind::Mycelium => mycelium(given, take),
+        Kind::Harness => {
+            harness::ask(&given.harness, &take.path).await?;
+            let taken = Taken::now(take, TOOK, None);
+            keep(&given.kept, &taken);
+            Ok(taken.value())
+        }
+    }
+}
+
+/// Points the node's link at `take`'s build and asks the node to restart
+/// on it, answering that it does.
+fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
+    let path = take.path.display();
+    if let Some(proving) = pointed::read(&given.links)? {
+        return Err(format!(
+            "the build taken last, {}, hasn't proved itself yet, so {path} waits: ask again \
+             once the `taken` fact says how that ended",
+            proving.path.display()
+        ));
+    }
+    if !runs(&take.path.join("bin/mycelium")) {
+        return Err(format!(
+            "{path} holds no bin/mycelium to run, so it isn't taken as mycelium"
+        ));
+    }
+    pointed::point(&given.links, &take.path).map_err(|error| {
+        format!(
+            "{} couldn't be pointed at {path}: {error}",
+            given.links.join(pointed::LINK).display()
+        )
+    })?;
+    eprintln!("mycelium: took {path}, and restarts on it");
+    (given.restart)();
+    Ok(Taken::now(take, RESTARTING, None).value())
+}
+
+/// Whether `program` is a file its owner may run.
+fn runs(program: &Path) -> bool {
+    std::fs::metadata(program)
+        .is_ok_and(|file| file.is_file() && file.permissions().mode() & 0o100 != 0)
+}
+
+/// Fetches `path` from the cache nix substitutes from, then has nix
+/// check it and all it needs are signed by a key nix trusts.
+async fn fetched(given: &Given, path: &Path) -> Result<(), String> {
+    said(&given.realise, &["--realise"], path, "fetch").await?;
+    let verify = ["store", "verify", "--sigs-needed", "1", "--recursive"];
+    said(&given.verify, &verify, path, "find signed").await
+}
+
+/// Runs `program` with `words` and then `path`, or says why nix couldn't
+/// do what it was asked, in its own last words.
+async fn said(program: &Path, words: &[&str], path: &Path, could: &str) -> Result<(), String> {
+    let running = tokio::process::Command::new(program)
+        .args(words)
+        .arg(path)
+        .stdin(Stdio::null())
+        .kill_on_drop(true)
+        .output();
+    let output = match tokio::time::timeout(NIX_WITHIN, running).await {
+        Ok(Ok(output)) => output,
+        Ok(Err(error)) => {
+            return Err(format!(
+                "{} couldn't be run to {could} {}: {error}",
+                program.display(),
+                path.display()
+            ));
+        }
+        Err(_) => {
+            return Err(format!(
+                "nix didn't {could} {} within {NIX_WITHIN:?}",
+                path.display()
+            ));
+        }
+    };
+    if output.status.success() {
+        return Ok(());
+    }
+    let words = String::from_utf8_lossy(&output.stderr);
+    let lines: Vec<&str> = words
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    let last = lines[lines.len().saturating_sub(MOST_WORDS)..].join("\n");
+    Err(format!("nix couldn't {could} {}: {last}", path.display()))
+}
+
+/// Keeps `taken` in `file` as the last take's ending, whole: written
+/// beside it, then moved into its place. One that can't be kept is said
+/// in the node's log, since the take itself stands.
+pub fn keep(file: &Path, taken: &Taken) {
+    if let Err(error) = write_whole(file, taken.value().to_string().as_bytes()) {
+        eprintln!(
+            "mycelium: how the take of {} ended ({}) isn't kept in {}: {error}",
+            taken.path.display(),
+            taken.ended,
+            file.display()
+        );
+    }
+}
+
+/// Writes `bytes` as `file`, whole: beside it, then moved into its place.
+fn write_whole(file: &Path, bytes: &[u8]) -> io::Result<()> {
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let mut beside = file.as_os_str().to_owned();
+    beside.push(".new");
+    std::fs::write(&beside, bytes)?;
+    std::fs::rename(&beside, file)
+}
+
+/// The last take's ending, as a node keeps it in `file`, or none where
+/// it keeps none there or what is there says no ending.
+#[must_use]
+pub fn last(file: &Path) -> Option<Value> {
+    let said: Value = serde_json::from_str(&std::fs::read_to_string(file).ok()?).ok()?;
+    said.get("ended").and_then(Value::as_str)?;
+    Some(said)
+}

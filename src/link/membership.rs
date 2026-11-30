@@ -124,6 +124,13 @@ pub struct Hello {
     /// keep the presence it last had, so none is sent it.
     #[serde(default)]
     pub patches: bool,
+    /// Whether it carries asks to take a signed build
+    /// ([`Frame::Take`](super::Frame::Take)), handing one to its node
+    /// when its key proved the machine whose node was asked and refusing
+    /// it otherwise; an end older than this does neither, and would end
+    /// a link that asked.
+    #[serde(default)]
+    pub takes: bool,
 }
 
 /// Which machines a node links with.
@@ -175,6 +182,7 @@ impl Membership for Realm {
             plain_runs: true,
             hands: true,
             patches: true,
+            takes: true,
         }
     }
 

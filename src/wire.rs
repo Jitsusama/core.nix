@@ -190,6 +190,21 @@ pub enum Request {
         /// The machine to update.
         machine: String,
     },
+    /// Have `machine` take the signed build of `kind` at the store path
+    /// `path`, and say how that ended ([`crate::take`]). Nothing in it
+    /// names a key or a cache: the machine's own nix fetches the path and
+    /// says whether a key it trusts signed it. Another machine is asked
+    /// only through a link this node dialled that reaches it directly,
+    /// and takes it only over a link whose key proved which machine
+    /// asked.
+    Take {
+        /// The machine to take it.
+        machine: String,
+        /// Which build it is.
+        kind: crate::take::Kind,
+        /// Its store path.
+        path: PathBuf,
+    },
     /// Records that the session asking, as the kernel and pi's records
     /// prove it, heads the orchestrating quest `heads` and orchestrates
     /// `quests`, in place of what it said before; with neither, forgets
@@ -673,6 +688,12 @@ pub enum Response {
     /// one JSON object naming its `step`, such as `done` or `refused`, and
     /// the commit the machine runs after it.
     Updated(serde_json::Value),
+    /// How the take asked for ended, as the machine's `taken` fact says
+    /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
+    /// as `took` or `pointed back`, with `why` for the last; or
+    /// `restarting`, from a machine asked of its own node to take
+    /// mycelium, whose fact says the rest once it has started again.
+    Taken(serde_json::Value),
     /// How the person's carry asked for ended: the carry's last line,
     /// naming the machine it went to and each session started there.
     Carried(serde_json::Value),
