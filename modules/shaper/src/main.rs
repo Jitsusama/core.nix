@@ -64,7 +64,7 @@ use rate::{Bounds, Direction, float};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{self, Read, Write};
 use std::net::SocketAddrV4;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -1173,6 +1173,9 @@ const HEARD_STALE: Duration = Duration::from_secs(10);
 /// The file calls-heard keeps in each account's runtime folder.
 const HEARD: &str = "calls-heard";
 
+/// The first uid NixOS gives a person rather than a service.
+const FIRST_PERSON: u32 = 1000;
+
 /// How long calls-heard may go unanswered before no call is taken to be
 /// on: a call held through a few missed answers keeps its marks, while one
 /// left on for good would put apps' UDP in the video tin and hold the
@@ -1335,34 +1338,60 @@ impl Hearing {
 /// What the calls-heard file in an account's runtime folder, `account`,
 /// says at `now`: whether a call is on there, or why it can't tell, or
 /// nothing where the account has no PipeWire to hear. A file older than
-/// `HEARD_STALE`, or none beside a PipeWire, can't tell. The file is the
-/// account's, so a link isn't taken, and only its first bytes are read.
+/// `HEARD_STALE`, or dated further ahead than that, or none beside a
+/// PipeWire, can't tell.
+///
+/// The folder is the account's, so it could put a FIFO, a device or a link
+/// where the file goes between a look and an open, and a root shaper that
+/// opened it by path would block its only loop or read what the account
+/// can't (calls heard by account round 1's F1). So the name is opened
+/// first, never following a link nor waiting on a FIFO, and what was
+/// opened is judged by its own metadata; only its first bytes are read.
 fn heard_in(account: &Path, now: SystemTime) -> Option<Result<bool, String>> {
+    use std::os::unix::fs::OpenOptionsExt;
     let file = account.join(HEARD);
-    let Ok(meta) = fs::symlink_metadata(&file) else {
-        return account
-            .join("pipewire-0")
-            .exists()
-            .then(|| Err(format!("{} has PipeWire but no {HEARD}", account.display())));
+    let opened = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY)
+        .open(&file);
+    let opened = match opened {
+        Ok(opened) => opened,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return account
+                .join("pipewire-0")
+                .exists()
+                .then(|| Err(format!("{} has PipeWire but no {HEARD}", account.display())));
+        }
+        Err(error) => return Some(Err(format!("{} can't be opened: {error}", file.display()))),
+    };
+    let Ok(meta) = opened.metadata() else {
+        return Some(Err(format!("{} can't be read", file.display())));
     };
     if !meta.is_file() {
         return Some(Err(format!("{} isn't a plain file", file.display())));
     }
-    let age = meta.modified().map_or(Duration::MAX, |at| {
-        now.duration_since(at).unwrap_or_default()
-    });
-    if age > HEARD_STALE {
+    let fresh = meta
+        .modified()
+        .is_ok_and(|at| match now.duration_since(at) {
+            Ok(age) => age <= HEARD_STALE,
+            Err(ahead) => ahead.duration() <= HEARD_STALE,
+        });
+    if !fresh {
+        // The reason carries no age, so a file left stale is said once,
+        // not again at every read (round 1's F2).
         return Some(Err(format!(
-            "{} wasn't written for {}s",
+            "{} wasn't written in the last {}s",
             file.display(),
-            age.as_secs()
+            HEARD_STALE.as_secs()
         )));
     }
     let mut said = String::new();
-    let read = fs::File::open(&file).and_then(|f| f.take(16).read_to_string(&mut said));
-    Some(match (read, said.trim()) {
-        (Ok(_), "on") => Ok(true),
-        (Ok(_), "off") => Ok(false),
+    if let Err(error) = opened.take(16).read_to_string(&mut said) {
+        return Some(Err(format!("{} can't be read: {error}", file.display())));
+    }
+    Some(match said.trim() {
+        "on" => Ok(true),
+        "off" => Ok(false),
         _ => Err(format!("{} says neither on nor off", file.display())),
     })
 }
@@ -1374,14 +1403,22 @@ fn heard_in(account: &Path, now: SystemTime) -> Option<Result<bool, String>> {
 /// machine's own UDP: a call on a laptop beside it would only put this
 /// machine's traffic ahead of the laptop's call on the same uplink.
 fn hear(users: &Path, now: SystemTime) -> Result<bool, String> {
-    let accounts = fs::read_dir(users)
-        .map_err(|error| format!("{} can't be read: {error}", users.display()))?;
+    let accounts = match fs::read_dir(users) {
+        Ok(accounts) => accounts,
+        // Nobody has logged in, so nobody is on a call (round 1's F8).
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        Err(error) => return Err(format!("{} can't be read: {error}", users.display())),
+    };
     let heard: Vec<Result<bool, String>> = accounts
         .flatten()
+        // A person's account, not a service's such as the greeter's, which
+        // has a PipeWire but no calls-heard and would leave the shaper
+        // unsure for good (round 1's F25).
         .filter(|a| {
             a.file_name()
                 .to_str()
-                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|n| n.parse::<u32>().ok())
+                .is_some_and(|uid| uid >= FIRST_PERSON)
         })
         .filter_map(|a| heard_in(&a.path(), now))
         .collect();
@@ -3585,6 +3622,27 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    // A service's account, such as the greeter's, has a PipeWire but no
+    // calls-heard, and nobody logged in means no call: neither leaves the
+    // shaper unsure (calls heard by account round 1's F25 and F8).
+    #[test]
+    fn a_service_or_nobody_says_no_call() {
+        let dir = runtimes("services");
+        let now = SystemTime::now();
+        account(&dir, "132", None, true);
+        assert_eq!(
+            hear(&dir, now),
+            Ok(false),
+            "a service's PipeWire left it unsure"
+        );
+        assert_eq!(
+            hear(&dir.join("gone"), now),
+            Ok(false),
+            "no runtime folders at all was taken as unsure"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     // A follower that stopped leaves its last word behind, so a file older
     // than HEARD_STALE can't tell; nor can one saying anything else, or a
     // link in its place.
@@ -3606,16 +3664,56 @@ mod tests {
                 .is_some_and(|h| h.as_ref().is_err_and(|w| w.contains("wasn't written"))),
             "a stale file was taken at its word: {stale:?}"
         );
+        let behind = now - HEARD_STALE - Duration::from_secs(10);
+        assert!(
+            heard_in(&at, behind).is_some_and(|h| h.is_err()),
+            "a file dated ahead was taken as fresh"
+        );
+        assert_eq!(
+            stale.and_then(Result::err),
+            heard_in(&at, later + Duration::from_secs(5)).and_then(Result::err),
+            "a file left stale gave a new reason each read, so it'd be said each time"
+        );
         fs::write(at.join(HEARD), "maybe\n").expect("written");
         assert!(
             heard_in(&at, now).is_some_and(|h| h.is_err()),
             "a file saying neither on nor off was taken as an answer"
         );
         fs::remove_file(at.join(HEARD)).expect("removed");
-        std::os::unix::fs::symlink("/etc/hostname", at.join(HEARD)).expect("a link");
+        let elsewhere = dir.join("elsewhere");
+        fs::write(&elsewhere, "on\n").expect("a file saying on");
+        std::os::unix::fs::symlink(&elsewhere, at.join(HEARD)).expect("a link");
         assert!(
             heard_in(&at, now).is_some_and(|h| h.is_err()),
-            "a link in calls-heard's place was followed"
+            "a link in calls-heard's place was followed to a call"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // The account owns the folder, so it can put a FIFO where the file
+    // goes; opened and waited on, it would hold the root shaper's only
+    // loop for good (calls heard by account round 1's F1 and F34).
+    #[test]
+    fn a_fifo_in_calls_heard_s_place_never_waits() {
+        let dir = runtimes("fifo");
+        let at = account(&dir, "1000", None, true);
+        let made = Command::new("mkfifo")
+            .arg(at.join(HEARD))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "the FIFO wasn't made");
+        let began = Instant::now();
+        let heard = heard_in(&at, SystemTime::now());
+        assert!(
+            began.elapsed() < Duration::from_secs(1),
+            "reading waited {:?} on a FIFO",
+            began.elapsed()
+        );
+        assert!(
+            heard
+                .as_ref()
+                .is_some_and(|h| h.as_ref().is_err_and(|w| w.contains("plain file"))),
+            "a FIFO was taken at its word: {heard:?}"
         );
         let _ = fs::remove_dir_all(&dir);
     }

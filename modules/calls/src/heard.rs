@@ -38,6 +38,14 @@ const WRITE_EVERY: Duration = Duration::from_secs(2);
 /// The file's name in the runtime folder, where the shaper looks.
 const FILE: &str = "calls-heard";
 
+/// How long one pw-dump is followed before a fresh one takes over. A
+/// PipeWire that hangs sends nothing, as a quiet graph does, so only a
+/// fresh dump that never gives its first array can tell them apart: until
+/// it does, nothing is written, and the file goes stale for its readers
+/// rather than keep saying what was heard before the hang (calls heard by
+/// account round 1's F3).
+const FRESH_EVERY: Duration = Duration::from_secs(60);
+
 fn help() -> Help {
     Help::new(
         "calls-heard",
@@ -89,9 +97,20 @@ fn default_file() -> Result<PathBuf, Failure> {
         })
 }
 
-/// Follows PipeWire's graph until it goes, keeping `file` written; it never
-/// ends well, since it's meant to run on.
+/// Follows PipeWire's graph until it goes, keeping `file` written, with a
+/// fresh pw-dump each `FRESH_EVERY`; it never ends well, since it's meant
+/// to run on.
 fn follow(file: &Path) -> Result<(), Failure> {
+    let mut keeper = Keeper::default();
+    loop {
+        keeper.renew();
+        follow_one(file, &mut keeper, Instant::now() + FRESH_EVERY)?;
+    }
+}
+
+/// Follows one pw-dump until `until`, keeping `file` written by `keeper`;
+/// it fails when PipeWire goes first.
+fn follow_one(file: &Path, keeper: &mut Keeper, until: Instant) -> Result<(), Failure> {
     let gone = |what: &str| Failure::new(Exit::Unavailable, what.to_owned());
     let mut dump = Command::new("pw-dump")
         .arg("--monitor")
@@ -118,22 +137,30 @@ fn follow(file: &Path) -> Result<(), Failure> {
         }
     });
 
-    let mut keeper = Keeper::default();
-    loop {
+    let ended = loop {
         let now = Instant::now();
+        if now >= until {
+            break false;
+        }
         if let Some(said) = keeper.due(now)
             && let Err(why) = write(file, said)
         {
             eprintln!("<4>couldn't write {}: {why}", file.display());
         }
-        match heard.recv_timeout(keeper.wait(now)) {
+        let wait = keeper.wait(now).min(until.saturating_duration_since(now));
+        match heard.recv_timeout(wait) {
             Ok(array) => keeper.take(&array, Instant::now()),
             Err(mpsc::RecvTimeoutError::Timeout) => keeper.step(Instant::now()),
-            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(mpsc::RecvTimeoutError::Disconnected) => break true,
         }
-    }
+    };
+    // Stopped before it's waited on, so one that hangs can't hold this.
+    let _ = dump.kill();
     let _ = dump.wait();
-    Err(gone("PipeWire went"))
+    if ended {
+        return Err(gone("PipeWire went"));
+    }
+    Ok(())
 }
 
 /// What's heard of the account's calls, and when the file was last
@@ -165,9 +192,20 @@ impl Keeper {
         self.step(now);
     }
 
-    /// Steps the call at `now`, for one that starts or ends between arrays.
+    /// Starts over for a fresh pw-dump: nothing is written until its graph
+    /// is read, while the call, which that graph only goes on with, is
+    /// kept as it stands.
+    fn renew(&mut self) {
+        self.recording = Recording::default();
+        self.read = false;
+    }
+
+    /// Steps the call at `now`, for one that starts or ends between arrays;
+    /// a graph not yet read says nothing of it.
     fn step(&mut self, now: Instant) {
-        self.call.step(self.recording.any(), now);
+        if self.read {
+            self.call.step(self.recording.any(), now);
+        }
     }
 
     /// Whether a call is on as it stands, a call app reconnecting still in
@@ -273,6 +311,32 @@ mod tests {
             keeper.due(on),
             Some(true),
             "a call that went on wasn't written"
+        );
+    }
+
+    // A fresh pw-dump writes nothing until its graph is read, so one that
+    // hangs lets the file go stale, and a call on before it stays on
+    // meanwhile rather than ending for a graph not yet seen.
+    #[test]
+    fn a_fresh_dump_writes_nothing_until_its_graph_is_read() {
+        let (mut keeper, start) = (Keeper::default(), Instant::now());
+        keeper.take(&graph(true), start);
+        let on = start + calls::STARTS_AFTER;
+        keeper.step(on);
+        assert_eq!(keeper.due(on), Some(true), "the call wasn't heard");
+        keeper.renew();
+        let later = on + WRITE_EVERY * 10;
+        keeper.step(later);
+        assert_eq!(
+            keeper.due(later),
+            None,
+            "written before the fresh graph was read"
+        );
+        keeper.take(&graph(true), later);
+        assert_eq!(
+            keeper.due(later),
+            Some(true),
+            "the call ended across a fresh dump"
         );
     }
 

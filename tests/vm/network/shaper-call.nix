@@ -39,13 +39,15 @@ let
   # Stands in for an account's calls-heard, which follows PipeWire, which
   # the client hasn't got: it says on while /run/call-is-on is there, each
   # second, in the runtime folder of an account other than root's, as the
-  # real one does, so a shaper that can't read that folder hears no call.
+  # real one does, closed to others as a real one is, so a shaper that
+  # can't read that folder hears no call.
   callsHeard = {
     wantedBy = [ "multi-user.target" ];
     before = [ "shaper.service" ];
     serviceConfig = {
       User = "nobody";
       RuntimeDirectory = "user/65534";
+      RuntimeDirectoryMode = "0700";
     };
     path = [ pkgs.coreutils ];
     script = ''
