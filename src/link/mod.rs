@@ -10308,9 +10308,12 @@ mod tests {
         let (saying, mut said) = mpsc::unbounded_channel();
         let every = Duration::from_millis(300);
         let paces = (Duration::from_millis(5), every);
+        // Timed from before it starts, since the first hand is stamped as
+        // it is made and read here only later, by however long a loaded
+        // machine takes to get to it.
+        let started = tokio::time::Instant::now();
         let _handing = hands::Handing::start_paced(lender, "tern".to_owned(), saying, paces);
         let first = handed_next(&mut said).await;
-        let handed_at = tokio::time::Instant::now();
         assert!(!first.is_taken_back(), "it is handed as it starts");
         // The key's command fails once, putting back the one that works
         // as it does, so the next look past `every` finds a key again.
@@ -10329,10 +10332,7 @@ mod tests {
             "a key not had takes nothing back and says nothing"
         );
         assert!(!working.exists(), "the failing key was asked first");
-        assert!(
-            handed_at.elapsed() >= every,
-            "it is handed again after every"
-        );
+        assert!(started.elapsed() >= every, "it is handed again after every");
         assert_eq!(again.key, first.key, "with the key had again");
         cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
         assert!(
