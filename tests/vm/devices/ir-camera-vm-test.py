@@ -87,6 +87,11 @@ def test_the_relay_waits_for_udev(booted: BaseMachine) -> None:
     restarts = booted.succeed("systemctl show -P NRestarts ir-camera.service").strip()
     assert restarts == "0"
     booted.fail("journalctl -b -o cat -u ir-camera.service | grep -q 'Permission denied'")
+    # The device waits udev's two minutes and one more, and wants the relay.
+    waits = booted.succeed("systemctl show -P JobRunningTimeoutUSec /dev/ir-camera").strip()
+    assert waits == "3min", f"the device waits {waits}, not 3min"
+    wants = booted.succeed("systemctl show -P Wants /dev/ir-camera").split()
+    assert "ir-camera.service" in wants, f"the device wants {wants}, not the relay"
 
 
 def test_the_camera_stays_closed_until_a_program_reads(camera: Camera) -> None:

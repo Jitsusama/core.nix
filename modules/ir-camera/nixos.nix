@@ -95,9 +95,12 @@ in
   };
 
   config = {
-    # Tagged for systemd, so the relay can wait on it as a device unit.
+    # Tagged for systemd, so the relay can wait on it as a device unit, and
+    # wanting the relay, so a relay whose wait ran out on a slow boot starts
+    # once the device comes after all, as mx-brio's does.
     services.udev.extraRules = ''
       SUBSYSTEM=="video4linux", ATTR{name}=="${name}", SYMLINK+="ir-camera", TAG+="systemd"
+      SUBSYSTEM=="video4linux", ATTR{name}=="${name}", ENV{SYSTEMD_WANTS}+="ir-camera.service"
     '';
 
     # Nor is it offered through PipeWire.
