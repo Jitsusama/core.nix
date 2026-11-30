@@ -39,9 +39,7 @@ const HASH: usize = 32;
 pub fn sources_in<'a>(line: &'a str, own: &'a str) -> impl Iterator<Item = String> + 'a {
     line.match_indices(STORE).filter_map(move |(at, _)| {
         let rest = &line[at + STORE.len()..];
-        let end = rest
-            .find(|character: char| character == '/' || character == '"' || character == '>')
-            .unwrap_or(rest.len());
+        let end = rest.find(['/', '"', '>']).unwrap_or(rest.len());
         let name = &rest[..end];
         let hashed = name.get(..HASH)?;
         let is_hash = hashed

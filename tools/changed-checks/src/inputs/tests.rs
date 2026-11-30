@@ -17,6 +17,10 @@ fn lock(hashes: (&str, &str)) -> String {
 }
 
 /// Where a stand-in source with the NAR hash `hash` sits.
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it stands in for nix-store, which may place nothing"
+)]
 fn at(hash: &str) -> Option<String> {
     Some(format!("/nix/store/{hash}-source"))
 }

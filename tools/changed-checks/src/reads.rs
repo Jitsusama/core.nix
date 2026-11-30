@@ -248,13 +248,18 @@ impl Reads {
 
     /// The record as kept, for the tree it was made from.
     fn kept(&self, tree: &str) -> Value {
-        json!({
+        let mut kept = json!({
             "tree": tree,
             "read": self.read,
             "missing": self.missing,
             "listed": self.listed,
-            "inputs": self.inputs,
-        })
+        });
+        // Inputs that can't be said are kept as none, as a record kept
+        // before inputs were traced holds.
+        if let Some(inputs) = &self.inputs {
+            kept["inputs"] = json!(inputs);
+        }
+        kept
     }
 
     /// A record as kept, when it was made from `tree`.
