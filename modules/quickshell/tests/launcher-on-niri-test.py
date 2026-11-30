@@ -5067,11 +5067,18 @@ def test_a_held_arrow_makes_one_drawer_once_it_rests(shell: Shell) -> None:
             shell.held_still()
             said, _ = shell.said_since(since)
             followed = [report for report in said if report.startswith("drawer follows ")]
+            # The teaching is judged by what it does, before the count it keeps from flaking:
+            # the drawer last made is the rested window's, and one taught dear never joins its
+            # key's frame. A kind that drifts from "home window", by its place or its key, leaves
+            # the teaching unread, which then fails on any builder, not only a quiet one (#7603's
+            # council, 2026-11-29). Its timing is kept a frame after it's made, so it's waited on.
+            key = followed[-1].removeprefix("drawer follows ")
+            assert key.startswith("window:"), f"the drawer followed no window: {followed}"
+            assert key.endswith(f":{rested['name']}"), f"not the rested row's: {key}, {rested}"
+            shell.launcher_until(lambda shown: (shown["drawer"]["timed"] or {}).get("key") == key)
+            came = shell.showing()["drawer"]["timed"].get("came")
+            assert came != "in the key's frame", f"a window taught dear joined its key: {came}"
             assert len(followed) == 1, f"the drawer was made for each key: {followed}"
-            # A window row's key opens "window:", which makes its kind "home window", the one
-            # taught: a key renamed past it would leave the teaching unread, and the case
-            # flaky on a quiet builder again (#7603's council, 2026-11-29).
-            assert followed[0].startswith("drawer follows window:"), followed
             assert shell.showing()["selected"] == rested, rested
         finally:
             shell.close_launcher()
