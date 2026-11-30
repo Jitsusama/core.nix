@@ -376,8 +376,18 @@ def background(held: Host, values: dict[str, Any]) -> Host:
         host.files[name] = opened["file"]
     host.until(f"grep -qF {shlex.quote(ANSWERED)} {shlex.quote(host.files['resting'])}")
     host.until(f"grep -qF {shlex.quote(DAWDLING)} {shlex.quote(host.files['busy'])}")
-    host.tool = host.until(f"pgrep -u alice -fx {shlex.quote(DAWDLING)}").strip()
-    assert host.tool.isdigit(), ("not one tool running", host.tool)
+    # Its last line, should alice's login say anything first, as until_started_again takes.
+    found = host.waited(
+        "ran the busy one's tool",
+        lambda: host.until(f"pgrep -u alice -fx {shlex.quote(DAWDLING)}"),
+    )
+    host.tool = found.strip().splitlines()[-1]
+    assert host.tool.isdigit(), ("not one tool running", found)
+    # The pinned harness moves a conversation into a pi-conversation unit of its own only as
+    # its host's children.json says, and this machine writes none, so the tool runs in the
+    # host's own unit, whose stop is the one the reboot test reads.
+    cgroup = host.run(f"cat /proc/{host.tool}/cgroup").strip()
+    assert cgroup.endswith(f"/{host.unit}"), ("the tool runs outside the host", cgroup)
     resting, busy = host.ids["resting"], host.ids["busy"]
     # Beside the attended host's parked one, which the switch already names.
     host.run(f"echo {resting} >> {SWITCH}")
@@ -472,13 +482,17 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     # The reboot cut the host rather than letting it stop: the account's manager ran out of its
     # five seconds and was killed with the busy one's tool still running, as on a real machine,
     # so a clean park can't pass as a cut. It holds because the tool, tail -f /dev/null, never
-    # ends by itself, and the host's KillMode=mixed has systemd signal only the host's own
-    # process, so the tool runs on until the host ends its turn, which has taken past five
-    # seconds in every run so far. A host that parked it sooner would stop cleanly and fail
-    # here rather than pass.
+    # ends by itself, and it runs in the host's own unit, pi-host-work-background, as the
+    # fixture checked: no pi-conversation-work-background@ unit holds it, since this machine
+    # writes no children.json to move it there. That unit's KillMode=mixed
+    # (modules/pi/host.nix) has systemd signal only the host's own process, so the tool runs
+    # on until the host ends its turn, which has taken past five seconds in every run so far.
+    # A host that parked it sooner would stop cleanly and fail here rather than pass.
     # Each journal is read whole and matched here, as a grep -q in a pipe the driver runs with
-    # pipefail can fail on its writer's SIGPIPE; a read that fails quotes why, through reading.
-    _, cut = host.machine.execute(PID1_ON_MANAGER, timeout=READING_SECONDS)
+    # pipefail can fail on its writer's SIGPIPE. Each read must succeed too, since one cut
+    # short could end between the manager's Stopping and its Stopped, and pass as a cut.
+    status, cut = host.machine.execute(PID1_ON_MANAGER, timeout=READING_SECONDS)
+    assert status == 0, ("PID 1's lines never read", host.reading(PID1_ON_MANAGER))
     killed = KILLED.format(pid=host.tool, name=DAWDLING.split(maxsplit=1)[0])
     lines = cut.splitlines()
     assert CUT in lines, ("the reboot let the manager stop", host.reading(PID1_ON_MANAGER))
@@ -488,16 +502,22 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     )
     # The host's manager began stopping it and never finished, so it still ran at the cut.
     manager = f"journalctl --no-pager -b -1 -o cat {host.manager_lines}"
-    _, stopping = host.machine.execute(manager, timeout=READING_SECONDS)
+    status, stopping = host.machine.execute(manager, timeout=READING_SECONDS)
+    assert status == 0, ("the manager's lines never read", host.reading(manager))
     assert re.search("^Stopping ", stopping, re.MULTILINE), (
         "never stopping",
         host.reading(manager),
     )
     assert not ENDED.search(stopping), ("the host ended before the cut", host.reading(manager))
     # The watch the resting one is held to finds a model's answer in each record, both having
-    # answered before the reboot, so its finding none later means none was written.
-    for name in host.ids:
-        assert host.watched(name, 1) == f"{WATCHED}0", (name, "the watch found no answer")
+    # answered before the reboot, so its finding none later means none was written. It starts
+    # at the last answer's first byte, which tail counts from one, so a watch reading from one
+    # byte later would miss the answer's opening quote, and the offset is shown to be exact.
+    for name, before in host.records.items():
+        answers = list(re.finditer(MODEL_ANSWERED.encode(), before))
+        assert answers, (name, "no answer before the reboot", digest(before))
+        watched = host.watched(name, answers[-1].start() + 1)
+        assert watched == f"{WATCHED}0", (name, "the watch found no answer", watched)
     listed = f"{host.asked({'op': 'list'})} | grep -F {resting} | grep -qF {busy}"
     host.waited("listed both after the reboot", lambda: host.until(listed, REBOOTING))
     # The turn carried on is a model's answer stamped after the boot, which nothing before the
