@@ -709,6 +709,41 @@ mod tests {
     }
 
     #[test]
+    fn a_proposal_answers_nothing_though_an_answer_to_it_does() {
+        let asked = said("q", "KESTRL", &["@SKIFF1", "@SKIFF2"], Intent::Question, 0);
+        let mut proposal = re(said("p", "SKIFF1", &["@KESTRL"], Intent::Fyi, 1), "q");
+        proposal
+            .rest
+            .insert("proposes".to_owned(), Value::Bool(true));
+        let both = vec!["SKIFF1".to_owned(), "SKIFF2".to_owned()];
+        assert_eq!(
+            waiting(&heard(&[asked.clone(), proposal.clone()]), alone),
+            vec![("q".to_owned(), both)],
+            "a proposal offers an answer for the asker to take, so it answers nothing"
+        );
+        let answer = re(said("a", "SKIFF2", &["@SKIFF1"], Intent::Fyi, 2), "p");
+        let messages = [asked.clone(), proposal.clone(), answer];
+        assert_eq!(
+            waiting(&heard(&messages), alone),
+            vec![("q".to_owned(), vec!["SKIFF1".to_owned()])],
+            "another's answer to the proposal answers its thread for that other"
+        );
+        let mut late = messages.clone();
+        late.reverse();
+        assert_eq!(
+            waiting(&heard(&late), alone),
+            vec![("q".to_owned(), vec!["SKIFF1".to_owned()])],
+            "in whatever order they come"
+        );
+        let plain = re(said("b", "SKIFF1", &["@KESTRL"], Intent::Fyi, 3), "q");
+        assert_eq!(
+            waiting(&heard(&[asked, proposal, plain]), alone),
+            vec![("q".to_owned(), vec!["SKIFF2".to_owned()])],
+            "its proposer's own answer still answers"
+        );
+    }
+
+    #[test]
     fn a_hold_stands_until_its_sender_answers_it_or_an_answer_ends_it() {
         let hold = said("h", "KESTRL", &["#machine"], Intent::Hold, 0);
         let standing = heard(&[
