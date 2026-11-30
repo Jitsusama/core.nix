@@ -64,6 +64,11 @@ pub struct Said {
 pub struct Carried {
     pub tools: Vec<String>,
     pub failed: Vec<String>,
+    /// His last few messages, forgotten once a turn of his ends handing
+    /// him a new question or a command to run, since what he says next
+    /// answers that, not what he said before: on 30 November three
+    /// captures he ran at WCJQSG's asking, each reported as started in
+    /// the same words, were heard as said again (WCJQSG, 2f5a44b4).
     pub earlier: Vec<(i64, String)>,
     /// Whether the agent ran a tool since his last message with nobody
     /// else's between, and no turn of it errored or was cut short: a turn
@@ -212,6 +217,21 @@ fn text_of(content: &Value) -> String {
     }
 }
 
+/// Whether the agent's words hand him something new to answer: a
+/// question, by a sentence ending in a question mark, or a command to
+/// run, in a fenced block. A question mark inside a link or a path isn't
+/// one.
+fn hands_him(content: &Value) -> bool {
+    let text = text_of(content);
+    let asks = text.match_indices('?').any(|(at, _)| {
+        text[at + 1..]
+            .chars()
+            .next()
+            .is_none_or(|next| next.is_whitespace() || "\"')*_".contains(next))
+    });
+    asks || text.contains("```")
+}
+
 fn keep_last<T>(list: &mut Vec<T>, most: usize) {
     if list.len() > most {
         list.drain(..list.len() - most);
@@ -278,6 +298,9 @@ pub fn line(text: &str, carried: &mut Carried) -> Option<Said> {
             carried.errored = stopped == Some("error");
             carried.error = (carried.errored && !head.id.is_empty()).then(|| head.id.clone());
             if stopped.is_some_and(|stop| !matches!(stop, "toolUse" | "error")) {
+                if stopped == Some("stop") && carried.from.is_some() && hands_him(content) {
+                    carried.earlier.clear();
+                }
                 carried.from = None;
             }
             None
@@ -497,6 +520,79 @@ mod tests {
             ),
         ] {
             assert_eq!(answered(&lines), None, "{why}");
+        }
+    }
+
+    #[test]
+    fn words_said_after_a_new_ask_of_him_are_no_repeat_and_after_none_are() {
+        // On 30 November he said each capture he ran had started, three
+        // captures at WCJQSG's asking, and each was heard as said again.
+        let started = "ok, ran it, the capture has started";
+        let heard = |answer: &[String]| {
+            let mut carried = Carried::default();
+            line(
+                &user("e1", "2026-11-16T18:00:05.000Z", started),
+                &mut carried,
+            );
+            for text in answer {
+                line(text, &mut carried);
+            }
+            let said = line(
+                &user("e2", "2026-11-16T18:00:20.000Z", started),
+                &mut carried,
+            )
+            .expect("his message is said");
+            crate::hear::sore::kinds(&said.words, said.at, &said.before)
+        };
+        let ran = called(&["bash"]);
+        let none: Vec<&str> = Vec::new();
+        for (asked, why) in [
+            (
+                "Thanks. Now the second one:\n```\nsudo capture --net\n```",
+                "a command handed him",
+            ),
+            (
+                "Got it. Did the second one start too?",
+                "a question asked him",
+            ),
+            (
+                "Is it running? I'll read it once it's done.",
+                "a question mid-answer",
+            ),
+        ] {
+            assert_eq!(
+                heard(&[ran.clone(), ended("stop", asked)]),
+                none,
+                "his words answering {why} were heard as said again"
+            );
+        }
+        let peer = user(
+            "m1",
+            "2026-11-16T18:00:07.000Z",
+            "[Mesh message from a peer] a question",
+        );
+        for (answer, why) in [
+            (
+                vec![
+                    ran.clone(),
+                    ended("stop", "Done: it reads https://x.io/a?b=1 now."),
+                ],
+                "an answer asking nothing, a link's mark no question",
+            ),
+            (
+                vec![ran.clone(), peer, ended("stop", "Which branch is it on?")],
+                "a question to a peer, not him",
+            ),
+            (
+                vec![ran.clone(), ended("aborted", "Did it start?")],
+                "a turn stopped before it asked",
+            ),
+        ] {
+            assert_eq!(
+                heard(&answer),
+                ["said again"],
+                "his words said again after {why} weren't heard"
+            );
         }
     }
 
