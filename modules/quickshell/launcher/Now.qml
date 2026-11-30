@@ -1481,11 +1481,15 @@ Provider {
     // never from a walk (`launcher do`), which any program of his can ask,
     // an agent's among them (Y2YBTS, 2026-11-30). Refused, nothing is kept,
     // so its choices stay, and the walk is told why (Launcher.qml's
-    // walkedRun); only the journal says it, since a notice would let any
-    // program put one on his screen.
+    // walkedRun), in words of its own where the words say none, since an
+    // empty why reads as done; only the journal says it, since a notice
+    // would let any program put one on his screen. The guard reads the
+    // walk as the act runs, so an answer's act stays (lookRow), never
+    // later, which would run once the walk had ended.
     function answerLook(one, choice) {
         if (!Sprouting.fromJoel(provider.launcher ?? null)) {
-            const outside = (Words.of("verb:on:look:answer").said ?? {}).outside ?? "";
+            const outside = (Words.of("verb:on:look:answer").said ?? {}).outside
+                || "a look is answered only from your own Return in the launcher";
             provider.launcher?.walkRefused?.(outside);
             console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${outside}`);
             return;

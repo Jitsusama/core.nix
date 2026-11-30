@@ -2366,12 +2366,23 @@ ShellRoot {
         // An answer goes as Joel's, so a walk from outside (`launcher do`,
         // which an agent can ask) answers nothing, keeps nothing and is told
         // why, its choices still there for his own Return (Y2YBTS, 2026-11-30).
+        // The guard reads whether a walk runs as the act runs, so an answer
+        // stays (Launcher.qml runs it within the walk), never later, which
+        // would run once the walk had ended and read as his Return.
+        const answerActs = secondActs.filter(act => act.key.startsWith("verb:on:look:answer:"));
+        expect("an answer runs within the walk that asks it, never later",
+            answerActs.length > 0
+                && answerActs.every(act => act.stays === true && act.later !== true),
+            JSON.stringify(answerActs.map(act => [act.key, act.stays, act.later])));
         const steersWalked = Sessions.steered.length;
         const keptWalked = JSON.stringify(now.lookAnswers);
         theLauncher.walkTold = [];
         theLauncher.cataloguing = true;
-        now.answerLook(onQuestOne, queue);
-        theLauncher.cataloguing = false;
+        try {
+            now.answerLook(onQuestOne, queue);
+        } finally {
+            theLauncher.cataloguing = false;
+        }
         expect("an answer from a walk steers nothing, keeps nothing and tells the walk why",
             Sessions.steered.length === steersWalked
                 && JSON.stringify(now.lookAnswers) === keptWalked
