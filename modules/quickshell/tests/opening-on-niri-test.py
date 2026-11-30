@@ -2304,23 +2304,32 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
 
     Woken at once as it filled in, they held Joel's shell 195 to 220 ms past its first frame,
     each key in that time waiting on them (2026-11-10). A slice ends once it's run past its
-    budget, so every one but the last says it did, and each source wakes once.
+    budget, so every one but the last says it did, and each source wakes once. A quick builder
+    wakes them all in one slice, which would leave no slice but the last to say so, so each
+    slice here wakes one alone (wakeEachAlone), as if each spent the whole budget.
     """
-    nth = opened_from_kept(shell)["nth"]
     woke: list[Json] = []
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        nth = opened_from_kept(shell)["nth"]
 
-    def slept(_: Json) -> bool:
-        woke[:] = [each for each in openings(shell) if each.get("nth") == nth]
-        return bool(woke) and "slices" in woke[0]
+        def slept(_: Json) -> bool:
+            woke[:] = [each for each in openings(shell) if each.get("nth") == nth]
+            return bool(woke) and "slices" in woke[0]
 
-    shell.launcher_until(slept)
+        shell.launcher_until(slept)
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
     # A refresh held for home's finding is a slice of its own, which wakes no source and has
     # no budget to run past.
     slices = [each for each in cast("list[Json]", woke[0]["slices"]) if not each.get("refreshed")]
     names = [name for each in slices for name in each["woke"]]
     assert names[:1] == ["on"], f"home's first row's source didn't wake first: {slices}"
     assert len(names) == len(set(names)), f"a source woke twice: {slices}"
+    assert all(len(each["woke"]) == 1 for each in slices), f"a slice woke more: {slices}"
+    assert len(slices) > 1, f"the sources woke in one slice: {slices}"
     assert all(each["spent"] for each in slices[:-1]), f"a slice ended before its budget: {slices}"
+    assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
 
 
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:

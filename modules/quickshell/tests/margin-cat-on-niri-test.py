@@ -733,11 +733,28 @@ def ride_back_held(shell: Shell, first: Json, third: Json, sat_at: float) -> Non
     if not rode:
         seated_as_heard_late(back_on, held, away)
         return
+    # A ride on a scroll it never heard is a guess at one, not niri's scroll back carrying it.
+    heard_the_scroll_back(rode[0], away)
     # Drawn short of its seat by what's left of the scroll back, as its window is, from where
     # it was held: never set off from elsewhere, nor ahead of its window.
     scroll = rode[0]["x"] - held
     short = (rode[0]["x"] - rode[0]["drawn"]["x"]) / scroll if scroll else 0
     assert 0 < short <= 1, f"drawn {short:.2f} of the scroll back short of its place"
+
+
+def heard_the_scroll_back(back: Json, away: float | None) -> None:
+    """Fail unless the cat, back on its seat or riding there, dated a scroll after the one away.
+
+    Its report says when the last scroll it heard of began, on the shell's own clock, so a shell
+    that never heard the scroll back, dating only the scroll away or none, fails whether it rode
+    or sat at once.
+    """
+    began = back["scrollBegan"]
+    assert began is not None, f"the cat came back to its seat dating no scroll it heard: {back}"
+    assert away is None or began > away, (
+        f"the cat came back to its seat, the last scroll it heard of begun at {began},"
+        f" no later than the scroll away at {away}, both as the shell dated them"
+    )
 
 
 def seated_as_heard_late(back_on: list[Json], held: float, away: float | None) -> None:
@@ -751,12 +768,7 @@ def seated_as_heard_late(back_on: list[Json], held: float, away: float | None) -
     """
     seated = next((at for at in back_on if abs(at["x"] - held) >= 1), None)
     assert seated is not None, f"the cat never left {held} for its seat: {back_on[-2:]}"
-    began = seated["scrollBegan"]
-    assert began is not None, "the cat was put on its seat at once, dating no scroll it heard"
-    assert away is None or began > away, (
-        f"the cat was put on its seat at once, the last scroll it heard of begun at {began},"
-        f" no later than the scroll away at {away}, both as the shell dated them"
-    )
+    heard_the_scroll_back(seated, away)
     heard_late = seated["scrolled"] >= seated["slides"]
     assert heard_late, (
         "niri scrolled its window back and the cat was put on its seat at once, "

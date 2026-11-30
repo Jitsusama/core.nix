@@ -9564,6 +9564,12 @@ Scope {
             root.idleHeld = held;
         }
 
+        // Have each slice of a kept opening's waking wake one source alone,
+        // or as many as its budget holds again (wakeAlone).
+        function wakeEachAlone(alone: bool): void {
+            root.wakeAlone = alone;
+        }
+
         // When each of the last keys, typed or arrowed, was pressed, when
         // the launcher's handler took it, when that handler was done, when
         // the frame it's drawn in began, when that frame's swap began and
@@ -13108,6 +13114,10 @@ Scope {
     property real wakeBegan: 0
     // Half a frame, so a slice and its frame's drawing fit in one.
     readonly property real wakeBudget: 8
+    // Whether each slice wakes one source alone, as if each spent the whole
+    // budget, for a test to see every slice but the last say it ended on
+    // its budget however quick the builder (wakeEachAlone).
+    property bool wakeAlone: false
     // Which wait for the next slice is the live one, so the frame and the
     // fallback after it (wakeFallback) wake it once between them.
     property int wakeTurn: 0
@@ -13191,7 +13201,7 @@ Scope {
                 return;
             }
         }
-        const budget = typed === "" ? wakeBudget : Infinity;
+        const budget = typed !== "" ? Infinity : wakeAlone ? 0 : wakeBudget;
         const began = KeyTimes.now();
         const slice = [];
         const from = began - wakeBegan;
@@ -13200,7 +13210,9 @@ Scope {
         // time.
         let spent = false;
         while (wakeQueue.length > 0) {
-            if (KeyTimes.now() - began >= budget) {
+            // Each slice wakes one at least, so one begun past its budget
+            // still moves the queue on.
+            if (slice.length > 0 && KeyTimes.now() - began >= budget) {
                 spent = true;
                 break;
             }
