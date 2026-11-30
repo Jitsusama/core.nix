@@ -392,26 +392,40 @@ fn said(hour: &Hour) -> String {
 /// seen so.
 /// Before, only a landing closed a pain, so one heard wrongly stayed open
 /// in the hour, and its owner was asked of it again, until it aged out.
-/// A ledger that can't be read closes none, as nobody's word is read.
-/// Its word is read afresh each run, as cadence reads it, so a reason
+/// A ledger that can't be read closes none, as nobody's word is read; one
+/// not there, in a folder that is, holds no word yet, as
+/// `missed::ledgered` reads it. Its word is read afresh each run, as cadence reads it, so a reason
 /// reworded is kept as reworded, and a none taken back, by naming a test
 /// in its place, opens the pain again unless a landing closed it.
 /// A pain no misses line holds is said none by its keeper setting it
-/// aside, in the listener's folder (aside.rs), read the same way: an
-/// aside that can't be read closes none, and reopens none it closed
-/// before.
-fn close_said_none(ears: &Ears, kept: &mut [Heard]) {
+/// aside, in the listener's folder (aside.rs), read the same way. Asides
+/// that can't be read still let the ledger's word close a pain, but
+/// reopen none, as one they closed can't be told from one taken back, and
+/// that is said as a trouble (#7704's round, C).
+fn close_said_none(ears: &Ears, kept: &mut [Heard]) -> Option<String> {
     let at = ears.at;
-    // Unread, nobody's word that a pain was none is read, so none closes.
-    let Ok(text) = fs::read_to_string(&ears.misses) else {
-        return;
+    let gone = |e: &std::io::Error, file: &Path| {
+        e.kind() == std::io::ErrorKind::NotFound && file.parent().is_some_and(Path::is_dir)
     };
-    // No file is no pain set aside yet; one unread closes none, as above.
-    let set_aside = match fs::read_to_string(ears.state.join(aside::FILE)) {
-        Ok(text) => aside::said(&text),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-        // Unread, nobody's word is read, as with the misses ledger above.
-        Err(_) => return,
+    // Unread, nobody's word that a pain was none is read, so none closes;
+    // not there, in a folder that is, it holds no word yet.
+    let text = match fs::read_to_string(&ears.misses) {
+        Ok(text) => text,
+        Err(e) if gone(&e, &ears.misses) => String::new(),
+        Err(_) => return None,
+    };
+    let file = ears.state.join(aside::FILE);
+    // Not there, no pain is set aside yet; unread, it is said as a trouble.
+    let (set_aside, unread) = match fs::read_to_string(&file) {
+        Ok(text) => (aside::said(&text), None),
+        Err(e) if gone(&e, &file) => (Vec::new(), None),
+        Err(e) => (
+            Vec::new(),
+            Some(format!(
+                "{} couldn't be read, so no pain said none reopens until it can: {e}",
+                file.display()
+            )),
+        ),
     };
     let said: Vec<(String, String)> = heard::said_none(&text)
         .into_iter()
@@ -425,7 +439,7 @@ fn close_said_none(ears: &Ears, kept: &mut [Heard]) {
                 }
                 h.none = Some(why.clone());
             }
-            None if h.none.is_some() => {
+            None if h.none.is_some() && unread.is_none() => {
                 h.none = None;
                 if h.closed_by.is_none() {
                     h.closed_at = None;
@@ -434,6 +448,7 @@ fn close_said_none(ears: &Ears, kept: &mut [Heard]) {
             None => {}
         }
     }
+    unread
 }
 
 /// Writes what it heard whole, so what was sent stays marked sent however
@@ -516,7 +531,7 @@ pub fn hear_putting(
     let apart = |h: &Heard| is_apart(h, &cells, &routes);
     let withheld = |h: &Heard| apart(h) || unplaced(h, &cells, &routes, ears.at);
     let ledgers = ledgers_carrying(ears, &mut kept, &withheld);
-    close_said_none(ears, &mut kept);
+    let asides_unread = close_said_none(ears, &mut kept);
     hear_logs(
         ears,
         &mut following,
@@ -605,7 +620,7 @@ pub fn hear_putting(
         unnamed(ears, &routes)
             .into_iter()
             .chain(ledgered)
-            .chain(let_out),
+            .chain(let_out.into_iter().chain(asides_unread)),
     );
     hour.unkept = troubles::unkept(&ears.state, ears.at, unkept);
     hour.troubles

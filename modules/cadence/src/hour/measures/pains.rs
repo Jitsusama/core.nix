@@ -128,7 +128,8 @@ pub fn pains(summary: Option<&str>, now: i64, owner: &str) -> Measure {
     if lost > 0 {
         measure.behind.push(format!(
             "{lost} lost: past a day, no thread of theirs seen, so only a landing naming its \
-             entry, or its keeper setting it aside with pain-points aside, closes one"
+             entry closes one, its owner's test --none on its misses line, or pain-points \
+             aside for one sent before that ledger began"
         ));
     }
     if let Some(why) = unread(&read, now) {
