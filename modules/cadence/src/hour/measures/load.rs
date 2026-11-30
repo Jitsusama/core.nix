@@ -10,9 +10,10 @@
 //! - The agents held with room: of the time the agents' work (pi itself,
 //!   the commands it runs, and Nix's builds) waited on the disk, the share
 //!   it waited while the drive had room, which holding it back can't
-//!   explain. Its CPU waits aren't judged: the work is kept to its own
-//!   cores and quotas by design, so idle CPUs elsewhere are no room of
-//!   its, and the research's target speaks of the drive alone.
+//!   explain. Its CPU waits aren't judged here, as the research's target
+//!   speaks of the drive alone: the commands and builds are kept to the
+//!   efficient cores, so idle CPUs elsewhere are no room of theirs, and
+//!   pi itself, held to no cores, slowing Joel shows in the first line.
 //! - The drive slow: minutes the drive itself, never a layer over it, took
 //!   over 3 ms a read on average, among minutes busy enough to tell.
 //!
@@ -90,8 +91,11 @@ const HIS: [(&str, &str, &str); 6] = [
 ];
 
 /// The slices holding the agents' work: the commands they run, Nix's
-/// builds, and pi itself. The commands must be read; the others count
-/// where they are. Nix's builds are mostly the agents', but the daemon
+/// builds, and pi itself. Each counts where it's read: a slice with
+/// nothing in it has no cgroup to read, and waited nothing. A window
+/// with the drive's reading is read for them, since lag-watch reads the
+/// slices whenever it reads the drive. Nix's builds are mostly the
+/// agents', but the daemon
 /// runs every build in build.slice, so one Joel starts counts too. The
 /// rest of Joel's own work is left out: his daemons in
 /// background.slice, and his terminal's in jobs-awaited.slice, so the
@@ -162,7 +166,7 @@ impl Minute {
             .as_f64()
             .zip(drive["vrate"].as_f64())
             .map(|(used, vrate)| used < ROOM_USED && vrate >= ROOM_VRATE);
-        if let (Some(room), true) = (room, stalls[WORK[0]].is_object()) {
+        if let Some(room) = room {
             let disk = WORK
                 .iter()
                 .filter_map(|group| stalls[group]["io_full"].as_f64())
@@ -366,7 +370,11 @@ fn held(watched: &[&Minute]) -> Measure {
         figure(room / 100.0)
     )];
     if disk / 100.0 < HELD_FLOOR {
-        let why = format!("too little waiting to tell, under {} s", figure(HELD_FLOOR));
+        let why = format!(
+            "{} s waited on the disk, too little to tell under {} s",
+            figure(disk / 100.0),
+            figure(HELD_FLOOR)
+        );
         return Measure {
             behind,
             ..unread(HELD, Class::Ship, SAYS, HELD_OWNER, &why)

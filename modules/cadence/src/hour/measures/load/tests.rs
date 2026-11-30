@@ -224,7 +224,7 @@ fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
 }
 
 #[test]
-fn too_little_waiting_to_tell_is_unread_on_either_side_of_a_minute() {
+fn waiting_under_a_minute_is_unread_and_over_it_judged() {
     // The agents' commands alone wait on the disk all hour, all of it
     // with room: 1.6% of the time is 57.6 s, under the minute, and 1.7%
     // is 61.2 s, over it.
@@ -247,7 +247,7 @@ fn too_little_waiting_to_tell_is_unread_on_either_side_of_a_minute() {
     assert!(
         under
             .says
-            .ends_with("unread: too little waiting to tell, under 60 s"),
+            .ends_with("unread: 57.6 s waited on the disk, too little to tell under 60 s"),
         "it didn't say why it was unread: {}",
         under.says
     );
@@ -338,10 +338,16 @@ fn the_work_held_with_room_past_its_target_is_asked_of_its_owner() {
     );
     // A quiet night after it neither closes the ask nor marks it back,
     // which would let it go late to nobody.
+    // Its waiting fell while io.cost slowed the drive, so without the
+    // floor it would read 0% held, back within.
     let quiet = hour(60, |_| {
         let mut stalls = QUIET.to_vec();
         stalls[3].3 = 0.2;
-        (stalls, Some(ROOMY))
+        let paced = Room {
+            vrate: 80.0,
+            ..ROOMY
+        };
+        (stalls, Some(paced))
     });
     let [_, held, _] = lines(&quiet);
     crate::hour::owing::file(&mut ledger, &[held], "2026-11-30", NOW + 3600);
@@ -392,7 +398,6 @@ fn a_busy_minute_reading_over_3_ms_is_slow_and_a_quiet_one_is_no_witness() {
 fn an_hour_too_little_watched_or_missing_a_part_is_unread_never_passing() {
     let half = hour(30, |_| (QUIET.to_vec(), Some(ROOMY)));
     let older = hour(60, |_| (QUIET.to_vec(), None));
-    let no_jobs = hour(60, |_| (QUIET[..2].to_vec(), Some(ROOMY)));
     let work = "the drive io.cost paces and the agents' work read in 0 of 60 minutes";
     for (text, line, why) in [
         (half.as_str(), 0, "30 of 60 minutes watched by lag-watch"),
@@ -403,7 +408,6 @@ fn an_hour_too_little_watched_or_missing_a_part_is_unread_never_passing() {
             2,
             "the drive io.cost paces read in 0 of 60 minutes",
         ),
-        (no_jobs.as_str(), 1, work),
     ] {
         let m = &lines(text)[line];
         assert_eq!(m.target, None, "an hour short of {why} was judged: {m:?}");
@@ -418,6 +422,23 @@ fn an_hour_too_little_watched_or_missing_a_part_is_unread_never_passing() {
         slowed.target,
         Some(SLOWED_TARGET),
         "Joel's waits went unjudged for want of the drive"
+    );
+}
+
+#[test]
+fn the_agents_waiting_with_no_command_running_is_judged() {
+    // No command runs all hour, so jobs-work.slice has no cgroup and
+    // lag-watch writes no row for it, while pi waits 20% on the disk.
+    let text = hour(60, |_| {
+        let mut stalls = QUIET.to_vec();
+        stalls.remove(2);
+        (stalls, Some(ROOMY))
+    });
+    let [_, held, _] = lines(&text);
+    assert_eq!(
+        (held.now, held.target),
+        (100.0, Some(HELD_TARGET)),
+        "the agents' waiting went unjudged for want of a command: {held:?}"
     );
 }
 
