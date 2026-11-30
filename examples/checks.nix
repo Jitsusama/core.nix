@@ -88,12 +88,27 @@
     let
       unit = exampleLaptop.config.systemd.user.services.calls-heard;
       # NixOS gives every session's activation fragments as one script,
-      # each between lines naming it, so the unit's name is looked for.
+      # each between lines naming it: a comment above it and a printf
+      # saying it failed. Every other line naming calls-heard, with its
+      # .service or without, is a fragment's own.
       inherit (exampleLaptop.config.system.userActivationScripts) script;
       starts = "${exampleLaptop.config.systemd.package}/bin/systemctl --user --no-block start calls-heard.service || true";
-      naming = lib.filter (line: lib.hasInfix "calls-heard.service" line && !(lib.hasPrefix "#" line)) (
-        map lib.trim (lib.splitString "\n" script)
-      );
+      naming = lib.filter (
+        line:
+        lib.hasInfix "calls-heard" line
+        && !(lib.hasPrefix "#" line)
+        && !(lib.hasPrefix "printf \"Activation script snippet " line)
+      ) (map lib.trim (lib.splitString "\n" script));
+      # A condition or an assertion besides whose session it is can keep it
+      # from starting, or from starting again, for the whole session, and
+      # an exit status that ends its restarts does as much.
+      conditions = lib.filter (
+        key: (lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key) && key != "ConditionUser"
+      ) (lib.attrNames unit.unitConfig);
+      ending = lib.filter (lib.flip lib.hasAttr unit.serviceConfig) [
+        "RestartPreventExitStatus"
+        "SuccessExitStatus"
+      ];
       # Each way a unit pulls another in, as an option and as written.
       pulling = {
         bindsTo = "BindsTo";
@@ -115,6 +130,12 @@
         ++ lib.optional (
           unit.serviceConfig.Restart or null != "always" || unit.unitConfig.StartLimitIntervalSec or null != 0
         ) "it may stop restarting"
+        ++ lib.optional (
+          conditions != [ ]
+        ) "it may be kept from starting by ${lib.concatStringsSep ", " conditions}"
+        ++ lib.optional (
+          ending != [ ]
+        ) "an exit status may end its restarts: ${lib.concatStringsSep ", " ending}"
         ++ lib.optional (
           naming != [ starts ]
         ) "a switch doesn't only start it: ${lib.concatStringsSep "; " naming}";
