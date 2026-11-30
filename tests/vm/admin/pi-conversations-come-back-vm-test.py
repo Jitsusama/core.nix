@@ -80,8 +80,20 @@ RESTING_SECONDS = 30
 RAN_OUT = 124
 # What the resting one's watch prints before its status, so the driver's own cut is told apart.
 WATCHED = "watched="
-# What systemd says of the account's manager when a reboot's stop outruns its five seconds.
-CUT = "State 'stop-sigterm' timed out. Killing."
+# What PID 1 logs when a reboot's stop of the account's manager outruns its five seconds, and
+# then as it kills what the manager left running. The manager's own lines about its units read
+# the same, so these are matched only among PID 1's lines about the manager.
+PID1_ON_MANAGER = "journalctl --no-pager -b -1 -o cat _PID=1 UNIT=user@1000.service"
+CUT = "user@1000.service: State 'stop-sigterm' timed out. Killing."
+KILLED = (
+    r"^user@1000\.service: Killing process [0-9]+ \(" + DAWDLING.split(maxsplit=1)[0] + r"\) with"
+)
+# Exits 0 only when PID 1 killed the busy one's tool after the cut, so it was running then. The
+# two come through the environment, since awk's -v would read the pattern's backslashes away.
+KILLED_AFTER_CUT = (
+    '$0 == ENVIRON["cut"] { cut = 1 } cut && $0 ~ ENVIRON["killed"] { found = 1 }'
+    " END { exit !found }"
+)
 # How long a failure's read of how the unit stands may take, so it can't hang the failure it says.
 READING_SECONDS = 30
 # How much of each journal a failure quotes: the manager's and the host's apart, so a host's
@@ -433,13 +445,24 @@ def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
     del rebooted
     host = background
     resting, busy = host.ids["resting"], host.ids["busy"]
-    # The reboot cut the hosts rather than letting them stop: the account's manager ran out of
-    # its five seconds and was killed, as on a real machine, so a clean park can't pass as a cut.
-    stopped = host.machine.succeed("journalctl --no-pager -b -1 -o cat -u user@1000.service")
-    assert CUT in stopped, ("the reboot let the account's manager stop", stopped[-2000:])
-    # Each pattern matches a model's answer the records really hold: both answered before it.
-    for name in host.ids:
-        assert re.search(MODEL_ANSWERED.encode(), host.records[name]), (name, "no answer")
+    # The reboot cut the host rather than letting it stop: the account's manager ran out of its
+    # five seconds and was killed with the busy one's tool still running, as on a real machine,
+    # so a clean park can't pass as a cut.
+    cut, killed = shlex.quote(CUT), shlex.quote(KILLED)
+    status, _ = host.machine.execute(
+        f"{PID1_ON_MANAGER} | cut={cut} killed={killed} awk {shlex.quote(KILLED_AFTER_CUT)}"
+    )
+    assert status == 0, ("the reboot let it stop", host.machine.succeed(PID1_ON_MANAGER)[-2000:])
+    # The host's manager began stopping it and never finished, so it still ran at the cut.
+    manager = f"journalctl --no-pager -b -1 -o cat {host.manager_lines}"
+    stopping = f"{manager} | grep -q '^Stopping '"
+    stopped = f"{manager} | grep -qE '^Stopped |: (Deactivated successfully|Failed with result)'"
+    status, _ = host.machine.execute(f"{stopping} && ! {stopped}")
+    assert status == 0, ("the host stopped before the cut", host.machine.succeed(manager)[-2000:])
+    # The pipeline the resting check runs finds a model's answer each record held before it.
+    pattern = shlex.quote(MODEL_ANSWERED)
+    for name, before in host.records.items():
+        host.run(f"head -c {len(before)} {shlex.quote(host.files[name])} | grep -qE {pattern}")
     listed = f"{host.asked({'op': 'list'})} | grep -F {resting} | grep -qF {busy}"
     host.waited("listed both after the reboot", lambda: host.until(listed, REBOOTING))
     # The turn carried on is a model's answer stamped after the boot, which nothing before the
