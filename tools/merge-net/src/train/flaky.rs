@@ -65,7 +65,7 @@ pub(super) use self::lent::{Lenders, Lent};
 pub(super) use checks_said::{added, built, listed_at};
 use checks_said::{held_at, quarantined};
 use owner::owner_in;
-pub(super) use placed::{Asked, Unplaced, checks_of};
+pub(super) use placed::{Asked, Unplaced, checks_of, placed};
 use placed::{Naming, Needing};
 
 use super::gated::{CHANGED_FAILED, Gated, RUNS_AGAIN, gated};

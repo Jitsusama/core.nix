@@ -17,7 +17,8 @@
 //! new build, in the same unit.
 //! The train cuts a candidate at origin's main in a checkout of its own,
 //! merges every rider still its pull request's head into it in the order
-//! they boarded, as GitHub's merge button words a merge, and runs the gate
+//! they boarded, a revert or a rider named urgent first (`order.rs`), as
+//! GitHub's merge button words a merge, and runs the gate
 //! once there, `nix-offload there --lent-only --changed`, which builds what
 //! any of them moved. When it passes, GitHub merges each rider's pull
 //! request in the same order through its API, at the head that passed,
@@ -81,6 +82,7 @@ mod hub;
 mod installed;
 mod landed;
 mod landing;
+mod order;
 mod pulls;
 mod splitting;
 pub use gated::CHANGED_FAILED;
@@ -103,6 +105,10 @@ pub struct Rider {
     pub branch: String,
     /// When it boarded, in seconds since the epoch.
     pub at: u64,
+    /// Whether it boarded because main had moved its files since it
+    /// passed, so it rides last (`order.rs`); a file kept before this was
+    /// said reads as not.
+    pub shares: bool,
 }
 
 /// What `ready` does with a change main moved beside.
@@ -145,14 +151,21 @@ fn fell_folder(root: &Path) -> PathBuf {
 pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
     let riders = riders_folder(root);
     fs::create_dir_all(&riders)?;
-    let said = json!({"head": rider.head, "branch": rider.branch, "at": rider.at});
+    let said = json!({
+        "head": rider.head,
+        "branch": rider.branch,
+        "at": rider.at,
+        "shares": rider.shares,
+    });
     fs::write(
         riders.join(format!("{}.json", rider.head)),
         format!("{said}\n"),
     )
 }
 
-/// Every rider, in the order they boarded.
+/// Every rider, in the order they ride: urgent ones first, then those
+/// main moved nothing of theirs since they passed, each in the order they
+/// boarded (`order.rs`).
 #[must_use]
 pub fn riders(root: &Path) -> Vec<Rider> {
     let mut riders: Vec<Rider> = fs::read_dir(riders_folder(root))
@@ -165,10 +178,12 @@ pub fn riders(root: &Path) -> Vec<Rider> {
                 head: said["head"].as_str()?.to_owned(),
                 branch: said["branch"].as_str()?.to_owned(),
                 at: said["at"].as_u64()?,
+                shares: said["shares"].as_bool().unwrap_or(false),
             })
         })
         .collect();
     riders.sort_by(|one, other| (one.at, &one.head).cmp(&(other.at, &other.head)));
+    order::order(root, &mut riders);
     riders
 }
 
@@ -296,9 +311,10 @@ const DESCRIBED: &str = "merge-net's train merges the changes that passed togeth
 
 /// Board the change at `head`, asked from `branch`, and start the train
 /// unless it goes, saying what was done; nothing when the train can't
-/// take it and it runs again alone as before.
+/// take it and it runs again alone as before. It `shares` when main moved
+/// its files since it passed.
 #[must_use]
-pub fn offer(head: &str, branch: &str) -> Option<String> {
+pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
     let root = crate::state::State::from_env().root;
     let boarded = rider_at(&root, head).is_some();
     match seat(boarded, fell(&root, head)) {
@@ -309,6 +325,7 @@ pub fn offer(head: &str, branch: &str) -> Option<String> {
                 head: head.to_owned(),
                 branch: branch.to_owned(),
                 at: crate::state::now(),
+                shares,
             };
             board(&root, &rider).ok()?;
         }

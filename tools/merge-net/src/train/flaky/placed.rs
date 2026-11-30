@@ -55,6 +55,36 @@ pub(in crate::train) fn checks_of(
     added: &BTreeSet<String>,
     asked: &Asked<'_>,
 ) -> Result<Vec<String>, Unplaced> {
+    let (placed, others) = place(failed, built, asked)?;
+    if placed.iter().any(Option::is_none) {
+        return Err(Unplaced::Unknown);
+    }
+    unshared(failed, &placed, others, added, asked)?;
+    Ok(placed.into_iter().flatten().collect())
+}
+
+/// The check each of the `failed` derivations builds, as `checks_of`
+/// places them and on the same terms, but `None` in the place of one no
+/// check is named by, such as a package a check builds on, rather than
+/// refusing the lot.
+pub(in crate::train) fn placed(
+    failed: &[String],
+    built: &[String],
+    added: &BTreeSet<String>,
+    asked: &Asked<'_>,
+) -> Result<Vec<Option<String>>, Unplaced> {
+    let (placed, others) = place(failed, built, asked)?;
+    unshared(failed, &placed, others, added, asked)?;
+    Ok(placed)
+}
+
+/// The check each of the `failed` derivations builds, if any, and the
+/// checks `built` that no failure is named like.
+fn place(
+    failed: &[String],
+    built: &[String],
+    asked: &Asked<'_>,
+) -> Result<(Vec<Option<String>>, Vec<String>), Unplaced> {
     let by_name = |name: &str| {
         let check = name.strip_prefix(VM_RUN).unwrap_or(name);
         built
@@ -78,27 +108,39 @@ pub(in crate::train) fn checks_of(
     } else {
         (asked.named)(&others).ok_or(Unplaced::Unnamed)?
     };
-    let checks: Vec<String> = failed
+    let placed = failed
         .iter()
         .map(|name| by_name(name).or_else(|| named.get(name).cloned()))
-        .collect::<Option<_>>()
-        .ok_or(Unplaced::Unknown)?;
+        .collect();
+    Ok((placed, others))
+}
+
+/// Refuses `placed` when a check the riders `added`, on which no failure
+/// is placed, needs a derivation named like a failure not placed on one
+/// of theirs, as `checks_of` says.
+fn unshared(
+    failed: &[String],
+    placed: &[Option<String>],
+    others: Vec<String>,
+    added: &BTreeSet<String>,
+    asked: &Asked<'_>,
+) -> Result<(), Unplaced> {
     // One a failure is placed on is the riders' red already.
     let unsure: Vec<String> = others
         .into_iter()
-        .filter(|check| added.contains(check) && !checks.contains(check))
+        .filter(|check| added.contains(check) && !placed.iter().flatten().any(|one| one == check))
         .collect();
     if unsure.is_empty() {
-        return Ok(checks);
+        return Ok(());
     }
     let needed = (asked.needs)(&unsure).ok_or(Unplaced::Unnamed)?;
-    let shared = failed
-        .iter()
-        .zip(&checks)
-        .any(|(name, check)| !added.contains(check) && needed.contains(name));
+    // A failure placed on no check is no added check's own either.
+    let shared = failed.iter().zip(placed).any(|(name, check)| {
+        check.as_ref().is_none_or(|check| !added.contains(check)) && needed.contains(name)
+    });
     if shared {
         Err(Unplaced::Shared)
     } else {
-        Ok(checks)
+        Ok(())
     }
 }

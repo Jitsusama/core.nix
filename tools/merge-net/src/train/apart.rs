@@ -191,7 +191,7 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         named: &named,
         needs: &needs,
     };
-    let mut checks = flaky::checks_of(&failed, &built, &added, &asked).map_err(|unplaced| {
+    let placed = flaky::placed(&failed, &built, &added, &asked).map_err(|unplaced| {
         match unplaced {
             flaky::Unplaced::Unknown => "a failed derivation is no check its gate built",
             flaky::Unplaced::Unnamed => "nix couldn't name what its riders' checks build",
@@ -201,6 +201,26 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         }
         .to_owned()
     })?;
+    // A failed derivation no check is named by, such as the package a
+    // failed check builds on, is left out: a rider falls only where its
+    // own build of a named check fails, so leaving one out can't drop a
+    // rider wrongly, and a3019013 halved on 30 November for want of it.
+    let left_out: Vec<&str> = failed
+        .iter()
+        .zip(&placed)
+        .filter(|(_, check)| check.is_none())
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if !left_out.is_empty() {
+        println!(
+            "merge-net: building riders apart leaves out {}, which no check is named by",
+            left_out.join(", ")
+        );
+    }
+    let mut checks: Vec<String> = placed.into_iter().flatten().collect();
+    if checks.is_empty() {
+        return Err("no failed derivation is a check its gate built".to_owned());
+    }
     checks.sort();
     checks.dedup();
     // A quarantined check failing beside another says nothing of the
