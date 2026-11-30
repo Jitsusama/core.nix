@@ -689,6 +689,7 @@ gather {
     ./modules/nixpkgs/checks.nix
     ./modules/noise-cancelled/checks.nix
     ./modules/notices/checks.nix
+    ./modules/omni/checks.nix
     ./modules/onepassword/checks.nix
     ./modules/open-with/checks.nix
     ./modules/openssh/checks.nix

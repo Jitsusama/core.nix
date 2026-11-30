@@ -416,6 +416,7 @@
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
+        omni = pkgs.callPackage ../../modules/omni/package.nix { };
         open-now = recentFiles;
         open-with = pkgs.callPackage ../../modules/open-with/package.nix { };
         pain-points = pkgs.callPackage ../../modules/pain-points/package.nix { };

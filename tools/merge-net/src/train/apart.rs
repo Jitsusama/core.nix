@@ -186,8 +186,21 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
     let built = flaky::built(&words);
     let added = flaky::added(&words);
     let named = |others: &[String]| lent.named(riders.checkout, ".", others);
-    let mut checks = flaky::checks_of(&failed, &built, &added, &named)
-        .ok_or_else(|| "a failed derivation is no check its gate built".to_owned())?;
+    let needs = |checks: &[String]| lent.needs(riders.checkout, ".", checks);
+    let asked = flaky::Asked {
+        named: &named,
+        needs: &needs,
+    };
+    let mut checks = flaky::checks_of(&failed, &built, &added, &asked).map_err(|unplaced| {
+        match unplaced {
+            flaky::Unplaced::Unknown => "a failed derivation is no check its gate built",
+            flaky::Unplaced::Unnamed => "nix couldn't name what its riders' checks build",
+            flaky::Unplaced::Shared => {
+                "a check its riders added needs a derivation named like a failure of another"
+            }
+        }
+        .to_owned()
+    })?;
     checks.sort();
     checks.dedup();
     // A quarantined check failing beside another says nothing of the

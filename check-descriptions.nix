@@ -648,8 +648,8 @@
     and tells a merge's owner once when no Mac compared its Mac checks, saying how to run them,
     and says how far the machines' loads spread over the hour, each machine's share busiest first
     and the minutes each of balance's flags was held, from the newer definition alone, and a
-    file it keeps is named in one of its files outside its tests, or listed with the files that
-    name it until it is
+    JSON record it keeps is named in one of its files outside its tests, or listed with the
+    files that name it until it is
   '';
   cadence-hour-finds-nix-store = ''
     the hour's unit has the Nix of the user's config on its PATH, so it can list the closure of
@@ -2882,8 +2882,8 @@
     is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
     seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
     into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
-    them and no field attribute but default, which a scan shown to refuse eleven other layouts
-    reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    them and no field attribute but default or skip, a skipped field left out as never read
+    from the file, which a scan shown to refuse eleven other layouts reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
     the lend takes, and the one it writes where none is said, are the lowercased variants of
     the lender's Kind and the one marked default, read from an enum that derives Deserialize
     with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
@@ -2894,8 +2894,8 @@
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
-    budget or pricing none, and a machine lending models only beside a forge, each still meeting
-    every assertion; a lend whose every models budget is priced and watched and whose machines
+    budget or pricing none, a machine lending models only beside a forge, and one handed an
+    uncapped models budget, each still meeting every assertion; a lend whose every models budget is priced and watched and whose machines
     are capped is warned of by neither warning, nor is a machine lending only a forge or its
     forge budget; a price leaving its cache's prices unset is written without them, and a model
     with any of its four prices at nothing is refused by the option's type; a
@@ -2905,7 +2905,8 @@
     key packages are taken, and a lend with no realm, naming a budget it lacks, with a prefix that
     is empty, starts another, either way round, or is named twice, a key that is empty or whose
     program is outside the store, climbs out of it with .. or is named as text no package keeps
-    alive, a whole upstream or one with a dot part, a host with a scheme, a header holding a
+    alive, a machine handed a budget the lend lacks or a forge budget, a whole upstream or one
+    with a dot part, a host with a scheme, a header holding a
     space, a budget of a kind the lender lacks, or a path of / or /* alone or holding .. is
     refused, each by its own message or the option's type
   '';
@@ -3358,6 +3359,15 @@
     the hour's spells and what lies behind it, connecting for long or WARP not answering, and
     nothing while it's well, Joel took it down himself or it's only coming up
   '';
+  omni-passes-clippy = ''
+    clippy finds nothing in omni or its tests
+  '';
+  omni-routes-every-word = ''
+    omni reads core's table, refusing one whose words would name two things, sends every action
+    to its command with every word after it, keeps help after an action alone as its own,
+    refuses a flag before the action that would seem to hold, and answers each action's help
+    under its part, saying what it runs
+  '';
   one-niri = ''
     the screens go off through the machine's patched niri, not a second one
   '';
@@ -3695,17 +3705,22 @@
     them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
     clears, nor bash's start-up variables, rather than on a host's thread; left running through
     a switch for up to two hours, started only once it has waited up to 15 minutes for the
-    machine to have room, reading when the last sweep ended, a wait whose failure still starts
-    it, made to give memory back past 6 GiB with no hard limit, its own, its
-    slices' or its account manager's, to kill it at, skipped where the harness isn't installed,
-    and never on a Mac
+    machine to have room, reading when the last sweep ended, as a condition whose skip leaves
+    the unit unfailed, at disk weight 1 with its reads of its home's and its state folder's disks
+    capped at 40 MB/s, made to give memory back past 6 GiB with no hard
+    limit, its own, its slices' or its account manager's, to kill it at, skipped where the
+    harness isn't installed, and never on a Mac
   '';
   pi-sweep-waits-for-room = ''
     the hourly sweep's room check lets it start at once when memory and I/O stalled little over
     five minutes and a quarter of memory is free, and when either stalled past its mark or memory
-    is short waits, saying why, then lets it start as soon as the stall clears or its wait runs
-    out, never skipping the hour; one whose last sweep ended too long ago for a wait to end
-    before the hosts take over, or left no stamp, lets it start at once; one that can't read the
+    is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
+    out skips the hour, ending 1, only when the next hour's run would find the stamp young
+    enough to start before the hosts, judged by the stamp as read after its last sleep; one
+    whose last sweep ended too long ago for a wait to end before the hosts take over, or that
+    left no stamp or one ahead of the clock, lets it start at once; one that fails itself, by a
+    command or by bash, lets it start, and one asked wrongly ends 64, or under a unit says so
+    and lets it start, rather than skip every hour unheard; one that can't read the
     machine, or reads a value that isn't a number, lets it start at once, naming what it
     couldn't read, and runs nothing it read
   '';
@@ -3885,6 +3900,12 @@
     harness's program, with the build proving the realm's node takes it, while its hosts and
     every process of a realm that names none keep V8's own growth, and 10 and 100 percent are
     taken while 9 and 101 are refused outright
+  '';
+  pi-conversations-cap-the-young-generation = ''
+    a realm's conversationSemiSpaceMb reaches each of its conversations' own processes, attended
+    and background, as V8's --max-semi-space-size before the harness's program, while its hosts
+    and every process of a realm that names none keep V8's own, and 0, 12 and 32 MB, which V8
+    wouldn't keep as given, are refused
   '';
   pi-conversations-refuse-a-node-without-growth = ''
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its
@@ -4959,7 +4980,7 @@
     can wait but never a critical one, a notice stays its sender's time or five seconds, ten with
     something to do, and an artist's name reads as written; a message to Joel knocks once for a
     burst, never while notices are held or with no sound set, and his safe word knocks even while
-    held
+    held; and a line waiting on its frame asks for one niri dropped only for ten seconds
   '';
   the-asks-say-how-long-each-was-shown = ''
     a yes says how long since its line's frame reached the screen this opening, counted from the
@@ -7551,7 +7572,8 @@
     program and a pi with the host's patches, holding a parked and an idle conversation, is
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
-    drawn each one's screen; a wait that fails says how the unit stands and quotes its manager's
+    drawn each one's screen, while the background host carries on the turn the reboot cut and
+    runs no turn in its parked one; a wait that fails says how the unit stands and quotes its manager's
     journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''

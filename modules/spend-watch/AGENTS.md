@@ -219,13 +219,18 @@ feed speaks.
   the socket is told at once to try again. A history busy as it opens is
   an error a reader is told to try again on, exit 75, never one that
   doesn't read. Only SQLite's own word that the file isn't a database
-  or is damaged sets a history aside; any other failure to read its
-  shape, locked or a failing disk among them, fails the open. A
-  missing sessions index is made without waiting on a writer, and left
-  to the next open while one holds the history; any other failure to
-  make it, locked included, fails the open. One that doesn't read is
-  set aside under a name nothing holds
-  yet and built again, and each feed is told what's kept of its bill, none
+  or is damaged sets a history aside, and as the connection opens only
+  the first, since an older SQLite reads a newer schema as damaged. Any
+  other failure as it connects or reads its shape, locked or a failing
+  disk among them, fails the open naming the history, with the step out
+  unless it's busy or locked. A missing sessions index is made without
+  waiting on a writer, and left to the next open while one holds the
+  history; any other failure to make it, locked included, fails the
+  open. One that doesn't read is set aside under a name nothing holds
+  yet for it or its -wal and -shm, failing the open with what moved put
+  back if a file won't move, and left to the opener that set it aside
+  first when it's gone, and built again, and each
+  feed is told what's kept of its bill, none
   of it then, so it tells the bill again. One a newer spend-watch keeps,
   as when an older system boots again, is never touched: the watch holds,
   says so in the margin and the collection, and carries on once it's a

@@ -782,15 +782,20 @@ const EVALUATES_AT_MOST: &str = "600";
 /// a search ran; sent, each holds 13 MB here and takes 16 seconds against
 /// 10.
 pub fn eval_args(attribute: &str, how: &[&str]) -> Vec<String> {
-    let sent = ["there", "--run", "--longest", EVALUATES_AT_MOST, "--"];
-    let mut args: Vec<String> = sent
+    let mut asked = vec!["nix", "eval"];
+    asked.extend(how);
+    asked.push(attribute);
+    sent_args(&asked)
+}
+
+/// What the net asks `nix-offload there` to run `command` with, on a lent
+/// builder and for no longer than an evaluation runs.
+pub fn sent_args(command: &[&str]) -> Vec<String> {
+    ["there", "--run", "--longest", EVALUATES_AT_MOST, "--"]
         .into_iter()
-        .chain(["nix", "eval"])
+        .chain(command.iter().copied())
         .map(str::to_owned)
-        .collect();
-    args.extend(how.iter().map(|&word| word.to_owned()));
-    args.push(attribute.to_owned());
-    args
+        .collect()
 }
 
 /// Add a line to a log, as the net's own word among a command's.

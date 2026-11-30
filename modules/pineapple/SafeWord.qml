@@ -41,6 +41,11 @@ Provider {
     // What the daemon refused is said in the foot, since the row it was on
     // stays and nothing else would show why nothing moved, in the
     // vocabulary's words for its code: its own message is for its journal.
+    // The act that clears its row, Leave It, or a stop's Resume, is d's
+    // (Words.ending), so every row here is cleared where For You shows it,
+    // the foot saying how; a costly one asks first (Operators.asks). Joel,
+    // 29 Nov: "my for you menu has been showing me this nonsense for days
+    // with no way for me to remove it."
     function verbOf(act) {
         const arms = act.costly === true ? Words.of(act.key).said?.arms ?? "" : "";
         return thing(Object.assign({
@@ -54,7 +59,7 @@ Provider {
                 if (answer?.error)
                     provider.refused(act, answer.error);
             })
-        }, Confirm.asking(act)));
+        }, Confirm.asking(act), Words.ending(act.key)));
     }
 
     // Says in the foot that the daemon refused a press, and why, as Joel

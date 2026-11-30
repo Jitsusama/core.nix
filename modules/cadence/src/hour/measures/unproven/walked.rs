@@ -60,7 +60,7 @@ pub fn merges(
     let tip = misses::main_tip(path)?;
     let gained = was
         .get(name)
-        .filter(|kept| kept.from <= since && since - kept.from <= STALE)
+        .filter(|kept| whole_because(kept, since).is_none())
         .and_then(|kept| {
             Some((
                 kept,
@@ -78,6 +78,15 @@ pub fn merges(
             merges,
         }
     } else {
+        if let Some(kept) = was.get(name) {
+            eprintln!(
+                "cadence: walking {name}'s main whole, as {}",
+                whole_because(kept, since).unwrap_or(
+                    "its main no longer holds the kept walk's commit, or git couldn't read \
+                     past it"
+                )
+            );
+        }
         Walked {
             from: since,
             at: now,
@@ -101,6 +110,22 @@ pub fn merges(
     Some(merges)
 }
 
+/// Why the walk `kept` can't be read on from for a window opening at
+/// `since`, so the main is walked whole; none where it can. Each is said
+/// when it happens, so a run that walked whole, as a memory sample of the
+/// hour reads, says why (#7546's whole round, F99, F103).
+fn whole_because(kept: &Walked, since: i64) -> Option<&'static str> {
+    if kept.from > since {
+        Some("the window opens before the kept walk did")
+    } else if since - kept.from > STALE {
+        Some("the kept walk began over a week before the window")
+    } else if kept.tip.is_none() {
+        Some("the kept walk names no commit to read on from")
+    } else {
+        None
+    }
+}
+
 /// The walks kept at `at`: none where there's no file yet, and none, said
 /// why, where it can't be read, so the next walk reads the whole window.
 fn kept(at: &Path) -> BTreeMap<String, Walked> {
@@ -118,4 +143,52 @@ fn kept(at: &Path) -> BTreeMap<String, Walked> {
         }
         BTreeMap::new()
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A walk kept from `from`, at the commit `tip` names.
+    fn walk(from: i64, tip: Option<&str>) -> Walked {
+        Walked {
+            from,
+            at: from,
+            tip: tip.map(ToOwned::to_owned),
+            merges: BTreeMap::new(),
+        }
+    }
+
+    #[test]
+    fn a_walk_read_on_from_says_nothing_and_each_whole_walk_says_why() {
+        let since = 30 * DAY;
+        let tip = Some("abc123");
+        for from in [since, since - STALE] {
+            assert_eq!(
+                whole_because(&walk(from, tip), since),
+                None,
+                "a walk kept from {from}, within a week before the window, wasn't read on from"
+            );
+        }
+        for (kept, said) in [
+            (
+                walk(since + 1, tip),
+                "the window opens before the kept walk did",
+            ),
+            (
+                walk(since - STALE - 1, tip),
+                "the kept walk began over a week before the window",
+            ),
+            (
+                walk(since, None),
+                "the kept walk names no commit to read on from",
+            ),
+        ] {
+            assert_eq!(
+                whole_because(&kept, since),
+                Some(said),
+                "a walk that can't be read on from didn't say why, or said another reason"
+            );
+        }
+    }
 }

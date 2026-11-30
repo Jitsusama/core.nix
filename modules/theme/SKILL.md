@@ -299,6 +299,13 @@ constrain".
 - **Forgetting and spilling.** Going back and losing his place, a title
   escaping its window, a wait where an answer should be, anything that
   jerks, lags or polls.
+- **A salad of metaphors.** Names drawn from teams, swarms, ants, feeding
+  and quests at once: "you are mixing way too many metaphors. to the point
+  that i don't understand what you are trying to say" (2026-11-14). What
+  replaced them is one picture, a garden's cross-section from the cat down
+  to the soil, each part named by that thing's real word and doing what it
+  does in nature (the glossary's Omnipotus). A new name joins that
+  picture, as a plain word inside a part, or isn't made.
 
 ## Judging Without Him
 

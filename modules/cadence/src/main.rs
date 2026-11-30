@@ -309,8 +309,15 @@ fn run(args: &Args) -> io::Result<()> {
             eprintln!("cadence: telling of idle sessions: {err}");
         }
     }
+    let journals = units::journal::tick(&folder, now, |asked| {
+        let out = Command::new("journalctl")
+            .args(asked)
+            .output()
+            .map_err(|err| format!("journalctl couldn't be run: {err}"))?;
+        units::journal::answered(asked, out.status.code(), &out.stdout, &out.stderr)
+    });
     if let Some(orchestrator) = &args.orchestrator
-        && let Err(err) = tell_units(&mesh, &folder, orchestrator, args, now)
+        && let Err(err) = tell_units(&mesh, &folder, orchestrator, args, &journals.restarts, now)
     {
         eprintln!("cadence: telling of broken units: {err}");
     }
@@ -327,7 +334,7 @@ fn run(args: &Args) -> io::Result<()> {
     {
         eprintln!("cadence: telling of reverts: {err}");
     }
-    let mut snapshot = gather(&folder, &state_home, &mesh, args, &machines, now)?;
+    let mut snapshot = gather(&folder, &state_home, &mesh, args, &machines, &journals, now)?;
     let card = card::card(&snapshot, clock);
     write_whole(&folder.join("card.txt"), &card)?;
 
@@ -418,12 +425,13 @@ fn tell_units(
     folder: &Path,
     orchestrator: &str,
     args: &Args,
+    restarts: &str,
     now: i64,
 ) -> io::Result<()> {
     let path = folder.join("units.json");
     let mut told = units_told(&path)?;
     let runtime = env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
-    let mut read = units::read(now, true, runtime.as_deref());
+    let mut read = units::read_from(restarts, now, true, runtime.as_deref());
     let mut failed = None;
     let known = mesh.known();
     units::leave_runs(&mut read.failed, |unit| {
@@ -548,35 +556,24 @@ impl Core {
     }
 }
 
-fn journal(args: &[&str]) -> String {
-    let mut all = vec!["-o", "short-unix", "--no-pager"];
-    all.extend_from_slice(args);
-    command("journalctl", &all).unwrap_or_default()
-}
-
 fn gather(
     folder: &Path,
     state_home: &Path,
     mesh: &Mesh,
     args: &Args,
     machines: &BTreeMap<String, String>,
+    journals: &units::journal::Journals,
     now: i64,
 ) -> io::Result<Snapshot> {
     let core = Core::fetched(folder)?;
-    let since = format!("--since=@{}", now - DAY);
-    let mut follower = records::parse_follower(&journal(&[
-        "--user",
-        "-u",
-        "update-to-main-follows",
-        &since,
-    ]));
-    let service = journal(&["-u", "update-to-main.service", &since]);
-    follower.saw(records::parse_looks(&service));
+    let mut follower = records::parse_follower(&journals.follows);
+    let service = &journals.updates;
+    follower.saw(records::parse_looks(service));
     // A switch a reboot cut short writes no done, yet its core runs.
     let booted = fs::read_link("/run/booted-system").unwrap_or_default();
     follower.looks.extend(
         records::boot_time(&fs::read_to_string("/proc/stat").unwrap_or_default())
-            .and_then(|at| records::boot_look(&service, &booted.to_string_lossy(), at)),
+            .and_then(|at| records::boot_look(service, &booted.to_string_lossy(), at)),
     );
     let landings = core.landings(now - DAY, &follower)?;
     let net = state_home.join("net");
@@ -590,11 +587,7 @@ fn gather(
     );
     let (available_gib, swap_gib) =
         records::memory(&fs::read_to_string("/proc/meminfo").unwrap_or_default());
-    let kernel = journal(&[
-        "-k",
-        &format!("--since=@{}", now - 7 * DAY),
-        "--grep=oom-kill:",
-    ]);
+    let kernel = &journals.kernel;
     let watcher = args.watcher.as_deref().and_then(|a| mesh.presence(a));
     let sent = args
         .watcher
@@ -626,7 +619,7 @@ fn gather(
         }),
         available_gib,
         swap_gib,
-        last_oom_kill: records::last_machine_oom_kill(&kernel),
+        last_oom_kill: records::last_machine_oom_kill(kernel),
         watched: args.watcher.is_some(),
         round,
         net_hold: records::net_hold(&fs::read_to_string(net.join("hold.json")).unwrap_or_default()),
@@ -743,14 +736,24 @@ fn fetch_or_keep(fetch: impl Fn() -> io::Result<String>) -> bool {
 
 /// The record of broken units told, at `path`. One barred is refused, as
 /// it can't be written either. One torn, or of another shape, is moved
-/// aside to `units.json.torn`, said on stderr, and read as none told: each
-/// spell under way is told once more, rather than none ever again while
-/// the record stays refused.
+/// aside, appended on a line of its own to `units.json.torn` so an earlier
+/// one set aside stays (#6959's round, F169, F182, F186), said on stderr,
+/// and read as none told: each spell under way is told once more, rather
+/// than none ever again while the record stays refused.
 fn units_told(path: &Path) -> io::Result<units::Told> {
     match whole::read_kept(path) {
         Err(err) if err.kind() == io::ErrorKind::InvalidData => {
             let aside = path.with_extension("json.torn");
-            fs::rename(path, &aside)?;
+            let mut torn = fs::read(path)?;
+            torn.push(b'\n');
+            io::Write::write_all(
+                &mut fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(&aside)?,
+                &torn,
+            )?;
+            fs::remove_file(path)?;
             eprintln!(
                 "cadence: {err}; moved to {}, and each spell under way is told again",
                 aside.display()
@@ -810,17 +813,22 @@ mod tests {
     fn a_torn_record_of_units_told_is_moved_aside_and_read_as_none_told() {
         let root = tempfile::tempdir().expect("a scratch folder");
         let path = root.path().join("units.json");
+        // A second torn record joins the first set aside, never replaces it.
+        let mut aside = String::new();
         for torn in ["{\"spells\":{\"a\":", "{\"spells\":5}"] {
             fs::write(&path, torn).expect("a torn record");
             let told = units_told(&path).expect("a torn record read as none told");
             assert!(told.spells.is_empty(), "a torn record was read: {torn}");
+            aside.push_str(torn);
+            aside.push('\n');
             assert_eq!(
                 (
                     path.exists(),
                     fs::read_to_string(path.with_extension("json.torn")).ok()
                 ),
-                (false, Some(torn.to_owned())),
-                "a torn record wasn't moved aside whole, so the tick would refuse it for good"
+                (false, Some(aside.clone())),
+                "a torn record wasn't moved aside whole beside any set aside before, so the \
+                 tick would refuse it for good or one set aside was lost"
             );
         }
         fs::create_dir(&path).expect("a barred record");

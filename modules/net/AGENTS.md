@@ -114,6 +114,21 @@ rename, and a line that doesn't parse is skipped, so a crash costs a
 minute. It survives a restart, and a file that can't be kept costs only
 what net says of the day.
 
+A file net, eero or the switch's reader can't write, as on a full disk,
+costs only that file: each keeps going from memory and says so in its
+journal once a spell, again when the cause changes, and again when it's
+kept (`src/record.rs`). A whole write removes its partial; the minute's
+figures are appended to the day file, and only its hourly trim is written
+whole. net's own folder cleared away is made again; eero's isn't, since
+its socket lives there and only a start binds it, so eero stops for
+systemd to start it. So a file left stale is soon taken as stopped, net
+judges eero's record by how long its `read` has stood, past 15 minutes,
+three of the daemon's slowest reads, and the switch's report by how long
+it has stood since net saw it change, past 5 minutes, each counted while
+the machine was awake (`src/awake.rs`), since both daemons pace their
+reads on a clock a suspend stops. Either then reads as unreachable, naming
+the service to look at, and eero's devices stay as last read.
+
 - eero: the eero daemon's record, `$XDG_RUNTIME_DIR/eero/home-network.json`,
   never eero's cloud, which keeps one reader. `src/sources/eero.rs` maps
   each node and device; its whole entry stays as `detail.eero`.

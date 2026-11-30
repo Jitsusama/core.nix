@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 
 use serde_json::Value;
 
-use super::super::{Class, Measure, count, seconds};
+use super::super::{Measure, seconds};
 use super::{KEEPER, Said, shown};
 use crate::mesh::{Mesh, Message};
 
@@ -72,15 +72,7 @@ pub fn answered(said: &[Said], heard: &[Message], writer: &str) -> Measure {
             }
         }
     }
-    Measure {
-        key: KEY.to_owned(),
-        class: Class::Cells,
-        says: SAYS.to_owned(),
-        now: count(behind.len()),
-        target: Some(0.0),
-        owner: writer.to_owned(),
-        behind,
-    }
+    super::judged(KEY, SAYS, behind, writer)
 }
 
 /// The measure unjudged, saying `why` it can't be read.

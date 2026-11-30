@@ -236,6 +236,38 @@ fn a_time_with_no_live_word_or_a_live_word_with_no_time_is_no_timed_line() {
     assert!(m.behind.is_empty(), "a line counted: {:?}", m.behind);
 }
 
+/// A time naming when something was said tells when, not a live time, so
+/// only the times a line gives need citing (WCJQSG's line of 29 Nov).
+#[test]
+fn a_time_naming_when_something_was_said_needs_no_citation() {
+    let correction = "A correction to what I said at 04:45: the budget fix won't go live \
+                      at the next laptop update.";
+    let m = judged(&said(correction), "", "", &BTreeMap::new());
+    assert!(
+        m.behind.is_empty(),
+        "a time naming when something was said counted: {:?}",
+        m.behind
+    );
+    let given = said("What I said at 04:45 holds: it goes live at 12:00.");
+    let m = judged(&given, "", "", &BTreeMap::new());
+    assert_eq!(
+        m.behind.len(),
+        1,
+        "a live time given beside a time something was said went uncounted"
+    );
+    let cites = cited(&[(NOW - 300, "80ECO2", "aa11bb22", "12:00")]);
+    let by = sent(&[("aa11bb22", "80ECO2", "live at 12:00")]);
+    assert!(
+        judged(&given, "", &cites, &by).behind.is_empty(),
+        "a line whose live time was cited counted for when something was said"
+    );
+    let unsaid = said("It goes unsaid at 04:45 and live at 12:00.");
+    assert!(
+        !judged(&unsaid, "", &cites, &by).behind.is_empty(),
+        "a time after a word only ending in a saying was read as when it was said"
+    );
+}
+
 #[test]
 fn a_clock_time_is_its_hour_and_minute_and_whether_either_half_of_the_day() {
     let said = "at 10:06:44 pm, then 9:05, 22:45, 09:05 a.m., 12:30 and 0:30, 12:10am, \
@@ -399,9 +431,14 @@ fn a_sentence_ending_at_a_half_of_the_day_ends_before_a_capital() {
     // Before a digit the half's stop closes the half alone, so the time
     // before it is judged with the live one after.
     let line = said("The fix merged at 9:00 a.m. 2 hours on, it goes live at 22:45.");
-    assert!(
-        !judged(&line, "", &cites, &by).behind.is_empty(),
-        "a half's stop before a digit ended its sentence"
+    assert_eq!(
+        judged(&line, "", &cites, &by).behind,
+        [
+            "The fix merged at 9:00 a.m. 2 hours on, ..., a time with no word cited from its owner \
+          · WCJQSG"
+        ],
+        "a half's stop before a digit ended its sentence, or its times weren't judged as one \
+         (#6959's round, F177)"
     );
 }
 
@@ -793,6 +830,35 @@ fn words_leading_into_the_list_are_passed_over_and_words_with_no_list_are_unread
 }
 
 #[test]
+fn a_bold_line_or_words_on_the_opener_with_no_list_are_unread_not_nothing_for_him() {
+    let read = |note: &str| uncited(&[], note, "", &BTreeMap::new(), "WCJQSG");
+    let bold = read("**For you:**\n**Two calls today:**\n- Pick one.\n");
+    assert_eq!(
+        bold.expect_err("a bold lead-in was read as nothing put to him"),
+        "the morning note's \"For you\" opens on a bold line that can't be told from the \
+         next part",
+        "a bold line after the opener wasn't said unread, with why"
+    );
+    let inline = read("**For you:** approve it <!-- owner: 16V6F4 aa11bb22 -->\n## Later\n");
+    assert_eq!(
+        inline.expect_err("words on the opener were read as nothing put to him"),
+        "the morning note's \"For you\" holds words but no list",
+        "words on the opener with no list weren't said unread, with why"
+    );
+    let timed = judged(
+        &[],
+        "**For you this morning (updated 10:31 am):**\nTwo calls:\n- Pick one.\n",
+        "",
+        &BTreeMap::new(),
+    );
+    assert_eq!(
+        timed.behind,
+        ["for you this morning: Pick one, naming no owner's message · WCJQSG"],
+        "a time in the opener was read as words leading into the list"
+    );
+}
+
+#[test]
 fn only_the_messages_cited_are_asked_of_the_mesh() {
     let cites = cited(&[(NOW, "80ECO2", "aa11bb22", "12:00")]);
     assert_eq!(
@@ -986,6 +1052,24 @@ fn a_torn_line_from_before_the_day_is_passed_over_once_a_later_line_dates_it() {
         said.ok(),
         Some(1),
         "a torn line written before the day left the log unread for good"
+    );
+}
+
+#[test]
+fn a_torn_line_amid_the_day_isnt_dated_by_an_older_entry_that_isnt_a_message() {
+    let root = tempfile::tempdir().expect("a scratch folder");
+    let log = root.path().join(LOG);
+    let header = json!({"type": "session", "timestamp": iso(NOW - 3 * DAY)});
+    let resumed = [
+        entry(NOW - 90, "First."),
+        "{\"assistant\": torn".to_owned(),
+        header.to_string(),
+        entry(NOW - 30, "Last."),
+    ];
+    fs::write(&log, resumed.join("\n")).expect("the log is written");
+    assert!(
+        said_in(&log, NOW - DAY, NOW).is_err(),
+        "a session header's older time dated a torn line amid the day"
     );
 }
 

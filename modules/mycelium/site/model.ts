@@ -35,6 +35,7 @@ import {
 } from "../../local-sites/kit/records.ts";
 import { BALANCE_FRESH_MS, type Balance, balanceOf, latestReading, sharesOf } from "./balance.ts";
 import { foragedOf, type Split, type Started, splitsOf, startedOf } from "./lineage.ts";
+import { tiesByCell, tiesWithin } from "./ties.ts";
 import type { Builder } from "./words.ts";
 
 /**
@@ -64,13 +65,6 @@ const FED_SHOWN_MS = 600_000;
  * minutes, so one said further ahead would stay up past them.
  */
 const FED_AHEAD_MS = 60_000;
-
-/**
- * The most ties the map draws from a cell of a network of ties, past one
- * each for cells they'd leave out. The node caps none, and many cells all
- * talking hold a tie each pair, so the strongest say whom a cell works with.
- */
-const TIES_PER_CELL = 8;
 
 /** What a network of ties is named by on the map, before its name: its own group's. */
 const TIES_PREFIX = "ties.";
@@ -472,32 +466,6 @@ function tiesOf(held: Held | undefined, at: number): Tie[] | null {
 }
 
 /**
- * Which of `ties`, the strongest first, join two of `cells`, each cell
- * by its TIES_PER_CELL strongest at most: a tie is drawn only while both
- * its ends have room, so no cell's lines crowd out its network's. A cell
- * that cap leaves with none keeps its strongest tie in the network, past
- * the other end's cap, so a spoke of a busy hub still reads as in it.
- */
-function tiesWithin(cells: ReadonlySet<string>, ties: readonly Tie[]): [string, string][] {
-  const joined: [string, string][] = [];
-  const held = new Map<string, number>();
-  const room = (cell: string): boolean => (held.get(cell) ?? 0) < TIES_PER_CELL;
-  const inside = ties.map(({ ends }) => ends).filter(([a, b]) => cells.has(a) && cells.has(b));
-  const take = (may: (one: string, other: string) => boolean): void => {
-    for (const [one, other] of inside) {
-      if (may(one, other)) {
-        joined.push([one, other]);
-        held.set(one, (held.get(one) ?? 0) + 1);
-        held.set(other, (held.get(other) ?? 0) + 1);
-      }
-    }
-  };
-  take((one, other) => room(one) && room(other));
-  take((one, other) => !(held.has(one) && held.has(other)));
-  return joined;
-}
-
-/**
  * The networks of ties, by name, each of two cells or more, its cells
  * each once and its bridges only among them, titled as the node titles
  * its network of that name; none at all when the node serves none.
@@ -515,6 +483,7 @@ function wovenOf(
       .filter((network) => network["shape"] === "ties")
       .map((network) => [text(network, "name"), text(network, "title") ?? null]),
   );
+  const indexed = ties === null ? null : tiesByCell(ties);
   const woven: Woven[] = [];
   for (const record of held.all()) {
     const name = text(record, "name");
@@ -527,7 +496,7 @@ function wovenOf(
         title: titles.get(named) ?? null,
         cells,
         bridges: (texts(record, "bridges") ?? []).filter((cell) => members.has(cell)),
-        ties: ties === null ? null : tiesWithin(members, ties),
+        ties: indexed === null ? null : tiesWithin(members, indexed),
       });
     }
   }

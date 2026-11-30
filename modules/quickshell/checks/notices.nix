@@ -224,7 +224,8 @@
   # a critical one while notices are held or he's talking, none while the
   # launcher shows them, and counts the rest; what's playing takes it for
   # its moment over one that can wait, and a notice stays as long as its
-  # sender asked, else five seconds, ten with something to do
+  # sender asked, else five seconds, ten with something to do; and a line
+  # waiting on its frame stops asking for one niri dropped ten seconds on
   # (modules/quickshell/tests/notice-line.qml).
   the-arrival-line-shows-what-still-waits =
     let
@@ -233,6 +234,7 @@
     pkgs.runCommandLocal "the-arrival-line-shows-what-still-waits" { } ''
       cp ${../tests/notice-line.qml} notice-line.qml
       ${copied [
+        "Asks.js"
         "Knock.js"
         "NoticeLine.js"
       ]}

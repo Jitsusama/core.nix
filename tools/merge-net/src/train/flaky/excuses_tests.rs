@@ -3,7 +3,7 @@
 //! train's log says whose a red is.
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
@@ -44,9 +44,14 @@ impl Lent for Asked {
         (Some(0), String::new())
     }
 
-    fn named(&self, _: &Path, flake: &str, _: &[String]) -> BTreeMap<String, String> {
+    fn named(&self, _: &Path, flake: &str, _: &[String]) -> Option<BTreeMap<String, String>> {
         self.named_at.borrow_mut().push(flake.to_owned());
-        self.names.clone()
+        Some(self.names.clone())
+    }
+
+    fn needs(&self, _: &Path, flake: &str, _: &[String]) -> Option<BTreeSet<String>> {
+        self.named_at.borrow_mut().push(flake.to_owned());
+        Some(BTreeSet::new())
     }
 }
 
