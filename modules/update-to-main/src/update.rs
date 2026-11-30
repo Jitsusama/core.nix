@@ -232,8 +232,8 @@ fn run(
     }
     tell(&Line::Fetching);
     let main = Repo::main(config);
-    let head = match main_head(config, &main, own.as_deref(), last.as_deref()) {
-        Ok(Ok(head)) => head,
+    let (head, pinned) = match pinned_head(config, &main, own.as_deref(), last.as_deref()) {
+        Ok(Ok(found)) => found,
         Ok(Err(why)) => return Line::Refused { commit: last, why },
         Err(failure) => return failed(last, failure),
     };
@@ -317,7 +317,7 @@ fn run(
         flake: &flake,
         overrides: &overrides,
     };
-    switch(config, &built, last, head, followed)
+    switch(config, &built, last, head, followed, pinned)
 }
 
 /// The name an ask pins the flake's own repository by, as Nix names a
@@ -360,6 +360,32 @@ fn main_head(
             }
         }
     }
+}
+
+/// `main_head` for `own`, or, with no pin asked, for the commit a switch
+/// left unended was pinned to, with the pin it gives, if any. A switch cut
+/// off, as a Mac's activation cuts its daemon, would otherwise be undone by
+/// a head that moved since, restarting what it restarted twice, as
+/// `waited_asks` keeps an input's ask. A left pin main no longer holds is
+/// let go, and main's head built.
+fn pinned_head(
+    config: &Config,
+    main: &Repo<'_>,
+    own: Option<&str>,
+    last: Option<&str>,
+) -> Result<Result<(String, Option<String>), String>, Failure> {
+    if own.is_none()
+        && let Some(left) = begun(config).and_then(|begun| begun.pinned)
+    {
+        match main_head(config, main, Some(&left), last)? {
+            Ok(head) => return Ok(Ok((head, Some(left)))),
+            Err(why) => eprintln!(
+                "update-to-main: {why}, so main's head is built, not the pin a switch left \
+                 unended was for"
+            ),
+        }
+    }
+    Ok(main_head(config, main, own, last)?.map(|head| (head, own.map(str::to_owned))))
 }
 
 /// Why an ask pinning main to `own` is refused, main being at `head`.
@@ -517,7 +543,7 @@ fn switch_waiting(
         flake: &flake,
         overrides: &overrides,
     };
-    switch(config, &built, last, waiting.commit, waiting.followed)
+    switch(config, &built, last, waiting.commit, waiting.followed, None)
 }
 
 /// The flake a system that waited was built from, for its boot check: root's
@@ -589,13 +615,14 @@ fn waited(config: &Config) -> Option<Waiting> {
 
 /// Switches to `built`, main's `head` with its inputs at `followed`, and
 /// goes back to what the machine ran if the switch or the health checks
-/// fail.
+/// fail. `pinned` is the commit an ask pinned main to, when it did.
 fn switch(
     config: &Config,
     built: &system::Built,
     last: Option<String>,
     head: String,
     followed: follows::Followed,
+    pinned: Option<String>,
 ) -> Line {
     // Read before this switch moves the profile, which would leave it
     // naming another than the profile the boot default was kept beside.
@@ -661,6 +688,7 @@ fn switch(
         previous: previous.clone(),
         failed: None,
         followed: followed.clone(),
+        pinned,
     };
     if let Err(failure) = begin(config, &begun) {
         return failed(last, failure);
@@ -699,6 +727,11 @@ struct Begun {
     /// kept by the next update. None while going back, which asks nothing.
     #[serde(default, skip_serializing_if = "follows::Followed::is_empty")]
     followed: follows::Followed,
+    /// The commit an ask pinned main to, which the switch builds, so the
+    /// next update makes a cut-off pinned switch again. None while going
+    /// back, and for a switch of main's head.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pinned: Option<String>,
 }
 
 fn begun_file(config: &Config) -> std::path::PathBuf {
@@ -821,6 +854,7 @@ fn going_back(
         previous: Some(previous.clone()),
         failed: Some(failure.why.clone()),
         followed: follows::Followed::new(),
+        pinned: None,
     };
     if let Err(unmarked) = begin(config, &begun) {
         eprintln!("{}", unmarked.why);

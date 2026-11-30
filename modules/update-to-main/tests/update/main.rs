@@ -4404,6 +4404,76 @@ fn a_granted_ask_at_self_elsewhere_builds_its_pin_not_what_waited() {
     assert_eq!(world.builds(), builds + 1, "the pin wasn't built");
 }
 
+/// A pinned switch its daemon left unended, as a Mac's activation cuts
+/// it, is made again at its pin by the next plain update, not at a head
+/// that moved since.
+#[test]
+fn a_pinned_switch_left_unended_is_made_again_at_its_pin() {
+    let world = World::new();
+    let one = world.signed("one");
+    let first = world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    let two = world.signed("two");
+    let left = world.system(&two);
+    let three = world.signed("three");
+    world.system(&three);
+    fs::write(
+        world.config.state.join("switching.json"),
+        serde_json::json!({ "system": left, "previous": first, "pinned": two }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        world.update().1,
+        done(&two),
+        "the pinned switch left unended wasn't made again at its pin"
+    );
+    assert_eq!(world.running(), left, "another system runs");
+    assert!(
+        !world.config.state.join("switching.json").exists(),
+        "the switch made again left its marker"
+    );
+}
+
+/// A pin a switch left unended that main no longer holds is let go, and
+/// main's head built.
+#[test]
+fn a_left_pin_off_main_is_let_go_for_main_s_head() {
+    let world = World::new();
+    let one = world.signed("one");
+    let first = world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
+    let aside = world.signed("aside");
+    git(&world.origin, &["checkout", "--quiet", "main"]);
+    let from = format!("file://{}", world.origin.display());
+    git(
+        &world.config.repository_copy(),
+        &["fetch", "--quiet", &from, "aside"],
+    );
+    let left = world.system(&aside);
+    let head = world.signed("head");
+    let system = world.system(&head);
+    fs::write(
+        world.config.state.join("switching.json"),
+        serde_json::json!({ "system": left, "previous": first, "pinned": aside }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "a left pin off main wasn't let go for main's head"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+}
+
 /// A pinned ask that ends at what runs lets go of a held build of another
 /// commit of main, as one naming an input does.
 #[test]
@@ -4560,6 +4630,57 @@ fn a_hosted_ask_at_self_behind_what_runs_is_refused_though_its_folder_is_the_sam
         "refused for another reason: {why}"
     );
     assert_eq!(world.builds(), built, "a pin behind what runs was built");
+}
+
+/// A pin ahead of what runs whose folder is the one that runs, read
+/// through the host's API, keeps its folder, so it's built.
+#[test]
+fn a_hosted_ask_at_self_ahead_of_what_runs_with_the_same_folder_is_built() {
+    let world = unfetchable();
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    let two = world.unsigned("outside the folder");
+    world.hosted_commit("newer", None);
+    world.answer();
+    world.system(&two);
+    let ending = world.update_at("self", &two);
+    assert!(
+        matches!(
+            &ending,
+            Line::Done { commit, .. } | Line::Unchanged { commit, .. } if *commit == two
+        ),
+        "a pin ahead of what runs with its folder unchanged wasn't taken: {ending:?}"
+    );
+    assert!(!world.checkout_has(&two), "main was fetched");
+}
+
+/// A host whose compare fails while main mayn't be fetched fails the ask,
+/// saying so.
+#[test]
+fn a_hosted_ask_at_self_whose_compare_fails_unfetchable_says_main_mayn_t_be_fetched() {
+    let world = unfetchable();
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    world.answer();
+    let compare = world.root.join("api/compare");
+    fs::remove_dir_all(&compare).unwrap();
+    fs::create_dir_all(&compare).unwrap();
+    world.system(&pinned);
+    let built = world.builds();
+    let Line::Failed { why, .. } = world.update_at("self", &pinned) else {
+        panic!("a pin whose compare failed didn't fail")
+    };
+    assert!(
+        why.contains("mayn't be fetched now"),
+        "failed without saying main mayn't be fetched: {why}"
+    );
+    assert_eq!(world.builds(), built, "something was built");
 }
 
 /// A host whose compare fails can't show main holds the pin, so main is

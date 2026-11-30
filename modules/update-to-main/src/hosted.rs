@@ -143,12 +143,18 @@ pub fn head_at(
     // ask falls back to a fetch when the host's read fails.
     let on_main = match holds(config, hosted, own, &head) {
         Ok(on_main) => on_main,
-        Err(failure) if hosted.api.is_some() && may_fetch(hosted, &account) => {
+        Err(failure) if hosted.api.is_none() => return Err(failure),
+        Err(failure) if may_fetch(hosted, &account) => {
             eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
             fetch(config, hosted, &account)?;
             holds(config, hosted, own, &head)?
         }
-        Err(failure) => return Err(failure),
+        Err(failure) => {
+            return Err(Failure {
+                why: format!("{}, and main mayn't be fetched now", failure.why),
+                ..failure
+            });
+        }
     };
     if !on_main {
         return Ok(Err(crate::update::off_main(own, &head)));
@@ -166,7 +172,7 @@ pub fn head_at(
             hosted.checkout.display()
         )));
     };
-    match read::read(config, hosted, api, &token, own, last) {
+    match read::read_pin(config, hosted, api, &token, own, last) {
         Ok(_) => return Ok(Ok(own.to_owned())),
         // A pin neither the copy nor the host's API gives is fetched, when
         // main may be; otherwise the ask fails, since taking another
