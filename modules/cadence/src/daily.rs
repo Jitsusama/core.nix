@@ -62,7 +62,14 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     // owner's `cadence owe` (#6959's round, F178). A last read the ledger
     // no longer holds once it's held has no hours read, so its finding is
     // found.
-    let mut ahead: BTreeMap<i64, Day> = last_reads(&judged.worse, &findings::peek(&kept_at), now)
+    let peeked = findings::peek(&kept_at).unwrap_or_else(|err| {
+        eprintln!(
+            "cadence: no hours since a last read are read ahead of the ledger's lock, so \
+             each finding read again is found anew, its fix said before forgotten: {err}"
+        );
+        Vec::new()
+    });
+    let mut ahead: BTreeMap<i64, Day> = last_reads(&judged.worse, &peeked, now)
         .into_iter()
         .map(|from| (from, found_again(from, now, &held)))
         .collect();

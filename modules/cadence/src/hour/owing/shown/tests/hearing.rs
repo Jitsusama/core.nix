@@ -1,6 +1,7 @@
 //! How a reply's words are heard: who may say them, when a word stamped
 //! ahead of the hour counts, what of a stranger's words reaches the
-//! terminal, and the quoting and numbering an owner's answer may carry.
+//! terminal, the quoting and numbering an owner's answer may carry, and
+//! which of its words name a fix.
 
 use super::*;
 
@@ -313,4 +314,52 @@ fn a_second_fall_passes_over_the_reply_between_the_falls() {
         (true, None),
         "a reply between two falls was heard again after the second"
     );
+}
+
+/// A change counts as a line's fix only where the answer opens with it, or
+/// with `Fixed:` or `Fixed` and a word before it, since one named anywhere
+/// else is more often the line's history than its fix.
+#[test]
+fn a_change_names_a_fix_only_where_the_answer_opens_with_it() {
+    let change = |text: &str| {
+        Some(Said::Change {
+            text: text.to_owned(),
+            live: Live::No,
+        })
+    };
+    for fix in [
+        "core #7196 stops it.",
+        "core#7196",
+        "**core #7196** stops it.",
+        "Fixed: core #7196.",
+        "fixed: went red after core #6865, and core #7196 stops it.",
+        "Fixed by core #7196.",
+        "fixed in core#7196",
+        "Fixed core #7196.",
+        "Fixed by: core #7196",
+        "Fixed with core #7196.",
+        "Fixed via core#7196",
+    ] {
+        let said = fix.trim_start_matches('*');
+        assert_eq!(word_of(fix), change(said), "{fix:?} wasn't read as its fix");
+    }
+    for history in [
+        "went red after core #6865 landed.",
+        "landed core #7196, which stops it.",
+        "#7196 stops it.",
+        "core # 7196",
+        "Fixed: not yet.",
+        "Fixed",
+        "Fixed by restarting it.",
+        "Fixed by restarting it; it went red after core #50.",
+        "Fixed by the restart, then core #7196.",
+        "Fixed it, after core #50 broke it.",
+        "Fixed-ish, see #7196",
+        "Fixed by #7196",
+        // A character of several bytes straddling "Fixed"'s sixth byte,
+        // which a slice there would panic on.
+        "Fixed\u{e9} core #7196.",
+    ] {
+        assert_eq!(word_of(history), None, "{history:?} was read as a fix");
+    }
 }

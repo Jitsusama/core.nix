@@ -54,9 +54,10 @@ fn a_change_seen_merged_beside_an_unread_main_is_merged_at_least() {
         Some(Live::Merged),
         "a change seen merged wasn't marked merged"
     );
-    assert!(
-        ledger[0].shown.merged_at.is_some(),
-        "a change marked merged doesn't wait on its switch"
+    assert_eq!(
+        ledger[0].shown.merged_at,
+        Some(NOW + 600),
+        "a change marked merged doesn't wait on its switch from its own reply"
     );
     judge(&mut ledger, &BTreeMap::from([(said.clone(), Live::Runs)]));
     // A line filed the same day, holding the same words not yet judged,
@@ -78,9 +79,9 @@ fn a_change_seen_merged_beside_an_unread_main_is_merged_at_least() {
         "a change judged running was lowered to merged"
     );
     assert_eq!(
-        live_of(&ledger[1..]),
-        Some(Live::Merged),
-        "a line sharing the words wasn't marked merged"
+        (live_of(&ledger[1..]), ledger[1].shown.merged_at),
+        (Some(Live::Merged), Some(NOW + 600)),
+        "a line sharing the words wasn't marked merged, waiting from its reply"
     );
 }
 
@@ -160,7 +161,10 @@ fn a_new_reply_unjudged_after(last: Live) {
         &BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), last)]),
     );
     let asked = ledger[0].asked[0].clone();
-    let text = "OWNER: Fixed: core #7196, and harness #12.";
+    // Only the unread journal leaves this reply unjudged: core's history
+    // merges nothing, so an hour that judged it would find it not merged
+    // (#7611's follow-up round, F288).
+    let text = "OWNER: Fixed: core #7196.";
     let reply = message(NOW + 4000, "OWNER", "CADENCE", Some(&asked), text);
     mesh.send(&reply).expect("a message sent");
     let repo = dir.path().join("core");
@@ -192,16 +196,15 @@ fn a_new_reply_unjudged_after(last: Live) {
     );
     // The wait counts from the run's first reply that awaited a switch: the
     // last, if it was merged, else this one, which a running one never did.
-    let started = if last == Live::Merged {
-        ledger[0].shown.merged_at.filter(|at| *at < NOW + 4000)
+    let started = Some(if last == Live::Merged {
+        NOW + 600
     } else {
-        ledger[0].shown.merged_at.filter(|at| *at == NOW + 4000)
-    };
-    assert!(
-        started.is_some(),
+        NOW + 4000
+    });
+    assert_eq!(
+        ledger[0].shown.merged_at, started,
         "a new reply carried as merged from one judged {last:?} started the wait on a \
-         switch from the wrong reply: {:?}",
-        ledger[0].shown.merged_at
+         switch from the wrong reply"
     );
     let again = message(NOW + 8000, "OWNER", "CADENCE", Some(&asked), text);
     mesh.send(&again).expect("a message sent");
@@ -391,9 +394,20 @@ fn waits_from_its_own(steps: &[(usize, Live)]) -> bool {
 
 /// A line waits on a switch only two days from the first change its run
 /// named that merged, so a reply every day or so naming one more merged
-/// change can't keep a red line from ever going late.
+/// change, or saying between them that none was needed, can't keep a red
+/// line from ever going late (#7611's tenth round, F283).
 #[test]
 fn a_later_reply_doesn_t_restart_the_wait_on_a_switch() {
+    for unneeded_between in [false, true] {
+        assert!(
+            ends_from_the_first(unneeded_between),
+            "a later reply moved when the wait on a switch ends, or the first didn't start \
+             it, a reply needing no fix between: {unneeded_between}"
+        );
+    }
+}
+
+fn ends_from_the_first(unneeded_between: bool) -> bool {
     let mut ledger = Vec::new();
     let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
     let filed = start_of("2026-11-14");
@@ -415,13 +429,68 @@ fn a_later_reply_doesn_t_restart_the_wait_on_a_switch() {
         NOW + 3600,
     );
     judge(&mut ledger, &merged("Fixed: core #7196."));
+    let mut heard = vec![first];
+    if unneeded_between {
+        let unneeded = "OWNER: None: it fixed itself.";
+        heard.push(message(
+            NOW + 7200,
+            "OWNER",
+            "CADENCE",
+            Some(&questions[0].id),
+            unneeded,
+        ));
+        let _ = hear(&mut ledger, &questions, &heard, NOW + 7800);
+        assert_eq!(
+            ledger[0].shown.word.as_ref().map(|w| (&w.said, w.at)),
+            Some((&Said::Unneeded("it fixed itself.".to_owned()), NOW + 7200)),
+            "a reply needing no fix, between two naming one, went unheard"
+        );
+    }
     let later = NOW + LIVE_WITHIN - 3600;
-    let second = reply(later, "core #7197");
-    let _ = hear(&mut ledger, &questions, &[first, second], later + 600);
+    heard.push(reply(later, "core #7197"));
+    let _ = hear(&mut ledger, &questions, &heard, later + 600);
     judge(&mut ledger, &merged("Fixed: core #7197."));
     let past = NOW + 600 + LIVE_WITHIN;
-    assert!(
-        ledger[0].shown.awaits_switch(past - 1) && !ledger[0].shown.awaits_switch(past),
-        "a later reply moved when the wait on a switch ends, or the first didn't start it"
+    ledger[0].shown.awaits_switch(past - 1) && !ledger[0].shown.awaits_switch(past)
+}
+
+/// A wait only carried, from a word no hour saw merged, ends when the word
+/// is judged not merged, rather than waiting for `merged_from` to give it
+/// way, so nothing reads a stamp its word never earned (#7611's tenth
+/// round, F282).
+#[test]
+fn a_carried_wait_judged_unmerged_ends() {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    let filed = start_of("2026-11-14");
+    let reply = |at: i64, change: &str| {
+        message(
+            at,
+            "OWNER",
+            "CADENCE",
+            Some(&questions[0].id),
+            &format!("OWNER: Fixed: {change}."),
+        )
+    };
+    let judged = |text: &str, live| BTreeMap::from([((text.to_owned(), filed), live)]);
+    let first = reply(NOW + 600, "core #7196");
+    let _ = hear(
+        &mut ledger,
+        &questions,
+        std::slice::from_ref(&first),
+        NOW + 3600,
+    );
+    judge(&mut ledger, &judged("Fixed: core #7196.", Live::Runs));
+    let heard = [first, reply(NOW + 7200, "core #7197")];
+    let _ = hear(&mut ledger, &questions, &heard, NOW + 7800);
+    let carried = (ledger[0].shown.merged_at, ledger[0].shown.merged_carried);
+    judge(&mut ledger, &judged("Fixed: core #7197.", Live::No));
+    assert_eq!(
+        (
+            carried,
+            (ledger[0].shown.merged_at, ledger[0].shown.merged_carried)
+        ),
+        ((Some(NOW + 7200), true), (None, false)),
+        "a carried wait wasn't begun at its reply, or outlived its judgement as not merged"
     );
 }

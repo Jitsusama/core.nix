@@ -1442,8 +1442,8 @@ mod tests {
     #[test]
     fn a_reply_s_change_counts_only_if_it_merged_after_its_line_was_filed() {
         let filed = 1_800_000_000;
-        let root = std::env::temp_dir().join(format!("cadence-filed-{}", std::process::id()));
-        std::fs::remove_dir_all(&root).ok();
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let root = scratch.path();
         let repo = root.join("elsewhere");
         std::fs::create_dir_all(&repo).expect("a scratch history");
         let init = std::process::Command::new("git")
@@ -1463,7 +1463,7 @@ mod tests {
             ("elsewhere #200".to_owned(), filed),
         ];
         let checkouts = [format!("elsewhere={}", repo.display())];
-        let live = live(&said, &root, &checkouts, "").expect("the changes judged");
+        let live = live(&said, root, &checkouts, "").expect("the changes judged");
         assert_eq!(
             live,
             Lives {
@@ -1476,7 +1476,6 @@ mod tests {
             "a change merged before its line was filed counted as its fix, \
              or one merged since didn't"
         );
-        std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }
 
     /// A change in a main that doesn't read this hour can't be judged, so
@@ -1487,8 +1486,8 @@ mod tests {
     #[test]
     fn a_reply_s_change_in_an_unread_main_is_left_unjudged() {
         let filed = 1_800_000_000;
-        let root = std::env::temp_dir().join(format!("cadence-unread-{}", std::process::id()));
-        std::fs::remove_dir_all(&root).ok();
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let root = scratch.path();
         let repo = root.join("elsewhere");
         std::fs::create_dir_all(&repo).expect("a scratch history");
         let init = std::process::Command::new("git")
@@ -1515,7 +1514,7 @@ mod tests {
             format!("elsewhere={}", repo.display()),
             format!("core={}", repo.display()),
         ];
-        let live = live(&said, &root, &checkouts, "").expect("the changes judged");
+        let live = live(&said, root, &checkouts, "").expect("the changes judged");
         assert_eq!(
             live,
             Lives {
@@ -1528,6 +1527,5 @@ mod tests {
             "a change in a main that didn't read was judged, or held back one seen running \
              or merged"
         );
-        std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }
 }
