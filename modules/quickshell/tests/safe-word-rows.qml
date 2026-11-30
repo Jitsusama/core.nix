@@ -6,13 +6,13 @@ pragma ComponentBehavior: Bound
 // in the foot: one whose where is words, a stranger's quest stop or Joel's
 // own Pause All, opens nothing on Return, so its foot names no Return and
 // keeps its other keys, while another kind's foot is as the launcher made
-// it (launcher/FootReturn.js). Each stop is
-// a thing with a drawer, and only the linked one's offers Open by Return,
-// as its body says, Return opening its link through xdg-open. Each of the
-// five alerts, a saying that stopped nothing, draws a drawer too. Every
-// row holds an act d clears it by, where For You shows it: a stop its
-// Resume, asked once first, and an alert its Leave It, at once (Joel, 29
-// Nov: "no way for me to remove it").
+// it (launcher/FootReturn.js). Each stop is a thing with a drawer, and
+// only the linked one's offers Open by Return, as its body says, Return
+// opening its link through xdg-open. Each of the five alerts, a saying
+// that stopped nothing, draws a drawer too. Every row holds an act d
+// clears it by, where For You shows it: a stop its Resume, asked once
+// first, and an alert its Leave It, at once (Joel, 29 Nov: "no way for
+// me to remove it").
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
@@ -38,9 +38,12 @@ ShellRoot {
     // How many rows the check's stops and sayings make.
     readonly property int rowsServed: 8
 
-    // Normal's foot for a row Return opens, as Launcher.qml's normalKeys
-    // says it: Return's verb, then : and Space ?.
-    readonly property var foot: [["\u21b5", "open"], [":", "commands"], ["Space ?", "keys"]]
+    // Normal's foot for a row Return opens that holds parts, as
+    // Launcher.qml's normalKeys says it: Return's verb, Tab in, then : and
+    // Space ?. Tab is there so dropping only Return shows it kept, as a still
+    // row would not keep it.
+    readonly property var foot: [["\u21b5", "open"], ["Tab", "in"], [":", "commands"],
+        ["Space ?", "keys"]]
 
     property bool ran: false
 
@@ -163,7 +166,7 @@ ShellRoot {
             const row = root.served(root.unlinked);
             const plate = root.drawn(row);
             Expect.same("an unlinked stop's drawer says where in words",
-                root.factOf(plate, "pineapple:fact:where"), "pineapple stop all on vm");
+                root.factOf(plate, "pineapple:fact:where"), "a quest stop in SAFEQB");
             Expect.same("an unlinked stop's drawer says nothing of Return opening",
                 plate.body, Words.of("for-you:source:pineapple").tells["stop:unlinked"]);
             Expect.same("an unlinked stop's drawer offers only its verbs, Resume first",
@@ -213,6 +216,37 @@ ShellRoot {
                 Expect.same(`the ${what} alert's drawer offers Open by Return, then its verbs`,
                     root.actsSaid(plate), [[Words.name("pineapple:act:open"), "\u21b5"]]
                         .concat(verbs.map(verb => [Words.name(`verb:pineapple:${verb}`), ""])));
+            }
+        }],
+        ["the launcher's foot drops Return only where it names the row's keys", () => {
+            // Launcher.qml's keysFor gives FootReturn.keysFor the keys of each
+            // way, read from its state, so each stands in here by what it is,
+            // and what shows is which way goes and where Return is dropped.
+            const ways = {
+                drawerKeys: mode => [["h", mode]],
+                visualKeys: () => root.foot,
+                rowKeys: () => root.foot
+            };
+            const unlinked = root.served(root.unlinked);
+            Expect.same("an unlinked stop's row keys drop only Return",
+                FootReturn.keysFor(unlinked, "", false, ways), root.foot.slice(1));
+            Expect.same("a linked stop's row keys keep Return",
+                FootReturn.keysFor(root.served(root.linked), "", false, ways), root.foot);
+            Expect.same("visual names Return for the selection, whatever the row says",
+                FootReturn.keysFor(unlinked, "", true, ways), root.foot);
+            Expect.same("a paged drawer says its own keys",
+                FootReturn.keysFor(unlinked, "drawer", false, ways), [["h", "drawer"]]);
+            Expect.same("a row whose thing has gone says no key",
+                FootReturn.keysFor({ gone: true, returnsNothing: true }, "", false, ways), []);
+        }],
+        ["each of the five alerts' foot names Return", () => {
+            // An alert has its link, so Return on it opens where it was said.
+            for (const what of root.alerts) {
+                const row = root.served(`on:waiting:pineapple:${what}:C3:${what}`);
+                Expect.expect(`the ${what} alert says its Return does something`,
+                    row.returnsNothing === false, String(row.returnsNothing));
+                Expect.same(`the ${what} alert's foot keeps Return`,
+                    FootReturn.keysOf(row, root.foot), root.foot);
             }
         }],
         ["every row is cleared by d where For You shows it", () => {

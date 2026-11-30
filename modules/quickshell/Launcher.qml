@@ -3315,9 +3315,9 @@ Scope {
     property real landedAt: 0
 
     // A landing a step left by itself had to guess, on a row other than
-    // the one Joel stepped in from (Held.onItsRow), or none: the next
-    // key, if it's Return, does nothing (the field's onAccepted, as
-    // Held.returnUnder says).
+    // the one Joel stepped in from (Held.onItsRow), or on that row until
+    // the selection leaves it, or none: the next key, if it's Return,
+    // does nothing (the field's onAccepted, as Held.returnUnder says).
     property var guessed: Held.unguessed()
 
     // A Return held under a guessed landing says so, and what another
@@ -3406,28 +3406,33 @@ Scope {
             .filter(key => key !== null);
     }
 
+    // Which way the foot goes, and where Return is dropped, is
+    // FootReturn.js's, where tests/safe-word-rows.qml holds it; the keys of
+    // each way are the launcher's own, since they read its state. A row
+    // whose thing has gone does nothing, so it says no key.
     function keysFor(choice) {
-        if (QueryKeys.paged(prompt.mode))
-            return drawerKeys(prompt.mode);
-        // A row whose thing has gone does nothing, so it says no key.
-        if (!choice || choice.gone)
-            return [];
+        return FootReturn.keysFor(choice, QueryKeys.paged(prompt.mode) ? prompt.mode : "",
+            visual, footWays);
+    }
+    readonly property var footWays: ({
+        drawerKeys: mode => drawerKeys(mode),
+        visualKeys: choice => visualKeys(choice),
+        rowKeys: choice => rowKeys(choice)
+    })
+
+    // Visual's foot, for the selection rather than the cursor row.
+    function visualKeys(choice) {
         // In visual, Return opens the selection's rows it can, by count,
         // and the rest is as normal's foot: :, d by the cursor row's ending,
         // y and Space ?, so the way to every key stays (VKCF3Z, 2026-11-05).
         // The colon is drawn furthest from Return, so it gives way first
         // where room is short: Space ? lists it, and d and y are what
         // visual is for.
-        if (visual) {
-            const hints = Words.field.hints ?? {};
-            const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
-            return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
-                [":", hints.commands ?? ""]]
-                .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
-        }
-        // A row whose Return does nothing says no Return, its other keys
-        // kept (FootReturn.js), as a safe-word stop with no link.
-        return FootReturn.keysOf(choice, rowKeys(choice));
+        const hints = Words.field.hints ?? {};
+        const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
+        return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
+            [":", hints.commands ?? ""]]
+            .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
     }
 
     // A row's keys, as the foot says them outside a drawer and visual.
@@ -15221,9 +15226,13 @@ Scope {
                             // Timed from the press, on its own clock, so
                             // a doubled Return is told by when it was
                             // pressed, not when the shell got to it.
+                            // The selection is read by key as the Return
+                            // comes, as a find searching again since the
+                            // leave may have taken the step's row.
                             const under = Held.returnUnder(root.guessed, {
                                 keys: prompt.keysTaken,
-                                at, depth: root.held.length, asking: !!root.asking
+                                at, depth: root.held.length, asking: !!root.asking,
+                                selected: one ? root.steadyId(one) : ""
                             }, Options.keyTiming.wait);
                             const broken = root.guessed.broken;
                             root.guessed = under.next;

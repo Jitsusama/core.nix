@@ -2189,25 +2189,60 @@ QtObject {
                 KeyActs.reselectHere(mode, rows, chosen), has);
     }
 
-    // The case labels of Launcher.qml's Ctrl+Y switch (its onCompleted, from
-    // what completingNow says up to the default), sorted, as its source
-    // holds them (Launcher.qml.txt, named so the lint passes it by); null where
-    // the switch isn't found, so a moved switch fails rather than passes.
+    // The case labels of Launcher.qml's Ctrl+Y switch, sorted. The switch is
+    // the first after what completingNow says in its onCompleted, and is read
+    // from its source, Launcher.qml.txt, named so the folder's lint passes it
+    // by. Its comments and quoted words are passed over, so a label a comment
+    // names, or a "default:" one says, is never taken for the switch's own.
+    // Only the switch's own depth is read, to its closing brace. It gives null
+    // where the switch isn't found, so a moved switch fails rather than passes.
     function completedCases() {
         const request = new XMLHttpRequest();
         request.open("GET", Qt.resolvedUrl("Launcher.qml.txt"), false);
         request.send();
         const source = request.responseText;
         const from = source.indexOf("const does = root.completingNow();");
-        const until = from < 0 ? -1 : source.indexOf("default:", from);
-        if (until < 0)
+        const opened = from < 0 ? -1 : source.indexOf("switch (does) {", from);
+        if (opened < 0)
             return null;
+        // Code alone, each comment and quoted word as a blank of its length,
+        // and the words of each quote kept by where it starts, for a label.
+        let code = "";
+        const quoted = new Map();
+        for (let at = opened; at < source.length;) {
+            const two = source.slice(at, at + 2);
+            const ends = two === "//" ? source.indexOf("\n", at) - 1
+                : two === "/*" ? source.indexOf("*/", at + 2) + 1
+                : "\"'`".includes(source[at]) ? closingQuote(source, at) : at;
+            const end = ends < at ? source.length : ends + 1;
+            if (end - at > 1 && "\"'`".includes(source[at]))
+                quoted.set(code.length, source.slice(at + 1, end - 1));
+            code += end - at > 1 ? " ".repeat(end - at) : source[at];
+            at = end;
+        }
         const labels = [];
-        const label = /case "([^"]*)":/g;
-        const switched = source.slice(from, until);
-        for (let found = label.exec(switched); found !== null; found = label.exec(switched))
-            labels.push(found[1]);
-        return labels.sort();
+        let depth = 0;
+        for (let at = 0; at < code.length; at += 1) {
+            if (code[at] === "{")
+                depth += 1;
+            else if (code[at] === "}" && --depth === 0)
+                return labels.sort();
+            else if (depth === 1 && quoted.has(at)
+                    && code.slice(code.lastIndexOf("\n", at) + 1, at).trim() === "case")
+                labels.push(quoted.get(at));
+        }
+        return null;
+    }
+
+    // Where the quote opened at `at` closes, past each escaped character.
+    function closingQuote(source, at) {
+        for (let next = at + 1; next < source.length; next += 1) {
+            if (source[next] === "\\")
+                next += 1;
+            else if (source[next] === source[at])
+                return next;
+        }
+        return source.length;
     }
 
     // What Ctrl+Y's completion does (KeyActs.completing), which the
@@ -2244,14 +2279,15 @@ QtObject {
             ["with no row selected and no answer, what's typed is finished, as a guard",
                 { selected: false }, "rest"]
         ];
-        // A case completing throws on fails by its name, not the whole test.
-        const completes = more => {
+        // A case that throws fails by its name, not the whole test.
+        const guarded = read => {
             try {
-                return KeyActs.completing(field(more));
+                return read();
             } catch (error) {
                 return `threw ${error}`;
             }
         };
+        const completes = more => guarded(() => KeyActs.completing(field(more)));
         for (const [what, more, does] of cases)
             holds(`Ctrl+Y: ${what}`, completes(more), does);
         // The launcher's onCompleted has a case for each of completions, so
@@ -2267,7 +2303,7 @@ QtObject {
         // renamed or missing there fails here, before it merges, rather than
         // warning only once Ctrl+Y meets it.
         holds("Launcher.qml's Ctrl+Y cases are KeyActs.completions",
-            completedCases(), KeyActs.completions().slice().sort());
+            guarded(completedCases), KeyActs.completions().slice().sort());
         // [what, the answer, what Ctrl+Y puts in the question's place]
         const put = [
             ["its copy", { headline: "4", copy: "four" }, "four"],

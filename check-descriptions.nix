@@ -2928,6 +2928,16 @@
     receptors read, as its own source names them, so a renamed source can't make the node refuse
     the whole table and silence every source with nothing failing
   '';
+  necromass-is-left-by-each-ended-cell = ''
+    a sweep writes one line into the humus for each pi session that has ended, with what its log,
+    the harness's record and its presence say of it, leaves a live, a parked and a still-written
+    session alone, writes a newer line for one resumed and ended again, and counts a day's cells
+    ended against those that left one
+  '';
+  necromass-sweeps-in-the-background = ''
+    a workstation's account sweeps for necromass every quarter of an hour in background.slice,
+    catching up on a quarter slept through
+  '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
     can do now, a timed one first
@@ -5329,14 +5339,13 @@
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
     colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
-    and quietly what needs a network couldn't, holds an
-    answer's row from the keystroke, finds the power acts by their names and the names they had
-    and asks before they act, draws nothing closed as a minute turns though it says the new time
-    as it opens, draws nothing left open and still, its caret steady, makes no window's rows
-    shut as windows open and close yet a pick knows them shut and it finds them as it opens,
-    searches text a program
-    types at once once for its newest letters, a Return among them acting on the row those
-    letters found, steps into For You's looks by :filter look and back out by -, stands the
+    and quietly what needs a network couldn't, holds an answer's row from the keystroke, finds
+    the power acts by their names and the names they had and asks before they act, draws nothing
+    closed as a minute turns though it says the new time as it opens, draws nothing left open
+    and still, its caret steady, makes no window's rows shut as windows open and close yet a
+    pick knows them shut and it finds them as it opens, searches text a program types at once
+    once for its newest letters, a Return among them acting on the row those letters found,
+    steps into For You's looks by :filter look and back out by -, stands the
     selection on the row an arrow lit in the arrow's first frame and draws it on its row as
     rows above it change, draws again no row a narrowing letter kept and, for a first letter, only
     the rows in view and one past them, reads on a long name while it's selected, tells the meaning daemon the

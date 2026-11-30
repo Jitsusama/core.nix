@@ -678,6 +678,7 @@ gather {
     ./modules/mycelium/checks.nix
     ./modules/name-lookups/checks.nix
     ./modules/name-service/checks.nix
+    ./modules/necromass/checks.nix
     ./modules/neovim/checks.nix
     ./modules/net/checks.nix
     ./modules/network-revive/checks.nix
