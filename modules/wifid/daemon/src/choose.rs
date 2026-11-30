@@ -145,7 +145,7 @@ const FAILING: f64 = 10.0;
 /// above where a link gives way for faintness (`fading::FADED`), lest a
 /// call's give-way and this pass one point back and forth. Such a trial
 /// goes back only if it's cut off there too, losing within `WORSE_LOSS`
-/// of the point it left or more (`Trial::past_reach`), as loss every
+/// of the point it left or more (`Made::PastReach`), as loss every
 /// point shares would be, and stands however slow, as the card lost
 /// a fifth of its echoes where it was. From 15:58 to 16:01 on
 /// 29 Nov 2026 a card heard its access point at -39 to -44 dBm while it
@@ -555,16 +555,25 @@ struct Trial {
     /// than the narrower one left. One made idle, the wider band known no
     /// slower, is judged as any other.
     banded: bool,
-    /// Whether the move was from a narrower band to a wider one, which
-    /// doesn't go back while the wider band holds well.
-    widened: bool,
-    /// Whether the move was cut off (`CUT_OFF`) to a point out of the
-    /// usual reach, judged by its loss alone: it goes back only cut off
-    /// there too, losing within `WORSE_LOSS` of the point it left or more,
-    /// or echoing nothing at all, which reads no loss. One cut off but
-    /// losing less stands, as going back would lose more, and any point
-    /// carries better than one cut off.
-    past_reach: bool,
+    /// Where the move went, which says how it's judged.
+    made: Made,
+}
+
+/// Where a trial's move went, as each is judged its own way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Made {
+    /// Within the usual reach, onto a band no wider.
+    Within,
+    /// From a narrower band to a wider one, which doesn't go back while
+    /// the wider band holds well.
+    Widened,
+    /// Cut off (`CUT_OFF`) to a point out of the usual reach, judged by
+    /// its loss alone, before a widening: it goes back only cut off there
+    /// too, losing within `WORSE_LOSS` of the point it left or more, or
+    /// echoing nothing at all, which reads no loss. One cut off but losing
+    /// less stands, as going back would lose more, and any point carries
+    /// better than one cut off.
+    PastReach,
 }
 
 impl Chooser {
@@ -745,7 +754,7 @@ impl Chooser {
         (from, before): (&str, &Measured),
         to: &str,
         usual: Option<Measured>,
-        (banded, widened, past_reach): (bool, bool, bool),
+        (banded, widened, past): (bool, bool, bool),
     ) -> Choice {
         self.yielded = self.spurned.contains_key(to).then(|| to.to_owned());
         let moved_before = self.moved.replace(now);
@@ -759,8 +768,13 @@ impl Chooser {
             moved_before,
             stood: false,
             banded,
-            widened,
-            past_reach,
+            made: if past {
+                Made::PastReach
+            } else if widened {
+                Made::Widened
+            } else {
+                Made::Within
+            },
         });
         Choice::Try(to.to_owned())
     }
@@ -1497,11 +1511,11 @@ impl Chooser {
             && trial.before.lost <= LOSSY;
         let against = weighed_by(&trial.before, trial.usual.as_ref(), like);
         let cut = Against::Slowed(trial.before.moving.unwrap_or(0));
-        let why = if trial.past_reach {
+        let why = if trial.made == Made::PastReach {
             let as_cut_off =
                 measured.lost >= CUT_OFF && measured.lost + WORSE_LOSS >= trial.before.lost;
             (as_cut_off || measured.echoes == 0).then_some(Against::CutOff)
-        } else if trial.widened && holds_wide {
+        } else if trial.made == Made::Widened && holds_wide {
             slowed.then_some(cut)
         } else if trial.banded {
             badly(measured).then_some(Against::Badly)
@@ -5521,8 +5535,7 @@ pub(crate) mod tests {
             moved_before: None,
             stood: false,
             banded,
-            widened: false,
-            past_reach: false,
+            made: Made::Within,
         });
         chooser.moved = Some(start);
         let now = start + TRIAL;
@@ -5597,8 +5610,7 @@ pub(crate) mod tests {
                 moved_before: None,
                 stood: false,
                 banded: false,
-                widened: false,
-                past_reach: false,
+                made: Made::Within,
             });
             chooser.moved = Some(moved);
             let now = moved + TRIAL;
