@@ -8,7 +8,7 @@ use serde_json::json;
 use super::super::checkout_in;
 use super::super::tests::git_in as git;
 use super::Red;
-use super::owner::{MOST_OWNER_MERGES, Unowned, owner_in};
+use super::owner::{Unowned, owner_in};
 
 /// A merge onto main of one empty commit on `side`, said by `subject`,
 /// in `checkout`; its commit.
@@ -97,18 +97,26 @@ fn a_reds_owner_is_read_where_the_train_fetched_its_base() {
 
 /// Each merge looked at may evaluate the flake twice, inside the ride, so
 /// a net that passed nothing for many merges looks back no further than
-/// `MOST_OWNER_MERGES`, and names no owner it would find past them.
+/// four, and names no owner it would find past them. Four, not
+/// `MOST_OWNER_MERGES`, so a bound that grew fails it, as the test of the
+/// newest merges below fails one that shrank.
 #[test]
 fn an_owner_is_looked_for_among_the_newest_merges_alone() {
     let (root, checkout, _, _) = net_past_twelve("merge-net-owner-far");
-    let base = later(&root, &checkout, &["now"].repeat(MOST_OWNER_MERGES));
+    let base = later(&root, &checkout, &["now"].repeat(4));
+    let unowned = owner_at(&root, &checkout, &base);
     assert_eq!(
-        owner_at(&root, &checkout, &base),
+        unowned,
         Err(Unowned::NoMerge {
-            looked: MOST_OWNER_MERGES,
-            since: MOST_OWNER_MERGES + 1,
+            looked: 4,
+            since: 5,
         }),
-        "an owner was looked for past the newest merges"
+        "an owner was looked for past the newest four merges"
+    );
+    let said = unowned.unwrap_err().said("a");
+    assert_eq!(
+        said, "no merge of the newest 4 of 5 since the last passed head owns a",
+        "merges read in part weren't said as the newest of more"
     );
     fs::remove_dir_all(&root).unwrap();
 }
