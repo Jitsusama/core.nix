@@ -9281,6 +9281,64 @@ mod tests {
         );
     }
 
+    // Our round on #612 (F52): the carries told read as none where their
+    // file couldn't be read, so a worker's word of a session carried to
+    // it was dropped as taking that session's name, and an idle one never
+    // says it again.
+    #[tokio::test]
+    async fn a_workers_word_heard_while_the_carries_told_go_unread_is_held_back() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str, body: Value| Frame::Presence {
+            session: id.to_owned(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("moved", session.clone()),
+                said("zz-after", json!({"session": "zz-after", "addresses": ["ZZAFTR"]})),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+
+        // The carries read again, and the session ends here, its carry done.
+        skiff.fail_told_reads(false);
+        skiff.start_here("moved", session, false);
+        until(&skiff, |store| {
+            store
+                .presences()
+                .iter()
+                .any(|p| p.session == "moved" && p.elsewhere.as_deref() == Some("tern") && p.lives)
+        })
+        .await;
+    }
+
     // Our stack round on #559 (2026-11-28, F30): a session carried onto a
     // worker comes up there before it ends here, and an idle one says its
     // presence only once, so a worker's word of it dropped then was never

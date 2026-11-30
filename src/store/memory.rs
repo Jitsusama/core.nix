@@ -42,6 +42,9 @@ struct Held {
     /// The machines whose ask mark reads whole but holds no mark, as a
     /// file the folders can't parse, until an ask writes over it.
     asks_garbled: BTreeSet<String>,
+    /// Whether reading the carries told fails, as a file of them the
+    /// folders can't read does: they then read as none told.
+    told_unread: bool,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -190,6 +193,18 @@ impl Memory {
     /// the folders can't parse does, until the next ask writes over it.
     pub fn garble_ask(&self, machine: &str) {
         self.held().asks_garbled.insert(machine.to_owned());
+    }
+
+    /// Has every read of the carries told fail, or read again, as
+    /// `failing` says, telling of each machine's as their file's change
+    /// would.
+    pub fn fail_told_reads(&self, failing: bool) {
+        let mut held = self.held();
+        held.told_unread = failing;
+        let machines: Vec<String> = held.carries.keys().cloned().collect();
+        for machine in machines {
+            held.tell(&Change::Carries(machine));
+        }
     }
 
     /// How many times a message has been read, as each is a file opened
@@ -782,7 +797,11 @@ impl Store for Memory {
     }
 
     fn told_carries(&self) -> BTreeMap<String, Vec<Value>> {
-        self.held().carries.clone()
+        let held = self.held();
+        if held.told_unread {
+            return BTreeMap::new();
+        }
+        held.carries.clone()
     }
 
     fn put_told_carries(&self, machine: &str, told: &[Value]) -> io::Result<()> {
