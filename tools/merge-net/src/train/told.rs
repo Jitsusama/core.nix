@@ -22,6 +22,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Condvar, Mutex, PoisonError};
+use std::time::Duration;
 
 use serde_json::json;
 
@@ -47,6 +48,31 @@ const WAITED: [&str; 3] = ["-k", "5", "20"];
 /// themselves, so one settling can't take another's to wait on and
 /// return while its own still run.
 static SENDING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+/// The longest [`settle`] waits: past each send's own bound, 25 seconds,
+/// so only a send that lost its count, as a panic would, is given up on,
+/// rather than the train never exiting and nothing merging behind it.
+const SETTLED_LONGEST: Duration = Duration::from_secs(30);
+
+/// One running send's share of [`SENDING`], given back as it's dropped,
+/// so a send that panics gives it back too.
+struct Sending;
+
+impl Sending {
+    fn start() -> Self {
+        *SENDING.0.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        Self
+    }
+}
+
+impl Drop for Sending {
+    fn drop(&mut self) {
+        let (count, ended) = &SENDING;
+        let mut running = count.lock().unwrap_or_else(PoisonError::into_inner);
+        *running = running.saturating_sub(1);
+        ended.notify_all();
+    }
+}
 
 /// The mesh address of whoever asks `ready` now, if any.
 pub(super) fn asker() -> Option<String> {
@@ -92,21 +118,19 @@ pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
     let Some(to) = to else {
         return;
     };
-    let (count, ended) = &SENDING;
-    *count.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+    let sending = Sending::start();
     let (owned_root, owned_to, owned_text): (PathBuf, String, String) =
         (root.into(), to.into(), text.into());
     let spawned = std::thread::Builder::new()
         .name("merge-net-tell".to_owned())
         .spawn(move || {
+            let _sending = sending;
             tell_by(&owned_root, &[MYCELIUM], Some(&owned_to), &owned_text);
-            *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
-            ended.notify_all();
         });
     // A thread the system refuses would otherwise end the train mid-landing
-    // over an fyi, so the send goes here instead, bounded as ever.
+    // over an fyi, so the send goes here instead, bounded as ever. The
+    // refused closure, and the share it held, are dropped with the error.
     if spawned.is_err() {
-        *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
         tell_by(root, &[MYCELIUM], Some(to), text);
     }
 }
@@ -116,9 +140,17 @@ pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
 pub(super) fn settle() {
     let (count, ended) = &SENDING;
     let running = count.lock().unwrap_or_else(PoisonError::into_inner);
-    let _ended = ended
-        .wait_while(running, |running| *running > 0)
+    let (left, waited) = ended
+        .wait_timeout_while(running, SETTLED_LONGEST, |running| *running > 0)
         .unwrap_or_else(PoisonError::into_inner);
+    if waited.timed_out() {
+        let _ = writeln!(
+            std::io::stderr(),
+            "merge-net: {} of the train's tells still ran after {} s, so it went on without them",
+            *left,
+            SETTLED_LONGEST.as_secs()
+        );
+    }
 }
 
 /// Tell `to` `text` by `program`, its words before `send`, as
@@ -137,8 +169,13 @@ fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
         .stderr(Stdio::null())
         .status()
         .is_ok_and(|status| status.success());
+    // Written rather than printed, since a full disk under the train's log
+    // would panic eprintln, here or in the landing that sends inline.
     if !sent {
-        eprintln!("merge-net: {to} wasn't told on the mesh: {text}");
+        let _ = writeln!(
+            std::io::stderr(),
+            "merge-net: {to} wasn't told on the mesh: {text}"
+        );
     }
     let line = json!({"at": crate::state::now(), "to": to, "text": text, "sent": sent});
     let kept = OpenOptions::new()
@@ -147,13 +184,35 @@ fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
         .open(folder(root).join("told.jsonl"))
         .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
     if let Err(error) = kept {
-        eprintln!("merge-net: telling {to} wasn't kept: {error}");
+        let _ = writeln!(
+            std::io::stderr(),
+            "merge-net: telling {to} wasn't kept: {error}"
+        );
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // A send that panics, as eprintln does on a full disk, gives its share
+    // back as it unwinds, so the train settles rather than never exiting.
+    #[test]
+    fn a_send_that_panics_leaves_the_train_to_settle() {
+        let sending = Sending::start();
+        let panicked = std::thread::spawn(move || {
+            let _sending = sending;
+            panic!("a send that can't write");
+        })
+        .join();
+        assert!(panicked.is_err(), "the stand-in send didn't panic");
+        let began = std::time::Instant::now();
+        settle();
+        assert!(
+            began.elapsed() < SETTLED_LONGEST,
+            "settle waited out its bound on a send that had panicked"
+        );
+    }
 
     #[test]
     fn an_asker_is_told_at_the_address_it_names_or_its_quests() {
