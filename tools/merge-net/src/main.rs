@@ -351,7 +351,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 /// was asked of it, and refuse it until then.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     if needs_heard(commit, main, passes, files) {
-        if let Some(said) = long_builds_wait(commit, main, passes, files) {
+        if let Some(said) = long_builds_wait(commit, passes, files) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
@@ -396,10 +396,10 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
 
 /// Why `commit` waits for a machine's system built with it, when a pass
 /// speaking for it, its own or one of `passes`', moved a build that takes a
-/// builder past half an hour (`ready/built.rs`). A system built at an earlier
-/// commit of the same change speaks for it, as its pass does.
-fn long_builds_wait(commit: &str, main: &str, passes: &[&str], files: &[String]) -> Option<String> {
-    let mut commits: Vec<String> = passes.iter().map(|&at| at.to_owned()).collect();
+/// builder past half an hour (`ready/built.rs`). Only a system built at
+/// `commit` itself speaks for it, unlike a pass: a rebase onto a main that
+/// moved nixpkgs keeps the patch but changes the kernel it builds.
+fn long_builds_wait(commit: &str, passes: &[&str], files: &[String]) -> Option<String> {
     let records: Vec<String> = passes
         .iter()
         .chain([&commit])
@@ -409,18 +409,7 @@ fn long_builds_wait(commit: &str, main: &str, passes: &[&str], files: &[String])
     if needed.is_empty() {
         return None;
     }
-    commits.extend(earlier::same::same_change(
-        commit,
-        main,
-        files,
-        &ready::recent_records(),
-        patch_id,
-    ));
-    commits.push(commit.to_owned());
-    built::refused(
-        &needed,
-        &commits.iter().map(String::as_str).collect::<Vec<_>>(),
-    )
+    built::refused(&needed, commit)
 }
 
 /// Mark `commit` for the net to compare a Mac's checks at its merge, when
@@ -552,7 +541,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             }
             // Nor does one whose long build no system has paid for yet,
             // since the train merges it as may_merge would.
-            if let Some(said) = long_builds_wait(commit, main, &[commit, &checked], &files) {
+            if let Some(said) = long_builds_wait(commit, &[commit, &checked], &files) {
                 eprintln!("merge-net: {said}");
                 return Ok(ExitCode::FAILURE);
             }

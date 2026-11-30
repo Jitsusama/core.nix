@@ -16,9 +16,13 @@
 //! `merge-net built DRV` records the derivation it built under the head, in
 //! `built/` under the net's state folder, `{at, drv}`, once the system's
 //! outputs are in this machine's store, so an evaluation alone proves
-//! nothing. A record at an
-//! earlier commit of the same change speaks for a rebased head, as a pass
-//! does.
+//! nothing. A record speaks for its own head alone, unlike a pass: a
+//! rebase onto a main that moved nixpkgs keeps the change's patch but
+//! changes the kernel it builds, which no one has built yet.
+//!
+//! The record is the caller's word that `DRV` is its machine's system
+//! evaluated with core at the head: `built` checks the derivation is a
+//! system and was built, not which commit it was evaluated from.
 
 use std::fs;
 use std::path::Path;
@@ -108,15 +112,13 @@ fn keep(root: &Path, head: &str, drv: &str, at: u64) -> std::io::Result<()> {
     fs::write(folder.join(head), format!("{said}\n"))
 }
 
-/// The derivation kept under `root` as built with any of `commits`.
-fn recorded(root: &Path, commits: &[&str]) -> Option<String> {
-    commits.iter().find_map(|commit| {
-        // No record, or one that can't be read, only means the system is
-        // built again, which costs a build and never passes a change unbuilt.
-        let text = fs::read_to_string(root.join("built").join(commit)).ok()?;
-        let said: serde_json::Value = serde_json::from_str(&text).ok()?;
-        said["drv"].as_str().map(str::to_owned)
-    })
+/// The derivation kept under `root` as built with `head`.
+fn recorded(root: &Path, head: &str) -> Option<String> {
+    // No record, or one that can't be read, only means the system is
+    // built again, which costs a build and never passes a change unbuilt.
+    let text = fs::read_to_string(root.join("built").join(head)).ok()?;
+    let said: serde_json::Value = serde_json::from_str(&text).ok()?;
+    said["drv"].as_str().map(str::to_owned)
 }
 
 /// The `system` areas a change moves, by what a pass speaking for it
@@ -135,16 +137,15 @@ pub fn needed(records: &[String], files: &[String]) -> Vec<String> {
 }
 
 /// Why a change that moves `needed` may not merge yet, when no system was
-/// recorded built with it at any of `commits`, or `None` when it may.
-pub fn refused(needed: &[String], commits: &[&str]) -> Option<String> {
-    refused_in(&state::State::from_env().root, needed, commits)
+/// recorded built with it at `head`, or `None` when it may.
+pub fn refused(needed: &[String], head: &str) -> Option<String> {
+    refused_in(&state::State::from_env().root, needed, head)
 }
 
-fn refused_in(root: &Path, needed: &[String], commits: &[&str]) -> Option<String> {
-    if needed.is_empty() || recorded(root, commits).is_some() {
+fn refused_in(root: &Path, needed: &[String], head: &str) -> Option<String> {
+    if needed.is_empty() || recorded(root, head).is_some() {
         return None;
     }
-    let head = commits.last().copied().unwrap_or_default();
     Some(format!(
         "{} moves {}, which takes a builder past half an hour to build, and no machine's \
          system was recorded built with it; build one with the change on a builder, run \
@@ -207,7 +208,7 @@ mod tests {
     fn a_change_moving_a_long_build_waits_for_a_system_built_with_it() {
         let root = root("waits");
         let needed = vec!["long builds".to_owned()];
-        let refused = refused_in(&root, &needed, &["c1", "c2"]);
+        let refused = refused_in(&root, &needed, "c2");
         assert!(
             refused
                 .as_deref()
@@ -215,13 +216,18 @@ mod tests {
             "a kernel change with no system built was let merge: {refused:?}"
         );
         keep(&root, "c1", DRV, 7).expect("the record is kept");
+        assert!(
+            refused_in(&root, &needed, "c2").is_some(),
+            "a system built before a rebase spoke for the rebased head"
+        );
+        keep(&root, "c2", DRV, 8).expect("the record is kept");
         assert_eq!(
-            refused_in(&root, &needed, &["c1", "c2"]),
+            refused_in(&root, &needed, "c2"),
             None,
-            "a system built at an earlier commit of the change didn't speak for it"
+            "a system built at the head didn't speak for it"
         );
         assert_eq!(
-            refused_in(&root, &needed, &["c3"]),
+            refused_in(&root, &needed, "c3"),
             Some(
                 "c3 moves long builds, which takes a builder past half an hour to build, and \
                  no machine's system was recorded built with it; build one with the change on \
@@ -232,7 +238,7 @@ mod tests {
             "a system built with another change spoke for this one"
         );
         assert_eq!(
-            refused_in(&root, &[], &["c3"]),
+            refused_in(&root, &[], "c3"),
             None,
             "a change moving no long build was held"
         );
