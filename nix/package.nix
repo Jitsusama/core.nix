@@ -13,6 +13,13 @@
   # static build and the dev shell ask, and a machine's package never does.
   # Not `tests`, which callPackage would fill with nixpkgs' own.
   gateTests ? false,
+  # The time of the commit it is built from, in whole seconds, which a
+  # node taking a build reads to refuse one older than its own
+  # (src/take/mod.rs). Inside the build, since a cache's times are
+  # signed by nothing. Required, so no build ships saying none, which a
+  # take refuses; it moves with every commit, so a commit touching no
+  # source builds the package again.
+  revision,
 }:
 rustPlatform.buildRustPackage {
   pname = "mycelium";
@@ -50,6 +57,10 @@ rustPlatform.buildRustPackage {
   # is a second reason the package runs none: the gate's check runs them
   # all, on a Mac outside the sandbox (nix/checks.nix).
   doCheck = gateTests;
+  postInstall = ''
+    mkdir -p $out/share/mycelium
+    echo ${toString revision} > $out/share/mycelium/revision
+  '';
   meta = {
     description = "A nimble core for agent networks";
     license = lib.licenses.mit;

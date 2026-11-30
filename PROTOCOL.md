@@ -3703,7 +3703,16 @@ keep theirs.
 state folder, which its unit resolves as it starts the node. Only a
 build that can prove itself is taken: its own `bin/mycelium ssh
 --acts` must name `frame Take`, so one from before takes, or another
-program of that name, is refused. The node has nix root the build
+program of that name, is refused. A take never goes back: the build
+says its revision, its commit's time in whole seconds, as the file
+`share/mycelium/revision`, inside the signed path, since a cache's
+times are signed by nothing; a build from a tree with no commit to
+time says 0, which is none. One that says none, or a revision older
+than the one the build the node runs says, is refused; one as new is
+taken. Where the node runs no build that says one, as an image's own
+mycelium from before the floor may, any that says one is taken. A
+`harness` is held to its own floor by the harness's unit, not here.
+The node has nix root the build
 the link names as `links/mycelium.before`, and the build taken as
 `links/mycelium.taken` (`nix-store --add-root`), since nix collects
 a build nothing roots. It makes `links/mycelium.was` a link to the

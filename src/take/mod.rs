@@ -27,6 +27,12 @@
 //! that knew no take would neither prove itself nor point back, and
 //! could be asked to take nothing after.
 //!
+//! Nor is a build taken back to an older one: a signed build that lacks
+//! a later fix is no less signed. A cache's times are signed by
+//! nothing, so the age comes from inside the build, its commit's time
+//! as [`REVISION`] says it, and a build older than the one the node
+//! runs, or saying none, is refused.
+//!
 //! How a take ended is kept in a file the machine says as its `taken`
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
 //! the record, since a node that takes mycelium restarts before it knows.
@@ -76,6 +82,10 @@ const NIX_WITHIN: Duration = Duration::from_secs(15 * 60);
 /// How long a build has to say which acts it knows before it is refused
 /// as one that doesn't say.
 const SAYS_WITHIN: Duration = Duration::from_secs(10);
+
+/// The file in a build that says its revision, the time of the commit
+/// it was built from in whole seconds, as `nix/package.nix` writes it.
+pub const REVISION: &str = "share/mycelium/revision";
 
 /// The line of `mycelium ssh --acts` that a build knowing a take says.
 const TAKES: &str = "frame Take";
@@ -330,6 +340,7 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     fetched(given, &take.path, Some(&given.links.join(pointed::TAKEN))).await?;
     takes_builds(&take.path).await?;
     let ran = build_of(&given.store, &given.runs);
+    floor(&take.path, ran.as_deref())?;
     pointed::point(&given.links, &take.path, ran.as_deref()).map_err(|error| {
         format!(
             "{} couldn't be pointed at {path}: {error}",
@@ -387,6 +398,38 @@ async fn takes_builds(path: &Path) -> Result<(), String> {
          mycelium",
         path.display()
     ))
+}
+
+/// Why the build at `path` would take the node back, if it would: it
+/// says no revision, or one older than the build `ran` says, where the
+/// node runs a build that says one.
+fn floor(path: &Path, ran: Option<&Path>) -> Result<(), String> {
+    let Some(revision) = revision_of(path) else {
+        return Err(format!(
+            "{} says no revision in {REVISION}, as every build that keeps take's floor does, \
+             so it isn't taken: one that says none could be any build, of any age",
+            path.display()
+        ));
+    };
+    match ran.and_then(revision_of) {
+        Some(running) if revision < running => Err(format!(
+            "{} is revision {revision}, older than the {running} this node runs, so it isn't \
+             taken: a take never goes back to an older build",
+            path.display()
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The revision the build at `path` says, if it says one: 0, said by a
+/// build from a tree with no commit to time, is none.
+fn revision_of(path: &Path) -> Option<u64> {
+    std::fs::read_to_string(path.join(REVISION))
+        .ok()?
+        .trim_end()
+        .parse()
+        .ok()
+        .filter(|&revision| revision > 0)
 }
 
 /// Whether the acts a build `said` it knows name a take.
