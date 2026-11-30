@@ -30,7 +30,10 @@ What the theme module gives a website, on every machine:
   beside it, text under its floor; `words.js` faint text; and `names.js` a
   control named apart from what it shows.
 - `gate-test.py` holds `gate.js`'s masthead to the mark drawn in the head
-  or just before it, as `gate-probe-finds-the-sites-mark` runs it.
+  or just before it, as `gate-probe-finds-the-sites-mark` runs it, and
+  `gate-escape-test.py` holds it to focus coming back after Escape, on a
+  page that draws itself again too, as `gate-probe-finds-focus-come-back`
+  does.
 - `homes-test.py` holds `homes.js` to its cases in headless Chromium, as the
   `homes-probe-reads-as-the-reader` check runs it, and `looks-test.py`
   holds `looks.js` to its, as `looks-probe-finds-what-a-deploy-lost` does,

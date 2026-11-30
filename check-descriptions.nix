@@ -1732,6 +1732,13 @@
   formatting = ''
     everything is formatted and passes the linters
   '';
+  gate-probe-finds-focus-come-back = ''
+    the web-design skill's first probe passes a page whose Escape closes its Keys list with focus
+    kept, or handed back to the same control drawn again, at once, a frame later, past a head the
+    list hid or from markup spaced otherwise, and fails one that leaves focus on the body, hands it
+    to a twin kept on the page, or to a control apart by one field, naming where focus went and
+    that field
+  '';
   gate-probe-finds-the-sites-mark = ''
     the web-design skill's first probe passes a page whose mark is drawn in its head or in the one
     element just before it, and asks for the mark on a page whose mark sits only further up, only in
