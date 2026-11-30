@@ -13,7 +13,7 @@ the check held at each change are one rule, and its
 `comments-name-what-exists.sh` first sees that measure refuse a planted tree
 both ways, for a comment naming what isn't there and a waiting line nothing
 matches, each named.
-`checks.nix` runs all fifteen on core itself, and
+`checks.nix` runs all sixteen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
 Many entries because each rule keeps its three files side by side, where a

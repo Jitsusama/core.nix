@@ -33,7 +33,9 @@ fn main() {
     );
     // Held short of the five seconds the system's unit gives a stop before
     // it kills the guard (nixos.nix's TimeoutStopSec), which a stop slower
-    // than that would never reach.
+    // than that would never reach. The account's unit gives one second,
+    // too near the stop's own half second to time on a busy host, so
+    // serve.rs holds the guard's patience under it where it's set.
     let told = test_pace::Timed::start().short_of(Duration::from_secs(5));
     let pid = libc::pid_t::try_from(child.id()).unwrap();
     // SAFETY: kill takes a pid and a signal and touches no memory.
@@ -60,10 +62,13 @@ fn main() {
         Some(libc::SIGTERM),
         "it ended otherwise: {ended:?}"
     );
+    // The guard waits its STOP_PATIENCE on the step, then the watch's next
+    // look, 50 ms at most, lets the stop through, and the signal ends it.
+    let stop_waits = disk_guard::serve::STOP_PATIENCE + Duration::from_millis(150);
     assert!(
-        told.within(Duration::from_secs(2)),
+        told.within(stop_waits),
         "stopping {}",
-        told.said(Duration::from_secs(2))
+        told.said(stop_waits)
     );
 }
 

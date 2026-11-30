@@ -141,11 +141,12 @@ fn a_request_that_wont_read_is_refused_and_the_server_goes_on() {
 fn an_asker_that_says_nothing_cant_hold_the_server() {
     let (_dir, path, _asked, _) = serving(Duration::ZERO, 2);
     let _silent = UnixStream::connect(&path).unwrap();
-    let started = test_pace::Timed::start();
-    assert_eq!(
-        ask(&path, &roots(), Duration::from_secs(5)).unwrap(),
-        Reply::Answer(told())
-    );
+    let waits = Duration::from_secs(5);
+    // Held short of the ask's own wait, so a server the silent asker holds
+    // nearly as long as the ask waits fails however busy the machine,
+    // rather than passing on a stretched bound.
+    let started = test_pace::Timed::start().short_of(waits);
+    assert_eq!(ask(&path, &roots(), waits).unwrap(), Reply::Answer(told()));
     assert!(
         started.within(Duration::from_secs(3)),
         "the silent one held it: {}",

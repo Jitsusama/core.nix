@@ -13,11 +13,22 @@ when it goes through the host's pace: in Rust, a step started with
 `test_pace::Timed::start()` and judged with its `within`, which this never sees as
 a bound; in Python, a bound multiplied by `vm_helpers.pace`, on the same line.
 
+A Python time a loop starts again whenever what it watches changes, "until the rows
+have held still for a second", is a window of quiet the step must last: bounded from
+below, as a wait is, it is no bound on how long the step took, so it isn't counted.
+It's told apart as a time read from the clock before a loop that holds the
+comparison and read again inside it, in the same function, and a loop like it is
+bounded by its deadline, which this doesn't see. A name read twice outside such a
+loop, as two steps in a row timed with one name are, read afresh at each turn of a
+loop timing a step a turn, or read again in a function nested in the one that
+compares it, is a bound like any other.
+
 It reads one form a line at a time, so some bounds pass it unseen: a time taken held
 in a name and compared on a later line, a deadline such as `Instant::now() <
-deadline`, a Python time held past one in an `if`, and Rust tests inside a crate's
-src folder. A bound that only tells right behaviour from wrong by time is judged by
-its author, who holds it short of the wrong behaviour's time with `short_of`.
+deadline`, a Python time held past one in an `if`, and Rust tests written in the
+file they test rather than under a tests folder. A bound that only tells right
+behaviour from wrong by time is judged by its author, who holds it short of the
+wrong behaviour's time with `short_of`.
 
 WAITING is JSON naming, for each file that held bounds at idle before the rule, how
 many it holds while each comes to allow for the host's pace. A file holding more
@@ -25,9 +36,11 @@ fails, naming each; a file holding fewer fails until its count is lowered, so th
 list only shrinks. Every failure is printed before the check exits 1.
 """
 
+import ast
 import json
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -39,7 +52,8 @@ if TYPE_CHECKING:
 RUST_UNDER = re.compile(r"\.elapsed\(\)\s*<")
 RUST_PAST = re.compile(r"\bif\b.*\.elapsed\(\)\s*>")
 # Python: a clock read less a time it was read before, held under something.
-PYTHON_UNDER = re.compile(r"\b(monotonic|perf_counter)\(\)\s*-\s*[\w.]+\s*<")
+PYTHON_UNDER = re.compile(r"\b(?:monotonic|perf_counter)\(\)\s*-\s*([\w.]+)\s*<")
+PYTHON_CLOCKS = frozenset({"monotonic", "perf_counter"})
 PYTHON_PACED = re.compile(r"\bpace\(")
 PYTHON_TEST_NAMES = ("-test.py", "_test.py")
 
@@ -54,10 +68,94 @@ def rust_bounds(text: str) -> Iterator[int]:
 
 def python_bounds(text: str) -> Iterator[int]:
     """Give the line of each bound at idle on a time taken, in Python."""
+    windows = quiet_windows(text)
     for number, line in enumerate(text.splitlines(), 1):
         code = line.split("#", 1)[0]
-        if PYTHON_UNDER.search(code) and not PYTHON_PACED.search(code):
+        under = PYTHON_UNDER.search(code)
+        if under and not PYTHON_PACED.search(code) and not windows(number, under[1]):
             yield number
+
+
+def is_clock_read(node: ast.expr) -> bool:
+    """Say whether an expression reads a clock a time taken is measured on."""
+    if not isinstance(node, ast.Call):
+        return False
+    called = node.func
+    name = called.attr if isinstance(called, ast.Attribute) else getattr(called, "id", None)
+    return name in PYTHON_CLOCKS
+
+
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+LOOPS = (ast.While, ast.For, ast.AsyncFor)
+
+
+def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
+    """Give every node under a scope's own code, stopping at the functions nested in it."""
+    pending = list(ast.iter_child_nodes(scope))
+    while pending:
+        node = pending.pop()
+        yield node
+        if not isinstance(node, SCOPES):
+            pending.extend(ast.iter_child_nodes(node))
+
+
+def clock_reads(scope: ast.AST) -> Iterator[str]:
+    """Give the name each clock read in a scope's own code is held in, once for each read."""
+    for node in own_nodes(scope):
+        if isinstance(node, ast.Assign):
+            held = [(target, node.value) for target in node.targets]
+        elif isinstance(node, (ast.AnnAssign, ast.NamedExpr)) and node.value is not None:
+            held = [(node.target, node.value)]
+        else:
+            continue
+        while held:
+            target, value = held.pop()
+            # `rows, since = now, time.monotonic()` holds its clock read in `since`.
+            if isinstance(target, ast.Tuple) and isinstance(value, ast.Tuple):
+                held.extend(zip(target.elts, value.elts, strict=False))
+            elif is_clock_read(value):
+                yield ast.unparse(target)
+
+
+def quiet_windows(text: str) -> Callable[[int, str], bool]:
+    """Give whether the time a line compares is a window of quiet, which a loop starts again.
+
+    It is one the function holding the line reads the clock into before a loop holding
+    the line, and again inside that loop; text that doesn't parse holds none.
+    """
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return lambda _number, _name: False
+    functions = [
+        node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    ]
+    # Each function's own loops, with the names each reads the clock into again: read
+    # inside the loop, and outside it too.
+    restarted: dict[ast.AST, list[tuple[ast.stmt, set[str]]]] = {}
+    for function in functions:
+        everywhere = Counter(clock_reads(function))
+        restarted[function] = []
+        for loop in own_nodes(function):
+            if isinstance(loop, LOOPS):
+                inside = Counter(clock_reads(loop))
+                again = {name for name in inside if everywhere[name] > inside[name]}
+                restarted[function].append((loop, again))
+
+    def window(number: int, name: str) -> bool:
+        holding = [
+            function
+            for function in functions
+            if function.lineno <= number <= (function.end_lineno or function.lineno)
+        ]
+        # The innermost function holding the line, the one its names are read in.
+        innermost = max(holding, key=lambda function: function.lineno, default=None)
+        return innermost is not None and any(
+            loop.lineno <= number <= (loop.end_lineno or loop.lineno) and name in names
+            for loop, names in restarted[innermost]
+        )
+
+    return window
 
 
 def reader_for(path: Path) -> Callable[[str], Iterator[int]] | None:
