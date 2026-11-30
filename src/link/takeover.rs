@@ -199,6 +199,26 @@ mod tests {
         );
     }
 
+    // #653's look (D): only a mark that holds none ends the one kept; a
+    // read that fails otherwise, then reads the same mark, lets nothing go.
+    #[tokio::test(start_paused = true)]
+    async fn a_failed_read_of_the_mark_kept_never_lets_the_claim_go() {
+        let skiff = Memory::default();
+        skiff.supersede("kestrel").expect("a memory store asks");
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        assert!(matches!(asked, Asked::Stood(Some(_))), "{asked:?}");
+        skiff.fail_ask_reads(true);
+        let mut waiting = std::pin::pin!(superseded(&skiff, "kestrel", asked));
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, &mut waiting).await;
+        assert!(seen.is_err(), "a failed read let go a claim");
+        skiff.fail_ask_reads(false);
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, waiting).await;
+        assert!(
+            seen.is_err(),
+            "the kept mark read again after a failed read let go a claim no link asked for"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_ask_unread_as_the_claim_was_taken_never_takes_it_over() {
         let skiff = Memory::default();
