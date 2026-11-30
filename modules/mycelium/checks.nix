@@ -687,12 +687,15 @@ in
   # mycelium's package runs no tests: its gate's own check runs them, on the
   # nixpkgs mycelium's lock names, and builds the package beside them for
   # the builders' cache. Core makes mycelium follow core's nixpkgs, so the
-  # two locks must name one: where they part, core ships a mycelium its gate
-  # never built on that toolchain, and builds it rather than fetching it.
-  # Read from mycelium's own lock, which the follows leaves unread. The
-  # package must run no tests, so that core's copies with tests off are that
-  # same derivation rather than one no gate builds. Stand-in locks prove the
-  # reading follows the root's own nixpkgs, not a node named nixpkgs.
+  # nixpkgs mycelium is built on here must be the one its lock names: where
+  # they part, core ships a mycelium its gate never built on that toolchain,
+  # and builds it rather than fetching it. Read from mycelium's own lock,
+  # which the follows leaves unread, against the nixpkgs core hands mycelium,
+  # so dropping the follows passes. The package must run no tests, so that
+  # core's copies with tests off are that same derivation rather than one no
+  # gate builds. This covers core's lock alone, not a machine that follows
+  # mycelium's main through update-to-main. Stand-ins prove the reading
+  # follows the root's own nixpkgs, and that a tests-on build is refused.
   mycelium-is-tested-on-core-s-nixpkgs =
     let
       gatedOn =
@@ -701,22 +704,27 @@ in
           named = lock.nodes.root.inputs.nixpkgs or null;
         in
         if builtins.isString named then lock.nodes.${named}.locked.rev or null else null;
-      ours = self.inputs.nixpkgs.rev;
+      oneBuild = package: (package.overrideAttrs { doCheck = false; }).drvPath == package.drvPath;
+      core = self.inputs.nixpkgs.rev;
+      ours = self.inputs.mycelium.inputs.nixpkgs.rev;
       theirs = gatedOn (lib.importJSON "${self.inputs.mycelium}/flake.lock");
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      untested = locked.overrideAttrs { doCheck = false; };
       # A root input that follows another's, as a lock writes it.
       followed = [
         "other"
         "nixpkgs"
       ];
-      gate = if theirs == null then "(none its lock names)" else theirs;
+      gate = if theirs == null then "a nixpkgs it can't read (none, or a follow)" else theirs;
       parted = lib.concatStringsSep " " [
-        "Core's locked mycelium has its gate on nixpkgs ${gate}, but core builds it on ${ours},"
-        "so core would ship a build its gate never made and build it rather than fetch it;"
-        "or its package runs tests again, so core's tests-off copies are builds no gate makes."
-        "Move mycelium's own lock to ${ours} through its gate, then lock that mycelium here"
-        "(the take-new-inputs skill, step 2)."
+        "Core builds its locked mycelium on nixpkgs ${ours}, but mycelium's lock, and so its"
+        "gate, names ${gate}: core would ship a build its gate never made, and build it rather"
+        "than fetch it. If core's nixpkgs is moving, lock a mycelium whose lock takes ${core}"
+        "through its gate, on the branch moving it; if mycelium's lock moved alone, move it"
+        "back to ${core} (the take-new-inputs skill, step 2)."
+      ];
+      tested = lib.concatStringsSep " " [
+        "Core's locked mycelium runs its tests as it builds, so core's tests-off copies of it"
+        "are builds no gate makes: its package must leave the tests to its gate's own check."
       ];
       # A node named nixpkgs on core's revision that the root doesn't name.
       elsewhere = {
@@ -734,8 +742,12 @@ in
       gatedOn { nodes.root.inputs = { }; } == null
       && gatedOn { nodes.root.inputs.nixpkgs = followed; } == null
     ) "mycelium-is-tested-on-core-s-nixpkgs: a lock naming no nixpkgs node didn't read as none";
-    holds "mycelium-is-tested-on-core-s-nixpkgs" parted (
-      theirs == ours && !(locked.doCheck or false) && untested.drvPath == locked.drvPath
+    assert lib.assertMsg (
+      !oneBuild (pkgs.hello.overrideAttrs { doCheck = true; })
+      && oneBuild (pkgs.hello.overrideAttrs { doCheck = false; })
+    ) "mycelium-is-tested-on-core-s-nixpkgs: the tests-off reading didn't part a tests-on build";
+    holds "mycelium-is-tested-on-core-s-nixpkgs" (if theirs == ours then tested else parted) (
+      theirs == ours && oneBuild locked
     );
 
   # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
@@ -937,10 +949,9 @@ in
   # slice, every realm's alike, rather than among Joel's programs.
   # The locked node takes each flag its service is given, so a flag set
   # ahead of the mycelium that reads it fails here, not as the node starts.
-  # It reads only the command's help, so it builds the node without its
-  # tests: mycelium's own gate runs those, and their timing bars fail on a
-  # busy Mac or its Linux builder, which would fail this check for nothing
-  # it proves. The flags are words alone, so the nodes' lines give them
+  # It reads only the command's help, from the locked package, which runs no
+  # tests (mycelium-is-tested-on-core-s-nixpkgs holds it so), so this fetches
+  # what mycelium's gate built. The flags are words alone, so the nodes' lines give them
   # without their store paths, which would bring the Linux node's whole build
   # into a Mac's check. Each line also says which of its flags take a value,
   # those a word other than a flag follows, and the help must say the same,
@@ -986,8 +997,7 @@ in
       valued = map (one: one.flag) (lib.filter (one: one.valued) flagged);
       bare = map (one: one.flag) (lib.filter (one: !one.valued) flagged);
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      untested = locked.overrideAttrs { doCheck = false; };
-      mycelium = lib.getExe untested;
+      mycelium = lib.getExe locked;
     in
     # Kept in Nix because its flags and node come from this evaluation,
     # and a script of its own would only be handed them back as words.
@@ -1060,7 +1070,6 @@ in
         fileset = lib.fileset.unions (map kept named);
       };
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      untested = locked.overrideAttrs { doCheck = false; };
       check = "${lib.getExe pkgs.python3} ${./surfaces/stays-even.py}";
       # An act on each surface, with what one of them says in place of the
       # rest, as a table of one act gives it. Only the wayless act leaves
@@ -1312,7 +1321,7 @@ in
     # loops over the strays Nix lists, so the script is only their glue.
     pkgs.runCommandLocal "mycelium-surfaces-stay-even" { } ''
       strays() {
-        if ${check} "$1" ${root} ${lib.getExe untested} > said; then
+        if ${check} "$1" ${root} ${lib.getExe locked} > said; then
           echo "The surfaces check passed on $1, which strays."
           exit 1
         fi
@@ -1322,7 +1331,7 @@ in
           exit 1
         fi
       }
-      if ! ${check} ${clean} ${root} ${lib.getExe untested} > said; then
+      if ! ${check} ${clean} ${root} ${lib.getExe locked} > said; then
         echo "The surfaces check refused the clean act, so no stray shows its own fault."
         cat said
         exit 1
@@ -1335,7 +1344,7 @@ in
       ${lib.concatMapStrings (stray: ''
         strays ${stray.table} ${lib.escapeShellArg stray.says}
       '') strays}
-      ${check} ${table} ${root} ${lib.getExe untested}
+      ${check} ${table} ${root} ${lib.getExe locked}
       touch $out
     '';
 
@@ -1612,17 +1621,13 @@ in
   # The tools of the kit a machine of this system is given build here and
   # hold what its sessions reach for, so a tool one system lacks fails on
   # that system's checks, the Mac's included, before a machine of it
-  # switches. Core's checks run on these two systems alone. mycelium is
-  # built without its tests, as for its flags above: its own gate runs them,
-  # and their timing bars fail on a busy builder for nothing this proves.
+  # switches. Core's checks run on these two systems alone.
   mycelium-kit-builds-here =
     let
       machine = if pkgs.stdenv.hostPlatform.isDarwin then mac else linux;
-      untested =
-        tool: if lib.getName tool == "mycelium" then tool.overrideAttrs { doCheck = false; } else tool;
       kit = pkgs.buildEnv {
         name = "mycelium-kit-here";
-        paths = map untested (machine links).jitsusama.mycelium.kit;
+        paths = (machine links).jitsusama.mycelium.kit;
         pathsToLink = [ "/bin" ];
       };
     in
@@ -3584,8 +3589,7 @@ in
     let
       # So the words run here are the ones sshd would run.
       linePins = builtins.unsafeDiscardStringContext "${keyedFor}";
-      locked = lockedFor pkgs.stdenv.hostPlatform.system;
-      mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
+      mycelium = lib.getExe (lockedFor pkgs.stdenv.hostPlatform.system);
       # A key line's pinned words and the machine they name it from.
       read =
         line:
@@ -3726,7 +3730,7 @@ in
       ];
       listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
       locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
+      mycelium = lib.getExe locked;
     in
     assert lib.assertMsg (!strays owed) "the lines core owes stray from themselves";
     assert lib.assertMsg (strays (

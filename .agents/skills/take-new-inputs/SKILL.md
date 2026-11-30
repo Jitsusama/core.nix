@@ -42,13 +42,20 @@ judgement, which is why this is a skill and not a script.
    nixpkgs its lock names, so core takes it only on core's own nixpkgs,
    which `mycelium-is-tested-on-core-s-nixpkgs` holds. When nixpkgs moved,
    start at once a mycelium change whose `flake.lock` takes core's new
-   `nixpkgs` node's `locked` (its `rev`, `narHash` and `lastModified`)
-   exactly, and its gate, which builds the package core then fetches. The
-   check fails until core locks a mycelium carrying it, so the branch
-   takes mycelium's main with `nix flake update mycelium` once that lands,
-   before step 6 runs everything. Until this branch merges, core's main
-   can take no mycelium on the new nixpkgs: a mycelium change that must
-   reach core sooner rides this branch.
+   `nixpkgs` node's `locked` object (its `rev`, `narHash` and
+   `lastModified`), copied across by hand with its `original` left as it
+   is, since `nix flake update nixpkgs` there may land past core's. Its
+   gate builds the package core then fetches. The check fails until core
+   locks a mycelium carrying it, so the branch takes mycelium's main with
+   `nix flake update mycelium` once that lands, before step 6 runs
+   everything. Until this branch merges, core's main can take no mycelium
+   on the new nixpkgs: a mycelium change that must reach core sooner rides
+   this branch.
+   - When mycelium's gate fails on the new nixpkgs, the failure is fixed
+     in mycelium, as step 3 fixes core's.
+   - When this branch is dropped, or the net reverts its merge, move
+     mycelium's lock back to core's nixpkgs through its gate, or every
+     later mycelium lock in core fails the check.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -127,7 +134,10 @@ OpenSSH, systemd, a browser, the Nix daemon) doesn't wait for the weekend.
 Take only that input, or only the kernel's point release, and if
 it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
-with it, whose every commit passed that gate; and if
+with it, whose every commit passed that gate. When that gate can't pass
+in time, drop `inputs.nixpkgs.follows` from mycelium in `flake.nix` for
+the fix: core then ships the gated mycelium on its own nixpkgs, which
+the check accepts, and the follows comes back with step 2's move. And if
 `merge-net needs` names no VM test, `changed-checks` alone gates it
 ([docs/delivery.md][delivery]).
 
