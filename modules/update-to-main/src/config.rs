@@ -523,6 +523,10 @@ mod tests {
                 .is_err_and(|e| e.contains("unknown field `fetch_again`")),
             "a config naming how long a failed fetch waits wasn't refused for it: {read:?}"
         );
+    }
+
+    #[test]
+    fn a_machines_config_waits_as_every_machine_does_before_a_fetch_again() {
         let (_dir, path) = written(&machines_config());
         let read = Config::read(&path).expect("a machine's config reads");
         assert_eq!(
@@ -532,9 +536,11 @@ mod tests {
         );
     }
 
-    /// A whole config as the module writes one, with every field it must
-    /// name and none it may leave out, so reading it fills the rest as a
-    /// machine's read does.
+    /// A whole config as a NixOS machine's module writes one: what
+    /// system.nix writes for every system, nulls included, beside what
+    /// nixos.nix gives it as `system`. It leaves out what no module
+    /// writes, such as `current`, and what only a Mac's does, such as
+    /// `session`, so reading it fills the rest as a machine's read does.
     fn machines_config() -> String {
         serde_json::json!({
             "repository": "https://example.com/machines",
@@ -547,7 +553,6 @@ mod tests {
             "ended": "/run/update-to-main/ended",
             "running": "/run/update-to-main/running.json",
             "profile": "/nix/var/nix/profiles/system",
-            "current": "/run/current-system",
             "signers": { "ssh": null, "openpgp": [] },
             "hosted": null,
             "follows": {},
@@ -557,8 +562,12 @@ mod tests {
             "here": null,
             "health": [],
             "health_within": 60,
+            "boot_check": null,
             "battery_floor": 20,
+            "batches": null,
             "refuse_while": [],
+            "follower_tells": null,
+            "holds": null,
             "power_supplies": "/sys/class/power_supply",
             "cpu_pressure": "/proc/pressure/cpu",
             "tools": {
@@ -570,9 +579,9 @@ mod tests {
                 "tar": "/bin/tar",
                 "curl": "/bin/curl",
                 "pmset": null,
+                "journalctl": "/bin/journalctl",
             },
-            "session": null,
-            "program": null,
+            "program": "/run/current-system/sw/bin/update-to-main",
             "booted": "/run/booted-system",
         })
         .to_string()
