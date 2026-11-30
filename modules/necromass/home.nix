@@ -4,9 +4,12 @@
 # humus, ~/.local/state/humus/<machine>/<day>.jsonl (necromass.py says what a
 # line holds, how it says a cell ended and when a session has ended).
 # `omni necromass list` counts a day's cells ended and those of them that
-# left words of their own, for whoever tends the mycelium: the program is on omni's PATH alone (../omni/home.nix), so its
-# bare name isn't a second way in, and only where this module sweeps, so
-# omni never counts against a humus nothing writes.
+# left words of their own, for whoever tends the mycelium, and `omni
+# necromass new` writes the line of a log brought from another machine,
+# which no sweep here reaches. The program is on omni's PATH alone
+# (../omni/home.nix), so its bare name isn't a second way in, and only
+# where this module sweeps, so omni never counts against a humus nothing
+# writes.
 #
 # It is a program a timer runs, with no daemon: a sweep after the first
 # reads the humus once and then only the logs of sessions ended since, and

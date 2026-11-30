@@ -60,6 +60,11 @@
               "name": "list",
               "runs": ["necromass", "count"],
               "about": "a day's ended cells, and how many left words"
+            },
+            {
+              "name": "new",
+              "runs": ["necromass", "write"],
+              "about": "writes the one of a log from elsewhere"
             }
           ]
         },
