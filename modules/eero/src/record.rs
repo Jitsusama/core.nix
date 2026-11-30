@@ -10,10 +10,10 @@
 //! which only a start makes again, so then the daemon stops for systemd
 //! to start it.
 
-use std::ffi::OsString;
-use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+use daemon_serve::whole::{self, Folder};
 
 /// The record's file, and why the last cycle's couldn't be kept.
 pub struct Record {
@@ -42,7 +42,9 @@ impl Record {
     /// socket beside it went too and listeners can't reach a daemon whose
     /// socket only a start binds again.
     pub fn keep(&mut self, contents: &str) -> Result<Option<String>, String> {
-        match write(&self.file, contents) {
+        // Never made here: the daemon makes the folder at its start, closed
+        // to every other account, beside its socket.
+        match whole::write(&self.file, contents, Folder::LeftGone) {
             Ok(()) => Ok(self
                 .failing
                 .take()
@@ -62,23 +64,6 @@ impl Record {
             }
         }
     }
-}
-
-/// Writes a file whole, by way of `<file>.new`, so the shell never reads
-/// half of one. Its folder is never made here: the daemon makes it at
-/// its start, closed to every other account, beside its socket. A failed
-/// write takes its partial file with it, since on a full disk that file is
-/// what holds the space.
-fn write(file: &Path, contents: &str) -> io::Result<()> {
-    let mut fresh = OsString::from(file.as_os_str());
-    fresh.push(".new");
-    let fresh = PathBuf::from(fresh);
-    let written = fs::write(&fresh, contents).and_then(|()| fs::rename(&fresh, file));
-    if written.is_err() {
-        // Gone already when the folder itself couldn't be written to.
-        let _ = fs::remove_file(&fresh);
-    }
-    written
 }
 
 #[cfg(test)]

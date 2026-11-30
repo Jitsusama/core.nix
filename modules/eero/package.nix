@@ -1,6 +1,7 @@
 # eero, built from this directory, its tests run as it builds. Its rows take
 # the form every daemon's do (../ready-rows), and its command line the
-# shape every command's does (../terminal-kit), so the source is cut from
+# shape every command's does (../terminal-kit), and its record is written
+# whole as every daemon's is (../daemon-serve), so the source is cut from
 # the modules folder holding them, and built from this one.
 {
   lib,
@@ -26,6 +27,8 @@ rustPlatform.buildRustPackage rec {
       ./tests/rows.json
       # eero run as the console runs it, for the marks it's given.
       ./tests/console.rs
+      ../daemon-serve/Cargo.toml
+      ../daemon-serve/src
       ../ready-rows/Cargo.toml
       ../ready-rows/src
       ../terminal-kit/Cargo.toml

@@ -11,6 +11,8 @@ publish = false
 # The ready-row form every daemon serves the launcher's rows in: each row's
 # spaced order, and the records a making changed (../ready-rows).
 ready-rows = { path = "../ready-rows" }
+# Its record written whole, as every daemon's is (../daemon-serve).
+daemon-serve = { path = "../daemon-serve" }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 # Who connected to the socket, from the kernel's peer credentials, so each
 # act is logged by the process that asked, as agents' asker reads them;
