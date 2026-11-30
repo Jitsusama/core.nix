@@ -160,21 +160,33 @@ can't read, so a short list never passes for a whole one:
 )
 ```
 
-Look in each list for the package the fix is in. The list holds every
-fetcher's tools too: OpenSSL is in it through curl fetching rustc's
-source, though mycelium links none. So confirm a hit with
-`nix why-depends --all --derivation DRV HIT`: a hit that every chain
-reaches through a fetched file, a source tarball or a patch, can't reach
-mycelium, since a fetch is pinned by its hash. When the fix is in none of
-it, drop `inputs.nixpkgs.follows` from mycelium in `flake.nix` for the
-fix: core then ships the gated mycelium on mycelium's own nixpkgs, which
-the check accepts. When the fix is in it, glibc or rustc say, mycelium
-would ship without it, so wait for its gate, fixing there what fails.
-The check passes a dropped follows, so as not to block this escape, and
-nothing else notices one left dropped: the fix's own change dates the
-follows' return, and the next take's step 2 puts it back before it
-merges. And if `merge-net needs` names no VM test, `changed-checks` alone
-gates it ([docs/delivery.md][delivery]).
+Look in each list for the package the fix is in, by its name and
+version. Any hit means waiting for mycelium's gate, fixing there what
+fails, even one only a fetcher's tools hold: OpenSSL is in it through
+curl fetching sources, though mycelium links none, and the list can't
+tell the two apart. It holds no OpenSSH, browser or Nix daemon, so a fix
+in one of those takes the escape. When the fix is in none of it, drop
+`inputs.nixpkgs.follows` from mycelium in `flake.nix` for the fix, with
+a comment beside it naming the fix and the rev read. Then relock with
+mycelium's own nixpkgs, since a plain `nix flake lock` takes nixpkgs'
+newest instead:
+
+```sh
+rev=$(nix eval --impure --raw --expr \
+  '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.mycelium.locked.rev')
+nix flake lock --override-input mycelium/nixpkgs "github:NixOS/nixpkgs/$(nix eval --impure \
+  --raw --expr "(builtins.getFlake \"github:Jitsusama/mycelium/$rev\").inputs.nixpkgs.rev")"
+```
+
+Core then ships the gated mycelium at the rev the loop read, on its own
+nixpkgs, which the check accepts. The check passes a dropped follows, so
+as not to block this escape, and so passes any mycelium lock while it's
+dropped: a change that moves mycelium's rev then, lock-follows' among
+them, reads the closures again at the new rev and relocks the same way
+before it merges. The fix's own change dates the follows' return, and
+the next take's step 2 puts it back before it merges. And if
+`merge-net needs` names no VM test, `changed-checks` alone gates it
+([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md
