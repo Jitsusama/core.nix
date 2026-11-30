@@ -274,8 +274,8 @@ let
     ]) links
     # The vias go in a file the node reads again every 30 seconds, so a
     # switch that adds one changes only the file and the node dials it
-    # without starting again; a machine's own `--via` words still go
-    # beside it.
+    # without starting again. A realm's first via still adds the words,
+    # so it takes hold at the node's next start.
     ++ lib.optionals (vias != [ ]) [
       "--vias-file"
       (viasFile realm)
@@ -302,8 +302,11 @@ let
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
   # Where a realm's node reads the machines it reaches through a provider's
   # program, one `PROGRAM:PLACE` a line. home-manager links it into the
-  # store, so root owns what the node reads, which mycelium takes as its
-  # own user's, since root could change anything that check guards.
+  # store, where root owns it. mycelium takes a file root or the node's
+  # own account owns, and none its group or anyone may write: unlike the
+  # lend and the declaration, it widens nothing, since each line runs a
+  # program as the account, which whatever can write the account's
+  # config folder can already do through its own user units.
   viasFile = realm: "${config.xdg.configHome}/mycelium/vias-${realm}";
   viasOf = {
     ${cfg.realm} = cfg.vias;
