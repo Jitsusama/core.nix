@@ -120,6 +120,24 @@ TWIN_DRAWN_MS = 6000
 TWIN_TOOK_MS = 1500
 TWIN_KEY_MS = 500
 TWIN_TASK_MS = 400
+# The most times longer than its budget a twin time may take on a builder busier than it has
+# processors, as tests/lib/vm_helpers.py's MOST_PACE allows a VM test's wait: past it the
+# builder is so oversubscribed that the case fails rather than excuse any time at all.
+MOST_PACE = 4.0
+
+
+def builder_pace() -> float:
+    """Give how many times longer than its budget a twin time may take on a builder this busy.
+
+    Read as tests/lib/vm_helpers.py's pace reads it, from the builder's load average per
+    processor, which a build's sandbox doesn't hide: with a processor to spare for each task
+    a time is held to its budget, and past that each waits its turn behind the others. On 29
+    November builders running 32 builds took the twin past every budget at main's own head,
+    Return in 804 ms against 500, with no change to the map.
+    """
+    return min(MOST_PACE, max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1)))
+
+
 # A crowd of networks, past the seven names a screen holds, around one cell
 # that needs him, which must take a name before any of them.
 CROWD_NETWORKS = 20
@@ -2889,6 +2907,9 @@ def test_the_map_answers_its_keys_at_ten_thousand(
 ) -> None:
     root, _ = twin_served
     opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    # Read before the page opens and again once it has answered, the busier of the two, since
+    # a builder's load moves while the case runs.
+    paced_from = builder_pace()
 
     def stands_drawn(page: Page) -> None:
         page.evaluate(WATCH_DRAWN, {"networks": TWIN_NETWORKS, "measure": DRAW_MEASURE})
@@ -2939,13 +2960,17 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         )
         # Said whether it passes, past pytest's capture, so each run's log adds a measure the
         # budgets can be read against.
+        pace = max(paced_from, builder_pace())
         with capsys.disabled():
-            print(f"drawn at {drawn} ms, in {took}; Return {first}; j Return {step}; . {now}")
-        assert drawn <= TWIN_DRAWN_MS, f"ten thousand cells were painted only at {drawn} ms"
-        assert took <= TWIN_TOOK_MS, f"taking ten thousand cells cost {took} ms to its paint"
+            print(
+                f"drawn at {drawn} ms, in {took}; Return {first}; j Return {step}; . {now}; "
+                f"the builder's pace {pace:.2f}"
+            )
+        assert drawn <= TWIN_DRAWN_MS * pace, f"ten thousand cells were painted only at {drawn} ms"
+        assert took <= TWIN_TOOK_MS * pace, f"taking ten thousand cells cost {took} ms to its paint"
         for keys, answered in (("Return", first), ("j and Return", step), (".", now)):
-            assert answered["took"] <= TWIN_KEY_MS, f"{keys} was answered in {answered}"
-            assert answered["longest"] <= TWIN_TASK_MS, f"{keys} held the page: {answered}"
+            assert answered["took"] <= TWIN_KEY_MS * pace, f"{keys} was answered in {answered}"
+            assert answered["longest"] <= TWIN_TASK_MS * pace, f"{keys} held the page: {answered}"
     finally:
         opened.close()
 
