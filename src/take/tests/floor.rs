@@ -46,7 +46,8 @@ async fn a_build_as_new_as_the_one_running_or_newer_is_taken() {
 #[tokio::test]
 async fn a_build_that_says_no_revision_isnt_taken_even_where_the_node_says_none() {
     for running in [Some("2000\n"), None] {
-        for said in [None, Some("soon\n"), Some(""), Some("-1\n")] {
+        // A build from a tree with no commit to time says 0.
+        for said in [None, Some("soon\n"), Some(""), Some("-1\n"), Some("0\n")] {
             let mut tern = stood();
             let ran = tern.build_at("aaa-running", true, running);
             tern.given.runs = ran.join("bin/mycelium");
