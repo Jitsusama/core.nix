@@ -412,6 +412,13 @@ pub struct Chooser {
     /// more off the network each time. One an hour or more on is taken as
     /// a first again.
     missed: Option<Instant>,
+    /// The move of the last trial that stood, and when it stood, so its
+    /// settle alone may end early on minutes carried since (`holds_still`).
+    stood_at: Option<(Instant, Instant)>,
+    /// When a settle was last cut short for carrying badly, which it is
+    /// once a `SPURNED` at most, so two points carrying badly alike, as
+    /// behind one gateway, aren't swapped between at every stand.
+    cut_short: Option<Instant>,
     /// When a card on a wider band was last slowed by its own download.
     queued: Option<Instant>,
     /// The card's access point and the narrower one a wider band holding
@@ -828,6 +835,9 @@ impl Chooser {
         let widened = !wide(frequency) && wide(chosen.frequency);
         let past = past_reach(chosen, (signal, frequency), measured.lost);
         let usual = trial_bar(usual, measured);
+        if !failing && !self.settled(now) {
+            self.cut_short = Some(now);
+        }
         self.try_point(
             now,
             (point, measured),
@@ -872,8 +882,9 @@ impl Chooser {
     }
 
     /// Whether the card stays where it is whatever else it hears: a link
-    /// not failing holds until the last move settles, unless it carried
-    /// badly its last two minutes past arriving, and a card just sent
+    /// not failing holds until the last move settles, unless that move was
+    /// a trial that stood and the link carried badly its two minutes since
+    /// (`cuts_short`), and a card just sent
     /// back leaves a failing link only once a whole span since says it's
     /// failing, as echoes lost on the way back may fall in the first, and
     /// the point it left was just judged no better. Only that span is: a
@@ -882,7 +893,7 @@ impl Chooser {
     /// back on the point by the next choice, so the hold then ends as a
     /// keep-off that yields gives way. A roam back landing later starts
     /// `young` on landing, so the keep-off holds up to that much longer.
-    /// A settle held through carrying badly kept a call on a bad point: at
+    /// A settle held through carrying badly kept the card on a bad point: at
     /// 08:12 on 30 Nov 2026 a trial on a 2.4 GHz radio stood on a quick
     /// span, then carried video at 147 to 240 ms at p95 from 08:13 to
     /// 08:16, held there by the settle, where video on the 5 GHz radio it
@@ -893,8 +904,31 @@ impl Chooser {
                 to == point && now.saturating_duration_since(*back) < SPAN
             })
         } else {
-            !self.settled(now) && carrying != Carrying::Badly
+            !self.settled(now) && !self.cuts_short(now, point, carrying)
         }
+    }
+
+    /// Whether a settle ends early for carrying badly: only one after a
+    /// trial that stood, on two minutes carried after it stood, and once a
+    /// `SPURNED` at most. A back's settle holds, as the point tried went
+    /// unspurned on a first back for the usual, which the settle alone
+    /// keeps the card from trying again at once; a trial that stood already
+    /// carrying badly stood no worse than the point it left, so leaving it
+    /// at once would only swap the two.
+    fn cuts_short(&self, now: Instant, point: &str, carrying: Carrying) -> bool {
+        let since_stood = self.stood_at.is_some_and(|(moved, stood)| {
+            self.moved == Some(moved)
+                && self
+                    .minutes
+                    .iter()
+                    .filter(|(at, on, _)| on == point && *at > stood)
+                    .count()
+                    == JUDGED_MINUTES
+        });
+        let once = self
+            .cut_short
+            .is_none_or(|cut| now.saturating_duration_since(cut) >= SPURNED);
+        carrying == Carrying::Badly && since_stood && once
     }
 
     /// Takes in the network the card is found on. One the card has joined
@@ -1808,6 +1842,7 @@ impl Chooser {
             let earned_here =
                 |kept: &Kept| kept.from.as_deref() == Some(trial.from.as_str()) && now < kept.until;
             self.stood(point, measured, as_usual);
+            self.stood_at = self.moved.map(|moved| (moved, now));
             if as_usual {
                 self.usually.remove(&moved);
                 if self.spurned.get(point).is_some_and(earned_here) {
@@ -3426,9 +3461,9 @@ pub(crate) mod tests {
         assert_ne!(after, Choice::Back(DESK.into()), "its trial ended unjudged");
     }
 
-    #[test]
-    fn a_trial_that_stood_and_then_carries_badly_leaves_inside_its_settle() {
-        let mut chooser = after_a_bad_minute(NEAR);
+    /// What a card chose on the two minutes after its trial on `DESK` stood,
+    /// each carried badly, with the hall known quicker.
+    fn badly_after_a_stand(mut chooser: Chooser) -> Vec<Choice> {
         let start = Instant::now();
         let desk = [desk_at(-45, Some(carried(20, 0.0)))];
         let slow = carried(150, 0.0);
@@ -3447,12 +3482,55 @@ pub(crate) mod tests {
             chooser.took_minute(at, DESK, &lossy);
             choices.push(chooser.choose(at, (DESK, &lossy, -45, CH52), &hall, false));
         }
-
         assert!(TRIAL + minute * 2 < SETTLE, "both inside the settle");
+        choices
+    }
+
+    #[test]
+    fn a_trial_that_stood_and_then_carries_badly_leaves_inside_its_settle() {
         assert_eq!(
-            choices,
+            badly_after_a_stand(after_a_bad_minute(NEAR)),
             [Choice::Stay, Choice::Try(HALL.into())],
             "one bad minute holds, two running leave"
+        );
+    }
+
+    #[test]
+    fn a_settle_is_cut_short_once_an_hour_at_most() {
+        let mut chooser = after_a_bad_minute(NEAR);
+        chooser.cut_short = Some(Instant::now());
+
+        assert_eq!(
+            badly_after_a_stand(chooser),
+            [Choice::Stay, Choice::Stay],
+            "a settle cut short within the hour holds the next"
+        );
+    }
+
+    #[test]
+    fn a_backs_settle_holds_through_carrying_badly() {
+        let mut chooser = after_a_bad_minute(NEAR);
+        let start = Instant::now();
+        let slow = carried(150, 0.0);
+        let desk = [desk_at(-45, Some(carried(20, 0.0)))];
+        let tried = chooser.choose(start, (NEAR, &slow, -45, CH6), &desk, false);
+        assert_eq!(tried, Choice::Try(DESK.into()), "the first move is asked");
+        let lossy = carried(300, 5.0);
+        let back = chooser.choose(start + TRIAL, (DESK, &lossy, -45, CH52), &[], false);
+        assert_eq!(back, Choice::Back(NEAR.into()), "the trial goes back");
+
+        let hall = [hall(-46, Some(20), Some(carried(20, 0.0)))];
+        let minute = Duration::from_secs(60);
+        let mut choices = Vec::new();
+        for at in [start + TRIAL + minute * 3, start + TRIAL + minute * 4] {
+            chooser.took_minute(at, NEAR, &slow);
+            choices.push(chooser.choose(at, (NEAR, &slow, -45, CH6), &hall, false));
+        }
+
+        assert_eq!(
+            choices,
+            [Choice::Stay, Choice::Stay],
+            "the point gone back to carrying badly still holds its settle"
         );
     }
 
