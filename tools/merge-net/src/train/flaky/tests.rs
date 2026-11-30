@@ -340,7 +340,7 @@ fn mains_red_in_a_rule_the_riders_moved_is_theirs() {
         "a rule's script moved unseen"
     );
     assert!(
-        moved(&["tests/rules/every-long-file-says-why-waiting.nix"]),
+        moved(&["tests/rules/every-long-file-says-why-waiting/modules+shaper+src+main.rs.nix"]),
         "a rule's waiting list moved unseen"
     );
     assert!(

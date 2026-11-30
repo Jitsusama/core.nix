@@ -34,9 +34,10 @@ const SAME: usize = 8;
 /// How many names each measure's day record keeps, so it stays readable;
 /// its counts by file are of every name.
 pub const NAMED: usize = 200;
-/// The list of the points of docs/daemons.md each daemon still breaks,
-/// as the daemons-agree check keeps it.
-pub const DAEMONS_WAITING: &str = "tests/rules/daemons-agree-waiting.nix";
+/// The folder of the points of docs/daemons.md each daemon still breaks,
+/// as the daemons-agree check keeps it: a README.md and a file for each
+/// daemon (tests/rules/waiting.nix).
+pub const DAEMONS_WAITING: &str = "tests/rules/daemons-agree-waiting/";
 
 /// The files a tool runs by their name alone, so nothing need name them
 /// to reach them (reached.rs), and a folder is entered from (notes.rs).
@@ -194,8 +195,21 @@ pub fn measure(paths: &[String], files: &[File], roots: &[String]) -> Health {
     }
 
     // Likewise a repository holding no daemons to docs/daemons.md.
-    if let Some(list) = files.iter().find(|file| file.path == DAEMONS_WAITING) {
-        let points = waiting_points(&list.text);
+    let waiting: Vec<&File> = files
+        .iter()
+        .filter(|file| file.path.starts_with(DAEMONS_WAITING))
+        .collect();
+    if !waiting.is_empty() {
+        // Only the folder's own .nix files are entries, as waiting.nix reads it.
+        let points: Vec<String> = waiting
+            .iter()
+            .filter(|file| {
+                file.path
+                    .strip_prefix(DAEMONS_WAITING)
+                    .is_some_and(|entry| !entry.contains('/') && extension(entry) == "nix")
+            })
+            .flat_map(|file| waiting_points(&file.text))
+            .collect();
         let count = points.len();
         health.put("daemons-waiting", points, count);
     }
@@ -234,7 +248,8 @@ fn vm_test_lines(code: &[&File]) -> Option<(Vec<String>, usize)> {
 }
 
 /// The points each daemon waits on, as `daemon: point`, from a list of
-/// `daemon = [ "point" ... ];` entries, one or several lines each.
+/// `daemon = [ "point" ... ];` entries, one or several lines each, in a
+/// set of its own or of them all.
 fn waiting_points(text: &str) -> Vec<String> {
     let mut points = Vec::new();
     let mut daemon: Option<String> = None;
@@ -245,6 +260,7 @@ fn waiting_points(text: &str) -> Vec<String> {
     {
         let rest = match line.split_once(" = [") {
             Some((name, rest)) => {
+                let name = name.trim_start_matches(['{', ' ']);
                 daemon = Some(name.trim_matches('"').to_owned());
                 rest
             }
@@ -629,8 +645,17 @@ mod tests {
 
     #[test]
     fn each_point_a_daemon_waits_on_is_counted_by_its_daemon() {
-        let list = "# Waiting.\n{\n  agents = [ \"shown\" ];\n  calls = [\n    \"held\"\n    \"named\"\n  ];\n}\n";
-        let files = [file(DAEMONS_WAITING, list)];
+        // Each daemon in a file of its own, beside the folder's note, which
+        // holds no points however it reads, and a deeper file, no entry.
+        let note = "Each \"one\" = [ \"a\" ]\n";
+        let agents = "{ agents = [ \"shown\" ]; }\n";
+        let calls = "{\n  calls = [\n    \"held\"\n    \"named\"\n  ];\n}\n";
+        let files = [
+            file(&format!("{DAEMONS_WAITING}README.md"), note),
+            file(&format!("{DAEMONS_WAITING}agents.nix"), agents),
+            file(&format!("{DAEMONS_WAITING}calls.nix"), calls),
+            file(&format!("{DAEMONS_WAITING}old/kept.nix"), agents),
+        ];
         let health = measure(&paths(&files), &files);
         assert_eq!(
             health.named["daemons-waiting"],
@@ -640,6 +665,18 @@ mod tests {
         assert!(
             (health.figures["daemons-waiting"] - 3.0).abs() < f64::EPSILON,
             "the figure didn't match the points named: {health:?}"
+        );
+    }
+
+    #[test]
+    fn a_waiting_folder_holding_only_its_note_counts_no_points() {
+        // Every daemon agrees, a figure of 0, not a repository holding none.
+        let files = [file(&format!("{DAEMONS_WAITING}README.md"), "Daemons.\n")];
+        let health = measure(&paths(&files), &files);
+        assert_eq!(
+            health.figures.get("daemons-waiting"),
+            Some(&0.0),
+            "a folder every daemon left wasn't counted as 0: {health:?}"
         );
     }
 

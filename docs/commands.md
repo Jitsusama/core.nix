@@ -717,7 +717,7 @@ A script by a crate program's own name, telling it its settings, is that
 program as it's typed, so its exits and inks count as the program's.
 
 Commands written before this page wait in
-[`tests/rules/commands-agree-waiting.nix`][waiting], each with the points
+[`tests/rules/commands-agree-waiting/`][waiting], each with the points
 it still breaks. The list only shrinks: a command that keeps a point takes
 it off, and a new command keeps every point from its first commit.
 
@@ -725,7 +725,7 @@ it off, and a new command keeps every point from its first commit.
 [taste]: ../modules/theme/SKILL.md
 [kit]: ../modules/terminal-kit/Cargo.toml
 [check]: ../tests/rules/commands-agree.py
-[waiting]: ../tests/rules/commands-agree-waiting.nix
+[waiting]: ../tests/rules/commands-agree-waiting/
 [clig]: https://clig.dev/
 [omnipotus]: glossary.md#omnipotus
 [kubectl]: https://kubernetes.io/docs/reference/kubectl/#resource-types

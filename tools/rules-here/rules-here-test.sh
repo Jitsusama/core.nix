@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # rules-here's test: given a plan of stand-in-rules.nix, it passes a tree that
-# keeps the rule, naming the rule that builds as not run, and fails once a
+# keeps the rule, naming the rule that builds and the check that's no rule's
+# as not run, and fails once a
 # Rust assert! with no message is planted, naming the rule and printing what
 # it found.
 #
@@ -32,7 +33,9 @@ grep -qxF 'passed   every-assert-says-what-was-wrong' said ||
   fail "rules-here didn't say the rule it ran passed"
 grep -qxF 'not run  comments-name-what-exists: its check builds with callPackage' said ||
   fail "rules-here didn't name the rule it can't run, with why"
-grep -qxF '1 passed, 0 failed, 1 not run here, as their checks build' said ||
+grep -qxF 'not run  a-check-of-its-own: its check is no script over the tree' said ||
+  fail "rules-here didn't name a check that's no rule's as not run"
+grep -qxF '1 passed, 0 failed, 2 not run here, as their checks build' said ||
   fail "rules-here didn't count what it ran and what it didn't"
 
 run planted
@@ -41,7 +44,7 @@ run planted
 grep -qxF '✕ every-assert-says-what-was-wrong failed' said ||
   fail "rules-here didn't name the rule that failed"
 grep -qF 'held.rs:5' said || fail "rules-here didn't print what the failing rule found"
-grep -qxF '0 passed, 1 failed, 1 not run here, as their checks build' said ||
+grep -qxF '0 passed, 1 failed, 2 not run here, as their checks build' said ||
   fail "rules-here didn't count the failure"
 
 # A plan whose every rule is one it can't run passes nothing, so it fails.

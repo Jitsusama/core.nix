@@ -1,8 +1,8 @@
 # The Rules Held Over Every File
 
 The checks that hold every file in the repository to one rule of the quality
-standard. Each is three files: `<rule>.nix` builds the check, `<rule>.py`,
-beside it, says what breaks the rule, and `<rule>-waiting.nix` lists the files
+standard. Each is three entries: `<rule>.nix` builds the check, `<rule>.py`,
+beside it, says what breaks the rule, and `<rule>-waiting/` lists the files
 that broke it before the rule came in. A list only shrinks: fixing a file takes
 it off, and nothing new goes on. `every-lock-agrees-with-its-manifests`,
 `every-ruff-exception-hides-a-finding` and
@@ -16,6 +16,21 @@ matches, each named.
 `checks.nix` runs all sixteen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
+
+Each waiting list is a folder holding a README.md, saying what waits, and a
+`.nix` file for each entry, named for its key with each `/` as `+` and each
+space as `@`: `every-long-file-says-why-waiting/modules+shaper+src+main.rs.nix`
+holds `"modules/shaper/src/main.rs"`, and a count or a name's points are a set
+of one, `{ "modules/shaper/src/main.rs" = 3; }`. Taking an entry off deletes
+its file, and lowering a count edits only it. `waiting.nix` reads a folder
+back into the list or set the rule takes, refusing a file named for another
+entry or of another kind. A list was one file once, and two changes taking
+off entries next to each other conflicted in it, so the second waited on a
+rebase and a fresh review; one file an entry meets another change only on the
+same entry. `waiting-lists-hold-one-entry-a-file`, in `waiting-checks.nix`,
+sees a rule given a folder's entries, from `waiting-planted/`, pass and fail
+as it did given the list.
+
 Many entries because each rule keeps its three files side by side, where a
 reader opening one finds the others, rather than in a folder of its own.
 `rust_source.py` is no rule: it reads Rust as code alone, past its strings and
@@ -69,6 +84,6 @@ removal shows in their treefmt check once they take core.
 | `commands-agree`                                 | every command keeps docs/commands.md's convention             |
 | `comments-name-what-exists`                      | a comment's path from a top folder names what's there         |
 
-merge-net knows a `<rule>-waiting.nix` here by its path: when main moves one
-under a change it's merging, it reruns only that rule's check rather than
+merge-net knows a file of a `<rule>-waiting/` here by its path: when main moves
+one under a change it's merging, it reruns only that rule's check rather than
 every check the change touches.

@@ -206,7 +206,10 @@ repository sees it only when it runs `nix flake update core`. [Decision
 - **A framework.** flake-parts and the dendritic pattern were tried and left
   out; [decision 0001][2] says why.
 - **Discovery.** Nothing reads the file tree to find modules. A file that
-  `flake.nix` doesn't name is not part of the library.
+  `flake.nix` doesn't name is not part of the library. A rule's waiting
+  folder in `tests/rules/` is read whole, by the check that names it, since
+  its files are a list's entries, one a file so changes to different entries
+  never conflict, rather than connections to follow.
 - **`enable` switches on modules.** Importing a module is choosing it;
   [decision 0002][3] says why.
 - **Functions that build machines.** Machine repositories call `nixosSystem`

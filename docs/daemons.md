@@ -104,7 +104,7 @@ own fields, which the check reads alike for every daemon.
 ## When a Daemon Doesn't Agree Yet
 
 Those that broke a point before the check wait in
-[`tests/rules/daemons-agree-waiting.nix`][waiting], each with the points it
+[`tests/rules/daemons-agree-waiting/`][waiting], each with the points it
 still breaks. The list only shrinks: a daemon that keeps a point takes it
 off, and a new daemon keeps every point from its first commit.
 
@@ -115,4 +115,4 @@ off, and a new daemon keeps every point from its first commit.
 [client]: ../modules/quickshell/Daemon.qml
 [daemon-client]: ../modules/daemon-client/Cargo.toml
 [local-sites]: ../modules/local-sites/AGENTS.md
-[waiting]: ../tests/rules/daemons-agree-waiting.nix
+[waiting]: ../tests/rules/daemons-agree-waiting/

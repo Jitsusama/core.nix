@@ -479,7 +479,7 @@ def scene_warnings(desktop: Desktop) -> str:
 
     A binding that throws or assigns the wrong type only warns, and only once a surface draws
     it. This belongs in desktop_session.py with the other areas' copies, which wait to move
-    there (tests/rules/every-test-function-lives-once-waiting.nix).
+    there (tests/rules/every-test-function-lives-once-waiting/).
     """
     return desktop.as_account(
         "journalctl --user -u quickshell --no-pager -o cat | grep -a -E 'WARN[^ ]* scene' || true"

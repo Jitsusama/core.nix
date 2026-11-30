@@ -1,6 +1,7 @@
 # The rules held over every file, run on this repository with its waiting
-# lists, which checks.nix gathers with every other folder's; README.md beside
-# this says what each rule holds.
+# lists, each a folder of a file an entry that waiting.nix reads, which
+# checks.nix gathers with every other folder's; README.md beside this says
+# what each rule holds.
 {
   exampleLaptop,
   treefmtSettings,
@@ -9,123 +10,133 @@
   self,
   ...
 }:
-{
+let
+  waitingLists = import ./waiting.nix { inherit (pkgs) lib; };
+in
+import ./waiting-checks.nix { inherit pkgs self waitingLists; }
+// {
   # A code file past 800 lines, or a folder of more than 40 entries, says
   # why it stays whole or is split, since one that grew past them is
   # usually several things a reader has to tell apart. Those over before
-  # the rule wait in tests/rules/every-long-file-says-why-waiting.nix, and
+  # the rule wait in tests/rules/every-long-file-says-why-waiting/, and
   # the check fails once one is split, says why or is gone, so the list
   # only shrinks.
   every-long-file-says-why = self.lib.everyLongFileSaysWhy pkgs {
     src = ../..;
-    waiting = import ./every-long-file-says-why-waiting.nix;
+    waiting = waitingLists.list ./every-long-file-says-why-waiting;
   };
 
   # A program past five lines lives in a file of its own language rather
   # than a Nix string, since no linter, type checker or editor reads a
   # string and the values spliced into one are where quoting breaks. Those
   # in strings before the rule wait, counted by file, in
-  # tests/rules/programs-live-in-their-own-files-waiting.nix, and a count
+  # tests/rules/programs-live-in-their-own-files-waiting/, and a count
   # may only fall.
   programs-live-in-their-own-files = self.lib.programsLiveInTheirOwnFiles pkgs {
     src = ../..;
-    waiting = import ./programs-live-in-their-own-files-waiting.nix;
+    waiting = waitingLists.counts ./programs-live-in-their-own-files-waiting;
   };
 
   # A test waits on the event it needs, and a fixed wait stands only for
   # "nothing happens for this long" and says so, since a guess at how long
   # a loaded machine takes fails or wastes time when it's wrong. Those
   # before the rule wait, counted by file, in
-  # tests/rules/every-fixed-wait-says-why-waiting.nix, and a count may only
+  # tests/rules/every-fixed-wait-says-why-waiting/, and a count may only
   # fall.
   every-fixed-wait-says-why = self.lib.everyFixedWaitSaysWhy pkgs {
     src = ../..;
-    waiting = import ./every-fixed-wait-says-why-waiting.nix;
+    waiting = waitingLists.counts ./every-fixed-wait-says-why-waiting;
   };
 
   # A file read whose failure becomes empty text counts a file lost, torn
   # or barred as holding nothing, so what it feeds reads as met while
   # nothing was looked at; such a read says why nothing is true there, or
   # says it couldn't read. Those before the rule wait, counted by file, in
-  # tests/rules/every-failed-read-says-why-waiting.nix, and a count may
+  # tests/rules/every-failed-read-says-why-waiting/, and a count may
   # only fall.
   every-failed-read-says-why = self.lib.everyFailedReadSaysWhy pkgs {
     src = ../..;
-    waiting = import ./every-failed-read-says-why-waiting.nix;
+    waiting = waitingLists.counts ./every-failed-read-says-why-waiting;
   };
 
   # A bound on how long a test's step took is stated at idle, and a busy
   # builder or laptop makes every step take several times as long, so a
   # bound that doesn't allow for the host's pace fails changes that never
   # touched it. Those before the rule wait, counted by file, in
-  # tests/rules/every-timed-step-allows-for-load-waiting.nix, and a count
+  # tests/rules/every-timed-step-allows-for-load-waiting/, and a count
   # may only fall.
   every-timed-step-allows-for-load = pkgs.callPackage ./every-timed-step-allows-for-load.nix { } {
     src = ../..;
-    waiting = import ./every-timed-step-allows-for-load-waiting.nix;
+    waiting = waitingLists.counts ./every-timed-step-allows-for-load-waiting;
   };
 
   # A failure that says only "assertion failed" makes the reader run the test
   # again to learn anything, so an assertion the language can't show both
   # sides of carries a message. Those before the rule wait, counted by
-  # file, in tests/rules/every-assert-says-what-was-wrong-waiting.nix, and a
+  # file, in tests/rules/every-assert-says-what-was-wrong-waiting/, and a
   # count may only fall.
   every-assert-says-what-was-wrong = self.lib.everyAssertSaysWhatWasWrong pkgs {
     src = ../..;
-    waiting = import ./every-assert-says-what-was-wrong-waiting.nix;
+    waiting = waitingLists.counts ./every-assert-says-what-was-wrong-waiting;
   };
 
   # A test that can't run, for want of a filesystem, a device or a tool,
   # fails rather than passing, since a skip nobody sees passes a gate that
   # proved nothing. Those before the rule wait, counted by file, in
-  # tests/rules/every-test-runs-or-fails-waiting.nix, and a count may only
+  # tests/rules/every-test-runs-or-fails-waiting/, and a count may only
   # fall.
   every-test-runs-or-fails = self.lib.everyTestRunsOrFails pkgs {
     src = ../..;
-    waiting = import ./every-test-runs-or-fails-waiting.nix;
+    waiting = waitingLists.counts ./every-test-runs-or-fails-waiting;
   };
 
   # A suppression is a judgement that the linter is wrong here, and one with
   # no reason can't be checked again when the code or the linter changes.
   # Those before the rule wait, counted by file, in
-  # tests/rules/every-suppression-says-why-waiting.nix, and a count may only
+  # tests/rules/every-suppression-says-why-waiting/, and a count may only
   # fall.
   every-suppression-says-why = self.lib.everySuppressionSaysWhy pkgs {
     src = ../..;
-    waiting = import ./every-suppression-says-why-waiting.nix;
+    waiting = waitingLists.counts ./every-suppression-says-why-waiting;
   };
 
   # A comment saying where something lives is a guide, and one left behind
   # when that thing moved sends its reader looking for nothing, as a doc
   # does; docs-name-what-exists holds the markdown. One that must wait on
-  # its owner is listed in tests/rules/comments-name-what-exists-waiting.nix,
+  # its owner is listed in tests/rules/comments-name-what-exists-waiting/,
   # and the check fails once it's fixed, so the list only shrinks.
   comments-name-what-exists = self.lib.commentsNameWhatExists pkgs {
     src = ../..;
-    waiting = import ./comments-name-what-exists-waiting.nix;
+    # Each entry holds how many times its comment names its path, and the
+    # check takes a line for each.
+    waiting = pkgs.lib.concatLists (
+      pkgs.lib.mapAttrsToList (line: times: pkgs.lib.replicate times line) (
+        waitingLists.counts ./comments-name-what-exists-waiting
+      )
+    );
   };
 
   # shellcheck's optional checks for a hidden failure, a set -e turned off,
   # an uppercase variable nothing sets and a case with no default find
   # faults, but too many scripts break them for treefmt to run them yet.
   # Those findings wait, counted by script, in
-  # tests/rules/every-script-meets-shellcheck-at-its-strictest-waiting.nix,
+  # tests/rules/every-script-meets-shellcheck-at-its-strictest-waiting/,
   # and a count may only fall.
   every-script-meets-shellcheck-at-its-strictest =
     self.lib.everyScriptMeetsShellcheckAtItsStrictest pkgs
       {
         src = ../..;
-        waiting = import ./every-script-meets-shellcheck-at-its-strictest-waiting.nix;
+        waiting = waitingLists.counts ./every-script-meets-shellcheck-at-its-strictest-waiting;
         includes = [ "modules/quickshell/in-a-terminal/tests/qs" ];
       };
 
   # A test's function copied into a second file drifts from the first the
   # next time one is fixed. Those before the rule wait, counted by file, in
-  # tests/rules/every-test-function-lives-once-waiting.nix, and a count may
+  # tests/rules/every-test-function-lives-once-waiting/, and a count may
   # only fall.
   every-test-function-lives-once = self.lib.everyTestFunctionLivesOnce pkgs {
     src = ../..;
-    waiting = import ./every-test-function-lives-once-waiting.nix;
+    waiting = waitingLists.counts ./every-test-function-lives-once-waiting;
   };
 
   # A Cargo.lock names each dependency its crates' manifests take, since Nix
@@ -178,13 +189,13 @@
   # the socket all say one name and every client asks the same way. It reads
   # the example laptop's account, which carries every module Linux has, so a
   # daemon no role brings, such as Slack's, is held too. Those that
-  # broke a point before the rule wait in tests/rules/daemons-agree-waiting.nix,
+  # broke a point before the rule wait in tests/rules/daemons-agree-waiting/,
   # with the points each still breaks, and the check fails once one keeps a
   # point it waits on, so the list only shrinks.
   daemons-agree = self.lib.daemonsAgree pkgs {
     src = ../..;
     home = exampleLaptop.config.home-manager.users.joel;
-    waiting = import ./daemons-agree-waiting.nix;
+    waiting = waitingLists.points ./daemons-agree-waiting;
   };
 
   # Every command keeps docs/commands.md's convention, so learning one teaches
@@ -195,7 +206,7 @@
   # builds only on Linux, as
   # github-broker and session-backup do. Those
   # that broke a point before the rule wait in
-  # tests/rules/commands-agree-waiting.nix, with the points each still
+  # tests/rules/commands-agree-waiting/, with the points each still
   # breaks, and the check fails once one keeps a point it waits on, so the
   # list only shrinks.
   commands-agree = self.lib.commandsAgree pkgs {
@@ -481,7 +492,7 @@
         zathura-command = pkgs.callPackage ../../modules/zathura/command/package.nix { };
         zathura-next-document = pkgs.callPackage ../../modules/zathura/next-document/package.nix { };
       };
-    waiting = import ./commands-agree-waiting.nix;
+    waiting = waitingLists.points ./commands-agree-waiting;
     views =
       let
         # A stand-in a script builds, where kept files would be folders a
