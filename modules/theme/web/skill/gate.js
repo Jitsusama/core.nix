@@ -159,15 +159,17 @@
     // on every redraw, since the list is asked for from that control, nor
     // from a look-alike anywhere on the redrawn page. A page that keeps its
     // control is held to that very element, so a twin there doesn't pass.
+    const pictured = ":is(img, input[type=image])[alt]";
     const alts = (element) =>
-      [element, ...element.querySelectorAll("img[alt]")]
-        .filter((image) => image.matches("img[alt]"))
+      [element, ...element.querySelectorAll(pictured)]
+        .filter((image) => image.matches(pictured))
         .map((image) => image.alt)
         .join(" ");
-    // The label in the order a browser names a control by: its labelling
-    // elements (aria-labelledby's ids split on any HTML space), each by its
-    // own aria-label, else its whole text, hidden or not, else its images'
-    // alt; then its aria-label, its form <label>s, its title, its images' alt.
+    // The label in a browser's order: its labelling elements (aria-labelledby's
+    // ids split on any HTML space), each by its own aria-label, else its text,
+    // hidden or not, else its images' alt; then its aria-label, its <label>s,
+    // a button input's value, its images' alt, and last its title.
+    const pressed = "input:is([type=button i], [type=submit i], [type=reset i])";
     const label = (element) =>
       spoken(
         [..."\t\n\f\r"]
@@ -188,8 +190,9 @@
       ) ||
       spoken(element.getAttribute("aria-label") ?? "") ||
       spoken([...(element.labels ?? [])].map((tag) => tag.textContent).join(" ")) ||
-      spoken(element.getAttribute("title") ?? "") ||
-      spoken(alts(element));
+      (element.matches(pressed) ? spoken(element.value) : "") ||
+      spoken(alts(element)) ||
+      spoken(element.getAttribute("title") ?? "");
     // Each field of a like, as a difference names it, in its order.
     const fields = ["tag", "id", "link", "form name", "type", "value", "label", "words"];
     // As JSON, so no field's words can run into the next, and a missing

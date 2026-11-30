@@ -220,8 +220,8 @@ APART = {
     ),
     "input's value": (
         '<input type="submit" value="Menu"><input type="submit" value="Search">',
-        "<input>",
-        "value",
+        '<input> "Search"',
+        "value and label",
     ),
     "words": ("<button>One</button><button>Two</button>", '<button> "Two"', "words"),
     "title": (
@@ -235,6 +235,22 @@ APART = {
             '<button><img alt="Search" src="/search.svg"></button>'
         ),
         '<button> "Search"',
+        "label",
+    ),
+    "image's alt over a shared title": (
+        (
+            '<button title="Menu"><img alt="Open" src="/open.svg"></button>'
+            '<button title="Menu"><img alt="Close" src="/close.svg"></button>'
+        ),
+        '<button> "Close"',
+        "label",
+    ),
+    "image input's alt": (
+        (
+            '<input type="image" alt="Menu" src="/menu.svg">'
+            '<input type="image" alt="Search" src="/search.svg">'
+        ),
+        '<input> "Search"',
         "label",
     ),
     "form label": (
@@ -315,6 +331,14 @@ def test_a_page_drawn_again_that_hands_focus_to_a_control_apart_by_one_field_fai
     assert lost(answer) == named, f"it named another place or field: {answer}"
 
 
+def test_a_page_drawn_again_that_hands_focus_to_a_control_apart_in_three_fields_names_each(
+    tab: Page,
+) -> None:
+    answer = escaped(tab, '<button>One</button><a href="/two/">Two</a>', f"{CONTROLS}[1].focus();")
+    named = f'{LOST}: it\'s on <a> "Two", unlike the control it left in its tag, link and words'
+    assert lost(answer) == named, f"it didn't list every field apart: {answer}"
+
+
 @pytest.mark.parametrize("case", list(APART))
 def test_a_page_drawn_again_that_hands_focus_back_to_a_control_told_by_one_field_passes(
     tab: Page, case: str
@@ -330,6 +354,16 @@ SPREAD = {
     "labelling element": (
         f'<i id="l" hidden>\n  Open\n  menu\n</i><button aria-labelledby="l">{ICON}</button>',
         f'<i id="l" hidden>Open menu</i><button aria-labelledby="l">{ICON}</button>',
+    ),
+    "labelling element by its image": (
+        (
+            '<span id="l" hidden>\n  <img alt="Open menu" src="/menu.svg">\n</span>'
+            f'<button aria-labelledby="l">{ICON}</button>'
+        ),
+        (
+            '<span id="l" hidden><img alt="Open menu" src="/menu.svg"></span>'
+            f'<button aria-labelledby="l">{ICON}</button>'
+        ),
     ),
     "words": ("<button>\n  Open\n  menu\n</button>", "<button>Open menu</button>"),
 }
