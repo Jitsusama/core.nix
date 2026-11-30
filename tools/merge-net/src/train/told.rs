@@ -8,23 +8,24 @@
 //! or else the last part of the quest `PI_QUEST` names, the address its
 //! sessions answer to. The train sends that address one fyi by
 //! `mycelium send` as the rider lands or falls, and keeps each in
-//! `train/told.jsonl`, saying whether it went. A rider with no address,
-//! asked outside a session, is told nothing, as before.
+//! `train/told.jsonl`. A rider with no address, asked outside a session,
+//! is told nothing, as before.
 //!
-//! Each send runs on a thread of its own, so the train never waits on the
-//! mesh inside a landing, which merges from outside wait out: a mesh that
-//! doesn't answer would otherwise hold main 20 seconds a rider. The train
-//! waits for its sends ([`settle`]) only as it ends or hands over, each
-//! bounded by `timeout`.
+//! Each send runs in a transient unit of its own, started without waiting
+//! for it, so the train never waits on the mesh: inside a landing a mesh
+//! that doesn't answer would hold main 20 seconds a rider, and a train
+//! that waited for its sends as it ended read as going all the while, so
+//! a change that boarded then was left on a train that had stopped. A
+//! send outlives the train that started it. Where no unit can be started,
+//! the send runs in the train itself, bounded as ever.
 
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Stdio};
-use std::sync::{Condvar, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::folder;
 use crate::state::short;
@@ -39,40 +40,20 @@ const MYCELIUM: &str = "mycelium";
 #[cfg(test)]
 const MYCELIUM: &str = "/nonexistent/mycelium";
 
+/// What starts a send's unit: none in a test, so a case's sends run in
+/// the test, where they're kept before it reads them.
+#[cfg(not(test))]
+const SYSTEMD_RUN: &str = "systemd-run";
+#[cfg(test)]
+const SYSTEMD_RUN: &str = "/nonexistent/systemd-run";
+
 /// How long `mycelium send` may take before it's stopped untold, and how
 /// long one that won't stop then has before it's killed.
 const WAITED: [&str; 3] = ["-k", "5", "20"];
 
-/// How many sends are still running, and the signal each gives as it
-/// ends, waited on by [`settle`]. A count rather than the threads
-/// themselves, so one settling can't take another's to wait on and
-/// return while its own still run.
-static SENDING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
-
-/// The longest [`settle`] waits: past each send's own bound, 25 seconds,
-/// so only a send that lost its count, as a panic would, is given up on,
-/// rather than the train never exiting and nothing merging behind it.
-const SETTLED_LONGEST: Duration = Duration::from_secs(30);
-
-/// One running send's share of [`SENDING`], given back as it's dropped,
-/// so a send that panics gives it back too.
-struct Sending;
-
-impl Sending {
-    fn start() -> Self {
-        *SENDING.0.lock().unwrap_or_else(PoisonError::into_inner) += 1;
-        Self
-    }
-}
-
-impl Drop for Sending {
-    fn drop(&mut self) {
-        let (count, ended) = &SENDING;
-        let mut running = count.lock().unwrap_or_else(PoisonError::into_inner);
-        *running = running.saturating_sub(1);
-        ended.notify_all();
-    }
-}
+/// The sends this train has handed to units, so two in the same second
+/// are each a unit of their own name.
+static HANDED: AtomicUsize = AtomicUsize::new(0);
 
 /// The mesh address of whoever asks `ready` now, if any.
 pub(super) fn asker() -> Option<String> {
@@ -82,7 +63,8 @@ pub(super) fn asker() -> Option<String> {
 
 /// The address an asker named by `told`, or on the quest `quest`, is
 /// reached at, lowercased as the mesh names its groups; none for a word
-/// that isn't one, so nothing reaches `mycelium` as an option.
+/// that isn't one, so nothing reaches `mycelium` as an option or a unit's
+/// name as anything but letters and digits.
 fn address(told: Option<&str>, quest: Option<&str>) -> Option<String> {
     let word = told.or_else(|| quest?.rsplit('-').next())?;
     let fits = (4..=LONGEST).contains(&word.len())
@@ -113,78 +95,111 @@ pub(super) fn fell_word(head: &str, branch: &str, why: &str) -> String {
 }
 
 /// Tell `to` `text` on the mesh, keeping it in the train's record under
-/// `root`, on a thread of its own.
+/// `root`, in a unit of its own.
 pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
-    tell_with(root, &[MYCELIUM], to, text);
+    tell_with(root, &[SYSTEMD_RUN], &[MYCELIUM], to, text);
 }
 
-/// [`tell`], by `program` as [`tell_by`] takes it.
-fn tell_with(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
+/// [`tell`], its unit started by `starter` and its send by `program`, each
+/// with its words before those it's given.
+fn tell_with(root: &Path, starter: &[&str], program: &[&str], to: Option<&str>, text: &str) {
     let Some(to) = to else {
         return;
     };
-    let sending = Sending::start();
-    let (owned_root, owned_to, owned_text): (PathBuf, String, String) =
-        (root.into(), to.into(), text.into());
-    let owned_program: Vec<String> = program.iter().map(|&word| word.to_owned()).collect();
-    let spawned = std::thread::Builder::new()
-        .name("merge-net-tell".to_owned())
-        .spawn(move || {
-            let _sending = sending;
-            let program: Vec<&str> = owned_program.iter().map(String::as_str).collect();
-            tell_by(&owned_root, &program, Some(&owned_to), &owned_text);
-        });
-    // A thread the system refuses would otherwise end the train mid-landing
-    // over an fyi, so the send goes here instead, bounded as ever. The
-    // refused closure, and the share it held, are dropped with the error.
-    if spawned.is_err() {
+    let unit = format!(
+        "merge-net-tell-{to}-{}-{}",
+        crate::state::now(),
+        HANDED.fetch_add(1, Ordering::Relaxed)
+    );
+    let cgroup = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
+    let slice = crate::rerun::slice_of(&cgroup).unwrap_or("app.slice");
+    let path = std::env::var("PATH").unwrap_or_default();
+    let (first, rest) = starter.split_first().unwrap_or((&SYSTEMD_RUN, &[]));
+    let handed = Command::new(first)
+        .args(rest)
+        .args(handed_words(&unit, slice, &path))
+        .args(send_words(program, to, text))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success());
+    if handed {
+        keep(
+            root,
+            &json!({"at": crate::state::now(), "to": to, "text": text, "unit": unit}),
+        );
+    } else {
+        // Without a unit, as where the user's manager can't be reached, the
+        // send runs here rather than going untold, bounded as ever.
         tell_by(root, program, Some(to), text);
     }
 }
 
-/// Wait for every send still running, so none is cut short as the train
-/// ends or hands over.
-pub(super) fn settle() {
-    let (count, ended) = &SENDING;
-    let running = count.lock().unwrap_or_else(PoisonError::into_inner);
-    let (left, waited) = ended
-        .wait_timeout_while(running, SETTLED_LONGEST, |running| *running > 0)
-        .unwrap_or_else(PoisonError::into_inner);
-    if waited.timed_out() {
-        let _ = writeln!(
-            std::io::stderr(),
-            "merge-net: {} of the train's tells still ran after {} s, so it went on without them",
-            *left,
-            SETTLED_LONGEST.as_secs()
-        );
-    }
+/// The words before a send that start it as the transient unit `unit`,
+/// in the slice `slice` the train runs in, finding programs by `path`.
+/// It's started without waiting for it, so the train goes on at once. Not
+/// collected, so a send that fails stays among the user's failed units,
+/// to be seen; one that went is unloaded as it ends.
+fn handed_words(unit: &str, slice: &str, path: &str) -> Vec<String> {
+    vec![
+        "--user".to_owned(),
+        "--quiet".to_owned(),
+        "--no-block".to_owned(),
+        format!("--unit={unit}"),
+        format!("--slice={slice}"),
+        format!("--setenv=PATH={path}"),
+        "--description=merge-net tells a rider's asker how it rode".to_owned(),
+        "--".to_owned(),
+    ]
 }
 
-/// Tell `to` `text` by `program`, its words before `send`, as
-/// `mycelium send` takes it.
+/// The words that tell `to` `text` by `program`, its words before `send`,
+/// as `mycelium send` takes it, stopped past [`WAITED`].
+fn send_words(program: &[&str], to: &str, text: &str) -> Vec<String> {
+    let mut words: Vec<String> = ["timeout"]
+        .into_iter()
+        .chain(WAITED)
+        .chain(program.iter().copied())
+        .chain(["send", "--from", "merge-net"])
+        .chain(["--intent", "fyi", "--text", text])
+        .map(str::to_owned)
+        .collect();
+    words.push(format!("peer.{to}"));
+    words
+}
+
+/// Tell `to` `text` by `program` here, waiting for it, keeping whether it
+/// went.
 fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
     let Some(to) = to else {
         return;
     };
-    let sent = Command::new("timeout")
-        .args(WAITED)
-        .args(program)
-        .args(["send", "--from", "merge-net", "--intent", "fyi"])
-        .args(["--text", text, &format!("peer.{to}")])
+    let words = send_words(program, to, text);
+    let sent = Command::new(&words[0])
+        .args(&words[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
         .is_ok_and(|status| status.success());
     // Written rather than printed, since a full disk under the train's log
-    // would panic eprintln, here or in the landing that sends inline.
+    // would panic eprintln, here in the landing that sends.
     if !sent {
         let _ = writeln!(
             std::io::stderr(),
             "merge-net: {to} wasn't told on the mesh: {text}"
         );
     }
-    let line = json!({"at": crate::state::now(), "to": to, "text": text, "sent": sent});
+    keep(
+        root,
+        &json!({"at": crate::state::now(), "to": to, "text": text, "sent": sent}),
+    );
+}
+
+/// Keep `line` in the train's record of tellings under `root`, saying in
+/// its log when it can't be.
+fn keep(root: &Path, line: &Value) {
     let kept = OpenOptions::new()
         .create(true)
         .append(true)
@@ -193,7 +208,8 @@ fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
     if let Err(error) = kept {
         let _ = writeln!(
             std::io::stderr(),
-            "merge-net: telling {to} wasn't kept: {error}"
+            "merge-net: telling {} wasn't kept: {error}",
+            line["to"]
         );
     }
 }
@@ -202,51 +218,66 @@ fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
 mod tests {
     use super::*;
 
-    // A send that panics, as eprintln does on a full disk, gives its share
-    // back as it unwinds, so the train settles rather than never exiting.
-    #[test]
-    fn a_send_that_panics_leaves_the_train_to_settle() {
-        let sending = Sending::start();
-        let panicked = std::thread::spawn(move || {
-            let _sending = sending;
-            panic!("a send that can't write");
-        })
-        .join();
-        assert!(panicked.is_err(), "the stand-in send didn't panic");
-        let began = std::time::Instant::now();
-        settle();
-        assert!(
-            began.elapsed() < SETTLED_LONGEST,
-            "settle waited out its bound on a send that had panicked"
-        );
+    /// The lines of the record of tellings under `root`, parsed.
+    fn kept(root: &Path) -> Vec<Value> {
+        std::fs::read_to_string(folder(root).join("told.jsonl"))
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
     }
 
-    // A send still running holds the train's end until it ends, and its
-    // end wakes the train at once, rather than settle returning mid-send
-    // or waiting out its bound.
+    // A send goes to a unit of its own that the train doesn't wait for, as
+    // systemd-run takes it, and the record names the unit; a unit that
+    // can't be started leaves the send to run here.
     #[test]
-    fn the_train_settles_as_its_send_ends() {
-        let root = super::super::tests::root("told-settles");
+    fn a_telling_is_handed_to_a_unit_of_its_own_or_sent_here_without_one() {
+        let root = super::super::tests::root("told-handed");
         std::fs::create_dir_all(folder(&root)).unwrap();
-        let program = root.join("mycelium");
-        // A send that takes a second, long past settle's start, so a guard
-        // dropped early lets settle return before its line is kept.
-        std::fs::write(&program, "sleep 1\n").unwrap();
-        let stand_in = program.to_string_lossy();
-        tell_with(&root, &["/bin/sh", &stand_in], Some("cgfuht"), "landed");
-        let began = std::time::Instant::now();
-        settle();
-        // A record not yet written reads as no line kept, which the count
-        // below says is what went wrong.
-        let kept = std::fs::read_to_string(folder(&root).join("told.jsonl")).unwrap_or_default();
-        assert_eq!(
-            kept.lines().count(),
-            1,
-            "settle returned before the send it waited on was kept: {kept:?}"
-        );
+        let heard = root.join("heard");
+        // A stand-in read by sh rather than run itself, so no test writing
+        // a program of its own can leave it busy as it starts.
+        let starter = root.join("systemd-run");
+        let script = format!("printf '%s\\n' \"$@\" > '{}'\n", heard.display());
+        std::fs::write(&starter, script).unwrap();
+        let stand_in = starter.to_string_lossy();
+        let starting = ["/bin/sh", &*stand_in];
+        tell_with(&root, &starting, &["mycelium"], Some("cgfuht"), "landed");
+        let said: Vec<String> = std::fs::read_to_string(&heard)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        let at = said.iter().position(|word| word == "--");
+        let (options, sent) = said.split_at(at.unwrap_or(said.len()));
+        let named = |word: &String| word.starts_with("--unit=merge-net-tell-cgfuht-");
         assert!(
-            began.elapsed() < SETTLED_LONGEST,
-            "settle waited out its bound rather than being woken as the send ended"
+            options.iter().any(|word| word == "--no-block")
+                && options.iter().any(named)
+                && options.iter().all(|word| word != "--collect"),
+            "the send's unit wasn't started unwaited, by name and kept if it fails: {options:?}"
+        );
+        // What the send's words are, mycelium's own, the case below pins.
+        assert_eq!(
+            sent[1..],
+            send_words(&["mycelium"], "cgfuht", "landed")[..],
+            "the unit wasn't given the send, bounded"
+        );
+        assert_eq!(
+            sent[1..5],
+            ["timeout", "-k", "5", "20"],
+            "the send wasn't bounded"
+        );
+        tell_with(&root, &["/bin/false"], &[MYCELIUM], Some("ncfyok"), "fell");
+        let lines = kept(&root);
+        assert!(
+            lines.len() == 2
+                && lines[0]["unit"]
+                    .as_str()
+                    .is_some_and(|unit| options.contains(&format!("--unit={unit}")))
+                && lines[1]["sent"] == false
+                && lines[1]["to"] == "ncfyok",
+            "a handed send didn't name its unit, or one no unit took wasn't sent here: {lines:?}"
         );
         std::fs::remove_dir_all(&root).unwrap();
     }
@@ -282,8 +313,6 @@ mod tests {
         let root = super::super::tests::root("told-by");
         std::fs::create_dir_all(folder(&root)).unwrap();
         let heard = root.join("heard");
-        // A stand-in read by sh rather than run itself, so no test writing
-        // a program of its own can leave it busy as it starts.
         let program = root.join("mycelium");
         let script = format!("printf '%s\\n' \"$@\" > '{}'\n", heard.display());
         std::fs::write(&program, script).unwrap();
@@ -303,11 +332,7 @@ mod tests {
         );
         tell_by(&root, &[MYCELIUM], Some("cgfuht"), &fell);
         tell_by(&root, &[MYCELIUM], None, "nobody");
-        let kept = std::fs::read_to_string(folder(&root).join("told.jsonl")).unwrap();
-        let lines: Vec<serde_json::Value> = kept
-            .lines()
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect();
+        let lines = kept(&root);
         assert_eq!(
             lines.len(),
             2,

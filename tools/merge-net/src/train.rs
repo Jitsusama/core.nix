@@ -518,7 +518,6 @@ pub fn ride(url: &str) -> Result<ExitCode, String> {
     let ridden = ride_from(&root, url);
     right_of_way::run_ends(&root);
     way(&root, &Ended::Otherwise);
-    told::settle();
     ridden
 }
 
@@ -545,8 +544,6 @@ fn go_on_as_installed(root: &Path) {
             "merge-net: another merge-net is installed, so the train goes on as {}",
             newer.display()
         );
-        // The build it goes on as holds none of this one's sends.
-        told::settle();
         println!("merge-net: {}, so it goes on as it is", hand_over(&newer));
     }
 }
@@ -623,13 +620,6 @@ fn ride_from(root: &Path, url: &str) -> Result<ExitCode, String> {
     loop {
         let waiting = riders(&root);
         if waiting.is_empty() {
-            // The sends still running are waited for here, while the unit
-            // still reads as going, so a change that boards in the wait is
-            // ridden rather than left aboard a train that has stopped.
-            told::settle();
-            if !riders(&root).is_empty() {
-                continue;
-            }
             println!("merge-net: no one waits on the train");
             return Ok(ExitCode::SUCCESS);
         }

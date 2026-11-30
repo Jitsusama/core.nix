@@ -140,10 +140,8 @@ fn pathdiff(path: &Path, from: &Path) -> PathBuf {
     relative.join(path.strip_prefix("/").unwrap())
 }
 
-/// Whom the train under `root` told what, once its sends end, in the
-/// order of whom, since each goes on a thread of its own.
+/// Whom the train under `root` told what, in the order of whom.
 fn told(root: &Path) -> Vec<(String, String)> {
-    told::settle();
     let kept = fs::read_to_string(folder(root).join("told.jsonl")).unwrap();
     let mut told: Vec<(String, String)> = kept
         .lines()
