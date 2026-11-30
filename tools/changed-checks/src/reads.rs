@@ -96,11 +96,16 @@ pub enum Touched {
 
 impl Reads {
     /// What `trace`, strace's with `-y`, says was read under `source`, the
-    /// flake's store path; or the first line naming it that can't be put to
-    /// a path, as far as [`LINE_SHOWN`] says, since one keep's trace in ten
-    /// held such a line on 13 November and the same commit traced again
-    /// held none.
-    pub fn traced(trace: &str, source: &str) -> Result<Self, String> {
+    /// flake's store path, with the inputs read as far as
+    /// [`inputs::trusted`] trusts them by `known`, the lock's; or the first
+    /// line naming it that can't be put to a path, as far as [`LINE_SHOWN`]
+    /// says, since one keep's trace in ten held such a line on 13 November
+    /// and the same commit traced again held none.
+    pub fn traced(
+        trace: &str,
+        source: &str,
+        known: Option<&BTreeSet<String>>,
+    ) -> Result<Self, String> {
         let mut reads = Self::default();
         let mut inputs = BTreeSet::new();
         for line in trace.lines() {
@@ -111,24 +116,8 @@ impl Reads {
                     .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
             }
         }
-        reads.inputs = Some(inputs);
+        reads.inputs = inputs::trusted(inputs, known);
         Ok(reads)
-    }
-
-    /// Keep the inputs read only when each is one the lock names, `known`
-    /// by its source's store path: one it doesn't name says the paths were
-    /// worked out otherwise than Nix does, so none can be trusted. Nor can
-    /// none read at all, since every check reads nixpkgs: Nix read them by
-    /// some other path than their sources', which the trace didn't follow.
-    pub(crate) fn inputs_known(&mut self, known: Option<&BTreeSet<String>>) {
-        let trusted = known.is_some_and(|known| {
-            self.inputs
-                .as_ref()
-                .is_some_and(|inputs| !inputs.is_empty() && inputs.is_subset(known))
-        });
-        if !trusted {
-            self.inputs = None;
-        }
     }
 
     /// Take what one line of the trace read, or say it can't be read.
@@ -651,9 +640,8 @@ fn traced(
             let said: Derivations = serde_json::from_str(&ran?)
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))?;
             let text = text.map_err(|error| format!("{}: {error}", trace.display()))?;
-            let mut reads = Reads::traced(&text, &source)
+            let reads = Reads::traced(&text, &source, known.as_ref())
                 .map_err(|line| format!("a line of the trace names no path it read: {line}"))?;
-            reads.inputs_known(known.as_ref());
             // Every evaluation of the flake reads its flake.nix, so a trace
             // without it didn't see the evaluation.
             if !reads.read.contains("flake.nix") {

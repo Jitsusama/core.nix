@@ -319,6 +319,52 @@ fn a_gate_whose_change_reaches_what_the_vm_tests_read_evaluates_them() {
     }
 }
 
+/// A lock of two inputs, `a` and `b`, locked to the NAR hashes `hashes`.
+fn lock_of(hashes: (&str, &str)) -> String {
+    format!(
+        r#"{{"nodes": {{"root": {{"inputs": {{"a": "a", "b": "b"}}}},
+            "a": {{"locked": {{"narHash": "{0}"}}}}, "b": {{"locked": {{"narHash": "{1}"}}}}
+        }}, "root": "root", "version": 7}}"#,
+        hashes.0, hashes.1
+    )
+}
+
+#[test]
+fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated() {
+    for (after, reached) in [(("a1", "b2"), false), (("a2", "b1"), true)] {
+        let stand_in = StandIn::new("reads-input");
+        stand_in.checks("base", BASE);
+        // The VM test opens input a's flake.nix, and nothing of b.
+        let a = format!("/nix/store/{}-source", "a".repeat(32));
+        let opened = format!("openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 9\n");
+        fs::write(stand_in.path("trace"), format!("{TRACE}{opened}")).expect("written");
+        for (hash, letter) in [("a1", 'a'), ("a2", 'c'), ("b1", 'b'), ("b2", 'd')] {
+            let placed = format!("/nix/store/{}-source", letter.to_string().repeat(32));
+            fs::write(stand_in.path(&format!("fixed.{hash}")), placed).expect("written");
+        }
+        fs::create_dir_all(stand_in.path("source")).expect("made");
+        let before = lock_of(("a1", "b1"));
+        fs::write(stand_in.path("source/flake.lock"), &before).expect("written");
+        fs::write(stand_in.path("lock.0123456789abcdef0123"), &before).expect("written");
+        let ran = stand_in.run(&KEEPING);
+        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        stand_in.checks("working", WORKING);
+        fs::write(stand_in.path("diff"), "M\tflake.lock\n").expect("written");
+        fs::create_dir_all(stand_in.path("repo")).expect("made");
+        fs::write(stand_in.path("repo/flake.lock"), lock_of(after)).expect("written");
+
+        let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
+
+        assert!(ran.status.success(), "{}", text(&ran.stderr));
+        assert_eq!(
+            text(&ran.stdout).contains("changed  vm-x\n"),
+            reached,
+            "moving {after:?} should reach the VM test: {reached}; it said {}",
+            text(&ran.stdout)
+        );
+    }
+}
+
 #[test]
 fn a_record_made_from_another_tree_or_a_change_git_cant_name_evaluates_them() {
     for (test, odd) in [("reads-tree", "tree"), ("reads-rename", "diff")] {

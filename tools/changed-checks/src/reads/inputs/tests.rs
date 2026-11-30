@@ -65,6 +65,30 @@ fn a_lock_that_moved_more_than_where_inputs_are_locked_reaches_every_check() {
 }
 
 #[test]
+fn a_moved_input_that_isnt_a_flake_reaches_every_check() {
+    // Used as a path alone, as neovim-pi's source is, nothing opens it as
+    // a check evaluates, so no trace says which checks read it.
+    let not_a_flake =
+        |hash: &str| lock(("one", hash)).replacen(r#""b": {"#, r#""b": {"flake": false, "#, 1);
+    assert_eq!(
+        moved(&not_a_flake("two"), &not_a_flake("three"), &at),
+        None,
+        "an input that isn't a flake moved alone"
+    );
+    assert_eq!(
+        moved(&not_a_flake("two"), &lock(("one", "two")), &at),
+        None,
+        "an input becoming a flake moved alone"
+    );
+    let a_moved = not_a_flake("two").replacen(r#""one""#, r#""four""#, 2);
+    assert_eq!(
+        moved(&not_a_flake("two"), &a_moved, &at),
+        Some(BTreeSet::from(["/nix/store/one-source".to_owned()])),
+        "a flake moved beside an unmoved input that isn't one reached more than its readers"
+    );
+}
+
+#[test]
 fn a_moved_input_whose_source_cant_be_said_reaches_every_check() {
     let unhashed = lock(("one", "three")).replacen(r#", "narHash": "three""#, "", 1);
     assert_eq!(
@@ -82,6 +106,30 @@ fn a_moved_input_whose_source_cant_be_said_reaches_every_check() {
         moved(&lock(("one", "two")), &lock(("one", "three")), &|_| None),
         None,
         "a source nix-store couldn't place moved alone"
+    );
+}
+
+#[test]
+fn inputs_are_trusted_only_when_the_lock_names_each_and_one_was_read() {
+    let paths = |hashes: &[&str]| -> BTreeSet<String> {
+        hashes.iter().filter_map(|hash| at(hash)).collect()
+    };
+    let known = paths(&["one", "two"]);
+    assert_eq!(
+        trusted(paths(&["one"]), Some(&known)),
+        Some(paths(&["one"])),
+        "known inputs weren't kept"
+    );
+    for (read, why) in [
+        (paths(&["one", "three"]), "an input the lock doesn't name"),
+        (paths(&[]), "no input read"),
+    ] {
+        assert_eq!(trusted(read, Some(&known)), None, "{why} was trusted");
+    }
+    assert_eq!(
+        trusted(paths(&["one"]), None),
+        None,
+        "a lock that can't be read trusted inputs"
     );
 }
 

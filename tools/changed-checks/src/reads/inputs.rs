@@ -6,7 +6,9 @@
 //! checks, and the keeper copied no check's reads forward. Counted by
 //! closure, 72 to 141 of them hold a mycelium derivation. A trace sees each
 //! input an evaluation reads by the store path its source sits at, since
-//! an input is a flake and using any of it reads its `flake.nix` there.
+//! using any of a flake reads its `flake.nix` there. An input that isn't
+//! a flake (`flake = false`, as neovim-pi and qmk are) may be used only as
+//! a path no evaluation opens, so a lock moving one reaches every check.
 //! The lock gives each input's source by its NAR hash, and Nix puts a
 //! source with that hash at one store path, which `nix-store
 //! --print-fixed-path` says.
@@ -17,7 +19,7 @@
 //! moved input names no NAR hash, whose store path can't be said. A trace
 //! holding a source the lock doesn't name says its paths came otherwise
 //! than from the lock, so that record trusts no input it read
-//! (`Reads::inputs_known`).
+//! ([`trusted`]).
 
 use std::collections::BTreeSet;
 
@@ -51,6 +53,20 @@ pub fn sources_in<'a>(line: &'a str, own: &'a str) -> impl Iterator<Item = Strin
     })
 }
 
+/// The inputs a trace read, `read`, kept only when each is one the lock
+/// names, `known` by its source's store path: one it doesn't name says the
+/// paths were worked out otherwise than Nix does, so none can be trusted.
+/// Nor can none read at all, since every check reads nixpkgs: Nix read them
+/// by some other path than their sources', which the trace didn't follow.
+pub fn trusted(
+    read: BTreeSet<String>,
+    known: Option<&BTreeSet<String>>,
+) -> Option<BTreeSet<String>> {
+    known
+        .is_some_and(|known| !read.is_empty() && read.is_subset(known))
+        .then_some(read)
+}
+
 /// What a change to the lock moved, from `before`'s text to `after`'s: the
 /// store path of each moved input's source before it, or nothing when the
 /// change reaches every check.
@@ -70,6 +86,9 @@ pub fn moved(
             return None;
         }
         if was.get("locked") != now.get("locked") {
+            if !is_flake(was) {
+                return None;
+            }
             moved.insert(stored(narred(was)?)?);
         }
     }
@@ -142,6 +161,12 @@ fn without_locked(node: &Value) -> Value {
         node.remove("original");
     }
     node
+}
+
+/// Whether a node is a flake, which a lock says otherwise of as
+/// `"flake": false`.
+fn is_flake(node: &Value) -> bool {
+    node.get("flake") != Some(&Value::Bool(false))
 }
 
 /// The NAR hash a node is locked to.

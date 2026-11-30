@@ -13,7 +13,7 @@ fn read_by(check: &str) -> Reads {
         .split("== ")
         .find_map(|section| section.strip_prefix(&format!("{check}\n")))
         .unwrap_or_else(|| panic!("traced.txt traces no {check}"));
-    Reads::traced(section, SOURCE)
+    Reads::traced(section, SOURCE, None)
         .unwrap_or_else(|line| panic!("{check}'s trace wasn't read at {line}"))
 }
 
@@ -156,7 +156,7 @@ fn a_line_under_the_source_that_names_no_path_plainly_is_said_and_nothing_read()
     ] {
         let trace = format!("openat(AT_FDCWD</tmp>, {source}/a.nix\", O_RDONLY) = 3\n{line}\n");
         assert_eq!(
-            Reads::traced(&trace, SOURCE),
+            Reads::traced(&trace, SOURCE, None),
             Err(line.clone()),
             "{line} was read, or not said"
         );
@@ -166,7 +166,7 @@ fn a_line_under_the_source_that_names_no_path_plainly_is_said_and_nothing_read()
 #[test]
 fn a_long_line_that_cant_be_read_is_said_only_in_part() {
     let line = format!("chdir(\"{SOURCE}/{}\") = 0", "a".repeat(400));
-    let said = Reads::traced(&line, SOURCE).expect_err("a chdir was read");
+    let said = Reads::traced(&line, SOURCE, None).expect_err("a chdir was read");
     assert_eq!(said.chars().count(), LINE_SHOWN, "said: {said}");
     assert!(line.starts_with(&said), "{said} isn't the line's start");
 }
@@ -178,7 +178,7 @@ fn a_split_call_counts_as_read_and_missing_and_the_process_number_is_passed_over
          4242 <... newfstatat resumed>0x7ffd, 0) = 0\n\
          4243 openat(7<{SOURCE}/set>, \"e.txt\", O_RDONLY|O_CLOEXEC) = 8<{SOURCE}/set/e.txt>\n"
     );
-    let reads = Reads::traced(&trace, SOURCE).expect("read");
+    let reads = Reads::traced(&trace, SOURCE, None).expect("read");
     assert!(
         reads.reached_by("a.nix", Changed, &STAYED),
         "a split call's path"
@@ -277,35 +277,22 @@ fn a_trace_names_each_input_read_but_the_flakes_own_source() {
         a = input('a'),
         b = input('b'),
     );
-    let reads = Reads::traced(&trace, SOURCE).expect("read");
+    let known = BTreeSet::from([input('a'), input('b'), input('c')]);
+    let reads = Reads::traced(&trace, SOURCE, Some(&known)).expect("read");
     assert_eq!(
         reads.inputs,
         Some(BTreeSet::from([input('a'), input('b')])),
         "the inputs read"
     );
     assert!(reads.read.contains("flake.nix"), "the flake's own file");
-}
-
-#[test]
-fn inputs_are_trusted_only_when_the_lock_names_each_and_one_was_read() {
-    let known = BTreeSet::from([input('a'), input('b')]);
-    let mut reads = reading(Some(&['a']));
-    reads.inputs_known(Some(&known));
-    assert_eq!(reads, reading(Some(&['a'])), "known inputs weren't kept");
-    for (inputs, why) in [
-        (reading(Some(&['a', 'c'])), "an input the lock doesn't name"),
-        (reading(Some(&[])), "no input read"),
+    let unknown = BTreeSet::from([input('a')]);
+    for (known, why) in [
+        (Some(&unknown), "an input the lock doesn't name"),
+        (None, "no lock"),
     ] {
-        let mut reads = inputs;
-        reads.inputs_known(Some(&known));
-        assert_eq!(reads.inputs, None, "{why} was trusted");
+        let reads = Reads::traced(&trace, SOURCE, known).expect("read");
+        assert_eq!(reads.inputs, None, "a trace with {why} trusted its inputs");
     }
-    let mut reads = reading(Some(&['a']));
-    reads.inputs_known(None);
-    assert_eq!(
-        reads.inputs, None,
-        "a lock that can't be read trusted inputs"
-    );
 }
 
 #[test]
