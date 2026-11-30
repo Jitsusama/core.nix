@@ -3020,8 +3020,8 @@ in
               };
             };
           };
-          # The same machine handed the models budget, which lends models
-          # from it as surely as a budget it borrows through.
+          # The same machine handed the models budget, refused with no
+          # usd_a_day, since its calls skip the lender's caps.
           handsModels = forgeOnly // {
             vms = [
               (
@@ -3124,7 +3124,8 @@ in
         && warnsOf unpriced "${budgetWarned},"
         && warnsOf alsoModels "jitsusama.mycelium.lend.vms' agents- names no usd_a_day"
         && !warnsOf forgeOnly vmWarned
-        && warnsOf handsModels "jitsusama.mycelium.lend.vms' agents- names no usd_a_day"
+        && refuses handsModels "jitsusama.mycelium.lend.vms hands a budget to a machine naming no usd_a_day"
+        && takes (handsModels // { vms = map (machine: machine // { usd_a_day = 5; }) handsModels.vms; })
         && !warnsOf forgeOnly "jitsusama.mycelium.lend.budgets.forge"
         # Each lend warned of still meets every assertion, so its machine
         # builds and lends what it can.
@@ -3134,7 +3135,6 @@ in
           unpriced
           alsoModels
           forgeOnly
-          handsModels
         ]
         &&
           lendWarned lending == [

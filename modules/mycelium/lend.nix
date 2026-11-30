@@ -115,7 +115,9 @@ lib.types.submodule {
                 that machine's runtime folder, and a machine's own lend asks
                 by a budget's name, so the budget handed is the one it asks
                 by. A hand lapses 25 minutes after it was last sent, and
-                `mycelium lend cut` takes it back at once.
+                `mycelium lend cut` stops the machine lending from it at
+                once; the machine still knows the key, so only rotating it
+                recalls it. A machine handed one needs a `usd_a_day`.
               '';
             };
           };
