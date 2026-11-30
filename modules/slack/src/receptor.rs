@@ -10,10 +10,11 @@
 //! asked of Slack, so it adds no query and no token. Only counts, fixed
 //! words and changes leave, each change as `owner/name#N` alone, with the
 //! realm's owners so mycelium can refuse any other. A change is named
-//! only from a link's own address, `https://HOST/OWNER/NAME/pull/N`, never
-//! from its label, which a sender writes as they please; no text, sender,
-//! conversation or id is ever an argument, so nothing a message says
-//! reaches the node but the name of a change it links to. mycelium is run
+//! only from a link's own address, `https://HOST/OWNER/NAME/pull/N` or one
+//! of its tabs, never from its label, which a sender writes as they
+//! please; no text, sender, conversation or id is ever an argument, so
+//! nothing a message says reaches the node but the name of a change it
+//! links to. mycelium is run
 //! by its store path, by the speaker every daemon's receptors share
 //! (../receptor-say).
 //!
@@ -149,6 +150,51 @@ impl Crowding {
     }
 }
 
+/// Why mycelium refused the receptor's last say, if it did, so a node
+/// down for an hour is said as it goes and as it comes back, not every
+/// round, and a second fault behind the first is said rather than read
+/// as it. receptor-say words each fault alike every round it lasts. A
+/// start says its first round either way, since what a run before it
+/// said last is in the journal, unknown here, and may be a refusal.
+#[derive(Debug, Default)]
+pub struct Refusals(Last);
+
+/// What `Refusals` said last.
+#[derive(Debug, Default)]
+enum Last {
+    #[default]
+    Unsaid,
+    Taken,
+    Refused(String),
+}
+
+/// What a say changed, as `Refusals` tells it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Turn<'a> {
+    /// Refused, for the first time or for a reason not the last.
+    Refused(&'a str),
+    /// Taken, first or after a refusal.
+    Taken,
+}
+
+impl Refusals {
+    /// What a say refused for `why`, or taken, changes: nothing while the
+    /// same refusal or taking lasts.
+    #[must_use]
+    pub fn after<'a>(&mut self, why: Option<&'a str>) -> Option<Turn<'a>> {
+        let same = match (&self.0, why) {
+            (Last::Taken, None) => true,
+            (Last::Refused(last), Some(why)) => last == why,
+            _ => false,
+        };
+        if same {
+            return None;
+        }
+        self.0 = why.map_or(Last::Taken, |why| Last::Refused(why.to_owned()));
+        Some(why.map_or(Turn::Taken, Turn::Refused))
+    }
+}
+
 /// The changes named, as `asked`, and whether another was left out past
 /// the most, the oldest. Anyone who can write to Joel can link that many,
 /// pushing a real review request out, so the daemon says it rather than
@@ -181,10 +227,13 @@ fn reading(said: &Said, hosts: &Hosts, owners: &Owners) -> (Vec<String>, bool) {
 /// The pull request `link` names, as `owner/name#N`: none unless it's a
 /// declared host's link to a pull request by its number, of an owner and
 /// a name mycelium takes. A query or a fragment after it is let go, as a
-/// link to one of its comments carries.
+/// link to one of its comments carries, and so is one of its own tabs, as
+/// `tab` reads them.
 fn spelled(link: &str, hosts: &Hosts) -> Option<String> {
     let rest = link.strip_prefix("https://")?;
     let rest = rest.split(['?', '#']).next()?;
+    // A slash closing the path leads where the path does.
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
     let (host, path) = rest.split_once('/')?;
     if !hosts.hold(host) {
         return None;
@@ -192,7 +241,7 @@ fn spelled(link: &str, hosts: &Hosts) -> Option<String> {
     let mut path = path.split('/');
     let (owner, name) = (path.next()?, path.next()?);
     let (pull, number) = (path.next()?, path.next()?);
-    let sound = path.next().is_none()
+    let sound = tab(&path.collect::<Vec<_>>())
         && pull == "pull"
         && !number.is_empty()
         && number.bytes().all(|digit| digit.is_ascii_digit())
@@ -201,6 +250,18 @@ fn spelled(link: &str, hosts: &Hosts) -> Option<String> {
         && named(owner)
         && named(name);
     sound.then(|| format!("{owner}/{name}#{number}"))
+}
+
+/// Whether `rest`, the path after a pull request's number, is the pull
+/// request itself or one of its tabs: its files, its checks, its commits
+/// or one commit among them, by its hexadecimal name. Nothing else is,
+/// since a browser reads `..` there as leading to another change.
+fn tab(rest: &[&str]) -> bool {
+    match rest {
+        [] | ["files" | "checks" | "commits"] => true,
+        ["commits", commit] => !commit.is_empty() && commit.bytes().all(|b| b.is_ascii_hexdigit()),
+        _ => false,
+    }
 }
 
 /// How many there are, as mycelium counts.
@@ -292,6 +353,12 @@ impl Receptor {
     /// reads a long conversation in part for as long as it stays unread,
     /// and holding the names back for that long would lose a new review
     /// request rather than tell one twice.
+    ///
+    /// What it costs: a request that comes and is read in Slack while it
+    /// holds is never named, since only messages still waiting are, where
+    /// otherwise one read within a round goes unnamed. And it's kept by the
+    /// process, so one that keeps failing within its first rounds holds
+    /// them back each start, each failure in its journal.
     fn holds(&self, said: &Said) -> bool {
         !said.whole && !self.named.get() && self.held.get() < HELD_ROUNDS
     }
