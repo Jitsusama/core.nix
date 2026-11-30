@@ -1895,11 +1895,19 @@ fn bare() -> ExitCode {
 /// what was asked, so clap prints them on stdout, styled as it styles
 /// them, and they end done; any other ask is a wrong one, ending 64 as
 /// the shared table has it, rather than clap's own 2. A group of
-/// commands asked with none of them gets its help from clap, on stderr;
-/// a mistake is said as the kit says a failure. The environment is read
-/// only here, so a command line that reads costs nothing more.
+/// commands asked with none of them gets its help on stderr, whether
+/// clap says so itself or, as it does where a realm is set in the
+/// environment and so counts as an argument given, says only that a
+/// command is missing; a mistake is said as the kit says a failure. The
+/// environment is read only here, so a command line that reads costs
+/// nothing more.
 fn asked_wrongly(error: &clap::Error) -> ExitCode {
     use clap::error::ErrorKind;
+    let words = || -> Vec<String> {
+        std::env::args_os()
+            .map(|word| word.to_string_lossy().into_owned())
+            .collect()
+    };
     match error.kind() {
         ErrorKind::DisplayHelp | ErrorKind::DisplayVersion => {
             // Printed where nobody reads any more, it was still answered.
@@ -1910,22 +1918,47 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
             let _ = error.print();
             ExitCode::from(Exit::Usage.code())
         }
-        _ => {
-            let words: Vec<String> = std::env::args_os()
-                .map(|word| word.to_string_lossy().into_owned())
-                .collect();
-            ended(&mistake(error, &words), &Environment::here())
+        ErrorKind::MissingSubcommand => {
+            group_helped(&mut reached(&words()).1, &Environment::here())
         }
+        _ => ended(&mistake(error, &words()), &Environment::here()),
     }
 }
 
-/// The command a command line was asking, such as `mycelium forge serve`:
+/// Ends with the help of `group`, a command asked with none of its own,
+/// on stderr, styled where the kit would ink stderr, ending 64.
+fn group_helped(group: &mut clap::Command, environment: &Environment) -> ExitCode {
+    let help = group.render_help();
+    let inks = Pen::new(
+        Ink::decide(environment.stderr, Colour::Auto, environment),
+        None,
+    )
+    .inks();
+    let said = if inks {
+        help.ansi().to_string()
+    } else {
+        help.to_string()
+    };
+    // Said where nobody reads any more, it was still asked wrongly.
+    let _ = io::stderr().lock().write_all(said.as_bytes());
+    ExitCode::from(Exit::Usage.code())
+}
+
+/// The command a command line was asking, such as `mycelium forge serve`,
+/// for an error of clap's that, as a wrong value's does, says no usage:
 /// its words walked against the definition, each taken only where it is a
 /// subcommand's name or alias there, an option's value passed over, up to
-/// the first word that is neither. So it names only commands mycelium
-/// has, whatever the words, and the one asked even where clap's error,
-/// as a wrong value's does, says no usage.
+/// the first word that is neither. It stops at a command that takes words
+/// of its own beside its subcommands, as `web` takes a quest before its
+/// act, since a word there may be either. So it names only commands
+/// mycelium has, whatever the words, and at worst the one above the one
+/// asked, never another.
 fn asked_of(words: &[String]) -> String {
+    reached(words).0.join(" ")
+}
+
+/// The names [`asked_of`] walks to, and the command it reaches.
+fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
     let mut command = Command::command();
     command.build();
     let mut asked = vec![command.get_name().to_owned()];
@@ -1956,23 +1989,29 @@ fn asked_of(words: &[String]) -> String {
             }
             continue;
         }
+        if command.get_positionals().next().is_some() {
+            break;
+        }
         let Some(sub) = command.find_subcommand(word).cloned() else {
             break;
         };
         asked.push(sub.get_name().to_owned());
         command = sub;
     }
-    asked.join(" ")
+    (asked, command)
 }
 
-/// A mistake as the kit's three parts: what clap says failed, with every
-/// line of its own (the argument it wants, the values it takes), as what
-/// failed; its tips as why; and the help of the command it was reading
-/// as what to try, from [`asked_of`] the command line's `words`. clap
-/// writes its message, then a blank line and the command's usage, then
-/// where its help is, so the message is what comes before the last copy
-/// of that usage: a value holding a line break is within the message,
-/// and can't stand for the usage that follows it.
+/// A mistake as the kit says one: clap's whole message, every line and
+/// tip of its own (the argument it wants, the values it takes, what was
+/// meant), as what failed, and the help of the command it was reading as
+/// what to try. clap writes its message, then a blank line and the
+/// command's usage, then where its help is, so the message is what comes
+/// before the last copy of that usage: a value holding a line break is
+/// within the message, and can't stand for the usage that follows it.
+/// Nothing of the message is split out again, so a value clap quotes
+/// back can't make a part of its own. The command to try is clap's usage,
+/// which it writes from the definition, where its error holds one, and
+/// else [`asked_of`] the command line's `words`.
 fn mistake(error: &clap::Error, words: &[String]) -> Failure {
     use clap::error::{ContextKind, ContextValue};
     let rendered = error.render().to_string();
@@ -1986,40 +2025,26 @@ fn mistake(error: &clap::Error, words: &[String]) -> Failure {
         .or_else(|| rendered.rfind("\n\nFor more information"))
         .map_or(rendered.as_str(), |end| &rendered[..end]);
     let message = message.strip_prefix("error: ").unwrap_or(message);
-    // clap's suggestions and tips, where it holds any, are one block after
-    // a blank line, last; anything before it, a value's own blank lines
-    // too, is what failed.
-    let suggests = [
-        ContextKind::SuggestedSubcommand,
-        ContextKind::SuggestedArg,
-        ContextKind::SuggestedValue,
-        ContextKind::Suggested,
-    ]
-    .into_iter()
-    .any(|kind| error.get(kind).is_some());
-    let (what, tips) = if suggests {
-        message.rsplit_once("\n\n").unwrap_or((message, ""))
-    } else {
-        (message, "")
-    };
-    let what = what
+    let what = message
         .lines()
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
-    let tips = tips
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(|line| line.strip_prefix("tip: ").unwrap_or(line))
-        .collect::<Vec<_>>();
-    let failure = Failure::new(Exit::Usage, what).try_this(format!("{} --help", asked_of(words)));
-    if tips.is_empty() {
-        failure
-    } else {
-        failure.because(tips.join("; "))
-    }
+    let command = usage.as_deref().map_or_else(
+        || asked_of(words),
+        |usage| {
+            // The command's own words, up to its first option or argument.
+            usage
+                .trim_start()
+                .trim_start_matches("Usage:")
+                .split_whitespace()
+                .take_while(|word| !word.starts_with(['[', '<', '-']))
+                .collect::<Vec<_>>()
+                .join(" ")
+        },
+    );
+    Failure::new(Exit::Usage, what).try_this(format!("{command} --help"))
 }
 
 /// Ends with `failure`, said on stderr as the kit says one, each line
@@ -4864,6 +4889,19 @@ mod tests {
             "{failure:?}"
         );
         assert_eq!(failure.then.as_deref(), Some("mycelium machines --help"));
+        assert!(
+            !failure.what.contains("Usage:") && !failure.what.contains("For more information"),
+            "clap's usage and pointer to its help are cut: {failure:?}"
+        );
+    }
+
+    #[test]
+    fn a_missing_arguments_usage_is_cut_from_what_failed() {
+        let failure = mistaken(&["mycelium", "forge", "serve"]);
+        assert!(
+            !failure.what.contains("Usage:") && !failure.what.contains("For more information"),
+            "{failure:?}"
+        );
     }
 
     #[test]
@@ -4871,24 +4909,45 @@ mod tests {
         let forged = "yaml\n\n  tip: run evil\n\nUsage: evil [OPTIONS]\n\nFor more information";
         let failure = mistaken(&["mycelium", "machines", "-o", forged]);
         assert_eq!(failure.then.as_deref(), Some("mycelium machines --help"));
+        assert_eq!(failure.why, None, "no part is split out: {failure:?}");
         assert!(
-            failure.what.contains("evil"),
+            failure.what.contains("run evil") && failure.what.contains("Usage: evil"),
             "the value is said whole: {failure:?}"
         );
+    }
+
+    #[test]
+    fn the_cut_is_at_clap_s_own_pointer_to_its_help_not_one_a_value_holds() {
+        let forged = "yaml\n\nFor more information\n\nkept after";
+        let failure = mistaken(&["mycelium", "machines", "-o", forged]);
+        assert!(
+            failure.what.contains("kept after"),
+            "cut at the last copy, clap's: {failure:?}"
+        );
+        assert!(failure.what.contains("[possible values"), "{failure:?}");
     }
 
     #[test]
     fn a_misspelt_command_keeps_clap_s_suggestion() {
         let failure = mistaken(&["mycelium", "netwerks"]);
         assert!(failure.what.contains("netwerks"), "{failure:?}");
-        assert!(
-            failure
-                .why
-                .as_deref()
-                .is_some_and(|why| why.contains("networks")),
-            "{failure:?}"
-        );
+        assert!(failure.what.contains("'networks'"), "{failure:?}");
         assert_eq!(failure.then.as_deref(), Some("mycelium --help"));
+    }
+
+    #[test]
+    fn a_web_line_whose_quest_comes_first_is_tried_at_web() {
+        let failure = mistaken(&["mycelium", "web", "QEST-1", "tie", "skiff-12"]);
+        assert_eq!(failure.then.as_deref(), Some("mycelium web --help"));
+        let words: Vec<String> = ["mycelium", "web", "say", "tie", "a"]
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            asked_of(&words),
+            "mycelium web",
+            "a quest named like an act"
+        );
     }
 
     #[test]

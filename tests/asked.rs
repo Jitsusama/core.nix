@@ -87,14 +87,39 @@ fn a_missing_argument_is_named() {
 fn a_group_asked_with_none_of_its_commands_shows_its_help_and_is_asked_wrongly() {
     for realm in REALMS {
         let ran = mycelium(&["lend"], realm);
-        assert_eq!(ran.status.code(), Some(64), "{realm:?}");
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
         assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+        // The help itself, not a line saying a command is missing, which
+        // clap says alone where the realm counts as an argument given.
         assert!(
-            said(&ran.stderr).contains("mycelium lend"),
-            "{realm:?}: {}",
-            said(&ran.stderr)
+            stderr.contains("Usage: mycelium lend") && stderr.contains("Commands:"),
+            "{realm:?}: {stderr}"
         );
+        assert!(stderr.contains("serve"), "{realm:?}: {stderr}");
     }
+}
+
+#[test]
+fn a_journal_stream_inherited_onto_another_stderr_marks_no_line() {
+    // Held programs and services pass JOURNAL_STREAM on to what they
+    // start, so a wrong ask with stderr on a pipe of its own is said
+    // plainly, the journal's marks only where stderr is the journal's.
+    let home = tempfile::tempdir().expect("a home");
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .arg("netwerks")
+        .env("HOME", home.path())
+        .env("NO_COLOR", "1")
+        .env("JOURNAL_STREAM", "0:0")
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("COLUMNS")
+        .output()
+        .expect("mycelium runs");
+    let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "{stderr}");
+    assert!(!stderr.contains("<3>"), "no journal marks: {stderr}");
+    assert!(stderr.contains("netwerks"), "{stderr}");
 }
 
 #[test]
