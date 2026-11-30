@@ -487,6 +487,28 @@ in
 
   # The shaper makes the IFBs it needs, one per link; the module's own two
   # would only sit there.
+  # Every account's session keeps whether a call is on in its runtime
+  # folder, where the shaper reads it (src/heard.rs in modules/calls says
+  # why). It's the shaper's own need, so the shaper brings it for every
+  # account, rather than a home module an account might lack and leave
+  # the shaper unsure for good. It follows PipeWire, as wifid-calls
+  # does, since it has nothing to read without it, and the session wants
+  # it too, so a switch that brings it in starts it while PipeWire runs.
+  config.systemd.user.services.calls-heard = {
+    description = "Keeps whether a call is on where the shaper reads it";
+    after = [ "pipewire.service" ];
+    bindsTo = [ "pipewire.service" ];
+    wantedBy = [
+      "pipewire.service"
+      "default.target"
+    ];
+    serviceConfig = {
+      ExecStart = "${callIsOn}/bin/calls-heard";
+      Restart = "always";
+      RestartSec = 2;
+    };
+  };
+
   config.boot.extraModprobeConfig = "options ifb numifbs=0";
 
   # udev gives every new link systemd's default .link, whose name, address
@@ -592,7 +614,7 @@ in
       # What's there is the account's, so a link isn't followed, at most
       # 16 names are read, and a name nft could misread is left out.
       # Whether a call is on is read the same way, from the calls-heard
-      # file each account's own unit keeps there (modules/calls), so the
+      # file each account's own user service keeps there (above), so the
       # shaper never becomes an account: asking PipeWire itself took a uid
       # and a gid to drop to, the means to act as anyone.
       CapabilityBoundingSet = [

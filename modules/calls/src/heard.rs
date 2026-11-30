@@ -233,7 +233,13 @@ impl Keeper {
 
     /// How long to wait at `now` for the next array: until the file is due
     /// again, or the call's own wait to start or end, whichever is sooner.
+    /// Before the graph is read nothing is due, so it waits a whole while
+    /// rather than none, which would spin a core for as long as a fresh
+    /// pw-dump stays silent (calls heard by account round 2's F35).
     fn wait(&self, now: Instant) -> Duration {
+        if !self.read {
+            return WRITE_EVERY;
+        }
         let again = self.written.map_or(WRITE_EVERY, |(_, at)| {
             WRITE_EVERY.saturating_sub(now.saturating_duration_since(at))
         });
@@ -331,6 +337,11 @@ mod tests {
             keeper.due(later),
             None,
             "written before the fresh graph was read"
+        );
+        assert_eq!(
+            keeper.wait(later),
+            WRITE_EVERY,
+            "waiting on a silent fresh dump would spin"
         );
         keeper.take(&graph(true), later);
         assert_eq!(

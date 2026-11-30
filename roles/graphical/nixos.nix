@@ -77,7 +77,6 @@
     homeModules.backlight
     homeModules.call-transcripts
     homeModules.call-under-load
-    homeModules.calls
     homeModules.camera
     homeModules.dictation
     homeModules.firmware-notice

@@ -190,7 +190,6 @@
           inherit (self.homeModules) people quickshell;
         };
         call-under-load = ./modules/call-under-load/home.nix;
-        calls = ./modules/calls/home.nix;
         camera = ./modules/camera/home.nix;
         cargo = ./modules/cargo/home.nix;
         chrome = ./modules/chrome/home.nix;

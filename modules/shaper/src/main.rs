@@ -1357,9 +1357,10 @@ fn heard_in(account: &Path, now: SystemTime) -> Option<Result<bool, String>> {
     let opened = match opened {
         Ok(opened) => opened,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return account
-                .join("pipewire-0")
-                .exists()
+            // Looked at, not followed: the name is the account's too
+            // (round 2's F48).
+            return fs::symlink_metadata(account.join("pipewire-0"))
+                .is_ok()
                 .then(|| Err(format!("{} has PipeWire but no {HEARD}", account.display())));
         }
         Err(error) => return Some(Err(format!("{} can't be opened: {error}", file.display()))),
