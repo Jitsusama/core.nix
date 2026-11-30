@@ -228,15 +228,16 @@ feed speaks.
   history; any other failure to make it, locked included, fails the
   open. One that doesn't read is set aside, with its -wal and -shm,
   under a name nothing holds yet for any of the three, and built again.
-  Each move is a link and an unlink, so it never replaces a file another
-  opener put there since. If one won't move, what moved is put back and
-  the open fails, naming where each file is; one found gone is left to
-  the opener that moved it first. Each feed of a history built again is
-  told none of its bill is kept, so it tells the bill again. One a newer spend-watch keeps,
-  as when an older system boots again, is never touched: the watch holds,
-  says so in the margin and the collection, and carries on once it's a
-  shape it reads, or the newer one replaces it. To take the history back
-  a shape for an older spend-watch, stop the watch and undo what that
+  Each move is a link and an unlink, so on a filesystem that links it
+  never replaces a file another opener put there since. If one won't
+  move, what moved is put back, the history before its logs, and the
+  open fails, naming where each file is; one found gone is left to the
+  opener that moved it first. Each feed of a history built again is told
+  none of its bill is kept, so it tells the bill again. One a newer
+  spend-watch keeps, as when an older system boots again, is never
+  touched: the watch holds, says so in the margin and the collection,
+  and carries on once it's a shape it reads, or the newer one replaces
+  it. To take the history back a shape for an older spend-watch, stop the watch and undo what that
   shape's step made, then set its schema back: for the twelfth, `DROP
   TRIGGER hour_moves_add; DROP TRIGGER hour_moves_take; DROP TABLE
   hour_moves; UPDATE meta SET value = '11' WHERE key = 'schema';`. Its
