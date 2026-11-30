@@ -9668,6 +9668,68 @@ mod tests {
         );
     }
 
+    // #650's round (F1, F5, F10): a word held back while the carries
+    // went unread was judged again once the session had ended here, so
+    // a worker nothing carried it to stood as it, as #600 found.
+    #[tokio::test]
+    async fn a_word_held_back_gets_in_only_once_its_carry_is_read() {
+        let skiff = Memory::default();
+        let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
+        skiff.start_here("moved", session("moved", "MOVED1"), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carry told");
+        skiff.fail_told_reads(true);
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (_wren_end, _wren_reading, mut wren_writing) = skiff_over(skiff.clone(), worker, None);
+        let (_tern_end, _tern_reading, mut tern_writing) = skiff_over(skiff.clone(), worker, None);
+        let said = |id: &str, address: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: session(id, address),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let hello = |machine: &str| {
+            [
+                Frame::Hello(realm(machine).hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ]
+        };
+        says(&mut wren_writing, &hello("wren")).await;
+        says(&mut tern_writing, &hello("tern")).await;
+        says(
+            &mut wren_writing,
+            &[said("moved", "MOVED1"), said("zz-wren", "ZZWREN")],
+        )
+        .await;
+        says(&mut tern_writing, &[said("moved", "MOVED1")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren", "wren")).await;
+
+        skiff.start_here("moved", session("moved", "MOVED1"), false);
+        says(&mut wren_writing, &[said("zz-wren2", "ZZWRN2")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren2", "wren")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "wren"),
+            "a word held back takes no name once the session ends here"
+        );
+
+        skiff.fail_told_reads(false);
+        until(&skiff, |store| lives_on(store, "moved", "tern")).await;
+        says(&mut wren_writing, &[said("zz-wren3", "ZZWRN3")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren3", "wren")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "wren"),
+            "once the carries read, only the machine it was carried to stands as it"
+        );
+    }
+
     #[tokio::test]
     async fn a_worker_takes_no_name_a_session_living_elsewhere_answers_to() {
         let skiff = Memory::default();
