@@ -86,8 +86,9 @@ The rest of the tests sit beside the code they prove, in `src/`.
   one started a second time before that pointing its link back and
   ending badly, in the state folder it was given; one started beside
   the node that serves leaving a build on trial alone; and a node
-  reading the key it takes mycelium by from its environment, and
-  keeping it from what it starts
+  reading the key it takes mycelium by, and that its unit counted
+  its start, from its environment, and keeping both from what it
+  starts
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`

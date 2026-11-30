@@ -176,13 +176,14 @@ fn a_node_started_beside_the_one_serving_leaves_a_build_on_trial_alone() {
     );
 }
 
-// What a node starts is never given the key its node takes by: a node
-// a session started would take builds by it. So a node given it in its
-// environment starts itself again with it as its flag, and without it
-// there. Linux alone says what a process was started with.
+// What a node starts is never given what its unit said of its start:
+// a node a session started would take builds by the key, and count no
+// start of its own. So a node given either in its environment starts
+// itself again with each as its flag, and without it there. Linux
+// alone says what a process was started with.
 #[cfg(target_os = "linux")]
 #[test]
-fn a_node_given_its_key_in_its_environment_keeps_it_from_what_it_starts() {
+fn a_node_keeps_what_its_unit_said_of_its_start_from_what_it_starts() {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
     fs::DirBuilder::new()
@@ -193,6 +194,7 @@ fn a_node_given_its_key_in_its_environment_keeps_it_from_what_it_starts() {
     let said = home.join("said");
     let node = mycelium(home, &["node"])
         .env("MYCELIUM_TAKE_KEY", "house-1:a2V5")
+        .env("MYCELIUM_START_COUNTED", "1")
         .stderr(fs::File::create(&said).expect("somewhere to say"))
         .spawn()
         .expect("the node starts");
@@ -203,13 +205,69 @@ fn a_node_given_its_key_in_its_environment_keeps_it_from_what_it_starts() {
     };
     let (variables, words) = (started_with("environ"), started_with("cmdline"));
     assert!(
-        !variables.contains("MYCELIUM_TAKE_KEY"),
-        "nothing it starts inherits the key: {variables}"
+        !variables.contains("MYCELIUM_TAKE_KEY") && !variables.contains("MYCELIUM_START_COUNTED"),
+        "nothing it starts inherits the key, or that its start was counted: {variables}"
     );
     assert!(
-        words.contains("--take-key=house-1:a2V5"),
-        "and it serves with the key it was given: {words}"
+        words.contains("--take-key=house-1:a2V5") && words.contains("--start-counted"),
+        "and it serves with both as it was given them: {words}"
     );
+
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+}
+
+// A unit that counted the node's start says so, and the node then
+// counts none: a start already counted beside its link is no second.
+#[test]
+fn a_node_whose_unit_counted_its_start_takes_a_start_counted_for_no_second() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let state = home.join("s").join("mycelium");
+    let (build, _) = taken_under(home, &state);
+    fs::write(state.join("links").join("mycelium.started"), "").expect("a start counted");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env("MYCELIUM_START_COUNTED", "1")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    made(home, &state.join("taken.json"), PATIENCE);
+    let fact = fact(&state);
+    assert_eq!(
+        (&fact["path"], &fact["ended"]),
+        (&serde_json::json!(build), &serde_json::json!("took")),
+        "it proves itself, pointed back by nothing: {fact}"
+    );
+
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+}
+
+// A unit whose machine has no key sets the variable to nothing, and its
+// node starts all the same, taking no mycelium.
+#[test]
+fn a_node_given_an_empty_key_starts_as_one_given_none() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env("MYCELIUM_TAKE_KEY", "")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let _watching = serving_at(home);
 
     let pid = rustix::process::Pid::from_child(&node);
     rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
