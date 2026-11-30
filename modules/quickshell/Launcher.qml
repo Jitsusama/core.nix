@@ -1056,6 +1056,8 @@ Scope {
     // Every making held where it stands, by a test (holdSpots), so an
     // opening comes before a closing's making and a search before it ends.
     property bool spotsHeld: false
+    // A closing's spots held from coming due, by a test (holdSpotsLater).
+    property bool spotsLaterHeld: false
     // Whether a making the hold stopped wants taking up once it lets go,
     // so the release takes up only what was asked while held: an
     // opening's, a search's or a slice's.
@@ -9328,6 +9330,18 @@ Scope {
             }
         }
 
+        // Holds a closing's spots from coming due (spotsLater), for a test
+        // to reopen before they do however long its own calls take; let
+        // go, ones still waiting come due at once, as their half second
+        // has passed.
+        function holdSpotsLater(held: bool): void {
+            root.spotsLaterHeld = held;
+            if (held || !spotsLater.running)
+                return;
+            spotsLater.stop();
+            root.spotsMadeClosed();
+        }
+
         // Says a program outside the shell, asked from the launcher, may put
         // a window up for Joel: its app ids, space apart, and how many ms
         // it may take (handing).
@@ -14636,7 +14650,9 @@ Scope {
     Timer {
         id: spotsLater
 
-        interval: 500
+        // Held by a test at the longest a Timer waits; Qt starts a running
+        // Timer again as its interval changes, so holdSpotsLater stops it.
+        interval: root.spotsLaterHeld ? 2147483647 : 500
         onTriggered: root.spotsMadeClosed()
     }
 

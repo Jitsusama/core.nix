@@ -46,14 +46,6 @@ if TYPE_CHECKING:
 # What a row being read says at its right (launcher/PlaceRow.js's unfilled).
 READING = "\u2026"
 
-# Past when a closing makes its places' spots, half a second after it (Launcher.qml's
-# spotsLater).
-SPOTS_DUE = timedelta(milliseconds=700)
-
-# When they're made: a reopening asked only after it finds them made, rightly, and shows
-# nothing of the race.
-SPOTS_LATER = timedelta(milliseconds=500)
-
 # What the shell says as it makes a closing's spots while shut, or makes them again a minute
 # after (Launcher.qml's spotsMadeClosed and spotsFreshened).
 SPOTS_MADE_SHUT = ("spots made while closed ", "spots freshened while closed ")
@@ -62,8 +54,8 @@ SPOTS_MADE_SHUT = ("spots made while closed ", "spots freshened while closed ")
 # try lands rows not its own, the first said before any row is made.
 SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots begun after frames", "spots made after frames ")
 
-# How many closings and reopenings a case tries before a builder too busy to ask the reopening
-# within SPOTS_LATER fails it.
+# How many closings and reopenings a case tries before a closing's spots landing in each of them
+# fails it.
 REOPENINGS_TRIED = 3
 
 # How often the shell's log is read for its closing, between a closing and its reopening.
@@ -418,13 +410,15 @@ def drawn_until(shell: Shell, test: Callable[[str], bool], what: str) -> str:
     return drawn
 
 
-def heard_closing(shell: Shell, since: int, by: float) -> None:
-    """Wait, reading the shell's log alone, until it says it's closing, or the clock reaches by."""
-    while time.monotonic() < by:
+def heard_closing(shell: Shell, since: int) -> None:
+    """Wait, reading the shell's log alone, until it says it's closing, failing on a hang."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while time.monotonic() < deadline:
         said, _ = shell.said_since(since)
         if "closing" in said:
             return
         time.sleep(CLOSING_READ)
+    pytest.fail("the shell never said it was closing")
 
 
 def minute_begun() -> None:
@@ -1917,32 +1911,28 @@ def test_a_reopening_puts_off_the_spots_its_closing_left(shell: Shell) -> None:
 
     A closing makes its places' spots half a second after it, and one reopened then made
     Network's rows between its ask and its first frame (a gate of #2971, 2026-11-10). Niri is
-    held from the closing until past that half second, so the reopening's first frame can't
-    come before the spots are due, however quickly the shell turns. Rows follow only from a
-    place changed while shut, so the closing's making as it reopens is what fails; the opening
-    taking that making up after its frame is as it should be. Both toggles are
-    said down the launcher's socket from here, the reopening once the shell's log says it's
-    closing: as two IPC calls, each starting a process, a busy builder took past the half
-    second on every try (five gates, 10 to 12 November), and such a try shows nothing.
+    held from the closing until its spots have come due after the reopening's ask, so its first
+    frame can't come before them. The shell holds them from coming due (holdSpotsLater) until
+    it says it's opening, then lets them, as their half second passing would, so the case holds
+    however slowly its calls run. Rows follow only from a place changed while shut, so the
+    closing's making as it reopens is what fails; the opening taking that making up after its
+    frame is as it should be. Both toggles are said down the launcher's socket from here, the
+    reopening once the shell's log says it's closing.
     """
-    for _ in range(REOPENINGS_TRIED):
-        first = opened_from_kept(shell)
-        began = shell.mark()
+    first = opened_from_kept(shell)
+    began = shell.mark()
+    shell.as_account(shell.ipc("holdSpotsLater", "true"))
+    try:
         with launcher_on_niri.niri_held():
-            closed = time.monotonic()
             told("toggle")
             # Home is kept in the turn after the closing says so, before the next line is read.
-            heard_closing(shell, began, closed + SPOTS_LATER.total_seconds())
+            heard_closing(shell, began)
             told("toggle")
-            asked = time.monotonic() - closed
-            # Held until the spots are due, so they come due between the ask and its frame.
-            time.sleep(max(0, closed + SPOTS_DUE.total_seconds() - time.monotonic()))
-        opening = filled_after(shell, cast("int", first["nth"]))
-        if asked < SPOTS_LATER.total_seconds():
-            break
-        shell.close_launcher()
-    else:
-        pytest.fail(f"no reopening was asked within {SPOTS_LATER} of its closing")
+            shell.launcher_until(lambda shown: shown["opening"] or shown["open"])
+            shell.as_account(shell.ipc("holdSpotsLater", "false"))
+    finally:
+        shell.as_account(shell.ipc("holdSpotsLater", "false"))
+    opening = filled_after(shell, cast("int", first["nth"]))
     said, _ = shell.said_since(began)
     spots = [one for one in said if one.startswith("spots made while closed ")]
     assert not spots, f"the closing's spots were made as the launcher reopened: {spots}"
