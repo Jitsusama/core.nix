@@ -24069,15 +24069,18 @@ esac
             "the wire's words, as PROTOCOL.md says them"
         );
         assert_eq!(
-            asking_again(stopping),
+            asking_again(stopping, "skiff"),
             (
                 LENDER_STOPPING_ASKED_EVERY,
-                "its lender's node was stopping, and took no new lend within 1s".to_owned()
+                "skiff, the machine lending this one its models, was restarting its node and \
+                 took no new lend within 1s; this machine is fine, so ask again"
+                    .to_owned()
             ),
-            "a stopping lender is asked again at its own pace, and pi hears why"
+            "a stopping lender is asked again at its own pace, and pi hears whose stop it was, \
+             so an agent never reads it as its own machine stopping"
         );
         assert_eq!(
-            asking_again("no link reaches skiff"),
+            asking_again("no link reaches skiff", "skiff"),
             (
                 LENDER_ASKED_EVERY,
                 "no link reaches skiff, and no link to it stood within 1s".to_owned()
