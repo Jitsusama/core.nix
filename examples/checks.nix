@@ -83,122 +83,48 @@
   # accounts' managers, since systemd queues it before ConditionUser is
   # read, and a unit it pulls in, as wireplumber's does, can pull PipeWire
   # in turn; one restarting it at a switch flaps a call on; one that
-  # stops restarting leaves the shaper unsure for the whole session.
+  # stops restarting leaves the shaper unsure for the whole session. A
+  # machine with each stopping shape planted in it shows those clauses
+  # fail rather than pass whatever they're given.
   calls-heard-starts-in-each-persons-session-pulling-in-nothing =
     let
-      unit = exampleLaptop.config.systemd.user.services.calls-heard;
-      # NixOS gives every session's activation fragments as one script,
-      # each between lines naming it: a comment above it and a printf
-      # saying it failed. Every other line naming calls-heard, with its
-      # .service or without, is a fragment's own.
-      inherit (exampleLaptop.config.system.userActivationScripts) script;
-      starts = "${exampleLaptop.config.systemd.package}/bin/systemctl --user --no-block start calls-heard.service || true";
-      naming = lib.filter (
-        line:
-        lib.hasInfix "calls-heard" line
-        && !(lib.hasPrefix "#" line)
-        && !(lib.hasPrefix "printf \"Activation script snippet " line)
-      ) (map lib.trim (lib.splitString "\n" script));
-      # A condition or an assertion besides whose session it is can keep it
-      # from starting, or from starting again, for the whole session, as an
-      # ExecCondition does, since a start it skips isn't restarted. An exit
-      # status that prevents restarts ends them, even under Restart=always;
-      # one only counted a success doesn't, since always restarts past it.
-      conditions =
-        lib.filter (
-          key: (lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key) && key != "ConditionUser"
-        ) (lib.attrNames unit.unitConfig)
-        ++ lib.optional (unit.serviceConfig ? ExecCondition) "ExecCondition";
-      ending = lib.filter (lib.flip lib.hasAttr unit.serviceConfig) [ "RestartPreventExitStatus" ];
-      # A unit it conflicts with stops it as that one starts, and systemd
-      # restarts nothing a job stopped, and a unit it takes its stop from
-      # stops it alike; one stopped when unneeded, or that refuses a start by hand, the
-      # switch's own start among them, is as stopped. Conflicting with the
-      # manager's own end, as units here habitually do, stops it only then.
-      managersEnd = [
-        "shutdown.target"
-        "exit.target"
+      shapedWrong = import ./calls-heard-shape.nix { inherit lib; };
+      planted =
+        shapedWrong
+          (exampleLaptop.extendModules {
+            modules = [
+              {
+                systemd.user.services.calls-heard.unitConfig = {
+                  StopWhenUnneeded = "Y";
+                  Conflicts = "planted-a.service\tplanted-b.service";
+                };
+                systemd.user.services.planted-stopper = {
+                  unitConfig.PropagatesStopTo = "calls-heard.service";
+                };
+                home-manager.users.joel.systemd.user.services.planted-rival.Unit.Conflicts = [
+                  "calls-heard.service"
+                ];
+              }
+            ];
+          }).config;
+      meant = [
+        "StopWhenUnneeded"
+        "conflicts with planted-a.service, planted-b.service"
+        "planted-stopper"
+        "planted-rival"
       ];
-      words = value: lib.concatMap (lib.splitString " ") (lib.toList value);
-      conflicting = lib.subtractLists managersEnd (
-        unit.conflicts ++ words (unit.unitConfig.Conflicts or [ ])
-      );
-      turnedOn =
-        key:
-        lib.elem (unit.unitConfig.${key} or false) [
-          true
-          "yes"
-          "true"
-          "on"
-          "1"
-        ];
-      stopping =
-        lib.optional (conflicting != [ ]) "conflicts with ${lib.concatStringsSep ", " conflicting}"
-        ++ lib.filter turnedOn [
-          "StopWhenUnneeded"
-          "RefuseManualStart"
-        ]
-        ++ lib.optional (unit.unitConfig ? StopPropagatedFrom) "StopPropagatedFrom";
-      # The rest reads the NixOS option, so a unit or drop-in written
-      # beside it, in the system's files or a home's, would add what's
-      # refused here unseen. Each file is matched where it's written, as
-      # its own unit or a drop-in of it or of the calls- prefix systemd
-      # also reads.
-      itsFiles =
-        files:
-        lib.filter (
-          target:
-          lib.hasInfix "systemd/user/calls-heard.service" target
-          || lib.hasInfix "systemd/user/calls-.service.d/" target
-        ) (map (file: file.target) (lib.filter (file: file.enable) (lib.attrValues files)));
-      homes = lib.attrValues exampleLaptop.config.home-manager.users;
-      beside =
-        itsFiles exampleLaptop.config.environment.etc
-        ++ lib.concatMap (
-          home:
-          itsFiles home.home.file
-          ++ lib.optional (home.systemd.user.services ? calls-heard) "a home's own calls-heard unit"
-        ) homes;
-      # Each way a unit pulls another in, as an option and as written.
-      pulling = {
-        bindsTo = "BindsTo";
-        requires = "Requires";
-        requisite = "Requisite";
-        wants = "Wants";
-        partOf = "PartOf";
-        upholds = "Upholds";
-      };
-      pulled = lib.filter (name: unit.${name} != [ ]) (lib.attrNames pulling);
-      written = lib.filter (lib.flip lib.elem (lib.attrValues pulling)) (lib.attrNames unit.unitConfig);
-      wrong =
-        lib.optional (pulled ++ written != [ ])
-          "it pulls in units by ${lib.concatStringsSep ", " (pulled ++ written)}"
-        ++ lib.optional (unit.wantedBy != [ "default.target" ]) "the session doesn't alone want it"
-        ++ lib.optional (
-          unit.unitConfig.ConditionUser or null != "!@system"
-        ) "it isn't kept from system accounts"
-        ++ lib.optional (
-          unit.serviceConfig.Restart or null != "always" || unit.unitConfig.StartLimitIntervalSec or null != 0
-        ) "it may stop restarting"
-        ++ lib.optional (
-          conditions != [ ]
-        ) "it may be kept from starting by ${lib.concatStringsSep ", " conditions}"
-        ++ lib.optional (
-          ending != [ ]
-        ) "an exit status may end its restarts: ${lib.concatStringsSep ", " ending}"
-        ++ lib.optional (
-          stopping != [ ]
-        ) "it may be stopped for good by ${lib.concatStringsSep ", " stopping}"
-        ++ lib.optional (
-          beside != [ ]
-        ) "it's written beside its option, where this can't see: ${lib.concatStringsSep ", " beside}"
-        ++ lib.optional (
-          naming != [ starts ]
-        ) "a switch doesn't only start it: ${lib.concatStringsSep "; " naming}";
+      missed = lib.filter (part: !lib.hasInfix part (lib.concatStringsSep "; " planted)) meant;
+      wrong = shapedWrong exampleLaptop.config;
     in
-    holds "calls-heard-starts-in-each-persons-session-pulling-in-nothing"
-      "calls-heard's unit is shaped wrong: ${lib.concatStringsSep "; " wrong}"
-      (wrong == [ ]);
+    holds "calls-heard-starts-in-each-persons-session-pulling-in-nothing" (lib.concatStringsSep " " (
+      lib.optional (
+        wrong != [ ]
+      ) "calls-heard's unit is shaped wrong: ${lib.concatStringsSep "; " wrong}."
+      ++ lib.optional (
+        missed != [ ]
+      ) "The check passes planted shapes that stop it: ${lib.concatStringsSep ", " missed}."
+    )) (wrong == [ ] && missed == [ ]);
+
   example-apple-laptop = evaluates "example-apple-laptop" (
     import ./apple-laptop.nix {
       core = self;
