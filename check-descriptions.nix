@@ -3359,6 +3359,15 @@
     the hour's spells and what lies behind it, connecting for long or WARP not answering, and
     nothing while it's well, Joel took it down himself or it's only coming up
   '';
+  omni-passes-clippy = ''
+    clippy finds nothing in omni or its tests
+  '';
+  omni-routes-every-word = ''
+    omni reads core's table, refusing one whose words would name two things, sends every action
+    to its command with every word after it, keeps help after an action alone as its own,
+    refuses a flag before the action that would seem to hold, and answers each action's help
+    under its part, saying what it runs
+  '';
   one-niri = ''
     the screens go off through the machine's patched niri, not a second one
   '';
