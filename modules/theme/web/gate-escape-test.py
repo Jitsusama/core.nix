@@ -4,16 +4,18 @@ The probe asks for the Keys list with ? from the page's first control, closes
 it with Escape and asks that focus be back on that control. A page that draws
 itself again on Escape, as The Well does, hands focus back to the same control
 as a new element, so the probe counts a control drawn again with the same
-tag, id, link, form name, label and words as the same one, a frame or two
-later too; a page that keeps its control is held to that very element. Each
+tag, id, link, form name, input type, value, label and words as the same
+one, a frame or two later too, whatever spaces its markup lays its words
+out with; a page that keeps its control is held to that very element. Each
 case opens a small page whose Escape keeps its control, draws it again or
 loses it, runs the probe on it as a live page's test does, and reads whether
 the probe got as far as asking for focus back and, when it says focus didn't
-come back, where it says focus is. The probe's path comes from WEB_SKILL, as
-the check running this sets it, and its browser and tab from
-probe_browser.py, loaded as a plugin.
+come back, where it says focus is and what sets that apart. The probe's
+path comes from WEB_SKILL, as the check running this sets it, and its
+browser and tab from probe_browser.py, loaded as a plugin.
 """
 
+import json
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -47,26 +49,27 @@ def probe(tab: Page, script: str) -> list[str]:
     return list(tab.evaluate(PROBE))
 
 
-def escaped(tab: Page, head: str, after: str) -> list[str]:
+def escaped(tab: Page, head: str, after: str, again: str | None = None) -> list[str]:
     """Probe a page holding `head`, whose Escape draws it all again and runs `after`.
 
     ? adds the Keys list to the page. Escape draws the whole page again,
-    taking that list and every control with it, then runs `after`, the
-    script that hands focus to a control of the new page, or doesn't.
+    taking that list and every control with it, from `again` when given and
+    `head` when not, then runs `after`, the script that hands focus to a
+    control of the new page, or doesn't.
     """
     return probe(
         tab,
         f"""
-          const draw = () => {{
+          const draw = (head) => {{
             document.body.innerHTML =
-              `<header>{head}</header><main id="main"><h1>A page</h1></main>`;
+              `<header>${{head}}</header><main id="main"><h1>A page</h1></main>`;
           }};
-          draw();
+          draw({json.dumps(head)});
           document.addEventListener("keydown", (event) => {{
             if (event.key === "?") {{
               document.querySelector("main").insertAdjacentHTML("beforeend", "<h2>Keys</h2>");
             }} else if (event.key === "Escape") {{
-              draw();
+              draw({json.dumps(head if again is None else again)});
               {after}
             }}
           }});
@@ -141,7 +144,7 @@ def test_a_page_drawn_again_that_hands_focus_to_another_link_names_it(tab: Page)
     after = 'document.querySelector("a[href=\\"/elsewhere/\\"]").focus();'
     answer = escaped(tab, head, after)
     assert not kept(answer), f"focus on another link passed: {answer}"
-    named = f'{LOST}: it\'s on <a> "Elsewhere"'
+    named = f'{LOST}: it\'s on <a> "Elsewhere", unlike the control it left in its link and words'
     assert lost(answer) == named, f"it named another control: {answer}"
 
 
@@ -151,7 +154,7 @@ def test_a_page_drawn_again_that_hands_focus_to_another_icon_button_names_its_la
     after = 'document.querySelector("button[aria-label=Search]").focus();'
     answer = escaped(tab, MENU + SEARCH, after)
     assert not kept(answer), f"focus on another icon button passed: {answer}"
-    named = f'{LOST}: it\'s on <button> "Search"'
+    named = f'{LOST}: it\'s on <button> "Search", unlike the control it left in its label'
     assert lost(answer) == named, f"it named another control: {answer}"
 
 
@@ -191,26 +194,40 @@ def test_a_page_drawn_again_names_where_focus_went_in_at_most_40_characters(
     head = f'{SKIP}<a href="/long/">{words}</a>'
     after = 'document.querySelector("a[href=\\"/long/\\"]").focus();'
     answer = escaped(tab, head, after)
-    named = f'{LOST}: it\'s on <a> "{words[:40]}"'
+    apart = "unlike the control it left in its link and words"
+    named = f'{LOST}: it\'s on <a> "{words[:40]}", {apart}'
     assert lost(answer) == named, f"it didn't cut the words at 40 characters: {answer}"
 
 
 # Two controls alike in all but one of the fields a redrawn control is
-# matched by, and where the probe says focus went when it's handed to the
-# second: after a redraw, that isn't the first back.
+# matched by, where the probe says focus is when it's handed to the second,
+# and the field it names as setting that apart: after a redraw, that isn't
+# the first back. Handed to the first, it is.
 ICON = '<svg viewBox="0 0 16 16"></svg>'
 APART = {
-    "tag": ('<button>Go</button><span tabindex="0">Go</span>', '<span> "Go"'),
-    "id": ('<button id="one">Go</button><button id="two">Go</button>', '<button> "Go"'),
-    "link": ('<a href="/one/">Go</a><a href="/two/">Go</a>', '<a> "Go"'),
+    "tag": ('<button>Go</button><span tabindex="0">Go</span>', '<span> "Go"', "tag"),
+    "id": ('<button id="one">Go</button><button id="two">Go</button>', '<button> "Go"', "id"),
+    "link": ('<a href="/one/">Go</a><a href="/two/">Go</a>', '<a> "Go"', "link"),
     "form name": (
         '<button name="one">Go</button><button name="two">Go</button>',
         '<button> "Go"',
+        "form name",
     ),
-    "words": ("<button>One</button><button>Two</button>", '<button> "Two"'),
+    "input's type": (
+        '<input type="text" aria-label="Find"><input type="search" aria-label="Find">',
+        '<input> "Find"',
+        "type",
+    ),
+    "input's value": (
+        '<input type="submit" value="Menu"><input type="submit" value="Search">',
+        "<input>",
+        "value",
+    ),
+    "words": ("<button>One</button><button>Two</button>", '<button> "Two"', "words"),
     "title": (
         f'<button title="Menu">{ICON}</button><button title="Search">{ICON}</button>',
         '<button> "Search"',
+        "label",
     ),
     "image's alt": (
         (
@@ -218,6 +235,12 @@ APART = {
             '<button><img alt="Search" src="/search.svg"></button>'
         ),
         '<button> "Search"',
+        "label",
+    ),
+    "form label": (
+        "<label>Email <input></label><label>Password <input></label>",
+        '<input> "Password"',
+        "label",
     ),
     "labelling element": (
         (
@@ -226,6 +249,7 @@ APART = {
             f'<button aria-labelledby="search">{ICON}</button>'
         ),
         '<button> "Search"',
+        "label",
     ),
     "labelling element hidden from readers": (
         (
@@ -235,26 +259,86 @@ APART = {
             f'<button aria-labelledby="search">{ICON}</button>'
         ),
         '<button> "Search"',
+        "label",
     ),
-    "labelling ids on lines of their own": (
+    "labelling element by its own label": (
+        (
+            '<i id="menu" aria-label="Menu"></i><i id="search" aria-label="Search"></i>'
+            f'<button aria-labelledby="menu">{ICON}</button>'
+            f'<button aria-labelledby="search">{ICON}</button>'
+        ),
+        '<button> "Search"',
+        "label",
+    ),
+    "labelling element by its image": (
+        (
+            '<span id="menu" hidden><img alt="Menu" src="/menu.svg"></span>'
+            '<span id="search" hidden><img alt="Search" src="/search.svg"></span>'
+            f'<button aria-labelledby="menu">{ICON}</button>'
+            f'<button aria-labelledby="search">{ICON}</button>'
+        ),
+        '<button> "Search"',
+        "label",
+    ),
+    "labelling element over a shared aria-label": (
+        (
+            '<i id="open" hidden>Open</i><i id="close" hidden>Close</i>'
+            f'<button aria-label="Menu" aria-labelledby="open">{ICON}</button>'
+            f'<button aria-label="Menu" aria-labelledby="close">{ICON}</button>'
+        ),
+        '<button> "Close"',
+        "label",
+    ),
+    "labelling ids apart by any HTML space": (
         (
             '<i id="open" hidden>Open</i><i id="menu" hidden>Menu</i>'
             '<i id="search" hidden>Search</i>'
             f'<button aria-labelledby="open&#10;menu">{ICON}</button>'
-            f'<button aria-labelledby="open&#10;search">{ICON}</button>'
+            f'<button aria-labelledby="open&#9;&#12;&#13;search">{ICON}</button>'
         ),
         '<button> "Open Search"',
+        "label",
     ),
+}
+CONTROLS = 'document.querySelectorAll("header :is(a, button, input, [tabindex])")'
+
+
+@pytest.mark.parametrize("case", list(APART))
+def test_a_page_drawn_again_that_hands_focus_to_a_control_apart_by_one_field_fails(
+    tab: Page, case: str
+) -> None:
+    head, where, field = APART[case]
+    answer = escaped(tab, head, f"{CONTROLS}[1].focus();")
+    assert not kept(answer), f"a control apart only by its {case} passed: {answer}"
+    # Named as the second control, set apart from the first by that field alone.
+    named = f"{LOST}: it's on {where}, unlike the control it left in its {field}"
+    assert lost(answer) == named, f"it named another place or field: {answer}"
+
+
+@pytest.mark.parametrize("case", list(APART))
+def test_a_page_drawn_again_that_hands_focus_back_to_a_control_told_by_one_field_passes(
+    tab: Page, case: str
+) -> None:
+    head, _, _ = APART[case]
+    answer = escaped(tab, head, f"{CONTROLS}[0].focus();")
+    assert kept(answer), f"a control told by its {case}, handed back, was counted lost: {answer}"
+
+
+# A control first drawn from markup laid out over lines, and drawn again on
+# Escape from markup that isn't: a reader hears the same words.
+SPREAD = {
+    "labelling element": (
+        f'<i id="l" hidden>\n  Open\n  menu\n</i><button aria-labelledby="l">{ICON}</button>',
+        f'<i id="l" hidden>Open menu</i><button aria-labelledby="l">{ICON}</button>',
+    ),
+    "words": ("<button>\n  Open\n  menu\n</button>", "<button>Open menu</button>"),
 }
 
 
-@pytest.mark.parametrize("field", list(APART))
-def test_a_page_drawn_again_that_hands_focus_to_a_control_apart_by_one_field_fails(
-    tab: Page, field: str
+@pytest.mark.parametrize("case", list(SPREAD))
+def test_a_page_drawn_again_from_markup_spaced_otherwise_that_hands_focus_back_passes(
+    tab: Page, case: str
 ) -> None:
-    head, where = APART[field]
-    after = 'document.querySelectorAll("header :is(a, button, [tabindex])")[1].focus();'
-    answer = escaped(tab, head, after)
-    assert not kept(answer), f"a control apart only by its {field} passed: {answer}"
-    # Named as the second control, so focus reached it and the field is what told them apart.
-    assert lost(answer) == f"{LOST}: it's on {where}", f"it named another place: {answer}"
+    head, again = SPREAD[case]
+    answer = escaped(tab, head, f"{CONTROLS}[0].focus();", again)
+    assert kept(answer), f"its {case} spaced otherwise was counted lost: {answer}"

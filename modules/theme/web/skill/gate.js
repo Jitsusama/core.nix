@@ -30,7 +30,9 @@
   // since textContent runs one element's words into the next's ("yes3"). It
   // leaves out what's aria-hidden, as a screen reader does, so a heading drawn
   // once for the eye and once for the ear is named once ("Keys", not "Keys
-  // Keys").
+  // Keys"), and every run of spaces and line breaks reads as one space, as a
+  // reader hears it.
+  const spoken = (text) => text.replace(/\s+/gu, " ").trim();
   const named = (element) => {
     const walker = page.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     const words = [];
@@ -39,10 +41,7 @@
         words.push(walker.currentNode.textContent.trim());
       }
     }
-    return words
-      .filter((word) => word !== "")
-      .join(" ")
-      .replace(/ ([,.;:!?])/gu, "$1");
+    return spoken(words.filter((word) => word !== "").join(" ")).replace(/ ([,.;:!?])/gu, "$1");
   };
 
   // The head: what names the page in a tab, a shared link and a reader.
@@ -154,28 +153,45 @@
     // A page that draws itself again on Escape hands focus back to the same
     // control as a new element, so a control gone from the page has come
     // back when what holds focus now is its like: same tag, id, link, form
-    // name, label and words, the label (aria-label, aria-labelledby, title
-    // or an image's alt) telling icon-only controls apart.
+    // name, input type, value, label and words, the label telling icon-only
+    // controls and fields apart.
     // It can't tell a control handed back from the first control focused
     // on every redraw, since the list is asked for from that control, nor
     // from a look-alike anywhere on the redrawn page. A page that keeps its
     // control is held to that very element, so a twin there doesn't pass.
-    // aria-labelledby's ids are split on any HTML space, and a labelling
-    // element gives its whole text, hidden or not, as a browser names it.
+    const alts = (element) =>
+      [element, ...element.querySelectorAll("img[alt]")]
+        .filter((image) => image.matches("img[alt]"))
+        .map((image) => image.alt)
+        .join(" ");
+    // The label in the order a browser names a control by: its labelling
+    // elements (aria-labelledby's ids split on any HTML space), each by its
+    // own aria-label, else its whole text, hidden or not, else its images'
+    // alt; then its aria-label, its form <label>s, its title, its images' alt.
     const label = (element) =>
-      element.getAttribute("aria-label") ||
-      [..."\t\n\f\r"]
-        .reduce(
-          (ids, space) => ids.replaceAll(space, " "),
-          element.getAttribute("aria-labelledby") ?? "",
-        )
-        .split(" ")
-        .map((id) => (id === "" ? null : page.getElementById(id)))
-        .filter((labeller) => labeller !== null)
-        .map((labeller) => labeller.textContent.trim())
-        .join(" ") ||
-      element.getAttribute("title") ||
-      [...element.querySelectorAll("img[alt]")].map((image) => image.alt).join(" ");
+      spoken(
+        [..."\t\n\f\r"]
+          .reduce(
+            (ids, space) => ids.replaceAll(space, " "),
+            element.getAttribute("aria-labelledby") ?? "",
+          )
+          .split(" ")
+          .map((id) => (id === "" ? null : page.getElementById(id)))
+          .filter((labeller) => labeller !== null)
+          .map(
+            (labeller) =>
+              spoken(labeller.getAttribute("aria-label") ?? "") ||
+              spoken(labeller.textContent) ||
+              spoken(alts(labeller)),
+          )
+          .join(" "),
+      ) ||
+      spoken(element.getAttribute("aria-label") ?? "") ||
+      spoken([...(element.labels ?? [])].map((tag) => tag.textContent).join(" ")) ||
+      spoken(element.getAttribute("title") ?? "") ||
+      spoken(alts(element));
+    // Each field of a like, as a difference names it, in its order.
+    const fields = ["tag", "id", "link", "form name", "type", "value", "label", "words"];
     // As JSON, so no field's words can run into the next, and a missing
     // attribute reads apart from an empty one.
     const like = (element) =>
@@ -184,6 +200,8 @@
         element.id,
         element.getAttribute("href"),
         element.getAttribute("name"),
+        element.getAttribute("type"),
+        element.getAttribute("value"),
         label(element),
         named(element),
       ]);
@@ -195,19 +213,37 @@
       if (now === before) {
         return true;
       }
-      const redrawn = before !== null && !before.isConnected && now !== null;
+      // The body is never a control's like, and reading the whole page's
+      // words each frame to learn so is slow on a long page.
+      const redrawn = before !== null && !before.isConnected && now !== null && now !== page.body;
       return redrawn && like(now) === was;
     };
+    // What sets a control apart from the one focus left, by field, so one
+    // that reads like it says what isn't the same.
+    const apart = (element) => {
+      if (was === null) {
+        return "";
+      }
+      const then = JSON.parse(was);
+      const now = JSON.parse(like(element));
+      const differ = fields.filter((_, index) => then[index] !== now[index]);
+      if (differ.length === 0) {
+        return ", alike but not the control it left";
+      }
+      const last = differ.pop();
+      const list = differ.length === 0 ? last : `${differ.join(", ")} and ${last}`;
+      return `, unlike the control it left in its ${list}`;
+    };
     // Where focus went, in words a reader of the answer can find on the page:
-    // the control's label or words, quoted as JSON and cut at 40 characters.
+    // the control's label or words, quoted as JSON and cut at 40 characters,
+    // then what sets it apart from the control focus left.
     const where = (element) => {
       if (element === null || element === page.body) {
         return "the body";
       }
-      const words = (label(element) || named(element)).replace(/\s+/gu, " ").trim();
+      const words = label(element) || named(element);
       const quoted = words === "" ? "" : ` ${JSON.stringify([...words].slice(0, 40).join(""))}`;
-      const alike = like(element) === was ? ", alike but not the control it left" : "";
-      return `<${element.localName}>${quoted}${alike}`;
+      return `<${element.localName}>${quoted}${apart(element)}`;
     };
     press("?", "Slash");
     if (await within(() => shown(keysHeading()))) {
