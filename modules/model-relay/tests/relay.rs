@@ -1930,6 +1930,10 @@ async fn a_request_the_origin_resets_twice_goes_direct_and_retires_its_connectio
         "the reset, or the connection it came on, went unsaid: {said}"
     );
     assert!(
+        said.contains(&format!("{} bytes sent ", SECRET_BODY.len())),
+        "a reset didn't say the size of the body that went: {said}"
+    );
+    assert!(
         said.contains("connection 0.1, kept, as one was retired lately"),
         "the second reset's connection wasn't said as kept: {said}"
     );
