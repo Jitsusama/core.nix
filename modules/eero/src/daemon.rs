@@ -106,6 +106,15 @@ pub fn run() -> Result<(), String> {
                 eprintln!("{said}");
             }
             listeners.send(&value(&model));
+        } else if record.failing()
+            && let Some(model) = &daemon.model
+        {
+            // A model that stands still, as while the cloud is out, is never
+            // given again, so a write that failed is tried each wake until
+            // the file holds what the daemon does.
+            if let Some(said) = record.keep(&line(model))? {
+                eprintln!("{said}");
+            }
         }
         match woken.recv_timeout(daemon.wait(Instant::now(), listeners.listening())) {
             Ok(Call::Read) => daemon.schedule.ask(),

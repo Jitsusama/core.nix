@@ -29,6 +29,12 @@ impl Record {
         }
     }
 
+    /// Whether the last write failed, so the file lags what the daemon
+    /// holds until a write works again.
+    pub const fn failing(&self) -> bool {
+        self.failing.is_some()
+    }
+
     /// Writes `contents` whole, answering with what to say of it: the
     /// first failure of a spell, a failure of another kind than the last,
     /// since its cause changed, and the first write after one. It answers
@@ -151,7 +157,9 @@ mod tests {
         let file = folder.join("home-network.json");
         fs::create_dir_all(file.join("in-the-way")).expect("a folder in the record's place");
         let mut record = Record::at(file.clone());
+        assert!(!record.failing(), "a record never written was failing");
         assert!(kept(&mut record, "{}").is_some(), "the failure wasn't said");
+        assert!(record.failing(), "a failed write wasn't held as failing");
         fs::remove_dir_all(&file).expect("the folder taken away");
         let again = kept(&mut record, "{}");
         assert!(
@@ -160,6 +168,7 @@ mod tests {
                 .is_some_and(|said| said.contains("kept again")),
             "the record kept again wasn't said: {again:?}"
         );
+        assert!(!record.failing(), "a record kept again was still failing");
         assert_eq!(
             kept(&mut record, "{}"),
             None,
