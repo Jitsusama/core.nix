@@ -1231,7 +1231,7 @@ Provider {
             stays: true,
             side: row.side ?? "",
             note: row.note ?? "",
-            run: () => provider.byEarAsk(row)
+            run: () => provider.byEarAsk(row, name)
         });
         if (row.pick)
             made.verbs = () => [provider.byEarRow(row.pick)];
@@ -1276,14 +1276,15 @@ Provider {
 
     // Asks the daemon what Return on a row does; a refusal is said in its
     // plain words, by the row's name and the act asked, and what follows is
-    // the record's to say. A Pick steps back out to the trial, whose clips
-    // it drops.
-    function byEarAsk(row) {
+    // the record's to say. The name is the one its row shows, since
+    // ByEar.js's rows carry the vocabulary's id, not a name. A Pick steps
+    // back out to the trial, whose clips it drops.
+    function byEarAsk(row, name) {
         const asking = ByEar.asked(row);
         if (asking !== null)
             NoiseCancelling.act(asking, why => {
                 if (why)
-                    provider.refused(row.key, why, { name: row.name, act: asking.act });
+                    provider.refused(row.key, why, { name, act: asking.act });
             });
         if (row.back)
             launcher?.back?.();

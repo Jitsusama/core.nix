@@ -16,9 +16,9 @@
   # A timer's row is kept under the node's row: though the daemon keys it as
   # one of the launcher's own kinds, while its acts ask by the record's own
   # key, and what the daemon refuses of a timer, a typed start or the
-  # stopwatch is told in the foot by its name and what wasn't done
-  # (modules/quickshell/tests/timers.qml), with the timers daemon's held
-  # timers stood in, answering each ask as the case says
+  # stopwatch is handed to the launcher by its name and what wasn't done
+  # (modules/quickshell/tests/timers.qml), with the launcher and the timers
+  # daemon's held timers stood in, answering each ask as the case says
   # (modules/quickshell/tests/stand-ins/timers-held.qml).
   the-launcher-keys-and-tells-the-timers =
     # Kept in Nix because each line copies a file Nix gives it beside the
