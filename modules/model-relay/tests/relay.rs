@@ -1313,16 +1313,15 @@ async fn a_request_reset_then_told_to_calm_down_is_a_502() {
         "a request reset wasn't sent once more, or was sent more"
     );
     // The 502 is said on the reset that told it to calm down, not on some
-    // other line of the log.
+    // other line of the log, and read as CADENCE reads it.
     let said = relay.said();
     assert!(
-        said.lines().any(|line| {
-            line.contains("the origin reset a request on connection ")
-                && line.contains(
-                    ": http2 error: stream error received: detected excessive load generating \
-                     behavior; pi is answered 502",
-                )
-        }),
+        a_line_reads(
+            &said,
+            "the origin reset a request on connection ",
+            ": http2 error: stream error received: detected excessive load generating behavior; \
+             pi is answered 502",
+        ),
         "a request told to calm down as it went again wasn't said as a 502 on its reset: \
          {said}"
     );
@@ -2830,15 +2829,13 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
     // holds.
     let said = relay.said();
     assert!(
-        said.lines().any(|line| {
-            line.contains(
-                "the origin reset a request on connection 0.0, so it's retired, its 5 bytes \
-                 handed over ",
-            ) && line.contains(
-                " cancelled on it: http2 error: stream error received: detected excessive load \
-                 generating behavior; pi is answered 502",
-            )
-        }),
+        a_line_reads(
+            &said,
+            "the origin reset a request on connection 0.0, so it's retired, its 5 bytes handed \
+             over ",
+            " cancelled on it: http2 error: stream error received: detected excessive load \
+             generating behavior; pi is answered 502",
+        ),
         "the reset wasn't said on one line with its size, its cause and its 502: {said}"
     );
 }
@@ -3298,6 +3295,16 @@ async fn a_stopped_relay_cuts_an_answer_longer_than_its_drain() {
         said_once_after(&said, "so they're cut"),
         "it didn't say its counts once after the cut, saying the cut: {said}"
     );
+}
+
+/// Whether a line of the relay's log, past its name, opens with `opens` and
+/// ends with `ends`, as CADENCE reads a reset: by its opening words for the
+/// count, and by its last for the outcome, so words added before or after
+/// either fail here before they quietly change an hour's count there.
+fn a_line_reads(said: &str, opens: &str, ends: &str) -> bool {
+    said.lines()
+        .filter_map(|line| line.strip_prefix("model-relay: "))
+        .any(|line| line.starts_with(opens) && line.ends_with(ends))
 }
 
 /// Whether `said` holds one counts line after `mark`, saying one answer cut.
