@@ -789,8 +789,9 @@
   calls-heard-starts-in-each-persons-session-pulling-in-nothing = ''
     calls-heard is wanted by each session alone, kept from system accounts, pulls in no unit by
     any option or written key, restarts always with no limit, has no condition but whose session
-    it is, no exit status that prevents restarts and nothing that stops it for good, no unit or
-    drop-in is written beside its option, and a switch only starts it, by every line naming it
+    it is, no exit status that prevents restarts, and none of its own settings that stop it for
+    good; no enabled file in the system's or a home's files is written as its unit or a drop-in of
+    it; and a switch only starts it, by every line naming it
   '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests
