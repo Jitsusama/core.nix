@@ -1630,11 +1630,8 @@ mod tests {
     // taken.
     #[test]
     fn the_lock_is_held_until_the_history_is_built() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("history.db");
-        // What the history's shape was as the lock went, which is none
+        // Records the history's shape as the lock goes, which is none
         // when it went before the build.
-        let shape_as_let_go = std::rc::Rc::new(std::cell::Cell::new(None));
         struct Guard(
             std::path::PathBuf,
             std::rc::Rc<std::cell::Cell<Option<i64>>>,
@@ -1644,6 +1641,9 @@ mod tests {
                 self.1.set(History::shape(&self.0));
             }
         }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let shape_as_let_go = std::rc::Rc::new(std::cell::Cell::new(None));
         let history = History::open_taking(&path, || {
             Ok::<_, String>(Some(Guard(path.clone(), shape_as_let_go.clone())))
         })
@@ -1666,7 +1666,7 @@ mod tests {
         let history = History::open_taking(&path, || -> Result<Option<()>, String> {
             panic!("the lock was asked for a history that reads")
         });
-        assert!(history.is_ok());
+        assert!(history.is_ok(), "a history that reads wasn't opened");
     }
 
     // A shape that reads as damaged once connected, here the meta table's

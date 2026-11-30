@@ -198,8 +198,7 @@ fn config(path: &Path) -> Result<Config, Failure> {
 /// moves it, holding the lock so none starts meanwhile, and says so as a
 /// wait, since minutes of silence read as a hang, and a reader stopped
 /// partway leaves the history as it was, for the next one to start again.
-/// One that doesn't read, or isn't there, is built under the lock alike,
-/// so a reader never sets it aside or builds it beside the daemon.
+/// One that doesn't read, or isn't there, is built only under the lock.
 fn readable(context: &Context, config: &Config) -> Result<History, Failure> {
     let path = config.history();
     let Some(shape) = History::older(&path) else {
