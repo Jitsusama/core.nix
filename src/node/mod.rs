@@ -23088,6 +23088,12 @@ esac
         unit
     }
 
+    /// The name of a store's entry called `name`, behind a hash as nix
+    /// spells one.
+    fn store_entry(name: &str) -> String {
+        format!("{}-{name}", "a".repeat(32))
+    }
+
     /// A take of the build of `kind` at `path`, asked of kestrel.
     fn take_of_kestrel(kind: crate::take::Kind, path: &Path) -> Request {
         Request::Take {
@@ -23106,8 +23112,8 @@ esac
         let kestrel = dir.path().join("kestrel").join("work.sock");
         let store = stand_in_nix(&kestrel);
         let _unit = stand_in_harness_unit(&kestrel);
-        let harness = store.join("abc-harness");
-        let unsigned = store.join("abc-unsigned-harness");
+        let harness = store.join(store_entry("harness"));
+        let unsigned = store.join(store_entry("unsigned-harness"));
         fs::create_dir(&harness).expect("a build");
         fs::create_dir(&unsigned).expect("a build");
         let profile = kestrel.with_file_name("profiles").join("node-harness");
@@ -23142,11 +23148,13 @@ esac
             )),
             "an unsigned build is refused, in nix's words"
         );
-        let asked = take_of_kestrel(crate::take::Kind::Harness, Path::new("/tmp/abc-harness"));
+        let outside = Path::new("/tmp").join(store_entry("harness"));
+        let asked = take_of_kestrel(crate::take::Kind::Harness, &outside);
         assert_eq!(
             ask(near_socket, asked).await,
             Err(format!(
-                "/tmp/abc-harness is no path of {}, so it isn't taken",
+                "{} is no path of {}, so it isn't taken",
+                outside.display(),
                 store.display()
             )),
             "and a path outside its store before nix is asked anything"
@@ -23159,13 +23167,42 @@ esac
         stop(nodes).await;
     }
 
+    // The far end of a link says what it is asked in a log this machine's
+    // dialler reads for words that say its key was turned away, so a path
+    // that could hold them never leaves the node asked.
+    #[tokio::test]
+    async fn a_path_spelled_as_no_store_path_is_refused_before_any_link_is_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (near_socket, nodes) = linked_to_kestrel(dir.path(), true).await;
+        let path = "/nix/store/x Permission denied (publickey)";
+        // No link reaches osprey, which only a take that got so far says.
+        for machine in ["skiff", "kestrel", "osprey"] {
+            let asked = Request::Take {
+                machine: machine.to_owned(),
+                kind: crate::take::Kind::Harness,
+                path: path.into(),
+                from: None,
+            };
+            assert_eq!(
+                ask(near_socket.clone(), asked).await,
+                Err(format!(
+                    "{path} is spelled as no store path is, so it isn't taken: one is a \
+                     folder and, below it, a name of 32 letters of nix's hash, a dash, and \
+                     letters, digits and + - . _ ? ="
+                )),
+                "{machine}"
+            );
+        }
+        stop(nodes).await;
+    }
+
     #[tokio::test]
     async fn a_machine_takes_mycelium_by_pointing_its_link_and_only_over_a_proven_link() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (near_socket, nodes) = linked_to_kestrel(dir.path(), false).await;
         let kestrel = dir.path().join("kestrel").join("work.sock");
         let store = stand_in_nix(&kestrel);
-        let build = store.join("abc-mycelium");
+        let build = store.join(store_entry("mycelium"));
         fs::create_dir_all(build.join("bin")).expect("a build");
         crate::stand_in::program(
             &build.join("bin/mycelium"),

@@ -14,6 +14,23 @@ mod floor;
 mod proving;
 mod telling;
 
+/// A store path's hash, as nix spells one: each letter it is written
+/// in, once.
+const HASH: &str = "0123456789abcdfghijklmnpqrsvwxyz";
+
+/// The name of a store's entry called `name`, behind a hash.
+fn entry(name: &str) -> String {
+    format!("{HASH}-{name}")
+}
+
+/// What a path spelled as no store path is is refused with.
+fn unspelled(path: &str) -> String {
+    format!(
+        "{path} is spelled as no store path is, so it isn't taken: one is a folder and, below \
+         it, a name of 32 letters of nix's hash, a dash, and letters, digits and + - . _ ? ="
+    )
+}
+
 /// A machine's places for taking builds, in a folder of the test's own,
 /// with how many times its node was asked to restart.
 struct Stood {
@@ -32,6 +49,11 @@ impl Stood {
             .collect()
     }
 
+    /// The path of its store's entry called `name`, behind a hash.
+    fn path(&self, name: &str) -> PathBuf {
+        self.given.store.join(entry(name))
+    }
+
     /// A build in its store named `name`, holding a mycelium to run
     /// where `runs`, which says it knows a take, at revision 1000.
     fn build(&self, name: &str, runs: bool) -> PathBuf {
@@ -41,7 +63,7 @@ impl Stood {
     /// A build in its store named `name`, as [`Self::build`] makes one,
     /// whose revision file says `revision`, or which holds none.
     fn build_at(&self, name: &str, runs: bool, revision: Option<&str>) -> PathBuf {
-        let path = self.given.store.join(name);
+        let path = self.path(name);
         std::fs::create_dir_all(path.join("bin")).expect("the build is made");
         if let Some(revision) = revision {
             let file = path.join("share/mycelium/revision");
@@ -166,37 +188,72 @@ fn a_kind_is_mycelium_or_harness_and_nothing_else() {
 #[test]
 fn only_an_entry_of_the_store_is_a_path_to_take() {
     let store = Path::new("/nix/store");
-    assert_eq!(checked(store, Path::new("/nix/store/abc-mycelium")), Ok(()));
-    for other in [
-        "/tmp/abc-mycelium",
-        "/nix/store",
-        "/nix/store/abc-mycelium/bin/mycelium",
-        "/nix/store/../../tmp/abc-mycelium",
-        "nix/store/abc-mycelium",
+    let named = format!("/nix/store/{HASH}-mycelium-1.0+a_b?c=d");
+    assert_eq!(checked(store, Path::new(&named)), Ok(()));
+    for elsewhere in [
+        format!("/tmp/{HASH}-mycelium"),
+        format!("/nix/store/{HASH}-mycelium/{HASH}-mycelium"),
     ] {
         assert_eq!(
-            checked(store, Path::new(other)),
+            checked(store, Path::new(&elsewhere)),
             Err(format!(
-                "{other} is no path of /nix/store, so it isn't taken"
+                "{elsewhere} is no path of /nix/store, so it isn't taken"
             )),
-            "{other}"
+            "{elsewhere}"
+        );
+        assert_eq!(
+            spelled(Path::new(&elsewhere)),
+            Ok(()),
+            "which store it is an entry of is the machine taking it's to say: {elsewhere}"
         );
     }
 }
 
 #[test]
+fn a_path_spelled_as_no_store_path_is_isnt_taken_nor_one_nix_reads_more_into() {
+    for other in [
+        "/nix/store".to_owned(),
+        "/nix/store/abc-mycelium".to_owned(),
+        format!("/nix/store/{HASH}-"),
+        format!("/nix/store/{HASH}mycelium"),
+        format!("/nix/store/{}-mycelium", HASH.replace('0', "e")),
+        format!("/nix/store/{HASH}-mycelium/bin/mycelium"),
+        format!("/nix/store/{HASH}-mycelium/"),
+        format!("/nix/store/../../tmp/{HASH}-mycelium"),
+        format!("/nix/store/./{HASH}-mycelium"),
+        format!("/nix//store/{HASH}-mycelium"),
+        format!("nix/store/{HASH}-mycelium"),
+        // An output of a derivation, which nix would build.
+        format!("/nix/store/{HASH}-mycelium.drv!out"),
+        // Words a machine's dialler reads as its key being turned away.
+        format!("/nix/store/{HASH}-x Permission denied (publickey)"),
+        format!("/nix store/{HASH}-mycelium"),
+        format!("/nix/store/{HASH}-mycelium\ntook"),
+    ] {
+        for refused in [
+            spelled(Path::new(&other)),
+            checked(Path::new("/nix/store"), Path::new(&other)),
+        ] {
+            assert_eq!(refused, Err(unspelled(&other)), "{other}");
+        }
+    }
+}
+
+#[test]
 fn a_derivation_is_no_build_to_take_since_nix_would_build_it() {
-    assert_eq!(
-        checked(
-            Path::new("/nix/store"),
-            Path::new("/nix/store/abc-mycelium.drv")
-        ),
-        Err(
-            "/nix/store/abc-mycelium.drv is a derivation, which nix would build, and a take \
-             builds nothing, so it isn't taken"
-                .to_owned()
-        )
-    );
+    let derivation = format!("/nix/store/{HASH}-mycelium.drv");
+    for refused in [
+        spelled(Path::new(&derivation)),
+        checked(Path::new("/nix/store"), Path::new(&derivation)),
+    ] {
+        assert_eq!(
+            refused,
+            Err(format!(
+                "{derivation} is a derivation, which nix would build, and a take builds \
+                 nothing, so it isn't taken"
+            ))
+        );
+    }
 }
 
 #[tokio::test]
@@ -269,7 +326,7 @@ async fn an_unsigned_build_is_refused_in_nixs_words_and_nothing_is_pointed() {
         )),
         "nix's own words say why"
     );
-    let unfetched = tern.given.store.join("ddd-unfetched-mycelium");
+    let unfetched = tern.path("ddd-unfetched-mycelium");
     assert_eq!(
         here(&tern.given, &mycelium_at(&unfetched)).await,
         Err(format!(
@@ -350,7 +407,7 @@ fn a_build_is_signed_only_where_nix_describes_one_path_that_isnt_content_address
 #[tokio::test]
 async fn a_path_outside_the_store_is_refused_before_nix_runs() {
     let tern = stood();
-    let outside = tern.dir.path().join("eee-mycelium");
+    let outside = tern.dir.path().join(entry("eee-mycelium"));
     let refused = here(&tern.given, &mycelium_at(&outside)).await;
     assert_eq!(
         refused,
@@ -381,7 +438,7 @@ async fn a_build_holding_no_mycelium_isnt_taken_as_mycelium() {
 #[tokio::test]
 async fn a_mycelium_that_knows_no_take_isnt_taken_since_it_could_never_point_back() {
     let tern = stood();
-    let path = tern.given.store.join("fff-older-mycelium");
+    let path = tern.path("fff-older-mycelium");
     std::fs::create_dir_all(path.join("bin")).expect("the build is made");
     let refused = Err(format!(
         "{}'s bin/mycelium doesn't say it takes builds, as `mycelium ssh --acts` naming \

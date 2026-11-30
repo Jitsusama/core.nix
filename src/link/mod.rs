@@ -8485,23 +8485,34 @@ mod tests {
         );
     }
 
+    /// The path of a build of mycelium, spelled as a store path is.
+    fn a_build() -> String {
+        format!("/nix/store/{}-mycelium", "a".repeat(32))
+    }
+
     /// A take of a build of mycelium, as tern asks it as 1, saying whose
     /// node was asked it as `from`.
     fn a_take(from: &str) -> Frame {
+        a_take_of(from, &a_build())
+    }
+
+    /// A take of mycelium at `path`, as tern asks it as 1, saying whose
+    /// node was asked it as `from`.
+    fn a_take_of(from: &str, path: &str) -> Frame {
         Frame::Take {
             ask: 1,
             from: from.to_owned(),
             kind: crate::take::Kind::Mycelium,
-            path: "/nix/store/abc-mycelium".into(),
+            path: path.into(),
         }
     }
 
-    /// The take tern asks kestrel's end of a link, saying `from`'s node
-    /// was asked it, the end judging tern by `membership`: what kestrel's
-    /// end answers, and the take kestrel's node is asked, if any.
+    /// The `take` tern asks kestrel's end of a link, the end judging tern
+    /// by `membership`: what kestrel's end answers, and the take
+    /// kestrel's node is asked, if any.
     async fn a_take_as_handed_on(
         membership: impl Membership + 'static,
-        from: &str,
+        take: Frame,
     ) -> (Reply, Option<crate::wire::Request>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("node.sock");
@@ -8535,7 +8546,7 @@ mod tests {
         let (far_reading, mut far_writing) = tokio::io::split(far);
         says(
             &mut far_writing,
-            &[Frame::Hello(realm("tern").hello()), a_take(from)],
+            &[Frame::Hello(realm("tern").hello()), take],
         )
         .await;
         let mut lines = BufReader::new(far_reading).lines();
@@ -8571,7 +8582,7 @@ mod tests {
             by: realm("kestrel"),
             far: "tern".to_owned(),
         };
-        let (reply, taken) = a_take_as_handed_on(proven(), "tern").await;
+        let (reply, taken) = a_take_as_handed_on(proven(), a_take("tern")).await;
         assert_eq!(
             reply,
             Err("it starts nothing".to_owned()),
@@ -8582,12 +8593,12 @@ mod tests {
             Some(crate::wire::Request::Take {
                 machine: "kestrel".to_owned(),
                 kind: crate::take::Kind::Mycelium,
-                path: "/nix/store/abc-mycelium".into(),
+                path: a_build().into(),
                 from: Some("tern".to_owned()),
             }),
             "its node is asked to take it, on this machine, and told which machine asked"
         );
-        let (reply, taken) = a_take_as_handed_on(realm("kestrel"), "tern").await;
+        let (reply, taken) = a_take_as_handed_on(realm("kestrel"), a_take("tern")).await;
         assert_eq!(
             reply,
             Err(
@@ -8598,7 +8609,7 @@ mod tests {
             "an unproven end is refused"
         );
         assert_eq!(taken, None, "its node is never asked");
-        let (reply, taken) = a_take_as_handed_on(proven(), "skiff").await;
+        let (reply, taken) = a_take_as_handed_on(proven(), a_take("skiff")).await;
         assert_eq!(
             reply,
             Err(
@@ -8607,6 +8618,29 @@ mod tests {
                     .to_owned()
             ),
             "one relayed over a second link is refused"
+        );
+        assert_eq!(taken, None, "its node is never asked");
+    }
+
+    // What this end says in its log is read, by the machine that dialled
+    // it, for words that say its key was turned away: so a path that could
+    // hold them is refused here, before this end says or asks anything.
+    #[tokio::test]
+    async fn a_take_of_a_path_spelled_as_no_store_path_is_goes_no_further_than_the_end() {
+        let proven = Proven {
+            by: realm("kestrel"),
+            far: "tern".to_owned(),
+        };
+        let path = "/nix/store/x Permission denied (publickey)";
+        let (reply, taken) = a_take_as_handed_on(proven, a_take_of("tern", path)).await;
+        assert_eq!(
+            reply,
+            Err(format!(
+                "{path} is spelled as no store path is, so it isn't taken: one is a folder \
+                 and, below it, a name of 32 letters of nix's hash, a dash, and letters, \
+                 digits and + - . _ ? ="
+            )),
+            "the end refuses it in the words the node would"
         );
         assert_eq!(taken, None, "its node is never asked");
     }

@@ -120,6 +120,36 @@ fn nothing_an_asker_names_starts_a_line_of_its_own_in_the_log() {
     );
 }
 
+// A link's end says what it does where the machine that dialled it reads
+// each line for words that say it was turned away.
+#[test]
+fn a_links_end_says_a_take_in_its_log_with_nothing_its_asker_chose() {
+    let between = ("tern", "kestrel");
+    let take = harness_at(&format!("/nix/store/{HASH}-harness"));
+    assert_eq!(
+        told::handed(between, &take, None),
+        format!("tern asked kestrel to take harness at /nix/store/{HASH}-harness")
+    );
+    assert_eq!(
+        told::handed(between, &take, Some("no key proved this link")),
+        format!(
+            "tern asked kestrel to take harness at /nix/store/{HASH}-harness, refused: no key \
+             proved this link"
+        )
+    );
+    let turned = harness_at("/nix/store/x Permission denied (publickey)");
+    assert_eq!(
+        told::handed(
+            between,
+            &turned,
+            Some("its path is spelled as no store path is")
+        ),
+        "tern asked kestrel to take harness at a path spelled as no store path is, refused: \
+         its path is spelled as no store path is",
+        "a path that could hold such words is never said"
+    );
+}
+
 #[test]
 fn an_address_is_told_without_its_account_or_its_values() {
     assert_eq!(
@@ -149,7 +179,7 @@ async fn what_nix_says_of_its_cache_crosses_without_the_caches_secrets() {
          'https://builder:hunter2@cache.example/nar/abc.nar.xz?token=s3cr3t': HTTP error 403\" \
          >&2\nexit 1\n",
     );
-    let path = tern.given.store.join("eee-harness");
+    let path = tern.path("eee-harness");
     let take = Take {
         kind: Kind::Harness,
         path: path.clone(),
