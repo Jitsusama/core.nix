@@ -90,9 +90,13 @@ const HIS: [(&str, &str, &str); 6] = [
 ];
 
 /// The slices holding the agents' work: the commands they run, Nix's
-/// builds, and pi itself. jobs must be read; the others count where they
-/// are. background.slice is left out, since Joel's own daemons run there.
-const WORK: [&str; 3] = ["jobs", "build", "agents"];
+/// builds, and pi itself. The commands must be read; the others count
+/// where they are. Joel's own work is left out: his daemons in
+/// background.slice, and his terminal's in jobs-awaited.slice, so the
+/// agents' commands are read from jobs-work.slice rather than jobs.slice
+/// whole. A command pi just started waits in jobs.service until the
+/// sorter moves it, a moment that goes uncounted.
+const WORK: [&str; 3] = ["jobs-work", "build", "agents"];
 
 /// The drive has room while io.cost reckons under half its time used and
 /// lets it run at full rate or more, so it isn't missing its latency goal.
@@ -328,9 +332,9 @@ fn percent(part: f64, whole: f64) -> f64 {
 }
 
 /// The share of the work's waiting on the disk that fell while the drive
-/// had room, in percent, with how long it waited. Filed with the queues,
-/// since it is the agents' work held rather than Joel slowed, so it never
-/// leads the drag over his own lines.
+/// had room, in percent, with how long it waited. Filed with shipping, as
+/// work landing later, so it's asked of its owner like any line there but
+/// never leads the drag over his own apps.
 fn held(watched: &[&Minute]) -> Measure {
     const SAYS: &str = "% of the agents' disk waiting held while the drive had room, this hour";
     let read: Vec<&&Minute> = watched
@@ -339,7 +343,7 @@ fn held(watched: &[&Minute]) -> Measure {
         .collect();
     let what = "the drive io.cost paces and the agents' work";
     if let Some(why) = short(watched.len(), read.len(), what) {
-        return unread(HELD, Class::Queues, SAYS, HELD_OWNER, &why);
+        return unread(HELD, Class::Ship, SAYS, HELD_OWNER, &why);
     }
     let (disk, room) = read.iter().fold((0.0, 0.0), |(disk, room), m| {
         (disk + m.held.disk, room + m.held.room)
@@ -348,7 +352,7 @@ fn held(watched: &[&Minute]) -> Measure {
     // window's seconds, so a hundredth of it is seconds waited.
     Measure {
         key: HELD.to_owned(),
-        class: Class::Queues,
+        class: Class::Ship,
         says: SAYS.to_owned(),
         now: percent(room, disk),
         target: Some(HELD_TARGET),

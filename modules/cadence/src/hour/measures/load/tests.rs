@@ -58,7 +58,7 @@ fn window(ended: i64, stalls: &[Stalled], room: Option<Room>) -> String {
 const QUIET: [Stalled; 5] = [
     ("app", 0.5, 0.0, 0.0),
     ("session", 0.5, 0.0, 0.0),
-    ("jobs", 0.0, 0.0, 0.0),
+    ("jobs-work", 0.0, 0.0, 0.0),
     ("agents", 30.0, 0.0, 40.0),
     ("machine", 50.0, 10.0, 20.0),
 ];
@@ -108,7 +108,7 @@ fn the_machine_loaded_by_the_agents_alone_is_no_line_past() {
     );
     assert_eq!(
         [slowed.class, held.class, drive.class],
-        [Class::Apps, Class::Queues, Class::Apps],
+        [Class::Apps, Class::Ship, Class::Apps],
         "the agents' held work was filed with Joel's apps, or his lines away from them"
     );
     assert_eq!(
@@ -173,17 +173,20 @@ fn a_minute_is_judged_by_its_windows_average_not_its_worst() {
 
 #[test]
 fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
-    // jobs waits 10% of the time all hour, every part of it. The drive
-    // has room in minutes 0 to 14 only: in 15 to 29 io.cost slows it, and
-    // after that it's over half used, while Nix's builds wait 20% more.
-    // The agents and Joel's daemons wait for a CPU alone, which isn't
-    // judged. By its time, 90 s of 720 waited with room: 12.5%, where a
-    // mean of the minutes' shares would say 25.
+    // The agents' commands wait 10% of the time all hour, every part of
+    // it. The drive has room in minutes 0 to 14 only: in 15 to 29 io.cost
+    // slows it, and after that it's over half used, while Nix's builds
+    // wait 20% more. Joel's own work waits on the disk too, his terminal's
+    // beside the agents' commands in jobs.slice and his daemons, and the
+    // agents' pi only for a CPU, which isn't judged. By its time, 90 s of
+    // 720 waited with room: 12.5%, where a mean of the minutes' shares
+    // would say 25.
     let text = hour(60, |minute| {
         let mut stalls = QUIET.to_vec();
         stalls[2].3 = 20.0;
         stalls[3].3 = 0.0;
-        stalls.push(("background", 50.0, 0.0, 0.0));
+        stalls.push(("jobs", 0.0, 0.0, 100.0));
+        stalls.push(("background", 50.0, 0.0, 60.0));
         let mut room = ROOMY;
         if (15..30).contains(&minute) {
             room.vrate = 80.0;
@@ -213,6 +216,26 @@ fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
         (held.now, held.past()),
         (100.0, Some(4.0)),
         "work held while the drive had room all hour wasn't past"
+    );
+}
+
+#[test]
+fn the_work_held_with_room_past_its_target_is_asked_of_its_owner() {
+    let text = hour(60, |_| (QUIET.to_vec(), Some(ROOMY)));
+    let [_, held, _] = lines(&text);
+    assert!(held.past().is_some(), "the work held all hour wasn't past");
+    let mut ledger = Vec::new();
+    let told = crate::hour::owing::file(&mut ledger, &[held], "2026-11-30", NOW);
+    let key = format!("hour:{HELD}");
+    assert!(
+        ledger
+            .iter()
+            .any(|e| e.open && e.key == key && e.owner.as_deref() == Some(HELD_OWNER)),
+        "the held line wasn't filed as its owner's: {ledger:?}"
+    );
+    assert!(
+        told.iter().any(|(who, _)| who == HELD_OWNER),
+        "its owner wasn't asked: {told:?}"
     );
 }
 

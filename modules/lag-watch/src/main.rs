@@ -206,6 +206,9 @@ fn snapshot(
         ("session", account.join("session.slice")),
         ("app", account.join("app.slice")),
         ("jobs", account.join("jobs.slice")),
+        // The agents' commands alone, apart from Joel's own terminal work
+        // in jobs-awaited.slice beside it, for cadence's held line.
+        ("jobs-work", account.join("jobs.slice/jobs-work.slice")),
         ("agents", account.join("agents.slice")),
         ("build", cgroups.join("build.slice")),
     ] {
