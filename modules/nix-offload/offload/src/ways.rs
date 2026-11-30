@@ -24,7 +24,11 @@
 //! operation"); lines names a builder handed over in the lent file while
 //! its way stands here ([`standing_builders`], `lines.rs`).
 
+use std::ffi::{CString, OsStr, OsString};
 use std::fs;
+use std::io::Read;
+use std::os::unix::ffi::OsStrExt;
+use std::os::unix::io::{AsRawFd, FromRawFd};
 use std::path::{Path, PathBuf};
 
 /// The folder, in the lender's, holding a file for each builder's way.
@@ -43,27 +47,70 @@ pub fn file_for(moved: &Path, pid: u32) -> Option<PathBuf> {
     Some(lender.join(FOLDER).join(format!("{name}.{pid}")))
 }
 
-/// Whether the way noted at `path` is its relay's while it runs, which
-/// holds it locked: one unlocked was left by a relay a signal ended, and
-/// its port may be another's since.
+/// The ways noted in the lender's folder `dir` that stand now, each by
+/// its file's name, with the file itself, open: a way stands while its
+/// relay runs, which holds it locked, and one unlocked was left by a
+/// relay a signal ended, whose port may be another's since. A folder
+/// that can't be opened notes none.
 ///
-/// The lender's account writes the folder, and root's lines read it, so
-/// it's opened without waiting or following a link, and only a file
-/// counts: a pipe there would hold an open for good, and a link would
-/// have root lock whatever it points at. Anything that can read the file
-/// may lock it, a fenced run's read-only view included, so a way locked
-/// by another than its relay stands too; root's lines still name its
-/// builder only while the cloud vouches for it (`lines.rs`).
-fn standing(path: &Path) -> bool {
+/// The lender's account owns its folder, and root's lines read it, so
+/// nothing it could plant is followed or waited on. `ways.d` is opened
+/// as a folder following no link, since the account could swap it for a
+/// link to any folder, `/dev/pts` among them. Each way is opened within
+/// that open folder, never by its path, following no link, without
+/// waiting and without taking a terminal as root's own: a link would
+/// have root lock whatever it points at, a pipe would hold an open for
+/// good, and a terminal could signal lines. Only a plain file is opened
+/// or counts. Anything that can read a way may lock it, a fenced run's
+/// read-only view included, so a way locked by another than its relay
+/// stands too; root's lines still name its builder only while the cloud
+/// vouches for it (`lines.rs`).
+fn standing_ways(dir: &Path) -> Vec<(OsString, fs::File)> {
     use std::os::unix::fs::OpenOptionsExt;
-    fs::OpenOptions::new()
+    let path = dir.join(FOLDER);
+    let Ok(folder) = fs::OpenOptions::new()
         .read(true)
-        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
-        .open(path)
-        .is_ok_and(|file| {
-            file.metadata().is_ok_and(|held| held.is_file())
-                && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+        .custom_flags(libc::O_NOFOLLOW | libc::O_DIRECTORY | libc::O_CLOEXEC)
+        .open(&path)
+    else {
+        return Vec::new();
+    };
+    // Listed by its path, but each way is opened within the folder held
+    // open, so a folder swapped since it was opened names at most a way
+    // that isn't there.
+    let Ok(ways) = fs::read_dir(&path) else {
+        return Vec::new();
+    };
+    ways.flatten()
+        .filter(|way| way.file_type().is_ok_and(|kind| kind.is_file()))
+        .filter_map(|way| {
+            let file = opened_within(&folder, &way.file_name())?;
+            let stands = file.metadata().is_ok_and(|held| held.is_file())
+                && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock));
+            stands.then(|| (way.file_name(), file))
         })
+        .collect()
+}
+
+/// The file `name` in the open folder `folder`, opened to read, following
+/// no link, without waiting and without taking a terminal as the caller's
+/// own; none when it can't be.
+fn opened_within(folder: &fs::File, name: &OsStr) -> Option<fs::File> {
+    let name = CString::new(name.as_bytes()).ok()?;
+    // SAFETY: openat reads a name ending in NUL, relative to a folder this
+    // holds open, and the file it opens is owned by what it gives back.
+    let fd = unsafe {
+        libc::openat(
+            folder.as_raw_fd(),
+            name.as_ptr(),
+            libc::O_RDONLY | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC,
+        )
+    };
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: fd was just opened, and nothing else owns it.
+    Some(unsafe { fs::File::from_raw_fd(fd) })
 }
 
 /// A way noted, held locked while the relay runs, and whose file is
@@ -125,12 +172,14 @@ pub fn ports(dir: &Path) -> Vec<u16> {
     let mut ports: Vec<u16> = lenders
         .flatten()
         .filter(|lender| lender.file_name().to_string_lossy().starts_with(RELAYED))
-        .filter_map(|lender| fs::read_dir(lender.path().join(FOLDER)).ok())
-        .flatten()
-        .flatten()
-        // A way removed as it's read was its relay's ending, so it's none.
-        .filter(|way| standing(&way.path()))
-        .filter_map(|way| fs::read_to_string(way.path()).ok())
+        .flat_map(|lender| standing_ways(&lender.path()))
+        // Read from the file found standing, never reopened by its path,
+        // and no more of it than an address takes.
+        .filter_map(|(_, file)| {
+            let mut to = String::new();
+            file.take(ADDRESS_LONGEST).read_to_string(&mut to).ok()?;
+            Some(to)
+        })
         .filter_map(|to| port_of(to.trim()))
         .collect();
     ports.sort_unstable();
@@ -142,14 +191,10 @@ pub fn ports(dir: &Path) -> Vec<u16> {
 /// `dir` now, by name, each once: a relay's file is named for its builder
 /// and its process. A folder that can't be listed notes none.
 pub fn standing_builders(dir: &Path) -> Vec<String> {
-    let Ok(ways) = fs::read_dir(dir.join(FOLDER)) else {
-        return Vec::new();
-    };
-    let mut builders: Vec<String> = ways
-        .flatten()
-        .filter(|way| standing(&way.path()))
-        .filter_map(|way| {
-            let name = way.file_name().into_string().ok()?;
+    let mut builders: Vec<String> = standing_ways(dir)
+        .into_iter()
+        .filter_map(|(name, _)| {
+            let name = name.into_string().ok()?;
             name.rsplit_once('.').map(|(builder, _)| builder.to_owned())
         })
         .collect();
@@ -157,6 +202,10 @@ pub fn standing_builders(dir: &Path) -> Vec<String> {
     builders.dedup();
     builders
 }
+
+/// The most of a way's file read for its address, a `host:port` and a
+/// newline, with room to spare.
+const ADDRESS_LONGEST: u64 = 256;
 
 /// The port of `to`, a relay's `--to`, when it's on this machine.
 fn port_of(to: &str) -> Option<u16> {
@@ -260,6 +309,19 @@ mod tests {
         // SAFETY: the path is a NUL-ended string that outlives the call.
         let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
         assert_eq!(made, 0, "the pipe wasn't made");
+        // Held locked, as a running relay holds its way, so only its being
+        // a pipe keeps it from standing. Opened to read and write, which
+        // a pipe answers at once.
+        let held_pipe = {
+            use std::os::unix::fs::OpenOptionsExt;
+            fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(libc::O_NONBLOCK)
+                .open(folder.join("lend-1.1"))
+                .expect("the pipe, opened")
+        };
+        held_pipe.lock().expect("the pipe, locked");
         // A link to a file held locked, as a running relay's is.
         let held = root.join("held");
         fs::write(&held, "127.0.0.1:1\n").expect("a way");
@@ -279,6 +341,27 @@ mod tests {
         assert!(
             builders.is_empty() && read.is_empty(),
             "a pipe or a link was read as a way: {builders:?}, {read:?}"
+        );
+        drop((file, held_pipe));
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_lenders_ways_folder_linked_elsewhere_names_no_builder() {
+        let root = scratch("linked-folder");
+        // A folder elsewhere holding a way held locked, as a running
+        // relay's is, which the lender's account links its ways to.
+        let elsewhere = root.join("elsewhere");
+        fs::create_dir_all(&elsewhere).expect("a folder elsewhere");
+        fs::write(elsewhere.join("lend-1.1"), "127.0.0.1:1\n").expect("a way");
+        let file = fs::File::open(elsewhere.join("lend-1.1")).expect("the way, opened");
+        file.lock().expect("the way, locked");
+        let lender = root.join("nix-offload");
+        fs::create_dir_all(&lender).expect("a lender's folder");
+        std::os::unix::fs::symlink(&elsewhere, lender.join(FOLDER)).expect("a link");
+        assert!(
+            standing_builders(&lender).is_empty() && ports(&lender).is_empty(),
+            "a ways folder that's a link was followed"
         );
         drop(file);
         let _ = fs::remove_dir_all(root);

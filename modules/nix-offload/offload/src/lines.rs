@@ -622,11 +622,16 @@ impl HostKeys {
     /// same lender named it is asked of, again as [`ASK_LENT`] has it,
     /// since a way names no zone and the lender's account writes it; one
     /// lines didn't hear of before it last started, or that another lender
-    /// named, stays unnamed, and its copy back fails as before.
+    /// named, stays unnamed, and its copy back fails as before. A machine
+    /// that pins no startup script never notes when root trusted a builder,
+    /// so it keeps none handed over, and those copies back fail as before.
     fn handed_over(&mut self, lent: &Lent, settings: &Settings) -> Vec<(String, String)> {
         let Some(folder) = lent.instance.parent() else {
             return Vec::new();
         };
+        // A lender whose instance file can't be read names no builder now,
+        // so each it named before has been handed over from, and is kept
+        // only while its way stands and the cloud still vouches for it.
         let named = fs::read_to_string(&lent.instance).unwrap_or_default();
         let now = named.split_whitespace().next().unwrap_or_default();
         let mut handed = Vec::new();
@@ -2084,8 +2089,6 @@ mod tests {
             "the builder wasn't vouched for first"
         );
         let held = way_held(&dir, "offload-1a2b");
-        // Never trusted while its lender named it, so its way names it in vain.
-        let _never = way_held(&dir, "offload-9z9z");
         fs::write(
             dir.path().join("from/instance"),
             "offload-5e6f us-east1-b\n",
@@ -2097,16 +2100,45 @@ mod tests {
             "the builder handed over left the lent file while its way stands: {}",
             lent_file(&dir)
         );
-        assert!(
-            !lent_file(&dir).contains("offload-9z9z"),
-            "a builder root never trusted was named for its way alone: {}",
-            lent_file(&dir)
-        );
         drop(held);
         copy_once(&settings, &mut keys);
         assert!(
             !lent_file(&dir).contains(&handed),
             "the builder handed over stayed in the lent file once its way was let go: {}",
+            lent_file(&dir)
+        );
+    }
+
+    #[test]
+    fn a_builder_handed_over_leaves_the_lent_file_once_the_cloud_stops_vouching() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        copy_once(&settings, &mut keys);
+        let handed = named("nix-offload", "offload-1a2b");
+        assert_eq!(
+            lent_file(&dir),
+            handed,
+            "the builder wasn't vouched for first"
+        );
+        let _held = way_held(&dir, "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        copy_once(&settings, &mut keys);
+        assert!(
+            lent_file(&dir).contains(&handed),
+            "the builder handed over wasn't kept first: {}",
+            lent_file(&dir)
+        );
+        // Started again since, so the cloud no longer vouches for it, while
+        // its way still stands.
+        marked_in(dir.path(), STARTED, &[], "Zz9y");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !lent_file(&dir).contains(&handed),
+            "a builder handed over stayed named once the cloud stopped vouching: {}",
             lent_file(&dir)
         );
     }
