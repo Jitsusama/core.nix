@@ -22,13 +22,21 @@ use crate::wire::Draft;
 
 /// The sources whose receptors keep items to feed: GitHub's and Slack's,
 /// the reviews asked of the person, and calls', the calls a summary is
-/// written of.
+/// written of, in the order they're fed, a later one deferring to what an
+/// earlier one fed.
 const FED_BY: [Source; 3] = [Source::Github, Source::Slack, Source::Calls];
 
 /// The sources fed from: those that keep items, of those the person's
 /// table `says`, so a source the table leaves out feeds no cell either.
 fn feeding_sources(says: impl Fn(Source) -> bool) -> Vec<Source> {
     FED_BY.into_iter().filter(|source| says(*source)).collect()
+}
+
+/// Whether `one` is fed before `other` in [`FED_BY`], so `other` defers
+/// to what `one` fed: a source not in it is fed before none.
+fn fed_before(one: Source, other: Source) -> bool {
+    let at = |source| FED_BY.iter().position(|each| *each == source);
+    matches!((at(one), at(other)), (Some(one), Some(other)) if one < other)
 }
 
 /// How often the node looks again without being told: a new cell, or a
@@ -77,14 +85,18 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let read: BTreeSet<Source> = items.iter().map(|(source, _)| *source).collect();
         for (source, items) in items {
-            // What every other source read this pass fed already, so a
-            // change GitHub and Slack both name is said to its cell once.
-            // A source not read (its receptor off, its file unsound) holds
-            // nothing back, since its feedings are never pruned until it's
-            // read again; at worst its change is said once more meanwhile.
+            // What each source fed before this one in FED_BY fed already,
+            // read this pass, so a change GitHub and Slack both name is
+            // said to its cell once. Only a later source defers: GitHub's
+            // own asking, a review asked again included, is never held back
+            // by a Slack message still naming the change, which can stay
+            // unread long after the review it asked for is done. A source
+            // not read (its receptor off, its file unsound) holds nothing
+            // back, since its feedings are never pruned until it's read
+            // again; at worst its change is said once more meanwhile.
             let beside: BTreeSet<_> = feeders
                 .iter()
-                .filter(|(other, _)| **other != source && read.contains(*other))
+                .filter(|(other, _)| read.contains(*other) && fed_before(**other, source))
                 .flat_map(|(_, feeder)| feeder.heard().iter().cloned())
                 .collect();
             let feeder = feeders.entry(source).or_default();

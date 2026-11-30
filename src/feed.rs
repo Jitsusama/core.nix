@@ -614,9 +614,8 @@ impl Feeder {
 
     /// As [`Feeder::feed_saying`], with what another source's feeder fed
     /// already, `beside`, kept as fed here and never said again: GitHub's
-    /// receptor and Slack's can name one change, and a cell hears it once,
-    /// from whichever named it first, for as long as either still names
-    /// it, so a review isn't started twice.
+    /// receptor and Slack's can name one change, and Slack's says it only
+    /// where GitHub's hasn't, so a review isn't started twice.
     pub fn feed_beside(
         &mut self,
         items: &[Item],

@@ -36612,7 +36612,7 @@ esac
     }
 
     #[tokio::test]
-    async fn a_change_two_receptors_name_is_fed_once_and_an_off_one_holds_nothing_back() {
+    async fn a_change_two_receptors_name_is_fed_once_yet_github_asking_again_is_heard() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let receptors = dir.path().join("receptors");
         fs::create_dir_all(&receptors).expect("its folder");
@@ -36685,29 +36685,44 @@ esac
             senders
         };
 
+        // Both name the change for the first time in one pass, as at a
+        // node's start: GitHub's feeds it, and Slack's says nothing more.
+        name(receptor::Source::Github, &change);
         name(receptor::Source::Slack, &change);
         feeding::reading(&receptors, receptor::Source::Slack, "work");
         feeding::reading(&receptors, receptor::Source::Github, "work");
         shared.feed_once(&receptors, &both).await;
-        assert_eq!(senders(), ["slack@skiff"], "Slack's change is fed");
+        assert_eq!(senders(), ["github@skiff"], "one pass, fed once");
 
+        // The review is done, so GitHub drops it, while the Slack message
+        // asking for it stays unread: Slack's mustn't say it again.
+        name(receptor::Source::Github, &[]);
+        shared.feed_once(&receptors, &both).await;
+        assert_eq!(senders(), ["github@skiff"], "Slack said it again");
+
+        // GitHub asks for the review again, and the cell hears it, whatever
+        // Slack still names.
         name(receptor::Source::Github, &change);
         shared.feed_once(&receptors, &both).await;
-        assert_eq!(senders(), ["slack@skiff"], "GitHub said it again");
+        assert_eq!(
+            senders(),
+            ["github@skiff", "github@skiff"],
+            "a review asked again went unheard"
+        );
 
-        // Slack's receptor goes off with its feeding kept; GitHub drops the
-        // change and asks again, and the cell is fed, since an off
+        // GitHub's receptor goes off with its feeding kept; Slack drops the
+        // change and names it again, and the cell is fed, since an off
         // receptor's feedings are never pruned and must hold nothing back.
         feeding::standing(
             &receptors,
-            receptor::Source::Slack,
+            receptor::Source::Github,
             "work",
             receptor::State::Off,
         );
-        name(receptor::Source::Github, &[]);
+        name(receptor::Source::Slack, &[]);
         shared.feed_once(&receptors, &both).await;
-        name(receptor::Source::Github, &change);
+        name(receptor::Source::Slack, &change);
         shared.feed_once(&receptors, &both).await;
-        assert_eq!(senders(), ["github@skiff", "slack@skiff"]);
+        assert_eq!(senders(), ["github@skiff", "github@skiff", "slack@skiff"]);
     }
 }
