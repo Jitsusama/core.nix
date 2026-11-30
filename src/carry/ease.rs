@@ -1106,8 +1106,7 @@ fn one_line(said: &str) -> String {
         }
         kept += width;
         let as_itself = escaped.chars().eq(std::iter::once(each));
-        let extends = !each.escape_debug().eq(std::iter::once(each));
-        rides = as_itself && (bears_marks(each) || (rides && extends));
+        rides = as_itself && (bears_marks(each) || (rides && extends(each)));
         quoted.push_str(&escaped);
     }
     quoted.push('"');
@@ -1154,6 +1153,18 @@ fn escaped(each: char, rides: bool) -> String {
         _ if rides => format!("a{each}").escape_debug().skip(1).collect(),
         _ => each.escape_debug().collect(),
     }
+}
+
+/// Whether `each` is a mark or joiner, which extends what it rides: one
+/// Rust's debug form codes alone but prints as itself after a letter, or
+/// a joiner. An apostrophe, which it codes in both places, is neither.
+fn extends(each: char) -> bool {
+    matches!(each, '\u{200C}' | '\u{200D}')
+        || (!each.escape_debug().eq(std::iter::once(each))
+            && format!("a{each}")
+                .escape_debug()
+                .skip(1)
+                .eq(std::iter::once(each)))
 }
 
 /// Whether `each` is something a mark or joiner may ride: a letter or a
