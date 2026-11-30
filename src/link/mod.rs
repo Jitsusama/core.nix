@@ -4455,14 +4455,24 @@ mod tests {
         until(&kestrel, carried("s-first")).await;
         until(&tern, carried("s-first")).await;
 
-        let (listed, parsed) = (skiff.presence_listings(), skiff.facts_parsed());
+        let (listed, parsed, moved) = (
+            skiff.presence_listings(),
+            skiff.facts_parsed(),
+            skiff.presence_generation(),
+        );
         write("s-new");
         until(&kestrel, carried("s-new")).await;
         until(&tern, carried("s-new")).await;
-        assert_eq!(
-            skiff.presence_listings() - listed,
-            1,
-            "two links told of one change list the folder once between them"
+        // A loaded Mac's watch may hand over s-first's write, from before
+        // it began, only now, which moves the folder's generation again;
+        // so each generation is listed once between the links, however
+        // many the change took.
+        let listings = skiff.presence_listings() - listed;
+        let generations = skiff.presence_generation() - moved;
+        assert!(
+            (1..=generations).contains(&listings),
+            "two links told of one change list the folder once a change \
+             between them: {listings} listings over {generations} changes"
         );
         assert_eq!(
             skiff.facts_parsed() - parsed,
