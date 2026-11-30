@@ -259,27 +259,64 @@ fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
             ],
             "mycelium: \"elsewhere-attended\" is no host of realm work",
         ),
-        // Judged before dialling, so no SSH to a machine nowhere is tried.
-        (
-            &[
-                "--realm",
-                "work",
-                "attach",
-                "--on",
-                "nowhere.invalid",
-                "--host",
-                "elsewhere-attended",
-                "--session",
-                "s1",
-            ],
-            "mycelium: \"elsewhere-attended\" is no host of realm work",
-        ),
     ] {
         let ran = mycelium(words, None);
         let stderr = said(&ran.stderr);
         assert_eq!(ran.status.code(), Some(64), "{words:?}: {stderr}");
         assert!(stderr.starts_with(said_first), "{words:?}: {stderr}");
     }
+}
+
+#[test]
+fn a_misnamed_host_on_another_machine_is_refused_before_any_dial() {
+    // An ssh first on the path that keeps a mark and fails, so a dial ends
+    // the test at once rather than being tried again while it drops.
+    let home = tempfile::tempdir().expect("a home");
+    let bin = home.path().join("bin");
+    std::fs::create_dir(&bin).expect("a folder of programs");
+    let dialled = home.path().join("dialled");
+    let text = home.path().join("ssh.sh");
+    std::fs::write(
+        &text,
+        format!("#!/bin/sh\ntouch '{}'\nexit 1\n", dialled.display()),
+    )
+    .expect("the stand-in is written");
+    // By a child process, since another test's fork holding the file open
+    // for writing would keep it from running.
+    let put = Command::new("install")
+        .args(["-m", "755"])
+        .arg(&text)
+        .arg(bin.join("ssh"))
+        .status()
+        .expect("install runs");
+    assert!(put.success(), "the stand-in is put in place");
+    let path = std::env::var("PATH").unwrap_or_default();
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args([
+            "--realm",
+            "work",
+            "attach",
+            "--on",
+            "skiff",
+            "--host",
+            "elsewhere-attended",
+            "--session",
+            "s1",
+        ])
+        .env("HOME", home.path())
+        .env("PATH", format!("{}:{path}", bin.display()))
+        .env("NO_COLOR", "1")
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("JOURNAL_STREAM")
+        .output()
+        .expect("mycelium runs");
+    let stderr = said(&ran.stderr);
+    assert_eq!(ran.status.code(), Some(64), "{stderr}");
+    assert!(
+        stderr.starts_with("mycelium: \"elsewhere-attended\" is no host of realm work"),
+        "{stderr}"
+    );
+    assert!(!dialled.exists(), "nothing was dialled");
 }
 
 #[test]

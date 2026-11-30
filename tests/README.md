@@ -9,7 +9,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   table, with a realm set and without: a wrong ask 64, said as the kit
   says a failure with what to try, each line marked where stderr is
   the journal's and none where it isn't, words mycelium itself
-  refuses 64 with their line, a group with none of its commands
+  refuses 64 with their line, a misnamed host `--on` another machine
+  among them before any dial, a group with none of its commands
   showing its help and ending 64, help, the version and bare
   `mycelium` 0, and a run's own failure still 1 with its line, marked
   where stderr is the journal's
