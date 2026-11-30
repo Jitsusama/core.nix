@@ -20,7 +20,8 @@
 //! coded as zstd, as pi codes its own: the node's lend sends its bodies
 //! plain, since its lender reads each to charge it, and on 30 November
 //! they were 872 MB an hour up the uplink. One the origin won't take
-//! coded, answering 415, goes once more plain. It holds no credential and
+//! coded, answering 415, goes once more plain, and none is coded for ten
+//! minutes after, as pi's own coding rests. It holds no credential and
 //! adds none: each request's own authorization goes as it came. A request
 //! naming any other host is refused with a 421 and goes nowhere.
 //!
@@ -1454,6 +1455,9 @@ pub struct Relay {
     /// Those of the lend's requests going alone now, each held until its
     /// answer has streamed or failed.
     alone_now: Arc<Connections>,
+    /// When the origin last refused a body coded, so none is coded for
+    /// `CODING_RESTS_FOR` after.
+    coding_refused: Held<Option<Instant>>,
 }
 
 /// The sockets a relay answers: pi's, and the lend's when it's given one.
@@ -1530,6 +1534,7 @@ impl Relay {
             }),
             alone: AtomicU64::new(0),
             alone_now: Arc::new(Connections::default()),
+            coding_refused: Held::new(None),
         })
     }
 
@@ -1987,24 +1992,16 @@ impl Relay {
         }
         // A plain body goes coded, as pi codes its own; the origin refusing
         // the coding has the plain one go after it, once.
-        if let Some((coded_parts, coded_whole)) = coded(&parts, &whole).await {
-            self.counts.coded(whole.len(), coded_whole.len());
-            match self.carry(&coded_parts, &coded_whole, lends).await {
-                Ok((answer, on_the_way))
-                    if answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE =>
-                {
-                    on_the_way.end();
-                    self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
-                    eprintln!(
-                        "model-relay: the origin refused a body the relay coded, so it goes \
-                         again plain"
-                    );
+        if let Some(coded) = self.coded(&parts, &whole).await {
+            match self.carry_coded(&parts, whole.len(), &coded, lends).await {
+                Coded::Carried(answer, on_the_way) => {
+                    return answered(answer, on_the_way, in_hand);
                 }
-                Ok((answer, on_the_way)) => return answered(answer, on_the_way, in_hand),
-                Err(NotCarried::GoesAlone) => {
-                    return self.alone(&coded_parts, &coded_whole, in_hand).await;
-                }
-                Err(NotCarried::Answered(answer)) => return *answer,
+                Coded::Answered(answer) => return *answer,
+                // Alone, it goes plain, as nothing alone would take a 415
+                // back to send it plain again.
+                Coded::GoesAlone => return self.alone(&parts, &whole, in_hand).await,
+                Coded::Refused => {}
             }
         }
         let (answer, on_the_way) = match self.carry(&parts, &whole, lends).await {
@@ -2013,6 +2010,108 @@ impl Relay {
             Err(NotCarried::Answered(answer)) => return *answer,
         };
         answered(answer, on_the_way, in_hand)
+    }
+
+    /// The request with its body coded as zstd, when it's plain JSON worth
+    /// coding and the origin hasn't lately refused one coded: a lend's, or
+    /// a pi's whose coding is off. The origin takes zstd from every pi on
+    /// the machine already, and the lend's go plain because its lender
+    /// reads them to charge them, so coding here, after the lender, is the
+    /// one place they can be. Coded off the runtime's thread, as a body may
+    /// be up to `BODY_AT_MOST`.
+    async fn coded(
+        &self,
+        parts: &hyper::http::request::Parts,
+        whole: &Bytes,
+    ) -> Option<(hyper::http::request::Parts, Bytes)> {
+        let json = parts
+            .headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|kind| {
+                kind.trim_start()
+                    .to_ascii_lowercase()
+                    .starts_with("application/json")
+            });
+        if !json || whole.len() < CODED_FROM || parts.headers.contains_key(header::CONTENT_ENCODING)
+        {
+            return None;
+        }
+        let resting = self
+            .coding_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some_and(|refused| refused.elapsed() < CODING_RESTS_FOR);
+        if resting {
+            return None;
+        }
+        let plain = whole.clone();
+        let coded = tokio::task::spawn_blocking(move || zstd::bulk::compress(&plain, CODED_AT))
+            .await
+            .ok()?
+            .ok()?;
+        if coded.len() >= whole.len() {
+            return None;
+        }
+        self.counts.coded(whole.len(), coded.len());
+        let (mut coded_parts, ()) = Request::new(()).into_parts();
+        coded_parts.method = parts.method.clone();
+        coded_parts.uri = parts.uri.clone();
+        coded_parts.version = parts.version;
+        coded_parts.headers = parts.headers.clone();
+        coded_parts.headers.insert(
+            header::CONTENT_ENCODING,
+            header::HeaderValue::from_static("zstd"),
+        );
+        coded_parts.headers.insert(
+            header::CONTENT_LENGTH,
+            header::HeaderValue::from(coded.len()),
+        );
+        Some((coded_parts, Bytes::from(coded)))
+    }
+
+    /// Carries a request coded from a body of `plain` bytes, and says what
+    /// that came to. The origin refusing it coded rests coding for
+    /// `CODING_RESTS_FOR`, as pi's own coding does, and its refusal is read
+    /// to its end before the request is ended, so the stream closes as an
+    /// answer rather than as a cancel; one that won't end inside
+    /// `REFUSAL_READ_WITHIN` is let go as a cancel, and counted as one.
+    async fn carry_coded(
+        self: &Arc<Relay>,
+        parts: &hyper::http::request::Parts,
+        plain: usize,
+        (coded_parts, coded_whole): &(hyper::http::request::Parts, Bytes),
+        lends: bool,
+    ) -> Coded {
+        let (answer, on_the_way) = match self.carry(coded_parts, coded_whole, lends).await {
+            Ok(carried) => carried,
+            Err(NotCarried::GoesAlone) => return Coded::GoesAlone,
+            Err(NotCarried::Answered(answer)) => return Coded::Answered(answer),
+        };
+        if answer.status() != StatusCode::UNSUPPORTED_MEDIA_TYPE {
+            return Coded::Carried(answer, on_the_way);
+        }
+        *self
+            .coding_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+        self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
+        let read = tokio::time::timeout(
+            REFUSAL_READ_WITHIN,
+            Limited::new(answer.into_body(), REFUSAL_AT_MOST).collect(),
+        )
+        .await;
+        if matches!(read, Ok(Ok(_))) {
+            on_the_way.end();
+        }
+        eprintln!(
+            "model-relay: the origin refused {} coded, {} bytes from {plain}, so it goes again \
+             plain and none is coded for {} s",
+            parts.uri.path(),
+            coded_whole.len(),
+            CODING_RESTS_FOR.as_secs(),
+        );
+        Coded::Refused
     }
 
     /// Sends the lend's request once on a connection opened for it alone,
@@ -3047,50 +3146,27 @@ const CODED_FROM: usize = 1024;
 /// times in about a millisecond.
 const CODED_AT: i32 = 3;
 
-/// The request with its body coded as zstd, when it's plain JSON worth
-/// coding: a lend's, or a pi's whose coding is off. The origin takes zstd
-/// from every pi on the machine already, and the lend's go plain because
-/// its lender reads them to charge them, so coding here, after the lender,
-/// is the one place they can be. Coded off the runtime's thread, as a body
-/// may be up to `BODY_AT_MOST`.
-async fn coded(
-    parts: &hyper::http::request::Parts,
-    whole: &Bytes,
-) -> Option<(hyper::http::request::Parts, Bytes)> {
-    let json = parts
-        .headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|kind| {
-            kind.trim_start()
-                .to_ascii_lowercase()
-                .starts_with("application/json")
-        });
-    if !json || whole.len() < CODED_FROM || parts.headers.contains_key(header::CONTENT_ENCODING) {
-        return None;
-    }
-    let plain = whole.clone();
-    let coded = tokio::task::spawn_blocking(move || zstd::bulk::compress(&plain, CODED_AT))
-        .await
-        .ok()?
-        .ok()?;
-    if coded.len() >= whole.len() {
-        return None;
-    }
-    let (mut coded_parts, ()) = Request::new(()).into_parts();
-    coded_parts.method = parts.method.clone();
-    coded_parts.uri = parts.uri.clone();
-    coded_parts.version = parts.version;
-    coded_parts.headers = parts.headers.clone();
-    coded_parts.headers.insert(
-        header::CONTENT_ENCODING,
-        header::HeaderValue::from_static("zstd"),
-    );
-    coded_parts.headers.insert(
-        header::CONTENT_LENGTH,
-        header::HeaderValue::from(coded.len()),
-    );
-    Some((coded_parts, Bytes::from(coded)))
+/// How long coding rests after the origin refuses a body coded: pi's own
+/// rest, so an origin that won't take it costs one refusal in that time.
+const CODING_RESTS_FOR: Duration = Duration::from_secs(600);
+
+/// How long a refusal of a coded body may take to end, read before its
+/// request is ended.
+const REFUSAL_READ_WITHIN: Duration = Duration::from_secs(5);
+
+/// The most of a refusal read before its request is ended.
+const REFUSAL_AT_MOST: usize = 64 * 1024;
+
+/// What carrying a coded body came to.
+enum Coded {
+    /// The origin answered it.
+    Carried(Response<Incoming>, OnTheWay),
+    /// What it's answered, counted already.
+    Answered(Box<Response<Body>>),
+    /// The lend's, which goes alone, plain.
+    GoesAlone,
+    /// The origin refused it coded, so it goes plain.
+    Refused,
 }
 
 /// The request `parts` names with its body `whole`, made afresh each time

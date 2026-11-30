@@ -954,19 +954,22 @@ async fn the_lends_plain_body_goes_coded_and_reads_back_whole() {
 }
 
 #[tokio::test(flavor = "current_thread")]
-async fn a_body_the_origin_wont_take_coded_goes_again_plain() {
+async fn a_body_the_origin_wont_take_coded_goes_again_plain_and_coding_rests() {
     let origin = origin().await;
     let host = origin.address.to_string();
-    let relay = Relay::start(&format!("https://{host}"), &origin.roots, 1);
+    let (relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
     let plain = a_plain_body(4 * 1024);
 
-    let got = ask(&relay.socket, json(&host, "/plain-only", plain)).await;
+    let got = ask(&lend, json(&host, "/plain-only", plain)).await;
+    let again = ask(&lend, json(&host, "/plain-only", plain)).await;
 
-    assert_eq!(
-        (got.status, got.body.as_slice()),
-        (StatusCode::CREATED, plain),
-        "a body refused coded wasn't answered plain"
-    );
+    for (which, answer) in [("first", &got), ("next", &again)] {
+        assert_eq!(
+            (answer.status, answer.body.as_slice()),
+            (StatusCode::CREATED, plain),
+            "the {which} lent body refused coded wasn't answered plain"
+        );
+    }
     let handed = origin.handed.lock().expect("the record").clone();
     let codings: Vec<bool> = handed
         .iter()
@@ -978,19 +981,74 @@ async fn a_body_the_origin_wont_take_coded_goes_again_plain() {
         .collect();
     assert_eq!(
         codings,
-        [true, false],
-        "it didn't go coded once, then plain once"
+        [true, false, false],
+        "it didn't go coded once, then plain, with coding resting for the next"
     );
     let said = relay.said();
     assert!(
-        said.contains("the origin refused a body the relay coded, so it goes again plain"),
-        "the refused coding wasn't said: {said}"
+        said.contains(&format!(
+            "the origin refused /plain-only coded, {} bytes from {}, so it goes again plain \
+             and none is coded for 600 s",
+            handed[0].body.len(),
+            plain.len()
+        )),
+        "the refused coding wasn't said with its path and sizes: {said}"
     );
     assert_eq!(
         as_cadence_counts(&said),
         (0, 0),
         "a coding refused and sent plain was counted as a reset or a 502: {said}"
     );
+}
+
+/// `body` asked of `path` as JSON pi has already coded, as every pi on
+/// the machine asks.
+fn coded_json(host: &str, path: &str, body: &'static [u8]) -> Request<Full<Bytes>> {
+    let mut asked = json(host, path, body);
+    asked
+        .headers_mut()
+        .insert("content-encoding", "zstd".parse().expect("a value"));
+    asked
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let relay = Relay::start(&format!("https://{host}"), &origin.roots, 1);
+    // Big enough and JSON enough to be coded were it plain, so only its
+    // content-encoding keeps the relay from coding it again; the relay
+    // reads none of it, so what it holds needn't be zstd.
+    let coded = a_plain_body(4 * 1024);
+
+    let echoed = ask(&relay.socket, coded_json(&host, "/echo", coded)).await;
+    let refused = ask(&relay.socket, coded_json(&host, "/plain-only", coded)).await;
+
+    assert_eq!(
+        (echoed.status, echoed.body.as_slice()),
+        (StatusCode::CREATED, coded),
+        "a body pi coded didn't go as it came"
+    );
+    assert_eq!(
+        refused.status,
+        StatusCode::UNSUPPORTED_MEDIA_TYPE,
+        "the origin's refusal of pi's coding didn't come back to pi"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    assert_eq!(handed.len(), 2, "pi's coded bodies didn't each go once");
+    for one in &handed {
+        let codings: Vec<&[u8]> = one
+            .headers
+            .iter()
+            .filter(|(name, _)| name == "content-encoding")
+            .map(|(_, value)| value.as_slice())
+            .collect();
+        assert_eq!(
+            (codings, one.body.as_slice()),
+            (vec![&b"zstd"[..]], coded),
+            "a body pi coded went coded again or changed"
+        );
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
