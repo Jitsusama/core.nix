@@ -1929,25 +1929,7 @@ impl<S: Store> End<S> {
                 }
                 Refused::HeldBack(why) => {
                     eprintln!("{why}, so it is held back until it can be judged");
-                    if let Frame::Presence {
-                        session,
-                        body,
-                        leases,
-                        held,
-                        started_by,
-                    } = frame
-                    {
-                        let body = self.stamped(body, held, started_by);
-                        self.unproven.insert(session.clone());
-                        self.unkept.insert(session, (body, leases));
-                        // An idle session says it once, so looks put it
-                        // again rather than waiting on a change.
-                        if self.unjudged == 0 {
-                            self.unjudged = 1;
-                            self.unjudged_next =
-                                tokio::time::Instant::now() + LOOK_EVERY * looks_after(1);
-                        }
-                    }
+                    self.hold_back(frame);
                     Ok(())
                 }
             };
@@ -2239,6 +2221,29 @@ impl<S: Store> End<S> {
             }
         }
         Ok(None)
+    }
+
+    /// Holds back `frame`, a worker's presence that can't be judged yet,
+    /// among the unkept to judge again. An idle session says it once, so
+    /// looks put it again rather than waiting on a change.
+    fn hold_back(&mut self, frame: Frame) {
+        let Frame::Presence {
+            session,
+            body,
+            leases,
+            held,
+            started_by,
+        } = frame
+        else {
+            return;
+        };
+        let body = self.stamped(body, held, started_by);
+        self.unproven.insert(session.clone());
+        self.unkept.insert(session, (body, leases));
+        if self.unjudged == 0 {
+            self.unjudged = 1;
+            self.unjudged_next = tokio::time::Instant::now() + LOOK_EVERY * looks_after(1);
+        }
     }
 
     /// Whether this machine's node carried `session` to the other end's
