@@ -820,10 +820,11 @@ in
       overridden =
         r:
         lib.concatStringsSep " " [
-          "Core evaluates mycelium at ${commitOf r.evaluated}, not the ${r.locked} its lock"
-          "file names, so what was read is not what core's lock ships. An override of the input"
-          "gives that, as does a flake.nix whose mycelium the committed lock no longer matches:"
-          "evaluate core without the override, or lock again with nix flake update mycelium."
+          "Core evaluates mycelium at ${commitOf r.evaluated}, not the ${commitOf r.locked} its"
+          "lock file names, so what was read is not what core's lock ships. An override of the"
+          "input gives that, as does a lock left stale where Nix can't write it, as with"
+          "--no-write-lock-file: evaluate core without the override, or lock again with nix"
+          "flake update mycelium."
         ];
       runsTests = lib.concatStringsSep " " [
         "Core's locked mycelium runs its tests as it builds or installs on some system, so"
@@ -835,7 +836,8 @@ in
       faults =
         r:
         lib.optional (r.handed != r.core) (unfollowed r)
-        ++ lib.optional (r.gated != r.handed) (parted r)
+        # A gate on core's own nixpkgs is mended by the follows alone.
+        ++ lib.optional (r.gated != r.handed && r.gated != r.core) (parted r)
         ++ lib.optional (!r.fromMain) unmained
         # A lock naming no commit is unmained's alone.
         ++ lib.optional (r.locked != null && r.evaluated != r.locked) (overridden r)
@@ -1052,6 +1054,10 @@ in
         parting = shipping // {
           gated = other;
         };
+        # Handed another nixpkgs while mycelium's lock keeps core's.
+        misfollowing = shipping // {
+          handed = other;
+        };
         unreadAndTested = shipping // {
           gated = null;
           testless = false;
@@ -1060,9 +1066,19 @@ in
       faults shipping == [ ]
       && faults unfollowing == [ (unfollowed unfollowing) ]
       && faults parting == [ (parted parting) ]
+      && faults misfollowing == [ (unfollowed misfollowing) ]
       && faults (shipping // { fromMain = false; }) == [ unmained ]
       && faults overriding == [ (overridden overriding) ]
       && faults uncommitted == [ (overridden uncommitted) ]
+      # A follow names no commit in the lock, while the input has one.
+      &&
+        faults (
+          shipping
+          // {
+            fromMain = false;
+            locked = null;
+          }
+        ) == [ unmained ]
       # A path names no commit in the lock nor the input.
       &&
         faults (
