@@ -440,7 +440,7 @@ async fn a_nodes_own_health_is_its_socket_answering_its_machines_and_sessions() 
         let mut asked = Vec::new();
         while let Some(line) = lines.next_line().await.expect("it reads") {
             let request: Request = serde_json::from_str(&line).expect("a request");
-            let reply: Reply = match request {
+            let reply: Reply = match &request {
                 Request::Machines => Ok(Response::Machines(Vec::new())),
                 Request::Sessions => Ok(Response::Sessions(Vec::new())),
                 other => Err(format!("{other:?} isn't its health")),
@@ -487,7 +487,7 @@ async fn a_harness_is_asked_of_its_unit_and_taken_once_its_profile_resolves() {
         1,
         "nothing is left beside it"
     );
-    let (moves, mut moved) = mpsc::unbounded_channel();
+    let (tells, mut moved) = mpsc::unbounded_channel();
     let waiting = harness::taken(places, &path, &mut moved, harness::TAKEN_WITHIN);
     tokio::pin!(waiting);
     assert!(
@@ -499,7 +499,7 @@ async fn a_harness_is_asked_of_its_unit_and_taken_once_its_profile_resolves() {
     let profile = places.profiles.join(harness::NAME);
     std::fs::remove_file(&profile).expect("the profile moves");
     std::os::unix::fs::symlink(&path, &profile).expect("the profile moves");
-    moves.send(()).expect("the watch tells it");
+    tells.send(()).expect("the watch tells it");
     assert_eq!(
         waiting.await,
         Ok(()),
@@ -522,7 +522,7 @@ async fn a_harness_its_unit_refuses_or_never_reads_says_which() {
     let (tern, before, path) = with_a_harness();
     let places = &tern.given.harness;
     let ask = places.asks.join("node-harness");
-    let (_moves, mut moved) = mpsc::unbounded_channel();
+    let (_tells, mut moved) = mpsc::unbounded_channel();
 
     harness::write(places, &path).expect("the ask is written");
     assert_eq!(
@@ -587,7 +587,7 @@ async fn answered(
     then: Vec<Option<Value>>,
 ) -> Reply {
     let take = mycelium_at(Path::new("/nix/store/qqq-mycelium"));
-    let (moves, moved) = watch::channel(0_u64);
+    let (tells, moved) = watch::channel(0_u64);
     let fact = std::sync::Mutex::new(before.clone());
     let then = std::sync::Mutex::new(then.into_iter());
     let taken = || {
@@ -596,7 +596,7 @@ async fn answered(
         let now = fact.lock().expect("the fact").clone();
         if let Some(next) = then.lock().expect("what follows").next() {
             *fact.lock().expect("the fact") = next;
-            moves.send_modify(|moved| *moved += 1);
+            tells.send_modify(|moved| *moved += 1);
         }
         now
     };
