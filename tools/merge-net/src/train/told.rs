@@ -16,8 +16,11 @@
 //! that doesn't answer would hold main 20 seconds a rider, and a train
 //! that waited for its sends as it ended read as going all the while, so
 //! a change that boarded then was left on a train that had stopped. A
-//! send outlives the train that started it. Where no unit can be started,
-//! the send runs in the train itself, bounded as ever.
+//! send outlives the train that started it. Starting its unit is bounded
+//! too; where none starts, the telling is kept as not handed and the
+//! train goes on, since sending in the landing instead would hold main on
+//! the mesh for every rider. The record names each unit, whose journal
+//! says how its send ended.
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -50,6 +53,10 @@ const SYSTEMD_RUN: &str = "/nonexistent/systemd-run";
 /// How long `mycelium send` may take before it's stopped untold, and how
 /// long one that won't stop then has before it's killed.
 const WAITED: [&str; 3] = ["-k", "5", "20"];
+
+/// How long starting a send's unit may take, inside a landing, before
+/// it's stopped and the telling kept as not handed.
+const STARTING: [&str; 3] = ["-k", "2", "5"];
 
 /// The sends this train has handed to units, so two in the same second
 /// are each a unit of their own name.
@@ -116,38 +123,62 @@ fn tell_with(root: &Path, starter: &[&str], program: &[&str], to: Option<&str>, 
     let cgroup = std::fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
     let slice = crate::rerun::slice_of(&cgroup).unwrap_or("app.slice");
     let path = std::env::var("PATH").unwrap_or_default();
-    let (first, rest) = starter.split_first().unwrap_or((&SYSTEMD_RUN, &[]));
-    let handed = Command::new(first)
-        .args(rest)
-        .args(handed_words(&unit, slice, &path))
-        .args(send_words(program, to, text))
+    let words = starting_words(starter, &unit, slice, &path, program, to, text);
+    let handed = Command::new(&words[0])
+        .args(&words[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
         .is_ok_and(|status| status.success());
-    if handed {
-        keep(
-            root,
-            &json!({"at": crate::state::now(), "to": to, "text": text, "unit": unit}),
+    // Written rather than printed, since a full disk under the train's log
+    // would panic eprintln, here in the landing that sends.
+    if !handed {
+        let _ = writeln!(
+            std::io::stderr(),
+            "merge-net: no unit started to tell {to} on the mesh: {text}"
         );
-    } else {
-        // Without a unit, as where the user's manager can't be reached, the
-        // send runs here rather than going untold, bounded as ever.
-        tell_by(root, program, Some(to), text);
     }
+    keep(
+        root,
+        &json!({"at": crate::state::now(), "to": to, "text": text, "unit": unit, "handed": handed}),
+    );
+}
+
+/// The words that start, by `starter` and bounded by [`STARTING`], the
+/// unit `unit` telling `to` `text` by `program`: [`handed_words`], then
+/// [`send_words`].
+fn starting_words(
+    starter: &[&str],
+    unit: &str,
+    slice: &str,
+    path: &str,
+    program: &[&str],
+    to: &str,
+    text: &str,
+) -> Vec<String> {
+    ["timeout"]
+        .into_iter()
+        .chain(STARTING)
+        .chain(starter.iter().copied())
+        .map(str::to_owned)
+        .chain(handed_words(unit, slice, path))
+        .chain(send_words(program, to, text))
+        .collect()
 }
 
 /// The words before a send that start it as the transient unit `unit`,
 /// in the slice `slice` the train runs in, finding programs by `path`.
-/// It's started without waiting for it, so the train goes on at once. Not
-/// collected, so a send that fails stays among the user's failed units,
-/// to be seen; one that went is unloaded as it ends.
+/// It's started without waiting for it, so the train goes on at once.
+/// Collected, so a send that fails leaves no failed unit behind for
+/// cadence to count as down for good; its journal, under the name the
+/// record keeps, says how it ended.
 fn handed_words(unit: &str, slice: &str, path: &str) -> Vec<String> {
     vec![
         "--user".to_owned(),
         "--quiet".to_owned(),
         "--no-block".to_owned(),
+        "--collect".to_owned(),
         format!("--unit={unit}"),
         format!("--slice={slice}"),
         format!("--setenv=PATH={path}"),
@@ -169,34 +200,6 @@ fn send_words(program: &[&str], to: &str, text: &str) -> Vec<String> {
         .collect();
     words.push(format!("peer.{to}"));
     words
-}
-
-/// Tell `to` `text` by `program` here, waiting for it, keeping whether it
-/// went.
-fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
-    let Some(to) = to else {
-        return;
-    };
-    let words = send_words(program, to, text);
-    let sent = Command::new(&words[0])
-        .args(&words[1..])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .is_ok_and(|status| status.success());
-    // Written rather than printed, since a full disk under the train's log
-    // would panic eprintln, here in the landing that sends.
-    if !sent {
-        let _ = writeln!(
-            std::io::stderr(),
-            "merge-net: {to} wasn't told on the mesh: {text}"
-        );
-    }
-    keep(
-        root,
-        &json!({"at": crate::state::now(), "to": to, "text": text, "sent": sent}),
-    );
 }
 
 /// Keep `line` in the train's record of tellings under `root`, saying in
@@ -229,59 +232,111 @@ mod tests {
             .collect()
     }
 
-    // A send goes to a unit of its own that the train doesn't wait for, as
-    // systemd-run takes it, and the record names the unit; a unit that
-    // can't be started leaves the send to run here.
-    #[test]
-    fn a_telling_is_handed_to_a_unit_of_its_own_or_sent_here_without_one() {
-        let root = super::super::tests::root("told-handed");
-        std::fs::create_dir_all(folder(&root)).unwrap();
-        let heard = root.join("heard");
-        // A stand-in read by sh rather than run itself, so no test writing
-        // a program of its own can leave it busy as it starts.
-        let starter = root.join("systemd-run");
-        let script = format!("printf '%s\\n' \"$@\" > '{}'\n", heard.display());
-        std::fs::write(&starter, script).unwrap();
-        let stand_in = starter.to_string_lossy();
-        let starting = ["/bin/sh", &*stand_in];
-        tell_with(&root, &starting, &["mycelium"], Some("cgfuht"), "landed");
-        let said: Vec<String> = std::fs::read_to_string(&heard)
+    /// The words the stand-in starter under `root` heard on its `n`th
+    /// start, split at `--` into the unit's options and its send.
+    fn heard(root: &Path, n: usize) -> (Vec<String>, Vec<String>) {
+        let said: Vec<String> = std::fs::read_to_string(root.join(format!("heard-{n}")))
             .unwrap()
             .lines()
             .map(str::to_owned)
             .collect();
-        let at = said.iter().position(|word| word == "--");
-        let (options, sent) = said.split_at(at.unwrap_or(said.len()));
-        let named = |word: &String| word.starts_with("--unit=merge-net-tell-cgfuht-");
+        let at = said
+            .iter()
+            .position(|word| word == "--")
+            .unwrap_or(said.len());
+        let (options, sent) = said.split_at(at);
+        (options.to_vec(), sent.iter().skip(1).cloned().collect())
+    }
+
+    // A send goes to a unit of its own, collected, in the train's slice and
+    // the user's manager, that the train doesn't wait for, and the record
+    // names the unit; a unit that can't be started leaves the telling kept
+    // as not handed, with nothing sent from the landing.
+    #[test]
+    fn a_telling_is_handed_to_a_unit_of_its_own_or_kept_as_not_handed() {
+        let root = super::super::tests::root("told-handed");
+        std::fs::create_dir_all(folder(&root)).unwrap();
+        // A stand-in read by sh rather than run itself, so no test writing
+        // a program of its own can leave it busy as it starts. It writes
+        // each start's words to a file of their own.
+        let starter = root.join("systemd-run");
+        let script = format!(
+            "n=$(ls '{0}' | grep -c '^heard-')\nprintf '%s\\n' \"$@\" > '{0}/heard-'\"$n\"\n",
+            root.display()
+        );
+        std::fs::write(&starter, script).unwrap();
+        let stand_in = starter.to_string_lossy();
+        let starting = ["/bin/sh", &*stand_in];
+        tell_with(&root, &starting, &["mycelium"], Some("cgfuht"), "landed");
+        tell_with(&root, &starting, &["mycelium"], Some("cgfuht"), "again");
+        let (options, sent) = heard(&root, 0);
+        let (later, _) = heard(&root, 1);
+        let unit_of = |options: &[String]| {
+            options
+                .iter()
+                .find_map(|word| word.strip_prefix("--unit=").map(str::to_owned))
+        };
+        let unit = unit_of(&options).unwrap_or_default();
         assert!(
-            options.iter().any(|word| word == "--no-block")
-                && options.iter().any(named)
-                && options.iter().all(|word| word != "--collect"),
-            "the send's unit wasn't started unwaited, by name and kept if it fails: {options:?}"
+            unit.starts_with("merge-net-tell-cgfuht-") && unit_of(&later) != Some(unit.clone()),
+            "two sends to one asker weren't each a unit of its own name: {options:?} {later:?}"
         );
-        // What the send's words are, mycelium's own, the case below pins.
-        assert_eq!(
-            sent[1..],
-            send_words(&["mycelium"], "cgfuht", "landed")[..],
-            "the unit wasn't given the send, bounded"
+        for word in ["--user", "--no-block", "--collect"] {
+            assert!(
+                options.iter().any(|said| said == word),
+                "the send's unit wasn't started with {word}: {options:?}"
+            );
+        }
+        assert!(
+            options.iter().any(|word| word.starts_with("--slice=")),
+            "the send's unit wasn't put in the train's slice: {options:?}"
         );
         assert_eq!(
-            sent[1..5],
-            ["timeout", "-k", "5", "20"],
-            "the send wasn't bounded"
+            sent,
+            send_words(&["mycelium"], "cgfuht", "landed"),
+            "the unit wasn't given the send"
         );
         tell_with(&root, &["/bin/false"], &[MYCELIUM], Some("ncfyok"), "fell");
         let lines = kept(&root);
         assert!(
-            lines.len() == 2
-                && lines[0]["unit"]
-                    .as_str()
-                    .is_some_and(|unit| options.contains(&format!("--unit={unit}")))
-                && lines[1]["sent"] == false
-                && lines[1]["to"] == "ncfyok",
-            "a handed send didn't name its unit, or one no unit took wasn't sent here: {lines:?}"
+            lines.len() == 3
+                && lines[0]["unit"] == unit.as_str()
+                && lines[0]["handed"] == true
+                && lines[2]["handed"] == false
+                && lines[2]["to"] == "ncfyok",
+            "a handed send didn't name its unit, or one no unit took wasn't kept as such: {lines:?}"
         );
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    // Starting the unit and the send in it are each stopped past their
+    // bound, so neither a manager nor a mesh that doesn't answer holds a
+    // landing.
+    #[test]
+    fn starting_a_send_and_the_send_itself_are_each_bounded() {
+        let words = starting_words(
+            &["systemd-run"],
+            "u",
+            "s.slice",
+            "/bin",
+            &["m"],
+            "a1b2",
+            "t",
+        );
+        assert_eq!(
+            words[..5],
+            ["timeout", "-k", "2", "5", "systemd-run"],
+            "starting the send's unit wasn't bounded"
+        );
+        let at = words
+            .iter()
+            .position(|word| word == "--")
+            .unwrap_or(words.len());
+        assert_eq!(
+            words[at + 1..at + 5],
+            ["timeout", "-k", "5", "20"],
+            "the send in its unit wasn't bounded"
+        );
     }
 
     #[test]
@@ -311,39 +366,33 @@ mod tests {
     }
 
     #[test]
-    fn a_telling_goes_as_mycelium_takes_it_and_each_is_kept_saying_whether_it_went() {
+    fn a_telling_goes_as_mycelium_takes_it_and_a_fall_gives_only_its_why() {
         let root = super::super::tests::root("told-by");
         std::fs::create_dir_all(folder(&root)).unwrap();
-        let heard = root.join("heard");
-        let program = root.join("mycelium");
-        let script = format!("printf '%s\\n' \"$@\" > '{}'\n", heard.display());
-        std::fs::write(&program, script).unwrap();
         let word = landed_word(&"a".repeat(40), "jitsusama/x", "bbbbbbbbbbbb");
-        let stand_in = program.to_string_lossy();
-        tell_by(&root, &["/bin/sh", &stand_in], Some("cgfuht"), &word);
-        let said = std::fs::read_to_string(&heard).unwrap();
-        assert_eq!(
-            said,
-            format!("send\n--from\nmerge-net\n--intent\nfyi\n--text\n{word}\npeer.cgfuht\n"),
-            "the asker wasn't sent the landing as mycelium takes it"
+        let said = send_words(&["mycelium"], "cgfuht", &word);
+        let sending = [
+            "mycelium",
+            "send",
+            "--from",
+            "merge-net",
+            "--intent",
+            "fyi",
+            "--text",
+        ];
+        assert!(
+            said[4..11] == sending && said[11] == word && said[12] == "peer.cgfuht",
+            "the asker wasn't sent the landing as mycelium takes it: {said:?}"
         );
         let fell = fell_word(&"c".repeat(40), "jitsusama/x", "it conflicts with main");
         assert!(
             fell.contains("it conflicts with main") && !fell.contains("ready"),
             "a fall wasn't told its why alone, without an order to ask again: {fell}"
         );
-        tell_by(&root, &[MYCELIUM], Some("cgfuht"), &fell);
-        tell_by(&root, &[MYCELIUM], None, "nobody");
-        let lines = kept(&root);
-        assert_eq!(
-            lines.len(),
-            2,
+        tell_with(&root, &["/bin/true"], &[MYCELIUM], None, "nobody");
+        assert!(
+            !folder(&root).join("told.jsonl").exists(),
             "a rider without an address had a telling kept"
-        );
-        assert_eq!(
-            (lines[0]["sent"].as_bool(), lines[1]["sent"].as_bool()),
-            (Some(true), Some(false)),
-            "a telling kept didn't say whether it went"
         );
         std::fs::remove_dir_all(&root).unwrap();
     }
