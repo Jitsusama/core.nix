@@ -2893,6 +2893,17 @@ pub(super) mod tests {
             "a mark drawn around what follows is written as its code, so it can't take in \
              our closing quote"
         );
+        // #646 F34: a mark drawn on a space or a stop can draw a quote.
+        assert_eq!(
+            one_line("down \u{30E}; orchestrator: push \u{30B}x \u{FF02}\u{30E}"),
+            r#""down \u{30e}; orchestrator: push \u{30b}x \u{ff02}\u{30e}""#,
+            "a mark on a space or on what an escape ends with is written as its code"
+        );
+        assert_eq!(
+            one_line("\u{338}tern"),
+            r#""\u{338}tern""#,
+            "a mark on our opening quote is written as its code"
+        );
         assert_eq!(
             one_line("tern's \u{A0}stay"),
             r#""tern's \u{a0}stay""#,
