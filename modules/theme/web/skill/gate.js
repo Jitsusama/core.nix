@@ -154,18 +154,30 @@
     // A page that draws itself again on Escape hands focus back to the same
     // control as a new element, so a control gone from the page has come
     // back when what holds focus now is its like: same tag, id, link, form
-    // name, label and words, the label telling icon-only controls apart.
+    // name, label and words, the label (aria-label, aria-labelledby, title
+    // or an image's alt) telling icon-only controls apart.
     // It can't tell a control handed back from the first control focused
     // on every redraw, since the list is asked for from that control, nor
     // from a look-alike anywhere on the redrawn page. A page that keeps its
     // control is held to that very element, so a twin there doesn't pass.
+    const label = (element) =>
+      element.getAttribute("aria-label") ||
+      (element.getAttribute("aria-labelledby") ?? "")
+        .replaceAll("\t", " ")
+        .split(" ")
+        .map((id) => (id === "" ? null : page.getElementById(id)))
+        .filter((labeller) => labeller !== null)
+        .map(named)
+        .join(" ") ||
+      element.getAttribute("title") ||
+      [...element.querySelectorAll("img[alt]")].map((image) => image.alt).join(" ");
     const like = (element) =>
       [
         element.localName,
         element.id,
         element.getAttribute("href"),
         element.getAttribute("name"),
-        element.getAttribute("aria-label"),
+        label(element),
         named(element),
       ].join("\n");
     // Read while it's on the page, since its words leave out what an
@@ -176,16 +188,19 @@
       if (now === before) {
         return true;
       }
-      const redrawn =
-        before !== null && !before.isConnected && now !== null && now !== page.body;
+      const redrawn = before !== null && !before.isConnected && now !== null;
       return redrawn && like(now) === was;
     };
+    // Where focus went, in words a reader of the answer can find on the page:
+    // the control's label or words, quoted as JSON and cut at 40 characters.
     const where = (element) => {
       if (element === null || element === page.body) {
         return "the body";
       }
-      const words = element.getAttribute("aria-label") || named(element);
-      return words ? `<${element.localName}> "${words.slice(0, 40)}"` : `<${element.localName}>`;
+      const words = (label(element) || named(element)).replace(/\s+/gu, " ").trim();
+      const quoted = words === "" ? "" : ` ${JSON.stringify([...words].slice(0, 40).join(""))}`;
+      const alike = like(element) === was ? ", alike but not the control it left" : "";
+      return `<${element.localName}>${quoted}${alike}`;
     };
     press("?", "Slash");
     if (await within(() => shown(keysHeading()))) {

@@ -114,6 +114,8 @@ def test_a_list_closed_in_place_that_hands_focus_to_a_twin_fails(tab: Page) -> N
     after = 'document.querySelectorAll("a")[1].focus();'
     answer = closed_in_place(tab, twin + twin, after)
     assert not kept(answer), f"focus on a twin of a control still on the page passed: {answer}"
+    named = f'{LOST}: it\'s on <a> "Skip to the page", alike but not the control it left'
+    assert lost(answer) == named, f"it didn't say the twin isn't the control: {answer}"
 
 
 def test_a_page_drawn_again_that_hands_focus_back_passes(tab: Page) -> None:
@@ -153,6 +155,29 @@ def test_a_page_drawn_again_that_hands_focus_to_another_icon_button_names_its_la
     assert lost(answer) == named, f"it named another control: {answer}"
 
 
+def test_a_page_drawn_again_after_its_list_hid_the_head_passes(tab: Page) -> None:
+    # The control is read before ? is pressed, while no aria-hidden hides its words.
+    answer = probe(
+        tab,
+        f"""
+          const draw = () => {{
+            document.body.innerHTML = `<header>{SKIP}</header><main><h1>A page</h1></main>`;
+          }};
+          draw();
+          document.addEventListener("keydown", (event) => {{
+            if (event.key === "?") {{
+              document.querySelector("header").setAttribute("aria-hidden", "true");
+              document.querySelector("main").insertAdjacentHTML("beforeend", "<h2>Keys</h2>");
+            }} else if (event.key === "Escape") {{
+              draw();
+              document.querySelector("a.skip").focus();
+            }}
+          }});
+        """,
+    )
+    assert kept(answer), f"the skip link handed back past a hidden head was counted lost: {answer}"
+
+
 def test_a_page_drawn_again_that_hands_focus_to_the_same_icon_button_passes(tab: Page) -> None:
     after = 'document.querySelector("button[aria-label=Menu]").focus();'
     answer = escaped(tab, MENU + SEARCH, after)
@@ -161,10 +186,23 @@ def test_a_page_drawn_again_that_hands_focus_to_the_same_icon_button_passes(tab:
 
 # Two controls alike in all but one of the fields a redrawn control is
 # matched by: focus handed to the second after a redraw isn't the first back.
+ICON = '<svg viewBox="0 0 16 16"></svg>'
 APART = {
     "tag": '<button>Go</button><span tabindex="0">Go</span>',
     "id": '<button id="one">Go</button><button id="two">Go</button>',
+    "link": '<a href="/one/">Go</a><a href="/two/">Go</a>',
     "form name": '<button name="one">Go</button><button name="two">Go</button>',
+    "words": "<button>One</button><button>Two</button>",
+    "title": f'<button title="Menu">{ICON}</button><button title="Search">{ICON}</button>',
+    "image's alt": (
+        '<button><img alt="Menu" src="/menu.svg"></button>'
+        '<button><img alt="Search" src="/search.svg"></button>'
+    ),
+    "labelling element": (
+        '<i id="menu" hidden>Menu</i><i id="search" hidden>Search</i>'
+        f'<button aria-labelledby="menu">{ICON}</button>'
+        f'<button aria-labelledby="search">{ICON}</button>'
+    ),
 }
 
 
@@ -172,6 +210,6 @@ APART = {
 def test_a_page_drawn_again_that_hands_focus_to_a_control_apart_by_one_field_fails(
     tab: Page, field: str
 ) -> None:
-    after = 'document.querySelectorAll("header > *")[1].focus();'
+    after = 'document.querySelectorAll("header :is(a, button, [tabindex])")[1].focus();'
     answer = escaped(tab, APART[field], after)
     assert not kept(answer), f"a control apart only by its {field} passed: {answer}"

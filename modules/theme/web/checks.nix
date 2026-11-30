@@ -50,8 +50,10 @@ onLinux {
   gate-probe-finds-the-sites-mark = probed "gate-probe-finds-the-sites-mark" ./gate-test.py { };
   # The first probe's Keys list (gate-escape-test.py): focus kept by a list
   # closed in place, or handed back to the same control drawn again, at
-  # once or a frame later, passes, and focus left on the body, or handed to
-  # another link or icon-only button, is asked for.
+  # once, a frame later or past a head the list hid, passes; focus left on
+  # the body, handed to a twin kept on the page, or to a control apart by
+  # one field (tag, id, link, form name, words or label), is asked for, and
+  # the answer names where focus went.
   gate-probe-finds-focus-come-back =
     probed "gate-probe-finds-focus-come-back" ./gate-escape-test.py
       { };
