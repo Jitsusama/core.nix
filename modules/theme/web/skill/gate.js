@@ -151,6 +151,19 @@
     const start = page.activeElement;
     page.querySelector("a[href], button, input, select, textarea, [tabindex]")?.focus();
     const before = page.activeElement;
+    // A page that draws itself again on Escape hands focus back to the same
+    // control as a new element, so a control gone from the page has come
+    // back when what holds focus now is its like: same tag, id, link and name.
+    const like = (element) =>
+      [element.localName, element.id, element.getAttribute("href"), named(element)].join("\n");
+    const cameBack = (was) => {
+      const now = page.activeElement;
+      if (now === was) {
+        return true;
+      }
+      const redrawn = was !== null && !was.isConnected && now !== null && now !== page.body;
+      return redrawn && like(now) === like(was);
+    };
     press("?", "Slash");
     if (await within(() => shown(keysHeading()))) {
       keysList = keysHeading();
@@ -165,7 +178,7 @@
       }
       if (!(await within(() => !shown(keysList)))) {
         missing.push("Escape didn't close the Keys list");
-      } else if (page.activeElement !== before) {
+      } else if (!cameBack(before)) {
         missing.push("focus didn't come back after Escape");
       }
     } else {
