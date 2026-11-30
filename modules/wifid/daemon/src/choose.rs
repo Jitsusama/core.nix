@@ -1782,25 +1782,9 @@ impl Chooser {
         let usual = matches!(why, Against::Usually(_));
         let again = usual && self.usually.insert(moved, now).is_some();
         if again || !usual {
-            let kept = self.spurned.get(point).cloned();
-            let struck = self.struck.get(point).copied();
+            let weighing = self.weighing(&trial, (point, measured), &why, now);
             self.spurn(point, &trial.from, again, now);
-            // A trial that lost may have lost what the point it left
-            // loses too, which only that point's span back can say. Only
-            // one gone back from for its loss is weighed: carrying worse
-            // than the point left by loss alone. One slower, or slower to
-            // bring a download down, losing a little on the way, was gone
-            // back from for what the span back can't speak to.
-            let for_loss =
-                matches!(why, Against::Worse(_)) && measured.lost > trial.before.lost + WORSE_LOSS;
-            self.weighing = for_loss.then(|| Weighing {
-                from: trial.from.clone(),
-                to: point.to_owned(),
-                lost: measured.lost,
-                back: now,
-                kept,
-                struck,
-            });
+            self.weighing = weighing;
         }
         self.moved = Some(now);
         self.went_back = Some(why);
@@ -1810,6 +1794,33 @@ impl Chooser {
         // hold after the back ends.
         self.joined = Some((trial.from.clone(), now));
         Some(Choice::Back(trial.from))
+    }
+
+    /// What a trial gone back from now is weighed by once the card has a
+    /// whole span back (`weigh_back`), with the keep-off and count of backs
+    /// `point` had before it, if it's weighed at all. A trial that lost may
+    /// have lost what the point it left loses too, which only that point's
+    /// span back can say. Only one gone back from for its loss is weighed:
+    /// carrying worse than the point left by loss alone. One slower, or
+    /// slower to bring a download down, losing a little on the way, was
+    /// gone back from for what the span back can't speak to.
+    fn weighing(
+        &self,
+        trial: &Trial,
+        (point, measured): (&str, &Measured),
+        why: &Against,
+        now: Instant,
+    ) -> Option<Weighing> {
+        let for_loss =
+            matches!(why, Against::Worse(_)) && measured.lost > trial.before.lost + WORSE_LOSS;
+        for_loss.then(|| Weighing {
+            from: trial.from.clone(),
+            to: point.to_owned(),
+            lost: measured.lost,
+            back: now,
+            kept: self.spurned.get(point).cloned(),
+            struck: self.struck.get(point).copied(),
+        })
     }
 
     /// Has a card look for what it doesn't hear, once a settle at most, so
@@ -6027,7 +6038,8 @@ pub(crate) mod tests {
     #[test]
     fn a_trial_gone_back_from_for_its_slowness_is_never_weighed_by_loss() {
         let start = Instant::now();
-        let minute = start + Duration::from_secs(60);
+        // Not failing, the trial is judged at its end.
+        let minute = start + TRIAL;
         let mut chooser = after_a_bad_minute(DESK);
         let near = [hall(-53, Some(20), None)];
         let left = carried(119, 3.0);
