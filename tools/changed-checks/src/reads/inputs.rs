@@ -29,10 +29,19 @@
 //! such read, rules-here's default nixpkgs, is one its check overrides.
 
 use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
 
+use super::Reads;
 use super::touched::LOCK;
+
+/// Why a trace's inputs weren't trusted when its lock's couldn't be placed.
+pub const UNPLACED: &str = "the lock's inputs couldn't be placed";
+
+/// Why a record keeps no inputs when no trace said: it was copied or
+/// carried from an earlier keep's record, which kept none.
+const CARRIED: &str = "it was carried from an earlier keep, which kept none";
 
 /// The name Nix gives a flake input's source in the store.
 const NAMED: &str = "source";
@@ -87,31 +96,41 @@ pub fn fetched(line: &str) -> bool {
 }
 
 /// What a change to the lock moved, from `before`'s text to `after`'s: the
-/// store path of each moved input's source before it, or nothing when the
-/// change reaches every check.
+/// store path of each moved input's source before it, or, when the change
+/// reaches every check, why, since each cause is mended in its own place.
 pub fn moved(
     before: &str,
     after: &str,
     stored: &dyn Fn(&str) -> Option<String>,
-) -> Option<BTreeSet<String>> {
-    let (before, after) = (nodes(before)?, nodes(after)?);
-    if before.0 != after.0 || !before.1.keys().eq(after.1.keys()) {
-        return None;
+) -> Result<BTreeSet<String>, String> {
+    let unread = |side: &str| format!("the lock {side} it can't be read");
+    let before = nodes(before).ok_or_else(|| unread("before"))?;
+    let after = nodes(after).ok_or_else(|| unread("after"))?;
+    if before.0 != after.0 {
+        return Err("the lock's root or version changed".to_owned());
+    }
+    if !before.1.keys().eq(after.1.keys()) {
+        return Err("an input was added or removed".to_owned());
     }
     let mut moved = BTreeSet::new();
     for (name, was) in &before.1 {
         let now = &after.1[name];
         if without_locked(was) != without_locked(now) {
-            return None;
+            return Err(format!(
+                "what {name} follows, or where it's asked for from, changed"
+            ));
         }
         if was.get("locked") != now.get("locked") {
             if !is_flake(was) {
-                return None;
+                return Err(format!("{name}, which isn't a flake, moved"));
             }
-            moved.insert(stored(narred(was)?)?);
+            let hash = narred(was).ok_or_else(|| format!("{name} was locked with no NAR hash"))?;
+            let source =
+                stored(hash).ok_or_else(|| format!("nix-store couldn't place {name}'s source"))?;
+            moved.insert(source);
         }
     }
-    Some(moved)
+    Ok(moved)
 }
 
 /// The store path of every input's source the lock at `text` names, or
@@ -128,23 +147,93 @@ pub fn known(text: &str, stored: &dyn Fn(&str) -> Option<String>) -> Option<BTre
 /// The store path of every input's source the lock in `source`, a flake's
 /// own source, names, or nothing when one can't be said.
 pub fn known_at(source: &str) -> Option<BTreeSet<String>> {
+    // A keep reads its lock several times, so each source is said once.
+    static SAID: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
     // A lock that can't be read knows no input, so none read is trusted.
-    let text = std::fs::read_to_string(std::path::Path::new(source).join("flake.lock")).ok()?;
-    known(&text, &stored)
+    let placed = std::fs::read_to_string(std::path::Path::new(source).join(LOCK))
+        .ok()
+        .and_then(|text| known(&text, &stored));
+    // Each record then keeps no inputs, and every lock bump costs every
+    // check again, which nothing else would say. A thread that panicked
+    // holding the set left it whole: it only adds.
+    if placed.is_none()
+        && SAID
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(source.to_owned())
+    {
+        eprintln!(
+            "changed-checks: couldn't place every input {source}/{LOCK} names, so no record \
+             keeps the inputs it read, and a lock moving any reaches every check"
+        );
+    }
+    placed
+}
+
+/// Why a trace's inputs, `read` of the `known`, weren't trusted, when
+/// they weren't and the lock was read, as [`trusted`] judges.
+pub fn distrusted(
+    read: &BTreeSet<String>,
+    known: Option<&BTreeSet<String>>,
+    fetched: bool,
+) -> Option<&'static str> {
+    let known = known?;
+    if fetched {
+        Some("its evaluation opened Nix's fetcher caches")
+    } else if read.is_empty() {
+        Some("its evaluation read no input's source")
+    } else {
+        (!read.is_subset(known)).then_some("it read a source the lock doesn't name")
+    }
+}
+
+/// Say, in one line for the `records` a keep wrote `kept` (for what), how
+/// many keep no inputs, by each one's cause, since every record losing
+/// them makes every lock bump reach each check again unseen, and a line
+/// for each of 1,317 checks would bury the rest. A record copied or
+/// carried forward keeps none when the one it came from kept none, and
+/// counts too. Said only of records kept, since a trace dropped for
+/// another reason says nothing of the lock.
+pub fn say_distrusted<'a>(records: impl IntoIterator<Item = &'a Reads>, kept: &str) {
+    let mut counted = std::collections::BTreeMap::<&str, usize>::new();
+    let mut all = 0;
+    for reads in records {
+        all += 1;
+        if reads.inputs.is_none() {
+            *counted
+                .entry(reads.distrusted.unwrap_or(CARRIED))
+                .or_default() += 1;
+        }
+    }
+    if counted.is_empty() {
+        return;
+    }
+    let distrusted: usize = counted.values().sum();
+    let each = counted
+        .iter()
+        .map(|(why, count)| format!("{count} since {why}"))
+        .collect::<Vec<_>>()
+        .join("; ");
+    eprintln!(
+        "changed-checks: of the {all} records kept {kept}, {distrusted} keep no inputs, so \
+         a lock moving any reaches them: {each}"
+    );
 }
 
 /// What the change from `base` to `to`, a commit or, when none, the
 /// working tree at `root`, moved in the lock, as [`moved`] says.
-pub fn moved_since(root: &str, base: &str, to: Option<&str>) -> Option<BTreeSet<String>> {
+pub fn moved_since(root: &str, base: &str, to: Option<&str>) -> Result<BTreeSet<String>, String> {
+    // A lock gone or unreadable says nothing moved alone, so the change
+    // reaches every check.
+    let gone = |at: &str| format!("there's no {LOCK} {at} to read");
     let at = |commit: &str| {
         let named = format!("{commit}:{LOCK}");
-        crate::run("git", &["-C", root, "show", &named]).ok()
+        crate::run("git", &["-C", root, "show", &named]).map_err(|_| gone(&format!("at {commit}")))
     };
     let after = match to {
         Some(to) => at(to)?,
-        // A lock gone or unreadable says nothing moved alone, so the
-        // change reaches every check.
-        None => std::fs::read_to_string(std::path::Path::new(root).join(LOCK)).ok()?,
+        None => std::fs::read_to_string(std::path::Path::new(root).join(LOCK))
+            .map_err(|_| gone("in the working tree"))?,
     };
     moved(&at(base)?, &after, &stored)
 }

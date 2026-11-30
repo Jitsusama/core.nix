@@ -197,7 +197,15 @@ fn a_split_call_counts_as_read_and_missing_and_the_process_number_is_passed_over
 fn a_record_is_kept_for_its_tree_and_read_for_no_other() {
     let reads = read_by("vm-lists");
     let kept = reads.kept("abc").to_string();
-    assert_eq!(Reads::from_kept(&kept, "abc"), Some(reads));
+    // Why its inputs weren't trusted is said, never kept.
+    assert_eq!(
+        Reads::from_kept(&kept, "abc"),
+        Some(Reads {
+            distrusted: None,
+            ..reads
+        }),
+        "a record didn't read back as it was kept"
+    );
     assert_eq!(
         Reads::from_kept(&kept, "abd"),
         None,
@@ -301,9 +309,12 @@ fn a_trace_that_fetched_an_input_trusts_none_it_read() {
     // Nix's fetcher cache, by no path of its source's, so the trace can't
     // say the check didn't read it.
     let known = BTreeSet::from([input('a')]);
-    // Under `$XDG_CACHE_HOME/nix`, or `$NIX_CACHE_HOME` with no `nix`.
+    // Each cache under `$XDG_CACHE_HOME/nix`, or `$NIX_CACHE_HOME` with no
+    // `nix`.
     for cache in [
         "/tmp/cache1/nix/tarball-cache/objects/pack",
+        "/tmp/nix-cache/tarball-cache/objects/pack",
+        "/tmp/cache1/nix/gitv3/0abc/HEAD",
         "/tmp/nix-cache/gitv3/0abc/HEAD",
     ] {
         let trace = format!(
