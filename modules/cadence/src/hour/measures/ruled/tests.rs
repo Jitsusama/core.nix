@@ -231,6 +231,11 @@ fn a_claim_quoted_inside_a_ledger_line_passed_on_isnt_the_senders() {
         None,
         "a claim inside a ledger line's escaped quotes was read as its sender's"
     );
+    assert_eq!(
+        unbacked(&format!("The first two:\n{line}")),
+        None,
+        "a ledger line after a line of prose wasn't read as a ledger line"
+    );
     // The line's words passed on without its outer quotes still quote the
     // claim in their bare escaped marks.
     assert_eq!(
@@ -238,12 +243,19 @@ fn a_claim_quoted_inside_a_ledger_line_passed_on_isnt_the_senders() {
         None,
         "a claim in bare escaped quotes was read as its sender's"
     );
-    // An escaped backslash before a quote's closing mark doesn't escape
-    // it, so the quote closes and the claim after it is read.
+    // In a ledger line an escaped backslash before a closing mark doesn't
+    // escape it, so the quote closes and the claim after it is read.
     assert_eq!(
-        unbacked(r#"Run "x \\". Joel wants the lab shut. See "notes"."#).as_deref(),
+        unbacked(r#"{"a":"x \\"}. Joel wants the lab shut. See "notes"."#).as_deref(),
         Some("Joel wants the lab shut."),
         "an escaped backslash escaped the closing mark after it and hid the claim"
+    );
+    // In prose a backslash escapes nothing, so a quote ending in one
+    // closes and the quotes after it pair as written.
+    assert_eq!(
+        unbacked(r#"Path "C:\" then "Joel wants the lab shut." and "y"."#),
+        None,
+        "a prose quote ending in a backslash ran on and paired the next quotes wrong"
     );
     // A backslash ending a backtick span is code, not an escape, so the
     // span still closes and the claim after it is read.
