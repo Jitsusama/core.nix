@@ -80,6 +80,20 @@
       "verdict": "stop-asked"
     },
     {
+      "name": "a stop aimed at a program, his robots far off, asks nothing of them",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "Pitch: Stop using the console as the transport between host and guest, lets use vsock. <https://example.com/not-the-console>\n\n<@U0JOEL0001> esp interested in your opinion here. According to the robots, you said hard-no to vsock before, but I can't find any reasoning as to why. It seems like the right thing to use (see rationale on quicksite). wdyt?",
+      "verdict": "nothing"
+    },
+    {
+      "name": "his robots a sentence after the stop are still the ones asked of",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> please stop! Your robots keep pushing to our branch",
+      "verdict": "stop-asked"
+    },
+    {
       "name": "wondering whether the safe word still works",
       "platform": "slack",
       "author": "U0OTHER001",

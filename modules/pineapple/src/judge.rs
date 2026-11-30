@@ -242,7 +242,7 @@ pub fn judge(saying: &Saying<'_>, joel: &Joel) -> Judgement {
     if phrase_anywhere {
         return found(Verdict::Waved(Waved::Quoted), Vec::new());
     }
-    if tagged && asks_to_stop(&words, &own) {
+    if tagged && asks_to_stop(&own) {
         return found(Verdict::StopAsked, Vec::new());
     }
     found(Verdict::Nothing, Vec::new())
@@ -364,16 +364,40 @@ const AGENTS: [&str; 11] = [
 /// he'd disable one, and would have told his phone. Joel asked to lean
 /// toward telling him when unsure, so only a name joined as a program's
 /// is passed over: one written in words, as "the guest agent", asks.
-fn asks_to_stop(words: &[String], own: &str) -> bool {
+///
+/// The two words must also be near each other, as an ask aims one at the
+/// other: a post on 29 November opened "Stop using the console" and said
+/// "According to the robots" dozens of words later, and stood in his For
+/// You as an ask to stop everything until he dismissed it. Sentence marks
+/// don't part them, since "stop! Your robots keep pushing" asks.
+fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
-    let plain: Vec<String> = joined_words(own)
-        .into_iter()
-        .filter(|name| name.len() == 1 || name.iter().all(ours))
-        .flatten()
-        .collect();
-    words.iter().any(|word| STOPPING.contains(&word.as_str()))
-        && plain.iter().any(|word| AGENTS.contains(&word.as_str()))
+    let names = joined_words(own);
+    let at = |wanted: &[&str], plain_only: bool| -> Vec<usize> {
+        let mut found = Vec::new();
+        let mut place = 0;
+        for name in &names {
+            let plain = name.len() == 1 || name.iter().all(ours);
+            for word in name {
+                if wanted.contains(&word.as_str()) && (plain || !plain_only) {
+                    found.push(place);
+                }
+                place += 1;
+            }
+        }
+        found
+    };
+    let stopping = at(&STOPPING, false);
+    let agents = at(&AGENTS, true);
+    stopping
+        .iter()
+        .any(|stop| agents.iter().any(|agent| stop.abs_diff(*agent) <= NEAR))
 }
+
+/// How many words apart a word for stopping and one for his agents may
+/// be and still ask: "stop all of your robots" is four, and the window
+/// leans wider than that toward telling him, as he asked.
+const NEAR: usize = 6;
 
 /// The words of `text` in lower case, those joined by a lone dash or
 /// underscore with letters on both sides held together, as a program's
