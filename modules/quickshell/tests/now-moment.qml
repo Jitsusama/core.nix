@@ -244,6 +244,14 @@ ShellRoot {
         property bool wanting: true
         // Nothing is held, so no step gathers the notices.
         property var held: []
+        // Whether it's walked from outside (Launcher.qml's cataloguing),
+        // and what a walk was told it couldn't do (its walkRefused).
+        property bool cataloguing: false
+        property var walkTold: []
+
+        function walkRefused(why) {
+            walkTold = walkTold.concat([why]);
+        }
 
         function wants(source) {
             return wanting;
@@ -2355,6 +2363,22 @@ ShellRoot {
             untaken?.side === "Keep It not answered \u00b7 the node couldn't give it"
                 && (untaken?.verbs() ?? [])[0]?.key === "verb:on:look:answer:s:Keep It",
             JSON.stringify([untaken?.side, (untaken?.verbs() ?? []).map(act => act.key)]));
+        // An answer goes as Joel's, so a walk from outside (`launcher do`,
+        // which an agent can ask) answers nothing, keeps nothing and is told
+        // why, its choices still there for his own Return (Y2YBTS, 2026-11-30).
+        const steersWalked = Sessions.steered.length;
+        const keptWalked = JSON.stringify(now.lookAnswers);
+        theLauncher.walkTold = [];
+        theLauncher.cataloguing = true;
+        now.answerLook(onQuestOne, queue);
+        theLauncher.cataloguing = false;
+        expect("an answer from a walk steers nothing, keeps nothing and tells the walk why",
+            Sessions.steered.length === steersWalked
+                && JSON.stringify(now.lookAnswers) === keptWalked
+                && JSON.stringify(theLauncher.walkTold) === JSON.stringify(
+                    ["a look is answered only from your own Return in the launcher"]),
+            JSON.stringify([Sessions.steered.slice(steersWalked), now.lookAnswers,
+                theLauncher.walkTold]));
         const nobody = { id: "n", kind: "page", title: "Read N", state: "waiting" };
         const steersNobody = Sessions.steered.length;
         now.answerLook(nobody, { value: "Keep It", label: "Keep It" });

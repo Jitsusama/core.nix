@@ -42,6 +42,7 @@ import "PlaceRow.js" as PlaceRow
 import "ActsSaid.js" as ActsSaid
 import "Presented.js" as Presented
 import "SessionRow.js" as SessionRow
+import "Sprouting.js" as Sprouting
 import "TalkAnswers.js" as TalkAnswers
 import "../pieces/Holding.js" as Holding
 
@@ -1475,8 +1476,20 @@ Provider {
     // on a connection still open (Looks.js's awaiting), and one run then,
     // from acts drawn before it was given, sends nothing; the connection
     // going ends that wait, as every ask's (Daemon.qml's gone). A word for
-    // an answer since replaced changes nothing (`sent`).
+    // an answer since replaced changes nothing (`sent`). An answer goes as
+    // Joel's, so it goes only from his own Return (Sprouting.fromJoel),
+    // never from a walk (`launcher do`), which any program of his can ask,
+    // an agent's among them (Y2YBTS, 2026-11-30). Refused, nothing is kept,
+    // so its choices stay, and the walk is told why (Launcher.qml's
+    // walkedRun); only the journal says it, since a notice would let any
+    // program put one on his screen.
     function answerLook(one, choice) {
+        if (!Sprouting.fromJoel(provider.launcher ?? null)) {
+            const outside = (Words.of("verb:on:look:answer").said ?? {}).outside ?? "";
+            provider.launcher?.walkRefused?.(outside);
+            console.info(`Now: look ${Presented.quoted(one.id)} wasn't answered: ${outside}`);
+            return;
+        }
         if (Looks.awaiting(one, lookAnswers)) {
             console.warn(`Now: not sending ${Presented.quoted(choice.label)} to look`
                 + ` ${Presented.quoted(one.id)}, whose answer may still reach its session`);
