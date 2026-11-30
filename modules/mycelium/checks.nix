@@ -798,8 +798,9 @@ in
           "rather than fetch it. Where this branch moves core's nixpkgs, lock a mycelium whose"
           "lock takes ${r.core} through its gate. Where mycelium's lock names a newer nixpkgs,"
           "another branch may be moving core's: take mycelium on that branch, or keep the"
-          "mycelium core's main locks, rather than move mycelium's lock back. Move it back to"
-          "${r.core} only once no move is under way (the take-new-inputs skill, step 2)."
+          "mycelium core's main locks, rather than move mycelium's lock back. Where no branch"
+          "moves core's, mycelium moved its own: move its lock back to ${r.core} (the"
+          "take-new-inputs skill, step 2)."
         ];
       unfollowed =
         r:
@@ -819,10 +820,10 @@ in
       overridden =
         r:
         lib.concatStringsSep " " [
-          "Core evaluates mycelium at ${commitOf r.evaluated}, not the ${commitOf r.locked} its"
-          "lock names, as an override of the input gives, so what was read is not what core's"
-          "lock ships: evaluate core without the override. Its lock and flake.nix need no"
-          "change for it."
+          "Core evaluates mycelium at ${commitOf r.evaluated}, not the ${r.locked} its lock"
+          "file names, so what was read is not what core's lock ships. An override of the input"
+          "gives that, as does a flake.nix whose mycelium the committed lock no longer matches:"
+          "evaluate core without the override, or lock again with nix flake update mycelium."
         ];
       runsTests = lib.concatStringsSep " " [
         "Core's locked mycelium runs its tests as it builds or installs on some system, so"
@@ -836,7 +837,8 @@ in
         lib.optional (r.handed != r.core) (unfollowed r)
         ++ lib.optional (r.gated != r.handed) (parted r)
         ++ lib.optional (!r.fromMain) unmained
-        ++ lib.optional (r.evaluated == null || r.evaluated != r.locked) (overridden r)
+        # A lock naming no commit is unmained's alone.
+        ++ lib.optional (r.locked != null && r.evaluated != r.locked) (overridden r)
         ++ lib.optional (!r.testless) runsTests;
       found = faults (read {
         inherit (self) inputs;
@@ -845,7 +847,9 @@ in
       });
       # Four revisions, one for each thing read, so a reading that takes one
       # for another is refused: core's nixpkgs, the one core hands mycelium,
-      # the one mycelium's lock names and mycelium's own commit.
+      # the one mycelium's lock names and mycelium's own commit, which a
+      # stand-in moves the evaluated mycelium off, so the evaluated and locked
+      # commits part.
       own = "1111111111111111111111111111111111111111";
       other = "0000000000000000000000000000000000000000";
       third = "2222222222222222222222222222222222222222";
@@ -949,15 +953,16 @@ in
           standing = inputsWith { };
           evaluating =
             rev:
-            (read {
+            read {
               inputs = standing // {
                 mycelium = removeAttrs standing.mycelium [ "rev" ] // rev;
               };
               coreLock = locking { };
               myceliumLock = elsewhere;
-            }).evaluated;
+            };
+          moved = evaluating { rev = other; };
         in
-        evaluating { rev = other; } == other && evaluating { } == null
+        moved.evaluated == other && moved.locked == commit && (evaluating { }).evaluated == null
       )
       # The tested system first, so a reading of the last alone is refused.
       && !(read {
@@ -1058,6 +1063,16 @@ in
       && faults (shipping // { fromMain = false; }) == [ unmained ]
       && faults overriding == [ (overridden overriding) ]
       && faults uncommitted == [ (overridden uncommitted) ]
+      # A path names no commit in the lock nor the input.
+      &&
+        faults (
+          shipping
+          // {
+            fromMain = false;
+            evaluated = null;
+            locked = null;
+          }
+        ) == [ unmained ]
       && faults (shipping // { testless = false; }) == [ runsTests ]
       &&
         faults unreadAndTested == [
