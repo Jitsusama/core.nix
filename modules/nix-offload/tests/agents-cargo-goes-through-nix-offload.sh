@@ -82,8 +82,12 @@ mkdir -p "$person/.cargo/bin" "$person/elsewhere/bin"
 printf '#!%s\necho "%s"\n' "$BASH" "the shell's clippy" >"$shell/cargo-clippy"
 printf '#!%s\necho "%s"\n' "$BASH" "rustup's clippy" >"$person/.cargo/bin/cargo-clippy"
 cp "$person/.cargo/bin/cargo-clippy" "$person/elsewhere/bin/cargo-clippy"
+# And a subcommand only cargo's home holds, as one cargo installed is.
+printf '#!%s\necho "%s"\n' "$BASH" "the home's own" >"$person/.cargo/bin/cargo-mine"
+cp "$person/.cargo/bin/cargo-mine" "$person/elsewhere/bin/cargo-mine"
 chmod +x "$shell/cargo-clippy" "$person/.cargo/bin/cargo-clippy" \
-	"$person/elsewhere/bin/cargo-clippy"
+	"$person/elsewhere/bin/cargo-clippy" "$person/.cargo/bin/cargo-mine" \
+	"$person/elsewhere/bin/cargo-mine"
 
 expect "cargo took the clippy in the person's home ahead of the shell's" \
 	"the shell's clippy" \
@@ -92,3 +96,12 @@ expect "cargo took the clippy in the person's home ahead of the shell's" \
 expect "cargo took the clippy in CARGO_HOME ahead of the shell's" \
 	"the shell's clippy" \
 	env -i PATH="$shell" HOME="$person" CARGO_HOME="$person/elsewhere" "$real" clippy
+
+expect "cargo no longer found a subcommand only the person's home holds" \
+	"the home's own" \
+	env -i PATH="$shell" HOME="$person" "$real" mine
+
+rm "$person/.cargo/bin/cargo-mine"
+expect "cargo no longer found a subcommand only CARGO_HOME holds" \
+	"the home's own" \
+	env -i PATH="$shell" HOME="$person" CARGO_HOME="$person/elsewhere" "$real" mine
