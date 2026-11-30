@@ -252,6 +252,25 @@ fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
 }
 
 #[test]
+fn at_most_the_most_changes_are_named_each_once_in_the_order_linked() {
+    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let text: String = (1..=MOST_ITEMS + 50).chain(1..=10).map(link).collect();
+    let round = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
+    let named = asked(
+        &round,
+        &Hosts::of("code.example"),
+        &Owners::of(DECLARED, "work"),
+    );
+    let expected: Vec<String> = (1..=MOST_ITEMS)
+        .map(|number| format!("acme/world#{number}"))
+        .collect();
+    assert_eq!(
+        named, expected,
+        "the first {MOST_ITEMS} changes weren't named once each, in the order linked"
+    );
+}
+
+#[test]
 fn the_hour_counts_only_what_came_within_it() {
     let round = said(
         Asked::Ok,

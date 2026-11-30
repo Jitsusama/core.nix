@@ -364,6 +364,10 @@ fn a_realms_owners_are_its_own_alone_and_held_as_github_holds_them() {
         Owners::of(declared, "elsewhere").is_empty(),
         "a realm the machine didn't list held another's owners"
     );
+    assert!(
+        Owners::of("work=,;personal=jsama", "work").is_empty(),
+        "an empty owner was held as one, so a realm declaring none read as declared"
+    );
 }
 
 #[test]
@@ -389,7 +393,9 @@ fn only_names_mycelium_takes_are_named() {
 
 #[test]
 fn owners_are_named_sorted_and_once_before_the_items_as_given() {
-    let owners = Owners::of("work=b,A,-x", "work");
+    // B is declared and a is an item's, so a sort that ignored case would
+    // put B after a, where byte order puts it before.
+    let owners = Owners::of("work=b,A,B,-x", "work");
     let items = ["c/x#1", "a/y#2", "c/z#3"].map(str::to_owned);
     let words: Vec<String> = owners
         .naming(&items)
@@ -399,8 +405,8 @@ fn owners_are_named_sorted_and_once_before_the_items_as_given() {
     assert_eq!(
         words,
         [
-            "--owner", "A", "--owner", "a", "--owner", "b", "--owner", "c", "--item", "c/x#1",
-            "--item", "a/y#2", "--item", "c/z#3",
+            "--owner", "A", "--owner", "B", "--owner", "a", "--owner", "b", "--owner", "c",
+            "--item", "c/x#1", "--item", "a/y#2", "--item", "c/z#3",
         ],
         "the owners weren't each named once in byte order, a name mycelium refuses left out"
     );
@@ -411,9 +417,36 @@ fn owners_are_named_sorted_and_once_before_the_items_as_given() {
         .collect();
     assert_eq!(
         none,
-        ["--owner", "A", "--owner", "b"],
+        ["--owner", "A", "--owner", "B", "--owner", "b"],
         "with no item the declared owners weren't named, to clear what mycelium kept"
     );
+}
+
+#[test]
+fn a_mycelium_that_hangs_is_stopped_within_its_time_and_said_as_failing() {
+    let folder = folder("hung");
+    let program = folder.join("mycelium");
+    // exec, so the stopped program is the sleep itself and nothing of it
+    // outlives the test.
+    std::fs::write(&program, "#!/bin/sh\nexec sleep 30\n").expect("the stand-in is written");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
+        .expect("the stand-in runs");
+    let speaker = Speaker::named(Some(program.into()), Some("work".into()))
+        .expect("sound")
+        .within(Duration::from_millis(200));
+    let began = Instant::now();
+    let hung = said_through(&speaker, &[Told::off(Source::Mail)]);
+    let waited = began.elapsed();
+    assert!(
+        hung.as_ref()
+            .is_err_and(|why| why.contains("didn't answer within 200 ms")),
+        "a hung mycelium wasn't said as failing to answer: {hung:?}"
+    );
+    assert!(
+        waited < Duration::from_secs(10),
+        "a hung mycelium held the round {waited:?}, past its 200 ms"
+    );
+    let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]

@@ -24,6 +24,7 @@
 //! the realm doesn't list is named nowhere, and an owner listed for two
 //! realms is named in neither.
 
+use std::collections::HashSet;
 use std::ffi::OsString;
 use std::time::Duration;
 
@@ -121,9 +122,11 @@ pub fn told(said: &Said, now: u64) -> Told {
 /// [`MOST_ITEMS`], each named once. A link on a host not declared, of an
 /// owner not the realm's, or of anything but a pull request by its
 /// number, is left out, so it can't make mycelium refuse the counts it's
-/// said beside.
+/// said beside. Each is looked up in a set and the reading stops at the
+/// most, so what a sender writes costs a round no more than its links.
 pub fn asked(said: &Said, hosts: &Hosts, owners: &Owners) -> Vec<String> {
     let mut named: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for item in waiting(said)
         .flat_map(|message| message.links.iter())
         .filter_map(|link| spelled(link, hosts))
@@ -132,11 +135,13 @@ pub fn asked(said: &Said, hosts: &Hosts, owners: &Owners) -> Vec<String> {
                 .is_some_and(|(owner, _)| owners.hold(owner))
         })
     {
-        if !named.contains(&item) {
+        if named.len() == MOST_ITEMS {
+            break;
+        }
+        if seen.insert(item.clone()) {
             named.push(item);
         }
     }
-    named.truncate(MOST_ITEMS);
     named
 }
 
@@ -226,8 +231,11 @@ impl Receptor {
     /// change then is missing rather than answered, and clearing it would
     /// feed its cell again once Slack came back. A round Slack answered
     /// only in part still names them, since every message held is kept
-    /// across rounds until it's read, so what it names is never less than
-    /// the last round's.
+    /// across rounds until it's read, so once a round has read Slack whole
+    /// what it names is never less than the last round's. Until then, as
+    /// just after a restart, a part round can name fewer, and the next
+    /// whole one feeds a change again; that's one notice twice, never one
+    /// lost.
     fn items(&self, said: &Said, state: State) -> Vec<OsString> {
         if state == State::Failing {
             return Vec::new();

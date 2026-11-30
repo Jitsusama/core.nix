@@ -217,8 +217,9 @@ fn serve(
         }
         if let Some(said) = &said {
             daemon.say(Some(said), checked);
-            // mycelium refusing or missing costs the shell nothing, so it's
-            // only said.
+            // mycelium refusing, missing or hung costs the shell nothing,
+            // since the shell was told above and receptor-say stops a hung
+            // one within its time, so it's only said.
             if let Some(receptor) = &receptor
                 && let Err(why) = receptor.say(said, checked, std::process::id())
             {
