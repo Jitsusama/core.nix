@@ -3666,8 +3666,8 @@ in nix's last words, and nothing is changed. Nix asks no signature of
 a content-addressed path, which anyone who can add to the store can
 make, so the build itself is refused where nix describes it as one
 (`nix path-info --json`), or describes it in no way that says; what
-it needs may be one, since the build's signature names each. One take runs at a time, and a
-second waits its turn.
+it needs may be one, since the build's signature names each. One take
+runs at a time, and a second waits its turn.
 
 A `harness` is taken by the harness's own unit, since its profile is
 root's. The node writes the path, one line, as the file `node-harness`
@@ -3696,7 +3696,8 @@ by something that reads no link: it points the link back, lets the
 record go and runs on, saying so as `pointed back`. The build taken
 counts its start in the record, then asks its own socket what
 `mycelium health` asks, its machines and its sessions. Answered
-within two minutes, the record is let go and the take stands. Refused, or unanswered by then,
+within two minutes, the record is let go and the take stands.
+Refused, or unanswered by then,
 it points the link back at what the record says it named, or takes
 the link away where it named nothing, and stops to be started on the
 build it ran before. A node that starts with a record already
