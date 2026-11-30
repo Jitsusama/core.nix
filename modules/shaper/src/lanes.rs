@@ -134,7 +134,9 @@ const VPN_HELD: f64 = 0.95;
 /// What a class sends in its turn before its peers have theirs: one
 /// full-sized packet, so a class at a small rate takes turns evenly.
 const QUANTUM: u32 = 1514;
-/// The share of the rate agents get, between them, while any waits.
+/// The share of the rate past the nodes agents get, between them, while
+/// any waits: whole with no nodes, and with them at most what leaves Joel
+/// what he'd have without them.
 pub const AGENTS_FLOOR: f64 = 0.25;
 /// A lane's agents with more than this many bytes held are waiting.
 const WAITING_BYTES: u64 = 3_000;
@@ -451,8 +453,18 @@ impl Lanes {
             straight.waiting(self.lately(self.pressed_at.0)),
             inside.waiting(self.lately(self.pressed_at.1)),
         );
+        // Waiting agents' quarter of the rate past the nodes leaves Joel
+        // what he'd have with no nodes: all he needs up to three quarters
+        // of the whole rate. With no nodes it is the whole quarter. Taken
+        // whole beside them, it came out of him whenever the nodes' floor
+        // and his needs filled more than three quarters of the rate
+        // (#7591's round 1, F72 and F73); taken from the nodes, it would
+        // let agents' own backlog move the tunnels Joel's remote sessions
+        // ride (#7675's round 1, F4). The nodes' cap leaves the rate past
+        // them at least his needs, so it is never under nothing.
+        let joel_whole = joel_needs.min(seen.rate * (1.0 - AGENTS_FLOOR));
         let floor = if beside || within {
-            rate * AGENTS_FLOOR
+            (rate * AGENTS_FLOOR).min(rate - joel_whole).max(0.0)
         } else {
             0.0
         };
@@ -3483,7 +3495,8 @@ mod tests {
             ..busy
         };
         let joel_busy = Lanes::default().split(&joel_busy, 1.0);
-        // He needs 4,000 with a fifth more, and 1,000 inside the VPN.
+        // He needs 4,000 with a fifth more and his least, 5,800, and his
+        // least inside the VPN, 1,000: 6,800 in all.
         assert!(
             (joel_busy.nodes - 4_000.0).abs() < 1e-9,
             "the nodes took {} while Joel needed 6,800 of 10,800",
@@ -3506,6 +3519,106 @@ mod tests {
         assert!(
             sum.abs_diff(10_800) <= 2 * LEAST_KBIT,
             "the classes promise {sum} kbit/s of a 10,800 connection: {assured:?}"
+        );
+    }
+
+    // Waiting agents' quarter comes after Joel and the nodes: it never
+    // comes out of what Joel needs, and agents' own backlog never moves the
+    // nodes' floor.
+    #[test]
+    fn waiting_agents_take_their_quarter_after_joel_and_the_nodes() {
+        let split = |joel: (f64, f64), agents: (Agents, Agents)| {
+            let busy = Seen {
+                rate: 10_800.0,
+                nodes: 4_500.0,
+                ..seen(joel, agents)
+            };
+            Lanes::default().split(&busy, 1.0)
+        };
+        let quiet = (Agents::default(), Agents::default());
+        // Joel needs 5,800 straight and 1,000 inside: the nodes keep the
+        // 4,000 that leaves, waiting agents or not, and agents get nothing
+        // held for them.
+        for agents in [
+            quiet,
+            (waiting(4), Agents::default()),
+            (waiting(4), waiting(4)),
+        ] {
+            let got = split((4_000.0, 0.0), agents);
+            assert!(
+                near(got.nodes, 4_000.0),
+                "the nodes took {} with agents {agents:?}",
+                got.nodes
+            );
+            assert!(
+                got.joel >= 5_800.0 - 1.0 && got.vpn >= 1_000.0 - 1.0,
+                "Joel got {} straight and {} inside of 5,800 and 1,000",
+                got.joel,
+                got.vpn
+            );
+        }
+        // With the nodes carrying 1,000 and Joel needing 5,800 and 2,200,
+        // agents waiting on both lanes keep the 1,800 of their quarter of
+        // the 9,800 past the nodes that Joel leaves, 900 on each.
+        let partly = Seen {
+            rate: 10_800.0,
+            nodes: 1_000.0,
+            ..seen((4_000.0, 1_000.0), (waiting(4), waiting(4)))
+        };
+        let partly = Lanes::default().split(&partly, 1.0);
+        assert!(
+            near(partly.nodes, 1_000.0),
+            "the nodes took {} of the 1,000 they carry",
+            partly.nodes
+        );
+        assert!(
+            partly.joel >= 5_800.0 - 1.0
+                && partly.vpn >= 2_200.0 + 900.0 - 1.0
+                && partly.agents >= 900.0 - 1.0,
+            "Joel got {} straight, the VPN {} of his 2,200 and agents' 900, agents straight {}",
+            partly.joel,
+            partly.vpn,
+            partly.agents
+        );
+        // Needing more than three quarters of the rate, Joel gets what he'd
+        // have with no nodes: they take only what agents' quarter keeps.
+        let over = |nodes: f64| {
+            let over = Seen {
+                rate: 10_800.0,
+                nodes,
+                ..seen((6_000.0, 0.0), (waiting(4), Agents::default()))
+            };
+            Lanes::default().split(&over, 1.0)
+        };
+        let (with, without) = (over(4_500.0), over(0.0));
+        assert!(
+            near(with.joel, without.joel) && near(with.vpn, without.vpn),
+            "beside the nodes Joel got {} and {}, with none {} and {}",
+            with.joel,
+            with.vpn,
+            without.joel,
+            without.vpn
+        );
+        assert!(
+            near(with.nodes + with.agents, without.agents),
+            "the nodes' {} and agents' {} aren't the {} agents had alone",
+            with.nodes,
+            with.agents,
+            without.agents
+        );
+        // Busy on both, Joel needs 5,800 and 2,200: the nodes keep 2,800
+        // and both his lanes are whole beside agents waiting on both.
+        let both = split((4_000.0, 1_000.0), (waiting(4), waiting(4)));
+        assert!(
+            near(both.nodes, 2_800.0),
+            "the nodes took {} with Joel busy on both lanes",
+            both.nodes
+        );
+        assert!(
+            both.joel >= 5_800.0 - 1.0 && both.vpn >= 2_200.0 - 1.0,
+            "Joel got {} straight and {} inside of 5,800 and 2,200",
+            both.joel,
+            both.vpn
         );
     }
 
