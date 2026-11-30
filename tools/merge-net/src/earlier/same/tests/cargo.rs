@@ -107,6 +107,13 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
             && cargo_test(&repo, (&marked, &marked), "relay/src/near/tests/x.rs"),
         "a test module's marker in a crate counted at one commit, or not at both"
     );
+    each_path_is_taken_as_its_layout_says(&repo, (&base, &planted));
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+/// Each path the repo at `repo` holds at both of `commits`, taken as a
+/// Cargo test or not as the case above lays them out.
+fn each_path_is_taken_as_its_layout_says(repo: &Path, commits: (&str, &str)) {
     for (path, cargo) in [
         ("relay/tests/relay.rs", true),
         ("relay/tests/deep/case.rs", true),
@@ -122,11 +129,10 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         ("relay/src/far/deep/tests/x.rs", false),
     ] {
         assert_eq!(
-            cargo_test(&repo, (&base, &planted), path),
+            cargo_test(repo, commits, path),
             cargo,
             "{path} was {} as a Cargo test",
             if cargo { "not taken" } else { "taken" }
         );
     }
-    fs::remove_dir_all(&repo).unwrap();
 }
