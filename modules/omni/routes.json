@@ -59,7 +59,7 @@
             {
               "name": "list",
               "runs": ["necromass", "count"],
-              "about": "a day's ended cells, and how many left one"
+              "about": "a day's ended cells, and how many left words"
             }
           ]
         },
