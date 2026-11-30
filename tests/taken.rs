@@ -2,7 +2,9 @@
 //! proves itself by its own health and says it took, or, started a
 //! second time before that, points its link back and ends badly, so its
 //! service manager starts the build it ran before. Each in the state
-//! folder the node was given.
+//! folder the node was given. A node started beside the one that serves
+//! does neither: it ends at the socket it can't have, and leaves the
+//! build on trial as it found it.
 
 use std::fs;
 use std::os::unix::fs::{DirBuilderExt, symlink};
@@ -88,6 +90,63 @@ fn a_node_started_on_a_build_it_took_proves_itself_and_says_it_took() {
     let status = ended(node);
     let said = fs::read_to_string(&said).unwrap_or_default();
     assert!(status.success(), "the node ended {status}: {said}");
+}
+
+// Only the node that serves is the build on trial: one started by hand
+// beside it is no second start of that build.
+#[test]
+fn a_node_started_beside_the_one_serving_leaves_a_build_on_trial_alone() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let state = home.join("s").join("mycelium");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let serving = mycelium(home, &["node"])
+        .env_remove("MYCELIUM_START_COUNTED")
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("the node starts");
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+    // A build on trial there, its one start counted.
+    let (build, before) = taken_under(home, &state);
+    let links = state.join("links");
+    fs::write(links.join("mycelium.started"), "").expect("a start counted");
+
+    let said = home.join("said");
+    let beside = mycelium(home, &["node"])
+        .env_remove("MYCELIUM_START_COUNTED")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("a second node starts");
+    let status = ended(beside);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(
+        !status.success(),
+        "it ends badly, at a socket a node serves: {said}"
+    );
+    assert_eq!(
+        fs::read_link(links.join("mycelium")).ok(),
+        Some(build),
+        "the link names the build on trial still: {said}"
+    );
+    assert_eq!(
+        fs::read_link(links.join("mycelium.was")).ok(),
+        Some(before),
+        "and the trial is as it was"
+    );
+    assert!(links.join("mycelium.started").exists());
+    assert!(
+        !state.join("taken.json").exists(),
+        "nor is any ending said of it"
+    );
+
+    let pid = rustix::process::Pid::from_child(&serving);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    assert!(ended(serving).success(), "the node that serves ends well");
 }
 
 #[test]

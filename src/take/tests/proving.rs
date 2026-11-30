@@ -325,6 +325,47 @@ async fn a_build_failing_its_health_whose_link_cant_be_pointed_back_stands_unpro
     assert_eq!(tern.linked(), Some(next), "and its link is pointed at it");
 }
 
+// Whatever pointed it away, the node runs a build its link doesn't
+// name, so it never says that build took.
+#[tokio::test]
+async fn a_build_whose_link_was_pointed_away_before_its_health_passed_never_says_it_took() {
+    let (tern, before, path) = restarted_on("www-mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    let link = tern.given.links.join(pointed::LINK);
+    let named = before.clone();
+    let health = async move {
+        // Another hand points the link back as its health is asked.
+        std::fs::remove_file(&link).expect("the link is taken away");
+        std::os::unix::fs::symlink(&named, &link).expect("and made to name the build before");
+        Ok(())
+    };
+    let taken = started::settle(&tern.given, &was, health).await;
+    let why = "its link was pointed away from it before its health passed";
+    assert_eq!(
+        (taken.ended.as_str(), taken.why.as_deref()),
+        ("pointed back", Some(why)),
+        "it answers that it was pointed back"
+    );
+    assert_eq!(tern.linked(), Some(before), "its link is left as pointed");
+    assert!(
+        !beside(&tern, "mycelium.was") && !beside(&tern, "mycelium.started"),
+        "its trial is over"
+    );
+    let fact = tern.fact().expect("its fact is kept");
+    assert_eq!(
+        (&fact["path"], &fact["ended"], &fact["why"]),
+        (&json!(path), &json!("pointed back"), &json!(why)),
+        "its `taken` fact never says a build its link doesn't name took: {fact}"
+    );
+    assert_eq!(
+        tern.restarts.load(Ordering::SeqCst),
+        1,
+        "its node is asked to restart, as the build its link names"
+    );
+}
+
 #[test]
 fn a_trial_whose_link_was_taken_away_since_is_let_go() {
     let (tern, _, _) = restarted_on("vvv-mycelium");
