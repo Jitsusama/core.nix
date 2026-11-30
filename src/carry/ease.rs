@@ -1088,12 +1088,11 @@ fn told(refused: &[String]) -> String {
 
 /// `said` as [`forage::one_line`](crate::forage::one_line) lays it out,
 /// so no separator breaks the line and no mark turns it backwards, quoted
-/// with each character that could end the quote escaped, and cut to
-/// [`MOST_OF_A_REFUSAL`] characters inside the quotes, escapes counted,
-/// with three dots past the quote where it was cut. Quoted, a peer's
-/// words read as what it said, never as an act of the steer's own; only
-/// what could end the quote is escaped, so words in any script read as
-/// written.
+/// as [`escaped`] writes each character, and cut to [`MOST_OF_A_REFUSAL`]
+/// characters inside the quotes, escapes counted, with three dots past
+/// the quote where it was cut. Quoted, a peer's words read as what it
+/// said, never as an act of the steer's own; marks and joiners a script
+/// needs stay as they are, so words in any script read as written.
 fn one_line(said: &str) -> String {
     let mut quoted = String::from('"');
     let mut kept = 0;
@@ -1112,24 +1111,38 @@ fn one_line(said: &str) -> String {
 }
 
 /// `each` as it goes inside a refusal's quotes: a backslash or an ASCII
-/// quote behind a backslash, a quote of another kind, which a reader can
-/// take for ours, as its code, and any other as it is.
+/// quote behind a backslash; a quote of another kind we know a reader
+/// may take for ours, as its code; an apostrophe, or a joiner forage
+/// kept, as it is; and any other as Rust's debug form writes it past a
+/// string's start, so one that wouldn't print as itself, such as a mark
+/// drawn around what follows, goes as its code, while a mark extending
+/// the character before stays as it is. The list of quotes can't hold
+/// every shape a reader might take for one.
 fn escaped(each: char) -> String {
     match each {
         '\\' | '"' => format!("\\{each}"),
         '\u{AB}'
         | '\u{BB}'
+        | '\u{2BA}'
+        | '\u{2DD}'
+        | '\u{2EE}'
+        | '\u{5F4}'
         | '\u{201C}'..='\u{201F}'
         | '\u{2033}'
         | '\u{2036}'
         | '\u{275D}'
         | '\u{275E}'
+        | '\u{2760}'
         | '\u{2E42}'
+        | '\u{3003}'
+        | '\u{300C}'..='\u{300F}'
         | '\u{301D}'..='\u{301F}'
-        | '\u{FF02}' => {
+        | '\u{FF02}'
+        | '\u{1F676}'..='\u{1F678}' => {
             format!("\\u{{{:x}}}", u32::from(each))
         }
-        _ => each.to_string(),
+        '\'' | '\u{200C}' | '\u{200D}' => each.to_string(),
+        _ => format!("a{each}").escape_debug().skip(1).collect(),
     }
 }
 
