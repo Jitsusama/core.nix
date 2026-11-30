@@ -359,24 +359,6 @@ enum Compared {
     Failed,
 }
 
-/// Keep `head`'s checks where runs are sent, from the keeper's own clone,
-/// as a run on a branch cut from it would send them. Nothing that took it
-/// says false, since it's never kept on this machine.
-fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
-    keep::check_out(url, clone, head)?;
-    env::set_current_dir(clone)
-        .map_err(|error| format!("going to {}: {error}", clone.display()))?;
-    let root = clone.to_string_lossy().into_owned();
-    let system = busiest_system(&format!("git+file://{root}"))?;
-    let options = Options::parse(std::iter::once("--keep-base".to_owned()))
-        .map_err(|failure| failure.what)?;
-    Ok(match elsewhere(&options, &root, head, &system)? {
-        Some(0) => true,
-        Some(_) => return Err("the far side's run failed".to_owned()),
-        None => false,
-    })
-}
-
 /// The system whose checks are the most, `checks::busiest` says why. Only
 /// the names are counted, which took 1.1 s and 158 MB for core's 580 checks
 /// on 30 October, against 4.8 GB for evaluating them. They're counted
