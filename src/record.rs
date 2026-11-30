@@ -66,7 +66,8 @@ pub struct Message {
     /// Every other field its file says, as it says them, so a field a
     /// sender adds after this node was built reaches those reading
     /// through it, as the harness's hold windows (`starts`, `ends`) do.
-    /// Nothing here reads them, and none crosses a realm.
+    /// Only the unanswered index reads one, `proposes`, and none crosses
+    /// a realm.
     #[serde(flatten)]
     pub rest: serde_json::Map<String, Value>,
 }

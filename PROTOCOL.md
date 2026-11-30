@@ -4770,8 +4770,11 @@ them as `waiting_on`, its one live field; a peer has answered once a
 message from it, under any address its session goes by, answers the
 question or anything answering it, down to 20 deep, in whatever order
 they come. A message carrying `"proposes": true` offers an answer for
-the asker to take, as a steward relaying its person does, so it
-answers nothing itself, though an answer to it answers its thread.
+the person behind the one asked to confirm, as a steward relaying its
+person does, so it answers no question itself, though an answer to
+it answers its thread; a hold takes it as any reply. Only a message
+written as a file carries it: a `Send` has no such field, and a
+crossing strips it with every field the node doesn't read.
 A question asked to a group alone waits on nobody named and
 is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or
