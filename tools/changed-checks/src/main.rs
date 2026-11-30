@@ -38,16 +38,16 @@
 //! VM test evaluates the tree's ordinary checks first and builds what they
 //! moved while it evaluates its VM tests, which are half the evaluating, so
 //! the build waits on none of them. A run that builds runs the repository's
-//! rules beside its evaluating, and one failing ends it before it builds
-//! (`rules.rs`). A commit's derivations never change, so the base's are
-//! kept under `~/.cache/changed-checks`, and only the working tree is
-//! evaluated again. They're kept by their tree too, so a commit holding a
-//! tree evaluated at another, as main does once the train lands its
-//! candidate, evaluates nothing (`by_tree.rs`). A run that wants a commit
-//! another run is evaluating waits for it rather than evaluating it too,
-//! and a working tree git calls clean is kept by its commit the same way.
-//! git and nix are the person's own, with their settings, so they're found
-//! on the path rather than pinned.
+//! rules beside its evaluating, heard by its build alone so VM tests evaluate
+//! on, and one failing ends it before it builds (`rules.rs`). A commit's
+//! derivations never change, so the base's are kept under
+//! `~/.cache/changed-checks`, and only the working tree is evaluated again.
+//! They're kept by their tree too, so a commit holding a tree evaluated at
+//! another, as main does once the train lands its candidate, evaluates
+//! nothing (`by_tree.rs`). A run that wants a commit another run is
+//! evaluating waits for it rather than evaluating it too, and a working tree
+//! git calls clean is kept by its commit the same way. git and nix are the
+//! person's own, with their settings, so they're found on the path, unpinned.
 //!
 //! The whole run goes to another machine where nix-offload can send it
 //! (`nix-offload there --changed`): the lent builder, or a machine that
@@ -537,7 +537,7 @@ fn compare(
         return keep::keep_base(root, base, system, noted).map(|()| Compared::Passed);
     }
     let _gating = gating::held(&gating::lock());
-    let mut rules = rules::Rules::begun(root, options.build);
+    let rules = &rules::Rules::begun(root, options.build);
     eprintln!("comparing {system}'s checks at {short} with the working tree");
     // What each check read at the newest head of main recorded, the base or
     // one it came after, spares evaluating at the base and in the tree each
@@ -572,8 +572,7 @@ fn compare(
     let beside = options.build && !options.vm;
     let began = std::time::Instant::now();
     let (after, building, took) = thread::scope(|scope| {
-        // Once the ordinary checks are compared, the build they began, if
-        // they moved any; none for a tree kept already.
+        // The build the ordinary checks began, if they moved any.
         let mut building = None;
         // Every run judges the tree by what each check read, a run only
         // naming them too: on 14 November the merge net's, which name what
@@ -584,16 +583,15 @@ fn compare(
             let (mut after, vm) =
                 ordinarily(flake, root, system, recorded.as_ref(), &mut evaluation)?;
             if beside {
-                rules.heard()?;
                 let moved = checks::compare(&before, &after);
-                let targets = if moved.broken.is_empty() {
-                    unbuilt(&moved)
-                } else {
-                    Vec::new()
-                };
+                let whole = moved.broken.is_empty();
+                let targets = if whole { unbuilt(&moved) } else { Vec::new() };
                 building = Some((!targets.is_empty()).then(|| {
                     let derivations = after.clone();
-                    scope.spawn(move || built(flake, system, held, &targets, &derivations))
+                    scope.spawn(move || {
+                        rules.heard()?;
+                        built(flake, system, held, &targets, &derivations)
+                    })
                 }));
             }
             let (judged, at) = ((&before, recorded.as_ref()), (base, system));
@@ -605,8 +603,7 @@ fn compare(
             Some(commit) => by_tree::kept(root, commit, system, evaluate),
             None => evaluate(),
         };
-        // The tree's phase ends here, before the build beside it is waited
-        // for, which the run says as the build's own.
+        // The tree's phase ends before the build beside it is waited for.
         let took = began.elapsed();
         let building = building.map(|began| {
             began.map(|build| {
