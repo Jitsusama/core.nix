@@ -80,4 +80,5 @@ How this repository keeps Joel's repository standard:
   `src/store/memory.rs`; tests of the command as its own process go in
   `tests/`. A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
-  lent builder, shows each added test fails on main's code alone.
+  lent builder, shows each added test fails on main's code alone, or
+  says why it can't judge (exit 2).

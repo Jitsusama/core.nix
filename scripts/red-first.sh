@@ -7,14 +7,16 @@
 #   red-first.sh BASE HEAD
 #
 # The tests HEAD adds over BASE are named from the diff: a function added
-# under an added `#[test]` or `#[tokio::test]`. Main's code alone is HEAD
+# under an added `#[test]` or `#[tokio::test]`, other added attributes,
+# however many lines each spans, between them. Main's code alone is HEAD
 # with every commit in BASE..HEAD reverted but its tests' own, each a
 # `test` commit (`test(scope): ...`), as a change here lands its test
 # first. That tree is laid in a clone of its own and the named tests run
 # there; each must fail. A test that passes is named and the script fails.
-# Where it can't judge, it fails saying why: a merge in the range, a commit
-# that won't revert cleanly, a tree that doesn't compile, or a test the run
-# never names.
+# Where it can't judge, it fails saying why: a BASE that isn't HEAD's own,
+# a test attribute over no function it can name, a merge in the range, a
+# commit that won't revert cleanly, a tree that doesn't compile, a test
+# ignored or never named, or results of one name that disagree.
 #
 # RED_FIRST_CARGO names the cargo to run, for this script's own tests.
 set -euo pipefail
@@ -24,19 +26,38 @@ base=$(git rev-parse --verify "${1:?Name the base: ${usage}}^{commit}")
 head=$(git rev-parse --verify "${2:?Name the head: ${usage}}^{commit}")
 cargo=${RED_FIRST_CARGO:-cargo}
 
-# A function added right under an added test attribute, other attributes
-# between them allowed; an unchanged line between them breaks it off.
-names=$(git diff --no-color --unified=0 "${base}" "${head}" -- '*.rs' | awk '
-  /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ { armed = 1; next }
-  armed && /^\+[[:space:]]*#\[/ { next }
+if ! git merge-base --is-ancestor "${base}" "${head}"; then
+  echo "Can't judge: BASE isn't an ancestor of HEAD, so the diff and the commits to revert disagree; rebase HEAD onto BASE."
+  exit 2
+fi
+
+# A function added under an added test attribute, the added lines between
+# them (more attributes, each over as many lines as it takes) skipped. A
+# test attribute reaching an unchanged line, another test attribute or the
+# end before any function is printed as `?`, as no test can be named.
+found=$(git diff --no-color --unified=0 "${base}" "${head}" -- '*.rs' | awk '
+  /^\+[[:space:]]*#\[(tokio::)?test([](]|$)/ {
+    if (armed) print "?"
+    armed = 1
+    next
+  }
   armed && /^\+[[:space:]]*(pub[^ ]* )?(async )?fn [A-Za-z_][A-Za-z0-9_]*/ {
     line = $0
     sub(/^\+[[:space:]]*(pub[^ ]* )?(async )?fn /, "", line)
     sub(/[^A-Za-z0-9_].*$/, "", line)
     print line
+    armed = 0
+    next
   }
-  { armed = 0 }
-' | sort -u)
+  armed && /^\+/ { next }
+  armed { print "?"; armed = 0 }
+  END { if (armed) print "?" }
+')
+if grep -qx '?' <<< "${found}"; then
+  echo "Can't judge: HEAD adds a test attribute over no function this can name."
+  exit 2
+fi
+names=$(sort -u <<< "${found}" | sed '/^$/d')
 if [[ -z ${names} ]]; then
   echo "HEAD adds no test over BASE, so there's nothing to judge."
   exit 0
@@ -82,29 +103,39 @@ if ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
   exit 2
 fi
 
-green=() unnamed=()
+# Each result whose last part is the name, as libtest says it: `ok`,
+# `FAILED` or `ignored`, after a `- should panic` where the test has one.
+green=() unnamed=() skipped=() unclear=()
 for name in "${asked[@]}"; do
   verdicts=$(awk -v name="${name}" '
-    $1 == "test" && $3 == "..." {
+    $1 == "test" {
+      for (i = 3; i < NF; i++) if ($i == "...") break
+      if (i == NF) next
       n = split($2, part, "::")
-      if (part[n] == name) print $4
+      if (part[n] == name) { v = $(i + 1); sub(/,$/, "", v); print v }
     }
-  ' <<< "${ran}")
-  if [[ -z ${verdicts} ]]; then
-    unnamed+=("${name}")
-  elif [[ ${verdicts} == *ok* ]]; then
-    green+=("${name}")
-  else
-    echo "red: ${name}"
-  fi
+  ' <<< "${ran}" | sort -u)
+  case ${verdicts} in
+    '') unnamed+=("${name}") ;;
+    ok) green+=("${name}") ;;
+    FAILED) echo "red: ${name}" ;;
+    *ignored*) skipped+=("${name}") ;;
+    *) unclear+=("${name}") ;;
+  esac
 done
 if ((${#unnamed[@]})); then
-  echo "Can't judge: the run named no result for ${unnamed[*]}, so it may be ignored or not built."
+  echo "Can't judge: the run named no result for ${unnamed[*]}, so it may not be built."
+fi
+if ((${#skipped[@]})); then
+  echo "Can't judge: ${skipped[*]} is ignored, so it never ran."
+fi
+if ((${#unclear[@]})); then
+  echo "Can't judge: tests of the same name elsewhere disagree with ${unclear[*]}."
 fi
 if ((${#green[@]})); then
   echo "These pass on main's code alone, so they prove nothing of HEAD's change: ${green[*]}"
   exit 1
 fi
-if ((${#unnamed[@]})); then
+if ((${#unnamed[@]} + ${#skipped[@]} + ${#unclear[@]})); then
   exit 2
 fi

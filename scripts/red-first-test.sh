@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # The red-first check's cases, each a branch off one main in a repository
 # made here: a test that fails on main's code passes the check, one that
-# passes there fails it, and a change it can't judge (a merge, a commit
-# that won't revert, a tree that won't compile, a test never run) fails it
-# saying why. A stand-in cargo passes a test only where src/lib.rs names
+# passes there fails it, and a change it can't judge (a base not its own,
+# an attribute over no function, a merge, a commit that won't revert, a
+# tree that won't compile, a test ignored or never named) fails it saying
+# why. A stand-in cargo passes a test only where src/lib.rs names
 # it, and reads the code as it stands in the tree it's run in.
 #
 #   red-first-test.sh RED_FIRST
@@ -20,9 +21,11 @@ failed=0
 
 # As cargo says a run: each filter after `--` a test, `ok` where the code
 # names it, else FAILED, beside a longer test the same filter matches that
-# always passes; a file `broken` stops it compiling, and a test listed in
-# `ignored` goes unnamed. It runs under the shell running this, as a
-# build's sandbox has no /usr/bin/env.
+# always passes; a file `broken` stops it compiling, a test listed in
+# `ignored` is said ignored, one in `unbuilt` goes unnamed, and one in
+# `panicking` is said as a `#[should_panic]` test, and one in `twin` has a
+# passing namesake in another module. It runs under the shell
+# running this, as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
 cat >> "${work}/cargo" << 'EOF'
 if [[ -e broken ]]; then
@@ -36,13 +39,24 @@ fi
 code=0
 for name in "$@"; do
   echo "test tests::${name}_and_more ... ok"
-  if [[ -e ignored ]] && grep -qx "${name}" ignored; then
+  if [[ -e twin ]] && grep -qx "${name}" twin; then
+    echo "test other::${name} ... ok"
+  fi
+  if [[ -e unbuilt ]] && grep -qx "${name}" unbuilt; then
     continue
   fi
+  if [[ -e ignored ]] && grep -qx "${name}" ignored; then
+    echo "test tests::${name} ... ignored"
+    continue
+  fi
+  said="tests::${name}"
+  if [[ -e panicking ]] && grep -qx "${name}" panicking; then
+    said="${said} - should panic"
+  fi
   if grep -qw "${name}" src/lib.rs; then
-    echo "test tests::${name} ... ok"
+    echo "test ${said} ... ok"
   else
-    echo "test tests::${name} ... FAILED"
+    echo "test ${said} ... FAILED"
     code=101
   fi
 done
@@ -100,12 +114,39 @@ expect 1 main green "prove nothing of HEAD's change: weak" \
   "a test main's code already passes fails the check"
 
 git checkout -q -b paused main
-add_test paused '#[tokio::test(start_paused = true)]' '#[cfg(unix)]'
-printf '%s\n' '#[test]' '#[ignore]' 'const NOT_A_TEST: u8 = 0;' >> src/tests.rs
+printf '%s\n' '#[tokio::test(start_paused = true)]' '#[expect(' \
+  '    clippy::unused_async,' '    reason = "it awaits nothing"' ')]' '#[cfg(unix)]' \
+  'async fn paused() {}' >> src/tests.rs
 commit 'test(src): a paused test'
 echo 'plain weak paused' > src/lib.rs
 commit 'fix(src): unpause'
-expect 0 main paused "red: paused" "an async test under two attributes is named"
+expect 0 main paused "red: paused" \
+  "an async test under attributes spanning lines is named"
+
+git checkout -q -b stray main
+add_test real '#[test]'
+printf '%s\n' '#[test]' '#[ignore]' 'const NOT_A_TEST: u8 = 0;' >> src/tests.rs
+commit 'test(src): a stray attribute'
+echo 'plain weak real' > src/lib.rs
+commit 'fix(src): pass the real one'
+expect 2 main stray "over no function" "a test attribute over no function can't be judged"
+
+git checkout -q -b panics main
+add_test panics '#[test]' '#[should_panic]'
+echo panics > panicking
+commit 'test(src): it panics'
+echo 'plain weak panics' > src/lib.rs
+commit 'fix(src): panic'
+expect 0 main panics "red: panics" "a should_panic test is read"
+
+git checkout -q -b twins main
+add_test twinned '#[test]'
+echo twinned > twin
+commit 'test(src): a test with a namesake'
+echo 'plain weak twinned' > src/lib.rs
+commit 'fix(src): pass it'
+expect 2 main twins "disagree with twinned" \
+  "a namesake elsewhere that passes can't make a red test green"
 
 git checkout -q -b none main
 echo 'plain weak more' > src/lib.rs
@@ -139,7 +180,15 @@ echo skipped > ignored
 commit 'test(src): a skipped test'
 echo 'plain weak skipped' > src/lib.rs
 commit 'fix(src): pass it'
-expect 2 main unnamed "named no result for skipped" "a test the run never names can't be judged"
+expect 2 main unnamed "skipped is ignored" "an ignored test can't be judged"
+
+git checkout -q -b unbuilt main
+add_test lost '#[test]'
+echo lost > unbuilt
+commit 'test(src): a test never built'
+echo 'plain weak lost' > src/lib.rs
+commit 'fix(src): pass it'
+expect 2 main unbuilt "named no result for lost" "a test the run never names can't be judged"
 
 git checkout -q -b merged main
 git checkout -q -b side main
@@ -150,5 +199,6 @@ add_test joined '#[test]'
 commit 'test(src): joined'
 git merge -q --no-edit side
 expect 2 main merged "holds merges" "a range holding a merge can't be judged"
+expect 2 side red "isn't an ancestor" "a base HEAD doesn't hold can't be judged"
 
 exit "${failed}"
