@@ -25,15 +25,45 @@ const ANSWERED_RESET: &str = "model-relay: a request couldn't be carried, so pi 
 /// A reset the relay answers 502 rather than sending direct, as
 /// model-relay's `said_reset` writes it: its outcome last, after a `; `.
 const RESET_ANSWERED: &str = "model-relay: the origin reset a request on connection 1.12, kept, \
-                              its 2048 bytes handed over 12.4 s before, after 40 asked and 2 \
-                              cancelled on it: http2 error: stream error received: refused \
-                              stream before processing any application logic; pi is answered \
-                              502";
+                              as one was retired lately, its 2048 bytes handed over 12.4 s \
+                              before, after 40 asked and 2 cancelled on it: http2 error: stream \
+                              error received: refused stream before processing any application \
+                              logic; pi is answered 502";
 
 const UNTAKEN: &str = "model-relay: a request reset on connection 0.272 couldn't be sent again, \
                        as no other connection would take it; pi goes directly";
 const CLOSED: &str =
     "model-relay: connection 1.432 carried 56 asked, 11 of them cancelled and 0 cut";
+
+// A reset said in the shape from before the relay said a body's size, and
+// the same reset said after, read as one cause and one outcome, since a
+// journal across the switch that brought the size in holds both.
+#[test]
+fn a_reset_reads_the_same_with_its_bodys_size_or_without() {
+    let before = "model-relay: the origin reset a request on connection 0.407, kept, as one was \
+                  retired lately, after 60 asked and 6 cancelled on it: http2 error: stream \
+                  error received: unspecific protocol error detected; pi goes directly";
+    let read = tallied(&[before, RESET].join("\n"));
+    assert_eq!(read.resets, 2, "a reset in either shape went uncounted");
+    assert_eq!(
+        read.reset_why.into_iter().collect::<Vec<_>>(),
+        [(
+            "http2 error: stream error received: unspecific protocol error detected".to_owned(),
+            2
+        )],
+        "the two shapes read as different causes"
+    );
+    assert_eq!(
+        read.direct_why.values().sum::<usize>(),
+        2,
+        "a reset in either shape wasn't read as sent direct"
+    );
+    assert_eq!(
+        read.direct_why.len(),
+        1,
+        "the two shapes read as different outcomes"
+    );
+}
 
 /// The relay's ten-minute tally, `asked` since it started.
 fn tally(asked: u64) -> String {
@@ -87,10 +117,10 @@ fn each_line_counts_toward_what_it_says() {
 const LENT_ANSWERED: [&str; 5] = [
     "model-relay: a request couldn't be carried, so the lend's request is answered 502: \
      connection error: connection reset",
-    "model-relay: the origin reset a request on connection 1.12, kept, its 2048 bytes handed \
-     over 12.4 s before, after 40 asked and 2 cancelled on it: http2 error: stream error \
-     received: refused stream before processing any application logic; the lend's request is \
-     answered 502",
+    "model-relay: the origin reset a request on connection 1.12, kept, as one was retired \
+     lately, its 2048 bytes handed over 12.4 s before, after 40 asked and 2 cancelled on it: \
+     http2 error: stream error received: refused stream before processing any application \
+     logic; the lend's request is answered 502",
     "model-relay: 4 of the lend's requests already go alone, so one more is answered 502",
     "model-relay: the lend's request had no connection to go alone on, so it's answered 502",
     "model-relay: the lend's request went alone on connection 4.17 and couldn't be carried, so \

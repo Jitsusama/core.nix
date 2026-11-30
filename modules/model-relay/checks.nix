@@ -48,7 +48,8 @@ onLinux {
   # none and the flags it no longer takes refused, a socket the account's
   # alone, never taken from a relay answering it nor from a file or a link
   # that isn't a socket, and nothing of a header or body logged, a failure
-  # included.
+  # included, but for the size of a body the origin reset or left out of its
+  # goodbye.
   model-relay-carries-requests-whole = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in model-relay, its tests included.
