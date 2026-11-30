@@ -845,6 +845,23 @@ struct Node {
     /// for each. PROTOCOL.md says what the program is asked.
     #[arg(long = "via", value_parser = Program::parse)]
     programs: Vec<Program>,
+    /// What a `--via` machine reaches and refuses, as `PLACE=MARKS`, MARKS
+    /// being JSON as a make's line keeps them, such as
+    /// `sandbox-1={"reach":["world"]}`; given again for each. It is the
+    /// maker's word, which only the person's configuration writes, so a
+    /// `--via` machine with none reaches no network only a maker may say.
+    /// MARKS may hold `costs` as an offer says them, such as
+    /// `"costs":{"hourly":"0.12","currency":"USD"}`, so the
+    /// `--makes-within` budget counts the machine from its first link, as
+    /// it counts those made; one without counts nothing. A machine listed
+    /// only in `--vias-file` takes none.
+    #[arg(long = "via-marks", value_parser = mycelium::made::Via::of)]
+    via_marks: Vec<(String, mycelium::made::Via)>,
+    /// A JSON file holding each realm's budget for the machines it makes,
+    /// read again at each make; PROTOCOL.md says its shape. Unnamed, as
+    /// where it isn't there, makes are unbounded.
+    #[arg(long = "makes-within")]
+    makes_within: Option<PathBuf>,
     /// A file of more machines to keep linked with, a `PROGRAM:PLACE`
     /// line each as `--via` takes it, read again every 30 seconds, so a
     /// machine added to it is linked without the node starting again.
@@ -2323,6 +2340,24 @@ fn worker_given(socket: Option<PathBuf>, uid: Option<u32>) -> Option<node::Worke
         .map(|(socket, uid)| node::Worker { socket, uid })
 }
 
+/// What the node is given of its makes' demand: each `--via-marks`, by
+/// the `--via` it marks, and the budget file `--makes-within` names.
+///
+/// # Errors
+///
+/// When a `--via-marks` names a place no `--via` dials.
+fn demand_given(
+    programs: &[Program],
+    via_marks: Vec<(String, mycelium::made::Via)>,
+    makes_within: Option<PathBuf>,
+) -> io::Result<node::demand::Given> {
+    Ok(node::demand::Given {
+        via_marks: node::demand::via_marks(programs, via_marks)
+            .map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?,
+        makes_within,
+    })
+}
+
 /// The gates the node answers its workers, if it is given a program to
 /// answer them `with` and a list of whom `for`.
 ///
@@ -2386,6 +2421,26 @@ impl EasesAsked {
     }
 }
 
+/// How the node starts sessions: as this very program, apart from the
+/// node's own unit where it is one, its kit checked and its worker socket
+/// said later.
+fn starter_here() -> io::Result<Starter> {
+    Ok(Starter {
+        program: std::env::current_exe()?,
+        // A node that is a systemd unit, as on Linux, would stop every
+        // session it started when the unit stops.
+        scope: if cfg!(target_os = "linux") && std::env::var_os("INVOCATION_ID").is_some() {
+            Scope::Apart
+        } else {
+            Scope::None
+        },
+        // Checked by the caller, against the declarers its runs trust.
+        kit: None,
+        // Said by the node as it binds its worker socket, if it serves one.
+        worker_socket: None,
+    })
+}
+
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
@@ -2395,6 +2450,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
     let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
+    let demand = demand_given(&node.programs, node.via_marks, node.makes_within)?;
     let providers = node.providers;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
@@ -2430,26 +2486,14 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         refusals: Refusals::kept_in(state.join("refused")),
         steers,
         waiting,
-        starter: Some(Starter {
-            program: std::env::current_exe()?,
-            // A node that is a systemd unit, as on Linux, would stop
-            // every session it started when the unit stops.
-            scope: if cfg!(target_os = "linux") && std::env::var_os("INVOCATION_ID").is_some() {
-                Scope::Apart
-            } else {
-                Scope::None
-            },
-            // Checked below, against the declarers its runs trust.
-            kit: None,
-            // Said by the node as it binds its worker socket, if it serves one.
-            worker_socket: None,
-        }),
+        starter: Some(starter_here()?),
         fences_held: mycelium::facts::FENCES_HELD,
         awake: Awake::here(),
         updater: place::updater(),
         serves,
         providers,
         book,
+        demand,
         flows,
         parked: place::parked(),
         held,

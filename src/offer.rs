@@ -92,6 +92,23 @@ impl Costs {
     pub fn free(&self) -> bool {
         self.hourly.bytes().all(|byte| byte == b'0' || byte == b'.')
     }
+
+    /// Why these costs can't be weighed, if they can't: an hourly cost
+    /// not written out as a decimal, or a currency not a three-letter code.
+    #[must_use]
+    pub fn unsound(&self) -> Option<&'static str> {
+        let (whole, part) = self.hourly.split_once('.').unwrap_or((&self.hourly, "0"));
+        let digits =
+            |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+        if !digits(whole) || !digits(part) {
+            return Some("its hourly cost isn't a decimal written out, such as 0.12");
+        }
+        let currency = &self.currency;
+        if currency.len() != 3 || !currency.bytes().all(|byte| byte.is_ascii_uppercase()) {
+            return Some("its currency isn't a three-letter code, such as USD");
+        }
+        None
+    }
 }
 
 /// One line of what a program says it offers, before it is known to be
@@ -173,15 +190,8 @@ fn unsound(said: &Said) -> Option<&'static str> {
     if said.shape.trim().is_empty() {
         return Some("it names no shape");
     }
-    let hourly = &said.costs.hourly;
-    let (whole, part) = hourly.split_once('.').unwrap_or((hourly, "0"));
-    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
-    if !digits(whole) || !digits(part) {
-        return Some("its hourly cost isn't a decimal written out, such as 0.12");
-    }
-    let currency = &said.costs.currency;
-    if currency.len() != 3 || !currency.bytes().all(|byte| byte.is_ascii_uppercase()) {
-        return Some("its currency isn't a three-letter code, such as USD");
+    if let Some(why) = said.costs.unsound() {
+        return Some(why);
     }
     if said.lasts == Some(0) {
         return Some("a machine that lasts no time can't be made");
