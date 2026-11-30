@@ -76,8 +76,9 @@ in
         A file holding the house's key, the same bytes as the shaped
         machine's house names in its `keyFile`, at least 16, which each
         report is signed with, so a device on the line can't forge one
-        from this machine's address. Make it root's alone, as a root
-        shell does with `install -d -m 0755 /etc/house-report` and
+        from this machine's address. Make it root's alone, in a folder
+        only root may search, as a root shell does with
+        `install -d -m 0700 /etc/house-report` and
         `install -m 0400 /dev/null /etc/house-report/house.key`, then
         writes the shaped machine's key into it, or makes the key with
         `head -c 32 /dev/urandom > /etc/house-report/house.key` and
@@ -105,8 +106,11 @@ in
         /private/etc or /var/root, spelled plainly, and the copy only
         once every folder above it, every link resolved, is root's and
         written or taken by no other account, and the key itself is
-        root's and read by no other. Never a link, a Nix path or a value
-        in the store.
+        root's, read by no other and under one name. Any account that
+        can reach the key may give it a second name, which takes it from
+        the daemon until that name goes, so its folder is one only root
+        may search; a key made anew there leaves the other name behind.
+        Never a link, a Nix path or a value in the store.
       '';
     };
     keyPath = lib.mkOption {

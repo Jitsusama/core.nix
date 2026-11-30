@@ -43,8 +43,11 @@ let
   # no second name can hand another file over: a key with one is refused.
   # Any account that can reach the key may give it one, as macOS lets an
   # account link a file it can't read, so that refusal keeps the key from
-  # the daemon until the name goes, failing closed, and says nothing of
-  # making it anew (keys said plainly round 7's F1, F4, F10 and F15).
+  # the daemon until the name goes, failing closed, and says to keep the
+  # key in a folder only root may search, where no account can reach it
+  # to link it, and that making it anew leaves the other name behind,
+  # though not that the key is known (keys said plainly round 7's F1, F4,
+  # F10 and F15, and round 8's F25, F31 and F32).
   # The folders tested are the key's real
   # ones, every link resolved, each up to / root's and written or taken
   # by no other account, by its mode or an access list, the key root's
@@ -133,7 +136,9 @@ let
     elif [ ! -f "$houseReportRead" ]; then
       houseReportWhy="isn't there as a file"
     elif [ "$(/usr/bin/stat -f %l "$houseReportRead")" != 1 ]; then
-      houseReportWhy="has another name, which any account that can reach it may give it"
+      houseReportWhy="has another name, which any account that can reach it may give it;"
+      houseReportWhy="$houseReportWhy keep it in a folder only root may search,"
+      houseReportWhy="$houseReportWhy where making it anew leaves the other name behind"
     elif [ "$(/usr/bin/stat -f %u "$houseReportRead")" != 0 ]; then
       houseReportWhy="isn't root's"
     elif [ -n "$(/usr/bin/find "$houseReportRead" -maxdepth 0 -perm +066)" ]; then
