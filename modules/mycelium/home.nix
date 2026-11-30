@@ -378,6 +378,7 @@ let
     inherit
       config
       lib
+      pkgs
       servesIn
       ;
   };
