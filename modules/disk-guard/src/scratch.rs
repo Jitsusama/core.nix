@@ -122,7 +122,8 @@ pub const LIVE_SURVEY_BUDGET: usize = 1_000_000;
 /// each quest's `tmp/` and the folders right in it, never through a link.
 /// A script or a tool a timer runs for seconds a minute is opened or run
 /// from one of these, where the shallow dating can only see its writes.
-/// What lies deeper goes unheard, dated by its writes as before.
+/// What lies deeper goes unheard, dated by its writes as before. Quests
+/// come newest written first.
 pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
     let folders = |dir: &Path| -> Vec<PathBuf> {
         let Ok(listing) = fs::read_dir(dir) else {
@@ -134,12 +135,23 @@ pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
             .map(|entry| entry.path())
             .collect()
     };
+    // Newest written first: the groups a watch may claim run out before
+    // its marks do, and go in this order, so a quest at work now claims
+    // one before a quest left for days. A tmp/ whose time can't be read
+    // goes last, since nothing says it's at work.
+    let mut quests: Vec<(Option<std::time::SystemTime>, PathBuf)> = folders(workspaces)
+        .into_iter()
+        .map(|quest| quest.join("tmp"))
+        .filter_map(|tmp| {
+            // A quest with no tmp/, or one gone since the listing, has
+            // nothing to hear.
+            let meta = fs::symlink_metadata(&tmp).ok()?;
+            meta.is_dir().then(|| (meta.modified().ok(), tmp))
+        })
+        .collect();
+    quests.sort_by(|a, b| b.0.cmp(&a.0));
     let mut heard = Vec::new();
-    for quest in folders(workspaces) {
-        let tmp = quest.join("tmp");
-        if !fs::symlink_metadata(&tmp).is_ok_and(|meta| meta.is_dir()) {
-            continue;
-        }
+    for (_, tmp) in quests {
         heard.extend(folders(&tmp));
         heard.push(tmp);
     }

@@ -333,6 +333,11 @@ in
         # Whatever the account runs comes first: the guard's own passes
         # yield, and its notices wait for nothing.
         Slice = "background.slice";
+        # Each fanotify group the guard hears through holds a descriptor, up
+        # to half of the 2,048 groups nixos.nix lets the account hold, beside
+        # the folders a walk keeps open. A manager whose soft limit is the
+        # common 1,024 would refuse groups past it, so the unit says its own.
+        LimitNOFILE = 65536;
         # A stop goes to the guard alone, which ends its commands with SIGKILL
         # (src/commands.rs); sent to the whole unit, it made Nix abort in a
         # delete and dump core. What's left once the guard exits is killed.
