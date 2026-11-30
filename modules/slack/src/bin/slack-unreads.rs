@@ -241,7 +241,7 @@ impl Telling {
         let receptor = Receptor::from_env();
         if receptor.is_none() {
             eprintln!(
-                "<6>Slack's receptor is off: the machine doesn't declare a mycelium, a realm, \
+                "<5>Slack's receptor is off: the machine doesn't declare a mycelium, a realm, \
                  hosts and owners whole"
             );
         }
@@ -267,7 +267,7 @@ impl Telling {
                 "<4>saying Slack's receptor: {why}; said again only once mycelium takes it \
                  or refuses it otherwise"
             ),
-            Some(Turn::Taken) => eprintln!("<6>mycelium takes Slack's receptor"),
+            Some(Turn::Taken) => eprintln!("<5>mycelium takes Slack's receptor"),
             None => {}
         }
         if let Ok(crowded) = taken
