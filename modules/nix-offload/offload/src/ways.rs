@@ -54,7 +54,7 @@ pub fn file_for(moved: &Path, pid: u32) -> Option<PathBuf> {
 /// that can't be opened notes none.
 ///
 /// The lender's account owns its folder, and root's lines read it, so
-/// nothing it could plant is followed or waited on. `ways.d` is opened
+/// no way it could plant is followed or waited on here. `ways.d` is opened
 /// as a folder following no link, since the account could swap it for a
 /// link to any folder, `/dev/pts` among them. Each way is opened within
 /// that open folder, never by its path, following no link, without
@@ -84,12 +84,20 @@ fn standing_ways(dir: &Path) -> Vec<(OsString, fs::File)> {
     ways.flatten()
         .filter(|way| way.file_type().is_ok_and(|kind| kind.is_file()))
         .filter_map(|way| {
-            let file = opened_within(&folder, &way.file_name())?;
-            let stands = file.metadata().is_ok_and(|held| held.is_file())
-                && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock));
-            stands.then(|| (way.file_name(), file))
+            standing_in(&folder, &way.file_name()).map(|file| (way.file_name(), file))
         })
         .collect()
+}
+
+/// The way `name` in the open folder `folder`, open, when it stands: a
+/// plain file, opened within the folder, that something holds locked.
+/// The listing's own word that it's a plain file can be stale by the time
+/// it's opened, so what's opened is asked again.
+fn standing_in(folder: &fs::File, name: &OsStr) -> Option<fs::File> {
+    let file = opened_within(folder, name)?;
+    let stands = file.metadata().is_ok_and(|held| held.is_file())
+        && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock));
+    stands.then_some(file)
 }
 
 /// The file `name` in the open folder `folder`, opened to read, following
@@ -228,6 +236,14 @@ mod tests {
         root
     }
 
+    /// A pipe at `path`, which nothing writes to.
+    fn pipe_at(path: &Path) {
+        let pipe = CString::new(path.as_os_str().as_bytes()).expect("a path without a NUL");
+        // SAFETY: the path is a NUL-ended string that outlives the call.
+        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe at {} wasn't made", path.display());
+    }
+
     #[test]
     fn a_relay_notes_its_way_beside_its_builders_moving_file_until_it_ends() {
         let root = scratch("noted");
@@ -304,24 +320,9 @@ mod tests {
         let root = scratch("not-files");
         let folder = root.join("nix-offload").join(FOLDER);
         fs::create_dir_all(&folder).expect("a lender's ways");
-        let pipe = std::ffi::CString::new(folder.join("lend-1.1").to_string_lossy().as_bytes())
-            .expect("a path without a NUL");
-        // SAFETY: the path is a NUL-ended string that outlives the call.
-        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
-        assert_eq!(made, 0, "the pipe wasn't made");
-        // Held locked, as a running relay holds its way, so only its being
-        // a pipe keeps it from standing. Opened to read and write, which
-        // a pipe answers at once.
-        let held_pipe = {
-            use std::os::unix::fs::OpenOptionsExt;
-            fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .custom_flags(libc::O_NONBLOCK)
-                .open(folder.join("lend-1.1"))
-                .expect("the pipe, opened")
-        };
-        held_pipe.lock().expect("the pipe, locked");
+        // A pipe nothing writes to, which an open that waits would wait on
+        // for good.
+        pipe_at(&folder.join("lend-1.1"));
         // A link to a file held locked, as a running relay's is.
         let held = root.join("held");
         fs::write(&held, "127.0.0.1:1\n").expect("a way");
@@ -342,7 +343,60 @@ mod tests {
             builders.is_empty() && read.is_empty(),
             "a pipe or a link was read as a way: {builders:?}, {read:?}"
         );
-        drop((file, held_pipe));
+        drop(file);
+        let _ = fs::remove_dir_all(root);
+    }
+
+    /// The listing skips a pipe or a link before it's opened, so what's
+    /// opened is asked of here, as an entry swapped after the listing
+    /// would be.
+    #[test]
+    fn only_a_plain_file_held_locked_stands_once_opened() {
+        let root = scratch("standing-in");
+        pipe_at(&root.join("pipe"));
+        fs::write(root.join("held"), "127.0.0.1:1\n").expect("a way");
+        let file = fs::File::open(root.join("held")).expect("the way, opened");
+        file.lock().expect("the way, locked");
+        std::os::unix::fs::symlink(root.join("held"), root.join("link")).expect("a link");
+        let folder = fs::File::open(&root).expect("the folder, opened");
+        // Asked on a thread, so an open held up by the pipe fails the test
+        // rather than hanging it.
+        let within = folder.try_clone().expect("the folder, opened again");
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = said.send(standing_in(&within, OsStr::new("pipe")).is_some());
+        });
+        let piped = heard
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("opening the pipe waited on it");
+        assert!(!piped, "a pipe stood as a way");
+        assert!(
+            standing_in(&folder, OsStr::new("link")).is_none(),
+            "a link to a way held locked was followed"
+        );
+        assert!(
+            standing_in(&folder, OsStr::new("held")).is_some(),
+            "a plain file held locked didn't stand"
+        );
+        // Only Linux locks a pipe; a Mac refuses it. Held open to write,
+        // the pipe opens at once, so only its being a pipe keeps it from
+        // standing.
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            let held_pipe = fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .custom_flags(libc::O_NONBLOCK)
+                .open(root.join("pipe"))
+                .expect("the pipe, opened");
+            held_pipe.lock().expect("the pipe, locked");
+            assert!(
+                standing_in(&folder, OsStr::new("pipe")).is_none(),
+                "a pipe held locked stood as a way"
+            );
+        }
+        drop(file);
         let _ = fs::remove_dir_all(root);
     }
 

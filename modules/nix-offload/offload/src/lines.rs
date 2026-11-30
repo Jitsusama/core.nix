@@ -484,6 +484,35 @@ impl From<String> for Unvouched {
 /// The most a cloud token may hold.
 const TOKEN_BYTES: u64 = 4096;
 
+/// The most of a lender's instance file read: a builder's name and zone,
+/// with room to spare.
+const INSTANCE_BYTES: u64 = 1024;
+
+/// What the lender's account wrote at `path`, read without waiting, without
+/// following a link and only so far; empty when it isn't a plain file of
+/// text. A pipe there would hold lines up for good, and with it every
+/// builder the cloud stopped vouching for.
+fn lenders_word(path: &Path) -> String {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let Ok(file) = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY | libc::O_CLOEXEC)
+        .open(path)
+    else {
+        return String::new();
+    };
+    if !file.metadata().is_ok_and(|held| held.is_file()) {
+        return String::new();
+    }
+    let mut said = String::new();
+    // One that isn't text names no builder, as one that can't be opened.
+    if file.take(INSTANCE_BYTES).read_to_string(&mut said).is_err() {
+        return String::new();
+    }
+    said
+}
+
 /// What gcloud says when the network to the cloud failed, as its HTTP
 /// library words it. Each holds a space or a capital, which no instance's
 /// name, the one thing of Joel's a refusal can quote, may hold.
@@ -632,7 +661,7 @@ impl HostKeys {
         // A lender whose instance file can't be read names no builder now,
         // so each it named before has been handed over from, and is kept
         // only while its way stands and the cloud still vouches for it.
-        let named = fs::read_to_string(&lent.instance).unwrap_or_default();
+        let named = lenders_word(&lent.instance);
         let now = named.split_whitespace().next().unwrap_or_default();
         let mut handed = Vec::new();
         for builder in crate::ways::standing_builders(folder) {
@@ -1012,9 +1041,6 @@ fn trusted(
     let mut trusted = settings.standing.clone();
     let mut lent_text = String::new();
     for lent in &settings.lent {
-        for (instance, host_key) in keys.handed_over(lent, settings) {
-            lent_text.extend(lent_line(&lent.uri, &instance, &host_key));
-        }
         // A builder no line names could pass nothing, so it's never asked
         // of; one only its lender's own files name is asked of less often
         // ([`ASK_LENT`]). A line naming it later changes what's wanted, so
@@ -1024,6 +1050,9 @@ fn trusted(
         keys_wanted.extend(own.get(&lent.uri).into_iter().flatten().cloned());
         if keys_wanted.is_empty() {
             continue;
+        }
+        for (instance, host_key) in keys.handed_over(lent, settings) {
+            lent_text.extend(lent_line(&lent.uri, &instance, &host_key));
         }
         let Some((instance, host_key)) =
             keys.of(lent, settings, &keys_wanted, root_wants.is_none())
@@ -2101,7 +2130,16 @@ mod tests {
             lent_file(&dir)
         );
         drop(held);
+        // A process another test spawns holds a copy of every open file
+        // until it starts its program, the way's lock with it, so on a busy
+        // builder the way can stand a moment after it's let go; lines would
+        // see it gone a pass later, as this does.
+        let deadline = Instant::now() + Duration::from_secs(10);
         copy_once(&settings, &mut keys);
+        while lent_file(&dir).contains(&handed) && Instant::now() < deadline {
+            std::thread::yield_now();
+            copy_once(&settings, &mut keys);
+        }
         assert!(
             !lent_file(&dir).contains(&handed),
             "the builder handed over stayed in the lent file once its way was let go: {}",
@@ -2354,5 +2392,34 @@ mod tests {
             "what a lent builder is pinned to was misread"
         );
         assert!(settings("{}").is_err(), "empty settings were taken");
+    }
+
+    #[test]
+    fn a_lenders_instance_file_that_isnt_a_plain_file_names_no_builder() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let at = |name: &str| dir.path().join(name);
+        fs::write(at("instance"), "lend-1 us-central1-a\n").expect("an instance file");
+        assert_eq!(lenders_word(&at("instance")), "lend-1 us-central1-a\n");
+        std::os::unix::fs::symlink(at("instance"), at("linked")).expect("a link");
+        let pipe = std::ffi::CString::new(at("pipe").as_os_str().as_encoded_bytes())
+            .expect("a path without a NUL");
+        // SAFETY: the path is a NUL-ended string that outlives the call.
+        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe wasn't made");
+        // Asked on a thread, so a read held up by the pipe, which nothing
+        // writes to, fails the test rather than hanging it.
+        let (said, heard) = std::sync::mpsc::channel();
+        let (linked, piped) = (at("linked"), at("pipe"));
+        std::thread::spawn(move || {
+            let _ = said.send((lenders_word(&linked), lenders_word(&piped)));
+        });
+        let words = heard
+            .recv_timeout(Duration::from_secs(10))
+            .expect("reading the instance file waited on the pipe");
+        assert_eq!(
+            words,
+            (String::new(), String::new()),
+            "a link or a pipe was read as the lender's instance file"
+        );
     }
 }
