@@ -1096,15 +1096,18 @@ fn told(refused: &[String]) -> String {
 fn one_line(said: &str) -> String {
     let mut quoted = String::from('"');
     let mut kept = 0;
+    let mut rides = false;
     for each in crate::forage::one_line(said).chars() {
-        let after = quoted.chars().next_back().unwrap_or('"');
-        let escaped = escaped(each, after);
+        let escaped = escaped(each, rides);
         let width = escaped.chars().count();
         if kept + width > MOST_OF_A_REFUSAL {
             quoted.push_str("\"...");
             return quoted;
         }
         kept += width;
+        let as_itself = escaped.chars().eq(std::iter::once(each));
+        let extends = !each.escape_debug().eq(std::iter::once(each));
+        rides = as_itself && (bears_marks(each) || (rides && extends));
         quoted.push_str(&escaped);
     }
     quoted.push('"');
@@ -1114,14 +1117,16 @@ fn one_line(said: &str) -> String {
 /// `each` as it goes inside a refusal's quotes: a backslash or an ASCII
 /// quote behind a backslash; a quote of another kind we know a reader
 /// may take for ours, as its code; an apostrophe, or a joiner forage
-/// kept, as it is; and any other as Rust's debug form writes it past a
-/// string's start, so one that wouldn't print as itself, such as a mark
-/// drawn around what follows, goes as its code, while a mark extending
-/// the character before stays as it is. Written `after` a space or ASCII
-/// punctuation, our own quote and an escape's end among them, a mark
-/// rides no letter and could draw a quote, so it goes as its code too.
-/// The list of quotes can't hold every shape a reader might take for one.
-fn escaped(each: char, after: char) -> String {
+/// kept, as it is where it `rides` what it extends; and any other as
+/// Rust's debug form writes it, so one that wouldn't print as itself,
+/// such as a mark drawn around what follows, goes as its code. A mark
+/// or joiner that rides a letter, a number or an emoji written as
+/// itself, or a mark or joiner riding one, stays as it is, so words in
+/// any script read as written. Anywhere else, on a blank, a stop, an
+/// escape or our own quote, it could draw a quote, so it goes as its
+/// code. The list of quotes can't hold every shape a reader might take
+/// for one.
+fn escaped(each: char, rides: bool) -> String {
     match each {
         '\\' | '"' => format!("\\{each}"),
         '\u{AB}'
@@ -1144,10 +1149,18 @@ fn escaped(each: char, after: char) -> String {
         | '\u{1F676}'..='\u{1F678}' => {
             format!("\\u{{{:x}}}", u32::from(each))
         }
-        '\'' | '\u{200C}' | '\u{200D}' => each.to_string(),
-        _ if after.is_whitespace() || after.is_ascii_punctuation() => each.escape_debug().collect(),
-        _ => format!("a{each}").escape_debug().skip(1).collect(),
+        '\'' => each.to_string(),
+        '\u{200C}' | '\u{200D}' if rides => each.to_string(),
+        _ if rides => format!("a{each}").escape_debug().skip(1).collect(),
+        _ => each.escape_debug().collect(),
     }
+}
+
+/// Whether `each` is something a mark or joiner may ride: a letter or a
+/// number, or a character of the blocks emoji are drawn from.
+fn bears_marks(each: char) -> bool {
+    each.is_alphanumeric()
+        || matches!(each, '\u{2600}'..='\u{27BF}' | '\u{1F000}'..='\u{1FAFF}')
 }
 
 #[cfg(test)]
