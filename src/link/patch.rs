@@ -49,17 +49,17 @@ pub fn between(before: &Value, after: &Value) -> Option<Moved> {
     Some(Moved { set, unset })
 }
 
-/// `before` as `moved` leaves it, where it is an object.
-pub fn applied(before: &Value, moved: Moved) -> Option<Value> {
-    let Value::Object(before) = before else {
-        return None;
+/// Makes `moved` in `body` where it is an object, saying whether it was;
+/// anything else is left as it was.
+fn apply(body: &mut Value, moved: Moved) -> bool {
+    let Value::Object(fields) = body else {
+        return false;
     };
-    let mut after = before.clone();
     for field in &moved.unset {
-        after.remove(field);
+        fields.remove(field);
     }
-    after.extend(moved.set);
-    Some(Value::Object(after))
+    fields.extend(moved.set);
+    true
 }
 
 /// The body each session's presence last said over a link, as this end
@@ -83,20 +83,20 @@ impl Heard {
                 held,
                 started_by,
             } => {
-                let Some(before) = self.bodies.get(&session) else {
+                // Made in the body kept, so each patch copies it once.
+                let Some(body) = self.bodies.get_mut(&session) else {
                     return Err(format!(
                         "a patch of {session}, whose presence this link never heard"
                     ));
                 };
-                let Some(body) = applied(before, Moved { set, unset }) else {
+                if !apply(body, Moved { set, unset }) {
                     return Err(format!(
                         "a patch of {session}, whose presence heard was no object"
                     ));
-                };
-                self.bodies.insert(session.clone(), body.clone());
+                }
                 Ok(Frame::Presence {
+                    body: body.clone(),
                     session,
-                    body,
                     leases,
                     held,
                     started_by,
@@ -123,6 +123,12 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// `before` as `moved` leaves it, where it is an object.
+    fn applied(before: &Value, moved: Moved) -> Option<Value> {
+        let mut after = before.clone();
+        apply(&mut after, moved).then_some(after)
+    }
 
     fn presence(session: &str, body: Value) -> Frame {
         Frame::Presence {
