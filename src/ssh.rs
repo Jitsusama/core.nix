@@ -7,6 +7,65 @@
 //! A link run so knows the machine at its far end is NAME, proven by its
 //! key, and refuses an end saying it is another.
 
+use serde::de::{self, Visitor};
+
+use crate::link::Frame;
+use crate::share::exchange::Say;
+
+/// What a pinned key may ask, by the name [`Asked::name`] gives each. An
+/// ask added there, which its match makes name, is listed here too.
+pub const ASKS: [&str; 3] = ["link", "attach", "attach-hosted"];
+
+/// Every act a pinned key reaches on this machine, a line each: each ask
+/// it may make as `ask NAME`, and each frame its link may carry as
+/// `frame NAME` and each word of a quest shared over it as `share NAME`,
+/// as the wire names them. The frames and words are read from their own
+/// types, so one added there is listed here unasked.
+#[must_use]
+pub fn acts() -> Vec<String> {
+    let asks = ASKS.iter().map(|name| format!("ask {name}"));
+    let frames = variants::<Frame>()
+        .iter()
+        .map(|name| format!("frame {name}"));
+    let says = variants::<Say>().iter().map(|name| format!("share {name}"));
+    asks.chain(frames).chain(says).collect()
+}
+
+/// The names of enum `T`'s variants, as its `Deserialize` says them.
+fn variants<T: for<'de> serde::Deserialize<'de>>() -> &'static [&'static str] {
+    let mut read = Variants(&[]);
+    let _ = T::deserialize(&mut read);
+    read.0
+}
+
+/// A deserializer that reads nothing but keeps the variants an enum's
+/// `Deserialize` names as it asks for one.
+struct Variants(&'static [&'static str]);
+
+impl<'de> de::Deserializer<'de> for &mut Variants {
+    type Error = de::value::Error;
+
+    fn deserialize_any<V: Visitor<'de>>(self, _: V) -> Result<V::Value, Self::Error> {
+        Err(de::Error::custom("only an enum's variants are read"))
+    }
+
+    fn deserialize_enum<V: Visitor<'de>>(
+        self,
+        _: &'static str,
+        variants: &'static [&'static str],
+        _: V,
+    ) -> Result<V::Value, Self::Error> {
+        self.0 = variants;
+        Err(de::Error::custom("its variants are read"))
+    }
+
+    serde::forward_to_deserialize_any! {
+        bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string
+        bytes byte_buf option unit unit_struct newtype_struct seq tuple
+        tuple_struct map struct identifier ignored_any
+    }
+}
+
 /// What a pinned key asked, of what it may.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
@@ -22,6 +81,18 @@ pub enum Asked {
         /// The conversation's pi session id.
         session: String,
     },
+}
+
+impl Asked {
+    /// Its name among [`ASKS`].
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Link => "link",
+            Self::Attach(_) => "attach",
+            Self::AttachHosted { .. } => "attach-hosted",
+        }
+    }
 }
 
 /// What `original`, the command a pinned key's client asked for, asks of
@@ -136,6 +207,60 @@ mod tests {
             }),
             "joining a conversation a pi host holds"
         );
+    }
+
+    #[test]
+    fn the_acts_a_pinned_key_reaches_are_these_alone() {
+        // Pins what a linked machine's key reaches here, so an act added
+        // fails until it is named below, and then core's acts check.
+        let asked = [
+            Asked::Link,
+            Asked::Attach("7bf12940".to_owned()),
+            Asked::AttachHosted {
+                host: "work-attended".to_owned(),
+                session: "0193-ab".to_owned(),
+            },
+        ];
+        assert_eq!(
+            asked.iter().map(Asked::name).collect::<Vec<_>>(),
+            ASKS,
+            "each ask is named once"
+        );
+        let frames = [
+            "Hello",
+            "Have",
+            "Message",
+            "Presence",
+            "Ended",
+            "Share",
+            "Machine",
+            "Start",
+            "Steer",
+            "Update",
+            "Carry",
+            "End",
+            "Follow",
+            "Replies",
+            "Run",
+            "Ran",
+            "Taken",
+            "Unrun",
+            "Lend",
+            "Lent",
+            "Unlend",
+            "Hands",
+            "Started",
+            "HandedOver",
+            "Carries",
+        ];
+        let says = ["Shares", "Holds", "Want", "Piece", "File"];
+        let named: Vec<String> = ASKS
+            .iter()
+            .map(|name| format!("ask {name}"))
+            .chain(frames.iter().map(|name| format!("frame {name}")))
+            .chain(says.iter().map(|name| format!("share {name}")))
+            .collect();
+        assert_eq!(acts(), named, "an act was added or taken away");
     }
 
     #[test]
