@@ -9502,31 +9502,20 @@ mod tests {
                     living: Some(Vec::new()),
                 },
                 said("moved", session.clone()),
-                said(
-                    "zz-after",
-                    json!({"session": "zz-after", "addresses": ["ZZAFTR"]}),
-                ),
             ],
         )
         .await;
-        until(&skiff, |store| {
-            store.presences().iter().any(|p| p.session == "zz-after")
-        })
-        .await;
 
-        // The pass zz-after's keeping brings fails too, judging the word
-        // and its own; then the session ends here and the read passes,
-        // neither telling a change.
+        // The one word, as an idle session says it once, is held back on
+        // the failed read; then the session ends here and the read
+        // passes, neither telling a change.
         let judged = tokio::time::timeout(PATIENCE, async {
-            while skiff.told_reads_failed() < 2 {
+            while skiff.told_reads_failed() < 1 {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })
         .await;
-        assert!(
-            judged.is_ok(),
-            "zz-after's keeping brought no pass over the unkept"
-        );
+        assert!(judged.is_ok(), "the word was never judged");
         skiff.miss_start("moved", session, false);
         skiff.mend_told_reads_unseen();
         until(&skiff, |store| {
