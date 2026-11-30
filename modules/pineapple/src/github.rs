@@ -619,7 +619,8 @@ mod tests {
             "a template's comments and blank lines never part the title from its body"
         );
         let formed = json!({"title": "Stop this",
-            "body": "### What happened?\n\n<!-- Say what you saw -->\nYour bots reopened it\n\n### More",
+            "body": concat!("### What happened?\n\n<!-- Say what you saw -->\n",
+                "Your bots reopened it\n\n### More"),
             "html_url": "https://code.example.com/example/shop/issues/12",
             "user": {"login": "colleague", "type": "User"},
             "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
