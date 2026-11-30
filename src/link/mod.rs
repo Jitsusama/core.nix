@@ -8190,6 +8190,46 @@ mod tests {
         (node, heard)
     }
 
+    #[tokio::test]
+    async fn a_node_that_went_before_answering_a_take_of_mycelium_is_said_to_restart() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("work.sock");
+        let listener = tokio::net::UnixListener::bind(&socket).expect("the node listens");
+        let node = tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                // It hears the ask, then goes before it answers.
+                let _ = BufReader::new(stream).lines().next_line().await;
+            }
+        });
+        let asked = |node: &std::path::Path, kind| {
+            let take = crate::take::Take {
+                kind,
+                path: "/nix/store/abc-build".into(),
+            };
+            starts::take(node.to_owned(), "kestrel".to_owned(), take)
+        };
+        let said = asked(&socket, crate::take::Kind::Mycelium).await;
+        assert!(
+            matches!(&said, Ok(crate::wire::Response::Taken(taken))
+                if taken["ended"] == "restarting" && taken["path"] == "/nix/store/abc-build"),
+            "a node taking mycelium stops to restart, so its end answers for it: {said:?}"
+        );
+        let said = asked(&socket, crate::take::Kind::Harness).await;
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.starts_with("its node didn't answer the take: ")),
+            "a harness restarts no node, so one that went is said to have: {said:?}"
+        );
+        let nowhere = dir.path().join("gone.sock");
+        let said = asked(&nowhere, crate::take::Kind::Mycelium).await;
+        assert!(
+            said.as_ref()
+                .is_err_and(|why| why.starts_with("its node didn't answer the take: ")),
+            "a machine whose node was never asked restarts on nothing: {said:?}"
+        );
+        node.abort();
+    }
+
     /// The start kestrel asks skiff's end of a link, marked as the
     /// person's carry, as skiff's node is handed it, the end judging
     /// kestrel by `membership`, with whether the end says its key proved

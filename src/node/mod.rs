@@ -14136,9 +14136,12 @@ mod tests {
             links: beside("links"),
             kept: beside("taken.json"),
             runs: beside("mycelium"),
+            counted: false,
             harness: crate::take::harness::Places {
                 asks: beside("asks"),
                 profiles: beside("profiles"),
+                // Never made, so its unit is one that says nothing.
+                said: beside("said"),
             },
             restart: Arc::new(move || {
                 let _ = fs::write(&restarted, "");
@@ -23133,7 +23136,10 @@ esac
         let store = stand_in_nix(&kestrel);
         let build = store.join("abc-mycelium");
         fs::create_dir_all(build.join("bin")).expect("a build");
-        crate::stand_in::program(&build.join("bin/mycelium"), "#!/bin/sh\n");
+        crate::stand_in::program(
+            &build.join("bin/mycelium"),
+            "#!/bin/sh\necho 'frame Take'\n",
+        );
         let asked = || take_of_kestrel(crate::take::Kind::Mycelium, &build);
 
         assert_eq!(

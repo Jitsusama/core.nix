@@ -81,6 +81,10 @@ The rest of the tests sit beside the code they prove, in `src/`.
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
+- `taken.rs`: a node started on a build of mycelium a take pointed its
+  link at, proving itself by its own health and saying it took, and
+  one started a second time before that pointing its link back and
+  ending badly, in the state folder it was given
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person
   with nothing cut and each time stamped with its date and zone, and as
   JSON lines with `-o json` or `--json`
