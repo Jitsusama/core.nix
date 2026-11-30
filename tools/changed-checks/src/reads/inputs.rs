@@ -75,8 +75,10 @@ pub fn trusted(
 }
 
 /// Where Nix keeps what it fetched apart from the store: github and
-/// tarball inputs in `tarball-cache`, git ones in `gitv3`.
-const FETCHED: [&str; 2] = ["/nix/tarball-cache", "/nix/gitv3/"];
+/// tarball inputs in `tarball-cache`, git ones in `gitv3`. Matched by the
+/// folder's own name, since the cache folder holding it may be
+/// `$XDG_CACHE_HOME/nix` or `$NIX_CACHE_HOME`.
+const FETCHED: [&str; 2] = ["/tarball-cache", "/gitv3/"];
 
 /// Whether a trace's `line` opened one of Nix's fetcher caches, as an
 /// evaluation fetching an input not yet in the store does.
@@ -168,14 +170,13 @@ fn nodes(text: &str) -> Option<Nodes> {
     ))
 }
 
-/// A node less where it's locked: what it follows and how it's named.
+/// A node less where it's locked: what it follows, how it's named and
+/// where it was asked for from. A changed `original` alone reaches every
+/// check, since Nix locks such an input afresh, to wherever it now says.
 fn without_locked(node: &Value) -> Value {
     let mut node = node.clone();
     if let Some(node) = node.as_object_mut() {
         node.remove("locked");
-        // Where an input was asked for from moves nothing it gives, only
-        // where it's locked does.
-        node.remove("original");
     }
     node
 }

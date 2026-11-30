@@ -55,6 +55,13 @@ fn a_lock_that_moved_more_than_where_inputs_are_locked_reaches_every_check() {
         ),
         (changed(r#""root": "root""#, r#""root": "a""#), "its root"),
         (
+            changed(
+                r#""original": {"type": "github"}"#,
+                r#""original": {"type": "git"}"#,
+            ),
+            "where an input is asked for from",
+        ),
+        (
             changed(r#""root": {"#, r#""c": {"locked": {}}, "root": {"#),
             "an input added",
         ),

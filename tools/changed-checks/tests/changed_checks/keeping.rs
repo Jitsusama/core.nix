@@ -369,11 +369,23 @@ fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated()
         let ran = stand_in.run(&["--system", "x86_64-linux", "--build", "--no-vm"]);
 
         assert!(ran.status.success(), "{}", text(&ran.stderr));
+        // Each check, VM test or not, is kept from the base where the
+        // lock reaches nothing it read, so neither is said as changed.
+        let read = if reached {
+            "changed  a\nchanged  vm-x\n"
+        } else {
+            ""
+        };
         assert_eq!(
-            text(&ran.stdout).contains("changed  vm-x\n"),
-            reached,
-            "moving {after:?} with {also:?} read should reach the VM test: {reached}; said {}",
-            text(&ran.stdout)
+            text(&ran.stdout),
+            format!("KIND     CHECK\nadded    new\n{read}removed  gone\n"),
+            "moving {after:?} with {also:?} read should reach the VM test: {reached}"
+        );
+        assert_eq!(
+            text(&ran.stderr).contains("reaches nothing the other "),
+            !reached,
+            "moving {after:?} with {also:?} read kept the VM test: {}",
+            text(&ran.stderr)
         );
     }
 }

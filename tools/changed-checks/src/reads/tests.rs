@@ -301,10 +301,14 @@ fn a_trace_that_fetched_an_input_trusts_none_it_read() {
     // Nix's fetcher cache, by no path of its source's, so the trace can't
     // say the check didn't read it.
     let known = BTreeSet::from([input('a')]);
-    for cache in ["tarball-cache/objects/pack", "gitv3/0abc/HEAD"] {
+    // Under `$XDG_CACHE_HOME/nix`, or `$NIX_CACHE_HOME` with no `nix`.
+    for cache in [
+        "/tmp/cache1/nix/tarball-cache/objects/pack",
+        "/tmp/nix-cache/gitv3/0abc/HEAD",
+    ] {
         let trace = format!(
             "openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 4\n\
-             openat(AT_FDCWD</tmp>, \"/tmp/cache1/nix/{cache}\", O_RDONLY) = 5\n",
+             openat(AT_FDCWD</tmp>, \"{cache}\", O_RDONLY) = 5\n",
             a = input('a'),
         );
         let reads = Reads::traced(&trace, SOURCE, Some(&known)).expect("read");

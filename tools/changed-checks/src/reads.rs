@@ -738,10 +738,12 @@ pub fn strace() -> String {
 }
 
 /// Run a program as [`crate::run`] does, with the cache folder at `fresh`.
+/// Nix reads `NIX_CACHE_HOME` before `XDG_CACHE_HOME`, so it goes.
 pub fn uncached(fresh: &Path, program: &str, arguments: &[&str]) -> Result<String, String> {
     let ran = std::process::Command::new(program)
         .args(arguments)
         .env("XDG_CACHE_HOME", fresh)
+        .env_remove("NIX_CACHE_HOME")
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|error| format!("running {program}: {error}"))?;
