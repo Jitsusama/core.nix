@@ -51,24 +51,26 @@ onLinux {
 
   # A machine that sweeps reaches necromass through omni alone: its program
   # is on omni's own PATH and not the account's, so `omni necromass list`
-  # is the one way in. It reads the omni the account installs, its wrapper
-  # naming necromass's programs, rather than the option alone, so an omni
-  # left unwrapped fails it.
+  # is the one way in. It reads the omni the account installs, built: its
+  # program has to name necromass's bin folder, so an omni left unwrapped,
+  # or wrapped without necromass, fails it, whatever the option says.
   necromass-is-reached-through-omni =
     let
+      name = "necromass-is-reached-through-omni";
+      message = "A workstation's account has necromass on its PATH, or its omni doesn't reach it.";
       inherit (account workstation) home jitsusama;
-      isNecromass = package: lib.getName package == "necromass";
-      behind = lib.filter isNecromass jitsusama.omni.behind;
-      # A regex refuses a string naming a store path, and hasInfix is one,
-      # so both are compared as plain text.
-      plain = builtins.unsafeDiscardStringContext;
-      reaches =
-        package:
-        lib.getName package == "omni"
-        && behind != [ ]
-        && lib.hasInfix (plain (lib.makeBinPath behind)) (plain (package.postBuild or ""));
+      named = wanted: lib.findFirst (package: lib.getName package == wanted) null;
+      omni = named "omni" home.packages;
+      necromass = named "necromass" jitsusama.omni.behind;
     in
-    holds "necromass-is-reached-through-omni"
-      "A workstation's account has necromass on its PATH, or its omni doesn't reach it."
-      (lib.any reaches home.packages && !(lib.any isNecromass home.packages));
+    if named "necromass" home.packages != null || omni == null || necromass == null then
+      holds name message false
+    else
+      pkgs.runCommandLocal name { } ''
+        if ! grep -qF ${necromass}/bin ${omni}/bin/omni; then
+          echo ${lib.escapeShellArg message}
+          exit 1
+        fi
+        touch $out
+      '';
 }
