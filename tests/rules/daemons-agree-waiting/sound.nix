@@ -1,0 +1,6 @@
+{
+  sound = [
+    "shown"
+    "speaks"
+  ];
+}

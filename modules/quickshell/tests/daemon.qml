@@ -54,6 +54,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import KeyTimes
 import "Hearing.js" as Hearing
 
 ShellRoot {
@@ -257,7 +258,7 @@ ShellRoot {
             root.markedAt = Hearing.heardAt();
             root.markedBy = Hearing.heardBy();
             root.marks = root.marks.concat([root.markedAt]);
-            root.markedThen = Date.now();
+            root.markedThen = KeyTimes.now();
             Qt.callLater(() => root.markedLater = Hearing.heardAt());
             Qt.callLater(Hearing.putOff(root.carriedLater));
             Hearing.putOff(root.carriedAsk);
@@ -291,7 +292,7 @@ ShellRoot {
         marked.find({ ask: "get", kind: "mark", keys: ["mark:asked"] }, () => {
             root.askAnswered = Hearing.heardAt();
             root.askAnsweredBy = Hearing.heardBy();
-            root.askAnsweredThen = Date.now();
+            root.askAnsweredThen = KeyTimes.now();
         });
     })
     property real askedFrom: -1

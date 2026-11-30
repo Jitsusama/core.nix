@@ -1009,8 +1009,9 @@
     code-health is handed every folder of a larger repository that a repository is given
   '';
   code-health-reads-hourly-against-targets = ''
-    code-health reads each hour, handed each repository's targets, its owner and each measure's
-    own owner
+    code-health reads each hour, handed each repository's targets, the note saying why one is
+    what it is (its % and $ doubled, and one with a backslash or a control character refused),
+    its owner and each measure's own owner
   '';
   code-site-holds = ''
     the code page typechecks on the kit at its strictest and builds, its tests passing: each
@@ -1971,9 +1972,13 @@
     every folder on its real path is root's and written or taken by no other account, by its mode
     or an access list, each tested whole within the walk, reading it in that real folder, set once,
     as a plain file root's and read by no other account, through a name of each run's own, its text
-    naming no chown or chmod and no install or mv but its own, however spelled; and the build
-    refuses a Mac's key outside /etc, /private/etc or /var/root, or spelled through or ending in
-    dots
+    naming no chown or chmod and no install or mv but its own, however spelled; a key another
+    account owns, may read or write, or may read, write, take or change the rights of by an access
+    list, is said, last and once, to need making anew on both machines, not a new owner or mode,
+    decided past the refusals by the file its name comes to, every link followed, whichever
+    refusal is said, and one other accounts may only run or reach by lesser rights isn't;
+    and the build refuses a Mac's key outside /etc, /private/etc or /var/root, or spelled through
+    or ending in dots
   '';
   house-report-is-told-an-address = ''
     a Linux machine runs house-report as a service of its own account that writes nothing, started
@@ -1981,6 +1986,11 @@
     house reads one, IPv4 alone, sent to with the shaper's port: a name, a malformed address, an
     IPv4 one written as IPv6, or any IPv6 one, which a report would leave from a temporary
     address no house names, is refused as the machine builds
+  '';
+  house-report-knows-which-lists-leak-a-key = ''
+    the pattern a Mac's key job tests an access list by, as the job's text sets it, takes a line
+    granting another account read, write, append, writesecurity or chown, alone or among other
+    rights, as letting it know the key, and not one granting only lesser rights or denying any
   '';
   house-report-passes-clippy = ''
     clippy finds nothing in house-report or its tests
@@ -2561,8 +2571,9 @@
   '';
   model-relay-carries-requests-whole = ''
     model-relay, against an HTTP/2 origin of its tests' own, forwards a request's method, path,
-    headers and body as they came, a body of many pieces whole, refuses any other host, carries many
-    requests at once on a few connections, streams an answer as it comes, opens again a connection
+    headers and body as they came, a body of many pieces whole, a plain JSON body coded as zstd
+    that reads back whole, and plain again when the origin refuses it coded, refuses any other host,
+    carries many requests at once on a few connections, streams an answer as it comes, opens again a connection
     the origin lets go, sends a request the origin reset before its answer, or left out of a goodbye
     saying nothing was wrong or a protocol error, once more on another connection, one already open,
     even beside one kept, or one opened for a burst of them together, whose failure to open each
@@ -5381,8 +5392,8 @@
   a-paste-lands-while-the-shell-is-busy-on-niri = ''
     on niri, Return on a copy in the launcher pastes it into the terminal under, though the
     shell is held stopped the moment it has asked and let go of the keys, since the
-    clipboard's history serves the copy and presses the paste keys through a virtual keyboard,
-    within 20 ms of the launcher letting go
+    clipboard's history serves the copy and presses the paste keys through a virtual keyboard
+    once the launcher has let go
   '';
   the-screens-go-off-on-niri = ''
     on niri, Turn Every Screen Off closes the launcher and then asks niri to power its monitors
@@ -6099,14 +6110,14 @@
     using the machine only once a part saying them is looked at
   '';
   the-margin-cat-follows-the-keys-on-niri = ''
-    on a nested niri, the margin's cat sits over the column the keys are in and, two seconds after
-    they move to another, walks there a step every frame with none dropped, its strides in step
-    with the ground it covers, never for h then l tapped; going down a workspace it rides up with
+    on a nested niri, the margin's cat sits over the column the keys are in and, once they rest
+    on another, walks there, its strides in step with the ground it covers, never for h then l
+    tapped; going down a workspace it rides up with
     its window and climbs to its seat, going up it stays as the new one slides under, and a second
     move seats it at once; on the overlay layer taking no keys, it
     leaves while a window is fullscreen, draws nothing for 30 s with no keys, then curls up
     asleep in a frame and wakes at
-    a key, stretches for about half a second as the lock lets go, and is drawn in whole screen
+    a key, stretches as the lock lets go and then sits, and is drawn in whole screen
     pixels of its hue at scales 1.5 and 2, each screen kept as its result; a pointer moved onto
     it leans it toward the pointer's side until it goes, a pointer it walks back under leaves it
     sitting, and a click beside it reaches the window there
@@ -6565,8 +6576,8 @@
   a-meter-stays-its-moment-from-niris-frame = ''
     the screen's brightness picked while the nested niri is held stopped for 2.5 s, longer than
     a meter's moment, has the brightness meter drawn once niri goes on, its moment begun at
-    niri's presented frame and not Qt's swapped one, and gone between 1.2 and 3 s after, so it
-    ran from niri's frame and not from its cap
+    niri's presented frame and not Qt's swapped one, and spent by its length rather than its
+    cap, so it ran from niri's frame
   '';
   the-shells-list-names-what-it-runs = ''
     the list of the shell's files its companion compares after a switch also names the command
@@ -7860,6 +7871,13 @@
     said in decimal units from its bytes and in use only while it's on, each state is said in the
     launcher's own words rather than libvirt's, each state offers its own acts and tells virsh its
     own command, and the VMs are ordered and counted as Programs shows them
+  '';
+  waiting-lists-hold-one-entry-a-file = ''
+    a rule's waiting list read from a folder of one file for each entry passes a tree whose
+    entries wait and fails one with an entry that no longer waits, saying which, a folder's
+    paths, counts and points each come back whole beside its note, and an entry under a name
+    that isn't its own, of another kind than its list holds, a count of 0, a key holding a "+"
+    and a file that isn't an entry are each refused
   '';
   warp-passes-clippy = ''
     clippy finds nothing in warp or its tests

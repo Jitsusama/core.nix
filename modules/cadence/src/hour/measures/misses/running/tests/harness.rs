@@ -267,7 +267,7 @@ fn a_conversation_holds_a_change_to_the_program_unit_or_runtime_it_started_on() 
 
 #[test]
 fn the_program_is_followed_through_the_harness_as_git_holds_it() {
-    let repo = scratch("program");
+    let (_scratch, repo) = scratch("program");
     let write = |file: &str, text: &str| {
         let at = repo.join(file);
         std::fs::create_dir_all(at.parent().expect("a folder")).expect("a folder made");
@@ -343,5 +343,4 @@ fn the_program_is_followed_through_the_harness_as_git_holds_it() {
         None,
         "a program cadence can't follow read as loading nothing"
     );
-    std::fs::remove_dir_all(&repo).ok();
 }

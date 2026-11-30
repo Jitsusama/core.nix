@@ -53,7 +53,9 @@ before adding a test.
 
 - Every connection must be followable by opening files. Name each new module,
   role or hardware in `flake.nix`, in alphabetical order within its group.
-  Never discover files, look modules up by string, or use `specialArgs`.
+  Never discover files, look modules up by string, or use `specialArgs`. The
+  one exception is a rule's waiting folder, read whole by
+  `tests/rules/waiting.nix`, for the reason `docs/architecture.md` gives.
 - A file that needs a flake input, or core's own modules, takes them by name
   as an outer function, `{ wallpapers }: { pkgs, ... }: { ... }`, and
   `flake.nix` gives them through `moduleFrom`, so the result can be imported

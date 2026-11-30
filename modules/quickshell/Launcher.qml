@@ -1056,6 +1056,8 @@ Scope {
     // Every making held where it stands, by a test (holdSpots), so an
     // opening comes before a closing's making and a search before it ends.
     property bool spotsHeld: false
+    // A closing's spots held from coming due, by a test (holdSpotsLater).
+    property bool spotsLaterHeld: false
     // Whether a making the hold stopped wants taking up once it lets go,
     // so the release takes up only what was asked while held: an
     // opening's, a search's or a slice's.
@@ -6233,8 +6235,7 @@ Scope {
             return;
         const place = source.settings.name;
         const was = updatesWaiting[place];
-        updatesWaiting = ChangesPresented.heard(updatesWaiting, place,
-            line + KeyTimes.now() - Date.now());
+        updatesWaiting = ChangesPresented.heard(updatesWaiting, place, line);
         if (updatesWaiting[place] !== was) {
             updatesHeard[place] = KeyTimes.now();
             updatesBy[place] = Hearing.heardBy();
@@ -9316,6 +9317,10 @@ Scope {
         // does, and to search before the making ends; let go, it goes on as
         // it would have.
         function holdSpots(held: bool): void {
+            // Only where a test reads reports, so nothing in Joel's own
+            // session can stall every making unsaid.
+            if (!Options.reports)
+                return;
             root.spotsHeld = held;
             if (held)
                 return;
@@ -9327,6 +9332,20 @@ Scope {
             } else if (root.spotsDue || !root.spotsMade) {
                 root.spotsMadeClosed();
             }
+        }
+
+        // Holds a closing's spots from coming due (spotsLater), for a test
+        // to reopen before they do however long its own calls take; let
+        // go, ones still waiting come due at once, as their half second
+        // has passed. Only where a test reads reports, as holdSpots.
+        function holdSpotsLater(held: bool): void {
+            if (!Options.reports)
+                return;
+            root.spotsLaterHeld = held;
+            if (held || !spotsLater.running)
+                return;
+            spotsLater.stop();
+            root.spotsMadeClosed();
         }
 
         // Says a program outside the shell, asked from the launcher, may put
@@ -9563,6 +9582,14 @@ Scope {
         // input still begins.
         function holdIdle(held: bool): void {
             root.idleHeld = held;
+        }
+
+        // Have each source a kept opening wakes charge its slice the whole
+        // budget, or the time it took again (wakeAlone); only a shell
+        // that reports takes it.
+        function wakeEachAlone(alone: bool): void {
+            if (Options.reports)
+                root.wakeAlone = alone;
         }
 
         // When each of the last keys, typed or arrowed, was pressed, when
@@ -11575,26 +11602,36 @@ Scope {
         // so they're drawn under a share too.
         const steps = asNow ? [placeStep(source)] : kept.held;
         openLap("kept rows");
+        // Each change the card is given is lapped apart, since each sets
+        // off its own bindings at once: two openings asked on 30 November
+        // spent 467 and 1,153 ms in them, said as one lap, so nothing said
+        // which ran (WCJQSG, 2026-11-30).
         keeping = true;
         try {
             held = steps;
             homeDepth = kept.depth;
+            openLap("kept card's steps");
             listing = false;
             listedInDrawer = false;
             steadying = false;
             typed = "";
             candidates = [];
             prompt.text = "";
+            openLap("kept card's clearing");
             matches = listed;
+            openLap("kept card's rows");
             current = 0;
+            openLap("kept card's choice");
             // Home's height, as the closed card already stands and as its
             // fill leaves it (the open handler), so the place is drawn in
             // its first frame at the size it was asked at and the foot
             // never jumps, whatever gaps or headings the place's rows hold.
             tall = sizedFor(homeKept);
+            openLap("kept card's height");
         } finally {
             keeping = false;
         }
+        // What letting `keeping` go sets off.
         openLap("kept card");
         unhold(`${name} opened from what was kept`);
         openChord = name;
@@ -12293,7 +12330,8 @@ Scope {
     // ms where later ones worked 4, said only as "showing" (5FWIUS's
     // finding, 2026-11-19). "asking" is all from the ask to the opening's
     // start, but for a kept place's "kept rows", its rows and steps made,
-    // "kept card", what giving the card them sets off at once, and
+    // what giving the card them sets off at once, as "kept card's steps",
+    // "clearing", "rows", "choice" and "height" and then "kept card", and
     // "letting go", the hold let go and the opening named (intoKept).
     // "showing" is now only what `opening` turning moves.
     property var openLaps: ({ at: -1, parts: {} })
@@ -13109,6 +13147,11 @@ Scope {
     property real wakeBegan: 0
     // Half a frame, so a slice and its frame's drawing fit in one.
     readonly property real wakeBudget: 8
+    // Whether each source woken is charged the whole budget rather than
+    // the time it took, for a test to see slices end on their budget
+    // however quick the builder, and see none if the budget's never
+    // held (wakeEachAlone).
+    property bool wakeAlone: false
     // Which wait for the next slice is the live one, so the frame and the
     // fallback after it (wakeFallback) wake it once between them.
     property int wakeTurn: 0
@@ -13196,7 +13239,18 @@ Scope {
         const began = KeyTimes.now();
         const slice = [];
         const from = began - wakeBegan;
-        while (wakeQueue.length > 0 && KeyTimes.now() - began < budget) {
+        // Whether the slice ended on its budget, rather than on the queue
+        // running out, said so a check reads which way it ended, not its
+        // time.
+        let spent = false;
+        while (wakeQueue.length > 0) {
+            // Held to its budget as each source charged it whole, for a
+            // test (wakeAlone), or on the clock.
+            const charged = wakeAlone ? slice.length * wakeBudget : KeyTimes.now() - began;
+            if (charged >= budget) {
+                spent = true;
+                break;
+            }
             const source = wakeQueue[0];
             wakeQueue = wakeQueue.slice(1);
             const at = KeyTimes.now();
@@ -13204,7 +13258,7 @@ Scope {
             slice.push({ name: source.settings.name, took: KeyTimes.now() - at });
         }
         wakeSlices = wakeSlices.concat([{ from, took: KeyTimes.now() - began, woke: slice,
-            after }]);
+            after, spent }]);
         feltSpan("waking", began);
         if (wakeQueue.length > 0) {
             wakeLater();
@@ -13314,7 +13368,7 @@ Scope {
     function wokeSaid(span) {
         const slices = wakeSlices.map(one => Object.assign({ from: Math.round(one.from),
             took: Math.round(one.took), woke: one.woke.map(each => each.name) },
-            one.refreshed ? { refreshed: true } : {}));
+            one.refreshed ? { refreshed: true } : { spent: one.spent }));
         // The fill's finding, run by its own slice, a key, a click, a chord
         // or a share, is a slice of its own before the sources' (wakeTimes).
         const found = fillFoundBy === "" ? null : { from: fillFoundFrom, took: fillFoundTook };
@@ -14174,7 +14228,8 @@ Scope {
         const from = presentedFromChord ? "the chord" : "the ask";
         presentedFrom = -1;
         presentedAnswers = [];
-        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms);
+        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms,
+            presentedAt);
         const shown = ms >= 0 && presentedShown > 0
             ? Presented.shownSaid(surface.FramePresentation.timesOf(presentedShown), presentedAt)
             : "";
@@ -14612,7 +14667,9 @@ Scope {
     Timer {
         id: spotsLater
 
-        interval: 500
+        // Held by a test at the longest a Timer waits; Qt starts a running
+        // Timer again as its interval changes, so holdSpotsLater stops it.
+        interval: root.spotsLaterHeld ? 2147483647 : 500
         onTriggered: root.spotsMadeClosed()
     }
 

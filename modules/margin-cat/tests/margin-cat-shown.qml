@@ -29,7 +29,7 @@ QtObject {
         expect("a walk's frames as niri showed them, the gaps between them sorted",
             shown.said, {
                 frames: 5, median: 16.7, p99: 50, slowest: 50, typical: 0.8, drawn: 3, unseen: 1,
-                begun: 7, stepped: 6, held: 0
+                begun: 7, stepped: 6, held: 0, across: []
             });
         // Its steps beside its frames say whether it moved on each, or
         // was drawn again standing still (2026-11-13: Qt paced a 120 Hz
@@ -44,7 +44,7 @@ QtObject {
         expect("a walk nothing showed says so", Shown.walked([], [], 0, { begun: 0 }).said,
             {
                 frames: 0, median: 0, p99: 0, slowest: 0, typical: 0, drawn: 0, unseen: 0,
-                begun: 0, stepped: 0, held: 0
+                begun: 0, stepped: 0, held: 0, across: []
             });
         // Held under the launcher for 2 s, its gaps leave the hold out
         // rather than read it as one slow frame.
@@ -54,6 +54,15 @@ QtObject {
             [heldShown.said.slowest, heldShown.said.held], [16.7, 1]);
         expect("and says it was held", heldShown.line.endsWith(
             "stepped 5 times, held under the launcher once"), true);
+        // Its gap left out is said by the frames either side of it, and
+        // the hold's end, where one was said.
+        expect("a gap left out is said by its frames and the hold's end",
+            Shown.walked([100, 116.7, 133.3, 2150, 2166.7], [1, 1, 1, 1, 1], 0,
+                { begun: 5, resumed: [3], released: [2140] }).said.across,
+            [{ before: 133.3, released: 2140, after: 2150 }]);
+        expect("and a hold told still open has no frame after it yet",
+            Shown.walked([100, 116.7], [1, 1], 0, { begun: 2, resumed: [2] }).said.across,
+            [{ before: 116.7, released: null, after: null }]);
         // Its own frames leave out those its surface began while held.
         expect("a walk never held counts every frame since it set off",
             Shown.begun(140, 100, 0, null), 40);

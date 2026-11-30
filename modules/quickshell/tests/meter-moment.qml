@@ -139,6 +139,9 @@ Item {
             `spent at ${heard.after} ms, ${off} ms off its time of ${due} ms, `
                 + `held to ${early} ms early and ${late} ms late`);
         Expect.same(`${one.name}, seen`, heard.seen, one.seen);
+        // Spent by its moment once seen, and by its most only when never
+        // seen, as the desktop test reads it from what the meter says.
+        Expect.same(`${one.name}, lasted its moment`, heard.lasted, one.seen);
     }
 
     // The first of the case's steps that ran more than `bound` late, or ""
@@ -226,9 +229,9 @@ Item {
         id: moment
         lasts: root.lasts
         atMost: root.atMost
-        onSpent: wasSeen => {
+        onSpent: (wasSeen, lasted) => {
             if (root.heard === null)
-                root.heard = { after: Date.now() - root.began, seen: wasSeen };
+                root.heard = { after: Date.now() - root.began, seen: wasSeen, lasted };
         }
     }
 

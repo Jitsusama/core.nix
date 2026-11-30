@@ -551,8 +551,8 @@ fn a_going_down_is_told_to_joel_the_orchestrator_and_its_owner_each_once() {
 #[test]
 fn spells_are_kept_as_told_before_anything_is_told_and_unkept_tell_nothing() {
     let (told, tells) = gone();
-    let folder = std::env::temp_dir().join(format!("cadence-down-{}", std::process::id()));
-    std::fs::create_dir_all(&folder).expect("a scratch folder");
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let folder = scratch.path();
     let path = folder.join("down.json");
     let kept = || -> Told {
         serde_json::from_slice(&std::fs::read(&path).expect("the spells kept")).expect("read")
@@ -593,7 +593,6 @@ fn spells_are_kept_as_told_before_anything_is_told_and_unkept_tell_nothing() {
         Some(42),
         "the notice shown wasn't kept, so its coming back can't replace it"
     );
-    std::fs::remove_dir_all(&folder).ok();
 }
 
 #[test]

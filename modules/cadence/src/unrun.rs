@@ -153,8 +153,8 @@ mod tests {
 
     #[test]
     fn an_unrun_merge_is_read_with_its_pr_and_base() {
-        let findings = std::env::temp_dir().join(format!("cadence-unrun-{}", std::process::id()));
-        fs::create_dir_all(&findings).expect("the folder wasn't made");
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let findings = scratch.path().to_path_buf();
         let keep = |name: &str, finding: serde_json::Value| {
             fs::write(findings.join(name), finding.to_string()).expect("a finding wasn't kept");
         };
@@ -185,7 +185,6 @@ mod tests {
             serde_json::json!({"kind": "failed", "test": "vm-a", "owner_pr": 4930, "at": 220}),
         );
         let read = unrun(&findings, 100);
-        fs::remove_dir_all(&findings).expect("the folder wasn't cleared");
         assert_eq!(
             read,
             [

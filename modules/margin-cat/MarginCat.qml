@@ -114,6 +114,10 @@ Scope {
     property string asked: ""
     property bool answers: false
     property var refusedAt: null
+    // Whether a test holds every cat's rest on the keys from running out
+    // (holdRests), so a case that must have the keys back before they rest
+    // waits on what niri does rather than racing the rest.
+    property bool restsHeld: false
 
     IpcHandler {
         target: "cat"
@@ -145,6 +149,13 @@ Scope {
         // while still idle can come up before, and the key cut it short.
         function level(): string {
             return Plays.ipcLevel(Options.reports, root.lively);
+        }
+
+        // Holds the keys' rest from running out, or lets it run from its
+        // start again, as a test asks; only a shell that reports takes it.
+        function holdRests(held: bool): void {
+            if (Options.reports)
+                root.restsHeld = held;
         }
     }
 

@@ -6,16 +6,17 @@ level changes. Its moment was timed from the change, so on a builder whose frame
 apart it was gone before niri had drawn it, and the desktop test's meter over dictation never
 said it was drawn (17 and 18 November). Here niri is held stopped for longer than the moment as
 the screen's brightness is picked, so the meter's surface can't be drawn until niri goes on, and
-the meter must still be drawn, then stay its moment, and no longer, so it was timed from its
-frame rather than spent by its cap. When each frame is spent is held in Qt's engine
-(modules/quickshell/tests/meter-moment.qml).
+the meter must still be drawn, then be spent by its moment from that frame rather than by its
+cap, as the meter says when it's spent. When each is spent is held in Qt's engine
+(modules/quickshell/tests/meter-moment.qml), so no time is judged here.
 
 The moment is timed from "seen", said as niri shows the meter's frame, not from "drawn", said
 as Qt hands niri that frame, since the moment begins at the first: timed from "drawn", a gate
 under load saw the meter stay 3.44 s (20 November), as it would with niri showing the frame
 some two seconds after it was handed over. How long it stays once seen is Moment's own timer,
 which Qt's engine holds; what only niri shows is that its moment began at niri's presented
-frame, never Qt's swapped one, which "seen" says, and that it then went in its moment.
+frame, never Qt's swapped one, which "seen" says, and that it then went in its moment, which
+"spent" says.
 """
 
 from __future__ import annotations
@@ -33,13 +34,10 @@ if TYPE_CHECKING:
 
     from launcher_on_niri import Shell
 
-# A meter's moment (modules/quickshell/Moment.qml), and the least and most of it a case allows:
-# each report is timed as a 50 ms poll reads it, so a stalled reader can shorten what it
-# measures by a few polls, and its timer fires late on a loaded builder. Its cap, ten seconds
-# unseen, would keep one niri held for 2.5 s some 7 s past its frame.
-MOMENT, AT_LEAST, AT_MOST = 1.5, 1.2, 3.0
 # What "seen" says when the moment began at niri's presented frame, and at Qt's swapped one.
 PRESENTED, SWAPPED = "seen brightness presented", "seen brightness swapped"
+# What "spent" says when its moment from that frame spent it, and when its cap did.
+LASTED, CAPPED = "spent brightness in its moment", "spent brightness at its most"
 # How long niri is held: longer than the moment, as the slowest builder frame was.
 HELD = 2.5
 # How long a meter's reports may take to come once niri goes on.
@@ -62,15 +60,17 @@ def shell() -> Iterator[Shell]:
         yield shell
 
 
-def heard(shell: Shell, since: int, until: str) -> dict[str, float]:
-    """Give when each of the brightness meter's reports since the mark came, until `until`."""
-    came: dict[str, float] = {}
+def heard(shell: Shell, since: int, until: str) -> list[str]:
+    """Give the brightness meter's reports since the mark, in the order said, until `until`."""
+    came: list[str] = []
     deadline = time.monotonic() + COMES
     while until not in came and time.monotonic() < deadline:
         reports, since = shell.said_since(since)
-        for said in reports:
-            if said in ("drawn brightness", PRESENTED, SWAPPED, "gone brightness"):
-                came.setdefault(said, time.monotonic())
+        came += [
+            said
+            for said in reports
+            if said in ("drawn brightness", PRESENTED, SWAPPED, LASTED, CAPPED, "gone brightness")
+        ]
         time.sleep(launcher_on_niri.POLL)
     return came
 
@@ -82,7 +82,7 @@ def test_a_meter_niri_shows_late_stays_its_moment_from_niris_frame(shell: Shell)
         shell.as_account(f"printf 0.6 > {CHOSEN}")
         time.sleep(HELD)
     came = heard(shell, since, "gone brightness")
-    told = f"{sorted(came)}\n{shell.tail()}"
+    told = f"{came}\n{shell.tail()}"
     assert "drawn brightness" in came, f"the meter was never drawn: {told}"
     assert SWAPPED not in came, (
         "its moment began at Qt's frame, not niri's, so the shell found no"
@@ -90,8 +90,8 @@ def test_a_meter_niri_shows_late_stays_its_moment_from_niris_frame(shell: Shell)
     )
     assert PRESENTED in came, f"niri never showed the meter: {told}"
     assert "gone brightness" in came, f"the meter never went: {told}"
-    stayed = came["gone brightness"] - came[PRESENTED]
-    late = came[PRESENTED] - came["drawn brightness"]
-    assert AT_LEAST <= stayed <= AT_MOST, (
-        f"the meter stayed {stayed:.2f} s once seen, not {MOMENT}, seen {late:.2f} s after drawn"
+    assert CAPPED not in came, f"the meter was spent by its cap, not its moment: {told}"
+    assert LASTED in came, f"the meter went without its moment spending it: {told}"
+    assert came.index(PRESENTED) < came.index(LASTED) < came.index("gone brightness"), (
+        f"the meter's moment was spent out of its order: {told}"
     )

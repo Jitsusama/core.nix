@@ -257,13 +257,45 @@ PanelWindow {
     // walk, left out of the walk's count; where the hold began; and each
     // frame in `shown` that came first after one, so the journal leaves
     // the hold out of its gaps. `heldAt` is -1 while no hold is open.
+    // Beside each frame in `resumedAt`, when on the monotonic clock the
+    // hold ended, or was told of still open (releasedAt), so a check can
+    // see the gap left out is the one across the hold's end; and for a
+    // walk, where its clock stood as each hold began and as it ended
+    // (walkHolds), so a check can see the clock stood still under the
+    // card, by its reading rather than a time.
     property int heldBegun: 0
     property int heldAt: -1
     property var resumedAt: []
+    property var releasedAt: []
+    property var walkHolds: []
+    // Said as a hold opens or ends, so a check hears a walk set off held
+    // under the card, before its first step, by the cat's word (say's
+    // walkHeld) rather than a wait. Such a report is no step, though it
+    // says the walk, so it says it's of the hold (holdSaid), and a check
+    // counting steps passes it over. Only a hold's own change says one,
+    // never the reset a fresh walk makes (unheld), which would tell of
+    // the walk before it.
+    property bool holdSaid: false
+    function holdsSaid(holds: var): void {
+        walkHolds = holds;
+        holdSaid = true;
+        say();
+        holdSaid = false;
+    }
     function unheld(): void {
         heldBegun = 0;
         heldAt = -1;
         resumedAt = [];
+        releasedAt = [];
+        walkHolds = [];
+    }
+    // Whether a hold under the card is open on the walk's clock.
+    function walkHoldOpen(): bool {
+        return walkHolds.length > 0 && walkHolds[walkHolds.length - 1].released === null;
+    }
+    // Where the walk's clock stands, in tenths of a ms, as its steps say.
+    function walkClock(): real {
+        return Math.round(walker.elapsedTime * 10000) / 10;
     }
     // Whether what it plays was set off by Joel's hand: a drop, a fetch or
     // a chase, or the yarn fading as it's picked up. His hand is the input
@@ -408,7 +440,9 @@ PanelWindow {
             closedOn = standsOn();
             closedAt = Date.now();
             closedSaw = saw;
+            fromClose = true;
             walkFrom(true, saw);
+            fromClose = false;
         } else if (place === null || (going === null && wanted === sat)) {
             resting.stop();
             // A floating window moved up or down carries it, as it's
@@ -864,6 +898,10 @@ PanelWindow {
         }
         byHand = false;
         heldShortOn = null;
+        // A walk planned again keeps whether the rest set it off, as its
+        // seat moving re-plans it; one the rest plans again is so from now.
+        walkRested = fresh ? fromRest : walkRested || fromRest;
+        walkClosed = fresh ? fromClose : walkClosed || fromClose;
         // Set off before a scroll's spring settled, it walks from where
         // that had it drawn, as its plan does.
         unride();
@@ -1034,8 +1072,10 @@ PanelWindow {
         // and counted with them.
         const open = Launched.up && heldAt >= 0 ? heldAt : null;
         tellsBegun = Shown.begun(tellsAt, begunAt, heldBegun, open);
-        if (open !== null)
+        if (open !== null) {
             resumedAt = resumedAt.concat([shown.length]);
+            releasedAt = releasedAt.concat([KeyTimes.now()]);
+        }
         tellsStepped = steps;
         answering.restart();
     }
@@ -1049,7 +1089,8 @@ PanelWindow {
         const what = telling;
         telling = "";
         const told = Shown.walked(shown, costs, unseen,
-            { begun: tellsBegun, stepped: tellsStepped, what, resumed: resumedAt });
+            { begun: tellsBegun, stepped: tellsStepped, what, resumed: resumedAt,
+                released: releasedAt });
         console.info(told.line);
         if (told.said.frames > 10)
             frameMs = told.said.median;
@@ -1558,6 +1599,10 @@ PanelWindow {
         if (stilled) {
             if (!byHand)
                 heldAt = window.FramePresentation.framesBegun;
+            // One hold open at a time: goes() may have opened it already,
+            // for a walk set off in the same change.
+            if (!byHand && going !== null && !walkHoldOpen())
+                holdsSaid(walkHolds.concat([{ held: walkClock(), released: null }]));
             return;
         }
         // None open, as for what his hand set off, or a walk set off by
@@ -1567,6 +1612,10 @@ PanelWindow {
         heldBegun += window.FramePresentation.framesBegun - heldAt;
         heldAt = -1;
         resumedAt = resumedAt.concat([shown.length]);
+        releasedAt = releasedAt.concat([KeyTimes.now()]);
+        const open = walkHolds[walkHolds.length - 1];
+        if (going !== null && open !== undefined && open.released === null)
+            holdsSaid(walkHolds.slice(0, -1).concat([{ held: open.held, released: walkClock() }]));
     }
 
     // Sets `clock`, the walker, the mover or the yarn's fading, going
@@ -1588,6 +1637,12 @@ PanelWindow {
             clock.pause();
             if (clock !== yarnFades && clock !== puppyFades && heldAt < 0)
                 heldAt = window.FramePresentation.framesBegun;
+            // A walk planned again under the card restarts its clock, so
+            // the hold open on it is read from there, never opened twice.
+            if (clock === walker) {
+                const closed = walkHoldOpen() ? walkHolds.slice(0, -1) : walkHolds;
+                holdsSaid(closed.concat([{ held: walkClock(), released: null }]));
+            }
         }
     }
 
@@ -1595,9 +1650,27 @@ PanelWindow {
     // sets it walking.
     Timer {
         id: resting
-        interval: MarginCat.RESTS
-        onTriggered: window.walkFrom(false, null)
+        // Held by a test (MarginCat.qml's holdRests) at the longest a
+        // Timer waits; Qt starts a running Timer again as its interval
+        // changes, so let go, the rest runs whole from then.
+        interval: window.scene.restsHeld ? 2147483647 : MarginCat.RESTS
+        onTriggered: {
+            window.fromRest = true;
+            window.walkFrom(false, null);
+            window.fromRest = false;
+        }
     }
+    // Whether the walk under way was set off by the keys resting, rather
+    // than hurried by something else, so a check sees by the shell's own
+    // word, not a time, that it waited out their rest; and whether the
+    // rest is setting one off now, as walks() hears it.
+    property bool walkRested: false
+    property bool fromRest: false
+    // And whether the window it stood on closing set it off, in the turn
+    // niri said so, so a check sees it got off at once by the shell's own
+    // word rather than by any later change of its column.
+    property bool walkClosed: false
+    property bool fromClose: false
 
     // A step each time the screen draws, at whatever rate it draws,
     // and none once it sits.
@@ -1887,6 +1960,11 @@ PanelWindow {
             // Whether it's held still under the launcher's card, which
             // what Joel's hand set off never is.
             stilled: window.stilled && !window.byHand,
+            // Whether a walk is under way with its hold under the card
+            // open, a walk set off there held before it takes a step.
+            walkHeld: going !== null && walkHoldOpen(),
+            // Whether a hold opening or ending said this, not a step.
+            holdSaid: window.holdSaid,
             landed: window.landedOn,
             yarn: yarnLies ? { x: yarnAt.x, y: yarnAt.y } : null,
             // Whether the puppy's drawn, visiting or fading where a key
@@ -1896,7 +1974,12 @@ PanelWindow {
             // theme's cells, not only placed.
             puppyLit: window.puppyDrawn.join("").split("#").length - 1,
             walk: going === null || stepped === null ? null : {
-                t: Math.round(walker.elapsedTime * 10000) / 10,
+                t: walkClock(),
+                rested: window.walkRested,
+                closed: window.walkClosed,
+                // Where its clock stood as each hold under the card began
+                // and ended, null while one is open.
+                holds: window.walkHolds,
                 // When it ends on the same clock, so a check can tell where
                 // its undrawn last frames would have had the puppy.
                 ends: Math.round(going.ends * 10) / 10,

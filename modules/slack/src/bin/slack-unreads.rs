@@ -221,15 +221,16 @@ fn serve(
             // mycelium refusing, missing or hung costs the shell nothing,
             // since the shell was told above and receptor-say stops a hung
             // one within its time, so it's only said.
+            // Crowding is judged only on a round mycelium took, so it's said
+            // of what was named.
             if let Some(receptor) = &receptor {
-                if let Err(why) = receptor.say(said, checked, std::process::id()) {
-                    eprintln!("<4>saying Slack's receptor: {why}");
-                }
-                if crowding.starts(receptor.crowded(said)) {
-                    eprintln!(
+                match receptor.say(said, checked, std::process::id()) {
+                    Err(why) => eprintln!("<4>saying Slack's receptor: {why}"),
+                    Ok(crowded) if crowding.starts(crowded) => eprintln!(
                         "<4>Slack links more than {MOST_ITEMS} changes waiting, so the \
                          receptor names the newest {MOST_ITEMS} and leaves the older out"
-                    );
+                    ),
+                    Ok(_) => {}
                 }
             }
         }

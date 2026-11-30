@@ -94,9 +94,13 @@ PanelWindow {
             if (seen)
                 Report.say(`seen ${meter.name} ${meter.seenBy}`);
         }
-        onSpent: wasSeen => {
+        // Said to the desktop test as it's spent, with what spent it: its
+        // moment from the frame that began it, or its most.
+        onSpent: (wasSeen, lasted) => {
             if (!wasSeen)
                 console.warn(`meter: ${meter.name} went unseen, no frame of it said shown`);
+            if (Options.reports)
+                Report.say(`spent ${meter.name} ${lasted ? "in its moment" : "at its most"}`);
             meter.spent();
         }
     }

@@ -1,0 +1,7 @@
+{
+  timekeeping = [
+    "placed"
+    "shown"
+    "speaks"
+  ];
+}

@@ -41,10 +41,19 @@ function heard(frame, from, last) {
 // reading slower than it ran, and `what` it was: a walk, or a hop, said
 // the same way. Its `resumed`, each frame in `shown` that came first after
 // it was held under the launcher, leaves the hold out of its gaps, and the
-// journal says how many times it was held.
+// journal says how many times it was held. Beside each, `released` says
+// when on the monotonic clock that hold ended, and each gap left out is
+// said as the frames either side of it and that end (`across`), so a
+// check sees by order that the gap left out is the one across the hold.
 function walked(shown, drawing, unseen, counted) {
     const began = counted?.begun ?? 0;
     const resumed = counted?.resumed ?? [];
+    const released = counted?.released ?? [];
+    const across = resumed.map((at, i) => ({
+        before: shown[at - 1] ?? null,
+        released: released[i] ?? null,
+        after: shown[at] ?? null
+    }));
     const gaps = shown.slice(1).map((at, i) => at - shown[i])
         .filter((_, i) => !resumed.includes(i + 1)).sort((a, b) => a - b);
     const costs = drawing.slice().sort((a, b) => a - b);
@@ -59,7 +68,8 @@ function walked(shown, drawing, unseen, counted) {
         unseen,
         begun: began,
         stepped: counted?.stepped ?? 0,
-        held: resumed.length
+        held: resumed.length,
+        across
     };
     const line = `cat: a ${counted?.what ?? "walk"} presented ${said.frames} of its ${began} frames `
         + "a median "        + `${said.median} ms `

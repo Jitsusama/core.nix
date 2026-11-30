@@ -96,7 +96,7 @@ with at most one branch, loop, pipe or `$(...)`, such as a check that copies
 its files in and runs a program on them. So may a string whose comment
 above says why, in a sentence beginning "Kept in Nix because". Those in
 strings before the rule wait, counted by file, in
-`tests/rules/programs-live-in-their-own-files-waiting.nix`, and a count only
+`tests/rules/programs-live-in-their-own-files-waiting/`, and a count only
 falls.
 
 ## Long Files Say Why
@@ -109,7 +109,7 @@ grew past them is usually several things that grew together, which a reader
 has to tell apart before they find the one they came for. A table, such as
 `check-descriptions.nix`, is a reason; a file that only grew isn't.
 `every-long-file-says-why` holds it, and those over before the rule wait in
-`tests/rules/every-long-file-says-why-waiting.nix` while they're split, a
+`tests/rules/every-long-file-says-why-waiting/` while they're split, a
 list that only shrinks.
 
 ## Applications That Write Their Own Settings
@@ -187,7 +187,7 @@ own arm taking any error) says why on its statement, on a line of its own
 just above it, or on a `let else` block's first line. A default given in
 a later statement, or inside another call's argument, isn't seen. Those
 before the rule wait, counted by file, in
-`tests/rules/every-failed-read-says-why-waiting.nix`, and a count only
+`tests/rules/every-failed-read-says-why-waiting/`, and a count only
 falls.
 
 ## Hardware Addresses Are Made Up

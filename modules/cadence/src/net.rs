@@ -130,9 +130,8 @@ mod tests {
 
     #[test]
     fn the_nets_newest_hang_since_is_read_from_its_findings_alone() {
-        let findings =
-            std::env::temp_dir().join(format!("cadence-net-hung-{}", std::process::id()));
-        fs::create_dir_all(&findings).expect("the folder wasn't made");
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let findings = scratch.path().to_path_buf();
         let keep = |name: &str, kind: &str, at: i64| {
             let finding = serde_json::json!({"kind": kind, "at": at, "quiet_minutes": 21});
             fs::write(findings.join(name), finding.to_string()).expect("a finding wasn't kept");
@@ -143,7 +142,6 @@ mod tests {
         keep("400-aaaa-net.json", "reverted", 400);
         let read = hung(&findings, 100);
         let old = hung(&findings, 250);
-        fs::remove_dir_all(&findings).expect("the folder wasn't cleared");
         assert_eq!(
             read,
             Some(Hung {

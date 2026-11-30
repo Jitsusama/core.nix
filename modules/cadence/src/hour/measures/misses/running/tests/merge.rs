@@ -20,9 +20,10 @@ fn a_merge_is_found_by_its_subject_not_a_later_body() {
 
 /// A history whose merge of #7 sits above a root no read ever ends, as a
 /// history too long to read does in effect: the root's object is made a
-/// pipe nobody writes. Gives the history, the merge and the pipe.
-fn endless_below(name: &str) -> (String, String, std::path::PathBuf) {
-    let repo = scratch(name);
+/// pipe nobody writes. Gives the folder holding it, which is removed when
+/// dropped, the history, the merge and the pipe.
+fn endless_below(name: &str) -> (tempfile::TempDir, String, String, std::path::PathBuf) {
+    let (scratch, repo) = scratch(name);
     std::fs::create_dir_all(&repo).expect("a scratch history");
     git(&repo, &["init", "-q", "-b", "main"]);
     for message in ["the root", "a step", "fix(x): the fix (#7)"] {
@@ -54,13 +55,13 @@ fn endless_below(name: &str) -> (String, String, std::path::PathBuf) {
         .status()
         .expect("mkfifo runs");
     assert!(made.success(), "the root's object wasn't made a pipe");
-    (repo.to_string_lossy().into_owned(), merge, object)
+    (scratch, repo.to_string_lossy().into_owned(), merge, object)
 }
 
 #[test]
 fn a_merge_is_found_without_reading_main_below_it() {
     // Only a walk left at the merge answers at all.
-    let (path, merge, object) = endless_below("merge-walk");
+    let (_scratch, path, merge, object) = endless_below("merge-walk");
     let (sent, answer) = std::sync::mpsc::channel();
     std::thread::spawn(move || sent.send(merge_of(&path, 7)).ok());
     let answer = answer.recv_timeout(std::time::Duration::from_secs(30));
@@ -79,7 +80,7 @@ fn a_merge_is_found_without_reading_main_below_it() {
 #[test]
 fn a_merge_not_on_main_is_left_at_its_time() {
     // #8 never merged, so its walk reads to the root, which never ends.
-    let (path, _, object) = endless_below("merge-unfound");
+    let (_scratch, path, _, object) = endless_below("merge-unfound");
     let (sent, answer) = std::sync::mpsc::channel();
     let within = std::time::Duration::from_secs(1);
     let began = std::time::Instant::now();

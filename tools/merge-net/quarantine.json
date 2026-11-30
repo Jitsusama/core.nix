@@ -56,37 +56,23 @@
   {
     "at": 1795369415,
     "commit": "0e420d94fa7838778caa94587407fceeacb91fec",
-    "due": "2026-11-27",
-    "due_why": "Its owner, the still-windows check's, takes it off once twenty net runs in a row exit 0 counted from #6249's merge, since it narrows the check to the timer started by each animationStarted(), unless Qt first says a window's vsync is broken, so the runs before it vouch for a looser gate. The net runs it only at a head that moves its build, which most shell changes do: six ran clean in the fourteen hours from #6132's merge to 08:10 the next morning, so twenty take about two days while main moves and longer while it rests. Its owner moves the due and says why before this date if a run fails. It failed on loaded builders for changes that never touch it, #6065 among them, which the case doesn't import: each start then lasted a fixed 600 ms and lost frames that came late. #6132 ends every start on quiet instead. While it stands, nothing catches a still window drawing as animations start",
+    "due": "2026-12-08",
+    "due_why": "Moved from 2026-11-27 to 2026-12-08 on 30 Nov. It failed at 5a143c8f0a53 on 29 Nov on a lent builder, the still window drawing 1 frame over ten starts that each drew, and the net's 16 runs since exited 0. The case counts the still window's frames from the end of its settling, which waits for a second with no frame drawn, so a frame of the still window that comes after that second fails it, whether a start asked for it or not; the build log keeps none of the render loop's lines naming the window each frame was asked for, so which it was can't be read. A settle on a second of quiet, and starts that end on 500 ms of quiet or a 3 s cap, judge time, which WCJQSG's ruling forbids a gating test. Its owner, XY9H5C, lands a rewrite by 2026-12-03 18:00 EST that settles and counts on what the windows and Qt's loop say, keeping the lines that name the window asked for each frame, and it comes off at twenty net runs in a row exit 0 after that lands, which take a weekday or two while main moves. If the rewrite hasn't merged by 2026-12-03 18:00 EST, its owner moves this due that day and says why; if the twenty haven't passed by 2026-12-07, its owner moves it before it passes and says why. A failure while it's listed blocks nothing and the net may drop its log after a day on a busy one, so its owner's user unit xy9h5c-net-failures, on the net's own host, copies each failing run's log of this check into its owner's quest scratch as the net's results record it; a reboot ends it, and its owner starts it again. Its earlier terms, twenty clean runs from #6249's merge, no longer take it off. Before: it failed on loaded builders for changes that never touch it, #6065 among them, while each start lasted a fixed 600 ms and lost frames that came late, which #6132 ended. While it stands, nothing catches a still window drawing as animations start",
     "owner_pr": 6132,
     "owner_session": "XY9H5C",
-    "reason": "failed on loaded builders while each start lasted a fixed 600 ms; #6132 fixes it forward",
+    "reason": "failed on loaded builders while each start lasted a fixed 600 ms, which #6132 ended; then at 5a143c8f0a53, the still window drawing a frame after the case's 1 s settle",
     "test": "still-windows-draw-nothing-as-animations-start-on-niri"
-  },
-  {
-    "at": 1795355612,
-    "commit": "a6901f968d038fc3be538ac699ffda63c7fb8f49",
-    "due": "2026-12-01",
-    "due_why": "Its owner, the margin cat's, takes it off once twenty net runs in a row exit 0 after the fix for its cause merges. It failed at a6901f968d03 and on a loaded lender at 847f070456cd the same way: the cat drew 8 frames of its own under the launcher, {'cat winit': 8, 'launcher': 8}, while its still neighbours drew none. The cause, found on 23 Nov: Joel's shell unit sets QT_WAYLAND_FRAME_CALLBACK_TIMEOUT=0, but the nested-niri checks ran the shell on Qt's 100 ms default, so a loaded builder's late frame callbacks had Qt take the cat's window for hidden and draw it again as each came. With the timeout set to 5 ms, an idle lender failed this case the same way, 17 frames, and two other frame-count cases with it. The fix has every check built by shellOnNiri read the setting from the unit, and has the cat follow every frame of a walk rather than ask of frames one by one, which drew a frame with each ask; the two landed together, so which of them ended the held walk's frames isn't told apart. The net runs this check at most heads that move the shell, 20 to 55 times a day from 18 to 22 Nov. The closed row's failures, 3 in 66 runs and not yet read, end the same run of twenty, so twenty in a row take about 34 runs, one to two days while main moves. While it stands, nothing catches the cat drawing or stepping under the launcher, or its walk not going on from where it was held. Its owner moves the due and says why before this date if a run fails. Moved from 2026-11-28 on 27 Nov: the strip case's flake, held below under #7137 until it lands, fails this check's exit code too, so it ends each run of twenty until #7137 merges, due by 2026-11-28; the twenty then take one to two days more",
-    "owner_pr": 5815,
-    "owner_session": "XY9H5C",
-    "reason": "failed, then passed, at a6901f968d03",
-    "subtests": [
-      "test_a_walk_holds_where_it_got_to_while_the_launcher_is_up"
-    ],
-    "test": "the-margin-cat-follows-the-keys-on-niri"
   },
   {
     "at": 1795386900,
     "commit": "1e68b60f40fe90967c6cb28effeae33696a30809",
-    "due": "2026-12-01",
-    "due_why": "Its owner, XY9H5C, who owns the margin cat, takes the second move's case off with the entry above, and by 2026-11-26 23:00 UTC finds why the closed row's way off begins turns, lands or hangs, moving this due and saying why before then if it hasn't. The second move's failures were the case's rule, found on 23 Nov: the cat peeking 3 rows down from the gap at y -5 was next said at 816 and 845, carried by its ground as the slide back took the gap off the screen's foot. The case now counts such a place as where it got to only on a move back up, a ride or a way across to a seat, which sets off from there (a builder's run on 23 Nov began its way across with a fall, laid 2 px off the gap), and only a gap between workspaces below it, off by as far as the cat says niri's slide still had its ground, give or take two of its sizes. That holds only where the ride began, since the cat says how far its ground is off; a way across is held only where it sets off, and each later place on the ride is held to the way it was laid and its ground to never being carried farther off, which assumes the theme's spring never overshoots, and how far its ground is off is proven frame by frame in Qt's engine. The closed row's failures are not yet read; the frame callback timeout the entry above names may bear on them, which is untested. The closed row's case failed on main at 0e420d94fa78 twice and f76d551d20c1, its way off beginning turns, lands rather than rides, lands, shakes, and once hanging 1.16 s, passing between, in 3 of the net's 66 runs of the check from 20 to 22 Nov; the fourth failing run of either case, at 1e68b60f40fe, was the second move's alone. At 3 in 66 twenty pass by luck about two times in five, so the count alone can't show its fix: the fix also names the cause it found, as one of those failing runs' logs shows it, and keeps what the case asserts. While it stands, nothing here catches a closed row's fall hanging, being shoved or not landing on the window left, or a second move putting the cat where it never got to or not moving it on; MarginCatFalls.js's cases in Qt's engine still prove the fall frame by frame. Moved from 2026-11-28 on 27 Nov, with the entry above, since the strip case's flake ends each run of twenty until #7137 merges. Its own checkpoint, 2026-11-26 23:00 UTC, passed with the closed row's failures still unread; they're read by 2026-11-29, or this due moves again and says why",
+    "due": "2026-12-16",
+    "due_why": "Moved from 2026-12-01 on 30 Nov, its second move's case taken off with the held walk's, whose twenty net runs in a row exit 0 after their fix were met: the net's 24 runs of this check from 27 Nov 14:18 to 30 Nov 15:11 all exited 0. #7652 (a440503a93b6, 30 Nov) has the closed row's case judge its set-off by the walk's own word that the close set it off, rather than by its time against half a rest, so its 1.16 s hang can no longer fail a right cat. Its other failures, its way off beginning turns, lands rather than rides, lands, shakes, are unread, and those runs' logs are gone, so no fix can name their cause until one fails again. It comes off at 173 net runs in a row exit 0, counted from #7652's merge on 30 Nov 15:40, since only those run the case it's freed under: if the hang was its only failure in one of the three runs, the rest failed it 2 in 66, and 173 runs pass at that by luck under once in 200. The net ran this check 18 to 35 times a weekday and 0 to 6 a weekend day from 23 to 29 Nov, so the 173 take until about 7 Dec at the fastest and 14 Dec at the slowest; if they haven't passed by this due, its owner moves it before it passes and says why. A failure while it's listed blocks nothing and the net may drop its log after a day on a busy one, so its owner XY9H5C's user unit xy9h5c-net-failures, on the net's own host, copies each failing run's log of this check into its owner's quest scratch as the net's results record it; a reboot ends it, and its owner starts it again. The count is of the whole check's exit code, so a failure of any of its cases starts it again, and its owner reads which failed. A failure of this case starts the count again: its owner reads the way off and the cat's reports that its message prints, lands the fix for that cause, counts the 173 again from that fix's merge, and moves this due saying why. While it stands, nothing here catches a closed row's fall hanging, being shoved or not landing on the window left; MarginCatFalls.js's cases in Qt's engine still prove the fall frame by frame. Before: it failed on main at 0e420d94fa78 twice and f76d551d20c1, passing between, in 3 of the net's 66 runs of the check from 20 to 22 Nov",
     "owner_pr": 6132,
     "owner_session": "XY9H5C",
-    "reason": "failed on main at 0e420d94fa78, f76d551d20c1 and 1e68b60f40fe, passing between, under builder load",
+    "reason": "failed on main at 0e420d94fa78 and f76d551d20c1, passing between, under builder load",
     "subtests": [
-      "test_a_row_closed_under_it_has_it_fall_at_once",
-      "test_a_second_move_holds_on_from_where_the_first_got_to"
+      "test_a_row_closed_under_it_has_it_fall_at_once"
     ],
     "test": "the-margin-cat-follows-the-keys-on-niri"
   },
@@ -224,32 +210,6 @@
       "test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row"
     ],
     "test": "the-launcher-answers-whats-typed-on-niri"
-  },
-  {
-    "at": 1795787332,
-    "commit": "9adb110c49997b410467f8f131b6447eff612eb6",
-    "due": "2026-12-01",
-    "due_why": "Its owner, XY9H5C, mended its first cause with #7137: niri says the cat's window scrolled off before it says the keys left it, and seatless, the cat never rode that scroll. It failed so at 9adb110c, and at #7157's gate, which doesn't touch the cat. One of four runs on a loaded lender (2026-11-28) had two steps 26 px apart, more than two of the cat's size, which the case's old message gave without their times. #7520 holds each step to its fastest leg over the walk's clock between them, so a frame a loaded builder holds is no jump, and its message now gives each step's time; but which cause that run had can't be read from its log. So this entry comes off at ten net runs in a row after #7520 merges, or, if one fails, its owner reads the step times it gives, fixes that cause, and moves this due saying why. While it stands, nothing catches a change that stops the cat walking along the strip to a column off the screen. It fails the check's exit code even so, so it holds back the twenty clean runs the check's two older entries wait on. Moved from 2026-11-29 on 29 Nov, with #7520.",
-    "owner_pr": 7520,
-    "owner_session": "XY9H5C",
-    "reason": "failed at 9adb110c, the cat left behind as its window scrolled off; then two steps 26 px apart on a loaded lender",
-    "subtests": [
-      "test_a_column_off_the_screen_is_walked_to_along_the_strip"
-    ],
-    "test": "the-margin-cat-follows-the-keys-on-niri"
-  },
-  {
-    "at": 1796025046,
-    "commit": "ac1d0429f5bd5533431bac1299878d5ea673ee0a",
-    "due": "2026-12-01",
-    "due_why": "Its owner, XY9H5C, takes it off in #7652, which takes the time judgement out of every margin-cat case on niri: there the cat's rests are held through IPC, so the case no longer needs its two niri calls to come inside the 1.5 s left of the rest. It failed in #7647's gate at ac1d0429 on a builder running 33 builds, which doesn't touch the cat: the case's own precondition read 1.53 s, so the keys may have rested on the column before it moved. #7526 renamed the case as it rewrote what it judges, keeping that precondition. While it stands, nothing catches a change that leaves a cut puppy visit behind on a column moved past the cat.",
-    "owner_pr": 7652,
-    "owner_session": "XY9H5C",
-    "reason": "failed at ac1d0429 on a loaded builder, the case's own rest precondition at 1.53 s against 1.5",
-    "subtests": [
-      "test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden"
-    ],
-    "test": "the-margin-cat-plays-more-the-less-he-types-on-niri"
   },
   {
     "at": 1796057731,

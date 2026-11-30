@@ -1,0 +1,6 @@
+{
+  timers = [
+    "shown"
+    "speaks"
+  ];
+}

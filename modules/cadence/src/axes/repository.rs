@@ -591,31 +591,31 @@ mod tests {
 
     const DOTS: &str = "home/a/dots";
 
-    /// A kept walk's file in a folder of its own, let go with it.
-    struct Kept(std::path::PathBuf);
+    /// A kept walk's file in a temporary directory of its own, removed
+    /// with it, so no other user's folder of a guessable name stands in
+    /// its place.
+    struct Kept {
+        _folder: tempfile::TempDir,
+        file: std::path::PathBuf,
+    }
 
     impl std::ops::Deref for Kept {
         type Target = Path;
 
         fn deref(&self) -> &Path {
-            &self.0
+            &self.file
         }
     }
 
-    impl Drop for Kept {
-        fn drop(&mut self) {
-            if let Some(folder) = self.0.parent().and_then(Path::parent) {
-                let _ = fs::remove_dir_all(folder);
-            }
-        }
-    }
-
-    /// A kept walk's file, in a folder of its own for `name`.
+    /// A kept walk's file, in a folder of its own for `name`, unmade until
+    /// the walk is kept.
     fn kept_at(name: &str) -> Kept {
-        let folder =
-            std::env::temp_dir().join(format!("cadence-repository-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&folder);
-        Kept(folder.join("cadence/repository.json"))
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let file = folder.path().join(name).join("cadence/repository.json");
+        Kept {
+            _folder: folder,
+            file,
+        }
     }
 
     /// The answer that makes the git below fail.
