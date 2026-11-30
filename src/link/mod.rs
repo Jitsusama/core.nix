@@ -2256,7 +2256,11 @@ impl<S: Store> End<S> {
     /// start is asked, and stand through a link that drops, as an end's
     /// own word of the starts it asked wouldn't.
     fn carried_to_it(&self, session: &str) -> io::Result<bool> {
-        carried_in(&self.store.told_carries_of(&self.here), &self.other, session)
+        carried_in(
+            &self.store.told_carries_of(&self.here),
+            &self.other,
+            session,
+        )
     }
 
     /// Whether `address` is a session of the other end's own that this
@@ -2658,9 +2662,7 @@ impl<S: Store> End<S> {
                 }
             }
             let taken = match &standing {
-                Some(standing) => {
-                    self.taken_name(&standing.presences, &session, &body, carried)
-                }
+                Some(standing) => self.taken_name(&standing.presences, &session, &body, carried),
                 None => Ok(None),
             };
             let taken = match taken {
@@ -9634,7 +9636,10 @@ mod tests {
             }
         })
         .await;
-        assert!(passes.is_ok(), "the held words weren't put again three times");
+        assert!(
+            passes.is_ok(),
+            "the held words weren't put again three times"
+        );
         let (read, failed) = (
             skiff.readings_away() - readings,
             skiff.told_reads_failed() - failed,
