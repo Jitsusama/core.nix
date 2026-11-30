@@ -1,11 +1,12 @@
-// What the arrival line says and how long a notice stays on it, and when a
-// notice knocks, run in Qt's own
-// JavaScript engine, the one the shell runs it in. The
+// What the arrival line says and how long a notice stays on it, when a
+// notice knocks, and how long a line asks for a frame niri dropped, run in
+// Qt's own JavaScript engine, the one the shell runs it in. The
 // `the-arrival-line-shows-what-still-waits` check copies
-// modules/quickshell/NoticeLine.js, modules/quickshell/Knock.js and
-// tests/lib/Expect.js beside this file and runs
-// `qml -platform offscreen notice-line.qml`.
+// modules/quickshell/NoticeLine.js, modules/quickshell/Knock.js,
+// modules/quickshell/Asks.js and tests/lib/Expect.js beside this file and
+// runs `qml -platform offscreen notice-line.qml`.
 import QtQuick
+import "Asks.js" as Asks
 import "Expect.js" as Expect
 import "Knock.js" as Knock
 import "NoticeLine.js" as Line
@@ -102,6 +103,34 @@ QtObject {
         ];
         for (const [what, chimes, alarms, sound, held, now, last, want] of knocking)
             Expect.same(what, Knock.knocks({ chimes, alarms, sound, held }, now, last), want);
+
+        // A line waiting on its frame asks again for one niri dropped for
+        // ten seconds from when it began asking, and then stops, as on a
+        // locked screen, where niri drops every one. [what, heard, now, want]
+        const asking = [
+            ["a frame dropped as it's heard asks again", 5000, 5000, true],
+            ["one dropped just short of ten seconds on asks again", 5000, 14999, true],
+            ["one dropped ten seconds on doesn't", 5000, 15000, false],
+            ["nor one dropped a minute on", 5000, 65000, false]
+        ];
+        for (const [what, heard, now, want] of asking)
+            Expect.same(what, Asks.stillAsks(heard, now), want);
+
+        // A stream of notices heard before any frame of the line shows asks
+        // from the first, so on a locked screen it stops ten seconds on,
+        // however many come; a frame shown ends the wait, and so do ten
+        // seconds heard of nothing, so the next notice asks afresh.
+        const heardAt = (timing, at) => ({ heard: at, asking: Asks.askingSince(timing, at) });
+        const stream = [5000, 9000, 13000, 17000].reduce(heardAt, null);
+        Expect.same("a stream asks from its first notice", stream.asking, 5000);
+        Expect.same("a stream stops asking ten seconds on from its first",
+            Asks.stillAsks(stream.asking, 17000), false);
+        Expect.same("a notice heard after a frame shown asks afresh",
+            Asks.askingSince(null, 20000), 20000);
+        Expect.same("a notice heard ten seconds after the stream's last asks afresh",
+            Asks.askingSince(stream, 27000), 27000);
+        Expect.same("one heard just short of that is still the stream's",
+            Asks.askingSince(stream, 26999), 5000);
 
         Qt.exit(0);
     }
