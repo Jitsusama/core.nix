@@ -492,7 +492,7 @@ fn refusals_are_said_as_they_start_and_as_they_end_and_never_between() {
                 Some(down),
             ],
             vec![
-                None,
+                Some(Turn::Taken),
                 Some(Turn::Refused(down)),
                 None,
                 None,
@@ -506,6 +506,9 @@ fn refusals_are_said_as_they_start_and_as_they_end_and_never_between() {
             vec![Some(down), Some(down), None],
             vec![Some(Turn::Refused(down)), None, Some(Turn::Taken)],
         ),
+        // A start while mycelium takes it says so too, ending what a run
+        // before it may have last said, a refusal.
+        (vec![None, None], vec![Some(Turn::Taken), None]),
         // A second fault behind the first is said, not read as it.
         (
             vec![Some(down), Some(gone), Some(gone), Some(down)],

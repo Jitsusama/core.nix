@@ -153,16 +153,27 @@ impl Crowding {
 /// Why mycelium refused the receptor's last say, if it did, so a node
 /// down for an hour is said as it goes and as it comes back, not every
 /// round, and a second fault behind the first is said rather than read
-/// as it. receptor-say words each fault alike every round it lasts.
+/// as it. receptor-say words each fault alike every round it lasts. A
+/// start says its first round either way, since what a run before it
+/// said last is in the journal, unknown here, and may be a refusal.
 #[derive(Debug, Default)]
-pub struct Refusals(Option<String>);
+pub struct Refusals(Last);
+
+/// What `Refusals` said last.
+#[derive(Debug, Default)]
+enum Last {
+    #[default]
+    Unsaid,
+    Taken,
+    Refused(String),
+}
 
 /// What a say changed, as `Refusals` tells it.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Turn<'a> {
     /// Refused, for the first time or for a reason not the last.
     Refused(&'a str),
-    /// Taken, after a refusal.
+    /// Taken, first or after a refusal.
     Taken,
 }
 
@@ -171,10 +182,15 @@ impl Refusals {
     /// same refusal or taking lasts.
     #[must_use]
     pub fn after<'a>(&mut self, why: Option<&'a str>) -> Option<Turn<'a>> {
-        if self.0.as_deref() == why {
+        let same = match (&self.0, why) {
+            (Last::Taken, None) => true,
+            (Last::Refused(last), Some(why)) => last == why,
+            _ => false,
+        };
+        if same {
             return None;
         }
-        self.0 = why.map(str::to_owned);
+        self.0 = why.map_or(Last::Taken, |why| Last::Refused(why.to_owned()));
         Some(why.map_or(Turn::Taken, Turn::Refused))
     }
 }

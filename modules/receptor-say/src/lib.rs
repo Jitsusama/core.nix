@@ -30,6 +30,7 @@
 //!   reads and words them alike.
 
 use std::ffi::OsString;
+use std::io::Read;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -236,13 +237,19 @@ impl Speaker {
 
     /// Runs mycelium with `arguments`, given one by one, never through a
     /// shell, and stops it if it hasn't answered within the speaker's
-    /// time.
+    /// time. What it says on a refusal is the refusal's reason, its first
+    /// line alone, rather than its own line in the daemon's journal, so a
+    /// daemon saying a refusal only as it changes is never undone by
+    /// mycelium saying it each round.
     fn run(&self, arguments: Vec<OsString>) -> Result<(), String> {
         let program = self.program.display();
+        // A pipe filled past its 64 KiB holds mycelium until its time is
+        // up, said then as not answering; its refusals are a line.
         let mut child = Command::new(&self.program)
             .args(arguments)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
+            .stderr(Stdio::piped())
             .spawn()
             .map_err(|why| format!("running {program}: {why}"))?;
         let deadline = Instant::now() + self.within;
@@ -251,11 +258,21 @@ impl Speaker {
                 .try_wait()
                 .map_err(|why| format!("waiting on {program}: {why}"))?;
             if let Some(status) = answered {
-                return if status.success() {
-                    Ok(())
-                } else {
-                    Err(format!("{program} {status}"))
-                };
+                if status.success() {
+                    return Ok(());
+                }
+                let mut told = String::new();
+                // What it couldn't say is said as nothing, the status still
+                // saying it refused.
+                if let Some(mut stderr) = child.stderr.take() {
+                    let _ = stderr.read_to_string(&mut told);
+                }
+                return Err(
+                    match told.lines().map(str::trim).find(|line| !line.is_empty()) {
+                        Some(line) => format!("{program} {status}: {line}"),
+                        None => format!("{program} {status}"),
+                    },
+                );
             }
             if Instant::now() >= deadline {
                 // Killing one already gone fails, and waiting reaps it

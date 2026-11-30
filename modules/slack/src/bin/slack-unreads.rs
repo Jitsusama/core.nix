@@ -152,15 +152,7 @@ fn serve(
     // Who each person is, shared with the daemon's searches.
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
-    let receptor = Receptor::from_env();
-    if receptor.is_none() {
-        eprintln!(
-            "<6>Slack's receptor is off: the machine doesn't declare a mycelium, a realm, \
-             hosts and owners whole"
-        );
-    }
-    let mut crowding = Crowding::default();
-    let mut refusals = Refusals::default();
+    let mut receptor = Telling::declared();
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -225,33 +217,67 @@ fn serve(
         }
         if let Some(said) = &said {
             daemon.say(Some(said), checked);
-            // mycelium refusing, missing or hung costs the shell nothing,
-            // since the shell was told above and receptor-say stops a hung
-            // one within its time, so it's only said.
-            // Crowding is judged only on a round mycelium took, so it's said
-            // of what was named.
-            if let Some(receptor) = &receptor {
-                let taken = receptor.say(said, checked, std::process::id());
-                match refusals.after(taken.as_ref().err().map(String::as_str)) {
-                    Some(Turn::Refused(why)) => eprintln!(
-                        "<4>saying Slack's receptor: {why}; said again only once mycelium \
-                         takes it or refuses it otherwise"
-                    ),
-                    Some(Turn::Taken) => eprintln!("<6>mycelium takes Slack's receptor again"),
-                    None => {}
-                }
-                if let Ok(crowded) = taken
-                    && crowding.starts(crowded)
-                {
-                    eprintln!(
-                        "<4>Slack links more than {MOST_ITEMS} changes waiting, so the \
-                         receptor names the newest {MOST_ITEMS} and leaves the older out"
-                    );
-                }
+            if let Some(receptor) = &mut receptor {
+                receptor.say(said, checked);
             }
         }
         alive();
         std::thread::sleep(every);
+    }
+}
+
+/// Slack's receptor and what's been said of how mycelium takes it, so
+/// each change in that is said once rather than every round.
+struct Telling {
+    receptor: Receptor,
+    crowding: Crowding,
+    refusals: Refusals,
+}
+
+impl Telling {
+    /// The receptor the machine declares, if it declares one whole, said
+    /// off at the start when it doesn't.
+    fn declared() -> Option<Self> {
+        let receptor = Receptor::from_env();
+        if receptor.is_none() {
+            eprintln!(
+                "<6>Slack's receptor is off: the machine doesn't declare a mycelium, a realm, \
+                 hosts and owners whole"
+            );
+        }
+        receptor.map(|receptor| Self {
+            receptor,
+            crowding: Crowding::default(),
+            refusals: Refusals::default(),
+        })
+    }
+
+    /// Says `said`, as read at `checked`, to mycelium. mycelium refusing,
+    /// missing or hung costs the shell nothing, since the shell was told
+    /// first and receptor-say stops a hung one within its time, so it's
+    /// only said. Crowding is judged only on a round mycelium took, so
+    /// it's said of what was named.
+    fn say(&mut self, said: &Said, checked: u64) {
+        let taken = self.receptor.say(said, checked, std::process::id());
+        match self
+            .refusals
+            .after(taken.as_ref().err().map(String::as_str))
+        {
+            Some(Turn::Refused(why)) => eprintln!(
+                "<4>saying Slack's receptor: {why}; said again only once mycelium takes it \
+                 or refuses it otherwise"
+            ),
+            Some(Turn::Taken) => eprintln!("<6>mycelium takes Slack's receptor"),
+            None => {}
+        }
+        if let Ok(crowded) = taken
+            && self.crowding.starts(crowded)
+        {
+            eprintln!(
+                "<4>Slack links more than {MOST_ITEMS} changes waiting, so the receptor \
+                 names the newest {MOST_ITEMS} and leaves the older out"
+            );
+        }
     }
 }
 
