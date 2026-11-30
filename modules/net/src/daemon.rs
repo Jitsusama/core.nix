@@ -47,6 +47,43 @@ const EVERY: Duration = Duration::from_secs(60);
 /// in a fraction of this.
 const PAGE: Duration = Duration::from_secs(2);
 
+/// The agent for the modem, and the one for the house's devices, which
+/// follows no redirect.
+fn agents() -> (Agent, Agent) {
+    let agent: Agent = Agent::config_builder()
+        .timeout_global(Some(PAGE))
+        .build()
+        .into();
+    // A receiver's answers name where it's asked next; sony.rs keeps only
+    // those on the receiver itself, and this agent never follows a
+    // redirect, so no answer can send a request elsewhere. A printer's
+    // pages and an Apple TV's and a TV's answers are asked with it too, so
+    // a redirect can't lead one away.
+    let at_home: Agent = Agent::config_builder()
+        .timeout_global(Some(PAGE))
+        .max_redirects(0)
+        .build()
+        .into();
+    (agent, at_home)
+}
+
+/// net's state folder, made if it isn't there yet.
+fn state_folder() -> Result<PathBuf, String> {
+    let state = std::env::var_os("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
+        .ok_or("neither XDG_STATE_HOME nor HOME is set")?
+        .join("net");
+    fs::create_dir_all(&state)
+        .map_err(|error| format!("can't make net's state folder: {error}"))?;
+    Ok(state)
+}
+
+/// How long `read` has stood, counted while the machine was awake.
+fn aged(stamp: &mut awake::Stamp, read: Option<u64>, now: u64) -> Option<u64> {
+    stamp.age(read, now, Instant::now())
+}
+
 pub fn run() -> Result<(), String> {
     let started = Instant::now();
     let runtime = std::env::var_os("XDG_RUNTIME_DIR")
@@ -56,14 +93,7 @@ pub fn run() -> Result<(), String> {
     let eero = runtime.join("eero/home-network.json");
     fs::create_dir_all(runtime.join("net"))
         .map_err(|error| format!("can't make net's folder: {error}"))?;
-    let state = std::env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
-        .ok_or("neither XDG_STATE_HOME nor HOME is set")?
-        .join("net");
-    fs::create_dir_all(&state)
-        .map_err(|error| format!("can't make net's state folder: {error}"))?;
-    let day = state.join("day.jsonl");
+    let day = state_folder()?.join("day.jsonl");
     let socket = runtime.join("daemons/net.sock");
     let shared = Shared::new(served::DOMAIN, Box::new(|_| None));
     let held = served::Served::new(Arc::clone(&shared));
@@ -83,20 +113,7 @@ pub fn run() -> Result<(), String> {
     serve::accept(Arc::clone(&shared), listener);
     // Said once its socket is served, so health times each restart by it.
     eprintln!("net: ready in {} ms", started.elapsed().as_millis());
-    let agent: Agent = Agent::config_builder()
-        .timeout_global(Some(PAGE))
-        .build()
-        .into();
-    // A receiver's answers name where it's asked next; sony.rs keeps only
-    // those on the receiver itself, and this agent never follows a
-    // redirect, so no answer can send a request elsewhere. A printer's
-    // pages and an Apple TV's and a TV's answers are asked with it too, so
-    // a redirect can't lead one away.
-    let at_home: Agent = Agent::config_builder()
-        .timeout_global(Some(PAGE))
-        .max_redirects(0)
-        .build()
-        .into();
+    let (agent, at_home) = agents();
     // Each TV's last answer, so a minute it's silent keeps its name.
     let mut tvs = samsung::Heard::new();
     // Each source as the last minute that named it said it.
@@ -114,17 +131,14 @@ pub fn run() -> Result<(), String> {
     loop {
         let now = time::now();
         let heard = read_eero(&eero);
-        let eero_age = eero_stamp.age(
+        let eero_age = aged(
+            &mut eero_stamp,
             heard.as_ref().ok().and_then(eero::stamp),
             now,
-            Instant::now(),
         );
         let switch = read_switch(Path::new(switch::REPORT));
-        let switch_age = switch_stamp.age(
-            switch.as_ref().ok().map(|report| report.read_at),
-            now,
-            Instant::now(),
-        );
+        let switch_at = switch.as_ref().ok().map(|report| report.read_at);
+        let switch_age = aged(&mut switch_stamp, switch_at, now);
         let receivers = heard
             .as_ref()
             .map(sony::listed)
