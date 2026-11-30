@@ -2366,6 +2366,19 @@ in
             && !(node.Unit ? PartOf)
             && !(node.Unit ? BindsTo)
             && !(node.Unit ? Requires);
+          # A kept node roots what its start names, under its own name in
+          # the state folder, and a failed root never stops it starting.
+          roots =
+            services: name:
+            let
+              root = services.${name}.Service.ExecStartPre or "";
+              said = "/bin/nix-store --add-root %S/mycelium/${name}.running --realise ";
+            in
+            lib.all (holds: holds root) [
+              (lib.hasPrefix "-/nix/store/")
+              (lib.hasInfix said)
+              (lib.hasSuffix "-${name}-holds")
+            ];
           # The node's unit with ITS words over its own, which `kept` must
           # refuse, so it is shown to read each word it is given.
           unkept =
@@ -3065,6 +3078,8 @@ in
         && kept home.systemd.user.services "mycelium-other"
         && kept bothLinux "mycelium"
         && kept bothLinux "mycelium-other"
+        && roots home.systemd.user.services "mycelium"
+        && roots bothLinux "mycelium-other"
         && unkept (unit: removeAttrs unit [ "X-SwitchMethod" ])
         && unkept (unit: unit // { X-SwitchMethod = "restart"; })
         && unkept (unit: unit // { X-RestartIfChanged = true; })
