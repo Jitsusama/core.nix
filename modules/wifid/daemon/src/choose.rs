@@ -144,8 +144,9 @@ const FAILING: f64 = 10.0;
 /// so another heard however much fainter may be tried, down to `FAINTER`
 /// above where a link gives way for faintness (`fading::FADED`), lest a
 /// call's give-way and this pass one point back and forth. Such a trial
-/// goes back if it carries badly at all (`Trial::past_reach`), as loss
-/// every point shares would carry as badly there. From 15:58 to 16:01 on
+/// goes back only if it's cut off there too (`Trial::past_reach`), as loss
+/// every point shares would be, and stands however slow, as the card lost
+/// a fifth of its echoes where it was. From 15:58 to 16:01 on
 /// 29 Nov 2026 a card heard its access point at -39 to -44 dBm while it
 /// lost 21, 55 and 36% of its echoes, and kept to it, as every other
 /// point of its network was heard more than `FAINTER` below.
@@ -516,6 +517,9 @@ pub enum Against {
     Slowed(u32),
     /// It was for a wider band's room and carried badly there.
     Badly,
+    /// It was made cut off (`CUT_OFF`) to a point out of the usual reach,
+    /// and lost as much there.
+    CutOff,
 }
 
 struct Trial {
@@ -554,8 +558,9 @@ struct Trial {
     /// doesn't go back while the wider band holds well.
     widened: bool,
     /// Whether the move was cut off (`CUT_OFF`) to a point out of the
-    /// usual reach, kept only while it carries well, as the minute it was
-    /// made off says nothing of loss every point shares.
+    /// usual reach, judged by its loss alone: it goes back only cut off
+    /// there too, as the minute it was made off says nothing of loss every
+    /// point shares, and any point carries better than one cut off.
     past_reach: bool,
 }
 
@@ -1489,9 +1494,11 @@ impl Chooser {
             && trial.before.lost <= LOSSY;
         let against = weighed_by(&trial.before, trial.usual.as_ref(), like);
         let cut = Against::Slowed(trial.before.moving.unwrap_or(0));
-        let why = if trial.widened && holds_wide {
+        let why = if trial.past_reach {
+            (measured.lost >= CUT_OFF).then_some(Against::CutOff)
+        } else if trial.widened && holds_wide {
             slowed.then_some(cut)
-        } else if trial.banded || trial.past_reach {
+        } else if trial.banded {
             badly(measured).then_some(Against::Badly)
         } else if worse(measured, &trial.before) {
             Some(Against::Worse(trial.before.clone()))
@@ -1893,7 +1900,8 @@ pub(crate) mod tests {
 
     const DESK: &str = "02:00:00:00:a4:00";
     const HALL: &str = "02:00:00:00:a6:00";
-    /// The desk's access point's own 2.4 GHz radio.
+    /// An access point beside the desk's, on 2.4 GHz. One access point's
+    /// own radios differ in the last octet alone (`siblings`).
     const NEAR: &str = "02:00:00:00:a5:00";
     /// A call's link given way from for loss, and for a faint signal.
     const LOSING: fading::Why = fading::Why::Lossy(2);
@@ -5970,7 +5978,7 @@ pub(crate) mod tests {
         let now = Instant::now();
         let faint = [hall(-65, Some(20), None)];
         let cut_off = carried(55, 55.0);
-        let at_the_edge = carried(55, CUT_OFF);
+        let at_the_edge = carried(55, 20.0);
         let failing = carried(55, 19.9);
         let chose = |measured: &Measured, heard: &[Other]| {
             Chooser::default().choose(now, (DESK, measured, -39, CH6), heard, false)
@@ -6004,27 +6012,35 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_card_cut_off_goes_back_from_a_far_fainter_point_carrying_badly_too() {
+    fn a_card_cut_off_goes_back_from_a_far_fainter_point_only_cut_off_there_too() {
         let start = Instant::now();
         let faint = [hall(-65, Some(20), None)];
         let cut_off = carried(55, 55.0);
-        let (mut shared, mut its_own) = (Chooser::default(), Chooser::default());
-        for chooser in [&mut shared, &mut its_own] {
-            let tried = chooser.choose(start, (DESK, &cut_off, -39, CH6), &faint, false);
+        // Judged on the same channel, so the wider band's rule says nothing.
+        let judged = |there: Measured| {
+            let mut chooser = Chooser::default();
+            let tried = chooser.choose(start, (DESK, &cut_off, -39, CH52), &faint, false);
             assert_eq!(tried, Choice::Try(HALL.into()), "the hall at -65 is tried");
-        }
-        let judged = start + TRIAL;
+            let back = chooser.choose(start + TRIAL, (HALL, &there, -65, CH52), &[], false);
+            (back, chooser.went_back())
+        };
 
-        let lost_as_much = shared.choose(judged, (HALL, &carried(20, 55.0), -65, CH52), &[], false);
-        let carried_well = its_own.choose(judged, (HALL, &carried(20, 0.0), -65, CH52), &[], false);
+        let shared = judged(carried(20, CUT_OFF));
+        let slow = judged(carried(200, 2.5));
+        let quick = judged(carried(20, 0.0));
 
         assert_eq!(
-            lost_as_much,
-            Choice::Back(DESK.into()),
-            "a trial past reach losing as much as the point it left stood"
+            shared,
+            (Choice::Back(DESK.into()), Some(Against::CutOff)),
+            "a trial past reach cut off as the point it left stood, or went back for another"
         );
         assert_ne!(
-            carried_well,
+            slow.0,
+            Choice::Back(DESK.into()),
+            "a trial past reach slow but losing far less went back to a point cut off"
+        );
+        assert_ne!(
+            quick.0,
             Choice::Back(DESK.into()),
             "a trial past reach carrying well went back"
         );

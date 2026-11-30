@@ -742,6 +742,7 @@ fn went_back(
             measured.moving.unwrap_or(0)
         ),
         Some(Against::Badly) => format!("{carried}, badly for a wider band's room{firmly}"),
+        Some(Against::CutOff) => format!("{carried}, cut off there too{firmly}"),
         None => carried,
     };
     format!("{} goes back to {to}, as {because}", on.card)
@@ -2138,6 +2139,7 @@ mod tests {
         };
         let slowed = went_back(&on, &cut, DESK, (Some(&Against::Slowed(52)), hour));
         let badly = line(&Against::Badly);
+        let cut_off = line(&Against::CutOff);
 
         let carried =
             format!("goes back to {DESK}, as {HALL} carried 50.0 ms at p95 with 0.0% lost");
@@ -2184,6 +2186,10 @@ mod tests {
         assert!(
             badly.ends_with(&format!("{carried}, badly for a wider band's room{kept}")),
             "a trial for a wider band's room says it carried badly there: {badly}"
+        );
+        assert!(
+            cut_off.ends_with(&format!("{carried}, cut off there too{kept}")),
+            "a trial made cut off says it was cut off there too: {cut_off}"
         );
     }
 
