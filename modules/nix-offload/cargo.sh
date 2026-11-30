@@ -17,6 +17,16 @@
 # and NIX_OFFLOAD_CARGO=here runs it here.
 set -euo pipefail
 
+# cargo looks for a subcommand, such as clippy, in its home's bin ahead of
+# the path, unless that folder is on the path already, where the path's
+# order holds. On a Mac with rustup, rustup's older clippy there would
+# answer rather than the shell's, which the checks run. Put at the path's
+# end, it's looked in only after everything the shell gives.
+home=${CARGO_HOME:-${HOME:+$HOME/.cargo}}
+if [ -n "$home" ]; then
+	export PATH="${PATH:+$PATH:}$home/bin"
+fi
+
 # Asked with no words, a nix-offload that knows `cargo` runs what it's
 # named, here true; an older one refuses, as it would the real run, so
 # a machine not yet switched to it keeps its cargo working.

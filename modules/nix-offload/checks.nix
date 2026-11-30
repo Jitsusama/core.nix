@@ -17,15 +17,17 @@ onLinux {
   nix-offload-decides-when = pkgs.callPackage ./offload/package.nix { };
 
   # The dev shell's cargo, built over a stand-in that says its words, sends
-  # only an agent's through nix-offload (tests/ says each case).
+  # only an agent's through nix-offload, and built over cargo itself, finds
+  # the shell's subcommands ahead of its home's (tests/ says each case).
   agents-cargo-goes-through-nix-offload =
     let
       cargo = pkgs.writeShellScriptBin "cargo" ''printf '%s\n' cargo "$@"'';
       shim = pkgs.callPackage ./cargo.nix { inherit cargo; };
+      real = pkgs.callPackage ./cargo.nix { };
     in
     pkgs.runCommandLocal "agents-cargo-goes-through-nix-offload" { } ''
       ${lib.getExe pkgs.bash} ${./tests/agents-cargo-goes-through-nix-offload.sh} \
-        ${lib.getExe shim} ${lib.getExe cargo}
+        ${lib.getExe shim} ${lib.getExe cargo} ${lib.getExe real}
       touch $out
     '';
 
