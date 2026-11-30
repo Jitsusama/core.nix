@@ -58,6 +58,7 @@ const NET_LOOK: Duration = Duration::from_secs(5);
 
 /// Keeps the home network until it's stopped.
 pub fn run() -> Result<(), String> {
+    let started = Instant::now();
     let runtime = runtime()?;
     let folder = runtime.join("eero");
     // The socket that changes the home network lives here, so no other
@@ -96,10 +97,12 @@ pub fn run() -> Result<(), String> {
     if let Some(model) = &daemon.model {
         listeners.send(&value(model));
     }
+    // Said once its socket listens, so health times each restart by it.
+    eprintln!("eero: ready in {} ms", started.elapsed().as_millis());
     loop {
         let listening = listeners.listening();
         if let Some(model) = daemon.cycle(Instant::now(), listening) {
-            if let Some(said) = record.keep(&line(&model)) {
+            if let Some(said) = record.keep(&line(&model))? {
                 eprintln!("{said}");
             }
             listeners.send(&value(&model));

@@ -4,8 +4,11 @@
 //! sent the model from memory, lost it for the minute systemd took to
 //! start it again, and the daemon began its schedule afresh. Now it keeps
 //! serving, says once that the record can't be kept, again when the
-//! cause changes, and again when it is. net judges the record by its
-//! `read`, so one left stale through a spell is never taken as now.
+//! cause changes, and again when it is. net judges the record by how long
+//! its `read` has stood, so one left stale through a spell is soon taken
+//! as stopped. A folder cleared away takes the daemon's socket with it,
+//! which only a start makes again, so then the daemon stops for systemd
+//! to start it.
 
 use std::ffi::OsString;
 use std::fs;
@@ -28,34 +31,39 @@ impl Record {
 
     /// Writes `contents` whole, answering with what to say of it: the
     /// first failure of a spell, a failure of another kind than the last,
-    /// since its cause changed, and the first write after one.
-    pub fn keep(&mut self, contents: &str) -> Option<String> {
+    /// since its cause changed, and the first write after one. It answers
+    /// why the daemon must stop when the record's folder is gone, since the
+    /// socket beside it went too and listeners can't reach a daemon whose
+    /// socket only a start binds again.
+    pub fn keep(&mut self, contents: &str) -> Result<Option<String>, String> {
         match write(&self.file, contents) {
-            Ok(()) => self
+            Ok(()) => Ok(self
                 .failing
                 .take()
-                .map(|_| format!("eero: the record is kept again at {}", self.file.display())),
-            Err(error) if self.failing == Some(error.kind()) => None,
+                .map(|_| format!("eero: the record is kept again at {}", self.file.display()))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Err(format!(
+                "eero's folder for the record at {} is gone, and its socket with it, \
+                 so eero stops for systemd to make both again: {error}",
+                self.file.display()
+            )),
+            Err(error) if self.failing == Some(error.kind()) => Ok(None),
             Err(error) => {
                 self.failing = Some(error.kind());
-                Some(format!(
+                Ok(Some(format!(
                     "eero: can't write the record at {}: {error}; serving on from memory",
                     self.file.display()
-                ))
+                )))
             }
         }
     }
 }
 
 /// Writes a file whole, by way of `<file>.new`, so the shell never reads
-/// half of one. Its folder is made again when it's gone, as a runtime
-/// folder cleared under a running daemon is, which a restart used to mend.
-/// A failed write takes its partial file with it, since on a full disk
-/// that file is what holds the space.
+/// half of one. Its folder is never made here: the daemon makes it at
+/// its start, closed to every other account, beside its socket. A failed
+/// write takes its partial file with it, since on a full disk that file is
+/// what holds the space.
 fn write(file: &Path, contents: &str) -> io::Result<()> {
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
     let mut fresh = OsString::from(file.as_os_str());
     fresh.push(".new");
     let fresh = PathBuf::from(fresh);
@@ -83,12 +91,20 @@ mod tests {
         folder
     }
 
+    /// What a write says while its folder stays, as it does in every test
+    /// but the one that clears it.
+    fn kept(record: &mut Record, contents: &str) -> Option<String> {
+        record
+            .keep(contents)
+            .expect("the record's folder stayed, so the daemon goes on")
+    }
+
     #[test]
     fn a_record_is_written_whole_and_said_nothing_of() {
         let folder = folder("whole");
         let file = folder.join("home-network.json");
         let mut record = Record::at(file.clone());
-        assert_eq!(record.keep("{}"), None, "a kept record was spoken of");
+        assert_eq!(kept(&mut record, "{}"), None, "a kept record was spoken of");
         assert_eq!(
             fs::read_to_string(&file).expect("the record"),
             "{}",
@@ -110,7 +126,7 @@ mod tests {
         let file = folder.join("home-network.json");
         fs::create_dir_all(file.join("in-the-way")).expect("a folder in the record's place");
         let mut record = Record::at(file);
-        let first = record.keep("{}");
+        let first = kept(&mut record, "{}");
         assert!(
             first
                 .as_deref()
@@ -118,7 +134,7 @@ mod tests {
             "the first failure wasn't said: {first:?}"
         );
         assert_eq!(
-            record.keep("{}"),
+            kept(&mut record, "{}"),
             None,
             "a failure was said twice in one spell"
         );
@@ -135,9 +151,9 @@ mod tests {
         let file = folder.join("home-network.json");
         fs::create_dir_all(file.join("in-the-way")).expect("a folder in the record's place");
         let mut record = Record::at(file.clone());
-        assert!(record.keep("{}").is_some(), "the failure wasn't said");
+        assert!(kept(&mut record, "{}").is_some(), "the failure wasn't said");
         fs::remove_dir_all(&file).expect("the folder taken away");
-        let again = record.keep("{}");
+        let again = kept(&mut record, "{}");
         assert!(
             again
                 .as_deref()
@@ -145,7 +161,7 @@ mod tests {
             "the record kept again wasn't said: {again:?}"
         );
         assert_eq!(
-            record.keep("{}"),
+            kept(&mut record, "{}"),
             None,
             "a kept record was spoken of after the spell"
         );
@@ -153,18 +169,28 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_cleared_away_is_made_again() {
+    fn a_folder_cleared_away_stops_the_daemon_rather_than_being_made_again() {
         let folder = folder("cleared");
+        fs::create_dir_all(folder.join("eero")).expect("the record's folder");
         let file = folder.join("eero").join("home-network.json");
-        let mut record = Record::at(file.clone());
-        assert_eq!(record.keep("{}"), None, "the first record was spoken of");
-        fs::remove_dir_all(folder.join("eero")).expect("the folder cleared");
+        let mut record = Record::at(file);
         assert_eq!(
             record.keep("{}"),
-            None,
-            "a record whose folder was cleared away couldn't be kept"
+            Ok(None),
+            "the first record was spoken of"
         );
-        assert!(file.exists(), "the record wasn't written again");
+        fs::remove_dir_all(folder.join("eero")).expect("the folder cleared");
+        let stopped = record.keep("{}");
+        assert!(
+            stopped
+                .as_ref()
+                .is_err_and(|why| why.contains("is gone, and its socket with it")),
+            "a cleared folder didn't stop the daemon: {stopped:?}"
+        );
+        assert!(
+            !folder.join("eero").exists(),
+            "the folder was made again, at no mode its start would give it"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 
@@ -173,7 +199,11 @@ mod tests {
         let folder = folder("changed");
         let file = folder.join("home-network.json");
         let mut record = Record::at(file.clone());
-        assert_eq!(record.keep("last"), None, "the first record was spoken of");
+        assert_eq!(
+            kept(&mut record, "last"),
+            None,
+            "the first record was spoken of"
+        );
         // A folder that can't be written to refuses the partial file
         // itself, as a full disk refuses it before a byte is written.
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).expect("the folder shut");
@@ -185,7 +215,7 @@ mod tests {
             let _ = fs::remove_dir_all(&folder);
             return;
         }
-        let refused = record.keep("next");
+        let refused = kept(&mut record, "next");
         assert!(
             refused
                 .as_deref()
@@ -201,7 +231,7 @@ mod tests {
         fs::remove_file(&file).expect("the record taken away");
         fs::create_dir_all(file.join("in-the-way")).expect("a folder in the record's place");
         assert!(
-            record.keep("next").is_some(),
+            kept(&mut record, "next").is_some(),
             "a failure of another cause went unsaid in the same spell"
         );
         let _ = fs::remove_dir_all(&folder);
