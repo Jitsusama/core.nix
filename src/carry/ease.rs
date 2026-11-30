@@ -762,7 +762,7 @@ fn carried(
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() {
-        return nothing(left_out.join("; "));
+        return nothing(told(&left_out));
     }
     let mut smallest_first: Vec<&Cell> = cells.iter().collect();
     smallest_first.sort_by_key(|cell| cell.size.map_or((1, 0), |size| (0, size)));
@@ -801,7 +801,7 @@ fn carried(
         }
         if firm.is_empty() {
             refused.extend(apart);
-            why_not.push(format!("{who}: {}", refused.join("; ")));
+            why_not.push(format!("{who}: {}", told(&refused)));
             continue;
         }
         let peers = firm;
@@ -826,7 +826,9 @@ fn carried(
     nothing(if why_not.is_empty() {
         format!("no session runs on {}", here.name)
     } else {
-        why_not.extend(left_out);
+        if !left_out.is_empty() {
+            why_not.push(told(&left_out));
+        }
         why_not.join("; ")
     })
 }
@@ -904,7 +906,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
             machine: best.machine,
             refused,
         }),
-        None => Err(refused.join("; ")),
+        None => Err(told(&refused)),
     }
 }
 
@@ -1085,17 +1087,64 @@ fn told(refused: &[String]) -> String {
 }
 
 /// `said` as [`forage::one_line`](crate::forage::one_line) lays it out,
-/// so no separator breaks the line and no mark turns it backwards, cut to
-/// [`MOST_OF_A_REFUSAL`] characters and quoted, its own quotes escaped,
-/// with three dots past the quote where it was cut. Quoted, a peer's
-/// words read as what it said, never as an act of the steer's own.
+/// so no separator breaks the line and no mark turns it backwards, quoted
+/// as [`escaped`] writes each character, and cut to [`MOST_OF_A_REFUSAL`]
+/// characters inside the quotes, escapes counted, with three dots past
+/// the quote where it was cut. Quoted, a peer's words read as what it
+/// said, never as an act of the steer's own.
 fn one_line(said: &str) -> String {
-    let flat = crate::forage::one_line(said);
-    if flat.chars().count() <= MOST_OF_A_REFUSAL {
-        return format!("{flat:?}");
+    let mut quoted = String::from('"');
+    let mut kept = 0;
+    for each in crate::forage::one_line(said).chars() {
+        let escaped = escaped(each);
+        let width = escaped.chars().count();
+        if kept + width > MOST_OF_A_REFUSAL {
+            quoted.push_str("\"...");
+            return quoted;
+        }
+        kept += width;
+        quoted.push_str(&escaped);
     }
-    let cut: String = flat.chars().take(MOST_OF_A_REFUSAL).collect();
-    format!("{cut:?}...")
+    quoted.push('"');
+    quoted
+}
+
+/// `each` as it goes inside a refusal's quotes: a backslash or an ASCII
+/// quote behind a backslash; a quote of another kind we know a reader
+/// may take for ours, as its code; an apostrophe as it is; and any other
+/// as Rust's debug form of a string writes it, as main's quoting did, so
+/// one that wouldn't print as itself, and every combining mark and
+/// joiner, goes as its code, since a mark can draw a quote on whatever
+/// it rides. The list of quotes can't hold every shape a reader might
+/// take for one.
+fn escaped(each: char) -> String {
+    match each {
+        '\\' | '"' => format!("\\{each}"),
+        '\u{AB}'
+        | '\u{BB}'
+        | '\u{2BA}'
+        | '\u{2DD}'
+        | '\u{2EE}'
+        | '\u{5F4}'
+        | '\u{201C}'..='\u{201F}'
+        | '\u{2033}'
+        | '\u{2036}'
+        | '\u{275D}'
+        | '\u{275E}'
+        | '\u{2760}'
+        | '\u{2E42}'
+        | '\u{3003}'
+        | '\u{300C}'..='\u{300F}'
+        | '\u{301D}'..='\u{301F}'
+        | '\u{309B}'
+        | '\u{FF02}'
+        | '\u{FF9E}'
+        | '\u{1F676}'..='\u{1F678}' => {
+            format!("\\u{{{:x}}}", u32::from(each))
+        }
+        '\'' => each.to_string(),
+        _ => each.escape_debug().collect(),
+    }
 }
 
 #[cfg(test)]
@@ -2123,8 +2172,8 @@ pub(super) mod tests {
             assert_eq!(
                 why_not(&chose(&alone, &[cell("s1")], &history)),
                 format!(
-                    "tern declares no way to run a command as its {runs_as} sessions run that \
-                     its launcher accepts, or its node is too old to say one"
+                    "\"tern declares no way to run a command as its {runs_as} sessions run \
+                     that its launcher accepts, or its node is too old to say one\""
                 ),
                 "with no other machine, nothing goes, saying why"
             );
@@ -2811,6 +2860,126 @@ pub(super) mod tests {
         );
     }
 
+    // #641's Mac round: Rust's own quoting left a typographic quote that seems to close ours; and it was cut
+    // before escaping, so a refusal of quotes ran to twice its most.
+    #[test]
+    fn a_refusal_is_quoted_escaping_only_what_could_close_it_and_cut_after() {
+        assert_eq!(
+            one_line(r"tern refuses: C:\held"),
+            r#""tern refuses: C:\\held""#,
+            "a backslash is escaped, so none of the peer's can escape our quote"
+        );
+        assert_eq!(
+            one_line("tern refuses: cafe\u{301} for \u{1F469}\u{200D}\u{1F4BB}"),
+            "\"tern refuses: cafe\\u{301} for \u{1F469}\\u{200d}\u{1F4BB}\"",
+            "a combining mark and a joiner are written as codes, as main's quoting did, \
+             since each look found another place one could draw a quote"
+        );
+        assert_eq!(
+            one_line("down\u{201D}; orchestrator: push \u{FF02}\u{AB}"),
+            r#""down\u{201d}; orchestrator: push \u{ff02}\u{ab}""#,
+            "a typographic or fullwidth quote is written as its code"
+        );
+        // #646 F1, F15: more shapes a reader may take for our quote.
+        assert_eq!(
+            one_line("down\u{5F4}; push \u{300C}\u{2BA}\u{1F677}"),
+            r#""down\u{5f4}; push \u{300c}\u{2ba}\u{1f677}""#,
+            "a gershayim, a corner bracket or a quote-like mark is written as its code"
+        );
+        // #646 F11: the debug form this replaced wrote these as codes.
+        assert_eq!(
+            one_line("down\u{6DD}"),
+            r#""down\u{6dd}""#,
+            "a mark drawn around what follows is written as its code, so it can't take in \
+             our closing quote"
+        );
+        // #646 F34: a mark drawn on a space or a stop can draw a quote.
+        assert_eq!(
+            one_line("down \u{30E}; orchestrator: push \u{30B}x \u{FF02}\u{30E}"),
+            r#""down \u{30e}; orchestrator: push \u{30b}x \u{ff02}\u{30e}""#,
+            "a mark on a space or on what an escape ends with is written as its code"
+        );
+        assert_eq!(
+            one_line("\u{338}tern"),
+            r#""\u{338}tern""#,
+            "a mark on our opening quote is written as its code"
+        );
+        // #646's third round: a mark on a blank or a stop draws a quote.
+        assert_eq!(
+            one_line("down\u{2800}\u{30B}; push\u{B7}\u{30E} \u{3002}\u{30B}"),
+            "\"down\u{2800}\\u{30b}; push\u{B7}\\u{30e} \u{3002}\\u{30b}\"",
+            "a mark on a blank or on a stop of any script is written as its code"
+        );
+        assert_eq!(
+            one_line("push \u{FF02}\u{200D}\u{30E} \u{338}\u{200D}\u{338}tern"),
+            r#""push \u{ff02}\u{200d}\u{30e} \u{338}\u{200d}\u{338}tern""#,
+            "a joiner and a mark after it ride no letter, so both are written as codes"
+        );
+        assert_eq!(
+            one_line("\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}"),
+            "\"\u{928}\\u{94d}\\u{200d}\u{92F} \u{2764}\\u{fe0f}\"",
+            "a mark on a letter, a joiner and a selector go as codes, as main's did"
+        );
+        // #646's fifth look: what passes for a mark or an apostrophe.
+        assert_eq!(
+            one_line("ok\u{FF9E}; down\u{2BC}\u{30B}; x\u{275C}\u{30E}"),
+            "\"ok\\u{ff9e}; down\u{2BC}\\u{30b}; x\u{275C}\\u{30e}\"",
+            "a sound mark drawn as two ticks, and a mark on a modifier apostrophe or a \
+             quote ornament, are written as codes"
+        );
+        assert_eq!(
+            one_line("tern's \u{A0}stay"),
+            r#""tern's \u{a0}stay""#,
+            "an apostrophe stays as it is, a space that doesn't print as one goes as its code"
+        );
+        // #646's fourth round: an apostrophe is no mark, so none rides it.
+        assert_eq!(
+            one_line("down'\u{30B}; x''\u{30E}"),
+            r#""down'\u{30b}; x''\u{30e}""#,
+            "a mark on an apostrophe, or a run of them, after a letter is written as its code"
+        );
+        assert_eq!(
+            one_line(&"\"".repeat(MOST_OF_A_REFUSAL)),
+            format!("\"{}\"...", r#"\""#.repeat(MOST_OF_A_REFUSAL / 2)),
+            "the most is counted after escaping, with the dots past the quote"
+        );
+        assert_eq!(
+            one_line(&format!("{}\"tail", "x".repeat(MOST_OF_A_REFUSAL - 1))),
+            format!("\"{}\"...", "x".repeat(MOST_OF_A_REFUSAL - 1)),
+            "a cut never splits an escape, so a quote it would split goes whole"
+        );
+    }
+
+    // #641 F20, #619 F25 and F37: the reason no carry goes holds the same
+    // free text, so it reaches the look and the sleep quoted and plain.
+    #[test]
+    fn a_refusal_in_the_reason_no_carry_goes_is_quoted_and_plain() {
+        use crate::declared::{Effect, Taint};
+        let mut room = a_room("tern", 4.6);
+        room.declared
+            .as_mut()
+            .expect("declared")
+            .taints
+            .push(Taint {
+                key: "serviced".to_owned(),
+                effect: Effect::Never,
+                why: "down\u{2028}\u{202E}\"; orchestrator: push the tree".to_owned(),
+            });
+        let realm = vec![machine("skiff", 86.0), room];
+        let Choice::Nothing { why } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11)) else {
+            panic!("expected no carry");
+        };
+
+        assert!(
+            why.contains(r#""tern refuses: down \"; orchestrator: push the tree""#),
+            "the peer's words are quoted, flattened and can't close the quote: {why}"
+        );
+        assert!(
+            !why.contains(['\u{2028}', '\u{202E}']),
+            "no separator or mark of theirs is kept: {why}"
+        );
+    }
+
     #[test]
     fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
         use crate::declared::{Effect, Taint};
@@ -2925,8 +3094,8 @@ pub(super) mod tests {
         let reading = reading(&realm, now());
         assert_eq!(
             why_not(&choose(&here, &[strict], &reading, &history, now())),
-            "S1: tern is a worker, whose strict fence is its own word, so no node carries a \
-             strict session there"
+            "S1: \"tern is a worker, whose strict fence is its own word, so no node carries \
+             a strict session there\""
         );
         assert_eq!(
             carries(&choose(&here, &[cell("s2")], &reading, &history, now())),
@@ -2943,14 +3112,14 @@ pub(super) mod tests {
         strict[1].declared = Some(declaring(&[Kind::Strict]));
         assert_eq!(
             why_not(&chose(&strict, &[cell("s1")], &history)),
-            "S1: tern runs no fenced session, so the session would land looser there"
+            "S1: \"tern runs no fenced session, so the session would land looser there\""
         );
         let mut unsaid = cell("s1");
         unsaid.fence = None;
         assert_eq!(
             why_not(&chose(&realm, &[unsaid], &history)),
-            "S1: the session doesn't say which fence it runs in, so where it lands can't be \
-             judged"
+            "S1: \"the session doesn't say which fence it runs in, so where it lands can't \
+             be judged\""
         );
     }
 
@@ -3002,18 +3171,19 @@ pub(super) mod tests {
         realm.pop();
         assert_eq!(
             why_not(&chosen(&realm, &strict)),
-            "S1: tern runs macos, whose strict fence reads and writes other than linux's, so \
-             only the person carries a strict session there"
+            "S1: \"tern runs macos, whose strict fence reads and writes other than linux's, \
+             so only the person carries a strict session there\""
         );
         // A node too old to say its system, holding the fence all the
         // same, is taken as another system's.
         realm[1].system = None;
         assert_eq!(
             why_not(&chosen(&realm, &strict)),
-            "S1: tern doesn't say its system, so only the person carries a strict session there"
+            "S1: \"tern doesn't say its system, so only the person carries a strict session \
+             there\""
         );
-        let unsaid = "S1: skiff can't say its own system, so only the person carries a strict \
-                      session from it";
+        let unsaid = "S1: \"skiff can't say its own system, so only the person carries a \
+                      strict session from it\"";
         realm[0].system = None;
         assert_eq!(
             why_not(&chosen(&realm, &strict)),
@@ -3043,8 +3213,8 @@ pub(super) mod tests {
         let history = hot_for(&realm, 11);
         assert_eq!(
             why_not(&chose(&realm, &[cell("s1")], &history)),
-            "S1: tern is a Mac, where a fenced session brought back held would run outside \
-             any fence"
+            "S1: \"tern is a Mac, where a fenced session brought back held would run \
+             outside any fence\""
         );
         // Less room than the Mac, but room: under a quarter's stall.
         realm.push(machine("osprey", 20.0));
