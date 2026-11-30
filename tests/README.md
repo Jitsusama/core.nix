@@ -76,8 +76,8 @@ The rest of the tests sit beside the code they prove, in `src/`.
   such as `network` or `--json`, saying byte for byte what the tree
   that took it in says
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
-  a host its key asks for that isn't one failing rather than asked
-  wrongly
+  a host its key asks for that isn't one, or a realm its pinned line
+  gets wrong, failing rather than asked wrongly
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
 - `unanswered.rs`: what waits on the mesh into a pipe, text for a person

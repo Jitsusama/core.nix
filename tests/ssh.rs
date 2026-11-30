@@ -81,6 +81,32 @@ fn a_key_asking_to_attach_is_let_through_to_attach() {
 }
 
 #[test]
+fn a_key_pinned_to_no_realm_fails_rather_than_being_asked_wrongly() {
+    // The pinned line is this machine's, not the dialler's words, and the
+    // dialler passes the code on.
+    for (words, said) in [
+        (
+            &["ssh", "--from", "kestrel"][..],
+            "mycelium: say which realm, with --realm or MYCELIUM_REALM\n",
+        ),
+        (
+            &["--realm", "no/such", "ssh", "--from", "kestrel"],
+            "mycelium: \"no/such\" is not a realm: use letters, digits, - and _\n",
+        ),
+    ] {
+        let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+            .args(words)
+            .env("SSH_ORIGINAL_COMMAND", "mycelium --realm work link")
+            .env_remove("MYCELIUM_REALM")
+            .env_remove("JOURNAL_STREAM")
+            .output()
+            .expect("mycelium runs");
+        assert_eq!(ran.status.code(), Some(1), "{words:?}");
+        assert_eq!(String::from_utf8_lossy(&ran.stderr), said, "{words:?}");
+    }
+}
+
+#[test]
 fn a_key_asking_for_no_host_fails_rather_than_being_asked_wrongly() {
     // The host is the client's word, not this command line's, so the
     // dialler's attach, which passes the code on, never ends 64 for it.

@@ -259,6 +259,21 @@ fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
             ],
             "mycelium: \"elsewhere-attended\" is no host of realm work",
         ),
+        // Judged before dialling, so no SSH to a machine nowhere is tried.
+        (
+            &[
+                "--realm",
+                "work",
+                "attach",
+                "--on",
+                "nowhere.invalid",
+                "--host",
+                "elsewhere-attended",
+                "--session",
+                "s1",
+            ],
+            "mycelium: \"elsewhere-attended\" is no host of realm work",
+        ),
     ] {
         let ran = mycelium(words, None);
         let stderr = said(&ran.stderr);

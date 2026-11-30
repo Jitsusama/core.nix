@@ -2168,9 +2168,20 @@ fn orchestrates(
     reason = "one arm per action, each handing it on, reads best as one table"
 )]
 fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Result<ExitCode> {
-    let realm =
-        realm.ok_or_else(|| asked_wrongly_by("say which realm, with --realm or MYCELIUM_REALM"))?;
-    let realm = realm_named(realm)?;
+    // A link key's pinned line is no asker's words: its dialler passes the
+    // code on, so a realm it gets wrong fails rather than being asked
+    // wrongly, as a host its client asks for does.
+    let pinned = matches!(action, Action::Ssh { from: Some(_), .. });
+    let realm = realm
+        .ok_or_else(|| asked_wrongly_by("say which realm, with --realm or MYCELIUM_REALM"))
+        .and_then(realm_named)
+        .map_err(|error| {
+            if pinned {
+                io::Error::new(io::ErrorKind::InvalidInput, error.to_string())
+            } else {
+                error
+            }
+        })?;
     let named = socket;
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     if let Some(asked) = tree(&action) {
@@ -4142,7 +4153,14 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
     } = asked;
     let target = match (id, host, session) {
         (Some(id), _, _) => rejoin::Target::Held(id),
-        (None, Some(host), Some(conversation)) => rejoin::Target::Hosted { host, conversation },
+        (None, Some(host), Some(conversation)) => {
+            // Judged here, where the host is this command line's word, so a
+            // misnamed one ends alike whether it is joined here or `--on`
+            // another machine, and not in attach_hosted, which a link key's
+            // ask reaches too.
+            hosted_attach::host_of(realm, &host).map_err(asked_wrongly_by)?;
+            rejoin::Target::Hosted { host, conversation }
+        }
         _ => unreachable!("an attach names a held id or a host and a session"),
     };
     match (on, target) {
@@ -4156,9 +4174,6 @@ fn attach_asked(realm: &str, socket: &Path, asked: Attaching) -> io::Result<Exit
             attach_on(realm, socket, &on, target, words, waits)
         }
         (None, rejoin::Target::Hosted { host, conversation }) => {
-            // Judged here, where the host is this command line's word, and
-            // not in attach_hosted, which a link key's ask reaches too.
-            hosted_attach::host_of(realm, &host).map_err(asked_wrongly_by)?;
             attach_hosted(realm, &host, &conversation)
         }
         (None, rejoin::Target::Held(_)) => unreachable!("a held session here is read as its tree"),
