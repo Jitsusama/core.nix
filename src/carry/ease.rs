@@ -1097,7 +1097,8 @@ fn one_line(said: &str) -> String {
     let mut quoted = String::from('"');
     let mut kept = 0;
     for each in crate::forage::one_line(said).chars() {
-        let escaped = escaped(each);
+        let after = quoted.chars().next_back().unwrap_or('"');
+        let escaped = escaped(each, after);
         let width = escaped.chars().count();
         if kept + width > MOST_OF_A_REFUSAL {
             quoted.push_str("\"...");
@@ -1116,9 +1117,11 @@ fn one_line(said: &str) -> String {
 /// kept, as it is; and any other as Rust's debug form writes it past a
 /// string's start, so one that wouldn't print as itself, such as a mark
 /// drawn around what follows, goes as its code, while a mark extending
-/// the character before stays as it is. The list of quotes can't hold
-/// every shape a reader might take for one.
-fn escaped(each: char) -> String {
+/// the character before stays as it is. Written `after` a space or ASCII
+/// punctuation, our own quote and an escape's end among them, a mark
+/// rides no letter and could draw a quote, so it goes as its code too.
+/// The list of quotes can't hold every shape a reader might take for one.
+fn escaped(each: char, after: char) -> String {
     match each {
         '\\' | '"' => format!("\\{each}"),
         '\u{AB}'
@@ -1142,6 +1145,9 @@ fn escaped(each: char) -> String {
             format!("\\u{{{:x}}}", u32::from(each))
         }
         '\'' | '\u{200C}' | '\u{200D}' => each.to_string(),
+        _ if after.is_whitespace() || after.is_ascii_punctuation() => {
+            each.escape_debug().collect()
+        }
         _ => format!("a{each}").escape_debug().skip(1).collect(),
     }
 }
