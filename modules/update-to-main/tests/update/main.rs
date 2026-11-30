@@ -4485,6 +4485,14 @@ fn a_hosted_ask_at_self_reads_its_pin_through_the_host_s_api() {
 #[test]
 fn a_hosted_ask_at_self_the_api_cant_give_fails_and_nothing_is_built() {
     let world = unfetchable();
+    let one = world.hosted_commit("one", None);
+    world.answer();
+    let running = world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
     let pinned = world.hosted_commit("pinned", None);
     world.hosted_commit("newer", None);
     world.answer();
@@ -4499,6 +4507,32 @@ fn a_hosted_ask_at_self_the_api_cant_give_fails_and_nothing_is_built() {
         "failed for another reason: {why}"
     );
     assert_eq!(world.builds(), built, "something was built");
+    assert_eq!(world.running(), running, "the machine moved");
+}
+
+/// A pin off main that only the host's API can show off main, the
+/// checkout holding neither it nor main's head, is refused by the API's
+/// word, with nothing fetched or built.
+#[test]
+fn a_hosted_ask_at_self_the_api_shows_off_main_is_refused() {
+    let world = unfetchable();
+    world.hosted_commit("one", None);
+    git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
+    let aside = world.hosted_commit("aside", None);
+    git(&world.origin, &["checkout", "--quiet", "main"]);
+    world.hosted_commit("newer", None);
+    world.answer();
+    world.system(&aside);
+    let built = world.builds();
+    let Line::Refused { why, .. } = world.update_at("self", &aside) else {
+        panic!("a pin the API shows off main wasn't refused")
+    };
+    assert!(
+        why.contains("isn't on main"),
+        "refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), built, "a pin off main was built");
+    assert!(!world.checkout_has(&aside), "main was fetched");
 }
 
 /// With no host's API, a pin the checkout lacks while main mayn't be
