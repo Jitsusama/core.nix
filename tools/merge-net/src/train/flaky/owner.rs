@@ -25,6 +25,9 @@ pub(super) enum Unowned {
     /// The red's base is the head the net last passed, so no merge came
     /// between them to own it.
     AtPassed,
+    /// The red's base is behind the head the net last passed, which holds
+    /// it, so no merge since that head led to the base either.
+    BehindPassed,
     /// git couldn't count the merges from the last passed head to the
     /// base, as when the checkout lacks either, for the reason it holds.
     Uncounted(String),
@@ -45,6 +48,10 @@ impl Unowned {
             }
             Self::AtPassed => format!(
                 "no owner of {check} is named, as its red's base is the head the net last passed"
+            ),
+            Self::BehindPassed => format!(
+                "no owner of {check} is named, as its red's base is behind the head the net last \
+                 passed, so no merge since that head led to it"
             ),
             Self::Uncounted(why) => format!(
                 "no owner of {check} is named, as git couldn't count the merges since the \
@@ -85,8 +92,15 @@ pub(super) fn owner_in(
         .ok_or(Unowned::NothingPassed)?;
     let range = format!("{passed}..{}", red.base);
     let since = merges_in(red.checkout, &range).map_err(Unowned::Uncounted)?;
+    // No merges since the last passed head is a base at that head or
+    // behind it, which the log tells apart.
     if since == 0 {
-        return Err(Unowned::AtPassed);
+        let at = commit_of(red.checkout, &passed)? == commit_of(red.checkout, red.base)?;
+        return Err(if at {
+            Unowned::AtPassed
+        } else {
+            Unowned::BehindPassed
+        });
     }
     let from = if since > MOST_OWNER_MERGES {
         format!("{}~{MOST_OWNER_MERGES}", red.base)
@@ -116,6 +130,22 @@ pub(super) fn owner_in(
         (None, Some(why)) => Err(Unowned::Unread(why)),
         (None, None) => Err(Unowned::NoMerge { looked, since }),
     }
+}
+
+/// The commit `rev` names in `checkout`, or, as git couldn't count from
+/// it, why git couldn't read it.
+fn commit_of(checkout: &Path, rev: &str) -> Result<String, Unowned> {
+    let ran = Command::new("git")
+        .args(["rev-parse", "--verify", &format!("{rev}^{{commit}}")])
+        .current_dir(checkout)
+        .output()
+        .map_err(|error| Unowned::Uncounted(format!("git couldn't be run: {error}")))?;
+    if !ran.status.success() {
+        return Err(Unowned::Uncounted(
+            String::from_utf8_lossy(&ran.stderr).trim().to_owned(),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&ran.stdout).trim().to_owned())
 }
 
 /// How many first-parent merges `range` holds in `checkout`, or why git

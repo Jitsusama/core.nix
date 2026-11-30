@@ -4976,6 +4976,26 @@ fn skipped_at(changed: &Changed, commit: &str) -> serde_json::Value {
     skipped[0].clone()
 }
 
+/// Whether `changed`'s Mac was asked to build, as its stand-in ssh writes
+/// down, before `running` ended or the minute an idle host takes, stretched
+/// by how busy this one is, passed. On 30 November a gate that never asked
+/// left a test looking for the build for 8.5 hours, and the lent builder it
+/// ran on held for all of them.
+fn the_mac_builds<T>(changed: &Changed, running: &std::thread::ScopedJoinHandle<'_, T>) -> bool {
+    let asking = test_pace::Timed::start();
+    loop {
+        let asked = changed.sent_to("mac");
+        if asked.iter().any(|line| line.contains("nix build")) {
+            return true;
+        }
+        if running.is_finished() || !asking.within(Duration::from_mins(1)) {
+            return false;
+        }
+        // Looked for often, since the build is held only 3 s.
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 #[test]
 fn a_mac_that_stalls_is_ended_and_kept_as_skipped() {
     // A Mac's comparison comes after the gate's own, so one that stalls
@@ -5048,21 +5068,14 @@ fn a_mac_that_stops_answering_as_it_compares_is_kept_as_skipped() {
     fs::write(changed.bin.join("holds-mac"), "3").unwrap();
     fs::write(changed.bin.join("fails-on-mac"), "").unwrap();
 
-    let ran = std::thread::scope(|scope| {
-        let running = scope.spawn(|| changed.run(&GATE).0);
-        // The Mac goes once its build has started there, which the
-        // stand-in ssh writes down as it's asked; looked for often, since
-        // the build is held only 3 s.
-        while !changed
-            .sent_to("mac")
-            .iter()
-            .any(|line| line.contains("nix build"))
-        {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+    let (built, ran) = std::thread::scope(|scope| {
+        let running = scope.spawn(|| changed.run_bounded(60, &GATE).0);
+        // The Mac goes once its build has started there.
+        let built = the_mac_builds(&changed, &running);
         drop(answering);
-        running.join().unwrap()
+        (built, running.join().unwrap())
     });
+    assert!(built, "the gate never asked the Mac to build: {ran:?}");
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let skipped = skipped_at(&changed, &head);
     assert_eq!(
@@ -5089,18 +5102,13 @@ fn a_mac_ssh_alone_reaches_is_asked_again_once_it_stops_answering_as_it_compares
     fs::write(changed.bin.join("holds-mac"), "3").unwrap();
     fs::write(changed.bin.join("fails-on-mac"), "").unwrap();
 
-    let ran = std::thread::scope(|scope| {
-        let running = scope.spawn(|| changed.run(&GATE).0);
-        while !changed
-            .sent_to("mac")
-            .iter()
-            .any(|line| line.contains("nix build"))
-        {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+    let (built, ran) = std::thread::scope(|scope| {
+        let running = scope.spawn(|| changed.run_bounded(60, &GATE).0);
+        let built = the_mac_builds(&changed, &running);
         fs::remove_file(changed.bin.join("ssh-reaches")).unwrap();
-        running.join().unwrap()
+        (built, running.join().unwrap())
     });
+    assert!(built, "the gate never asked the Mac to build: {ran:?}");
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let skipped = skipped_at(&changed, &head);
     assert_eq!(

@@ -18,7 +18,9 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::at_risk::{self, Repo};
-use super::{Class, DAY, Measure, count, first_owner, lines, locked, misses, seconds, short};
+use super::{
+    Class, DAY, Measure, cited, count, first_owner, lines, locked, misses, seconds, short,
+};
 // The probe runs and the switches are each named where they're kept, so
 // this reads the same records as their other readers.
 use crate::axes::probes::RECORD as PROBES;
@@ -89,6 +91,103 @@ pub fn read(
     let record = fs::read_to_string(state_home.join(SWITCHES)).unwrap_or_default();
     let running = named_running(&record, root).or_else(|| misses::running_generation(root));
     read_on(state_home, folder, checkouts, asks, now, running)
+}
+
+/// The measure as `read` has it, and before it whether each of its
+/// records is unread, as `records_unread` reads them.
+#[must_use]
+pub fn read_with_unread(
+    state_home: &Path,
+    folder: &Path,
+    checkouts: &[String],
+    asks: &str,
+    now: i64,
+    root: &Path,
+) -> [Measure; 3] {
+    let measure = read(state_home, folder, checkouts, asks, now, root);
+    let [runs, switches] = records_unread(&measure, asks, now);
+    [runs, switches, measure]
+}
+
+/// The key of the measure of the probe runs unread.
+pub const RUNS_UNREAD_KEY: &str = "asks-unproven-runs-unread";
+
+/// The key of the measure of the switch record unread.
+pub const SWITCHES_UNREAD_KEY: &str = "asks-unproven-switches-unread";
+
+/// What the measure says it's unjudged by while the probe runs can't be
+/// read.
+const RUNS_UNREAD: &str = "the probe runs unread";
+
+/// What the measure says it's unjudged by while the switch record can't
+/// be read.
+const SWITCHES_UNREAD: &str = "the switch record unread";
+
+/// Whether each record `m`, the measure read from the asks list `asks`
+/// at `now`, reads is unread while an ask names a probe, so it can judge
+/// none: the probe runs, then the switch record, each 1 if so, else 0,
+/// against none, keyed apart and owned by its writer, the probe runs by
+/// the probes' keeper and the switch record by who runs the switches, so
+/// one writer's open ask never holds the other's. While one is unread,
+/// every cell's ask is held and its clock stopped, so the outage is its
+/// writer's to mend, filed as any drag is and saying why, rather than
+/// left on the card with nobody asked (round 19 on #6835, F75 and F78).
+/// Before any ask names a probe no record is owed. Probe runs none has
+/// written are no tear until an ask naming a probe landed over the grace
+/// ago, by when its runner has had time to write one, so a record lost
+/// then is asked of the keeper. Cadence's own blindness is the hour's to
+/// mend, owed by neither. While the probe runs are unread the measure
+/// says only that, so the switch record's is unjudged, neither filed nor
+/// closed, until they read.
+#[must_use]
+pub fn records_unread(m: &Measure, asks: &str, now: i64) -> [Measure; 2] {
+    let latest = latest(asks);
+    let probed: Vec<&Value> = latest.values().filter(|ask| names_probe(ask)).collect();
+    let due = probed
+        .iter()
+        .filter_map(|ask| seconds(&ask["landed"]))
+        .any(|landed| landed <= now - GRACE);
+    let none_kept = format!("{RUNS_UNREAD}: {NONE_KEPT}");
+    let why = m
+        .says
+        .split_once(" (")
+        .and_then(|(_, why)| why.strip_suffix(')'))
+        .filter(|_| m.target.is_none() && !probed.is_empty());
+    let runs_unread = why.is_some_and(|why| why.starts_with(RUNS_UNREAD));
+    let runs = why.filter(|why| why.starts_with(RUNS_UNREAD) && (due || *why != none_kept));
+    let switches = why.filter(|why| why.starts_with(SWITCHES_UNREAD));
+    [
+        writer_asked(RUNS_UNREAD_KEY, RUNS_UNREAD, KEEPER, runs, true),
+        writer_asked(
+            SWITCHES_UNREAD_KEY,
+            SWITCHES_UNREAD,
+            cited::SWITCHES,
+            switches,
+            !runs_unread,
+        ),
+    ]
+}
+
+/// The measure keyed `key` of the record `record` unread, owned by its
+/// `writer`: 1 while unread, saying `why`, else 0, or unjudged while
+/// whether it reads isn't `known`, so an ask open on it stays open.
+fn writer_asked(key: &str, record: &str, writer: &str, why: Option<&str>, known: bool) -> Measure {
+    Measure {
+        key: key.to_owned(),
+        class: Class::Functional,
+        says: match why {
+            _ if !known => format!("asks-unproven: {record} unknown while {RUNS_UNREAD}"),
+            None => format!("asks-unproven: {record} while an ask names a probe"),
+            Some(why) => format!("asks-unproven judges no ask, {why}"),
+        },
+        now: if why.is_some() { 1.0 } else { 0.0 },
+        target: known.then_some(0.0),
+        owner: writer.to_owned(),
+        behind: why
+            .map(|why| format!("{why} · {writer}"))
+            .into_iter()
+            .collect(),
+    }
 }
 
 /// The highest generation the switch `record` names whose system, under
@@ -365,9 +464,9 @@ fn seen(
     // A record holding lines but no time read is one in another shape, not
     // none, so no pass is taken on it as if no switch had come.
     let switches_unread = match switches {
-        Err(why) => Some(format!("the switch record unread: {}", clean(why))),
+        Err(why) => Some(format!("{SWITCHES_UNREAD}: {}", clean(why))),
         Ok(_) if timed.is_empty() && record.lines().any(|l| !l.trim().is_empty()) => {
-            Some("the switch record unread: no line names when it ran".to_owned())
+            Some(format!("{SWITCHES_UNREAD}: no line names when it ran"))
         }
         Ok(_) => None,
     };
@@ -414,7 +513,7 @@ fn seen(
     }
     let says = "his asks landed over 2 h ago with no probe passing since";
     let unjudged = match (&runs, named) {
-        (Err(why), _) => Some(format!("the probe runs unread: {}", clean(why))),
+        (Err(why), _) => Some(format!("{RUNS_UNREAD}: {}", clean(why))),
         (Ok(_), false) => Some("no ask names a probe yet".to_owned()),
         (Ok(_), true) => switches_unread.or_else(|| {
             (counted == 0 && blinded > 0).then(|| format!("{SIGHTLESS} {blinded} of them are live"))

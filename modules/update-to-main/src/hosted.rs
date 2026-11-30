@@ -103,6 +103,102 @@ pub fn head(config: &Config, hosted: &Hosted, last: Option<&str>) -> Result<Stri
     Ok(head)
 }
 
+/// `own`, the commit an ask pins main to, once the host's main holds it,
+/// with root's copy made able to read it as `head` makes it able to read
+/// main's head; or why it's refused, when main doesn't hold it. The host's
+/// word on main's head, over TLS, is what makes the pin good: a commit main
+/// holds is one the host named, as its head's parents are. The pin is
+/// given back even when its folder is `last`'s, so it's judged against
+/// what the machine last switched to as any head is (`update::untrusted`).
+pub fn head_at(
+    config: &Config,
+    hosted: &Hosted,
+    own: &str,
+    last: Option<&str>,
+) -> Result<Result<String, String>, Failure> {
+    let account = run::account(&hosted.user)?;
+    let main = Repo::main(config);
+    git::make_copy(&main)?;
+    let token = token(hosted, &account)?;
+    let head = ask(config, &token)?;
+    borrow(config, hosted, &account)?;
+    // With no host to ask, only root's copy can show main holds the pin,
+    // so it's fetched first when it lacks either commit, and the ask fails
+    // when it mayn't be.
+    let unseen = !git::has(&main, own) || !git::has(&main, &head);
+    if hosted.api.is_none() && unseen {
+        if !may_fetch(hosted, &account) {
+            return Err(Failure::new(format!(
+                "{} hasn't both {} and main's head {}, {}",
+                hosted.checkout.display(),
+                git::short(own),
+                git::short(&head),
+                "no host's API is configured to ask, and main mayn't be fetched now"
+            )));
+        }
+        fetch(config, hosted, &account)?;
+    }
+    // A host whose answer fails can't show main holds the pin, so main is
+    // fetched, when it may be, for root's copy to walk instead, as a plain
+    // ask falls back to a fetch when the host's read fails.
+    let on_main = match holds(config, hosted, own, &head) {
+        Ok(on_main) => on_main,
+        Err(failure) if hosted.api.is_none() => return Err(failure),
+        Err(failure) if may_fetch(hosted, &account) => {
+            eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
+            fetch(config, hosted, &account)?;
+            holds(config, hosted, own, &head)?
+        }
+        Err(failure) => {
+            return Err(Failure {
+                why: format!("{}, and main mayn't be fetched now", failure.why),
+                ..failure
+            });
+        }
+    };
+    if !on_main {
+        return Ok(Err(crate::update::off_main(own, &head)));
+    }
+    if git::has(&main, own) {
+        return Ok(Ok(own.to_owned()));
+    }
+    // With no API, `holds` shows main holds the pin only from a copy that
+    // has it, so this is reached only if that ever changes, and fails
+    // rather than build a commit nothing vouched for.
+    let Some(api) = &hosted.api else {
+        return Err(Failure::new(format!(
+            "{} isn't in {}",
+            git::short(own),
+            hosted.checkout.display()
+        )));
+    };
+    match read::read_pin(config, hosted, api, &token, own, last) {
+        Ok(_) => return Ok(Ok(own.to_owned())),
+        // A pin neither the copy nor the host's API gives is fetched, when
+        // main may be; otherwise the ask fails, since taking another
+        // commit would build what it didn't ask for.
+        Err(failure) if may_fetch(hosted, &account) => {
+            eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
+        }
+        Err(failure) => {
+            return Err(Failure {
+                why: format!("{}, and main mayn't be fetched now", failure.why),
+                ..failure
+            });
+        }
+    }
+    fetch(config, hosted, &account)?;
+    if git::has(&main, own) {
+        Ok(Ok(own.to_owned()))
+    } else {
+        Err(Failure::new(format!(
+            "{} isn't in {} even after fetching main there",
+            git::short(own),
+            hosted.checkout.display()
+        )))
+    }
+}
+
 /// Says why main isn't read from the host, with what the read said, such
 /// as which answer curl failed on and its HTTP status, on one line, then
 /// what follows: `then`, a fetch or none. On 11 and 12 November a read
@@ -643,97 +739,5 @@ fn fetch_input(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn lock() -> Value {
-        serde_json::json!({
-            "root": "root",
-            "nodes": {
-                "root": { "inputs": { "private": "private_2", "followed": ["a", "b"] } },
-                "private_2": {
-                    "inputs": { "inner": "inner_3", "along": ["private"] },
-                    "locked": { "type": "git", "url": "https://example.com/p", "rev": "abc" },
-                },
-                "inner_3": { "locked": { "type": "github", "rev": "def" } },
-            },
-            "version": 7,
-        })
-    }
-
-    #[test]
-    fn an_input_is_found_by_the_name_the_flake_gives_it() {
-        let lock = lock();
-        assert_eq!(
-            locked(&lock, "private").unwrap()["url"],
-            "https://example.com/p"
-        );
-    }
-
-    #[test]
-    fn an_input_that_follows_another_or_isnt_there_isnt_found() {
-        let lock = lock();
-        for name in [
-            "followed",
-            "nowhere",
-            "private/along",
-            "private/nowhere",
-            "nowhere/inner",
-        ] {
-            assert!(locked(&lock, name).is_err(), "{name} was found");
-        }
-    }
-
-    #[test]
-    fn an_inputs_own_input_is_found_by_its_path_through_them() {
-        let lock = lock();
-        assert_eq!(locked(&lock, "private/inner").unwrap()["rev"], "def");
-    }
-
-    #[test]
-    fn only_a_whole_commit_id_is_a_commit() {
-        assert!(is_commit(&"a".repeat(40)));
-        assert!(is_commit(&"0".repeat(64)));
-        assert!(!is_commit("main"));
-        assert!(!is_commit(&format!("--{}", "a".repeat(38))));
-        assert!(!is_commit(&"a".repeat(41)));
-    }
-
-    #[test]
-    fn a_read_that_failed_says_what_curl_said() {
-        let failure = Failure {
-            why: "reading main's folder from the host failed (exit status: 22)".to_owned(),
-            lines: vec![
-                "https://host/api/git/trees/abc answered 404".to_owned(),
-                "curl: (22) The requested URL returned error: 404".to_owned(),
-            ],
-        };
-        assert_eq!(
-            fell_back(&failure, "so main is fetched instead"),
-            "update-to-main: reading main's folder from the host failed (exit status: 22): \
-             https://host/api/git/trees/abc answered 404; \
-             curl: (22) The requested URL returned error: 404, so main is fetched instead",
-            "the fallback should say what curl said, on one line"
-        );
-        assert_eq!(
-            fell_back(
-                &Failure::new("the host gave no answer"),
-                "so main is fetched instead"
-            ),
-            "update-to-main: the host gave no answer, so main is fetched instead",
-            "a failure with nothing said should read as before"
-        );
-        assert_eq!(
-            fell_back(&failure, "and main mayn't be fetched now"),
-            "update-to-main: reading main's folder from the host failed (exit status: 22): \
-             https://host/api/git/trees/abc answered 404; \
-             curl: (22) The requested URL returned error: 404, and main mayn't be fetched now",
-            "a read that isn't followed by a fetch should say what curl said too"
-        );
-    }
-
-    #[test]
-    fn the_fetch_reads_the_variable_the_lock_is_given_in() {
-        assert!(FETCH.contains(LOCKED));
-    }
-}
+#[path = "hosted_tests.rs"]
+mod tests;

@@ -168,7 +168,7 @@ fn an_owner_as_far_back_as_is_read_is_found() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-/// A finding names no owner for one of five reasons, and the train's log
+/// A finding names no owner for one of six reasons, and the train's log
 /// says which: a net that has passed nothing, a base that is the head it
 /// passed, and a base git can't count from read no merges at all, so they
 /// aren't said as merges read in vain.
@@ -211,6 +211,32 @@ fn why_no_owner_is_named_is_told_apart() {
             "no merge of the 1 since the last passed head owns a",
         ],
         "a range never read, or read in vain, wasn't said as such"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// A red whose base main has since passed beyond counts no merges since
+/// the last passed head, as one at that head does, but isn't at it: the
+/// train's log said it was, sending whoever read it to the wrong commit.
+#[test]
+fn a_base_behind_the_last_passed_head_is_said_behind_it() {
+    let (root, checkout, passed, twelve) = net_past_twelve("merge-net-owner-behind");
+    fs::write(
+        root.join("state.json"),
+        json!({ "passed": twelve }).to_string(),
+    )
+    .unwrap();
+    let unowned = owner_at(&root, &checkout, &passed);
+    assert_eq!(
+        unowned,
+        Err(Unowned::BehindPassed),
+        "a red behind the head the net last passed was said to be at it"
+    );
+    assert_eq!(
+        unowned.unwrap_err().said("a"),
+        "no owner of a is named, as its red's base is behind the head the net last passed, \
+         so no merge since that head led to it",
+        "a red behind the last passed head wasn't said to be behind it"
     );
     fs::remove_dir_all(&root).unwrap();
 }
