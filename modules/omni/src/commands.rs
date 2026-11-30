@@ -167,7 +167,7 @@ pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, F
     };
     let Some(noun) = noun else {
         return if words.len() == 1 {
-            Ok(Answer::Say(brief(help, context)?))
+            Ok(Answer::Say(listed(help, context)?))
         } else {
             Err(
                 Failure::new(Exit::Bug, "omni reached a line it has no route for")
@@ -177,14 +177,17 @@ pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, F
     };
     match bare_runs(noun) {
         Some(runs) => Ok(run(runs)),
-        None => Ok(Answer::Say(brief(help, context)?)),
+        None => Ok(Answer::Say(listed(help, context)?)),
     }
 }
 
-/// The brief help of what the words name, as a part typed alone shows it.
-fn brief(help: &Help, context: &Context) -> Result<String, Failure> {
+/// The whole help of what the words name, as a part typed alone shows it:
+/// the brief help shows only the examples, and a part alone is typed to
+/// see its nouns, as a noun with nothing to run alone is to see its
+/// actions.
+fn listed(help: &Help, context: &Context) -> Result<String, Failure> {
     let shown = tree::walk(help, &context.args)?.shown();
-    let mut text = shown.brief(&context.out, context.room);
+    let mut text = shown.text(&context.out, context.room);
     if !text.ends_with('\n') {
         text.push('\n');
     }

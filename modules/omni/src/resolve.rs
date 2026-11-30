@@ -67,10 +67,14 @@ pub fn plan(table: &Table, args: &[String]) -> Plan {
     let end = end.to_owned();
     match passed_on(&flags) {
         Ok(passed) => {
-            // A `--` just after the action only marks where the
-            // command's words start, so `omni cell list -- --help` asks
-            // the command for its help rather than omni.
-            let rest = rest.strip_prefix(&["--".to_owned()]).unwrap_or(rest);
+            // `omni cell list -- --help`, exactly, asks the command for
+            // its own help, so that `--` goes. Any other `--` is the
+            // command's own, passed on as typed, since a command such as
+            // secret-asks reads what follows one as words of its own.
+            let rest = match rest {
+                [dashes, word] if dashes == "--" && is_help(word) => &rest[1..],
+                _ => rest,
+            };
             let words = runs.iter().chain(&passed).chain(rest).cloned().collect();
             Plan::Run { words, end }
         }
@@ -112,11 +116,18 @@ pub fn is_flag(word: &str) -> bool {
 /// help or the version before the action, or help after it among only
 /// the shared flags, as `omni cell list --help --format json` does.
 fn asks_omni(flags: &[String], rest: &[String]) -> bool {
-    let help = |word: &String| word == "-h" || word == "--help";
-    if flags.iter().any(|flag| help(flag) || flag == "--version") {
+    if flags
+        .iter()
+        .any(|flag| is_help(flag) || flag == "--version")
+    {
         return true;
     }
-    rest.iter().any(help) && only_shared(rest)
+    rest.iter().any(|word| is_help(word)) && only_shared(rest)
+}
+
+/// Whether a word asks for help, as every command of ours reads it.
+fn is_help(word: &str) -> bool {
+    word == "-h" || word == "--help"
 }
 
 /// Whether words are the shared flags alone, each valued one with its value.

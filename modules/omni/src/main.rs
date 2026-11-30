@@ -18,6 +18,8 @@
 mod commands;
 mod resolve;
 mod table;
+#[cfg(test)]
+mod testing;
 
 use std::io;
 use std::os::unix::process::CommandExt as _;

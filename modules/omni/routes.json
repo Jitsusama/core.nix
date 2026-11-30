@@ -154,7 +154,6 @@
           "plural": "secrets",
           "about": "work secrets an agent asks for",
           "actions": [
-            { "name": "list", "runs": ["secret-asks", "received"], "about": "the asks received" },
             {
               "name": "ask",
               "runs": ["secret-asks", "ask"],
@@ -327,7 +326,11 @@
           "name": "keyboard",
           "plural": "keyboards",
           "about": "the keyboard's layout",
-          "actions": [{ "name": "show", "runs": ["ergodox"], "about": "the keyboard's layers" }]
+          "actions": [
+            { "name": "layer", "runs": ["ergodox", "layer"], "about": "locks a layer" },
+            { "name": "serial", "runs": ["ergodox", "serial"], "about": "the serial it answers" },
+            { "name": "flash", "runs": ["ergodox", "flash"], "about": "writes its firmware" }
+          ]
         },
         {
           "name": "call",
@@ -373,12 +376,15 @@
           "name": "location",
           "about": "where this machine is",
           "actions": [
-            { "name": "show", "runs": ["location"], "about": "where it's taken to be" },
-            { "name": "edit", "runs": ["location", "set"], "about": "says where it is" },
             {
-              "name": "follow",
-              "runs": ["clock-follows", "follow"],
-              "about": "has the clock follow it"
+              "name": "show",
+              "runs": ["clock-follows", "show"],
+              "about": "where the clock last moved"
+            },
+            {
+              "name": "restore",
+              "runs": ["clock-follows", "put-back"],
+              "about": "puts the zone back"
             }
           ]
         },
@@ -475,7 +481,6 @@
           "about": "the machine's health",
           "actions": [
             { "name": "show", "runs": ["health"], "about": "how the machine is" },
-            { "name": "watch", "runs": ["health", "follow"], "about": "follows it as it changes" },
             { "name": "memory", "runs": ["health", "memory"], "about": "where the memory went" },
             { "name": "died", "runs": ["health", "died"], "about": "what died, and why" },
             { "name": "busy", "runs": ["health", "busy"], "about": "what's keeping it busy" },
@@ -495,7 +500,11 @@
             },
             { "name": "shell", "runs": ["shell-weighs"], "about": "what the shell weighs" },
             { "name": "cadence", "runs": ["cadence"], "about": "how fast work lands" },
-            { "name": "key", "runs": ["pi-keys"], "about": "the keys agents hold" }
+            {
+              "name": "typing",
+              "runs": ["pi-keys", "sample"],
+              "about": "samples what a key typed into pi waits on"
+            }
           ]
         }
       ]

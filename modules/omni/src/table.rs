@@ -178,7 +178,7 @@ fn noun(value: &Value, part: &str) -> Result<Noun, String> {
             .map(|action| self::action(action, &name))
             .collect::<Result<Vec<_>, _>>()?,
     };
-    if whole.is_some() == !actions.is_empty() {
+    if whole.is_some() != actions.is_empty() {
         return Err(format!(
             "{name} needs either actions or a command it runs whole"
         ));

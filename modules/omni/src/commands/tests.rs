@@ -2,16 +2,7 @@ use serde_json::Value;
 use terminal_kit::{Environment, Exit, run};
 
 use super::{Answer, answer, help};
-use crate::table::Table;
-
-fn core() -> Table {
-    Table::read(include_str!("../../routes.json"))
-        .unwrap_or_else(|why| panic!("core's routes.json was refused: {why}"))
-}
-
-fn words(line: &str) -> Vec<String> {
-    line.split_whitespace().map(str::to_owned).collect()
-}
+use crate::testing::{core, words};
 
 /// What the kit answers a line, never starting omni's body.
 fn helped(line: &str) -> terminal_kit::Ending {

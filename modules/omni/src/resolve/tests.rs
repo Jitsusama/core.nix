@@ -1,14 +1,5 @@
 use super::{Plan, plan};
-use crate::table::Table;
-
-fn core() -> Table {
-    Table::read(include_str!("../../routes.json"))
-        .unwrap_or_else(|why| panic!("core's routes.json was refused: {why}"))
-}
-
-fn words(line: &str) -> Vec<String> {
-    line.split_whitespace().map(str::to_owned).collect()
-}
+use crate::testing::{core, words};
 
 fn planned(line: &str) -> Plan {
     plan(&core(), &words(line))
@@ -70,6 +61,18 @@ fn help_alone_after_the_action_is_omnis_and_among_words_the_commands() {
     assert_eq!(
         planned("cell list -- --help"),
         runs("mycelium cells --help", "list")
+    );
+}
+
+#[test]
+fn any_other_dashes_after_the_action_are_the_commands_own() {
+    assert_eq!(
+        planned("secret ask --item REF -- run --why --help"),
+        runs("secret-asks ask --item REF -- run --why --help", "ask")
+    );
+    assert_eq!(
+        planned("secret ask -- run --help"),
+        runs("secret-asks ask -- run --help", "ask")
     );
 }
 

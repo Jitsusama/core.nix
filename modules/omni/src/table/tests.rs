@@ -83,7 +83,7 @@ fn a_noun_with_neither_actions_nor_a_whole_command_is_refused() {
 
 #[test]
 fn a_route_that_runs_no_command_is_refused() {
-    let empty = table(DISK).replace(r#"["disk-guard", "status"]"#, r#"[]"#);
+    let empty = table(DISK).replace(r#"["disk-guard", "status"]"#, r"[]");
     assert_eq!(
         Table::read(&empty).err(),
         Some("disk show runs no command".to_owned())
