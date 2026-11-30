@@ -18,7 +18,10 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
     for folder in [
         "relay/tests/deep",
         "relay/src/far/tests",
+        "relay/src/near/tests",
         "planted/tests",
+        "faked/Cargo.toml",
+        "faked/tests",
         "tests/rules",
     ] {
         fs::create_dir_all(repo.join(folder)).unwrap();
@@ -31,7 +34,11 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         ("relay/src/far/tests/case.rs", "one\n"),
         ("relay/tests/relay.rs", "one\n"),
         ("relay/tests/deep/case.rs", "one\n"),
+        ("relay/src/near/tests/x.rs", "one\n"),
         ("planted/tests/lib.rs", "one\n"),
+        // A folder named as a crate's file is no crate.
+        ("faked/Cargo.toml/x", "one\n"),
+        ("faked/tests/lib.rs", "one\n"),
         ("tests.rs", ""),
         ("tests/rules/x.rs", "one\n"),
     ] {
@@ -81,6 +88,7 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
     git_in(&repo, &["checkout", "-q", &reviewed]);
     fs::write(repo.join("planted/tests.rs"), "").unwrap();
     fs::write(repo.join("planted/tests/lib.rs"), "one\ntwo\n").unwrap();
+    fs::write(repo.join("relay/src/near/tests.rs"), "mod x;\n").unwrap();
     git_in(&repo, &["add", "."]);
     git_in(&repo, &["commit", "-qm", "marked"]);
     let marked = git_in(&repo, &["rev-parse", "HEAD"]);
@@ -92,11 +100,19 @@ fn a_head_moved_past_its_round_by_cargo_tests_alone_is_read() {
         !cargo_test(&repo, (&reviewed, &marked), "planted/tests/lib.rs"),
         "a marker standing only at the later commit made code a test"
     );
+    // Inside a crate too, where only the marker's own commits tell: it
+    // stands for both once it's at both.
+    assert!(
+        !cargo_test(&repo, (&reviewed, &marked), "relay/src/near/tests/x.rs")
+            && cargo_test(&repo, (&marked, &marked), "relay/src/near/tests/x.rs"),
+        "a test module's marker in a crate counted at one commit, or not at both"
+    );
     for (path, cargo) in [
         ("relay/tests/relay.rs", true),
         ("relay/tests/deep/case.rs", true),
         ("relay/src/far/tests/case.rs", true),
         ("planted/tests/lib.rs", false),
+        ("faked/tests/lib.rs", false),
         ("tests/rules/x.rs", false),
         ("relay/src/lib.rs", false),
         ("relay/tests/relay.txt", false),

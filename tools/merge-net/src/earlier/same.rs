@@ -407,10 +407,13 @@ fn cargo_test(repo: &Path, commits: (&str, &str), path: &str) -> bool {
     else {
         return false;
     };
+    // A file, not a folder of its name, since a folder named `Cargo.toml`
+    // would otherwise make the tests folder beside it a crate's.
     let holds = |file: &str| {
-        [commits.0, commits.1]
-            .iter()
-            .all(|commit| git_at(repo, &["cat-file", "-e", &format!("{commit}:{file}")]).is_ok())
+        [commits.0, commits.1].iter().all(|commit| {
+            git_at(repo, &["cat-file", "-t", &format!("{commit}:{file}")])
+                .is_ok_and(|kind| kind.trim() == "blob")
+        })
     };
     let parts: Vec<&str> = folder.split('/').collect();
     let within = |depth: usize, name: &str| {
