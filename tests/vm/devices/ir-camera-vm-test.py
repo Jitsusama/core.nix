@@ -171,12 +171,13 @@ def test_a_held_loopback_is_taken_not_added_beside(booted: BaseMachine) -> None:
     taking = f"Taking IR Camera at {held}, already there."
     took = f"journalctl -b -o cat -u ir-camera-loopback.service | grep -c -x -F '{taking}' || true"
     before = int(booted.succeed(took))
-    booted.succeed(
-        f"systemd-run --unit=holder -p Type=exec bash -c 'exec 3<{held}; exec sleep infinity'"
-    )
+    # systemd opens the node as the holder's input; systemd-run finds sleep by the caller's PATH,
+    # which a unit's own lacks.
+    booted.succeed(f"systemd-run --unit=holder -p Type=exec -p StandardInput=file:{held} sleep inf")
     try:
         booted.wait_until_succeeds(
-            f"readlink /proc/$(systemctl show -P MainPID holder.service)/fd/3 | grep -q -x {held}"
+            f"readlink /proc/$(systemctl show -P MainPID holder.service)/fd/0 | grep -q -x {held}",
+            timeout=LETTING_GO,
         )
         # Held, the node can't be deleted, so the stop's delete fails and the start finds it.
         booted.fail(f"v4l2loopback-ctl delete {held}")
