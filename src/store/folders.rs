@@ -262,7 +262,20 @@ impl Folders {
 
     /// `machine`'s claim, taken, or `None` while another holds it.
     fn held(&self, machine: &str) -> io::Result<Option<Held>> {
-        let lock = fs::File::create(self.claims.join(format!("{}.lock", safe(machine)?)))?;
+        use rustix::fs::{Mode, OFlags};
+        // Opened without waiting, so a FIFO in its place fails the take
+        // rather than holding it for a reader.
+        let lock = fs::File::from(rustix::fs::open(
+            self.claims.join(format!("{}.lock", safe(machine)?)),
+            OFlags::WRONLY | OFlags::CREATE | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+            Mode::from_raw_mode(0o666),
+        )?);
+        if !lock.metadata()?.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}.lock is no plain file", safe(machine)?),
+            ));
+        }
         match rustix::fs::flock(&lock, FlockOperation::NonBlockingLockExclusive) {
             Ok(()) => Ok(Some(Held(lock))),
             Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
@@ -754,7 +767,9 @@ impl Store for Folders {
 
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
         let file = self.claims.join(format!("{}.newer", safe(machine)?));
-        match fs::read_to_string(&file) {
+        match read_plain(&file).and_then(|bytes| {
+            String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        }) {
             Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -768,7 +783,7 @@ impl Store for Folders {
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
         let file = self.claims.join(format!("{}.linked", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+        mark_in(&file)
     }
 
     fn mark_linked(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -780,7 +795,7 @@ impl Store for Folders {
         let file = self
             .claims
             .join(format!("{}.admitted", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+        mark_in(&file)
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
@@ -792,10 +807,10 @@ impl Store for Folders {
         let Ok(name) = safe(machine) else {
             return BTreeSet::new();
         };
-        let Ok(text) = fs::read_to_string(self.claims.join(format!("{name}.held"))) else {
+        let Ok(text) = read_plain(&self.claims.join(format!("{name}.held"))) else {
             return BTreeSet::new();
         };
-        serde_json::from_str::<BTreeSet<String>>(&text)
+        serde_json::from_slice::<BTreeSet<String>>(&text)
             .unwrap_or_default()
             .into_iter()
             .filter(|id| sent_since(id, since))
@@ -1227,7 +1242,7 @@ impl Store for Folders {
 
     fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
         let file = self.claims.join(format!("{}{TOLD}", safe(machine)?));
-        match fs::read(&file) {
+        match read_plain(&file) {
             Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
                 io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -1492,7 +1507,38 @@ impl Owner {
 /// this kind; the mesh rewrites these files as it runs, so a file that
 /// fails now is read again at its next change.
 fn read<T: for<'de> Deserialize<'de>>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&fs::read(path).ok()?).ok()
+    serde_json::from_slice(&read_plain(path).ok()?).ok()
+}
+
+/// What the plain file at `path` holds. It is opened without waiting, so
+/// a FIFO in its place never holds the reader for a writer, and anything
+/// but a plain file reads as garbled.
+fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
+    use io::Read as _;
+    use rustix::fs::{Mode, OFlags};
+    let mut file = fs::File::from(rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )?);
+    if !file.metadata()?.is_file() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{} is no plain file", path.display()),
+        ));
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// The mark of a time the plain file at `path` holds, if it holds one.
+fn mark_in(path: &Path) -> Option<i64> {
+    std::str::from_utf8(&read_plain(path).ok()?)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// What is kept of a presence whose file had `stamp`, from its `read`: its
