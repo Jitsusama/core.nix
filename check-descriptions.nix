@@ -2933,9 +2933,12 @@
   '';
   necromass-is-left-by-each-ended-cell = ''
     a sweep writes one line into the humus for each pi session that has ended, with what its log,
-    the harness's record and its presence say of it, leaves a live, a parked and a still-written
-    session alone, writes a newer line for one resumed and ended again, and counts a day's cells
-    ended against those that left one
+    the harness's record and its presence say of it and how it ended in the mycelium's words,
+    leaves a live, a parked and a still-written session alone until thirty days unwritten drop
+    it, writes a newer line for one resumed and ended again, keeps what an older line of the
+    same end held when it writes one anew, holds little however long a line runs, counts a
+    day's cells ended and those that left their own words, and writes the line of a log from
+    elsewhere when asked, reading none of this machine's state for it
   '';
   necromass-is-reached-through-omni = ''
     a workstation's account reaches necromass only through omni: its program is on omni's own
@@ -2943,7 +2946,7 @@
   '';
   necromass-sweeps-in-the-background = ''
     a workstation's account sweeps for necromass every quarter of an hour in background.slice,
-    catching up on a quarter slept through
+    under a bound on its memory, catching up on a quarter slept through
   '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
