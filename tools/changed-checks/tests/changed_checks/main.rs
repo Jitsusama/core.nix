@@ -39,7 +39,8 @@ fn starting() -> MutexGuard<'static, ()> {
 /// commit's tree is `tree`'s, or `basetree`; asked to verify it, as keeping
 /// by tree does, git gives `tree.<commit>`'s, or one of the commit's own;
 /// the change from the base
-/// is `diff`, and the base holds the paths `based` lists.
+/// is `diff`, and the base holds the paths `based` lists. A commit's
+/// `flake.lock` is `lock.<commit>`, once a test writes it.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -68,7 +69,11 @@ case "$1" in
         if [ -n "$7" ]; then cat "$STAND_IN/diff.between" 2>/dev/null
         else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
       cat-file) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
-      show) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
+      show)
+        case "$4" in
+          *:flake.lock) cat "$STAND_IN/lock.${4%%:*}" 2>/dev/null || exit 128 ;;
+          *) cat "$STAND_IN/quarantine.json" 2>/dev/null || exit 128 ;;
+        esac ;;
     esac ;;
 esac
 "#;
@@ -202,8 +207,13 @@ echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
 /// nix-store as changed-checks asks it what takes the flake's source in:
 /// what `referrers` lists, once a test writes it, and else nothing; and,
 /// once asked of the copy of the source `nix store add` names, what
-/// `copy-referrers` lists too.
+/// `copy-referrers` lists too. Asked where a source with a NAR hash sits,
+/// it says `fixed.<hash>`, once a test writes it.
 const NIX_STORE: &str = r#"#!/bin/sh
+if [ "$1" = --print-fixed-path ]; then
+  cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
+  exit 0
+fi
 [ "$1 $2" = "--query --referrers-closure" ] || exit 1
 shift 2
 cat "$STAND_IN/referrers" 2>/dev/null

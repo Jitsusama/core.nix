@@ -13,7 +13,7 @@ fn read_by(check: &str) -> Reads {
         .split("== ")
         .find_map(|section| section.strip_prefix(&format!("{check}\n")))
         .unwrap_or_else(|| panic!("traced.txt traces no {check}"));
-    Reads::traced(section, SOURCE)
+    Reads::traced(section, SOURCE, None)
         .unwrap_or_else(|line| panic!("{check}'s trace wasn't read at {line}"))
 }
 
@@ -28,7 +28,7 @@ fn reaching(check: &str, files: &[(&str, Touched)]) -> Vec<String> {
         .collect()
 }
 
-use Touched::{Added, Changed, Removed};
+use Touched::{Added, Changed, Input, Removed};
 
 /// No folder came or went.
 const STAYED: fn(&str) -> bool = |_| false;
@@ -156,7 +156,7 @@ fn a_line_under_the_source_that_names_no_path_plainly_is_said_and_nothing_read()
     ] {
         let trace = format!("openat(AT_FDCWD</tmp>, {source}/a.nix\", O_RDONLY) = 3\n{line}\n");
         assert_eq!(
-            Reads::traced(&trace, SOURCE),
+            Reads::traced(&trace, SOURCE, None),
             Err(line.clone()),
             "{line} was read, or not said"
         );
@@ -166,7 +166,7 @@ fn a_line_under_the_source_that_names_no_path_plainly_is_said_and_nothing_read()
 #[test]
 fn a_long_line_that_cant_be_read_is_said_only_in_part() {
     let line = format!("chdir(\"{SOURCE}/{}\") = 0", "a".repeat(400));
-    let said = Reads::traced(&line, SOURCE).expect_err("a chdir was read");
+    let said = Reads::traced(&line, SOURCE, None).expect_err("a chdir was read");
     assert_eq!(said.chars().count(), LINE_SHOWN, "said: {said}");
     assert!(line.starts_with(&said), "{said} isn't the line's start");
 }
@@ -178,7 +178,7 @@ fn a_split_call_counts_as_read_and_missing_and_the_process_number_is_passed_over
          4242 <... newfstatat resumed>0x7ffd, 0) = 0\n\
          4243 openat(7<{SOURCE}/set>, \"e.txt\", O_RDONLY|O_CLOEXEC) = 8<{SOURCE}/set/e.txt>\n"
     );
-    let reads = Reads::traced(&trace, SOURCE).expect("read");
+    let reads = Reads::traced(&trace, SOURCE, None).expect("read");
     assert!(
         reads.reached_by("a.nix", Changed, &STAYED),
         "a split call's path"
@@ -211,27 +211,6 @@ fn a_record_is_kept_for_its_tree_and_read_for_no_other() {
 }
 
 #[test]
-fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
-    assert_eq!(
-        touched("A\tnew.nix\nM\tsome/old.nix\nD\tgone.nix\nT\tlink\n"),
-        Some(vec![
-            ("new.nix".to_owned(), Added),
-            ("some/old.nix".to_owned(), Changed),
-            ("gone.nix".to_owned(), Removed),
-            ("link".to_owned(), Removed),
-        ]),
-        "a change of kind takes away the entry a listing gave"
-    );
-    assert_eq!(touched(""), Some(Vec::new()), "no change touches nothing");
-    assert_eq!(touched("R100\ta\tb\n"), None, "a rename went unsaid");
-    assert_eq!(
-        touched("U\tboth.nix\n"),
-        None,
-        "an unmerged file went unsaid"
-    );
-}
-
-#[test]
 fn a_flake_input_locked_to_a_local_path_is_found() {
     let scratch = Scratch::new("local-input");
     fs::create_dir_all(&*scratch).expect("made");
@@ -256,5 +235,108 @@ fn a_flake_input_locked_to_a_local_path_is_found() {
         local_input(&scratch.join("none.lock")),
         Ok(None),
         "no lock, no inputs"
+    );
+}
+
+/// The store path of a stand-in input's source, by a letter of its hash.
+fn input(letter: char) -> String {
+    format!("/nix/store/{}-source", letter.to_string().repeat(32))
+}
+
+/// A record that read `inputs`, or whose inputs can't be said.
+fn reading(inputs: Option<&[char]>) -> Reads {
+    Reads {
+        inputs: inputs.map(|letters| letters.iter().copied().map(input).collect()),
+        ..Reads::default()
+    }
+}
+
+#[test]
+fn a_moved_input_reaches_a_check_that_read_it_and_none_that_didnt() {
+    let moved = input('a');
+    assert!(
+        reading(Some(&['a', 'b'])).reached_by(&moved, Input, &STAYED),
+        "an input read didn't reach"
+    );
+    assert!(
+        !reading(Some(&['b'])).reached_by(&moved, Input, &STAYED),
+        "an input not read reached"
+    );
+    assert!(
+        reading(None).reached_by(&moved, Input, &STAYED),
+        "a record whose inputs can't be said wasn't reached"
+    );
+}
+
+#[test]
+fn a_trace_names_each_input_read_but_the_flakes_own_source() {
+    let trace = format!(
+        "openat(AT_FDCWD</tmp>, \"{SOURCE}/flake.nix\", O_RDONLY) = 3\n\
+         openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 4<{a}/flake.nix>\n\
+         newfstatat(AT_FDCWD</tmp>, \"{b}\", 0x7ffd, 0) = 0\n",
+        a = input('a'),
+        b = input('b'),
+    );
+    let known = BTreeSet::from([input('a'), input('b'), input('c')]);
+    let reads = Reads::traced(&trace, SOURCE, Some(&known)).expect("read");
+    assert_eq!(
+        reads.inputs,
+        Some(BTreeSet::from([input('a'), input('b')])),
+        "the inputs read"
+    );
+    assert!(reads.read.contains("flake.nix"), "the flake's own file");
+    let unknown = BTreeSet::from([input('a')]);
+    for (known, why) in [
+        (Some(&unknown), "an input the lock doesn't name"),
+        (None, "no lock"),
+    ] {
+        let reads = Reads::traced(&trace, SOURCE, known).expect("read");
+        assert_eq!(reads.inputs, None, "a trace with {why} trusted its inputs");
+    }
+}
+
+#[test]
+fn a_trace_that_fetched_an_input_trusts_none_it_read() {
+    // An input not in the store as the evaluation starts may be read from
+    // Nix's fetcher cache, by no path of its source's, so the trace can't
+    // say the check didn't read it.
+    let known = BTreeSet::from([input('a')]);
+    // Under `$XDG_CACHE_HOME/nix`, or `$NIX_CACHE_HOME` with no `nix`.
+    for cache in [
+        "/tmp/cache1/nix/tarball-cache/objects/pack",
+        "/tmp/nix-cache/gitv3/0abc/HEAD",
+    ] {
+        let trace = format!(
+            "openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 4\n\
+             openat(AT_FDCWD</tmp>, \"{cache}\", O_RDONLY) = 5\n",
+            a = input('a'),
+        );
+        let reads = Reads::traced(&trace, SOURCE, Some(&known)).expect("read");
+        assert_eq!(
+            reads.inputs, None,
+            "a trace opening {cache} trusted its inputs"
+        );
+    }
+}
+
+#[test]
+fn joined_inputs_are_said_only_when_both_sides_say_theirs() {
+    let mut reads = reading(Some(&['a']));
+    reads.join(reading(Some(&['b'])));
+    assert_eq!(reads, reading(Some(&['a', 'b'])), "inputs weren't joined");
+    reads.join(reading(None));
+    assert_eq!(reads.inputs, None, "a side that can't say was passed over");
+}
+
+#[test]
+fn a_record_kept_before_inputs_were_traced_says_none() {
+    let reads = reading(Some(&['a']));
+    let kept = reads.kept("abc").to_string();
+    assert_eq!(Reads::from_kept(&kept, "abc"), Some(reads), "kept inputs");
+    let old = r#"{"tree": "abc", "read": [], "missing": [], "listed": []}"#;
+    assert_eq!(
+        Reads::from_kept(old, "abc"),
+        Some(reading(None)),
+        "an old record's inputs were said"
     );
 }

@@ -1,0 +1,382 @@
+use super::*;
+
+const ONE: Option<&str> = Some("one");
+
+/// A shell running `script`, as an aside.
+fn shell(script: &str) -> io::Result<Aside> {
+    let mut command = Command::new("sh");
+    command.args(["-c", script]);
+    Aside::start(command)
+}
+
+/// Whether `pid` runs: a zombie only waits to be reaped. Linux says
+/// so in /proc, which the build's sandbox always has.
+#[cfg(target_os = "linux")]
+fn runs(pid: &str) -> bool {
+    std::fs::read_to_string(format!("/proc/{pid}/stat")).is_ok_and(|stat| {
+        !stat
+            .rsplit(')')
+            .next()
+            .unwrap_or("")
+            .trim_start()
+            .starts_with('Z')
+    })
+}
+
+/// Whether `pid` is still there, zombie or not. A Mac has no /proc,
+/// and its build may not run ps, which macOS installs setuid, so this
+/// asks kill for signal 0, which only says whether the pid exists.
+#[cfg(not(target_os = "linux"))]
+fn runs(pid: &str) -> bool {
+    Command::new("kill")
+        .args(["-0", pid])
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|told| told.success())
+}
+
+/// Whether `pid` has ended. Linux tells a zombie apart at once.
+#[cfg(target_os = "linux")]
+fn ended(pid: &str) -> bool {
+    !runs(pid)
+}
+
+/// Whether `pid` has ended. kill can't tell a zombie from a live
+/// process, so launchd is given 5 s to reap what the aside left.
+#[cfg(not(target_os = "linux"))]
+fn ended(pid: &str) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while runs(pid) {
+        if Instant::now() > deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    true
+}
+
+/// What `file` holds once something has written it, within 10 s.
+fn written(file: &Path) -> String {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        match std::fs::read_to_string(file) {
+            Ok(held) if held.ends_with('\n') => return held,
+            _ if Instant::now() > deadline => panic!("nothing wrote {}", file.display()),
+            _ => std::thread::sleep(Duration::from_millis(20)),
+        }
+    }
+}
+
+#[test]
+fn the_aside_starts_only_once_a_head_is_kept() {
+    for said in [Ok(false), Err("the far side's run failed".to_owned())] {
+        let mut aside = None;
+        let mut started = false;
+        let kept = keep_beside(
+            &mut aside,
+            || said.clone(),
+            || {
+                started = true;
+                shell("exit 0")
+            },
+        );
+        assert_eq!(kept, said, "the keep says what it said");
+        assert!(
+            !started,
+            "no record was written, so nothing starts beside it"
+        );
+    }
+    let mut aside = None;
+    assert_eq!(
+        keep_beside(&mut aside, || Ok(true), || shell("exit 0")),
+        Ok(true)
+    );
+    assert!(aside.is_some(), "a kept head starts the aside");
+}
+
+#[test]
+fn the_aside_and_what_it_started_end_before_the_next_keep() {
+    let dir = std::env::temp_dir().join(format!("keep-aside-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let pids = dir.join("pids");
+    let script = format!("sleep 600 & echo $$ $! > {}; wait", pids.display());
+    let mut aside = None;
+    keep_beside(&mut aside, || Ok(true), || shell(&script)).unwrap();
+    let held = written(&pids);
+    let (leader, started) = held.trim().split_once(' ').unwrap();
+    assert!(
+        runs(leader) && runs(started),
+        "the aside and what it started run until the next keep"
+    );
+    let kept = keep_beside(
+        &mut aside,
+        || {
+            assert!(
+                ended(leader) && ended(started),
+                "the keep and the aside would share the one clone"
+            );
+            Ok(false)
+        },
+        || panic!("nothing was kept"),
+    );
+    assert_eq!(kept, Ok(false));
+    assert!(aside.is_none(), "nothing kept, so nothing beside it");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_keep_stands_when_its_aside_cannot_start() {
+    let mut aside = None;
+    let kept = keep_beside(&mut aside, || Ok(true), || Err(io::Error::other("gone")));
+    assert_eq!(
+        kept,
+        Ok(true),
+        "the record stands, and the aside is tried at the next keep"
+    );
+    assert!(aside.is_none(), "an aside that couldn't start isn't held");
+}
+
+#[test]
+fn an_asides_end_is_heard_and_it_is_let_go() {
+    let mut aside = Some(shell("exit 3").unwrap());
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let ended = loop {
+        if let Some(ended) = look_aside(&mut aside) {
+            break ended;
+        }
+        assert!(Instant::now() < deadline, "the aside's end went unheard");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(ended.code(), Some(3));
+    assert!(aside.is_none(), "an aside that ended is let go");
+}
+
+#[test]
+fn the_keeper_ends_once_another_build_is_installed() {
+    let dir = std::env::temp_dir().join(format!("keep-follow-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (old, new) = (dir.join("old"), dir.join("new"));
+    std::fs::write(&old, "").unwrap();
+    std::fs::write(&new, "").unwrap();
+    let installed = || std::fs::canonicalize(&new);
+    assert!(
+        !replaced(installed(), Ok(new.clone())),
+        "the build installed runs"
+    );
+    assert!(
+        replaced(installed(), Ok(old.clone())),
+        "an older build runs"
+    );
+    assert!(
+        replaced(installed(), Ok(dir.join("collected"))),
+        "the running build is gone from disk"
+    );
+    assert!(
+        !replaced(std::fs::canonicalize(dir.join("unread")), Ok(old)),
+        "nothing can be read of what's installed"
+    );
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_new_head_waits_until_it_has_stood() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    assert_eq!(keeper.due("a", ONE, start), None);
+    assert_eq!(keeper.due("a", ONE, start + STOOD / 2), None);
+    assert_eq!(keeper.due("a", ONE, start + STOOD), Some("a".to_owned()));
+}
+
+#[test]
+fn a_head_is_kept_by_the_second_look_at_it() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", ONE, start);
+    assert_eq!(
+        keeper.due("a", ONE, start + LOOK_EVERY),
+        Some("a".to_owned()),
+        "a head still there a look later waited longer, though most runs that paid for \
+         their base came within five minutes of it landing"
+    );
+}
+
+#[test]
+fn a_head_that_moves_on_starts_its_wait_again() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", ONE, start);
+    assert_eq!(
+        keeper.due("b", ONE, start + STOOD),
+        None,
+        "b was only just seen"
+    );
+    assert_eq!(
+        keeper.due("b", ONE, start + STOOD * 2),
+        Some("b".to_owned())
+    );
+}
+
+#[test]
+fn nothing_is_sent_with_no_builder_lent() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", None, start);
+    assert_eq!(keeper.due("a", None, start + STOOD), None);
+    assert_eq!(keeper.due("a", ONE, start + STOOD), Some("a".to_owned()));
+}
+
+#[test]
+fn a_kept_head_is_sent_again_only_to_another_builder() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", ONE, start);
+    keeper.kept("a", "one");
+    assert_eq!(keeper.due("a", ONE, start + STOOD * 30), None);
+    assert_eq!(
+        keeper.due("a", Some("two"), start + STOOD * 30),
+        Some("a".to_owned())
+    );
+}
+
+#[test]
+fn a_head_that_failed_waits_past_a_builders_idle_spell_unless_another_is_lent() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", ONE, start);
+    let tried = start + STOOD;
+    keeper.again("a", "one", tried + FAILED_AGAIN);
+    assert!(
+        FAILED_AGAIN > Duration::from_mins(15),
+        "a failed head waits past a builder's idle spell"
+    );
+    assert_eq!(keeper.due("a", ONE, tried + LOOK_EVERY), None);
+    assert_eq!(
+        keeper.due("a", Some("two"), tried + LOOK_EVERY),
+        Some("a".to_owned())
+    );
+    assert_eq!(
+        keeper.due("a", ONE, tried + FAILED_AGAIN),
+        Some("a".to_owned())
+    );
+}
+
+#[test]
+fn a_head_that_moves_on_is_sent_once_it_stands_whatever_failed_before() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", ONE, start);
+    keeper.again("a", "one", start + STOOD + FAILED_AGAIN);
+    let moved = start + STOOD + LOOK_EVERY;
+    keeper.due("b", ONE, moved);
+    assert_eq!(keeper.due("b", ONE, moved + STOOD), Some("b".to_owned()));
+}
+
+#[test]
+fn only_a_keep_nothing_took_is_sent_again_soon() {
+    assert_eq!(again_after(&Ok(true)), None, "a kept head waits for none");
+    assert_eq!(again_after(&Ok(false)), Some(UNANSWERED_AGAIN));
+    assert_eq!(
+        again_after(&Err("it wasn't sent to a builder".to_owned())),
+        Some(FAILED_AGAIN)
+    );
+}
+
+#[test]
+fn a_keep_some_builder_never_takes_waits_as_a_failure_after_its_soon_tries() {
+    let mut keeper = Keeper::default();
+    let now = Instant::now();
+    for _ in 0..SOON_TRIES {
+        assert_eq!(
+            keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+            UNANSWERED_AGAIN,
+            "a keep was held back before its soon tries ran out"
+        );
+    }
+    assert_eq!(
+        keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+        FAILED_AGAIN,
+        "a keep no builder ever takes was sent again soon without end"
+    );
+    assert_eq!(
+        keeper.retry("a", "one", now, UNANSWERED_AGAIN),
+        UNANSWERED_AGAIN,
+        "a keep waited out as a failure lost its soon tries"
+    );
+    assert_eq!(
+        keeper.retry("b", "one", now, UNANSWERED_AGAIN),
+        UNANSWERED_AGAIN,
+        "another head inherited the last one's tries"
+    );
+}
+
+#[test]
+fn a_head_nothing_took_is_sent_again_within_a_switch() {
+    let mut keeper = Keeper::default();
+    let start = Instant::now();
+    keeper.due("a", ONE, start);
+    let tried = start + STOOD;
+    keeper.again("a", "one", tried + UNANSWERED_AGAIN);
+    assert_eq!(keeper.due("a", ONE, tried + LOOK_EVERY), None);
+    assert_eq!(
+        keeper.due("a", ONE, tried + UNANSWERED_AGAIN),
+        Some("a".to_owned())
+    );
+}
+
+/// A folder for each lender in a fresh scratch folder, holding the
+/// store line given, or none.
+fn lenders(name: &str, lines: &[Option<&str>]) -> (PathBuf, Vec<PathBuf>) {
+    let root = std::env::temp_dir().join(format!(
+        "changed-checks-builders-{name}-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    let dirs = lines
+        .iter()
+        .enumerate()
+        .map(|(index, line)| {
+            let dir = root.join(index.to_string());
+            std::fs::create_dir_all(&dir).expect("a lender's folder is made");
+            if let Some(line) = line {
+                std::fs::write(dir.join("store"), format!("{line}\n")).expect("its store");
+            }
+            dir
+        })
+        .collect();
+    (root, dirs)
+}
+
+#[test]
+fn the_builders_change_when_any_lender_lends_afresh() {
+    let (root, dirs) = lenders("afresh", &[Some("a"), None, Some("c")]);
+    let also = env::join_paths([&dirs[2]]).expect("a path list");
+    let before = builders(&dirs[0], &dirs[1], Some(&also));
+    assert_eq!(before.as_deref(), Some("a\n-\nc"));
+    std::fs::write(dirs[2].join("store"), "d\n").expect("a new builder's store");
+    let after = builders(&dirs[0], &dirs[1], Some(&also));
+    assert_ne!(
+        before, after,
+        "a lender past the two lent afresh is kept again"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn an_empty_list_of_lenders_past_the_two_adds_none() {
+    let (root, dirs) = lenders("empty", &[Some("a"), Some("b")]);
+    let empty = std::ffi::OsString::new();
+    assert_eq!(
+        builders(&dirs[0], &dirs[1], Some(&empty)).as_deref(),
+        Some("a\nb"),
+        "an empty list read as a lender"
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn no_builders_are_kept_on_while_neither_of_the_two_stands() {
+    let (root, dirs) = lenders("none", &[None, Some(""), Some("c")]);
+    let also = env::join_paths([&dirs[2]]).expect("a path list");
+    assert_eq!(builders(&dirs[0], &dirs[1], Some(&also)), None);
+    let _ = std::fs::remove_dir_all(root);
+}
