@@ -3669,21 +3669,6 @@ pub(crate) mod tests {
             Some("skiff"),
             "tolerating isn't naming"
         );
-        // Rather a worker by name is naming it, as needing it is, since
-        // whoever may say one may say the other; rather the cloud isn't.
-        let workers = &realm[1..];
-        let mut rather = needing(Vec::new());
-        rather.prefers = vec![Need::Machine("lent".to_owned()), Need::Cloud];
-        assert_eq!(
-            placed(&place(&rather, workers)),
-            Some("lent"),
-            "work that would rather a worker by name names it"
-        );
-        rather.prefers = vec![Need::Cloud];
-        assert!(
-            matches!(place(&rather, workers), Placement::Refused { .. }),
-            "while rather the cloud names none"
-        );
         // A network the person's own machines reach now and then is theirs
         // too, whether or not its probe answers this minute.
         let mut laptop = machine("kestrel", "macos", 30, &[]);
@@ -3720,6 +3705,29 @@ pub(crate) mod tests {
                 Placement::Refused { .. }
             ),
             "where only workers are left, work naming none goes nowhere"
+        );
+    }
+
+    #[test]
+    fn work_that_would_rather_a_worker_by_name_names_it() {
+        let mut cloud = machine("cloud", "linux", 60, &["internet"]);
+        cloud.declared.as_mut().expect("declared").costs_money = true;
+        let mut lent = machine("lent", "linux", 60, &["internet"]);
+        let later = now() + jiff::SignedDuration::from_hours(8);
+        lent.declared.as_mut().expect("declared").leaves_at = Some(later);
+        let workers = [cloud, lent];
+        // Whoever may say it would rather a machine may say it needs it.
+        let mut rather = needing(Vec::new());
+        rather.prefers = vec![Need::Machine("lent".to_owned()), Need::Cloud];
+        assert_eq!(
+            placed(&place(&rather, &workers)),
+            Some("lent"),
+            "work that would rather a worker by name names it"
+        );
+        rather.prefers = vec![Need::Cloud];
+        assert!(
+            matches!(place(&rather, &workers), Placement::Refused { .. }),
+            "while rather the cloud names none"
         );
     }
 
