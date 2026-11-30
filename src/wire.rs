@@ -902,11 +902,20 @@ mod tests {
             machine: "kestrel".to_owned(),
             kind: crate::take::Kind::Mycelium,
             path: "/nix/store/abc-mycelium".into(),
+            from: None,
         };
         assert_eq!(
             serde_json::from_str::<Request>(said).expect("a take reads"),
             take,
             "{said}"
+        );
+        let for_tern = r#"{"Take":{"machine":"kestrel","kind":"mycelium","path":"/nix/store/abc-mycelium","from":"tern"}}"#;
+        assert!(
+            matches!(
+                serde_json::from_str::<Request>(for_tern),
+                Ok(Request::Take { from: Some(from), .. }) if from == "tern"
+            ),
+            "a link's end says which machine it asks for: {for_tern}"
         );
         assert_eq!(
             serde_json::to_string(&take).expect("a take writes"),

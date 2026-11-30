@@ -8572,8 +8572,9 @@ mod tests {
                 machine: "kestrel".to_owned(),
                 kind: crate::take::Kind::Mycelium,
                 path: "/nix/store/abc-mycelium".into(),
+                from: Some("tern".to_owned()),
             }),
-            "its node is asked to take it, on this machine"
+            "its node is asked to take it, on this machine, and told which machine asked"
         );
         let (reply, taken) = a_take_as_handed_on(realm("kestrel"), "tern").await;
         assert_eq!(

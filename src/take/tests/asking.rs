@@ -118,6 +118,31 @@ async fn a_harness_its_unit_refuses_is_refused_in_the_units_words() {
     );
 }
 
+#[tokio::test(start_paused = true)]
+async fn a_units_refusal_crosses_without_a_caches_secrets() {
+    let (tern, _, path) = with_a_harness_whose_unit_says();
+    let places = &tern.given.harness;
+    let before = harness::said_before(places);
+    harness::write(places, &path).expect("the ask is written");
+    let (_tells, mut moved) = mpsc::unbounded_channel();
+    std::fs::remove_file(places.asks.join("node-harness")).expect("the ask is read");
+    unit_says(
+        places,
+        &format!(
+            "refused {}: https://builder:hunter2@cache.example/abc.narinfo names no key",
+            path.display()
+        ),
+    );
+    assert_eq!(
+        harness::taken(places, (&path, before), &mut moved, WITHIN).await,
+        Err(format!(
+            "the harness's unit refused {}: https://-@cache.example/abc.narinfo names no key",
+            path.display()
+        )),
+        "what its cache is reached with isn't passed on"
+    );
+}
+
 // Paused, so the time a unit has is waited on no clock.
 #[tokio::test(start_paused = true)]
 async fn an_ask_nothing_reads_or_says_nothing_of_is_refused_saying_which() {

@@ -11,6 +11,7 @@ use super::*;
 
 mod asking;
 mod proving;
+mod telling;
 
 /// A machine's places for taking builds, in a folder of the test's own,
 /// with how many times its node was asked to restart.
