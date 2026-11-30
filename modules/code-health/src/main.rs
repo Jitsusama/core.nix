@@ -56,6 +56,7 @@ mod lints;
 mod measure;
 mod merges;
 mod notes;
+mod opening;
 mod options;
 mod reached;
 mod stale;
