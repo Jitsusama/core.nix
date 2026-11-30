@@ -186,10 +186,16 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     let ledger_at = folder.join("findings.jsonl");
     // Judged from the ledger as it stands before the lock, since judging
     // runs git and systemctl, and `cadence owe --done` waits on the lock
-    // (#7315's round, F84); a ledger that can't be read judges nothing.
-    let named = findings::read(&ledger_at)
-        .ok()
-        .and_then(|ledger| named_fixes(&mesh, &ledger, &folder, &state_home, checkouts, now));
+    // (#7315's round, F84). A peek sets nothing aside, which only a read
+    // under the lock may; one that can't be read judges nothing.
+    let named = named_fixes(
+        &mesh,
+        &findings::peek(&ledger_at),
+        &folder,
+        &state_home,
+        checkouts,
+        now,
+    );
     let _held = findings::lock(&ledger_at)?;
     let mut ledger = match findings::read(&ledger_at) {
         Ok(ledger) => ledger,

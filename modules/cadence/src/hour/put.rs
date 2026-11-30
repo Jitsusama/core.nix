@@ -37,8 +37,9 @@ const QUOTES: &str = "Words in double quotes outside backticks are others', repo
 /// F82).
 const ANSWER: &str = "land it by a date, move it with its cause and a new date, or close it \
                       with a reason. A reply is counted as given but moves nothing, unless \
-                      its line says a reply closes it: a line closes as it says, or once its \
-                      figure is back in, or, where it names a command, with that command";
+                      its line says a reply closes it: a line closes as its words say, or, \
+                      where they say nothing, once its figure is back in, or, where it names \
+                      a command, with that command";
 
 /// The questions to put, one per owner, from the `(owner, text)` pairs
 /// the hour filed; a line with no owner is put to nobody.
