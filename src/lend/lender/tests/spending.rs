@@ -375,7 +375,10 @@ async fn a_stream_let_go_before_its_upstream_answers_is_charged_its_asking_from_
         Some(from_the_cache),
         "each byte as a token read from the cache, none answered"
     );
-    assert!(from_the_cache * 10 < reserved, "{from_the_cache} against {reserved}");
+    assert!(
+        from_the_cache * 10 < reserved,
+        "{from_the_cache} against {reserved}"
+    );
     assert_eq!(lending.spent("agents-1"), from_the_cache);
 }
 
