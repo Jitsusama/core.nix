@@ -333,12 +333,16 @@ fn lock_of(hashes: (&str, &str)) -> String {
 fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated() {
     use std::fmt::Write as _;
     // The VM test opens input a's flake.nix, and nothing of b; with `e`, a
-    // source the lock doesn't name too, so it trusts none it read.
-    for (also, after, reached) in [
+    // source the lock doesn't name too, so it trusts none it read. Without
+    // each check's record alone, the VM tests' own record judges them.
+    for ((also, after, reached), alone) in [
         (None, ("a1", "b2"), false),
         (None, ("a2", "b1"), true),
         (Some('e'), ("a1", "b2"), true),
-    ] {
+    ]
+    .into_iter()
+    .flat_map(|case| [(case, true), (case, false)])
+    {
         let stand_in = StandIn::new("reads-input");
         stand_in.checks("base", BASE);
         let mut opened = String::new();
@@ -361,6 +365,16 @@ fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated()
         fs::write(stand_in.path("lock.0123456789abcdef0123"), &before).expect("written");
         let ran = stand_in.run(&KEEPING);
         assert!(ran.status.success(), "{}", text(&ran.stderr));
+        assert_eq!(
+            text(&ran.stderr)
+                .contains("a record keeps no inputs, since it read a source the lock doesn't name"),
+            also.is_some(),
+            "with {also:?} read, the keep said why it trusted no input: {}",
+            text(&ran.stderr)
+        );
+        if !alone {
+            fs::remove_file(stand_in.path(ALONE)).expect("each check's record removed");
+        }
         stand_in.checks("working", WORKING);
         fs::write(stand_in.path("diff"), "M\tflake.lock\n").expect("written");
         fs::create_dir_all(stand_in.path("repo")).expect("made");
@@ -370,21 +384,29 @@ fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated()
 
         assert!(ran.status.success(), "{}", text(&ran.stderr));
         // Each check, VM test or not, is kept from the base where the
-        // lock reaches nothing it read, so neither is said as changed.
-        let read = if reached {
-            "changed  a\nchanged  vm-x\n"
+        // lock reaches nothing it read, so neither is said as changed; an
+        // ordinary check with no record alone is evaluated, and so is.
+        let a = if reached || !alone {
+            "changed  a\n"
         } else {
             ""
         };
+        let vm = if reached { "changed  vm-x\n" } else { "" };
         assert_eq!(
             text(&ran.stdout),
-            format!("KIND     CHECK\nadded    new\n{read}removed  gone\n"),
-            "moving {after:?} with {also:?} read should reach the VM test: {reached}"
+            format!("KIND     CHECK\nadded    new\n{a}{vm}removed  gone\n"),
+            "moving {after:?} with {also:?} read, alone {alone}, should reach the VM test: \
+             {reached}"
         );
+        let kept = if alone {
+            "reaches nothing the other "
+        } else {
+            "the change reaches nothing x86_64-linux's 1 VM tests read at 0123456789ab"
+        };
         assert_eq!(
-            text(&ran.stderr).contains("reaches nothing the other "),
+            text(&ran.stderr).contains(kept),
             !reached,
-            "moving {after:?} with {also:?} read kept the VM test: {}",
+            "moving {after:?} with {also:?} read, alone {alone}, kept the VM test: {}",
             text(&ran.stderr)
         );
     }

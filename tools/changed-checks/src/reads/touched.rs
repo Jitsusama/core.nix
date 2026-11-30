@@ -68,6 +68,12 @@ fn inputs_apart(
         return touched;
     };
     let Some(moved) = moved() else {
+        // Said, since a bump costing every check again looks otherwise
+        // like one that reached them all.
+        eprintln!(
+            "changed-checks: {LOCK} moved more than where its inputs are locked, or an input \
+             that moved can't be placed, so it reaches every check"
+        );
         return touched;
     };
     touched.remove(at);

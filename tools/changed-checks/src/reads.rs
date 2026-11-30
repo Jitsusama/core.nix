@@ -118,6 +118,9 @@ impl Reads {
                     .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
             }
         }
+        if let Some(why) = inputs::distrusted(&inputs, known, fetched) {
+            inputs::say_distrusted(why);
+        }
         reads.inputs = inputs::trusted(inputs, known.filter(|_| !fetched));
         Ok(reads)
     }

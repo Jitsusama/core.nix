@@ -16,13 +16,10 @@ fn lock(hashes: (&str, &str)) -> String {
     )
 }
 
-/// Where a stand-in source with the NAR hash `hash` sits.
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "it stands in for nix-store, which may place nothing"
-)]
+/// Where a stand-in source with the NAR hash `hash` sits, as nix-store
+/// says: nowhere for an empty hash, which no source has.
 fn at(hash: &str) -> Option<String> {
-    Some(format!("/nix/store/{hash}-source"))
+    (!hash.is_empty()).then(|| format!("/nix/store/{hash}-source"))
 }
 
 #[test]
@@ -137,6 +134,48 @@ fn inputs_are_trusted_only_when_the_lock_names_each_and_one_was_read() {
         trusted(paths(&["one"]), None),
         None,
         "a lock that can't be read trusted inputs"
+    );
+}
+
+#[test]
+fn a_distrusted_trace_says_the_guard_that_refused_it() {
+    let paths = |hashes: &[&str]| -> BTreeSet<String> {
+        hashes.iter().filter_map(|hash| at(hash)).collect()
+    };
+    let known = paths(&["one", "two"]);
+    for (read, fetched, why) in [
+        (
+            paths(&["one"]),
+            true,
+            Some("its evaluation opened Nix's fetcher caches"),
+        ),
+        (
+            paths(&[]),
+            false,
+            Some("its evaluation read no input's source"),
+        ),
+        (
+            paths(&["three"]),
+            false,
+            Some("it read a source the lock doesn't name"),
+        ),
+        (paths(&["one"]), false, None),
+    ] {
+        assert_eq!(
+            distrusted(&read, Some(&known), fetched),
+            why,
+            "{read:?}, fetched {fetched}"
+        );
+        assert_eq!(
+            why.is_none(),
+            trusted(read, Some(&known).filter(|_| !fetched)).is_some(),
+            "a guard was said that trusted judged otherwise"
+        );
+    }
+    assert_eq!(
+        distrusted(&paths(&["three"]), None, true),
+        None,
+        "a lock that couldn't be placed is said where it's read"
     );
 }
 

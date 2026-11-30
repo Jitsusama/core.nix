@@ -301,9 +301,12 @@ fn a_trace_that_fetched_an_input_trusts_none_it_read() {
     // Nix's fetcher cache, by no path of its source's, so the trace can't
     // say the check didn't read it.
     let known = BTreeSet::from([input('a')]);
-    // Under `$XDG_CACHE_HOME/nix`, or `$NIX_CACHE_HOME` with no `nix`.
+    // Each cache under `$XDG_CACHE_HOME/nix`, or `$NIX_CACHE_HOME` with no
+    // `nix`.
     for cache in [
         "/tmp/cache1/nix/tarball-cache/objects/pack",
+        "/tmp/nix-cache/tarball-cache/objects/pack",
+        "/tmp/cache1/nix/gitv3/0abc/HEAD",
         "/tmp/nix-cache/gitv3/0abc/HEAD",
     ] {
         let trace = format!(

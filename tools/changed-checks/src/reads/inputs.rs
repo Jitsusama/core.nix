@@ -129,8 +129,48 @@ pub fn known(text: &str, stored: &dyn Fn(&str) -> Option<String>) -> Option<BTre
 /// own source, names, or nothing when one can't be said.
 pub fn known_at(source: &str) -> Option<BTreeSet<String>> {
     // A lock that can't be read knows no input, so none read is trusted.
-    let text = std::fs::read_to_string(std::path::Path::new(source).join("flake.lock")).ok()?;
-    known(&text, &stored)
+    let placed = std::fs::read_to_string(std::path::Path::new(source).join(LOCK))
+        .ok()
+        .and_then(|text| known(&text, &stored));
+    // Each record then keeps no inputs, and every lock bump costs every
+    // check again, which nothing else would say.
+    if placed.is_none() {
+        eprintln!(
+            "changed-checks: couldn't place every input {source}/{LOCK} names, so no record \
+             keeps the inputs it read, and a lock moving any reaches every check"
+        );
+    }
+    placed
+}
+
+/// Why a trace's inputs, `read` of the `known`, weren't trusted, when
+/// they weren't and the lock was read, as [`trusted`] judges.
+pub fn distrusted(
+    read: &BTreeSet<String>,
+    known: Option<&BTreeSet<String>>,
+    fetched: bool,
+) -> Option<&'static str> {
+    let known = known?;
+    if fetched {
+        Some("its evaluation opened Nix's fetcher caches")
+    } else if read.is_empty() {
+        Some("its evaluation read no input's source")
+    } else {
+        (!read.is_subset(known)).then_some("it read a source the lock doesn't name")
+    }
+}
+
+/// Say, once a run, why a record keeps no inputs, since every record
+/// losing them makes every lock bump reach each check again unseen, and a
+/// line for each of 1,317 checks would bury the rest.
+pub fn say_distrusted(why: &str) {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| {
+        eprintln!(
+            "changed-checks: a record keeps no inputs, since {why}, so a lock moving any \
+             reaches it (said for the first such record alone)"
+        );
+    });
 }
 
 /// What the change from `base` to `to`, a commit or, when none, the
