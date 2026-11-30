@@ -142,16 +142,18 @@ fn short_flags_run_together_are_refused_by_the_one_omni_wont_take() {
 
 #[test]
 fn the_kit_says_words_back_only_where_no_flag_is_refused() {
-    assert!(super::says_words(&words(
-        "--json -v cell lst --format json"
-    )));
-    assert!(super::says_words(&words("cell lst -- -wREASON")));
     // Help and version are omni's own, so they hold nothing private.
-    for line in ["-h cell lst", "--help cell lst", "--version"] {
-        assert!(super::says_words(&words(line)), "{line}");
+    for (line, says) in [
+        ("--json -v cell lst --format json", true),
+        ("cell lst -- -wREASON", true),
+        ("-h cell lst", true),
+        ("--help cell lst", true),
+        ("--version", true),
+        ("secret -wREASON akk", false),
+        ("cell --why=REASON lst", false),
+    ] {
+        assert_eq!(super::says_words(&words(line)), says, "{line}");
     }
-    assert!(!super::says_words(&words("secret -wREASON akk")));
-    assert!(!super::says_words(&words("cell --why=REASON lst")));
 }
 
 #[test]
