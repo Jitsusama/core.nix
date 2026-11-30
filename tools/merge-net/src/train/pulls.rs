@@ -473,6 +473,7 @@ mod tests {
             head: head.to_owned(),
             branch: format!("jitsusama/{head}"),
             at: 10,
+            shares: false,
         }
     }
 

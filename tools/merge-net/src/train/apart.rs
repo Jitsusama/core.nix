@@ -186,8 +186,18 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
     let built = flaky::built(&words);
     let added = flaky::added(&words);
     let named = |others: &[String]| lent.named(riders.checkout, ".", others);
-    let mut checks = flaky::checks_of(&failed, &built, &added, &named)
-        .ok_or_else(|| "a failed derivation is no check its gate built".to_owned())?;
+    // A failed derivation no check is named by, such as the package a
+    // failed check builds on, is left out: a rider falls only where its
+    // own build of a named check fails, so leaving one out can't drop a
+    // rider wrongly, and a3019013 halved on 30 November for want of it.
+    let mut checks: Vec<String> = flaky::placed(&failed, &built, &added, &named)
+        .ok_or_else(|| "a check the riders added could be judged as another".to_owned())?
+        .into_iter()
+        .flatten()
+        .collect();
+    if checks.is_empty() {
+        return Err("no failed derivation is a check its gate built".to_owned());
+    }
     checks.sort();
     checks.dedup();
     // A quarantined check failing beside another says nothing of the

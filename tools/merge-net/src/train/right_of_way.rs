@@ -148,7 +148,13 @@ pub fn gives_way(head: &str) -> Option<String> {
         return None;
     }
     let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).ok()?;
-    let boarded = super::offer(head, (!branch.is_empty()).then_some(branch)?.as_str())?;
+    // A head that gives way would merge as it stands, so main shares none
+    // of its files.
+    let boarded = super::offer(
+        head,
+        (!branch.is_empty()).then_some(branch)?.as_str(),
+        false,
+    )?;
     let since = match why {
         Yields::Held(since) => format!(
             "has held the right of way for {} minutes, since main moved beside a run of it \
@@ -362,6 +368,7 @@ mod tests {
                 head: format!("{rider:040}"),
                 branch: format!("rider-{rider}"),
                 at: 100,
+                shares: false,
             };
             super::super::board(root, &rider).unwrap();
         }

@@ -1,0 +1,53 @@
+//! The order riders ride in. A revert mends main, and a switch can wait
+//! on one change, so neither should wait behind every rider that boarded
+//! before it: a train of eleven riders runs about 46 minutes, and one that
+//! goes red halves before a late rider is reached. A rider is urgent when
+//! its branch is GitHub's revert branch, starting `revert-`, or when the
+//! train's file `urgent` names its head or its branch, one a line, with
+//! `#` starting a comment; urgent riders go first.
+//!
+//! A rider that boarded because main had moved its files since its pass
+//! (`Rider::shares`) goes last. On 30 November a3019013's wifid-shared-spells
+//! rider passed on a base without the file main then added beside it, and
+//! broke the eleven-rider candidate. Riding such riders last puts those
+//! that merge as they passed in a halving's first half, which then lands
+//! in one run. Within each of the three, riders keep the order they
+//! boarded in.
+
+use std::fs;
+use std::path::Path;
+
+use super::{Rider, folder};
+
+/// The branch GitHub's revert button opens a pull request from.
+const REVERT: &str = "revert-";
+
+/// Puts `riders`, in the order they boarded, in the order they ride,
+/// given the net's state folder `root`.
+pub(super) fn order(root: &Path, riders: &mut [Rider]) {
+    let named = named(root);
+    riders.sort_by_key(|rider| (!urgent(rider, &named), rider.shares));
+}
+
+/// Whether `rider` is urgent, given the heads and branches `named`.
+fn urgent(rider: &Rider, named: &[String]) -> bool {
+    rider.branch.starts_with(REVERT)
+        || named
+            .iter()
+            .any(|name| *name == rider.head || *name == rider.branch)
+}
+
+/// The heads and branches the train's file `urgent` names. A missing
+/// file names none, since most trains have no urgent rider.
+fn named(root: &Path) -> Vec<String> {
+    fs::read_to_string(folder(root).join("urgent"))
+        .unwrap_or_default()
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or_default().trim())
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

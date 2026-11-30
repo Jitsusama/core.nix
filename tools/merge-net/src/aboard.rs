@@ -48,7 +48,8 @@ pub fn boards(
         conflicts: &|| conflicts(commit, main),
         branch: &|| git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default(),
         drafted: &train::drafted,
-        offer: &|branch| train::offer(commit, branch),
+        // Only a head main moved files of since its pass boards here.
+        offer: &|branch| train::offer(commit, branch, true),
         fell: &|| train::fell_said(commit),
     })
 }

@@ -18,6 +18,19 @@ pub(in crate::train) fn checks_of(
     added: &BTreeSet<String>,
     named: &dyn Fn(&[String]) -> BTreeMap<String, String>,
 ) -> Option<Vec<String>> {
+    placed(failed, built, added, named)?.into_iter().collect()
+}
+
+/// The check each of the `failed` derivations builds, as `checks_of`
+/// places them, but `None` in the place of one no check is named by,
+/// such as a package a check builds on; none at all only when a check the
+/// riders added could be judged as another.
+pub(in crate::train) fn placed(
+    failed: &[String],
+    built: &[String],
+    added: &BTreeSet<String>,
+    named: &dyn Fn(&[String]) -> BTreeMap<String, String>,
+) -> Option<Vec<Option<String>>> {
     let by_name = |name: &str| {
         let check = name.strip_prefix(VM_RUN).unwrap_or(name);
         built
@@ -57,8 +70,10 @@ pub(in crate::train) fn checks_of(
     if shared {
         return None;
     }
-    failed
-        .iter()
-        .map(|name| by_name(name).or_else(|| named.get(name).cloned()))
-        .collect()
+    Some(
+        failed
+            .iter()
+            .map(|name| by_name(name).or_else(|| named.get(name).cloned()))
+            .collect(),
+    )
 }

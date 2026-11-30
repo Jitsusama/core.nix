@@ -140,6 +140,7 @@ fn rider(head: &str, at: u64) -> Rider {
         head: head.to_owned(),
         branch: format!("jitsusama/{head}"),
         at,
+        shares: false,
     }
 }
 

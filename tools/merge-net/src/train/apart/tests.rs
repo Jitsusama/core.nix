@@ -240,6 +240,30 @@ fn the_rider_whose_build_fails_alone_is_blamed_and_the_others_are_not() {
     );
 }
 
+/// On 30 November a3019013 failed wifid's package beside the checks built
+/// on it, and the package being no check sent eleven riders to halving.
+#[test]
+fn a_failed_derivation_no_check_is_named_by_is_left_out_of_the_builds() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let said = words(
+        &["the-site-reads-live", "other"],
+        &["wifid-0.1.0", "the-site-reads-live"],
+    );
+    let checkout = Checkout::new(&[]);
+    let (found, asked) = found("package", &said, &riding, &["b2"], &checkout);
+    let Found::Breaking(breaking) = found else {
+        panic!("a red beside a failed package wasn't built apart: {found:?}");
+    };
+    assert_eq!(breaking.len(), 1, "not one rider was blamed: {breaking:?}");
+    assert_eq!(breaking[0].0, "b2", "the rider failing alone wasn't blamed");
+    assert!(
+        asked
+            .iter()
+            .all(|(_, checks, _)| checks == &["the-site-reads-live".to_owned()]),
+        "a build asked for more than the check the candidate failed: {asked:?}"
+    );
+}
+
 /// A rider that mends a red main has passes where every other fails, so
 /// blaming those would drop every rider but the mend.
 #[test]
@@ -485,6 +509,7 @@ fn a_red_built_apart_badly_is_left_to_the_halving_unbuilt() {
         ("two", words(&["a"], &["a"]), &three[..2]),
         ("crowd", site_red(), &crowd[..]),
         ("unnamed", words(&["a"], &[]), &three[..]),
+        ("package", words(&["a"], &["wifid-0.1.0"]), &three[..]),
         (
             "vm",
             words(&["vm-desktop-shell"], &["vm-test-run-vm-desktop-shell"]),
