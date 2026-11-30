@@ -18,8 +18,8 @@ let
   harness = fetchFromGitHub {
     owner = "Jitsusama";
     repo = "agentic-harness.pi";
-    rev = "23435a62d8961bf47d5a5a274405f1509eda806e";
-    hash = "sha256-OWQZTc01dpxYmh0troh0H9PaNq5EnfOMz+s6ObcK4KQ=";
+    rev = "9708225e61e3ad06a5ce4c7f6563c8f45902015a";
+    hash = "sha256-25LpOHwaTEIn8NIWHsxGvdxGQXuhsS9a9T22h2Yu3gI=";
   };
   # The census (`pi-fence census`) loads yaml, the one package anything
   # pi-fence runs takes at run time; its other imports are only types. It
