@@ -632,7 +632,10 @@ mod tests {
         ] {
             assert_eq!(read(&file, NOW), Err(why.to_owned()), "{file}");
         }
-        let runtime = std::env::temp_dir().join(format!("cadence-budgets-{}", std::process::id()));
+        // An empty folder of its own, so no file another user planted at a
+        // guessable name is read as spend-watch's.
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let runtime = scratch.path().to_path_buf();
         assert_eq!(
             gather(Some(&runtime), NOW),
             Err("is missing, as while spend-watch's watch is held or it isn't running".to_owned()),

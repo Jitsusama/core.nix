@@ -153,8 +153,8 @@ fn git_at(repo: &Path, at: Option<&str>, args: &[&str]) -> String {
 
 #[test]
 fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
-    let repo = std::env::temp_dir().join(format!("cadence-tested-{}", std::process::id()));
-    std::fs::remove_dir_all(&repo).ok();
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let repo = scratch.path().join("tested");
     std::fs::create_dir_all(repo.join("src")).expect("a scratch history");
     git(&repo, &["init", "-q", "-b", "main"]);
     std::fs::write(repo.join("src/a.rs"), "fn the_cat_never_waits() {}\n").expect("a test");
@@ -202,7 +202,6 @@ fn a_test_is_found_in_its_path_at_the_revision_that_runs() {
             "a repository cadence doesn't follow wasn't read at its main"
         );
     }
-    std::fs::remove_dir_all(&repo).ok();
 }
 
 /// A checkout's main is its prefetched main where that holds its

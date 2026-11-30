@@ -226,8 +226,8 @@ mod tests {
 
     #[test]
     fn a_revert_or_quarantine_is_read_once_with_every_test_it_was_for() {
-        let findings = std::env::temp_dir().join(format!("cadence-reverts-{}", std::process::id()));
-        fs::create_dir_all(&findings).expect("the folder wasn't made");
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let findings = scratch.path().to_path_buf();
         let keep = |name: &str, finding: serde_json::Value| {
             fs::write(findings.join(name), finding.to_string()).expect("a finding wasn't kept");
         };
@@ -261,7 +261,6 @@ mod tests {
             failed(230, "vm-e", none.clone(), none),
         );
         let read = reverts(&findings, 100);
-        fs::remove_dir_all(&findings).expect("the folder wasn't cleared");
         assert_eq!(
             read,
             [

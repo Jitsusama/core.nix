@@ -64,8 +64,9 @@ pub fn run(folder: &Path, state_home: &Path, told: &Told, now: i64) -> io::Resul
     // found.
     let peeked = findings::peek(&kept_at).unwrap_or_else(|err| {
         eprintln!(
-            "cadence: no hours since a last read are read ahead of the ledger's lock, so \
-             each finding read again is found anew, its fix said before forgotten: {err}"
+            "cadence: the ledger couldn't be read ahead of its lock, so no hours since a \
+             last read are read; if the ledger reads once locked, each finding is found \
+             anew and any fix said for it before is forgotten: {err}"
         );
         Vec::new()
     });

@@ -256,8 +256,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_change_was_installed_when_current_last_moved() {
-        let place = std::env::temp_dir().join(format!("cadence-swapped-{}", std::process::id()));
-        std::fs::remove_dir_all(&place).ok();
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let place = scratch.path().join("swapped");
         std::fs::create_dir_all(place.join("versions/abc")).expect("a version");
         let mirror = place.join("mirror.git");
         assert_eq!(
@@ -313,6 +313,5 @@ mod tests {
             "a version current left after the time kept wasn't found by its commit, or one it \
              left before was"
         );
-        std::fs::remove_dir_all(&place).ok();
     }
 }

@@ -498,16 +498,18 @@ fn git(repo: &Path, args: &[&str]) {
     );
 }
 
-/// A scratch folder of its own, emptied of what a failed run left.
-fn scratch(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("cadence-{name}-{}", std::process::id()));
-    std::fs::remove_dir_all(&dir).ok();
-    dir
+/// A scratch folder of its own, unmade until a test makes it, in a
+/// temporary directory removed when the first is dropped, so no other
+/// user's folder of a guessable name stands in its place.
+fn scratch(name: &str) -> (tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempfile::tempdir().expect("a scratch folder");
+    let path = dir.path().join(name);
+    (dir, path)
 }
 
 #[test]
 fn a_patch_carries_a_change_as_merged_or_as_mains_own_line_left_it() {
-    let repo = scratch("versions");
+    let (_scratch, repo) = scratch("versions");
     std::fs::create_dir_all(&repo).expect("a scratch history");
     // The patches lie where core keeps them, and are named by their files.
     let [x, y, gone, later, backed] =
@@ -615,12 +617,11 @@ fn a_patch_carries_a_change_as_merged_or_as_mains_own_line_left_it() {
         state(&path, "0000000000000000000000000000000000000000", x).is_err(),
         "a commit git can't read was taken for one lacking the patch"
     );
-    std::fs::remove_dir_all(&repo).expect("the scratch history removed");
 }
 
 #[test]
 fn a_runtime_is_read_by_the_copies_it_keeps() {
-    let root = scratch("applied");
+    let (_scratch, root) = scratch("applied");
     assert_eq!(
         applied(&root),
         None,
@@ -632,7 +633,6 @@ fn a_runtime_is_read_by_the_copies_it_keeps() {
         applied(&root),
         Some(Applied::from([("x.patch".to_owned(), "new".to_owned())]))
     );
-    std::fs::remove_dir_all(&root).expect("the scratch runtime removed");
 }
 
 #[test]
@@ -700,7 +700,7 @@ fn a_unit_switched_in_when_a_switch_first_carried_it() {
 
 #[test]
 fn a_change_seen_running_is_kept_and_not_read_again() {
-    let folder = std::env::temp_dir().join(format!("cadence-ran-{}", std::process::id()));
+    let (_scratch, folder) = scratch("ran");
     std::fs::create_dir_all(&folder).expect("a scratch folder");
     let apart = Named {
         repo: "elsewhere".into(),
@@ -737,7 +737,6 @@ fn a_change_seen_running_is_kept_and_not_read_again() {
         unrun(&BTreeSet::from([core]), &repos, "", &folder).is_empty(),
         "a change kept as running was judged again, and could reopen its miss"
     );
-    std::fs::remove_dir_all(&folder).expect("the scratch folder removed");
 }
 
 /// The misses' checks and the fixes owners named are judged apart, so each
@@ -745,7 +744,7 @@ fn a_change_seen_running_is_kept_and_not_read_again() {
 /// only those of changes known to run.
 #[test]
 fn a_judging_keeps_the_first_installs_of_changes_it_didnt_judge() {
-    let folder = std::env::temp_dir().join(format!("cadence-firsts-{}", std::process::id()));
+    let (_scratch, folder) = scratch("firsts");
     std::fs::create_dir_all(&folder).expect("a scratch folder");
     let ran = Named {
         repo: "harness".into(),
@@ -780,5 +779,4 @@ fn a_judging_keeps_the_first_installs_of_changes_it_didnt_judge() {
         BTreeMap::from([("harness #1".to_owned(), 100)]),
         "a judging dropped another's first install, or kept one of a change known to run"
     );
-    std::fs::remove_dir_all(&folder).expect("the scratch folder removed");
 }
