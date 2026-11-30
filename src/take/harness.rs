@@ -16,8 +16,10 @@
 //! An ask still there after [`READ_WITHIN`] was read by nothing: the
 //! unit isn't there, the node says so and takes the ask away. An ask
 //! gone was read, and the node answers what the unit says of the path
-//! once it says it, in a file that wasn't there before the ask. Its
-//! check of a build may take as long as the node's own, so only
+//! once it says it, in a file that wasn't there before the ask. Each
+//! file is told from the one looked at last, never from the first, since
+//! a file system gives a file removed's number to a later one. Its check
+//! of a build may take as long as the node's own, so only
 //! [`SAID_WITHIN`] ends that wait, as a unit that died would.
 //!
 //! A machine whose unit says nothing anywhere, having no such folder,
@@ -157,8 +159,8 @@ enum Found {
 }
 
 /// What is found now of the ask for `path`, the unit's word having been
-/// `before` when it was written.
-fn found(places: &Places, path: &Path, before: Option<Written>) -> Found {
+/// `last` when it was looked at last, which is then what it is now.
+fn found(places: &Places, path: &Path, last: &mut Option<Written>) -> Found {
     if !places.said.is_dir() {
         return if resolves(places, path) {
             Found::Took
@@ -166,9 +168,13 @@ fn found(places: &Places, path: &Path, before: Option<Written>) -> Found {
             Found::Nothing
         };
     }
-    let word = said_before(places)
-        .filter(|written| Some(*written) != before)
+    // Against the one before it, which was there as this one was made,
+    // so the two are never one file; against the first it could be.
+    let now = said_before(places);
+    let word = now
+        .filter(|_| now != *last)
         .and_then(|_| std::fs::read_to_string(places.said.join(NAME)).ok());
+    *last = now;
     match word.as_deref().map(|word| said_of(word, path)) {
         Some(Some(found)) => found,
         _ if places.asks.join(NAME).exists() => Found::Nothing,
@@ -208,11 +214,12 @@ pub async fn taken(
     moved: &mut mpsc::UnboundedReceiver<()>,
     (unread, unsaid): (Duration, Duration),
 ) -> Result<(), String> {
-    let first = looked(places, (path, before), moved, unread, &[Found::Nothing]).await;
+    let mut last = before;
+    let first = looked(places, (path, &mut last), moved, unread, &[Found::Nothing]).await;
     let found = match first {
         Found::Read => {
             let waits = [Found::Nothing, Found::Read];
-            looked(places, (path, before), moved, unsaid, &waits).await
+            looked(places, (path, &mut last), moved, unsaid, &waits).await
         }
         found => found,
     };
@@ -253,17 +260,18 @@ pub async fn taken(
 
 /// What is found of the ask for `path` once it is none of `waits`,
 /// looking again each time `moved` says a folder did, or whatever is
-/// found when `within` has passed.
+/// found when `within` has passed; `last` is the unit's word as it was
+/// looked at last.
 async fn looked(
     places: &Places,
-    (path, before): (&Path, Option<Written>),
+    (path, last): (&Path, &mut Option<Written>),
     moved: &mut mpsc::UnboundedReceiver<()>,
     within: Duration,
     waits: &[Found],
 ) -> Found {
     let settled = async {
         loop {
-            let now = found(places, path, before);
+            let now = found(places, path, last);
             if !waits.contains(&now) {
                 return now;
             }
@@ -273,9 +281,10 @@ async fn looked(
             }
         }
     };
-    match tokio::time::timeout(within, settled).await {
+    let ended = tokio::time::timeout(within, settled).await;
+    match ended {
         Ok(now) => now,
-        Err(_) => found(places, path, before),
+        Err(_) => found(places, path, last),
     }
 }
 
