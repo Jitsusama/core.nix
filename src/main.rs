@@ -965,9 +965,16 @@ struct Node {
     /// before takes gives it as `MYCELIUM_TAKE_KEY` in the node's
     /// environment instead, which such a build ignores; the node then
     /// starts itself again without it there, so nothing it starts is
-    /// given it. Unnamed both ways, the node takes no build of mycelium.
+    /// given it. Unnamed both ways, or named as nothing there, the node
+    /// takes no build of mycelium.
     #[arg(long, value_name = "NAME:KEY", value_parser = mycelium::take::key)]
     take_key: Option<String>,
+    /// That what started this node counted its start on a build of
+    /// mycelium on trial, so the node counts none itself. A unit says
+    /// so as `MYCELIUM_START_COUNTED` in the node's environment, which
+    /// the node takes out of it as it does its key.
+    #[arg(long)]
+    start_counted: bool,
     #[command(flatten)]
     easing: EasesAsked,
     /// The machine this one borrows model calls from, through the link
@@ -2753,11 +2760,12 @@ fn starter_here() -> io::Result<Starter> {
 /// Runs this machine's node on `socket`, as `node` says, until it is asked
 /// to stop.
 fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
-    key_kept_from_what_it_starts(node.take_key.as_deref())?;
+    started_with_what_its_unit_said(&node)?;
     raise_open_files();
     let state = node.here.state.clone().unwrap_or_else(place::state);
     let mut builds = mycelium::take::Given::here(&state, Arc::new(restart_as_stopped));
     builds.key.clone_from(&node.take_key);
+    builds.counted = node.start_counted;
     let (socket, former) = node_sockets(&realm, named);
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
@@ -2868,30 +2876,39 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     ran
 }
 
-/// Where this node was given the key it takes mycelium by in its
-/// environment ([`mycelium::take::KEY_GIVEN`]), starts it again as it
-/// was asked for, with the key as its flag, unless `flagged` says it
-/// was given one so, and without it in its environment. Whatever the
-/// node starts inherits its environment, and a node a session started
-/// with the key there would take builds by it. It returns only where
-/// the node wasn't given it there.
+/// Where this node's unit said something of its start in its
+/// environment, starts the node again as it was asked for, with each
+/// said as its flag instead, unless `node` was given that flag too, and
+/// with none of it in its environment: the key it takes mycelium by
+/// ([`mycelium::take::KEY_GIVEN`]), which said as nothing is no key, and
+/// that its start was counted ([`mycelium::take::START_COUNTED`]).
+/// Whatever the node starts inherits its environment, and a node a
+/// session started with these there would take builds by the key, and
+/// count no start of its own. It returns only where the unit said
+/// nothing there.
 ///
 /// # Errors
 ///
 /// When what it was given is no key ([`mycelium::take::key`]), or the
 /// node can't be started again.
-fn key_kept_from_what_it_starts(flagged: Option<&str>) -> io::Result<()> {
+fn started_with_what_its_unit_said(node: &Node) -> io::Result<()> {
+    use mycelium::take::{KEY_GIVEN, START_COUNTED};
     use std::os::unix::process::CommandExt as _;
-    let Some(given) = std::env::var_os(mycelium::take::KEY_GIVEN) else {
+    let (key, counted) = (std::env::var_os(KEY_GIVEN), std::env::var_os(START_COUNTED));
+    if key.is_none() && counted.is_none() {
         return Ok(());
-    };
+    }
     let mut again = std::process::Command::new(std::env::current_exe()?);
     again
         .args(std::env::args_os().skip(1))
-        .env_remove(mycelium::take::KEY_GIVEN);
-    if flagged.is_none() {
-        let key = mycelium::take::key(&given.to_string_lossy()).map_err(io::Error::other)?;
+        .env_remove(KEY_GIVEN)
+        .env_remove(START_COUNTED);
+    if let Some(key) = key.filter(|key| !key.is_empty() && node.take_key.is_none()) {
+        let key = mycelium::take::key(&key.to_string_lossy()).map_err(io::Error::other)?;
         again.arg(format!("--take-key={key}"));
+    }
+    if counted.is_some() && !node.start_counted {
+        again.arg("--start-counted");
     }
     Err(again.exec())
 }

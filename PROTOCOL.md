@@ -3726,10 +3726,11 @@ the check of all it needs above, and a node started with no such key
 refuses every take of mycelium before nix runs. A unit starts
 whichever build its link names, and a build from before takes refuses
 a flag it doesn't know, so a unit gives the key as `MYCELIUM_TAKE_KEY`
-in the node's environment instead, which such a build ignores. A node
-given it there starts itself again with the key as its flag and
-without it in its environment, so nothing the node starts is given
-it. A take
+in the node's environment instead, which such a build ignores, and
+which set to nothing gives no key. A node given it there, or
+`MYCELIUM_START_COUNTED` below, starts itself again with each as its
+flag (`--take-key`, `--start-counted`) and with neither in its
+environment, so nothing the node starts is given them. A take
 has a floor, ordered by commit time, not by ancestry: the build says
 its revision, its commit's time in whole seconds, as the file
 `share/mycelium/revision`, inside the signed path, since a cache's

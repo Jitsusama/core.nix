@@ -113,13 +113,14 @@ const TAKES: &str = "frame Take";
 
 /// The variable a unit's own script sets as it starts a node whose
 /// start on a build on trial it counted, having pointed back itself
-/// where that was the second.
+/// where that was the second, as `mycelium node --start-counted` says
+/// it too.
 pub const START_COUNTED: &str = "MYCELIUM_START_COUNTED";
 
 /// The variable a unit gives a node the one key it takes mycelium by
 /// in, as `mycelium node --take-key` does. A unit starts whichever build
 /// its link names, and a build from before takes refuses a flag it
-/// doesn't know and ignores a variable.
+/// doesn't know and ignores a variable. Set to nothing, it gives no key.
 pub const KEY_GIVEN: &str = "MYCELIUM_TAKE_KEY";
 
 /// The most of nix's words a refusal carries, its last lines.
@@ -255,7 +256,8 @@ pub struct Given {
 
 impl Given {
     /// What this machine's node takes builds with, keeping its links and
-    /// the last take's ending under `state`, given no key yet.
+    /// the last take's ending under `state`, given no key yet, and
+    /// counting its own starts.
     #[must_use]
     pub fn here(state: &Path, restart: Restart) -> Self {
         Self {
@@ -267,7 +269,7 @@ impl Given {
             // Unknown, it is no build's, and a take then points back.
             runs: std::env::current_exe().unwrap_or_default(),
             key: None,
-            counted: std::env::var_os(START_COUNTED).is_some(),
+            counted: false,
             harness: harness::Places::here(),
             restart,
             busy: Arc::default(),
