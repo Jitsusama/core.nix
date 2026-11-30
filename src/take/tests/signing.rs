@@ -7,6 +7,17 @@ use super::*;
 /// The key a test's node was given, as nix writes one.
 pub(super) const KEY: &str = "house-1:a2V5";
 
+/// What nix is asked of `path` alone: whether the node's one key signed
+/// it, with no key trusted for being the machine's own to sign by,
+/// which its stand-in writes as the empty word it is.
+pub(super) fn asked_by_key(path: &Path) -> String {
+    format!(
+        "nix store verify --sigs-needed 1 --option trusted-public-keys {KEY} --option \
+         secret-key-files  {}",
+        path.display()
+    )
+}
+
 #[tokio::test]
 async fn a_build_signed_by_another_key_nix_trusts_isnt_taken_as_mycelium() {
     let tern = stood();
@@ -24,13 +35,10 @@ async fn a_build_signed_by_another_key_nix_trusts_isnt_taken_as_mycelium() {
         [
             format!(
                 "nix-store --add-root {} --realise {}",
-                tern.given.links.join("mycelium.taken").display(),
+                tern.given.links.join("mycelium.fetched").display(),
                 path.display()
             ),
-            format!(
-                "nix store verify --sigs-needed 1 --option trusted-public-keys {KEY} {}",
-                path.display()
-            ),
+            asked_by_key(&path),
         ],
         "the build alone is asked of the node's own key alone, before what it needs is \
          asked of every key nix trusts"

@@ -12,6 +12,7 @@ use super::*;
 mod asking;
 mod floor;
 mod proving;
+mod rooting;
 mod signing;
 mod telling;
 
@@ -99,8 +100,8 @@ impl Stood {
 
 /// A machine's places, with stand-ins for nix that say what they were
 /// asked: its `nix-store` fetches any path but one naming `unfetched`,
-/// and its `nix` finds any signed but one naming `unsigned`, each
-/// refusing in words of its own. Its `nix-store` fetches a path naming
+/// making the root it is asked to hold one by, and its `nix` finds any
+/// signed but one naming `unsigned`, each refusing in words of its own. Its `nix-store` fetches a path naming
 /// `slow` only once its fifo `held` has been written and let go. Its
 /// `nix` finds a path naming `stranger` signed by a key it trusts, and
 /// not by the one key it is asked of alone, the node's own. It
@@ -119,7 +120,8 @@ fn stood() -> Stood {
              echo 'warning: trying the cache' >&2; \
              echo \"error: path '$last' is required, but there is no substituter that can \
              build it\" >&2; exit 1;; \
-             *slow*) cat '{held}' > /dev/null;; esac\n"
+             *slow*) cat '{held}' > /dev/null;; esac\n\
+             case \"$1\" in --add-root) ln -sfn \"$last\" \"$2\";; esac\n"
         ),
     );
     crate::stand_in::program(
@@ -127,7 +129,7 @@ fn stood() -> Stood {
         &format!(
             "#!/bin/sh\necho \"nix $*\" >> '{asked}'\ncase \"$*\" in \
              *trusted-public-keys*stranger*) \
-             echo \"error: path '$8' is untrusted\" >&2; exit 1;; \
+             echo \"error: path '${{11}}' is untrusted\" >&2; exit 1;; \
              *trusted-public-keys*) ;; \
              *unsigned*) \
              echo \"error: path '$6' is untrusted\" >&2; exit 1;; \
@@ -280,6 +282,17 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
         [
             format!(
                 "nix-store --add-root {} --realise {}",
+                links.join("mycelium.fetched").display(),
+                path.display()
+            ),
+            signing::asked_by_key(&path),
+            format!(
+                "nix store verify --sigs-needed 1 --recursive {}",
+                path.display()
+            ),
+            format!("nix path-info --json {}", path.display()),
+            format!(
+                "nix-store --add-root {} --realise {}",
                 links.join("mycelium.before").display(),
                 before.display()
             ),
@@ -288,20 +301,11 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
                 links.join("mycelium.taken").display(),
                 path.display()
             ),
-            format!(
-                "nix store verify --sigs-needed 1 --option trusted-public-keys {} {}",
-                signing::KEY,
-                path.display()
-            ),
-            format!(
-                "nix store verify --sigs-needed 1 --recursive {}",
-                path.display()
-            ),
-            format!("nix path-info --json {}", path.display()),
         ],
-        "the build its link names is held against collection, then the path is fetched \
-         and held, checked as signed by the node's own key, and with all it needs by a key \
-         nix trusts, and asked what it is, with no key of the ask's"
+        "the path is fetched and held while it is checked: as signed by the node's own key \
+         and no key of the machine's own, with all it needs by a key nix trusts, and asked \
+         what it is, with no key of the ask's. Only then are the build its link names and \
+         the build itself held as the node's"
     );
     assert_eq!(
         tern.linked(),
