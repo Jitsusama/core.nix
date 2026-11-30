@@ -11,14 +11,17 @@
   ...
 }:
 onLinux {
-  # The relay binds to the loopback's device, whose job systemd fails at
-  # 90 s from when boot first asks for it, before the loopback's two
-  # minutes for udev start. The longer wait reaches the device only as a
-  # drop-in: written whole, the unit would replace the one udev makes.
+  # The relay binds to the loopback's device and starts after it, and
+  # systemd fails the device's job at 90 s from when boot first asks for
+  # it, before the loopback's wait for udev starts; the device's own
+  # timeout, the last one its drop-in sets, outlasts that wait, as the add
+  # script has it. The device exists only as udev tags the node for
+  # systemd under its name, and the timeout reaches it only as a drop-in:
+  # written whole, the unit would replace the one udev makes.
   ir-camera-device-outlasts-udevs-wait =
     let
-      inherit
-        ((bareNixos [
+      machine =
+        (bareNixos [
           self.nixosModules.ir-camera
           {
             jitsusama.irCamera = {
@@ -28,20 +31,44 @@ onLinux {
               height = 360;
             };
           }
-        ]).config.systemd
-        )
-        services
-        units
-        ;
+        ]).config;
+      inherit (machine.systemd) services units;
       device = "dev-ir\\x2dcamera.device";
       unit = units.${device} or { };
+      lines = text: map lib.trim (lib.splitString "\n" text);
+      # The seconds the first match of pattern in text's lines gives, with
+      # its unit, or of the last when last is set; 0 when none matches.
+      seconds =
+        pattern: last: text:
+        let
+          found = lib.filter (match: match != null) (map (builtins.match pattern) (lines text));
+          pick = if last then lib.last found else lib.head found;
+          scale = {
+            "" = 1;
+            s = 1;
+            min = 60;
+          };
+        in
+        if found == [ ] then 0 else lib.toInt (lib.head pick) * scale.${toString (lib.last pick)} or 0;
+      waited = seconds ".*/udevadm wait --timeout ([0-9]+)() .*" false (
+        services.ir-camera-loopback.serviceConfig.ExecStart.text or ""
+      );
+      allowed = seconds "JobRunningTimeoutSec=([0-9]+)(s|min)?" true (unit.text or "");
     in
     holds "ir-camera-device-outlasts-udevs-wait"
-      "the IR camera's device isn't given three minutes by a drop-in, or the relay doesn't bind to it"
+      (lib.concatStringsSep " " [
+        "the IR camera's device, given ${toString allowed} s, doesn't outlast the loopback's"
+        "${toString waited} s wait for udev by a drop-in, udev doesn't tag it for systemd,"
+        "or the relay doesn't bind to it and start after it"
+      ])
       (
-        unit.overrideStrategy or null == "asDropin"
-        && lib.hasInfix "JobRunningTimeoutSec=3min" unit.text or ""
+        unit.enable or false
+        && unit.overrideStrategy or null == "asDropin"
+        && waited > 0
+        && allowed > waited
+        && lib.hasInfix ''SYMLINK+="ir-camera", TAG+="systemd"'' machine.services.udev.extraRules
         && lib.elem device services.ir-camera.bindsTo
+        && lib.elem device services.ir-camera.after
       );
 
   # ir-camera's tests run as it builds: each sample's highest eight bits
