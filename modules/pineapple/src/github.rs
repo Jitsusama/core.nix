@@ -235,7 +235,9 @@ pub fn said(answer: &Value, thread: &Thread, kind: Kind) -> Vec<Said> {
     }
 }
 
-/// A pull request's or issue's opening: its title and description.
+/// A pull request's or issue's opening: its title and description, the
+/// title a line of the description's first paragraph, so agents named in
+/// it meet a stop asked there (the judge reads by paragraph).
 fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
     let title = answer["title"].as_str()?;
     let body = answer["body"].as_str().unwrap_or_default();
@@ -245,7 +247,7 @@ fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
         author: answer["user"]["login"].as_str()?.to_owned(),
         by_bot: by_bot(&answer["user"]),
         own: own(answer),
-        text: format!("{title}\n\n{body}"),
+        text: format!("{title}\n{body}"),
         at: seconds(answer["created_at"].as_str()?)?,
     })
 }
@@ -577,7 +579,7 @@ mod tests {
             "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
         let said = said(&answer, &pull(), Kind::Opening);
         assert_eq!(said[0].key, "github:example/shop#12:opening");
-        assert_eq!(said[0].text, "Stop\n\npineapple override");
+        assert_eq!(said[0].text, "Stop\npineapple override");
         assert_eq!(said[0].at, 1_700_000_000, "when it was opened");
     }
 

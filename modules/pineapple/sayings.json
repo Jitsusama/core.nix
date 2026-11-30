@@ -115,17 +115,31 @@
       "verdict": "stop-asked"
     },
     {
-      "name": "a stop three sentences from his robots asks nothing of them",
+      "name": "a stop and his robots anywhere in one paragraph ask, leaning toward telling him",
       "platform": "slack",
       "author": "U0OTHER002",
       "text": "<@U0JOEL0001> we should stop shipping on Fridays. I asked around. Most agree. The robots say you do.",
-      "verdict": "nothing"
+      "verdict": "stop-asked"
     },
     {
-      "name": "his robots three sentences before the stop ask nothing of them either",
+      "name": "short angry sentences between his agents and the stop part nothing",
       "platform": "slack",
       "author": "U0OTHER002",
-      "text": "<@U0JOEL0001> the robots say you agree. I asked around. Most agree. We should stop shipping on Fridays.",
+      "text": "<@U0JOEL0001> your agents broke main. Again. Seriously. Stop them.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a line holding only a link is no blank line",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your bots reopened our PRs again\n<https://github.com/example/repo/pull/12>\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a line of spaces is a blank line, so his robots a paragraph off ask nothing",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> should we stop the Friday deploys\n \u00a0\t\nthe robots say you'd know",
       "verdict": "nothing"
     },
     {

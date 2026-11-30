@@ -365,45 +365,46 @@ const AGENTS: [&str; 11] = [
 /// toward telling him when unsure, so only a name joined as a program's
 /// is passed over: one written in words, as "the guest agent", asks.
 ///
-/// The two words must also be in one paragraph, at most two sentences
-/// apart, as an ask aims one at the other: a post on 29 November opened
-/// "Stop using the console", said "According to the robots" in its next
-/// paragraph, and stood in his For You as an ask to stop everything
-/// until he dismissed it. Two sentences still count, since "Your bots
-/// reopened our PRs. Here's the latest. Please stop them." asks, and a
-/// row he didn't need costs him a press of d. Sentences are counted, not
-/// words, so a long ask still asks, and a Slack link or mention is taken
-/// out first, as it's no sentence of its own. A sentence ends only where
-/// a stop is plainly meant (`sentences`), so a dot in a version, a file
-/// or an address, a wrapped line or a list never parts an ask: when
-/// unsure, the two words stay together.
+/// The two words must also be in one paragraph, as an ask aims one at
+/// the other: a post on 29 November opened "Stop using the console",
+/// said "According to the robots" in its next paragraph, and stood in
+/// his For You as an ask to stop everything until he dismissed it. Only
+/// a blank line parts a paragraph, so a list, a pasted link or code, a
+/// quote or a short angry "Again." between the two never parts an ask:
+/// when unsure, the two words stay together, and a row he didn't need
+/// costs him a press of d. A Slack link or mention is taken out of each
+/// paragraph, keeping a link's label, as it's no words of the post's.
 fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
-    let sentences: Vec<(usize, bool, bool)> = sentences(&unlinked(own))
-        .iter()
-        .map(|(paragraph, sentence)| {
-            let names = joined_words(sentence);
-            let stopping = names
-                .iter()
-                .flatten()
-                .any(|word| STOPPING.contains(&word.as_str()));
-            let agents = names
-                .iter()
-                .filter(|name| name.len() == 1 || name.iter().all(ours))
-                .flatten()
-                .any(|word| AGENTS.contains(&word.as_str()));
-            (*paragraph, stopping, agents)
-        })
-        .collect();
-    sentences
-        .iter()
-        .enumerate()
-        .any(|(at, (paragraph, stopping, _))| {
-            *stopping
-                && sentences[at.saturating_sub(2)..sentences.len().min(at + 3)]
-                    .iter()
-                    .any(|(near, _, agents)| *agents && near == paragraph)
-        })
+    paragraphs(own).iter().any(|paragraph| {
+        let names = joined_words(&unlinked(paragraph));
+        let stopping = names
+            .iter()
+            .flatten()
+            .any(|word| STOPPING.contains(&word.as_str()));
+        let agents = names
+            .iter()
+            .filter(|name| name.len() == 1 || name.iter().all(ours))
+            .flatten()
+            .any(|word| AGENTS.contains(&word.as_str()));
+        stopping && agents
+    })
+}
+
+/// The paragraphs of `text`, parted only at a blank line, one holding
+/// nothing but spaces of any kind, read as written: a line holding only
+/// a link is no blank line, though its link is taken out later.
+fn paragraphs(text: &str) -> Vec<String> {
+    let mut found = vec![String::new()];
+    for line in text.lines() {
+        if line.trim().is_empty() {
+            found.push(String::new());
+        } else if let Some(paragraph) = found.last_mut() {
+            paragraph.push_str(line);
+            paragraph.push('\n');
+        }
+    }
+    found
 }
 
 /// `text` with Slack's links and mentions taken out: a span in angle
@@ -450,81 +451,6 @@ fn unlinked(text: &str) -> String {
     }
     kept.push_str(rest);
     kept
-}
-
-/// The sentences of `text`, each with the paragraph it's in, holding only
-/// those with a word in them. A blank line ends a paragraph, and with it
-/// a sentence. One ends otherwise only where a stop is plain: at a run of full
-/// stops, question or exclamation marks with a space and then a capital
-/// after it, unless the word before is a list's number, a lone letter or
-/// already holds a dot, as "1.", "A." or "e.g." do. When unsure the
-/// words stay together, leaning toward telling Joel: a dot inside v1.2.3
-/// or config.yaml parts nothing, nor does a wrapped line, a list, an
-/// ellipsis or an abbreviation, while "Fridays. I asked around. The
-/// robots" is three.
-fn sentences(text: &str) -> Vec<(usize, String)> {
-    let chars: Vec<char> = text.chars().collect();
-    let mut found = Vec::new();
-    let mut sentence = String::new();
-    let mut paragraph = 0;
-    for (at, &mark) in chars.iter().enumerate() {
-        let ends = matches!(mark, '.' | '!' | '?') && stops_here(&chars, at);
-        // Only spaces are passed over to the next line's end, so a run of
-        // blank lines costs a step each.
-        let blank = mark == '\n'
-            && chars[at + 1..]
-                .iter()
-                .find(|after| !matches!(after, ' ' | '\t' | '\r'))
-                == Some(&'\n');
-        sentence.push(mark);
-        if ends || blank {
-            found.push((paragraph, std::mem::take(&mut sentence)));
-        }
-        if blank {
-            paragraph += 1;
-        }
-    }
-    found.push((paragraph, sentence));
-    found
-        .into_iter()
-        .filter(|(_, sentence)| sentence.chars().any(char::is_alphanumeric))
-        .collect()
-}
-
-/// Whether the mark at `at` ends a sentence, as `sentences` says: the
-/// last of its run, a lone one or a single dot, with the text's end or a
-/// space and then a capital after it, and no list number, lone letter or
-/// dotted word before it. An ellipsis, two dots or more, ends nothing.
-fn stops_here(chars: &[char], at: usize) -> bool {
-    let marks = |c: &char| matches!(c, '.' | '!' | '?');
-    if chars.get(at + 1).is_some_and(marks) {
-        return false;
-    }
-    let first = chars[..at]
-        .iter()
-        .rposition(|c| !marks(c))
-        .map_or(0, |before| before + 1);
-    let run = &chars[first..=at];
-    if run.iter().filter(|c| **c == '.').count() > 1 {
-        return false;
-    }
-    let after = chars[at + 1..].iter().find(|c| !c.is_whitespace());
-    let spaced = chars.get(at + 1).is_none_or(|c| c.is_whitespace());
-    if !spaced || after.is_some_and(|c| !c.is_uppercase()) {
-        return false;
-    }
-    if run[0] != '.' {
-        return true;
-    }
-    let word_start = chars[..first]
-        .iter()
-        .rposition(|c| c.is_whitespace())
-        .map_or(0, |space| space + 1);
-    let word = &chars[word_start..first];
-    let letters = word.iter().filter(|c| c.is_alphabetic()).count();
-    let numbered = !word.is_empty() && word.iter().all(char::is_ascii_digit);
-    let lone = letters == 1 && word.len() == 1;
-    !(numbered || lone || word.contains(&'.'))
 }
 
 /// The words of `text` in lower case, those joined by a lone dash or
