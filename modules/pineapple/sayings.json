@@ -94,6 +94,27 @@
       "verdict": "stop-asked"
     },
     {
+      "name": "his agents named first and asked to stop a sentence later still ask",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents have pushed to our release branch four times in the last hour and broke the build each time. Can you stop them?",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a link between his bots and the stop parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your bots keep reopening <https://github.com/example/repo/pull/12|this pr> and <https://github.com/example/repo/pull/13>, please stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a stop two sentences from his robots asks nothing of them",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> we should stop shipping on Fridays. I asked around. The robots say you agree.",
+      "verdict": "nothing"
+    },
+    {
       "name": "wondering whether the safe word still works",
       "platform": "slack",
       "author": "U0OTHER001",

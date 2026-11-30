@@ -365,39 +365,81 @@ const AGENTS: [&str; 11] = [
 /// toward telling him when unsure, so only a name joined as a program's
 /// is passed over: one written in words, as "the guest agent", asks.
 ///
-/// The two words must also be near each other, as an ask aims one at the
-/// other: a post on 29 November opened "Stop using the console" and said
-/// "According to the robots" dozens of words later, and stood in his For
-/// You as an ask to stop everything until he dismissed it. Sentence marks
-/// don't part them, since "stop! Your robots keep pushing" asks.
+/// The two words must also be in one sentence or the next, as an ask
+/// aims one at the other: a post on 29 November opened "Stop using the
+/// console", said "According to the robots" two sentences later, and
+/// stood in his For You as an ask to stop everything until he dismissed
+/// it. The next sentence still counts, since "Your agents keep pushing.
+/// Can you stop them?" and "stop! Your robots keep pushing" both ask.
+/// Sentences are counted, not words, so a long ask still asks, and a link
+/// or a mention is taken out first, as it's no sentence of its own.
 fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
-    let names = joined_words(own);
-    let at = |wanted: &[&str], plain_only: bool| -> Vec<usize> {
-        let mut found = Vec::new();
-        let mut place = 0;
-        for name in &names {
-            let plain = name.len() == 1 || name.iter().all(ours);
-            for word in name {
-                if wanted.contains(&word.as_str()) && (plain || !plain_only) {
-                    found.push(place);
-                }
-                place += 1;
-            }
-        }
-        found
-    };
-    let stopping = at(&STOPPING, false);
-    let agents = at(&AGENTS, true);
-    stopping
+    let sentences: Vec<(bool, bool)> = sentences(&unlinked(own))
         .iter()
-        .any(|stop| agents.iter().any(|agent| stop.abs_diff(*agent) <= NEAR))
+        .map(|sentence| {
+            let names = joined_words(sentence);
+            let stopping = names
+                .iter()
+                .flatten()
+                .any(|word| STOPPING.contains(&word.as_str()));
+            let agents = names
+                .iter()
+                .filter(|name| name.len() == 1 || name.iter().all(ours))
+                .flatten()
+                .any(|word| AGENTS.contains(&word.as_str()));
+            (stopping, agents)
+        })
+        .collect();
+    sentences.iter().enumerate().any(|(at, (stopping, _))| {
+        *stopping
+            && sentences[at.saturating_sub(1)..sentences.len().min(at + 2)]
+                .iter()
+                .any(|(_, agents)| *agents)
+    })
 }
 
-/// How many words apart a word for stopping and one for his agents may
-/// be and still ask: "stop all of your robots" is four, and the window
-/// leans wider than that toward telling him, as he asked.
-const NEAR: usize = 6;
+/// `text` with its links and mentions taken out: a span in angle brackets
+/// as Slack sends one, keeping only a link's label after its bar, and any
+/// bare address, so that the dots in one never part a sentence.
+fn unlinked(text: &str) -> String {
+    let mut kept = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('<') {
+        kept.push_str(&rest[..start]);
+        let after = &rest[start + 1..];
+        let span = after.find('>').map(|end| &after[..end]);
+        let marked = |span: &str| span.starts_with(['@', '#', '!']) || span.contains("://");
+        if let Some(span) = span.filter(|span| marked(span)) {
+            kept.push(' ');
+            kept.push_str(span.split_once('|').map_or("", |(_, label)| label));
+            kept.push(' ');
+            rest = &after[span.len() + 1..];
+        } else {
+            kept.push('<');
+            rest = after;
+        }
+    }
+    kept.push_str(rest);
+    kept.split_inclusive(char::is_whitespace)
+        .map(|piece| {
+            if piece.contains("://") {
+                &piece[piece.trim_end().len()..]
+            } else {
+                piece
+            }
+        })
+        .collect()
+}
+
+/// The sentences of `text`, parted at a full stop, a question or an
+/// exclamation mark and a line's end, holding only those with a word in
+/// them, so "agents...they" is two sentences side by side, not four.
+fn sentences(text: &str) -> Vec<&str> {
+    text.split(['.', '!', '?', '\n'])
+        .filter(|sentence| sentence.chars().any(char::is_alphanumeric))
+        .collect()
+}
 
 /// The words of `text` in lower case, those joined by a lone dash or
 /// underscore with letters on both sides held together, as a program's
