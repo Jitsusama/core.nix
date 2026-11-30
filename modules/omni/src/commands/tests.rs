@@ -171,12 +171,13 @@ fn a_refused_flag_before_a_word_no_route_answers_goes_unsaid() {
 
 #[test]
 fn a_line_holding_a_word_that_isnt_text_says_none_back() {
+    // No flag here is refused, so only the word that isn't text keeps the
+    // line unsaid.
     let table = core();
     let line = vec![
-        OsString::from("-wREASON"),
-        OsString::from_vec(b"caf\xe9".to_vec()),
         OsString::from("cell"),
         OsString::from("end"),
+        OsString::from_vec(b"--why=caf\xe9".to_vec()),
     ];
     let ending = run_os(
         &help_for(&table, &line),
@@ -187,7 +188,7 @@ fn a_line_holding_a_word_that_isnt_text_says_none_back() {
     );
     assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
     assert!(
-        !ending.stderr.contains("REASON") && !ending.stderr.contains("caf"),
+        !ending.stderr.contains("caf") && !ending.stderr.contains("why="),
         "a line with a word that isn't text said its words: {}",
         ending.stderr
     );

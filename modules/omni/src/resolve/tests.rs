@@ -146,6 +146,10 @@ fn the_kit_says_words_back_only_where_no_flag_is_refused() {
         "--json -v cell lst --format json"
     )));
     assert!(super::says_words(&words("cell lst -- -wREASON")));
+    // Help and version are omni's own, so they hold nothing private.
+    for line in ["-h cell lst", "--help cell lst", "--version"] {
+        assert!(super::says_words(&words(line)), "{line}");
+    }
     assert!(!super::says_words(&words("secret -wREASON akk")));
     assert!(!super::says_words(&words("cell --why=REASON lst")));
 }
