@@ -911,7 +911,24 @@ def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
         "ended_by": "its owner",
         "ended": "2026-11-30T07:17:03+00:00",
     }, newest
+    # Asked again and told nothing, it keeps the cell and the hypha the humus holds of this
+    # end, and what it was told of who ended it and when is whoever asks's to say again.
+    assert machine.run("write", str(log), machine=elsewhere).returncode == 0
+    untold = json.loads(day.read_text().splitlines()[-1])
+    assert (untold["cell"], untold["hypha"], untold["how"]) == ("B8F3A2E4", QUEST, "lost"), untold
+    assert (untold["ended_by"], untold["earlier"]) == (None, None), untold
+    # Brought again once its session has gone on, its line names the one before.
+    machine.log("far", turn, assistant("2026-11-29T20:30:00.000Z", 0.1), written=time.time())
+    assert machine.run("write", str(log), machine=elsewhere).returncode == 0
+    longer = json.loads(day.read_text().splitlines()[-1])
+    # The one before is the humus's newest of that end, by the day each is filed under.
+    assert longer["earlier"] == {"ended": newest["ended"], "how": "ended by tending"}, longer
     assert machine.humus() == [], "a log from elsewhere left a line under this machine's name"
+
+
+def a_wrong_ask_for_a_log_from_elsewhere_writes_nothing(machine: Machine) -> None:
+    elsewhere = "a-cloud-machine"
+    log = machine.log("far", assistant("2026-11-29T20:00:00.000Z", 0.1))
     # A machine is a folder of the humus, and each way to ask wrongly is said as one.
     for wrong in (
         machine.run("write", str(log), machine=None),
@@ -931,8 +948,8 @@ def a_log_from_elsewhere_gets_its_line_when_asked(machine: Machine) -> None:
     unread = machine.run("write", str(folder), machine=elsewhere)
     assert unread.returncode == 1, unread
     assert unread.stderr.startswith("x the log couldn't be read\n"), unread.stderr
-    wrote = len(machine.humus(elsewhere))
-    assert wrote == len(("alone", "bare", "told")), "a wrong ask wrote a line"
+    wrote = machine.humus(elsewhere) + machine.humus()
+    assert wrote == [], f"a wrong ask wrote a line: {wrote}"
 
 
 def a_state_file_nothing_can_read_costs_no_other_its_line(machine: Machine) -> None:
@@ -1052,6 +1069,7 @@ def main() -> None:
         a_line_written_anew_keeps_what_the_older_held,
         a_days_count_is_of_cells_that_left_their_own_words,
         a_log_from_elsewhere_gets_its_line_when_asked,
+        a_wrong_ask_for_a_log_from_elsewhere_writes_nothing,
         a_state_file_nothing_can_read_costs_no_other_its_line,
         it_answers_as_a_command_does,
         # Last, since it reads the peak of every run before it.
