@@ -54,7 +54,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use slack_people::messages::Messages;
-use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals};
+use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals, Turn};
 use slack_people::rows::Words;
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
@@ -231,16 +231,16 @@ fn serve(
             // Crowding is judged only on a round mycelium took, so it's said
             // of what was named.
             if let Some(receptor) = &receptor {
-                let said = receptor.say(said, checked, std::process::id());
-                match (&said, refusals.after(said.is_err())) {
-                    (Err(why), Some(true)) => eprintln!(
+                let taken = receptor.say(said, checked, std::process::id());
+                match refusals.after(taken.as_ref().err().map(String::as_str)) {
+                    Some(Turn::Refused(why)) => eprintln!(
                         "<4>saying Slack's receptor: {why}; said again only once mycelium \
-                         takes it"
+                         takes it or refuses it otherwise"
                     ),
-                    (Ok(_), Some(false)) => eprintln!("<6>mycelium takes Slack's receptor again"),
-                    _ => {}
+                    Some(Turn::Taken) => eprintln!("<6>mycelium takes Slack's receptor again"),
+                    None => {}
                 }
-                if let Ok(crowded) = said
+                if let Ok(crowded) = taken
                     && crowding.starts(crowded)
                 {
                     eprintln!(

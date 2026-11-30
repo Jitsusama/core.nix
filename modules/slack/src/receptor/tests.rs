@@ -168,6 +168,7 @@ fn only_a_pull_request_by_its_number_is_a_change() {
         "https://code.example/acme/world/pull/3/files/more",
         "https://code.example/acme/world/pull/3/commits/not-a-commit",
         "https://code.example/acme/world/pull/3//",
+        "https://code.example/acme/world/pull/3/commits//",
         "https://code.example/acme/-world/pull/3",
         "https://code.example/acme/../pull/3",
         "https://code.example:8443/acme/world/pull/3",
@@ -186,6 +187,7 @@ fn only_a_pull_request_by_its_number_is_a_change() {
     for link in [
         "https://code.example/acme/world/pull/3/",
         "https://code.example/acme/world/pull/3/files",
+        "https://code.example/acme/world/pull/3/files/",
         "https://code.example/acme/world/pull/3/checks",
         "https://code.example/acme/world/pull/3/commits",
         "https://code.example/acme/world/pull/3/commits/0a1b2c3d",
@@ -477,14 +479,51 @@ fn more_changes_than_are_named_are_said_as_crowded_and_repeats_are_not() {
 
 #[test]
 fn refusals_are_said_as_they_start_and_as_they_end_and_never_between() {
-    let mut refusals = Refusals::default();
-    let rounds = [false, true, true, true, false, false, true];
-    let said: Vec<Option<bool>> = rounds.map(|refused| refusals.after(refused)).to_vec();
-    assert_eq!(
-        said,
-        [None, Some(true), None, None, Some(false), None, Some(true)],
-        "refusals weren't said once as each began and once as it ended"
-    );
+    let (down, gone) = ("mycelium didn't answer", "running mycelium: not found");
+    for (rounds, told) in [
+        (
+            vec![
+                None,
+                Some(down),
+                Some(down),
+                Some(down),
+                None,
+                None,
+                Some(down),
+            ],
+            vec![
+                None,
+                Some(Turn::Refused(down)),
+                None,
+                None,
+                Some(Turn::Taken),
+                None,
+                Some(Turn::Refused(down)),
+            ],
+        ),
+        // A start while mycelium is down says so on its first round.
+        (
+            vec![Some(down), Some(down), None],
+            vec![Some(Turn::Refused(down)), None, Some(Turn::Taken)],
+        ),
+        // A second fault behind the first is said, not read as it.
+        (
+            vec![Some(down), Some(gone), Some(gone), Some(down)],
+            vec![
+                Some(Turn::Refused(down)),
+                Some(Turn::Refused(gone)),
+                None,
+                Some(Turn::Refused(down)),
+            ],
+        ),
+    ] {
+        let mut refusals = Refusals::default();
+        let said: Vec<Option<Turn>> = rounds.iter().map(|why| refusals.after(*why)).collect();
+        assert_eq!(
+            said, told,
+            "over {rounds:?}, refusals weren't said once as each began and once as it ended"
+        );
+    }
 }
 
 #[test]

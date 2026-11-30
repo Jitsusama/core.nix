@@ -10,10 +10,11 @@
 //! asked of Slack, so it adds no query and no token. Only counts, fixed
 //! words and changes leave, each change as `owner/name#N` alone, with the
 //! realm's owners so mycelium can refuse any other. A change is named
-//! only from a link's own address, `https://HOST/OWNER/NAME/pull/N`, never
-//! from its label, which a sender writes as they please; no text, sender,
-//! conversation or id is ever an argument, so nothing a message says
-//! reaches the node but the name of a change it links to. mycelium is run
+//! only from a link's own address, `https://HOST/OWNER/NAME/pull/N` or one
+//! of its tabs, never from its label, which a sender writes as they
+//! please; no text, sender, conversation or id is ever an argument, so
+//! nothing a message says reaches the node but the name of a change it
+//! links to. mycelium is run
 //! by its store path, by the speaker every daemon's receptors share
 //! (../receptor-say).
 //!
@@ -149,18 +150,32 @@ impl Crowding {
     }
 }
 
-/// Whether mycelium refused the receptor's last say, so a node down for
-/// an hour is said as it goes and as it comes back, not every round.
+/// Why mycelium refused the receptor's last say, if it did, so a node
+/// down for an hour is said as it goes and as it comes back, not every
+/// round, and a second fault behind the first is said rather than read
+/// as it. receptor-say words each fault alike every round it lasts.
 #[derive(Debug, Default)]
-pub struct Refusals(bool);
+pub struct Refusals(Option<String>);
+
+/// What a say changed, as `Refusals` tells it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Turn<'a> {
+    /// Refused, for the first time or for a reason not the last.
+    Refused(&'a str),
+    /// Taken, after a refusal.
+    Taken,
+}
 
 impl Refusals {
-    /// What a say `refused` or taken changes: `Some(true)` as refusals
-    /// start, `Some(false)` as they end, and nothing while either lasts.
-    pub fn after(&mut self, refused: bool) -> Option<bool> {
-        let changed = refused != self.0;
-        self.0 = refused;
-        changed.then_some(refused)
+    /// What a say refused for `why`, or taken, changes: nothing while the
+    /// same refusal or taking lasts.
+    #[must_use]
+    pub fn after<'a>(&mut self, why: Option<&'a str>) -> Option<Turn<'a>> {
+        if self.0.as_deref() == why {
+            return None;
+        }
+        self.0 = why.map(str::to_owned);
+        Some(why.map_or(Turn::Taken, Turn::Refused))
     }
 }
 
