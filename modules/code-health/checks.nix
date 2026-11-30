@@ -33,11 +33,12 @@
   # no description, and each workspace with no README or no tofu test.
   code-health-counts-what-got-messier = pkgs.callPackage ./package.nix { };
   # code-health and core's every-long-file-says-why name the same planted
-  # folders crowded, each one's note giving its reason in another way or
-  # failing to (crowds-as-core-does.sh), so a folder that rule passes is
-  # never counted crowded in the hourly figures, nor one it fails let by.
-  code-health-crowds-as-core-does =
-    pkgs.runCommandLocal "code-health-crowds-as-core-does"
+  # folders crowded and files long, each one's note or opening comment
+  # giving its reason in another way or failing to (reasons-as-core-does.sh),
+  # so what that rule passes is never counted in the hourly figures, nor
+  # what it fails let by.
+  code-health-reads-reasons-as-core-does =
+    pkgs.runCommandLocal "code-health-reads-reasons-as-core-does"
       {
         nativeBuildInputs = [
           (pkgs.callPackage ./package.nix { })
@@ -46,7 +47,7 @@
         ];
       }
       ''
-        HOME=$TMPDIR bash ${./crowds-as-core-does.sh} \
+        HOME=$TMPDIR bash ${./reasons-as-core-does.sh} \
           ${../../tests/rules/every-long-file-says-why.py}
         touch $out
       '';
