@@ -373,9 +373,10 @@ const AGENTS: [&str; 11] = [
 /// reopened our PRs. Here's the latest. Please stop them." asks, and a
 /// row he didn't need costs him a press of d. Sentences are counted, not
 /// words, so a long ask still asks, and a Slack link or mention is taken
-/// out first, as it's no sentence of its own. A sentence ends only where a stop is plainly meant (`sentences`),
-/// so a dot in a version, a file or an address, a wrapped line or a list
-/// never parts an ask: when unsure, the two words stay together.
+/// out first, as it's no sentence of its own. A sentence ends only where
+/// a stop is plainly meant (`sentences`), so a dot in a version, a file
+/// or an address, a wrapped line or a list never parts an ask: when
+/// unsure, the two words stay together.
 fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
     let sentences: Vec<(usize, bool, bool)> = sentences(&unlinked(own))
