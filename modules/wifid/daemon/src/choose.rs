@@ -835,9 +835,6 @@ impl Chooser {
         let widened = !wide(frequency) && wide(chosen.frequency);
         let past = past_reach(chosen, (signal, frequency), measured.lost);
         let usual = trial_bar(usual, measured);
-        if !failing && !self.settled(now) {
-            self.cut_short = Some(now);
-        }
         self.try_point(
             now,
             (point, measured),
@@ -849,7 +846,8 @@ impl Chooser {
 
     /// Moves the card on trial to `to` from what it carried on `from`,
     /// judged against `usual` where that's the bar: a point kept off is
-    /// tried as yielding, and the hold of any back before it ends.
+    /// tried as yielding, and the hold of any back before it ends. A link
+    /// not failing is only moved inside a settle as it's cut short.
     fn try_point(
         &mut self,
         now: Instant,
@@ -859,6 +857,9 @@ impl Chooser {
         (banded, widened, past): (bool, bool, bool),
     ) -> Choice {
         self.yielded = self.spurned.contains_key(to).then(|| to.to_owned());
+        if before.lost <= FAILING && !self.settled(now) {
+            self.cut_short = Some(now);
+        }
         let moved_before = self.moved.replace(now);
         self.back_to = None;
         self.trial = Some(Trial {
