@@ -98,12 +98,16 @@
             conflicts = [ "planted-a.service" ];
             unitConfig = {
               Conflicts = [ "planted-b.service\tshutdown.target" ];
-              # Its last line is one systemd skips, keeping the yes.
+              # The last line of these two is one systemd skips, keeping the
+              # yes before it.
               StopWhenUnneeded = [
                 "Y"
                 ""
               ];
-              RefuseManualStart = "on";
+              RefuseManualStart = [
+                "on"
+                ""
+              ];
               StopPropagatedFrom = "planted-from.service";
             };
           };
@@ -143,6 +147,7 @@
         "StopWhenUnneeded"
         "StopWhenUnneeded holds a line systemd skips"
         "RefuseManualStart"
+        "RefuseManualStart holds a line systemd skips"
         "StopPropagatedFrom"
         "planted-stopper, which stops it"
         "planted-conflicter, which stops it"
