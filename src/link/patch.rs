@@ -146,6 +146,55 @@ mod tests {
     }
 
     #[test]
+    fn a_patch_moving_no_field_keeps_the_body_and_carries_what_rides_it() {
+        // Proves a patch whose body moved not at all, as when only its
+        // leases, holder or starter did, is made whole as the body last
+        // heard with each of those it carries.
+        let mut heard = Heard::default();
+        let body = json!({"session": "a", "at": "1"});
+        heard
+            .whole(presence("a", body.clone()))
+            .expect("a presence is kept");
+        let leased = Frame::Patch {
+            session: "a".to_owned(),
+            set: Map::new(),
+            unset: Vec::new(),
+            leases: Some(vec![json!({"name": "tern"})]),
+            held: Some("wren".to_owned()),
+            started_by: Some("skiff".to_owned()),
+        };
+        assert_eq!(
+            heard.whole(leased),
+            Ok(Frame::Presence {
+                session: "a".to_owned(),
+                body,
+                leases: Some(vec![json!({"name": "tern"})]),
+                held: Some("wren".to_owned()),
+                started_by: Some("skiff".to_owned()),
+            })
+        );
+    }
+
+    #[test]
+    fn a_patch_of_a_presence_heard_as_no_object_is_refused_and_leaves_it() {
+        // Proves a patch is never made against a body that isn't an
+        // object, and the body heard stays as it was.
+        let mut heard = Heard::default();
+        heard
+            .whole(presence("a", json!("a")))
+            .expect("a presence is kept");
+        let tick = Moved {
+            set: Map::from_iter([("at".to_owned(), json!("2"))]),
+            unset: Vec::new(),
+        };
+        assert_eq!(
+            heard.whole(patch("a", tick)),
+            Err("a patch of a, whose presence heard was no object".to_owned())
+        );
+        assert_eq!(heard.bodies.get("a"), Some(&json!("a")));
+    }
+
+    #[test]
     fn what_moved_names_only_the_fields_set_anew_and_gone() {
         // Proves a tick moves one field, a new or changed field goes with
         // its value, one gone is named, and the rest go not.
