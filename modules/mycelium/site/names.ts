@@ -151,13 +151,16 @@ const treesOf = (trees: unknown): readonly Tree[] =>
  * The repository a cell works in, whole: its own word, as the tree of that
  * name it holds says it whole (`github:harbour/oars` for `oars`), else its
  * first tree's. The node may name a repository by its last part alone, and
- * a tree by its whole key, and the two are one repository.
+ * a tree by its whole key, and the two are one repository. Where its trees
+ * name two whole repositories of that part, its own word is kept as it is,
+ * so the node's order of its trees never moves it from one to the other.
  */
 const wholeRepositoryOf = (cell: Pick<Nameable, "repo" | "trees">): string | null => {
   const own = saying(cell.repo);
   const trees = treesOf(cell.trees);
   if (own) {
-    return trees.find((tree) => repoName(tree.repo) === own)?.repo ?? own;
+    const wholes = new Set(trees.map((tree) => tree.repo).filter((repo) => repoName(repo) === own));
+    return wholes.size === 1 ? ([...wholes][0] ?? own) : own;
   }
   return trees[0]?.repo ?? null;
 };
@@ -185,9 +188,25 @@ const placeWords = (cell: Nameable): string => {
   return `${folder || "a cell"} on ${cell.machine || "no machine"}`;
 };
 
-/** The title a window in start-world's form holds, or nothing for another window. */
+/**
+ * A title as its whole: one cut short with an ellipsis gives way to the
+ * cell's purpose where that begins with the words the cut kept, since the
+ * purpose then says what the window could not fit.
+ */
+const wholeOf = (title: string, purpose: string | null): string => {
+  const kept = title.replace(CUT_SHORT_EVERY, "").trim();
+  return CUT_SHORT.test(title) && purpose?.startsWith(kept) && purpose.length > kept.length
+    ? purpose
+    : title;
+};
+
+/**
+ * The title a window in start-world's form holds, or nothing for another
+ * window. A line break after the title is trimmed before the pattern reads
+ * it, since the pattern's end would not pass one.
+ */
 const startedTitle = (window: string | null | undefined): string | null =>
-  START_WORLD.exec(window ?? "")?.groups?.["title"]?.trim() || null;
+  START_WORLD.exec((window ?? "").trimEnd())?.groups?.["title"]?.trim() || null;
 
 /** The words in a window's title between the program and the folder ("name" of "π - name - dir"). */
 const windowMiddle = (window: string | null | undefined): string => {
@@ -227,7 +246,7 @@ const CUT_RUNGS: ReadonlySet<NamedFrom> = new Set(["plan", "subject"]);
 const nameOf = (cell: Nameable): Name => {
   const started = startedTitle(cell.window);
   if (started) {
-    return { short: cut(started, NAME_ROOM), from: "purpose" };
+    return { short: cut(wholeOf(started, saying(cell.purpose)), NAME_ROOM), from: "purpose" };
   }
   const middle = windowMiddle(cell.window);
   if (middle && !CUT_SHORT.test(middle)) {
@@ -310,14 +329,18 @@ const gatheringOf = (
 };
 
 /**
- * The whole repository each last part names among `cells`' trees, where
- * only one does: what a cell naming its repository by that part alone
- * works in. A part two repositories share names neither.
+ * The whole repository each last part names among `cells`' trees and their
+ * own words, where only one does: what a cell naming its repository by that
+ * part alone works in. A cell whose own word is whole names it too, since a
+ * cell holding no tree still says where it works. A part two repositories
+ * share names neither.
  */
-const wholesOf = (cells: Iterable<Pick<Nameable, "trees">>): Map<string, string> => {
+const wholesOf = (cells: Iterable<Pick<Nameable, "repo" | "trees">>): Map<string, string> => {
   const seen = new Map<string, Set<string>>();
   for (const cell of cells) {
-    for (const { repo } of treesOf(cell.trees)) {
+    const own = saying(cell.repo);
+    const named = [...treesOf(cell.trees).map((tree) => tree.repo), ...(own ? [own] : [])];
+    for (const repo of named) {
       const part = repoName(repo);
       if (part !== repo) {
         seen.set(part, (seen.get(part) ?? new Set()).add(repo));
