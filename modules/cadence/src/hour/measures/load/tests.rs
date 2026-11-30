@@ -174,13 +174,14 @@ fn a_minute_is_judged_by_its_windows_average_not_its_worst() {
 #[test]
 fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
     // The agents' commands wait 10% of the time all hour, every part of
-    // it. The drive has room in minutes 0 to 14 only: in 15 to 29 io.cost
-    // slows it, and after that it's over half used, while Nix's builds
-    // wait 20% more. Joel's own work waits on the disk too, his terminal's
-    // beside the agents' commands in jobs.slice and his daemons, and the
-    // agents' pi only for a CPU, which isn't judged. By its time, 90 s of
-    // 720 waited with room: 12.5%, where a mean of the minutes' shares
-    // would say 25.
+    // it. The drive has room in minutes 0 to 14 only, while work other
+    // sessions wait on waits 10% more: in 15 to 29 io.cost slows it, and
+    // after that it's over half used, while Nix's builds wait 20% more and
+    // the agents' timed work 35%. Joel's own work waits on the disk too,
+    // his terminal's beside the agents' commands in jobs.slice and his
+    // daemons, and the agents' pi only for a CPU, which isn't judged. By
+    // its time, 180 s of 1440 waited with room: 12.5%, where a mean of the
+    // minutes' shares would say 25.
     let text = hour(60, |minute| {
         let mut stalls = QUIET.to_vec();
         stalls[2].3 = 20.0;
@@ -188,11 +189,14 @@ fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
         stalls.push(("jobs", 0.0, 0.0, 100.0));
         stalls.push(("background", 50.0, 0.0, 60.0));
         let mut room = ROOMY;
-        if (15..30).contains(&minute) {
+        if minute < 15 {
+            stalls.push(("shared", 0.0, 0.0, 20.0));
+        } else if minute < 30 {
             room.vrate = 80.0;
-        } else if minute >= 30 {
+        } else {
             room.used = 0.6;
             stalls.push(("build", 0.0, 0.0, 40.0));
+            stalls.push(("jobs-timed", 0.0, 0.0, 70.0));
         }
         (stalls, Some(room))
     });
@@ -203,7 +207,7 @@ fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
     );
     assert_eq!(
         held.behind,
-        ["720 s waited on the disk, 90 s of it with room"],
+        ["1440 s waited on the disk, 180 s of it with room"],
         "how long the work waited wasn't said"
     );
     let held_all_hour = hour(60, |_| {
@@ -217,6 +221,59 @@ fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
         (100.0, Some(4.0)),
         "work held while the drive had room all hour wasn't past"
     );
+}
+
+#[test]
+fn too_little_waiting_to_tell_is_no_share_past() {
+    // The agents' commands wait a tenth of a percent on the disk, all of
+    // it with room: 3.6 s in the hour, under a minute.
+    let text = hour(60, |_| {
+        let mut stalls = QUIET.to_vec();
+        stalls[2].3 = 0.2;
+        stalls[3].3 = 0.0;
+        (stalls, Some(ROOMY))
+    });
+    let [_, held, _] = lines(&text);
+    assert_eq!(
+        (held.now, held.past()),
+        (0.0, None),
+        "a few seconds' waiting read as a share past: {held:?}"
+    );
+    assert!(
+        held.says
+            .ends_with("too little waiting to tell, under 60 s"),
+        "it didn't say why it was no share: {}",
+        held.says
+    );
+}
+
+#[test]
+fn each_of_joel_s_waits_is_read_from_some_of_him_waiting() {
+    // Each wait alone at 3% of some and 1.5% of all: past 2% only when
+    // some is read.
+    for (i, (group, field, said)) in HIS.iter().enumerate() {
+        let text = hour(60, |_| {
+            let mut stalls = QUIET.to_vec();
+            stalls[0] = ("app", 0.0, 0.0, 0.0);
+            stalls[1] = ("session", 0.0, 0.0, 0.0);
+            let at = usize::from(*group == "session");
+            match i % 3 {
+                0 => stalls[at].1 = 3.0,
+                1 => stalls[at].2 = 3.0,
+                _ => stalls[at].3 = 3.0,
+            }
+            (stalls, Some(ROOMY))
+        });
+        let [slowed, ..] = lines(&text);
+        assert_eq!(
+            (slowed.now, slowed.behind.first().map(String::as_str)),
+            (
+                60.0,
+                Some(format!("{said} over 2%: 60 min, worst 3%").as_str())
+            ),
+            "{group}'s {field} wasn't read from some of it waiting"
+        );
+    }
 }
 
 #[test]

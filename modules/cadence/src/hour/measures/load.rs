@@ -94,9 +94,15 @@ const HIS: [(&str, &str, &str); 6] = [
 /// where they are. Joel's own work is left out: his daemons in
 /// background.slice, and his terminal's in jobs-awaited.slice, so the
 /// agents' commands are read from jobs-work.slice rather than jobs.slice
-/// whole. A command pi just started waits in jobs.service until the
-/// sorter moves it, a moment that goes uncounted.
-const WORK: [&str; 3] = ["jobs-work", "build", "agents"];
+/// whole, beside their timed work in jobs-timed.slice and the work other
+/// sessions wait on in shared.slice. A command pi just started waits in
+/// jobs.service until the sorter moves it, a moment that goes uncounted.
+const WORK: [&str; 5] = ["jobs-work", "jobs-timed", "shared", "build", "agents"];
+
+/// Seconds the work must wait on the disk in an hour for its share to
+/// tell anything: a minute of it wholly stalled. Less is noise, as a
+/// fraction of a second all waited with room would read 100%.
+const HELD_FLOOR: f64 = 60.0;
 
 /// The drive has room while io.cost reckons under half its time used and
 /// lets it run at full rate or more, so it isn't missing its latency goal.
@@ -350,11 +356,20 @@ fn held(watched: &[&Minute]) -> Measure {
     });
     // Each wait is a share of its window in percent, weighted by the
     // window's seconds, so a hundredth of it is seconds waited.
+    let (says, now) = if disk / 100.0 < HELD_FLOOR {
+        let floor = figure(HELD_FLOOR);
+        (
+            format!("{SAYS}, too little waiting to tell, under {floor} s"),
+            0.0,
+        )
+    } else {
+        (SAYS.to_owned(), percent(room, disk))
+    };
     Measure {
         key: HELD.to_owned(),
         class: Class::Ship,
-        says: SAYS.to_owned(),
-        now: percent(room, disk),
+        says,
+        now,
         target: Some(HELD_TARGET),
         owner: HELD_OWNER.to_owned(),
         behind: vec![format!(
