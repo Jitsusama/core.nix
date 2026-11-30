@@ -23,7 +23,8 @@
 //
 // Every key, button and wheel event it sees is also kept as the last input
 // heard, by the clock as it's seen, since a key a program typed may carry
-// no time at all.
+// no time at all, and said arriving once its times are kept, before the
+// filter lets it go on.
 //
 // keytimes_test.cpp holds it to each.
 
@@ -121,5 +122,7 @@ bool KeyTimes::eventFilter(QObject *watched, QEvent *event) {
             },
             Qt::QueuedConnection);
     }
+    if (type == QEvent::KeyPress || type == QEvent::MouseButtonPress || type == QEvent::Wheel)
+        emit inputArriving();
     return QObject::eventFilter(watched, event);
 }
