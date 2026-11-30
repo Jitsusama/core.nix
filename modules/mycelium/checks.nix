@@ -691,15 +691,17 @@ in
   # they part, core ships a mycelium its gate never built on that toolchain,
   # and builds it rather than fetching it. Read from mycelium's own lock,
   # which the follows leaves unread, against the nixpkgs core hands mycelium,
-  # so a dropped follows passes too (take-new-inputs, step 2, puts it back).
+  # which must be core's own: a dropped follows hands mycelium its own lock's
+  # nixpkgs, which would match it while lacking every fix core's carries.
   # The package must run no tests, as it builds or after it installs:
   # wherever no cache holds it, as on every system but x86_64-linux, core
   # builds it, and its tests' timing bars fail on busy builders (mycelium's
   # gate refuses tests as it builds).
   # It reads the package of the system checking alone, and covers core's lock
   # alone, not a machine that follows mycelium's main through update-to-main.
-  # Stand-ins prove the reading follows the root's own nixpkgs, and that a
-  # build running its tests either way is refused.
+  # Stand-ins prove the reading follows the root's own nixpkgs, that a
+  # build running its tests either way is refused, and that each fault
+  # alone, and none, decides as it should.
   mycelium-is-tested-on-core-s-nixpkgs =
     let
       gatedOn =
@@ -731,15 +733,36 @@ in
         "through its gate, on the branch moving it; if mycelium's lock moved alone, move it"
         "back to ${core} (the take-new-inputs skill, step 2)."
       ];
-      tested = lib.concatStringsSep " " [
+      unfollowed = lib.concatStringsSep " " [
+        "Core hands its locked mycelium nixpkgs ${ours}, not core's own ${core}, so mycelium's"
+        "inputs.nixpkgs.follows is gone from flake.nix: core would ship a mycelium without the"
+        "fixes core's nixpkgs carries. Put the follows back, and move mycelium's lock with"
+        "core's nixpkgs (the take-new-inputs skill, step 2)."
+      ];
+      runsTests = lib.concatStringsSep " " [
         "Core's locked mycelium runs its tests as it builds or installs, so wherever no cache"
         "holds it, core builds it and those tests' timing bars fail on busy builders: set"
         "doCheck and doInstallCheck off in mycelium's package, leaving its tests to the gate's"
         "own check."
       ];
-      said = lib.concatStringsSep " " (
-        lib.optional (theirs != ours) parted ++ lib.optional (!untested locked) tested
-      );
+      # What is wrong, given the revisions and whether the package runs no
+      # tests: nothing, where it may ship.
+      faults =
+        {
+          handed,
+          gated,
+          testless,
+        }:
+        lib.optional (handed != core) unfollowed
+        ++ lib.optional (gated != handed) parted
+        ++ lib.optional (!testless) runsTests;
+      found = faults {
+        handed = ours;
+        gated = theirs;
+        testless = untested locked;
+      };
+      # Another revision than core's, as a stand-in's.
+      other = "0000000000000000000000000000000000000000";
       # A node named nixpkgs on core's revision that the root doesn't name.
       elsewhere = {
         nodes = {
@@ -777,7 +800,36 @@ in
         }
       )
     ) "mycelium-is-tested-on-core-s-nixpkgs: the tests-off reading didn't part a tested build";
-    holds "mycelium-is-tested-on-core-s-nixpkgs" said (theirs == ours && untested locked);
+    assert lib.assertMsg (
+      let
+        shipping = {
+          handed = core;
+          gated = core;
+          testless = true;
+        };
+        # A dropped follows hands mycelium the nixpkgs its own lock names.
+        unfollowing = {
+          handed = other;
+          gated = other;
+          testless = true;
+        };
+        unreadAndTested = {
+          handed = core;
+          gated = null;
+          testless = false;
+        };
+      in
+      faults shipping == [ ]
+      && faults unfollowing == [ unfollowed ]
+      && faults (shipping // { gated = other; }) == [ parted ]
+      && faults (shipping // { testless = false; }) == [ runsTests ]
+      &&
+        faults unreadAndTested == [
+          parted
+          runsTests
+        ]
+    ) "mycelium-is-tested-on-core-s-nixpkgs: a stand-in's faults weren't those it has";
+    holds "mycelium-is-tested-on-core-s-nixpkgs" (lib.concatStringsSep " " found) (found == [ ]);
 
   # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
   # a mycelium that wrote either line in a form the patterns don't accept

@@ -56,10 +56,6 @@ judgement, which is why this is a skill and not a script.
    - When this branch is dropped, or the net reverts its merge, move
      mycelium's lock back to core's nixpkgs through its gate, or every
      later mycelium lock in core fails the check.
-   - When mycelium's `inputs.nixpkgs.follows` is missing from
-     `flake.nix`, put it back here, since the check passes without it:
-     mycelium is then built on its own lock's nixpkgs, which may lack
-     the fixes core's carries.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -139,10 +135,11 @@ Take only that input, or only the kernel's point release, and if
 it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
 with it, whose every commit passed that gate. When that gate fails, fix
-there what fails, as step 2 says. There's no way past it: any would ship
-either a mycelium no gate built on the new nixpkgs, or one on the old
-nixpkgs, which may lack the fix, where proving it doesn't is a reading
-by hand that fails open. And if `merge-net needs` names no VM test,
+there what fails, as step 2 says: a timing bar that fails once on a busy
+builder is run again once, and a failure the same way twice is a fault.
+There's no way past it, and the check refuses a dropped follows: any
+would ship either a mycelium no gate built on the new nixpkgs, or one on
+the old nixpkgs, which may lack the fix. And if `merge-net needs` names no VM test,
 `changed-checks` alone gates it ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
