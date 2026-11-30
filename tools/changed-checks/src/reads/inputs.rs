@@ -25,8 +25,12 @@
 //!
 //! A check reading `flake.lock`'s bytes itself, as `builtins.readFile`,
 //! isn't reached by a lock moving only inputs, since every evaluation
-//! reads the lock and so its read says nothing. None does today: the one
-//! such read, rules-here's default nixpkgs, is one its check overrides.
+//! reads the lock and so its read says nothing. Two do today, each still
+//! reached by what it reads: rules-here's default nixpkgs, which its check
+//! overrides, and `mycelium-is-tested-on-core-s-nixpkgs`, which reads only
+//! mycelium's node, whose `original` moving reaches every check and whose
+//! `locked` moving moves mycelium's source, which the check also reads. A
+//! check reading another node's bytes would be missed.
 
 use std::collections::BTreeSet;
 
