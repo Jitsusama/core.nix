@@ -781,9 +781,8 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usi
                     // nor does an end under another hold, a pi of an earlier
                     // stay there.
                     let there = record(one).filter(|there| !parked(there, None));
-                    let own = there.is_some_and(|there| {
-                        there.held.as_deref() == Some(one.held.as_str())
-                    });
+                    let own =
+                        there.is_some_and(|there| there.held.as_deref() == Some(one.held.as_str()));
                     match there.map(|there| there.state) {
                         Some(State::Ended) if own => format!(
                             "{} started on {to} but its pi there has ended, its start with \
