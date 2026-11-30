@@ -16,13 +16,14 @@ const UNMARKED: &str = "nothing marks it an agent's";
 /// names, its forebears all read, that no pi, pi host or agent's unit
 /// runs, that none of `claims`, the sessions whose claims mark it as
 /// theirs, holds, and that no fence marks by privileges it can't gain
-/// or mounts of its own. Neither mark is shed once set, so a session pi fenced as
-/// this node's own account, which can open its socket, can't say a
-/// link's key proved its relay, even forked away from the pi that
+/// or mounts of its own. Neither mark is shed once set, so a session pi
+/// fenced as this node's own account, which can open its socket, can't
+/// say a link's key proved its relay, even forked away from the pi that
 /// started it. Nor may one its account's service manager started
 /// outside this node's own unit ([`shed_by_its_manager`]), which a
-/// session can ask for to come out with neither mark. On a machine no person works on, which tells every asker
-/// an agent's, the kernel beneath is read alike.
+/// session can ask for to come out with neither mark. On a machine no
+/// person works on, which tells every asker an agent's, the kernel
+/// beneath is read alike.
 ///
 /// It errs towards no: it asks the kernel's own folder alone, so a
 /// machine whose processes are told some other way, as a Mac's are,
