@@ -33,6 +33,13 @@ pub(super) const WHY_MISSED: &str = "Why didn't our checks catch these?";
 /// claims measure reads a line of it passed on as the card's own.
 pub(super) const FIXED: &str = ", is fixed, and a check now catches it if it comes back.";
 
+/// How a line the orchestrator carries to Joel opens.
+const FOR_JOEL: &str = "For Joel: ";
+
+/// What a drag line ends with once it has stood still long enough that
+/// the orchestrator is asked to steer it.
+const STEER: &str = " Orchestrator: please steer it.";
+
 /// What the hour remembers until the next: its drag, and the misses that
 /// were open, so one that closes is told once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -335,7 +342,7 @@ fn tell_fixed(
             .get(what)
             .cloned()
             .unwrap_or_else(|| format!("something you ran into, {what}"));
-        let _ = writeln!(card, "For Joel: {thing}{FIXED} Nothing to do.");
+        let _ = writeln!(card, "{FOR_JOEL}{thing}{FIXED} Nothing to do.");
     }
     told
 }
@@ -402,11 +409,7 @@ fn follow(last: Option<&Held>, measures: &[Measure]) -> (Option<String>, u32) {
         ),
         Some(m) => {
             let unmoved = last.unmoved + 1;
-            let steer = if unmoved >= UNMOVED_FOR {
-                " Orchestrator: please steer it."
-            } else {
-                ""
-            };
+            let steer = if unmoved >= UNMOVED_FOR { STEER } else { "" };
             // A drag that grew hasn't moved down either, so it counts on; at
             // 01:10 on 15 November one that went from 7 to 8 read "still 8".
             let how = if m.now > last.now {
@@ -434,6 +437,28 @@ fn follow(last: Option<&Held>, measures: &[Measure]) -> (Option<String>, u32) {
 #[must_use]
 pub fn owner_or_none(owner: &str) -> &str {
     if owner.is_empty() { "no owner" } else { owner }
+}
+
+/// The lines of `card` that aren't any owner's to answer, each kept for
+/// whom it's meant: the orchestrator's, those it carries to Joel and the
+/// drag it's asked to steer, and the wish list's keeper's, his pains, by
+/// which it re-ranks his wish list each hour (WCJQSG, 19 November). The
+/// card itself goes to no session, so these would otherwise reach no one.
+#[must_use]
+pub fn own_lines(card: &str) -> (Vec<&str>, Vec<&str>) {
+    let orchestrators = card
+        .lines()
+        .filter(|line| line.starts_with(FOR_JOEL) || line.ends_with(STEER))
+        .collect();
+    let heading = format!("{}:", capitalised(Class::Pains.name()));
+    let pains = card
+        .lines()
+        .skip_while(|line| *line != heading)
+        .enumerate()
+        .take_while(|(n, line)| *n == 0 || line.starts_with(' '))
+        .map(|(_, line)| line)
+        .collect();
+    (orchestrators, pains)
 }
 
 fn capitalised(words: &str) -> String {
@@ -1015,6 +1040,46 @@ mod tests {
             fs::read_to_string(&path).expect("the hour kept"),
             kept,
             "an hour the disk wouldn't give was written over from nothing"
+        );
+    }
+
+    #[test]
+    fn the_lines_no_owner_answers_are_kept_for_the_orchestrator_and_the_keeper() {
+        let card = format!(
+            "cadence hour at 21:10\n\
+             Ship:\n  merges a day: 3 (at least 4) · 80ECO2\n\
+             His pains:\n  open: 5 (at most 3) · KEEPER\n  oldest: 2 days\n\
+             Cells:\n  driving: 4 · WCJQSG\n\
+             Drag: merges a day, 80ECO2 to move it.\n\
+             Last hour's drag, merges a day, hasn't moved in 3 hours: still 3, with 80ECO2.{STEER}\n\
+             {FOR_JOEL}what you ran into on 16 Nov, \"history stopped\"{FIXED} Nothing to do.\n"
+        );
+        let (orchestrators, pains) = own_lines(&card);
+        assert_eq!(
+            orchestrators,
+            [
+                format!(
+                    "Last hour's drag, merges a day, hasn't moved in 3 hours: still 3, with 80ECO2.{STEER}"
+                ),
+                format!(
+                    "{FOR_JOEL}what you ran into on 16 Nov, \"history stopped\"{FIXED} Nothing to do."
+                ),
+            ],
+            "the orchestrator wasn't kept the drag to steer and Joel's line, or was kept more"
+        );
+        assert_eq!(
+            pains,
+            [
+                "His pains:",
+                "  open: 5 (at most 3) · KEEPER",
+                "  oldest: 2 days"
+            ],
+            "the keeper wasn't kept his pains whole, or was kept more"
+        );
+        let (none, unread) = own_lines("cadence hour at 22:10\nShip:\n  merges a day: 5\n");
+        assert!(
+            none.is_empty() && unread.is_empty(),
+            "a card with neither kept lines for them: {none:?} {unread:?}"
         );
     }
 }

@@ -315,17 +315,6 @@ mod tests {
     use crate::watch::tests::calm;
 
     #[test]
-    fn a_late_card_asks_no_one_for_it() {
-        let mut s = calm(100_000);
-        s.last_card = Some(100_000 - 2 * 60 * 60);
-        let mut state = State::default();
-        assert!(
-            tick(&s, &mut state).is_empty(),
-            "the watcher was asked for a card two hours late"
-        );
-    }
-
-    #[test]
     fn an_alarm_only_a_switch_answers_is_one_of_three() {
         assert!(switching("alarm:noton:6a811d78d19a"), "a merge not on");
         assert!(

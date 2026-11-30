@@ -392,10 +392,14 @@ fn an_ask_that_cant_be_sent_keeps_last_hour_as_it_was() {
 /// The run sending the asks keeps the card in its folder, the one place
 /// it's read, and sends it whole into no session: sent, it filled the
 /// orchestrator's turn each hour with lines no one there could act on
-/// (WCJQSG, 29 November). The owner's own lines still go, apart.
+/// (WCJQSG, 29 November). The owner's own lines still go, apart, and the
+/// wish list's keeper is asked his pains alone.
 #[test]
 fn the_card_is_kept_in_its_folder_and_sent_whole_to_no_session() {
     let account = account();
+    let hearer = account.path().join("state/pain-points");
+    fs::create_dir_all(&hearer).expect("the pain listener's folder");
+    fs::write(hearer.join("routes.json"), r#"{"ledgers": "W1SHKP"}"#).expect("the routes");
 
     let ran = hour(account.path(), &["--to", "WCJQSG"]);
     let said = String::from_utf8_lossy(&ran.stderr);
@@ -412,8 +416,68 @@ fn the_card_is_kept_in_its_folder_and_sent_whole_to_no_session() {
         .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
         .collect();
     assert!(
-        !sent.is_empty() && sent.iter().all(|text| !text.contains("His pains:")),
+        !sent.is_empty() && sent.iter().all(|text| !text.contains("cadence hour at ")),
         "the card went into a session whole, or no owner was asked its lines: {sent:?}"
+    );
+    let keepers: Vec<&String> = sent
+        .iter()
+        .filter(|text| text.contains("@W1SHKP"))
+        .collect();
+    assert!(
+        keepers.len() == 1
+            && keepers[0].contains(r#""intent":"question""#)
+            && keepers[0].contains("His pains:")
+            && !keepers[0].contains("Cells:"),
+        "the wish list's keeper wasn't asked his pains alone: {keepers:?}"
+    );
+}
+
+/// A drag that stood still long enough asks the orchestrator to steer it,
+/// and with the card sent to no session that line is sent to it alone, as
+/// a finding, or no one would steer it.
+#[test]
+fn the_orchestrator_is_sent_the_drag_to_steer_and_not_the_card() {
+    let account = account();
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(
+        ran.status.success(),
+        "cadence failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let kept_at = account.path().join("state/cadence/hour.json");
+    let mut kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&kept_at).expect("the hour kept"))
+            .expect("the hour kept as JSON");
+    kept["drag"]["unmoved"] = 9.into();
+    fs::write(&kept_at, kept.to_string()).expect("a drag long unmoved");
+    let messages = account
+        .path()
+        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    let before = files(&messages);
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    assert!(
+        ran.status.success(),
+        "cadence failed: {}",
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains("Orchestrator: please steer it."),
+        "the drag wasn't held up to steer: {card}"
+    );
+    let steer: Vec<String> = files(&messages)
+        .iter()
+        .filter(|file| !before.contains(file))
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .filter(|text| text.contains("@WCJQSG"))
+        .collect();
+    assert!(
+        steer.len() == 1
+            && steer[0].contains(r#""intent":"finding""#)
+            && steer[0].contains("Orchestrator: please steer it.")
+            && !steer[0].contains("cadence hour at "),
+        "the orchestrator wasn't sent the drag to steer alone: {steer:?}"
     );
 }
 

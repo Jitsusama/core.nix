@@ -59,7 +59,7 @@ use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_w
 // names an ask's owner and reads its dates as the hour does
 // (axes/asked.rs).
 pub(crate) use card::Kept;
-use card::compose;
+use card::{compose, own_lines};
 use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
@@ -114,7 +114,8 @@ pub(crate) const KEPT: &str = "hour.json";
 /// thousands of tokens each hour, most of them lines no one there could
 /// act on (WCJQSG, 29 November, under Joel's word at 19:27: "have them
 /// all drinking from a fire hose prevents them from having focus"). Each
-/// owner is still asked its own lines, apart.
+/// owner is still asked its own lines, apart, and the orchestrator and
+/// the wish list's keeper are sent theirs.
 pub(crate) const CARD: &str = "hour.txt";
 
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
@@ -239,7 +240,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // kept as any other, so one left as it stands isn't written over
         // (#7554's round, F5).
         Err(err) => {
-            write_whole(&folder.join(CARD), &card)?;
+            keep_card(&mesh, &reached, &state_home, &folder, to, &card)?;
             kept.keep(&kept_at, &next)?;
             return Err(err);
         }
@@ -259,13 +260,52 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    write_whole(&folder.join(CARD), &card)?;
+    keep_card(&mesh, &reached, &state_home, &folder, to, &card)?;
     // Kept whole once the card is kept, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never. The
     // asks about claims of his rule go once the ledger holding them is
     // kept, and hour.json is kept after, whether they went or not.
     let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
     send_claims_and_keep(&mesh, claims, || kept.keep(&kept_at, &next))
+}
+
+/// Keeps `card` whole in `folder` as [`CARD`], then sends the orchestrator
+/// `to` and the wish list's keeper the pain listener's routes under
+/// `state_home` name only the lines each is the one to act on, where
+/// `reached` says the mesh reaches it: the orchestrator a finding, read
+/// with its next turn, and the keeper a question, so its turn starts on
+/// re-ranking his wish list. A keeper who is the orchestrator, or gone,
+/// is sent nothing apart, rather than a question waiting on no one.
+fn keep_card(
+    mesh: &Mesh,
+    reached: &impl Fn(&str) -> bool,
+    state_home: &Path,
+    folder: &Path,
+    to: &str,
+    card: &str,
+) -> io::Result<()> {
+    write_whole(&folder.join(CARD), card)?;
+    let (orchestrators, pains) = own_lines(card);
+    let whole = format!("the whole card is in cadence's {CARD}");
+    if !orchestrators.is_empty() {
+        let text = format!(
+            "cadence hour, yours to act on ({whole}):\n{}\n",
+            orchestrators.join("\n")
+        );
+        mesh.send(&message(to, "finding", text))?;
+    }
+    // No routes, or none readable, name no keeper, as the measure reads them.
+    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
+    let keeper = measures::keeper(routes.as_deref())
+        .filter(|keeper| !keeper.is_empty() && keeper != to && reached(keeper));
+    if let Some(keeper) = keeper.filter(|_| !pains.is_empty()) {
+        let text = format!(
+            "cadence hour, his pains, by which to re-rank Joel's wish list ({whole}):\n{}\n",
+            pains.join("\n")
+        );
+        mesh.send(&message(&keeper, "question", text))?;
+    }
+    Ok(())
 }
 
 /// Whether the hour asks senders about their claims of his rule, as the
