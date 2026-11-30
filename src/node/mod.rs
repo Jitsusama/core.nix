@@ -36495,6 +36495,7 @@ esac
             &Processes::Listed,
             place.path(),
             "osprey",
+            None,
         );
 
         assert_eq!(
@@ -36521,11 +36522,54 @@ esac
             &Processes::Listed,
             &home,
             "osprey",
+            None,
         )
         .expect("it starts")
+        .0
         .start;
 
         assert_eq!(start.folder, Some(PathBuf::from("src/rows")));
+    }
+
+    #[test]
+    fn a_sprout_begins_where_a_declared_rule_would_rather_judged_where_it_was_judged() {
+        let place = tempfile::tempdir().expect("a place");
+        let home = place.path().canonicalize().expect("real");
+        let tree = home.join("reef/trees/tidy/areas");
+        fs::create_dir_all(tree.join(".git")).expect("a tree only here");
+        let declared = crate::declared::Declared {
+            prefers_in: vec![crate::declared::PrefersIn {
+                folders: vec![PathBuf::from("reef")],
+                words: Vec::new(),
+                prefers: vec![Need::Cloud],
+                begins_in: Some(PathBuf::from("reef/trees")),
+                told: None,
+            }],
+            ..crate::declared::Declared::default()
+        };
+
+        let (sprouted, moved) = sprouted(
+            &sprout_here(Some(&tree)),
+            By::Person,
+            None,
+            &Processes::Listed,
+            &home,
+            "osprey",
+            Some(&declared),
+        )
+        .expect("it starts");
+
+        assert_eq!(sprouted.start.folder, Some(PathBuf::from("reef/trees")));
+        assert_eq!(sprouted.start.work.prefers, [Need::Cloud]);
+        assert!(
+            sprouted.start.work.needs.is_empty(),
+            "set free of here, where only its tree kept it"
+        );
+        let moved = moved.expect("the move is said, for the node's log");
+        assert!(
+            moved.contains("~/reef/trees rather than ~/reef/trees/tidy/areas"),
+            "{moved}"
+        );
     }
 
     #[test]

@@ -3767,10 +3767,13 @@ pub(crate) mod tests {
         );
         let mut rather = needing(Vec::new());
         rather.prefers = vec![Need::Machine("lent".to_owned())];
+        // A preference only ranks, so it never lifts the pin: else work an
+        // agent was lent a worker for could leave it for the person's own
+        // machines whenever the worker it would rather has no room.
         assert_eq!(
             placed(&place(&asked_on(&rather, &cloud, &realm), &realm)),
-            Some("lent"),
-            "or would rather another by name"
+            Some("cloud"),
+            "while would rather another by name stays"
         );
         let at_home = needing(Vec::new());
         assert_eq!(

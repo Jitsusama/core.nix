@@ -1828,7 +1828,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_start_that_names_its_machine_or_stays_is_left_as_asked() {
+    fn a_start_that_names_its_machine_is_left_as_asked() {
         let seed = Seed::of(&["tidy".to_owned()]);
         let on = |machine| {
             start(
@@ -1844,7 +1844,7 @@ pub(crate) mod tests {
             assert_eq!(
                 preferring(on(machine), "tidy", &shared()),
                 on(machine),
-                "named or staying on {machine}, it goes nowhere else"
+                "named on {machine}, it goes nowhere else"
             );
         }
         let mut asking = placed_in("repo/trees/trunk");
@@ -1859,7 +1859,16 @@ pub(crate) mod tests {
 
     #[test]
     fn only_the_first_rule_naming_work_says_where_it_begins() {
-        let mut rules = shared();
+        // One naming other work comes first, so the first naming this
+        // work is told apart from the first listed.
+        let mut rules = vec![PrefersIn {
+            folders: vec![PathBuf::from("reef")],
+            words: vec!["forge.example/reef".to_owned()],
+            prefers: vec![Need::System("darwin".to_owned())],
+            begins_in: Some(PathBuf::from("reef/trees")),
+            told: Some("Not this one.".to_owned()),
+        }];
+        rules.extend(shared());
         rules.push(PrefersIn {
             folders: vec![PathBuf::from("repo")],
             words: Vec::new(),
@@ -1873,7 +1882,71 @@ pub(crate) mod tests {
             [Need::Machine("tern".to_owned()), Need::Cloud]
         );
         assert_eq!(start.folder, Some(PathBuf::from("repo/trees")));
-        assert!(!first_text(&start).contains("Something else."));
+        let told = first_text(&start);
+        assert!(
+            !told.contains("Something else.") && !told.contains("Not this one."),
+            "{told}"
+        );
+    }
+
+    #[test]
+    fn a_rule_begins_work_where_home_is_reached_through_a_link_as_where_home_is_named() {
+        let disk = Held::of(&["/var/home/kestrel", "/var/home/kestrel/repo/trees"], &[])
+            .linking("/home/kestrel", "/var/home/kestrel");
+        let mut whole = shared();
+        whole[0].begins_in = Some(PathBuf::from("/var/home/kestrel"));
+        assert_eq!(
+            rather(placed_in("repo/trees/trunk"), "tidy", false, &whole, &disk).folder,
+            Some(PathBuf::from("repo/trees/trunk")),
+            "home, named through its link, is still home, where no work begins"
+        );
+        whole[0].begins_in = Some(PathBuf::from("/var/home/kestrel/repo/trees"));
+        let already = rather(placed_in("repo/trees"), "tidy", false, &whole, &disk);
+        assert_eq!(already.folder, Some(PathBuf::from("repo/trees")));
+        assert!(
+            !first_text(&already).contains("asked to begin"),
+            "where it begins already, named through home's link, it isn't moved: {}",
+            first_text(&already)
+        );
+        assert_eq!(
+            rather(placed_in("repo/trees/trunk"), "tidy", false, &whole, &disk).folder,
+            Some(PathBuf::from("repo/trees")),
+            "and one moved there begins in it named within home, as every machine names it"
+        );
+    }
+
+    #[test]
+    fn work_its_words_move_needs_what_the_folder_it_begins_in_declares() {
+        let home = Path::new("/home/kestrel");
+        let asked = sprouting("fix forge.example/repo/pull/7", None, None);
+        let seed = Seed::of(&asked.words);
+        let mut sprouted = start(
+            None,
+            Some(PathBuf::from("src/other")),
+            &seed,
+            (None, None),
+            "sprout-1",
+        );
+        let inner = Need::Reach("inner".to_owned());
+        let needs = [NeedsIn {
+            folders: vec![PathBuf::from("repo")],
+            words: Vec::new(),
+            needs: vec![inner.clone()],
+        }];
+        let said = as_declared(
+            &mut sprouted,
+            &asked,
+            home,
+            (&needs, &shared()),
+            &holding_trees(),
+        );
+        assert!(said.is_some(), "its words move it");
+        assert_eq!(sprouted.start.folder, Some(PathBuf::from("repo/trees")));
+        assert_eq!(
+            sprouted.start.work.needs,
+            [inner],
+            "needing what the folder it now begins in declares"
+        );
     }
 
     #[test]
@@ -1928,8 +2001,12 @@ pub(crate) mod tests {
         assert!(!first_text(&away).contains("instead"));
         let mut whole = shared();
         whole[0].begins_in = Some(PathBuf::from("/home/kestrel"));
+        // Home is a folder on every disk, so only the rule's own guard
+        // keeps work out of it.
+        let mut with_home = holding_trees();
+        with_home.folders.insert(PathBuf::from("/home/kestrel"));
         assert_eq!(
-            preferring(placed_in("repo/trees/trunk"), "tidy", &whole).folder,
+            rather(placed_in("repo/trees/trunk"), "tidy", false, &whole, &with_home).folder,
             Some(PathBuf::from("repo/trees/trunk")),
             "nor ever in home itself"
         );
@@ -1962,8 +2039,10 @@ pub(crate) mod tests {
 
     // Work in a tree only this machine holds stays here, until a rule of
     // what it would rather begins it where the machines it would rather
-    // have that repository: then it's set free, needing what its own
-    // folder declares, and begins there instead.
+    // have that repository: then it's set free and begins there instead,
+    // needing nothing its folders declare, since where nothing it would
+    // rather takes it, it begins here as it would have stayed, and here
+    // may not meet them.
     #[test]
     fn work_kept_here_by_its_tree_is_set_free_where_a_rule_begins_it_elsewhere() {
         let mut disk = a_home_of_every_kind();
@@ -1988,10 +2067,9 @@ pub(crate) mod tests {
         }];
         let mut sprouted = judged();
         let said = as_declared(&mut sprouted, &asked, home, (&needs, &rules), &disk);
-        assert_eq!(
-            sprouted.start.work.needs,
-            [inner],
-            "set free, needing what the folder it was asked to begin in declares"
+        assert!(
+            sprouted.start.work.needs.is_empty(),
+            "set free, needing nothing declared, so it may still fall back here"
         );
         assert_eq!(sprouted.start.work.prefers, [Need::Cloud]);
         assert_eq!(sprouted.start.folder, Some(PathBuf::from("reef/trees")));
@@ -1999,6 +2077,17 @@ pub(crate) mod tests {
         assert!(
             said.contains("~/reef/trees rather than ~/reef/trees/tidy/areas"),
             "{said}"
+        );
+        let tern = [NeedsIn {
+            needs: vec![Need::Machine("tern".to_owned())],
+            ..needs[0].clone()
+        }];
+        let mut sprouted = judged();
+        assert!(as_declared(&mut sprouted, &asked, home, (&tern, &rules), &disk).is_some());
+        assert_eq!(
+            (sprouted.start.work.needs, sprouted.start.folder),
+            (Vec::new(), Some(PathBuf::from("reef/trees"))),
+            "nor is it sent to a machine a need names, still in a tree only this one holds"
         );
         let kept = [PrefersIn {
             begins_in: None,
