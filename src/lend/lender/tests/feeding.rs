@@ -342,7 +342,7 @@ fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     let folder = feeding.folder.path();
     let file = folder.join("lend.json");
     let said = json!({
-        "vms": [{"prefix": "tern", "budget": "models"}],
+        "vms": [{"prefix": "tern", "budget": "models", "requests_a_day": 10}],
         "budgets": {"models": {"upstream": "relay/models.sock", "host": "models.example",
                                 "paths": ["/v1/messages"], "auth_header": "authorization",
                                 "key": ["/bin/sh", "-c", "printf key"]}},
