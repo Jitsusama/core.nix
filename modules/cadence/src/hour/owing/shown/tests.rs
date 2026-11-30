@@ -395,8 +395,13 @@ fn a_fall_kept_unfiled_drops(carried: bool) {
     let mut ledger = Vec::new();
     file_and_ask(&mut ledger, &[pains(2.0)], "2026-11-14", NOW);
     file(&mut ledger, &[pains(0.0)], "2026-11-14", NOW + 3600);
+    // Only a reply naming a merged change begins a wait, so the word is
+    // one, as a wait carried from an earlier reply has.
     ledger[0].shown.word = Some(Word {
-        said: Said::Fix("core #7196".to_owned()),
+        said: Said::Change {
+            text: "core #7196".to_owned(),
+            live: Live::Merged,
+        },
         at: NOW + 5400,
     });
     // A run's wait, which the fall ends with the run, so the owner's next
@@ -405,12 +410,23 @@ fn a_fall_kept_unfiled_drops(carried: bool) {
     // wait; a carried one, that it ends its being carried too.
     ledger[0].shown.merged_at = Some(NOW + 5400);
     ledger[0].shown.merged_carried = carried;
+    // While the change may still be switched in, a fall says nothing of
+    // it, so the line keeps its word and its wait, carried or not.
+    let mut waiting = ledger.clone();
     file(
-        &mut ledger,
+        &mut waiting,
         &[pains(2.0), red("drift")],
         "2026-11-14",
         NOW + 7200,
     );
+    let kept = &waiting[0].shown;
+    assert_eq!(
+        (kept.word.is_some(), kept.merged_at, kept.merged_carried),
+        (true, Some(NOW + 5400), carried),
+        "a fall while its change awaited a switch dropped its word or wait, carried: {carried}"
+    );
+    let fell = NOW + 5400 + LIVE_WITHIN;
+    file(&mut ledger, &[pains(2.0), red("drift")], "2026-11-14", fell);
     let shown = &ledger[0].shown;
     assert_eq!(
         (
@@ -427,7 +443,7 @@ fn a_fall_kept_unfiled_drops(carried: bool) {
         &mut ledger,
         &[pains(0.0), back("drift")],
         "2026-11-14",
-        NOW + 10_800,
+        fell + 3600,
     );
     assert_eq!(
         (ledger[0].open, ledger[0].shown.ended),
