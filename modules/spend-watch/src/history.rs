@@ -506,11 +506,17 @@ fn set_aside(
                 // a log put back beside a history another opener built
                 // since would be replayed into that one. A put-back that
                 // can't be made leaves the rest with the copy set aside.
-                for (from, to) in &moved {
+                for (put, (from, to)) in moved.iter().enumerate() {
                     if let Err(back) = rename(to, from) {
+                        // Only the history's own put-back keeps its logs
+                        // with it; a log's comes after the history is back.
+                        let with = if put == 0 {
+                            "with what moved with it"
+                        } else {
+                            "apart from its history, which is back"
+                        };
                         why.push(format!(
-                            "couldn't put {} back, so it's kept at {}, with what moved \
-                             with it: {back}",
+                            "couldn't put {} back, so it's kept at {}, {with}: {back}",
                             from.display(),
                             to.display()
                         ));
@@ -536,12 +542,21 @@ fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
     use rustix::fs::{CWD, RenameFlags, renameat_with};
     use rustix::io::Errno;
     match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
-        Err(Errno::INVAL | Errno::NOSYS) if to.symlink_metadata().is_ok() => {
-            Err(std::io::ErrorKind::AlreadyExists.into())
-        }
-        Err(Errno::INVAL | Errno::NOSYS) => std::fs::rename(from, to),
+        Err(Errno::INVAL | Errno::NOSYS) => move_looked(from, to),
         moved => moved.map_err(Into::into),
     }
+}
+
+/// Moves `from` to `to` after a look that nothing is at `to`, for a
+/// filesystem that can't refuse to replace. A `from` that's gone is said
+/// first, as the kernel says it, so a history another opener has moved
+/// reads as moved, not as blocked.
+fn move_looked(from: &Path, to: &Path) -> std::io::Result<()> {
+    from.symlink_metadata()?;
+    if to.symlink_metadata().is_ok() {
+        return Err(std::io::ErrorKind::AlreadyExists.into());
+    }
+    std::fs::rename(from, to)
 }
 
 /// Runs `step` with SQLite's sorts going through files, then puts them back
@@ -1757,6 +1772,43 @@ mod tests {
         assert!(!aside.exists(), "the history was left set aside");
     }
 
+    // Where the filesystem can't refuse to replace, a move still never
+    // replaces, and one whose file is gone says so ahead of one in its way,
+    // so a set-aside another opener made reads as made.
+    #[test]
+    fn a_looked_move_says_gone_first_and_never_replaces() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("history.db");
+        let to = dir.path().join("history.db.schema-0");
+        fs::write(&to, "set aside before").unwrap();
+        let gone = move_looked(&from, &to).expect_err("a move with nothing to move was made");
+        assert_eq!(
+            gone.kind(),
+            std::io::ErrorKind::NotFound,
+            "a gone file was said as {gone}"
+        );
+        fs::write(&from, "kept").unwrap();
+        let blocked = move_looked(&from, &to).expect_err("a move replaced a file");
+        assert_eq!(
+            blocked.kind(),
+            std::io::ErrorKind::AlreadyExists,
+            "a move in another's way was said as {blocked}"
+        );
+        assert_eq!(
+            fs::read_to_string(&to).unwrap(),
+            "set aside before",
+            "a move replaced the file in its way"
+        );
+        fs::remove_file(&to).unwrap();
+        move_looked(&from, &to).expect("a move with its way clear wasn't made");
+        assert_eq!(
+            fs::read_to_string(&to).unwrap(),
+            "kept",
+            "the move didn't carry the file"
+        );
+        assert!(!from.exists(), "the file moved stayed where it was");
+    }
+
     // A put-back that finds another's history where it was keeps the one it
     // moved where it is, and says so, rather than replacing the other.
     #[test]
@@ -1779,7 +1831,10 @@ mod tests {
         })
         .expect_err("a move that failed partway was taken as done");
         assert!(
-            why.contains(&format!("so it's kept at {}", aside.display())),
+            why.contains(&format!(
+                "so it's kept at {}, with what moved",
+                aside.display()
+            )),
             "a put-back that couldn't be made didn't say where the history is: {why}"
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), "another's new history");
@@ -1792,6 +1847,47 @@ mod tests {
             fs::read_to_string(dir.path().join("history.db.schema-0-wal")).unwrap(),
             "its log",
             "the log wasn't kept with the history set aside"
+        );
+    }
+
+    // A log whose put-back is blocked is said as apart from its history,
+    // which went back first, never as kept with it.
+    #[test]
+    fn a_log_kept_aside_is_said_apart_from_its_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let wal = dir.path().join("history.db-wal");
+        let shm = dir.path().join("history.db-shm");
+        let aside = dir.path().join("history.db.schema-0");
+        fs::write(&path, "kept").unwrap();
+        fs::write(&wal, "its log").unwrap();
+        fs::write(&shm, "its index").unwrap();
+        let why = set_aside(&path, &aside, |from, to| {
+            if from == shm {
+                fs::write(&wal, "another's log").unwrap();
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            } else {
+                move_new(from, to)
+            }
+        })
+        .expect_err("a move that failed partway was taken as done");
+        let aside_wal = dir.path().join("history.db.schema-0-wal");
+        assert!(
+            why.contains(&format!(
+                "so it's kept at {}, apart from its history, which is back",
+                aside_wal.display()
+            )),
+            "a log kept aside wasn't said as apart from its history: {why}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "kept",
+            "the history wasn't put back"
+        );
+        assert_eq!(
+            fs::read_to_string(&aside_wal).unwrap(),
+            "its log",
+            "the log wasn't kept where it was moved"
         );
     }
 
