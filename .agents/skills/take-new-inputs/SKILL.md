@@ -139,27 +139,42 @@ it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
 mycelium's own gate, about half an hour, and core takes mycelium's main
 with it, whose every commit passed that gate.
 
-When that gate can't pass in time, read what core's mycelium is built
-from on each system core builds. A Rust binary carries std and anything
-else linked statically, which its runtime closure doesn't list, so read
-the derivation's closure:
+When that gate can't pass in time, read what mycelium would ship from
+with the follows dropped: its own lock, at the commit core's lock names,
+on each system core builds. A Rust binary carries std and anything else
+linked statically, which its runtime closure doesn't list, so read the
+derivation's closure. Run it in core's checkout; it stops at a system it
+can't read, so a short list never passes for a whole one:
 
 ```sh
-for system in x86_64-linux aarch64-linux aarch64-darwin; do
-  nix path-info -r "$(nix eval --impure --raw --expr \
-    "(builtins.getFlake (toString ./.)).inputs.mycelium.packages.$system.default.drvPath")"
-done
+(
+  set -euo pipefail
+  rev=$(nix eval --impure --raw --expr \
+    '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.mycelium.locked.rev')
+  for system in x86_64-linux aarch64-linux aarch64-darwin; do
+    drv=$(nix eval --impure --raw --expr \
+      "(builtins.getFlake \"github:Jitsusama/mycelium/$rev\").packages.$system.default.drvPath")
+    echo "== $system $drv"
+    nix path-info -r "$drv"
+  done
+)
 ```
 
-When the fix is in none of it, drop `inputs.nixpkgs.follows` from mycelium
-in `flake.nix` for the fix: core then ships the gated mycelium on
-mycelium's own nixpkgs, which the check accepts. When the fix is in it,
-glibc, OpenSSL or rustc say, mycelium would ship without it, so wait for
-its gate, fixing there what fails. The check passes a dropped follows, so
-as not to block this escape, and nothing else notices one left dropped:
-the fix's own change dates the follows' return, and the next take's step
-2 puts it back before it merges. And if `merge-net needs` names no VM
-test, `changed-checks` alone gates it ([docs/delivery.md][delivery]).
+Look in each list for the package the fix is in. The list holds every
+fetcher's tools too: OpenSSL is in it through curl fetching rustc's
+source, though mycelium links none. So confirm a hit with
+`nix why-depends --all --derivation DRV HIT`: a hit that every chain
+reaches through a fetched file, a source tarball or a patch, can't reach
+mycelium, since a fetch is pinned by its hash. When the fix is in none of
+it, drop `inputs.nixpkgs.follows` from mycelium in `flake.nix` for the
+fix: core then ships the gated mycelium on mycelium's own nixpkgs, which
+the check accepts. When the fix is in it, glibc or rustc say, mycelium
+would ship without it, so wait for its gate, fixing there what fails.
+The check passes a dropped follows, so as not to block this escape, and
+nothing else notices one left dropped: the fix's own change dates the
+follows' return, and the next take's step 2 puts it back before it
+merges. And if `merge-net needs` names no VM test, `changed-checks` alone
+gates it ([docs/delivery.md][delivery]).
 
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md
