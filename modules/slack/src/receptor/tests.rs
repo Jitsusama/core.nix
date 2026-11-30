@@ -5,6 +5,8 @@
 use super::*;
 use crate::messages::{Done, Raised};
 use crate::unreads::State as Asked;
+use std::os::unix::fs::PermissionsExt;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const NOW: u64 = 1_800_000_000_000;
 
@@ -262,10 +264,52 @@ fn part_round() -> Said {
 }
 
 /// Whether `receptor` names the change of 24 November for `round`, its
-/// item last, rather than nothing after the counts.
+/// item last, or else names nothing at all after the counts, not even the
+/// owners, since owners said alone would clear what mycelium kept.
 fn names_it(receptor: &Receptor, round: &Said) -> bool {
     let arguments = receptor.arguments(round, NOW, 7);
-    words(&arguments).last() == Some(&"acme/world#2533597")
+    let words = words(&arguments);
+    let named = words.last() == Some(&"acme/world#2533597");
+    assert!(
+        named || words.len() == 17,
+        "a round held back said more than its counts: {words:?}"
+    );
+    named
+}
+
+/// How many times a say is tried again while another test's child, forked
+/// while a stand-in was still open for writing, holds it busy.
+const BUSY_TRIES: usize = 1000;
+
+/// The work realm's receptor, run as a stand-in for mycelium that takes
+/// every say, or refuses each, as mycelium does while it restarts.
+fn standing_in(takes: bool) -> Receptor {
+    static MADE: AtomicUsize = AtomicUsize::new(0);
+    let made = MADE.fetch_add(1, Ordering::Relaxed);
+    let folder = std::env::temp_dir().join(format!("slack-receptor-{}-{made}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("the test's folder is made");
+    let program = folder.join("mycelium");
+    let exit = if takes { 0 } else { 1 };
+    std::fs::write(&program, format!("#!/bin/sh\nexit {exit}\n")).expect("the stand-in is written");
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o700))
+        .expect("the stand-in runs");
+    receptor(program.to_str().expect("the temporary folder is text"))
+}
+
+/// Says `round` through `receptor`, trying again while the stand-in is
+/// busy, as `standing_in` says.
+fn said_through(receptor: &Receptor, round: &Said) -> Result<bool, String> {
+    let mut said = receptor.say(round, NOW, 7);
+    for _ in 0..BUSY_TRIES {
+        match &said {
+            Err(why) if why.contains("os error 26") => {
+                std::thread::yield_now();
+                said = receptor.say(round, NOW, 7);
+            }
+            _ => break,
+        }
+    }
+    said
 }
 
 #[test]
@@ -298,21 +342,45 @@ fn a_whole_round_names_at_once_and_ends_the_hold_for_good() {
 }
 
 #[test]
-fn rounds_mycelium_didnt_take_or_slack_couldnt_answer_dont_end_the_hold() {
-    let receptor = receptor("/bin/mycelium");
+fn rounds_mycelium_refused_or_slack_couldnt_answer_dont_end_the_hold() {
+    let receptor = standing_in(false);
     let round = part_round();
-    let failing = said(
+    let mut failing = said(
         Asked::Unreachable,
         vec![message("1.000100", NOW, REVIEW_ASKED)],
     );
-    for _ in 0..=HELD_ROUNDS {
-        // A say mycelium refused, or that was stopped, is never taken.
-        let _ = receptor.arguments(&round, NOW, 7);
+    failing.whole = false;
+    for taken in 0..=HELD_ROUNDS {
+        assert!(
+            said_through(&receptor, &round).is_err(),
+            "the refusing stand-in took round {taken}"
+        );
         receptor.took(&failing, State::Failing);
     }
     assert!(
         !names_it(&receptor, &round),
-        "rounds mycelium never took, or that named nothing, counted toward the hold"
+        "rounds mycelium refused, or that named nothing, counted toward the hold"
+    );
+}
+
+#[test]
+fn the_crowding_a_say_answers_is_never_of_a_round_held_back() {
+    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
+    let mut round = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
+    round.whole = false;
+    let receptor = standing_in(true);
+    for taken in 0..HELD_ROUNDS {
+        assert_eq!(
+            said_through(&receptor, &round),
+            Ok(false),
+            "held round {taken}, naming nothing, was said as crowded"
+        );
+    }
+    assert_eq!(
+        said_through(&receptor, &round),
+        Ok(true),
+        "the first round naming past the most wasn't said as crowded"
     );
 }
 
