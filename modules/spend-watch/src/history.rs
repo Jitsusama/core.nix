@@ -473,10 +473,12 @@ fn kept_in(path: &Path) -> [std::path::PathBuf; 3] {
 }
 
 /// Moves the history at `path`, with its -wal and -shm, to `aside` by
-/// `rename`: all of them, or none. A move that fails puts back each one
-/// made before it, so the next open finds the history whole where it was
-/// and fails the same way, named, rather than building a new one beside a
-/// log that stayed, which SQLite would replay into it.
+/// `rename`, which never replaces. A move that fails puts back what moved
+/// before it, the history first, so the next open finds the history where
+/// it was and fails the same way, named, rather than building a new one
+/// beside a log that stayed, which SQLite would replay into it. A history
+/// whose put-back is blocked, by one another opener built since, stays
+/// set aside with whichever of its logs moved with it.
 ///
 /// A history already gone is another opener's to set aside, and what's
 /// beside it by then may be the new history's own log, so nothing else is
@@ -507,8 +509,8 @@ fn set_aside(
                 for (from, to) in &moved {
                     if let Err(back) = rename(to, from) {
                         why.push(format!(
-                            "couldn't put {} back, so it's kept at {}, with what was \
-                             beside it: {back}",
+                            "couldn't put {} back, so it's kept at {}, with what moved \
+                             with it: {back}",
                             from.display(),
                             to.display()
                         ));
@@ -522,35 +524,23 @@ fn set_aside(
     Ok(())
 }
 
-/// Moves `from` to `to` only where nothing is at `to`, as a link to the
-/// new name and the old name then removed. A rename would replace a file
-/// at `to` unsaid, and with two openers about, that file can be the
-/// history the other just built or one set aside before. Where the
-/// filesystem can't link, it renames once nothing is there, which leaves
-/// the moment between the look and the rename; the history's folder is
-/// on a filesystem that links in every system this runs on.
+/// Moves `from` to `to` only where nothing is at `to`, in one step the
+/// kernel makes whole: a plain rename would replace a file at `to`
+/// unsaid, and with two openers about, that file can be the history the
+/// other just built or one set aside before. A link and an unlink would
+/// leave a moment where the old name, once another opener has taken it
+/// for a new history, is unlinked from under it. Only a filesystem that
+/// can't refuse to replace gets a look and a rename, which leaves the
+/// moment between the two.
 fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
-    use std::io::ErrorKind;
-    match std::fs::hard_link(from, to) {
-        Ok(()) => {}
-        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::AlreadyExists) => {
-            return Err(error);
+    use rustix::fs::{CWD, RenameFlags, renameat_with};
+    use rustix::io::Errno;
+    match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+        Err(Errno::INVAL | Errno::NOSYS) if to.symlink_metadata().is_ok() => {
+            Err(std::io::ErrorKind::AlreadyExists.into())
         }
-        Err(_) if to.symlink_metadata().is_ok() => return Err(ErrorKind::AlreadyExists.into()),
-        Err(_) => return std::fs::rename(from, to),
-    }
-    match std::fs::remove_file(from) {
-        Ok(()) => Ok(()),
-        // The old name went in between, so the new one may be all that
-        // names the file now, and it's kept: the move is made.
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        Err(error) => {
-            // The move failed, so the new name is taken back, the old one
-            // still naming the file. Were that to fail too, both names
-            // hold the same file, which loses nothing.
-            let _ = std::fs::remove_file(to);
-            Err(error)
-        }
+        Err(Errno::INVAL | Errno::NOSYS) => std::fs::rename(from, to),
+        moved => moved.map_err(Into::into),
     }
 }
 
@@ -721,9 +711,9 @@ impl History {
     }
 
     /// Where a history of `shape` is set aside: a name nothing holds yet,
-    /// for the history or either file beside it, since one set aside before
-    /// may be all that's left of its bill, and a rename overwrites a file
-    /// in its way unsaid.
+    /// for the history or either file beside it, a dangling link included,
+    /// since one set aside before may be all that's left of its bill, and a
+    /// move into a name half held would fail the open.
     fn aside(path: &Path, shape: i64) -> std::path::PathBuf {
         let named = |count: u32| {
             let tail = if count == 1 {
@@ -1593,9 +1583,8 @@ mod tests {
         );
     }
 
-    #[test]
-    // A dangling link holds its name as much as a file does, since a link
-    // made onto it is refused, so it's never chosen as an aside name.
+    // A dangling link holds its name as much as a file does, since a move
+    // that never replaces is refused onto it, so it's never chosen.
     #[test]
     fn a_set_aside_name_is_free_of_a_dangling_link() {
         let dir = tempfile::tempdir().unwrap();
@@ -1684,7 +1673,7 @@ mod tests {
     }
 
     // A log left from a set-aside whose history is gone still holds its
-    // name, since a rename onto it would overwrite it unsaid.
+    // name, since a move onto it would be refused.
     #[test]
     fn a_set_aside_name_is_free_for_the_files_beside_it() {
         let dir = tempfile::tempdir().unwrap();
