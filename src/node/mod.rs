@@ -32556,10 +32556,12 @@ esac
     /// Ends each of `sessions` on the room `link` is, on HARBOR's quest:
     /// its presence in the store, which a start judges the sessions from
     /// again before it reopens one, and the sessions the node last judged.
+    /// A presence saying no `at` reads as no session at all.
     fn ended_in_the_room(link: &Shared<Memory>, sessions: &[&str]) {
         let quest = "QEST-20261115-HARBOR";
+        let at = "2026-11-15T09:00:00Z";
         for &id in sessions {
-            let ended = json!({"session": id, "addresses": ["HARBOR"], "quest": quest});
+            let ended = json!({"session": id, "addresses": ["HARBOR"], "quest": quest, "at": at});
             link.store.start_here(id, ended, false);
         }
         let ended = sessions
