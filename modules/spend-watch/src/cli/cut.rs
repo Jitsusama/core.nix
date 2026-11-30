@@ -25,6 +25,29 @@ pub(super) const READ_WITHIN: Duration = Duration::from_secs(4);
 /// from connecting to the answer's last byte.
 pub(super) const TOLD_WITHIN: Duration = Duration::from_millis(500);
 
+/// The report the read under the deadline makes, or none where the
+/// history is of an older shape or to be built. Neither is done here: one
+/// cut off at the deadline would be stopped partway, so each is left to
+/// the read that has no deadline.
+fn timed_read(
+    config: &Config,
+    period: Period,
+    cut: Cut,
+    now: f64,
+) -> Option<Result<Report, String>> {
+    if History::older(&config.history()).is_some() {
+        return None;
+    }
+    match History::open_taking(&config.history(), || Ok(None::<()>)) {
+        Err(why) if why.contains(crate::history::ONLY_THE_HOLDER) => None,
+        opened => Some(
+            opened
+                .and_then(|history| Picture::read_spend(&history, config, now))
+                .map(|picture| report::cut(&picture, period, cut, report::REPORTED)),
+        ),
+    }
+}
+
 /// The most a tally's answer may run to. A month cut by session, the
 /// longest, is a few thousand names, well under this.
 pub(super) const TOLD_AT_MOST: usize = 16 << 20;
@@ -67,23 +90,7 @@ pub(super) fn cut_command(
     let started = std::thread::Builder::new()
         .name("history read".to_owned())
         .spawn(move || {
-            if History::older(&owned.history()).is_some() {
-                let _ = said.send(None);
-                return;
-            }
-            // Never built here: one cut off at the deadline would be
-            // stopped partway, so a history to build is left, as an older
-            // shape is, to the read that has no deadline.
-            let read = match History::open_taking(&owned.history(), || Ok(None::<()>)) {
-                Err(why) if why.contains(crate::history::ONLY_THE_HOLDER) => {
-                    let _ = said.send(None);
-                    return;
-                }
-                opened => opened
-                    .and_then(|history| Picture::read_spend(&history, &owned, now))
-                    .map(|picture| report::cut(&picture, period, cut, report::REPORTED)),
-            };
-            let _ = said.send(Some(read));
+            let _ = said.send(timed_read(&owned, period, cut, now));
         });
     // A host that can't make the thread can't time the read, so the
     // report is cut off as a slow one is; the try-again's --wait reads on

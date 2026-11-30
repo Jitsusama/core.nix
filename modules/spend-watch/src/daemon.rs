@@ -835,7 +835,8 @@ fn doer(config: &Config, wake: Sender<Wake>) -> Doer {
                 if why.contains(crate::history::ONLY_THE_HOLDER) {
                     format!(
                         "the history at {} doesn't read, so nothing is marked; \
-                         the watch builds it again as it next starts",
+                         the watch builds it again as it next starts, as after \
+                         systemctl --user restart spend-watch",
                         history.display()
                     )
                 } else {
@@ -2299,8 +2300,9 @@ mod tests {
         let refused = doer(&config, wake)(Act::Expect("burn:s1".into()))
             .expect_err("a mark built a history beside the run");
         assert!(
-            refused.contains("the watch builds it again as it next starts"),
-            "the refusal didn't say who builds it: {refused}"
+            refused.contains("the watch builds it again as it next starts")
+                && refused.contains("systemctl --user restart spend-watch"),
+            "the refusal didn't say who builds it, and how to start that: {refused}"
         );
         assert_eq!(
             std::fs::read(config.history()).unwrap(),
