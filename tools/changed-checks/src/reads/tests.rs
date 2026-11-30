@@ -28,7 +28,7 @@ fn reaching(check: &str, files: &[(&str, Touched)]) -> Vec<String> {
         .collect()
 }
 
-use Touched::{Added, Changed, Removed};
+use Touched::{Added, Changed, Input, Removed};
 
 /// No folder came or went.
 const STAYED: fn(&str) -> bool = |_| false;
@@ -211,27 +211,6 @@ fn a_record_is_kept_for_its_tree_and_read_for_no_other() {
 }
 
 #[test]
-fn only_what_git_diff_says_of_a_file_is_read_as_its_change() {
-    assert_eq!(
-        touched("A\tnew.nix\nM\tsome/old.nix\nD\tgone.nix\nT\tlink\n"),
-        Some(vec![
-            ("new.nix".to_owned(), Added),
-            ("some/old.nix".to_owned(), Changed),
-            ("gone.nix".to_owned(), Removed),
-            ("link".to_owned(), Removed),
-        ]),
-        "a change of kind takes away the entry a listing gave"
-    );
-    assert_eq!(touched(""), Some(Vec::new()), "no change touches nothing");
-    assert_eq!(touched("R100\ta\tb\n"), None, "a rename went unsaid");
-    assert_eq!(
-        touched("U\tboth.nix\n"),
-        None,
-        "an unmerged file went unsaid"
-    );
-}
-
-#[test]
 fn a_flake_input_locked_to_a_local_path_is_found() {
     let scratch = Scratch::new("local-input");
     fs::create_dir_all(&*scratch).expect("made");
@@ -256,5 +235,97 @@ fn a_flake_input_locked_to_a_local_path_is_found() {
         local_input(&scratch.join("none.lock")),
         Ok(None),
         "no lock, no inputs"
+    );
+}
+
+/// The store path of a stand-in input's source, by a letter of its hash.
+fn input(letter: char) -> String {
+    format!("/nix/store/{}-source", letter.to_string().repeat(32))
+}
+
+/// A record that read `inputs`, or whose inputs can't be said.
+fn reading(inputs: Option<&[char]>) -> Reads {
+    Reads {
+        inputs: inputs.map(|letters| letters.iter().copied().map(input).collect()),
+        ..Reads::default()
+    }
+}
+
+#[test]
+fn a_moved_input_reaches_a_check_that_read_it_and_none_that_didnt() {
+    let moved = input('a');
+    assert!(
+        reading(Some(&['a', 'b'])).reached_by(&moved, Input, &STAYED),
+        "an input read didn't reach"
+    );
+    assert!(
+        !reading(Some(&['b'])).reached_by(&moved, Input, &STAYED),
+        "an input not read reached"
+    );
+    assert!(
+        reading(None).reached_by(&moved, Input, &STAYED),
+        "a record whose inputs can't be said wasn't reached"
+    );
+}
+
+#[test]
+fn a_trace_names_each_input_read_but_the_flakes_own_source() {
+    let trace = format!(
+        "openat(AT_FDCWD</tmp>, \"{SOURCE}/flake.nix\", O_RDONLY) = 3\n\
+         openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 4<{a}/flake.nix>\n\
+         newfstatat(AT_FDCWD</tmp>, \"{b}\", 0x7ffd, 0) = 0\n",
+        a = input('a'),
+        b = input('b'),
+    );
+    let reads = Reads::traced(&trace, SOURCE).expect("read");
+    assert_eq!(
+        reads.inputs,
+        Some(BTreeSet::from([input('a'), input('b')])),
+        "the inputs read"
+    );
+    assert!(reads.read.contains("flake.nix"), "the flake's own file");
+}
+
+#[test]
+fn inputs_are_trusted_only_when_the_lock_names_each_and_one_was_read() {
+    let known = BTreeSet::from([input('a'), input('b')]);
+    let mut reads = reading(Some(&['a']));
+    reads.inputs_known(Some(&known));
+    assert_eq!(reads, reading(Some(&['a'])), "known inputs weren't kept");
+    for (inputs, why) in [
+        (reading(Some(&['a', 'c'])), "an input the lock doesn't name"),
+        (reading(Some(&[])), "no input read"),
+    ] {
+        let mut reads = inputs;
+        reads.inputs_known(Some(&known));
+        assert_eq!(reads.inputs, None, "{why} was trusted");
+    }
+    let mut reads = reading(Some(&['a']));
+    reads.inputs_known(None);
+    assert_eq!(
+        reads.inputs, None,
+        "a lock that can't be read trusted inputs"
+    );
+}
+
+#[test]
+fn joined_inputs_are_said_only_when_both_sides_say_theirs() {
+    let mut reads = reading(Some(&['a']));
+    reads.join(reading(Some(&['b'])));
+    assert_eq!(reads, reading(Some(&['a', 'b'])), "inputs weren't joined");
+    reads.join(reading(None));
+    assert_eq!(reads.inputs, None, "a side that can't say was passed over");
+}
+
+#[test]
+fn a_record_kept_before_inputs_were_traced_says_none() {
+    let reads = reading(Some(&['a']));
+    let kept = reads.kept("abc").to_string();
+    assert_eq!(Reads::from_kept(&kept, "abc"), Some(reads), "kept inputs");
+    let old = r#"{"tree": "abc", "read": [], "missing": [], "listed": []}"#;
+    assert_eq!(
+        Reads::from_kept(old, "abc"),
+        Some(reading(None)),
+        "an old record's inputs were said"
     );
 }

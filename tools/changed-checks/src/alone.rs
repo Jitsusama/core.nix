@@ -69,6 +69,7 @@ use crate::gathered;
 use crate::gating;
 use crate::reads::{self, Reads};
 use crate::runs::{Evaluation, Run};
+use crate::touched;
 
 /// How many checks are traced at once, each in a process of its own, far
 /// lighter than a chunk's, off a builder made for the run and fewest on
@@ -337,6 +338,7 @@ fn traced<'a>(
 ) -> BTreeMap<&'a str, Reads> {
     let checks = format!("path:{source}#checks.{system}");
     let strace = reads::strace();
+    let known = crate::inputs::known_at(source);
     let numbered: Vec<(usize, &String)> = names.iter().copied().enumerate().collect();
     let began = Instant::now();
     let asked = gating::Asked::default();
@@ -351,8 +353,10 @@ fn traced<'a>(
         let traced = alone(&checks, &strace, source, &trace, &fresh, name);
         let _ = fs::remove_file(&trace);
         let _ = fs::remove_dir_all(&fresh);
-        let reads = traced
-            .and_then(|(said, reads)| (derivations.get(name) == Some(&said)).then_some(reads));
+        let reads = traced.and_then(|(said, mut reads)| {
+            reads.inputs_known(known.as_ref());
+            (derivations.get(name) == Some(&said)).then_some(reads)
+        });
         if let Some(reads) = &reads {
             each_read(name.as_str(), reads);
         }
@@ -465,11 +469,16 @@ fn kept<'a>(
     let checks: Map<String, Value> = each
         .iter()
         .map(|(name, reads)| {
-            let read = json!({
+            let mut read = json!({
                 "read": placed(&reads.read),
                 "missing": placed(&reads.missing),
                 "listed": placed(&reads.listed),
             });
+            // A check whose inputs can't be said keeps none, which a
+            // record kept before inputs were traced also reads as.
+            if let Some(inputs) = &reads.inputs {
+                read["inputs"] = json!(placed(inputs));
+            }
             ((*name).to_owned(), read)
         })
         .collect();
@@ -511,6 +520,7 @@ fn from_kept(text: &str, tree: &str) -> Option<BTreeMap<String, Reads>> {
                 read: placed(read.get("read")?)?,
                 missing: placed(read.get("missing")?)?,
                 listed: placed(read.get("listed")?)?,
+                inputs: read.get("inputs").and_then(placed),
             };
             Some((name.clone(), reads))
         })
@@ -556,7 +566,7 @@ pub fn note(root: &str, base: &str, recorded: Option<&(String, Derivations)>, no
     let Some((head, _)) = recorded else {
         return;
     };
-    let moved = |to| reads::touched_since(root, head, to).map(|touched| touched.len());
+    let moved = |to| touched::touched_since(root, head, to).map(|touched| touched.len());
     let main = if head == base {
         Some(0)
     } else {
@@ -582,14 +592,14 @@ fn partitioned(
 ) -> Option<(Vec<String>, Vec<String>)> {
     let text = fs::read_to_string(keeping(&crate::cache(), head, system)).ok()?;
     let each = from_kept(&text, &reads::tree(root, head).ok()?)?;
-    let touched = reads::touched_since(root, head, to)?;
+    let touched = touched::touched_since(root, head, to)?;
     // Each check asks of the same folders, so git is asked of each once.
     let seen: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     let came_or_went = |folder: &str| {
         if let Some(said) = seen.borrow().get(folder) {
             return *said;
         }
-        let said = reads::came_or_went(root, head, to, folder);
+        let said = touched::came_or_went(root, head, to, folder);
         seen.borrow_mut().insert(folder.to_owned(), said);
         said
     };
@@ -702,7 +712,7 @@ pub fn carry(
     let (unreached, left) = partitioned(root, (head, known), Some(base), system, &ordinary)?;
     let vm_read = reads::keeping(&crate::cache(), head, system);
     let vm_kept = vm.iter().all(|name| known.contains_key(name))
-        && reads::untouched(&vm_read, root, head, Some(base));
+        && touched::untouched(&vm_read, root, head, Some(base));
     // Short of all of them, each VM test main reached nothing it read alone
     // of keeps the head's derivation too.
     let (vm_unreached, vm_left) = if vm_kept {

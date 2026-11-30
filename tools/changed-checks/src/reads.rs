@@ -19,7 +19,9 @@
 //! (itself, or the folder it sits in under the listed one), since a
 //! listing gives names alone; one removed, when any folder above it but
 //! the root was looked at, since the folder may go with it. `flake.nix`
-//! and `flake.lock` always reach them. A trace line under the source that
+//! always reaches them, and so does `flake.lock` unless the lock moved
+//! only some inputs (`inputs.rs`), when it reaches those that read one. A
+//! trace line under the source that
 //! can't be put to a path, a flake input that's a local path, or a record
 //! made from another tree leaves the VM tests evaluated as before.
 //!
@@ -52,6 +54,10 @@ pub struct Reads {
     pub(crate) missing: BTreeSet<String>,
     /// Folders whose entries were listed.
     pub(crate) listed: BTreeSet<String>,
+    /// The flake inputs read, each by the store path its source sits at;
+    /// none when that can't be said, as a record kept before inputs were
+    /// traced can't, which every change to `flake.lock` reaches.
+    pub(crate) inputs: Option<BTreeSet<String>>,
 }
 
 /// The calls strace is asked to trace: each that opens, looks up, follows
@@ -73,14 +79,16 @@ const STRACE_BUILT: &str = match option_env!("CHANGED_CHECKS_STRACE") {
 };
 
 /// The files every evaluation of a flake reads, whatever its checks read.
-const EVERY: [&str; 2] = ["flake.nix", "flake.lock"];
+const EVERY: [&str; 2] = ["flake.nix", crate::touched::LOCK];
 
-/// How a change touched a file, as `git diff --name-status` says.
+/// How a change touched a file, as `git diff --name-status` says, or an
+/// input the lock moved, named by the store path its source sat at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Touched {
     Added,
     Changed,
     Removed,
+    Input,
 }
 
 impl Reads {
@@ -91,12 +99,33 @@ impl Reads {
     /// held none.
     pub fn traced(trace: &str, source: &str) -> Result<Self, String> {
         let mut reads = Self::default();
-        for line in trace.lines().filter(|line| line.contains(source)) {
-            reads
-                .take(line, source)
-                .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
+        let mut inputs = BTreeSet::new();
+        for line in trace.lines() {
+            inputs.extend(crate::inputs::sources_in(line, source));
+            if line.contains(source) {
+                reads
+                    .take(line, source)
+                    .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
+            }
         }
+        reads.inputs = Some(inputs);
         Ok(reads)
+    }
+
+    /// Keep the inputs read only when each is one the lock names, `known`
+    /// by its source's store path: one it doesn't name says the paths were
+    /// worked out otherwise than Nix does, so none can be trusted. Nor can
+    /// none read at all, since every check reads nixpkgs: Nix read them by
+    /// some other path than their sources', which the trace didn't follow.
+    pub(crate) fn inputs_known(&mut self, known: Option<&BTreeSet<String>>) {
+        let trusted = known.is_some_and(|known| {
+            self.inputs
+                .as_ref()
+                .is_some_and(|inputs| !inputs.is_empty() && inputs.is_subset(known))
+        });
+        if !trusted {
+            self.inputs = None;
+        }
     }
 
     /// Take what one line of the trace read, or say it can't be read.
@@ -164,6 +193,14 @@ impl Reads {
         self.read.extend(other.read);
         self.missing.extend(other.missing);
         self.listed.extend(other.listed);
+        self.inputs = self
+            .inputs
+            .take()
+            .zip(other.inputs)
+            .map(|(mut inputs, other)| {
+                inputs.extend(other);
+                inputs
+            });
     }
 
     /// Whether a change to `file`, touched so, could move what was read;
@@ -174,6 +211,12 @@ impl Reads {
         touched: Touched,
         came_or_went: &dyn Fn(&str) -> bool,
     ) -> bool {
+        if touched == Touched::Input {
+            return self
+                .inputs
+                .as_ref()
+                .is_none_or(|inputs| inputs.contains(file));
+        }
         let above = folders_above(file);
         EVERY.contains(&file)
             || self.read.contains(file)
@@ -210,6 +253,7 @@ impl Reads {
             "read": self.read,
             "missing": self.missing,
             "listed": self.listed,
+            "inputs": self.inputs,
         })
     }
 
@@ -230,6 +274,7 @@ impl Reads {
             read: paths("read")?,
             missing: paths("missing")?,
             listed: paths("listed")?,
+            inputs: paths("inputs"),
         })
     }
 }
@@ -479,7 +524,7 @@ pub fn unread(
         .collect();
     let named: BTreeSet<&String> = vm.iter().collect();
     let at = keeping(&crate::cache(), base, system);
-    if !kept.keys().eq(named) || !untouched(&at, root, base, None) {
+    if !kept.keys().eq(named) || !crate::touched::untouched(&at, root, base, None) {
         return None;
     }
     let short = base.get(..12).unwrap_or(base);
@@ -557,6 +602,7 @@ fn traced(
     at_once: usize,
 ) -> Result<(Derivations, Reads, String, Evaluation), String> {
     let (tree, source) = source(root, base)?;
+    let known = crate::inputs::known_at(&source);
     let checks = format!("path:{source}#checks.{system}");
     let chunks: Vec<(usize, &[String])> = checks::chunks(vm).into_iter().enumerate().collect();
     let strace = strace();
@@ -597,8 +643,9 @@ fn traced(
             let said: Derivations = serde_json::from_str(&ran?)
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))?;
             let text = text.map_err(|error| format!("{}: {error}", trace.display()))?;
-            let reads = Reads::traced(&text, &source)
+            let mut reads = Reads::traced(&text, &source)
                 .map_err(|line| format!("a line of the trace names no path it read: {line}"))?;
+            reads.inputs_known(known.as_ref());
             // Every evaluation of the flake reads its flake.nix, so a trace
             // without it didn't see the evaluation.
             if !reads.read.contains("flake.nix") {
@@ -609,7 +656,11 @@ fn traced(
     );
     let _ = fs::remove_dir_all(&fresh);
     let mut said = Derivations::new();
-    let mut reads = Reads::default();
+    // The chunks' inputs are joined from none read, not from none known.
+    let mut reads = Reads {
+        inputs: Some(BTreeSet::new()),
+        ..Reads::default()
+    };
     for (checks, took, derivations, read) in traced? {
         evaluation.chunk(checks, took);
         said.extend(derivations);
@@ -733,65 +784,6 @@ fn local_input(lock: &Path) -> Result<Option<String>, String> {
             kind == Some("path") || url.is_some_and(|url| url.contains("file:"))
         })
         .map(|(name, _)| name.clone()))
-}
-
-/// Whether the change from `base` to the working tree at `root` reaches
-/// nothing the record at `at` says the base's VM tests read: no when
-/// there's no record, it was made from another tree, or git can't say.
-pub fn untouched(at: &Path, root: &str, base: &str, to: Option<&str>) -> bool {
-    let Ok(text) = fs::read_to_string(at) else {
-        return false;
-    };
-    let Some(reads) = tree(root, base)
-        .ok()
-        .and_then(|tree| Reads::from_kept(&text, &tree))
-    else {
-        return false;
-    };
-    let moved = |folder: &str| came_or_went(root, base, to, folder);
-    touched_since(root, base, to).is_some_and(|touched| {
-        touched
-            .iter()
-            .all(|(file, how)| !reads.reached_by(file, *how, &moved))
-    })
-}
-
-/// Whether `folder` came or went in the change from `base` to `to`, a
-/// commit or, when none, the working tree at `root`: it's on one side, not
-/// both.
-pub fn came_or_went(root: &str, base: &str, to: Option<&str>, folder: &str) -> bool {
-    let at = |commit: &str| {
-        let named = format!("{commit}:{folder}");
-        crate::run("git", &["-C", root, "cat-file", "-e", &named]).is_ok()
-    };
-    at(base) != to.map_or_else(|| Path::new(root).join(folder).is_dir(), at)
-}
-
-/// Each file the change from `base` to `to`, a commit or, when none, the
-/// working tree at `root`, touched, and how; nothing when git can't say.
-pub fn touched_since(root: &str, base: &str, to: Option<&str>) -> Option<Vec<(String, Touched)>> {
-    let mut asked = vec!["-C", root, "diff", "--name-status", "--no-renames", base];
-    asked.extend(to);
-    touched(&crate::run("git", &asked).ok()?)
-}
-
-/// Each file `git diff --name-status` names, and how; nothing when a line
-/// isn't one it gives.
-fn touched(said: &str) -> Option<Vec<(String, Touched)>> {
-    said.lines()
-        .filter(|line| !line.is_empty())
-        .map(|line| {
-            let (status, file) = line.split_once('\t')?;
-            let how = match status {
-                "A" => Touched::Added,
-                // A change of kind takes the entry a listing gave away.
-                "D" | "T" => Touched::Removed,
-                "M" => Touched::Changed,
-                _ => return None,
-            };
-            Some((file.to_owned(), how))
-        })
-        .collect()
 }
 
 #[cfg(test)]
