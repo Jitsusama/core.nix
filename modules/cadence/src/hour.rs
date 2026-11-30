@@ -184,6 +184,12 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     let presences = mesh.all();
     let reached = reaching(&mesh, &presences, now);
     let ledger_at = folder.join("findings.jsonl");
+    // Judged from the ledger as it stands before the lock, since judging
+    // runs git and systemctl, and `cadence owe --done` waits on the lock
+    // (#7315's round, F84); a ledger that can't be read judges nothing.
+    let named = findings::read(&ledger_at)
+        .ok()
+        .and_then(|ledger| named_fixes(&mesh, &ledger, &folder, &state_home, checkouts, now));
     let _held = findings::lock(&ledger_at)?;
     let mut ledger = match findings::read(&ledger_at) {
         Ok(ledger) => ledger,
@@ -199,7 +205,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         }
     };
     let before = ledger.clone();
-    hear_fixes(&mesh, &mut ledger, &folder, &state_home, checkouts, now);
+    hear_and_judge(&mesh, &mut ledger, now, named.as_ref());
     let date = today(now);
     let told = file_asking(&mut ledger, &measures, &date, now, owners);
     tell_shown(&ledger, now, &mut card);
@@ -426,10 +432,11 @@ fn tell_shown(ledger: &[findings::Entry], now: i64, card: &mut String) {
 }
 
 /// Hears the replies to the hour's questions naming the fixes of the lines
-/// it holds to a fix shown, from the oldest question they were asked in, at
-/// most two weeks back, opening only
-/// the files of cadence and of those who may answer, and judges whether
-/// each change a reply names runs here, as a miss's check is judged.
+/// it holds to a fix shown, and judges whether each change a reply names
+/// runs here, as a miss's check is judged: [`named_fixes`] and
+/// [`hear_and_judge`] at once, as the hour does them on either side of
+/// the ledger's lock.
+#[cfg(test)]
 fn hear_fixes(
     mesh: &Mesh,
     ledger: &mut [findings::Entry],
@@ -438,9 +445,37 @@ fn hear_fixes(
     checkouts: &[String],
     now: i64,
 ) {
+    let named = named_fixes(mesh, ledger, folder, state_home, checkouts, now);
+    hear_and_judge(mesh, ledger, now, named.as_ref());
+}
+
+/// Hears the replies to the hour's questions into `ledger`, then judges
+/// each named fix by `named`, the judgement [`named_fixes`] made of them;
+/// a reply heard since, or with no judgement, keeps its word as it stood
+/// till the next hour judges it.
+fn hear_and_judge(
+    mesh: &Mesh,
+    ledger: &mut [findings::Entry],
+    now: i64,
+    named: Option<&measures::Lives>,
+) {
+    for warning in heard(mesh, ledger, now) {
+        eprintln!("{warning}");
+    }
+    if let Some(live) = named {
+        owing::shown::judge(ledger, &live.judged);
+        owing::shown::raise(ledger, &live.merged_at_least);
+    }
+}
+
+/// Hears into `ledger` the replies to the hour's questions naming the fixes
+/// of the lines it holds to a fix shown, from the oldest question they were
+/// asked in, at most two weeks back, opening only the files of cadence and
+/// of those who may answer, and gives back what couldn't be heard.
+fn heard(mesh: &Mesh, ledger: &mut [findings::Entry], now: i64) -> Vec<String> {
     let asked = owing::shown::asked(ledger);
     if asked.is_empty() {
-        return;
+        return Vec::new();
     }
     let from = owing::shown::heard_from(ledger, now);
     let questions: Vec<Message> = mesh
@@ -454,12 +489,28 @@ fn hear_fixes(
         .into_iter()
         .filter(|reply| reply.re.as_ref().is_some_and(|re| asked.contains(re)))
         .collect();
-    for warning in owing::shown::hear(ledger, &questions, &replies, now) {
-        eprintln!("{warning}");
-    }
-    let said = owing::shown::changes(ledger);
+    owing::shown::hear(ledger, &questions, &replies, now)
+}
+
+/// How each fix a reply to the hour's questions names in `ledger`, heard
+/// into a copy, stands here, by the repositories `checkouts` names and the
+/// switches journal under `state_home`, keeping in `folder` the changes
+/// found merged; none where nothing is named or the judging can't be done.
+/// The copy's warnings aren't said, since the hour hears the replies again
+/// under the lock and says them then.
+fn named_fixes(
+    mesh: &Mesh,
+    ledger: &[findings::Entry],
+    folder: &Path,
+    state_home: &Path,
+    checkouts: &[String],
+    now: i64,
+) -> Option<measures::Lives> {
+    let mut ledger = ledger.to_vec();
+    heard(mesh, &mut ledger, now);
+    let said = owing::shown::changes(&ledger);
     if said.is_empty() {
-        return;
+        return None;
     }
     let at = state_home.join(SWITCHES);
     let switches = match fs::read_to_string(&at) {
@@ -474,24 +525,22 @@ fn hear_fixes(
                 "cadence: {} couldn't be read, so no named fix is judged this hour ({error})",
                 at.display()
             );
-            return;
+            return None;
         }
     };
     // The misses' pass kept the changes found merged this hour, or the
     // hour would have ended there; keeping those the replies found failed.
     // The hour's filing, card and keep matter more than this judging, so
     // it says why and leaves every named fix as it stood.
-    match measures::live(&said, folder, checkouts, &switches) {
-        Ok(live) => {
-            owing::shown::judge(ledger, &live.judged);
-            owing::shown::raise(ledger, &live.merged_at_least);
-        }
-        Err(error) => eprintln!(
-            "cadence: the changes found merged couldn't be kept in {}, so no named fix is \
-             judged this hour ({error})",
-            folder.display()
-        ),
-    }
+    measures::live(&said, folder, checkouts, &switches)
+        .inspect_err(|error| {
+            eprintln!(
+                "cadence: the changes found merged couldn't be kept in {}, so no named fix is \
+                 judged this hour ({error})",
+                folder.display()
+            );
+        })
+        .ok()
 }
 
 /// Asks each owner its lines, then keeps the lines of those whose
