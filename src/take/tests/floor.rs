@@ -1,6 +1,8 @@
 //! A take of mycelium never goes back: a build older than the one the
 //! node runs, or one that says no revision, is refused before any link
-//! moves.
+//! moves and before anything of it runs. Nor is one timed more than a
+//! day ahead taken, which would raise the floor past every build made
+//! before then.
 
 use super::*;
 
@@ -27,6 +29,66 @@ async fn a_build_older_than_the_one_running_isnt_taken() {
     assert_eq!(tern.linked(), None, "no link is pointed");
     assert_eq!(pointed::read(&tern.given.links), None);
     assert_eq!(tern.restarts.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn a_build_the_floor_refuses_is_never_run_to_ask_what_it_knows() {
+    let tern = running_at("2000\n");
+    let path = tern.build_at("fff-older", true, Some("1999\n"));
+    let ran = tern.dir.path().join("ran");
+    crate::stand_in::program(
+        &path.join("bin/mycelium"),
+        &format!("#!/bin/sh\n: > '{}'\necho 'frame Take'\n", ran.display()),
+    );
+    assert!(
+        here(&tern.given, &mycelium_at(&path))
+            .await
+            .is_err_and(|why| why.contains("older than the 2000 this node runs")),
+        "the floor refuses it"
+    );
+    assert!(
+        !ran.exists(),
+        "and its own program, which the node would run as itself, never ran"
+    );
+}
+
+/// A day, in the seconds a revision counts.
+const DAY: u64 = 24 * 60 * 60;
+
+#[test]
+fn a_build_timed_more_than_a_day_ahead_isnt_taken() {
+    let tern = stood();
+    let now = 1_800_000_000;
+    let ahead = now + DAY + 1;
+    let path = tern.build_at("ggg-ahead", true, Some(&format!("{ahead}\n")));
+    assert_eq!(
+        floor(&path, None, now),
+        Err(format!(
+            "{} is revision {ahead}, more than a day after {now}, the time by this machine's \
+             clock, so it isn't taken: once it was, no build timed before it could be",
+            path.display()
+        ))
+    );
+    let soon = tern.build_at("hhh-soon", true, Some(&format!("{}\n", now + DAY)));
+    assert_eq!(
+        floor(&soon, None, now),
+        Ok(()),
+        "a clock a little behind the builder's refuses nothing"
+    );
+}
+
+#[tokio::test]
+async fn a_take_times_a_build_by_the_machines_own_clock() {
+    let tern = stood();
+    // Some three thousand years on.
+    let path = tern.build_at("iii-ahead", true, Some("99999999999\n"));
+    assert!(
+        here(&tern.given, &mycelium_at(&path))
+            .await
+            .is_err_and(|why| why.contains("is revision 99999999999, more than a day after")),
+        "a build timed far ahead is refused"
+    );
+    assert_eq!(tern.linked(), None, "no link is pointed");
 }
 
 #[tokio::test]

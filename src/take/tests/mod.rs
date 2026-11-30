@@ -435,8 +435,7 @@ async fn a_build_holding_no_mycelium_isnt_taken_as_mycelium() {
 #[tokio::test]
 async fn a_mycelium_that_knows_no_take_isnt_taken_since_it_could_never_point_back() {
     let tern = stood();
-    let path = tern.path("fff-older-mycelium");
-    std::fs::create_dir_all(path.join("bin")).expect("the build is made");
+    let path = tern.build("fff-older-mycelium", false);
     let refused = Err(format!(
         "{}'s bin/mycelium doesn't say it takes builds, as `mycelium ssh --acts` naming \
          `frame Take` does, so it could neither prove itself nor point back, and isn't taken \
