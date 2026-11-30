@@ -492,15 +492,20 @@ in
   # why). It's the shaper's own need, so the shaper brings it for every
   # account, rather than a home module an account might lack and leave
   # the shaper unsure for good. It follows PipeWire, as wifid-calls
-  # does, since it has nothing to read without it, and only PipeWire
-  # starting starts it, so it never starts a PipeWire nobody asked for;
-  # it's a person's, so not a system account's lingering manager's
-  # (calls heard by account round 3's F58).
+  # does, since it has nothing to read without it. The session starts it,
+  # bringing PipeWire up with it, since a PipeWire socket listening
+  # unstarted would otherwise leave the shaper unsure for good (round 4's
+  # F91); PipeWire starting starts it too, after a restart. It's a
+  # person's, so not a system account's lingering manager's, where it
+  # would start a PipeWire nobody uses (round 3's F58).
   config.systemd.user.services.calls-heard = {
     description = "Keeps whether a call is on where the shaper reads it";
     after = [ "pipewire.service" ];
     bindsTo = [ "pipewire.service" ];
-    wantedBy = [ "pipewire.service" ];
+    wantedBy = [
+      "pipewire.service"
+      "default.target"
+    ];
     unitConfig.ConditionUser = "!@system";
     serviceConfig = {
       ExecStart = "${callIsOn}/bin/calls-heard";
@@ -509,14 +514,13 @@ in
     };
   };
 
-  # A switch starts no new user unit in a session already running, so
-  # one that brings calls-heard in would leave the shaper unsure until
-  # the next login; each session's activation, which a switch runs, starts
-  # it where PipeWire already does (round 3's F75).
+  # A switch starts no new user unit in a session already running, nor
+  # restarts a changed one, so the shaper would be unsure, or read an old
+  # calls-heard, until the next login. Each session's activation, which a
+  # switch runs, restarts it; ConditionUser keeps it out of system
+  # accounts' (round 3's F75, round 4's F95). It never fails the switch.
   config.system.userActivationScripts.calls-heard = ''
-    if ${config.systemd.package}/bin/systemctl --user --quiet is-active pipewire.service; then
-      ${config.systemd.package}/bin/systemctl --user --no-block start calls-heard.service || true
-    fi
+    ${config.systemd.package}/bin/systemctl --user --no-block restart calls-heard.service || true
   '';
 
   config.boot.extraModprobeConfig = "options ifb numifbs=0";
