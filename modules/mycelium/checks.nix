@@ -692,8 +692,10 @@ in
   # and builds it rather than fetching it. Read from mycelium's own lock,
   # which the follows leaves unread, against the nixpkgs core hands mycelium,
   # so dropping the follows for an urgent fix passes. The package must run no
-  # tests, as it builds or after it installs, since a build that runs them is
-  # one core makes itself and whose timing bars fail on busy builders. It
+  # tests, as it builds or after it installs: wherever no cache holds it, as
+  # on every system but x86_64-linux, core builds it, and its tests' timing
+  # bars fail on busy builders (mycelium's gate refuses tests as it builds).
+  # It
   # reads the package of the system checking alone, and covers core's lock
   # alone, not a machine that follows mycelium's main through update-to-main.
   # Stand-ins prove the reading follows the root's own nixpkgs, and that a
@@ -730,9 +732,10 @@ in
         "back to ${core} (the take-new-inputs skill, step 2)."
       ];
       tested = lib.concatStringsSep " " [
-        "Core's locked mycelium runs its tests as it builds or installs, so core builds it"
-        "rather than fetching what mycelium's gate built: set doCheck and doInstallCheck off"
-        "in mycelium's package, leaving its tests to the gate's own check."
+        "Core's locked mycelium runs its tests as it builds or installs, so wherever no cache"
+        "holds it, core builds it and those tests' timing bars fail on busy builders: set"
+        "doCheck and doInstallCheck off in mycelium's package, leaving its tests to the gate's"
+        "own check."
       ];
       said = lib.concatStringsSep " " (
         lib.optional (theirs != ours) parted ++ lib.optional (!untested locked) tested
