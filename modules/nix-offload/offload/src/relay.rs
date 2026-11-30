@@ -10,10 +10,17 @@
 //! loses nothing. Once that line has come, the connection is the caller's,
 //! and is never dialled again.
 //!
+//! Long because its tests, which dial real sockets, are nearly half of
+//! it, and each needs the relay's private fakes beside it.
+//!
 //! A builder near its end hands over to a successor, whose relay listens
 //! on the same port beside this one's. Told to leave, a relay takes no new
 //! connection, so each goes to the successor, and keeps every one it has
-//! until it closes, ending with the last.
+//! until it closes, ending with the last. Its own way, a port of its own
+//! that only its builder answers behind, it keeps after leaving, until
+//! nothing has passed through it for a while: a copy back that follows a
+//! build reaches the builder that built it there (`ways.rs`), and holding
+//! the relay holds the helper's tunnel to that builder.
 //!
 //! A tunnel can go on running while every connection it opens fails. Once
 //! the far side has answered no caller for a while, the relay ends with
@@ -257,29 +264,79 @@ fn shared(address: SocketAddr) -> io::Result<TcpListener> {
     Ok(listener)
 }
 
+/// A relay's own way: a port only it listens on, which it keeps once told
+/// to leave until nothing has passed for `lingers`.
+pub struct Own {
+    pub listener: TcpListener,
+    pub lingers: Duration,
+    /// Called as the relay is told to leave, to note the way for a copy
+    /// back (`ways.rs`), and held until the relay ends. Only then may the
+    /// shared port reach a successor, so a copy back that fails before
+    /// tries no other way, which would copy everything twice.
+    pub noted: Box<dyn FnOnce() -> Option<crate::ways::Noted> + Send>,
+}
+
 impl Relay {
     /// Passes on every connection `listeners` take, each in a thread of its
     /// own, until `leaving` is set; then takes those already waiting,
     /// listens no more, and returns once every one taken has closed.
     /// Whether it gave up instead, the far side answering no caller for
-    /// [`Relay::gives_up`].
-    pub fn serve_all(&self, listeners: Vec<TcpListener>, leaving: &AtomicBool) -> bool {
-        let mut polled: Vec<libc::pollfd> = listeners
-            .iter()
-            .map(|listener| libc::pollfd {
-                fd: listener.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            })
-            .collect();
+    /// [`Relay::gives_up`]. What its own way, `own`, takes it passes on
+    /// too, and keeps once told to leave, ending only once nothing has
+    /// passed for `own`'s quiet span.
+    pub fn serve(
+        &self,
+        listeners: Vec<TcpListener>,
+        own: Option<Own>,
+        leaving: &AtomicBool,
+    ) -> bool {
+        let (own, lingers, mut noting) = own.map_or((Vec::new(), Duration::ZERO, None), |own| {
+            (vec![own.listener], own.lingers, Some(own.noted))
+        });
+        let mut noted = None;
+        let mut shared = listeners;
         let within = libc::c_int::try_from(HEARD_WITHIN.as_millis()).unwrap_or(100);
         let mut passing = Vec::new();
         let failing = Failing::default();
-        while !leaving.load(Ordering::SeqCst) {
+        let mut quiet_since: Option<Instant> = None;
+        loop {
+            if quiet_since.is_none() && leaving.load(Ordering::SeqCst) {
+                // Those already waiting are taken before the listeners
+                // close, which would refuse them.
+                self.take(&shared, &mut passing, &failing);
+                shared.clear();
+                eprintln!(
+                    "nix-offload: told to leave, so the relay takes no new connection, and ends \
+                     once its {} open close",
+                    passing.len()
+                );
+                if own.is_empty() {
+                    break;
+                }
+                noted = noting.take().and_then(|note| note());
+                quiet_since = Some(Instant::now());
+            }
+            let mut polled: Vec<libc::pollfd> = shared
+                .iter()
+                .chain(&own)
+                .map(|listener| libc::pollfd {
+                    fd: listener.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                })
+                .collect();
             // SAFETY: polls the listeners' own sockets, which outlive it.
             unsafe { libc::poll(polled.as_mut_ptr(), polled.len() as libc::nfds_t, within) };
-            self.take(&listeners, &mut passing, &failing);
+            self.take(&shared, &mut passing, &failing);
+            self.take(&own, &mut passing, &failing);
             passing.retain(|pass: &JoinHandle<()>| !pass.is_finished());
+            if let Some(quiet) = &mut quiet_since {
+                if !passing.is_empty() {
+                    *quiet = Instant::now();
+                } else if quiet.elapsed() >= lingers {
+                    break;
+                }
+            }
             if failing.for_at_least(self.gives_up) {
                 // Its connections go with it: none reaches the far side.
                 eprintln!(
@@ -291,15 +348,8 @@ impl Relay {
                 return true;
             }
         }
-        // Those already waiting are taken before the listeners close, which
-        // would refuse them.
-        self.take(&listeners, &mut passing, &failing);
-        drop(listeners);
-        eprintln!(
-            "nix-offload: told to leave, so the relay takes no new connection, and ends once \
-             its {} open close",
-            passing.len()
-        );
+        drop(noted);
+        drop(own);
         for pass in passing {
             let _ = pass.join();
         }
@@ -542,7 +592,7 @@ mod tests {
             moved: Moved::to(file.clone()),
             ..relay_to(&far, Duration::from_secs(5))
         };
-        thread::spawn(move || relay.serve_all(listeners, &NEVER));
+        thread::spawn(move || relay.serve(listeners, None, &NEVER));
         let mut caller = TcpStream::connect(at).expect("the relay");
         let mut builder = dialled(&far);
         builder.write_all(b"SSH-2.0-far\r\n").expect("its line");
@@ -579,7 +629,7 @@ mod tests {
         assert!(!listeners.is_empty(), "nothing listened on {at}");
         let relay = relay_to(far, Duration::from_secs(5));
         thread::spawn(move || {
-            relay.serve_all(listeners, leaving);
+            relay.serve(listeners, None, leaving);
         })
     }
 
@@ -588,7 +638,7 @@ mod tests {
         let listeners = listening("127.0.0.1:0");
         let at = listeners[0].local_addr().expect("its address");
         let relay = relay_to(far, within);
-        thread::spawn(move || relay.serve_all(listeners, &NEVER));
+        thread::spawn(move || relay.serve(listeners, None, &NEVER));
         TcpStream::connect(at).expect("the relay")
     }
 
@@ -649,6 +699,77 @@ mod tests {
         }
     }
 
+    // A copy back that follows its build after a hand-over reaches the
+    // successor through the shared port, and is refused its host key.
+    #[test]
+    fn a_relay_told_to_leave_keeps_its_own_way_until_it_goes_quiet() {
+        static LEAVING: AtomicBool = AtomicBool::new(false);
+        static NOTED: AtomicBool = AtomicBool::new(false);
+        let far = TcpListener::bind("127.0.0.1:0").expect("a port");
+        let own = TcpListener::bind("127.0.0.1:0").expect("its own way");
+        own.set_nonblocking(true).expect("non-blocking");
+        let way = own.local_addr().expect("its address");
+        let at = format!("127.0.0.1:{}", free_port());
+        let listeners = listening(&at);
+        let relay = relay_to(&far, Duration::from_secs(5));
+        // Well past the shared port's check below, so a loaded machine
+        // never sees it go quiet before the caller dials its own way.
+        let lingers = Duration::from_secs(2);
+        let own = Own {
+            listener: own,
+            lingers,
+            noted: Box::new(|| {
+                NOTED.store(true, Ordering::SeqCst);
+                None
+            }),
+        };
+        let serving = thread::spawn(move || relay.serve(listeners, Some(own), &LEAVING));
+        thread::sleep(HEARD_WITHIN * 3);
+        assert!(
+            !NOTED.load(Ordering::SeqCst),
+            "its way was noted before it was told to leave"
+        );
+        LEAVING.store(true, Ordering::SeqCst);
+        thread::sleep(HEARD_WITHIN * 3);
+        assert!(
+            NOTED.load(Ordering::SeqCst),
+            "its way wasn't noted as it was told to leave"
+        );
+        assert!(
+            TcpStream::connect(&at).is_err(),
+            "the shared port still took one"
+        );
+        let mut caller = TcpStream::connect(way).expect("its own way");
+        let mut builder = dialled(&far);
+        builder.write_all(b"SSH-2.0-old\r\n").expect("its line");
+        let mut line = [0; 13];
+        caller
+            .read_exact(&mut line)
+            .expect("the old builder's line");
+        assert_eq!(&line, b"SSH-2.0-old\r\n");
+        thread::sleep(lingers * 2);
+        assert!(
+            !serving.is_finished(),
+            "it ended with its own way's caller open"
+        );
+        drop(caller);
+        drop(builder);
+        thread::sleep(lingers / 4);
+        assert!(
+            !serving.is_finished(),
+            "it ended as its caller closed, not once quiet from then"
+        );
+        let ending = Instant::now() + Duration::from_secs(5);
+        while !serving.is_finished() {
+            assert!(Instant::now() < ending, "it never ended once quiet");
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            !serving.join().expect("it served"),
+            "it ended as told, not giving up"
+        );
+    }
+
     #[test]
     fn a_far_side_that_closes_before_speaking_is_dialled_again() {
         let far = TcpListener::bind("127.0.0.1:0").expect("a port");
@@ -702,7 +823,7 @@ mod tests {
         let listeners = listening("127.0.0.1:0");
         let at = listeners[0].local_addr().expect("its address");
         let failing = relay(Duration::from_millis(400));
-        let serving = thread::spawn(move || failing.serve_all(listeners, &NEVER));
+        let serving = thread::spawn(move || failing.serve(listeners, None, &NEVER));
         let ending = Instant::now() + Duration::from_secs(5);
         while !serving.is_finished() {
             assert!(
@@ -719,7 +840,7 @@ mod tests {
         // Idle, with no caller to fail, it keeps on.
         let listeners = listening("127.0.0.1:0");
         let idle = relay(Duration::from_millis(100));
-        let serving = thread::spawn(move || idle.serve_all(listeners, &NEVER));
+        let serving = thread::spawn(move || idle.serve(listeners, None, &NEVER));
         thread::sleep(Duration::from_millis(500));
         assert!(!serving.is_finished(), "an idle relay ended");
     }

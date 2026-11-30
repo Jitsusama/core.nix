@@ -190,6 +190,7 @@ mod standing;
 mod testing;
 mod there;
 mod vet;
+mod ways;
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read};
@@ -557,6 +558,13 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
     serving(arguments, given)
 }
 
+/// How long a relay told to leave keeps its builder's own way once
+/// nothing passes through it: a copy back begins within a second or two
+/// of its build's end, and tries a way only once the shared port refused
+/// it, in about a second, so a minute is ample, and each builder handed
+/// over is held a minute longer.
+const OWN_LINGERS: Duration = Duration::from_secs(60);
+
 /// A relay from `listen` to `to`, a lender's tunnel's stand-in, until its
 /// helper tells it to leave or its callers are hung up on for too long.
 fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
@@ -576,6 +584,24 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
             format!("couldn't listen on {listen}"),
         ));
     }
+    // The builder's own way, a port of this machine's that only this
+    // relay listens on, noted once it's told to leave for a copy back that
+    // finds the shared port handed over to a successor (`ways.rs`), and
+    // removed as it ends. Only a lender's relay, which names a file for
+    // what moved, has a lender's folder to note it in.
+    let moved = env::var_os(relay::MOVED_UP).map(PathBuf::from);
+    let own = moved
+        .as_ref()
+        .and_then(|_| std::net::TcpListener::bind("127.0.0.1:0").ok())
+        .filter(|own| own.set_nonblocking(true).is_ok())
+        .and_then(|listener| {
+            let at = listener.local_addr().ok()?.to_string();
+            Some(relay::Own {
+                listener,
+                lingers: OWN_LINGERS,
+                noted: Box::new(move || ways::note(moved.as_deref(), &at)),
+            })
+        });
     // Said, so a helper offers its builder only once its way stands.
     println!("listening");
     let _ = std::io::Write::flush(&mut std::io::stdout());
@@ -593,8 +619,8 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
         gives_up: Duration::from_secs(180),
         moved: relay::Moved::named(),
     }
-    .serve_all(listeners, &LEAVING);
-    // serve_all said why as it gave up, so the kit adds nothing.
+    .serve(listeners, own, &LEAVING);
+    // serve said why as it gave up, so the kit adds nothing.
     if gave_up {
         return Err(Failure::new(
             Exit::Failed,

@@ -4368,19 +4368,31 @@ fn copied_back(
     use std::os::unix::process::ExitStatusExt;
     let mut tries = 1;
     loop {
-        // ssh's control socket goes in TMPDIR, and a long one is past what
-        // a socket's path may be.
-        let copied = Command::new(nix)
-            .arg("copy")
-            .args(match signatures {
-                Signatures::Checked => &[][..],
-                Signatures::Unchecked => &["--no-check-sigs"][..],
-            })
-            .args(["--from", store])
-            .args(paths)
-            .env("TMPDIR", "/tmp")
-            .status()?;
-        if copied.success() {
+        if copy_back(paths, store, nix, signatures, None)?.success() {
+            break;
+        }
+        // A builder that handed over still stands behind its own way,
+        // which only it gets through, its host key pinned (`ways.rs`).
+        let mut came = false;
+        let lender = std::env::var_os("NIX_OFFLOAD_DIR")
+            .map_or_else(|| PathBuf::from("/run/nix-offload"), PathBuf::from);
+        let host = relayed_host(store);
+        let ways = host
+            .as_ref()
+            .map(|_| crate::ways::ports(&lender))
+            .unwrap_or_default();
+        for port in ways {
+            eprintln!(
+                "nix-offload: bringing back what was built from {store} failed, so it's tried \
+                 through the builder's own way, on port {port}"
+            );
+            let way = host.as_deref().map(|host| (port, host));
+            if copy_back(paths, store, nix, signatures, way)?.success() {
+                came = true;
+                break;
+            }
+        }
+        if came {
             break;
         }
         if tries == COPY_TRIES {
@@ -4411,6 +4423,61 @@ fn copied_back(
         let _ = writeln!(stdout, "{path}");
     }
     Ok(built)
+}
+
+/// One copy of `paths` back from `store`, through a `way`'s port in place
+/// of the one ssh is told where one is given, its host key looked up as
+/// the way's host.
+fn copy_back(
+    paths: &[String],
+    store: &str,
+    nix: &str,
+    signatures: Signatures,
+    way: Option<(u16, &str)>,
+) -> std::io::Result<std::process::ExitStatus> {
+    let mut copy = Command::new(nix);
+    // ssh's control socket goes in TMPDIR, and a long one is past what
+    // a socket's path may be.
+    copy.arg("copy")
+        .args(match signatures {
+            Signatures::Checked => &[][..],
+            Signatures::Unchecked => &["--no-check-sigs"][..],
+        })
+        .args(["--from", store])
+        .args(paths)
+        .env("TMPDIR", "/tmp");
+    if let Some((port, host)) = way {
+        copy.env(
+            "NIX_SSHOPTS",
+            through_port(std::env::var("NIX_SSHOPTS").ok().as_deref(), port, host),
+        );
+    }
+    copy.status()
+}
+
+/// `NIX_SSHOPTS` as `given`, sending ssh to `port` on the host it's told,
+/// its host key looked up as `host`'s, the one the store pins, rather
+/// than under the port as ssh would: so it rests on no ssh config.
+fn through_port(given: Option<&str>, port: u16, host: &str) -> String {
+    format!(
+        "{} -o Port={port} -o HostKeyAlias={host}",
+        crate::asking::sshopts(given)
+    )
+}
+
+/// The host `store` names when a relay on this machine stands in for it
+/// and the store pins its host key: none for any other, whose copy back
+/// tries no way, since only a pinned key keeps a way from reaching
+/// another builder.
+fn relayed_host(store: &str) -> Option<String> {
+    let builder = builder(store)?;
+    builder.host_key.as_ref()?;
+    let host = builder.host.rsplit('@').next()?;
+    let relayed = host == crate::ways::RELAYED
+        || host
+            .strip_prefix(crate::ways::RELAYED)
+            .is_some_and(|rest| rest.starts_with('-'));
+    relayed.then(|| host.to_owned())
 }
 
 /// How a build waits for a builder when none stands: how long the lender
@@ -6432,6 +6499,53 @@ mod tests {
     /// [`NEARBY_AT_ONCE`] turns.
     fn in_turn_nearby(command: &str) -> String {
         in_one_of_turns(command, NEARBY_AT_ONCE)
+    }
+
+    #[test]
+    fn a_copy_back_through_a_way_keeps_never_asking_and_names_the_port() {
+        assert_eq!(
+            through_port(Some("-o ConnectTimeout=5"), 32933, "nix-offload"),
+            format!(
+                "{} -o ConnectTimeout=5 -o Port=32933 -o HostKeyAlias=nix-offload",
+                crate::asking::NEVER_ASKS
+            )
+        );
+        assert_eq!(
+            through_port(None, 1, "nix-offload-more"),
+            format!(
+                "{} -o Port=1 -o HostKeyAlias=nix-offload-more",
+                crate::asking::NEVER_ASKS
+            )
+        );
+    }
+
+    #[test]
+    fn only_a_pinned_builder_a_relay_here_stands_in_for_tries_the_ways_noted() {
+        let pinned = "base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==";
+        let host = |store: &str| relayed_host(store);
+        assert_eq!(
+            host(&format!("ssh-ng://nix-offload?compress=true&{pinned}")).as_deref(),
+            Some("nix-offload")
+        );
+        assert_eq!(
+            host(&format!("ssh-ng://builder@nix-offload-more?{pinned}")).as_deref(),
+            Some("nix-offload-more")
+        );
+        assert_eq!(
+            host("ssh-ng://nix-offload?compress=true"),
+            None,
+            "a way was tried for a store that pins no host key"
+        );
+        assert_eq!(
+            host(&format!("ssh-ng://nix-offloader.lan?{pinned}")),
+            None,
+            "a host only named like a relayed one tried the ways"
+        );
+        assert_eq!(
+            host(&format!("ssh-ng://mac.local?{pinned}")),
+            None,
+            "a machine nearby has no relay here"
+        );
     }
 
     #[test]

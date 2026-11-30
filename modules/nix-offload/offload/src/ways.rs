@@ -1,0 +1,196 @@
+//! Each lent builder's own way: a port of this machine's that its relay
+//! listens on alone, beside the port ssh is told, which it shares with a
+//! successor's. A file for each relay in its lender's `ways.d`, named for
+//! its builder and its process, holds its address, written once the relay
+//! is told to leave, and locked while it runs. A relay ended by a signal
+//! leaves its file, unlocked, so it's passed over, whatever process has
+//! its pid since; a fenced run, whose pid namespace is its own, sees the
+//! lock as a run beside it does, as a lender's `lender` file's (`there.rs`);
+//! and two relays for one builder never share a file.
+//!
+//! A builder near its end hands over to a successor, whose relay listens
+//! on the shared port, and a relay told to leave takes no new connection
+//! there (`relay.rs`). So a copy back begun after the hand-over reached
+//! the successor, whose host key isn't the one its build's store pins,
+//! and failed: on 30 November three gates' copies back were refused so
+//! ("Host key for nix-offload has changed"), each failing its run. A
+//! copy back the shared port refuses tries each way noted, and ssh's
+//! pinned host key lets only the builder that built through.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The folder, in the lender's, holding a file for each builder's way.
+pub const FOLDER: &str = "ways.d";
+
+/// How the hosts a relay here stands in for start, as the machine's ssh
+/// config names them, each reached on a port of this machine, and so how
+/// their lenders' folders start, as /run/nix-offload-more does.
+pub const RELAYED: &str = "nix-offload";
+
+/// The file the relay `pid` whose minute of bytes goes to `moved`, a file
+/// in its lender's `moving.d` named for its builder, notes its way in.
+pub fn file_for(moved: &Path, pid: u32) -> Option<PathBuf> {
+    let name = moved.file_name()?.to_str()?;
+    let lender = moved.parent()?.parent()?;
+    Some(lender.join(FOLDER).join(format!("{name}.{pid}")))
+}
+
+/// Whether the way noted at `path` is its relay's while it runs, which
+/// holds it locked: one unlocked was left by a relay a signal ended, and
+/// its port may be another's since.
+fn standing(path: &Path) -> bool {
+    fs::File::open(path)
+        .is_ok_and(|file| matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)))
+}
+
+/// A way noted, held locked while the relay runs, and whose file is
+/// removed once it's dropped, as its relay ends.
+pub struct Noted {
+    path: PathBuf,
+    _held: fs::File,
+}
+
+impl Drop for Noted {
+    fn drop(&mut self) {
+        // One already gone leaves nothing to remove.
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Note that the relay whose bytes go to `moved` keeps its builder's own
+/// way at `to`, none when there's nowhere to note it. A way that can't be noted
+/// costs only the copy back that would have needed it, so it's said and
+/// the relay goes on.
+pub fn note(moved: Option<&Path>, to: &str) -> Option<Noted> {
+    let path = file_for(moved?, std::process::id())?;
+    // Locked before it's written, so no reader takes its address for one
+    // a signal left.
+    let written = path
+        .parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::File::create(&path))
+        .and_then(|mut file| {
+            file.lock()?;
+            std::io::Write::write_all(&mut file, format!("{to}\n").as_bytes())?;
+            Ok(file)
+        });
+    match written {
+        Ok(held) => Some(Noted { path, _held: held }),
+        Err(error) => {
+            eprintln!(
+                "nix-offload: couldn't note the relay's way in {}: {error}",
+                path.display()
+            );
+            None
+        }
+    }
+}
+
+/// Every port on this machine a way noted by a lender beside `dir`, a
+/// lender's folder, names, its own included: a run told one lender may be
+/// sent to another's builder, as one told vm-6's is to the second lent
+/// builder, so a copy back finds its way whichever lender sent the run.
+pub fn ports(dir: &Path) -> Vec<u16> {
+    let Some(parent) = dir.parent() else {
+        return Vec::new();
+    };
+    // A folder that can't be listed notes no way, which leaves a copy back
+    // to the shared port alone, as before ways were noted.
+    let Ok(lenders) = fs::read_dir(parent) else {
+        return Vec::new();
+    };
+    let mut ports: Vec<u16> = lenders
+        .flatten()
+        .filter(|lender| lender.file_name().to_string_lossy().starts_with(RELAYED))
+        .filter_map(|lender| fs::read_dir(lender.path().join(FOLDER)).ok())
+        .flatten()
+        .flatten()
+        // A way removed as it's read was its relay's ending, so it's none.
+        .filter(|way| standing(&way.path()))
+        .filter_map(|way| fs::read_to_string(way.path()).ok())
+        .filter_map(|to| port_of(to.trim()))
+        .collect();
+    ports.sort_unstable();
+    ports.dedup();
+    ports
+}
+
+/// The port of `to`, a relay's `--to`, when it's on this machine.
+fn port_of(to: &str) -> Option<u16> {
+    let (host, port) = to.rsplit_once(':')?;
+    matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+        .then(|| port.parse().ok())
+        .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A fresh folder for a test named `name`.
+    fn scratch(name: &str) -> PathBuf {
+        let root =
+            std::env::temp_dir().join(format!("nix-offload-ways-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("the test's folder is made");
+        root
+    }
+
+    #[test]
+    fn a_relay_notes_its_way_beside_its_builders_moving_file_until_it_ends() {
+        let root = scratch("noted");
+        let moved = root.join("nix-offload/moving.d/lend-1");
+        let noted = note(Some(&moved), "127.0.0.1:32933");
+        let file = root.join(format!("nix-offload/ways.d/lend-1.{}", std::process::id()));
+        assert_eq!(
+            fs::read_to_string(&file).ok().as_deref(),
+            Some("127.0.0.1:32933\n")
+        );
+        assert_eq!(
+            ports(&root.join("nix-offload")),
+            [32933],
+            "its way wasn't read back"
+        );
+        drop(noted);
+        assert!(!file.exists(), "the way goes with its relay");
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_relay_with_no_moving_file_notes_nothing() {
+        assert!(note(None, "localhost:1").is_none(), "nowhere to note it");
+    }
+
+    #[test]
+    fn every_lenders_ways_on_this_machine_are_found_once() {
+        let root = scratch("ports");
+        // Each held locked, as a running relay holds its way, but those
+        // left by a relay a signal ended, which nothing holds.
+        let way = |lender: &str, name: &str, to: &str, held: bool| {
+            let folder = root.join(lender).join(FOLDER);
+            fs::create_dir_all(&folder).expect("a lender's ways");
+            fs::write(folder.join(name), format!("{to}\n")).expect("a way");
+            let file = fs::File::open(folder.join(name)).expect("the way, opened");
+            held.then(|| file.lock().map(|()| file).expect("the way, locked"))
+        };
+        let n = |builder: &str| format!("{builder}.{}", std::process::id());
+        let _held = [
+            way("nix-offload", &n("lend-1"), "127.0.0.1:32933", true),
+            way("nix-offload", &n("lend-2"), "localhost:39137", true),
+            way("nix-offload-more", &n("more-1"), "127.0.0.1:39137", true),
+            way("nix-offload-vm-6", &n("vm6-1"), "10.0.0.2:22", true),
+            way("other", &n("x"), "127.0.0.1:1", true),
+            // Its pid live, as a reused one would be, but nothing holds it.
+            way("nix-offload", &n("lend-0"), "127.0.0.1:40001", false),
+            // Held, as a way is under any pid, a fenced run's included.
+            way("nix-offload", "lend-9.4294967295", "127.0.0.1:40002", true),
+        ];
+        assert_eq!(
+            ports(&root.join("nix-offload-vm-6")),
+            [32933, 39137, 40002],
+            "a held way was missed, or one nothing holds was read"
+        );
+        let _ = fs::remove_dir_all(root);
+    }
+}
