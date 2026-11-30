@@ -946,6 +946,12 @@ struct Node {
     /// hands on none.
     #[arg(long)]
     lends_from: Option<String>,
+    /// The folder a worker writes each token the machine it borrows from
+    /// feeds it into, as a file of the token's name readable by the
+    /// folder's group, which its set-group bit gives each file, as 2750
+    /// sets it. Unnamed, what it is fed is written nowhere.
+    #[arg(long, value_name = "DIR")]
+    feeds_dir: Option<PathBuf>,
     /// The sealed file saying what this machine lends the machines it
     /// made: each by the start of its name, with its budget and how many
     /// requests it may make a day, and each budget's relay, host, paths
@@ -953,6 +959,14 @@ struct Node {
     /// this machine is refused.
     #[arg(long)]
     lend: Option<PathBuf>,
+    /// The sealed file naming the tokens this machine feeds the workers
+    /// it lends to beside their lend, each by the name a worker writes it
+    /// as, with the command that mints it here, from its program named
+    /// whole: `{"forge": {"command": ["/abs/mint", "token"]}}`. A token
+    /// is fed only while its own `exp` says it stands, and minted again
+    /// two hours before. Fed only beside a lend, so `--lend` too.
+    #[arg(long, value_name = "FILE")]
+    feeds: Option<PathBuf>,
     /// How many seconds the node's stop waits for the lends in flight
     /// before it cuts them, below its service manager's stop timeout.
     #[arg(long, value_name = "SECS", default_value_t = LENDS_DRAIN_WITHIN.as_secs())]
@@ -2514,6 +2528,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         eases: node.easing.given(&state),
         settles: Some(settles_kept(&state, &membership.name)),
         lends_from: node.lends_from,
+        feeds_to: node.feeds_dir,
         // Read below, sealed by the declarers its runs trust.
         lend: None,
         worker: worker_given(node.worker_socket, node.worker_uid),
@@ -2523,7 +2538,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         "mycelium: {}",
         mycelium::declared::said_at_start(&declared, &given.runs.declarers)
     );
-    given.lend = Lender::named(node.lend, &given.runs.declarers);
+    given.lend = Lender::named(node.lend, node.feeds, &given.runs.declarers);
     if let (Some(kit), Some(starter)) = (node.kit, given.starter.as_mut()) {
         let checked = mycelium::declared::kit_checked(&kit, &given.runs.declarers);
         tell!(

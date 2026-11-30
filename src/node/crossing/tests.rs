@@ -86,6 +86,7 @@ fn node(dir: &Path, realm: &str, to: &[&str], from: &[&str], heard: &[&str]) -> 
         eases: None,
         settles: None,
         lends_from: None,
+        feeds_to: None,
         lend: None,
         worker: None,
         gates: None,
