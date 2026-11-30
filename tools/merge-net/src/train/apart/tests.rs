@@ -26,12 +26,15 @@ fn words(built: &[&str], failed: &[&str]) -> String {
 
 /// Builders whose build fails `check` at each of the `failing` commits,
 /// and at each of the `flaking` the first time only, and passes it
-/// elsewhere, keeping what each build was asked.
+/// elsewhere, keeping what each build was asked. Each check's derivation
+/// is named as the check is, unless the lookup is `unread`, when it
+/// answers none, as a failed evaluation does.
 #[derive(Default)]
 struct Builders {
     check: String,
     failing: Vec<String>,
     flaking: Vec<String>,
+    unread: bool,
     asked: Vec<(String, Vec<String>, String)>,
 }
 
@@ -56,8 +59,14 @@ impl Lent for Builders {
         }
     }
 
-    fn named(&self, _: &Path, _: &str, _: &[String]) -> BTreeMap<String, String> {
-        BTreeMap::new()
+    fn named(&self, _: &Path, _: &str, checks: &[String]) -> BTreeMap<String, String> {
+        if self.unread {
+            return BTreeMap::new();
+        }
+        checks
+            .iter()
+            .map(|check| (check.clone(), check.clone()))
+            .collect()
     }
 }
 
@@ -131,6 +140,8 @@ struct Case<'a> {
     flaking: &'a [&'a str],
     /// Every test main's quarantine lists.
     listed: Result<BTreeSet<String>, String>,
+    /// Whether looking up which check a derivation is fails.
+    unread: bool,
     /// When building apart stops.
     until: Instant,
 }
@@ -144,6 +155,7 @@ impl<'a> Case<'a> {
             failing,
             flaking: &[],
             listed: Ok(BTreeSet::new()),
+            unread: false,
             until: Instant::now() + MOST_TIME,
         }
     }
@@ -182,6 +194,7 @@ fn found_in(case: &Case<'_>, checkout: &Checkout) -> (Found, Vec<(String, Vec<St
         check: "the-site-reads-live".to_owned(),
         failing: case.failing.iter().map(|head| built_at(head)).collect(),
         flaking: case.flaking.iter().map(|head| built_at(head)).collect(),
+        unread: case.unread,
         asked: Vec::new(),
     };
     let git = |arguments: &[&str]| checkout.git(arguments);
@@ -262,6 +275,32 @@ fn a_failed_derivation_no_check_is_named_by_is_left_out_of_the_builds() {
             .all(|(_, checks, _)| checks == &["the-site-reads-live".to_owned()]),
         "a build asked for more than the check the candidate failed: {asked:?}"
     );
+}
+
+/// A lookup that worked names every other check the gate built, so one
+/// naming none failed, and a failed derivation it couldn't place may be a
+/// check named unlike its attribute, which mustn't be left out unbuilt.
+#[test]
+fn a_failed_derivation_left_unplaced_by_a_failed_lookup_leaves_the_red_unbuilt() {
+    let riding = [rider("a1"), rider("b2"), rider("c3")];
+    let said = words(
+        &["the-site-reads-live", "other"],
+        &["other-renamed", "the-site-reads-live"],
+    );
+    let checkout = Checkout::new(&[]);
+    let case = Case {
+        unread: true,
+        ..Case::new("unread", &said, &riding, &["b2"])
+    };
+    let (found, asked) = found_in(&case, &checkout);
+    let Found::Unfound(why) = found else {
+        panic!("a red a failed lookup couldn't place was built apart: {found:?}");
+    };
+    assert!(
+        why.contains("couldn't be looked up"),
+        "the red was left unbuilt for another reason: {why}"
+    );
+    assert!(asked.is_empty(), "a build was asked: {asked:?}");
 }
 
 /// A rider that mends a red main has passes where every other fails, so

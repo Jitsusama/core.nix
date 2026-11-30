@@ -185,16 +185,42 @@ fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, St
         .ok_or_else(|| "its words name no failed check".to_owned())?;
     let built = flaky::built(&words);
     let added = flaky::added(&words);
-    let named = |others: &[String]| lent.named(riders.checkout, ".", others);
+    // A lookup that worked names every check it was asked of, so one that
+    // named none of several failed.
+    let unread = std::cell::Cell::new(false);
+    let named = |others: &[String]| {
+        let named = lent.named(riders.checkout, ".", others);
+        if named.is_empty() && !others.is_empty() {
+            unread.set(true);
+        }
+        named
+    };
+    let placed = flaky::placed(&failed, &built, &added, &named);
+    let unread = unread.get();
+    let placed = match placed {
+        Some(placed) if !unread || placed.iter().all(Option::is_some) => placed,
+        _ if unread => {
+            return Err("a failed derivation couldn't be looked up as a check".to_owned());
+        }
+        _ => return Err("a check the riders added could be judged as another".to_owned()),
+    };
     // A failed derivation no check is named by, such as the package a
     // failed check builds on, is left out: a rider falls only where its
     // own build of a named check fails, so leaving one out can't drop a
     // rider wrongly, and a3019013 halved on 30 November for want of it.
-    let mut checks: Vec<String> = flaky::placed(&failed, &built, &added, &named)
-        .ok_or_else(|| "a check the riders added could be judged as another".to_owned())?
-        .into_iter()
-        .flatten()
+    let left_out: Vec<&str> = failed
+        .iter()
+        .zip(&placed)
+        .filter(|(_, check)| check.is_none())
+        .map(|(name, _)| name.as_str())
         .collect();
+    if !left_out.is_empty() {
+        println!(
+            "merge-net: building riders apart leaves out {}, which no check is named by",
+            left_out.join(", ")
+        );
+    }
+    let mut checks: Vec<String> = placed.into_iter().flatten().collect();
     if checks.is_empty() {
         return Err("no failed derivation is a check its gate built".to_owned());
     }

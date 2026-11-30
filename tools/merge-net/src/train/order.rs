@@ -11,8 +11,8 @@
 //! rider passed on a base without the file main then added beside it, and
 //! broke the eleven-rider candidate. Riding such riders last puts those
 //! that merge as they passed in a halving's first half, which then lands
-//! in one run. Within each of the three, riders keep the order they
-//! boarded in.
+//! in one run. Urgent riders keep the order they boarded in whether they
+//! share or not, and so do the riders in each of the other two.
 
 use std::fs;
 use std::path::Path;
@@ -26,7 +26,10 @@ const REVERT: &str = "revert-";
 /// given the net's state folder `root`.
 pub(super) fn order(root: &Path, riders: &mut [Rider]) {
     let named = named(root);
-    riders.sort_by_key(|rider| (!urgent(rider, &named), rider.shares));
+    riders.sort_by_key(|rider| {
+        let urgent = urgent(rider, &named);
+        (!urgent, !urgent && rider.shares)
+    });
 }
 
 /// Whether `rider` is urgent, given the heads and branches `named`.
