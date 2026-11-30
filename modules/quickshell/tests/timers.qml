@@ -113,6 +113,14 @@ ShellRoot {
         same("the stopwatch's refusal is told", theLauncher.told,
             ["Stopwatch not started \u00b7 the stopwatch is running already"]);
 
+        // Paused, its Return is the Resume its row says, and so is its refusal.
+        theLauncher.told = [];
+        HeldTimers.stopwatch = { key: "stopwatch", kind: "stopwatch", state: "stopped",
+            counted: 1000, laps: [] };
+        timers.everything().find(one => one.key === "stopwatch").run();
+        same("a paused stopwatch's refusal is told as its Resume", theLauncher.told,
+            ["Stopwatch not resumed \u00b7 the stopwatch is running already"]);
+
         // Taken, nothing is said.
         theLauncher.told = [];
         HeldTimers.refusal = claiming("paused");
