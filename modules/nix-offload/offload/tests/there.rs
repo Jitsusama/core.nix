@@ -109,9 +109,12 @@ case "$2" in
     cat "$here/load-$1" 2>/dev/null
     exit 0 ;;
   # How many builds a builder runs beside its max-jobs, as slots-<host>
-  # says, asked before a whole run is sent there.
-  *"nix config show max-jobs"*)
+  # says, asked before a whole run is sent there, and whom it was asked
+  # of is kept. Every run's own command reads max-jobs too, to say when
+  # it waits for room, so only the read's own echo is matched.
+  *'echo "$running $(nix config show max-jobs'*)
     [ -f "$here/unreached-$1" ] && exit 255
+    printf '%s\n' "$1" >> "$here/slots-asked"
     cat "$here/slots-$1" 2>/dev/null
     exit 0 ;;
   *"test -e \""*/changed-checks/*)
@@ -3820,11 +3823,21 @@ fn a_changed_run_passes_over_a_lent_builder_whose_slots_are_full() {
         [("nix-offload-more".to_owned(), true)],
         "only the one with room is sent the run"
     );
-    assert!(
+    // Each run takes the two in turn by its process, so the full one is
+    // read, and passed over, only on the turns that ask it first.
+    let read = fs::read_to_string(changed.bin.join("slots-asked")).unwrap();
+    let full_first = read.lines().next() == Some("nix-offload");
+    assert_eq!(
         String::from_utf8_lossy(&ran.stderr).contains(
             "nix-offload runs as many builds as it runs at once, so this run asks the next"
         ),
-        "{ran:?}"
+        full_first,
+        "passed over exactly when read first, slots read of {read:?}: {ran:?}"
+    );
+    assert_eq!(
+        read.lines().count(),
+        if full_first { 2 } else { 1 },
+        "each builder is read only as it comes: {read:?}"
     );
 }
 
