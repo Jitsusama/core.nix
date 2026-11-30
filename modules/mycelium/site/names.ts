@@ -29,6 +29,8 @@ const NAME_ROOM = 26;
 /** A window's title cut short, with an ellipsis written as three stops. */
 const CUT_SHORT = /\u2026|\.\.\./u;
 const CUT_SHORT_EVERY = /\u2026|\.\.\./gu;
+/** An ellipsis ending a title, where a cut leaves one; one inside it was written. */
+const CUT_AT_END = /(?:\u2026|\.\.\.)\s*$/u;
 
 /** What splits a title into words, and the stop a cut never ends on. */
 const SPACES = /\s+/u;
@@ -189,15 +191,17 @@ const placeWords = (cell: Nameable): string => {
 };
 
 /**
- * A title as its whole: one cut short with an ellipsis gives way to the
- * cell's purpose where that begins with the words the cut kept, since the
- * purpose then says what the window could not fit.
+ * A title as its whole: one cut short, ending in an ellipsis, gives way
+ * to the cell's purpose where that begins with the words the cut kept and
+ * goes on past them, since the purpose then says what the window could not
+ * fit. An ellipsis inside a title was written there, so it cuts nothing.
  */
 const wholeOf = (title: string, purpose: string | null): string => {
-  const kept = title.replace(CUT_SHORT_EVERY, "").trim();
-  return CUT_SHORT.test(title) && purpose?.startsWith(kept) && purpose.length > kept.length
-    ? purpose
-    : title;
+  if (!CUT_AT_END.test(title)) {
+    return title;
+  }
+  const kept = title.replace(CUT_AT_END, "").trim();
+  return purpose?.startsWith(kept) && purpose.length > kept.length ? purpose : title;
 };
 
 /**
