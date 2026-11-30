@@ -27,7 +27,7 @@ machines, Now and Escape closing it, the view zoomed about its middle,
 panned across and down and fitted, -
 climbing from a cell to its network, the tree's steps, branches and
 Return, and the theme switch), draw a realm of ten thousand cells and answer
-Return, j then Return and Now there within budgets of time, and pass the web-design
+Return, j then Return and Now there without making the map again, and pass the web-design
 skill's page checks and the map's own (site-checks.js) at a phone's width
 and a desk's in both looks. Any error the page logs fails it, since that is
 how the map froze on "reading" unseen, and how the drawing says a key
@@ -93,49 +93,6 @@ TWIN_RECEPTORS = 4
 # How long the checks wait for a twin of ten thousand cells to be read and judged, which is
 # patience, not a budget: a busy builder takes what it takes.
 TWIN_MS = 60_000
-# A builder's load moves a time by as much as twice between runs (docs/testing.md).
-LOAD_SPREAD = 2
-# The slowest the twin was seen to take in a build's sandbox, in milliseconds. A builder stood it
-# drawn at 2.2 s, answered Return in 210 ms (its longest task 157 ms), j and Return in 113 and .
-# in 105, read by an earlier stopwatch that also counted the driver's round trips and ended at
-# the map's script. Timed by the page itself, a World node painted it at 751 ms from the page
-# opening, 242 ms of it the take, answered Return in 67 ms, the slowest key, and was held by no
-# long task (28 November); the builder that took 2.2 s was about three times as slow, so its take
-# would be about 730 ms. Each run prints what the page timed
-# (test_the_map_answers_its_keys_at_ten_thousand).
-TWIN_DRAWN_SEEN_MS = 2200
-TWIN_TOOK_SEEN_MS = 730
-TWIN_KEY_SEEN_MS = 210
-TWIN_TASK_SEEN_MS = 157
-# The budgets the twin is held to, in milliseconds: its whole realm painted, from the page
-# opening; the take itself, from the reading being taken to its paint, which the page's load
-# leaves out; a key answered and painted, from the key going down; and the longest the page is
-# held by one task meanwhile. Each stands past the spread of the slowest seen, so a loaded
-# builder can't fail it alone (test_the_twin_budgets_stand_past_the_load_spread), and within
-# what a reader would feel: the realm's paint waits on the page's load too, which a busy builder
-# slows as well; a take past 1.5 s leaves the page under half a second free of each 2 s between
-# readings (site.ts's FLOOR_MS), as long as a key may wait; half a second is past which a key
-# reads as lag; and a task past 400 ms drops frames he would see.
-TWIN_DRAWN_MS = 6000
-TWIN_TOOK_MS = 1500
-TWIN_KEY_MS = 500
-TWIN_TASK_MS = 400
-# The most times longer than its budget a twin time may take on a builder busier than it has
-# processors, as tests/lib/vm_helpers.py's MOST_PACE allows a VM test's wait: past it the
-# builder is so oversubscribed that the case fails rather than excuse any time at all.
-MOST_PACE = 4.0
-
-
-def builder_pace() -> float:
-    """Give how many times longer than its budget a twin time may take on a builder this busy.
-
-    Read as tests/lib/vm_helpers.py's pace reads it, from the builder's load average per
-    processor, which a build's sandbox doesn't hide: with a processor to spare for each task
-    a time is held to its budget, and past that each waits its turn behind the others. On 29
-    November builders running 32 builds took the twin past every budget at main's own head,
-    Return in 804 ms against 500, with no change to the map.
-    """
-    return min(MOST_PACE, max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1)))
 
 
 # A crowd of networks, past the seven names a screen holds, around one cell
@@ -2910,6 +2867,42 @@ KEY_PAINTED = """async (pace) => {
 }"""
 
 
+# Every element the map (#world) makes from here on, each one added with all it holds, and
+# of them the hubs and the nodes' layer, which only a map made again writes. It counts work
+# rather than timing it, since a builder's load moved the twin past every fixed time budget it
+# once held (Return in 804 ms against 500 at main's own head, 29 November). The drawer and the
+# tree are written whole by design, so only the map is watched. A network that unfolds adds its
+# cells' marks to the layer already there (view.js's refoldMarks), while making the map again
+# writes the layer whole with every hub in it, so the hubs say a remake whatever a key unfolds,
+# and the count of elements says how much else a key made.
+COUNT_MADE = """() => {
+  window.made = { elements: 0, hubs: 0 };
+  const remade = ".hub, g.nodes";
+  window.tallyMade = (changes) => {
+    for (const change of changes) {
+      for (const node of change.addedNodes) {
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        window.made.elements += 1 + node.getElementsByTagName("*").length;
+        window.made.hubs += (node.matches(remade) ? 1 : 0) + node.querySelectorAll(remade).length;
+      }
+    }
+  };
+  window.madeWatch = new MutationObserver(window.tallyMade);
+  window.madeWatch.observe(document.getElementById("world"), { childList: true, subtree: true });
+}"""
+# The elements made since it was last asked. It waits first for the work the map puts off past
+# a paint (view.js's afterPaint, a frame and then a task), and one task more, so a key's late
+# work counts; then the observer's records are taken, so a change not yet delivered counts too.
+MADE_SINCE = """async () => {
+  await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
+  await new Promise((done) => setTimeout(done, 0));
+  window.tallyMade(window.madeWatch.takeRecords());
+  const made = window.made;
+  window.made = { elements: 0, hubs: 0 };
+  return made;
+}"""
+
+
 def words_of(at: Locator) -> str:
     """Read the words `at` holds, spaced as ARM reads them."""
     return " ".join((at.text_content() or "").split())
@@ -2936,9 +2929,6 @@ def test_the_map_answers_its_keys_at_ten_thousand(
 ) -> None:
     root, _ = twin_served
     opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
-    # Read before the page opens and again once it has answered, the busier of the two, since
-    # a builder's load moves while the case runs.
-    paced_from = builder_pace()
 
     def stands_drawn(page: Page) -> None:
         page.evaluate(WATCH_DRAWN, {"networks": TWIN_NETWORKS, "measure": DRAW_MEASURE})
@@ -2952,10 +2942,24 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         drew = page.evaluate("() => window.drawn")
         assert drew is not None, f"the map drew ten thousand cells with no {DRAW_MEASURE} measure"
         drawn, took = round(drew["at"]), round(drew["took"])
-        page.evaluate(WATCH_LONG)
-        where = page.locator("#where")
+        # The builders are watched apart, and their first answer lays the map out again, so
+        # the keys are counted only once m has shown them standing on it and hidden them again.
+        # Each m lays out all ten thousand cells, so it waits with the twin's patience.
         page.locator("#map-view").focus()
+        builders = page.locator(".labels .t-builder")
+        page.keyboard.press("m")
+        expect(builders, "the builders never stood").to_have_count(len(BUILDERS), timeout=TWIN_MS)
+        page.keyboard.press("m")
+        expect(builders, "m didn't hide the builders").to_have_count(0, timeout=TWIN_MS)
+        page.evaluate(
+            "() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))"
+        )
+        marks = page.evaluate("() => document.querySelectorAll('#world *').length")
+        page.evaluate(WATCH_LONG)
+        page.evaluate(COUNT_MADE)
+        where = page.locator("#where")
         # Return opens the network the walk starts on, and goes down to its middle cell.
+        made = []
         first = answered_in(
             page,
             "Enter",
@@ -2964,6 +2968,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
                 "Opened", timeout=PACE_MS
             ),
         )
+        made.append(("Return", page.evaluate(MADE_SINCE)))
         # Return again opens that cell; j then walks to its neighbour and Return opens that one.
         # The twin's cells all read alike, so the address tells the two apart: j went somewhere
         # only if the cell opened isn't the first. Saying it again is a mutation of its own, so
@@ -2972,6 +2977,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         page.keyboard.press("Enter")
         expect(where, "Return opened no cell").not_to_have_text(opened_network, timeout=PACE_MS)
         opened_first = page.evaluate("() => location.hash")
+        made.append(("Return on a network", page.evaluate(MADE_SINCE)))
         step = answered_in(
             page,
             "j Enter",
@@ -2980,6 +2986,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
                 "(was) => location.hash !== was", arg=opened_first, timeout=PACE_MS
             ),
         )
+        made.append(("j and Return", page.evaluate(MADE_SINCE)))
         title = page.locator("#panel-title")
         now = answered_in(
             page,
@@ -2987,31 +2994,19 @@ def test_the_map_answers_its_keys_at_ten_thousand(
             {"selector": "#panel-title", "is": "Now", "within": "#panel"},
             lambda: expect(title, ". opened no Now").to_have_text("Now", timeout=PACE_MS),
         )
-        # Said whether it passes, past pytest's capture, so each run's log adds a measure the
-        # budgets can be read against.
-        pace = max(paced_from, builder_pace())
+        made.append((".", page.evaluate(MADE_SINCE)))
+        # The times are said, past pytest's capture, for whoever reads how fast the map is, and
+        # judged by no assert: a time on a shared builder measures the builder as much as the
+        # map. What is judged is the work each key did.
         with capsys.disabled():
             print(
-                f"drawn at {drawn} ms, in {took}; Return {first}; j Return {step}; . {now}; "
-                f"the builder's pace {pace:.2f}"
+                f"drawn at {drawn} ms, in {took}, as {marks} elements; Return {first}; "
+                f"j Return {step}; . {now}; made in the map {made}"
             )
-        assert drawn <= TWIN_DRAWN_MS * pace, f"ten thousand cells were painted only at {drawn} ms"
-        assert took <= TWIN_TOOK_MS * pace, f"taking ten thousand cells cost {took} ms to its paint"
-        for keys, answered in (("Return", first), ("j and Return", step), (".", now)):
-            assert answered["took"] <= TWIN_KEY_MS * pace, f"{keys} was answered in {answered}"
-            assert answered["longest"] <= TWIN_TASK_MS * pace, f"{keys} held the page: {answered}"
+        for keys, count in made:
+            assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
     finally:
         opened.close()
-
-
-def test_the_twin_budgets_stand_past_the_load_spread() -> None:
-    for budget, seen in (
-        (TWIN_DRAWN_MS, TWIN_DRAWN_SEEN_MS),
-        (TWIN_TOOK_MS, TWIN_TOOK_SEEN_MS),
-        (TWIN_KEY_MS, TWIN_KEY_SEEN_MS),
-        (TWIN_TASK_MS, TWIN_TASK_SEEN_MS),
-    ):
-        assert seen * LOAD_SPREAD <= budget, f"{seen} ms twice over passes its budget of {budget}"
 
 
 def test_a_cell_that_needs_you_takes_a_name_before_the_networks(

@@ -252,18 +252,5 @@
       "test_an_idle_opening_collects_between_keys"
     ],
     "test": "the-launcher-collects-while-idle-in-an-opening-on-niri"
-  },
-  {
-    "at": 1796017157,
-    "commit": "431e1b0cd37e2763024ae821937effbe4b6200e0",
-    "due": "2026-12-01",
-    "due_why": "Its owner, 1HE06W, takes it as due Tue 1 Dec 12:00 EST and takes the entry out in the fix's own PR. The case's four budgets are fixed milliseconds the page times itself (TWIN_TOOK_MS 1500 and TWIN_KEY_MS 500 among them), set from a builder on 28 Nov about three times slower than a quiet one, and on 29 and 30 Nov the lent builders ran 19 to 33 builds at once, past even those. At main's 431e1b0c, built fresh, it said Return was answered in 804 ms, the longest 439; at #7630's c78cf2c0, which reaches the check only by linking daemon-serve, it took 1655 ms to paint ten thousand cells, then answered Return in 618 ms. The fix judges each time against a calibration the same page times in the same run, so load stretches the bound while a real slowdown still fails. While it stands, nothing catches a fault in the map at ten thousand cells, slow or wrong: its paint, its keys and Return, timed or not; the other 90 cases of the check still count, and #7651 takes this entry out",
-    "owner_pr": 7651,
-    "owner_session": "1HE06W",
-    "reason": "failed at main's 431e1b0c, Return answered in 804 ms, and twice at #7630's c78cf2c0, with the lent builders running as many builds as they run at once",
-    "subtests": [
-      "test_the_map_answers_its_keys_at_ten_thousand"
-    ],
-    "test": "mycelium-site-reads-live"
   }
 ]
