@@ -610,8 +610,8 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
         gives_up: Duration::from_secs(180),
         moved: relay::Moved::named(),
     }
-    .serve_with_own(listeners, own.map(|own| (own, OWN_LINGERS)), &LEAVING);
-    // serve_all said why as it gave up, so the kit adds nothing.
+    .serve(listeners, own.map(|own| (own, OWN_LINGERS)), &LEAVING);
+    // serve said why as it gave up, so the kit adds nothing.
     if gave_up {
         return Err(Failure::new(
             Exit::Failed,

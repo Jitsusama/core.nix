@@ -10,6 +10,9 @@
 //! loses nothing. Once that line has come, the connection is the caller's,
 //! and is never dialled again.
 //!
+//! Long because its tests, which dial real sockets, are nearly half of
+//! it, and each needs the relay's private fakes beside it.
+//!
 //! A builder near its end hands over to a successor, whose relay listens
 //! on the same port beside this one's. Told to leave, a relay takes no new
 //! connection, so each goes to the successor, and keeps every one it has
@@ -266,15 +269,10 @@ impl Relay {
     /// own, until `leaving` is set; then takes those already waiting,
     /// listens no more, and returns once every one taken has closed.
     /// Whether it gave up instead, the far side answering no caller for
-    /// [`Relay::gives_up`].
-    pub fn serve_all(&self, listeners: Vec<TcpListener>, leaving: &AtomicBool) -> bool {
-        self.serve_with_own(listeners, None, leaving)
-    }
-
-    /// As [`Relay::serve_all`], and passing on what its own way takes
-    /// too, which it keeps once told to leave, ending only once nothing
-    /// has passed for `own`'s quiet span.
-    pub fn serve_with_own(
+    /// [`Relay::gives_up`]. What its own way, `own`, takes it passes on
+    /// too, and keeps once told to leave, ending only once nothing has
+    /// passed for `own`'s quiet span.
+    pub fn serve(
         &self,
         listeners: Vec<TcpListener>,
         own: Option<(TcpListener, Duration)>,
@@ -579,7 +577,7 @@ mod tests {
             moved: Moved::to(file.clone()),
             ..relay_to(&far, Duration::from_secs(5))
         };
-        thread::spawn(move || relay.serve_all(listeners, &NEVER));
+        thread::spawn(move || relay.serve(listeners, None, &NEVER));
         let mut caller = TcpStream::connect(at).expect("the relay");
         let mut builder = dialled(&far);
         builder.write_all(b"SSH-2.0-far\r\n").expect("its line");
@@ -616,7 +614,7 @@ mod tests {
         assert!(!listeners.is_empty(), "nothing listened on {at}");
         let relay = relay_to(far, Duration::from_secs(5));
         thread::spawn(move || {
-            relay.serve_all(listeners, leaving);
+            relay.serve(listeners, None, leaving);
         })
     }
 
@@ -625,7 +623,7 @@ mod tests {
         let listeners = listening("127.0.0.1:0");
         let at = listeners[0].local_addr().expect("its address");
         let relay = relay_to(far, within);
-        thread::spawn(move || relay.serve_all(listeners, &NEVER));
+        thread::spawn(move || relay.serve(listeners, None, &NEVER));
         TcpStream::connect(at).expect("the relay")
     }
 
@@ -701,8 +699,7 @@ mod tests {
         // Well past the shared port's check below, so a loaded machine
         // never sees it go quiet before the caller dials its own way.
         let lingers = Duration::from_secs(2);
-        let serving =
-            thread::spawn(move || relay.serve_with_own(listeners, Some((own, lingers)), &LEAVING));
+        let serving = thread::spawn(move || relay.serve(listeners, Some((own, lingers)), &LEAVING));
         LEAVING.store(true, Ordering::SeqCst);
         thread::sleep(HEARD_WITHIN * 3);
         assert!(
@@ -793,7 +790,7 @@ mod tests {
         let listeners = listening("127.0.0.1:0");
         let at = listeners[0].local_addr().expect("its address");
         let failing = relay(Duration::from_millis(400));
-        let serving = thread::spawn(move || failing.serve_all(listeners, &NEVER));
+        let serving = thread::spawn(move || failing.serve(listeners, None, &NEVER));
         let ending = Instant::now() + Duration::from_secs(5);
         while !serving.is_finished() {
             assert!(
@@ -810,7 +807,7 @@ mod tests {
         // Idle, with no caller to fail, it keeps on.
         let listeners = listening("127.0.0.1:0");
         let idle = relay(Duration::from_millis(100));
-        let serving = thread::spawn(move || idle.serve_all(listeners, &NEVER));
+        let serving = thread::spawn(move || idle.serve(listeners, None, &NEVER));
         thread::sleep(Duration::from_millis(500));
         assert!(!serving.is_finished(), "an idle relay ended");
     }
