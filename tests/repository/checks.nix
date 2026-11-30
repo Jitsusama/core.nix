@@ -17,7 +17,9 @@
   # over lines comes back as one, under its file's name, and the note isn't
   # read. A file holding no sentence, or one that isn't a .nix file, is told
   # to every-check-says-what-it-proves as wrong rather than thrown, since
-  # every check's meta.description reads the folder (descriptions.nix).
+  # every check's meta.description reads the folder (descriptions.nix), and
+  # so is the table come back beside the folder, which descriptions-beside/
+  # plants: nothing reads it, so a sentence a rebase kept there is lost.
   check-descriptions-hold-one-check-a-file =
     let
       planted =
@@ -50,6 +52,25 @@
             "stray.txt"
           ]).descriptions != wrapped
           || !tells [ "stray.txt" ] "stray.txt";
+        "the table back beside the folder went unsaid" =
+          let
+            reads = import ./descriptions.nix { inherit lib; };
+            beside = reads ./descriptions-beside/told;
+            # The same folder copied alone, with nothing beside it.
+            alone = reads (
+              builtins.path {
+                name = "told";
+                path = ./descriptions-beside/told;
+              }
+            );
+          in
+          beside.descriptions != wrapped
+          || !lib.any (lib.hasInfix "told.nix is back") beside.wrong
+          ||
+            alone != {
+              descriptions = wrapped;
+              wrong = [ ];
+            };
       };
       wrong = lib.attrNames (lib.filterAttrs (_: differs: differs) wrongly);
     in
