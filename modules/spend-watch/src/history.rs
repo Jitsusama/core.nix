@@ -640,8 +640,13 @@ impl History {
         // history is kept and named rather than lost to a rollback.
         let history = match History::connected(path, holds) {
             Ok(history) => Some(history),
-            // Only where the file can't be made: none was there.
-            Err(error) if !holds && error.sqlite_error_code() == Some(ErrorCode::CannotOpen) => {
+            // Only where none was there to open, since the file isn't made;
+            // one that's there and can't be opened is the open's error.
+            Err(error)
+                if !holds
+                    && !existing
+                    && error.sqlite_error_code() == Some(ErrorCode::CannotOpen) =>
+            {
                 return Ok(Opened::Unread {
                     schema: None,
                     existing,
@@ -1627,19 +1632,27 @@ mod tests {
     fn the_lock_is_held_until_the_history_is_built() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history.db");
-        let held = std::rc::Rc::new(std::cell::Cell::new(false));
-        struct Guard(std::rc::Rc<std::cell::Cell<bool>>);
+        // What the history's shape was as the lock went, which is none
+        // when it went before the build.
+        let shape_as_let_go = std::rc::Rc::new(std::cell::Cell::new(None));
+        struct Guard(
+            std::path::PathBuf,
+            std::rc::Rc<std::cell::Cell<Option<i64>>>,
+        );
         impl Drop for Guard {
             fn drop(&mut self) {
-                self.0.set(false);
+                self.1.set(History::shape(&self.0));
             }
         }
         let history = History::open_taking(&path, || {
-            held.set(true);
-            Ok::<_, String>(Some(Guard(held.clone())))
+            Ok::<_, String>(Some(Guard(path.clone(), shape_as_let_go.clone())))
         })
         .unwrap();
-        assert!(!held.get(), "the lock outlived the open");
+        assert_eq!(
+            shape_as_let_go.get(),
+            Some(SCHEMA),
+            "the lock went before the history was built"
+        );
         assert_eq!(history.meta("schema"), Some(SCHEMA.to_string()));
     }
 
