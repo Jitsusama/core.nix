@@ -45,11 +45,24 @@ pub fn base_of(check: &str) -> Option<&str> {
 
 /// Mark `head` in `root` as merging with a Mac's comparison skipped,
 /// when any of `records`, those that speak for it, keeps one.
+///
+/// Mac comparisons are held by putting a note in place of the folder, so
+/// a head held that way isn't marked and the note's words are the error.
+/// On 29 November a hold stood from 17:47, and every ready said only
+/// 'File exists (os error 17)'.
 pub fn keep(root: &Path, head: &str, records: &[String]) -> std::io::Result<()> {
     if records.iter().all(|record| skipped(record).is_empty()) {
         return Ok(());
     }
-    fs::create_dir_all(root.join("macs"))?;
+    let marks = root.join("macs");
+    if marks.is_file() {
+        let note = fs::read_to_string(&marks).unwrap_or_default();
+        return Err(std::io::Error::other(format!(
+            "Mac comparisons are held: {}",
+            note.trim()
+        )));
+    }
+    fs::create_dir_all(marks)?;
     fs::write(root.join("macs").join(head), "")
 }
 
@@ -238,6 +251,25 @@ mod tests {
             marked,
             (false, true),
             "a head was marked when no record skipped, or unmarked when one did"
+        );
+    }
+
+    #[test]
+    fn a_held_mark_says_the_holds_words() {
+        let root = std::env::temp_dir().join(format!("merge-net-held-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("the state wasn't made");
+        fs::write(root.join("macs"), "held for a reboot\n").expect("the note wasn't written");
+        let said = keep(&root, "cccc", &[skip(MAC, "away", 2)]).map_err(|error| error.to_string());
+        let marked = skipped_at(&root, "cccc");
+        let _ = fs::remove_dir_all(&root);
+        assert_eq!(
+            (said, marked),
+            (
+                Err("Mac comparisons are held: held for a reboot".to_owned()),
+                false
+            ),
+            "a held mark didn't say the hold's words, or marked the head"
         );
     }
 
