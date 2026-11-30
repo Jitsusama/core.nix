@@ -34,7 +34,7 @@ TWO_LOOKS = dt.timedelta(seconds=2)
 # How many frames a reader takes, enough for the relay's first ones to pass.
 FRAMES = 10
 # How long udev may take with a new loopback on a loaded builder, as the other device tests give
-# it; the wait ends as soon as udev is done.
+# it; the wait ends as soon as udev is done. It's the test's own loopback, which no unit waits on.
 SETTLING = dt.timedelta(minutes=2)
 
 

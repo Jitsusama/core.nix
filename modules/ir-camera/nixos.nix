@@ -25,13 +25,20 @@ let
   # browsers take as not a camera, so it's never offered for a call.
   # The node is root's alone until udev gives it to the video group, so the
   # relay is let at it only once udev is done with it. udev answers in a
-  # second on a quiet machine, but past ten on a loaded builder, where the
-  # ten-second wait failed a VM test once; the wait ends as soon as udev
-  # is done, so two minutes costs nothing when it's quick.
+  # second on a quiet machine; ten seconds may not be enough on a loaded
+  # one, the untested reading of a VM test that failed once on a builder
+  # running 33 builds. The wait ends as soon as udev is done, and stops
+  # at 80 s, under the 90 s systemd gives the relay's device before
+  # failing the relay that waits on it. A wait that fails deletes the
+  # node it made, so a restart can't leave two IR cameras for udev to
+  # name.
   add = pkgs.writeShellScript "ir-camera-add" ''
     set -eu
     device=$(${loopback} add -n '${name}' -x 0 -b 2)
-    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 120 "$device"
+    if ! ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 80 "$device"; then
+      ${loopback} delete "$device"
+      exit 1
+    fi
     ln -sfn "$device" ${sink}
   '';
   delete = pkgs.writeShellScript "ir-camera-delete" ''
