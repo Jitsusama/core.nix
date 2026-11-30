@@ -17,16 +17,22 @@ use crate::state::State;
 pub(super) const MOST_OWNER_MERGES: usize = 4;
 
 /// Why a finding names no owner of its check, so the train's log tells a
-/// range never read from one read in vain.
+/// range never read, or read only in part, from one read in vain.
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Unowned {
     /// The net has passed no head yet, so there is no range to read.
     NothingPassed,
+    /// The red's base is the head the net last passed, so no merge came
+    /// between them to own it.
+    AtPassed,
     /// git couldn't count the merges from the last passed head to the
-    /// base, as when the checkout lacks either.
-    Uncounted,
-    /// None of the newest `looked` of the `since` merges from the last
-    /// passed head to the base moved the check.
+    /// base, as when the checkout lacks either, for the reason it holds.
+    Uncounted(String),
+    /// The merges couldn't all be read: git couldn't list them or read
+    /// one's parent, or the check didn't evaluate at one, as it holds.
+    Unread(String),
+    /// Each of the newest `looked` of the `since` merges from the last
+    /// passed head to the base was read, and none moved the check.
     NoMerge { looked: usize, since: usize },
 }
 
@@ -37,9 +43,16 @@ impl Unowned {
             Self::NothingPassed => {
                 format!("no owner of {check} is named, as the net has passed no head yet")
             }
-            Self::Uncounted => format!(
+            Self::AtPassed => format!(
+                "no owner of {check} is named, as its red's base is the head the net last passed"
+            ),
+            Self::Uncounted(why) => format!(
                 "no owner of {check} is named, as git couldn't count the merges since the \
-                 last passed head"
+                 last passed head: {why}"
+            ),
+            Self::Unread(why) => format!(
+                "no owner of {check} is named, as the merges since the last passed head \
+                 couldn't all be read: {why}"
             ),
             Self::NoMerge { looked, since } if looked < since => format!(
                 "no merge of the newest {looked} of {since} since the last passed head owns \
@@ -71,19 +84,10 @@ pub(super) fn owner_in(
         .0
         .ok_or(Unowned::NothingPassed)?;
     let range = format!("{passed}..{}", red.base);
-    let since = Command::new("git")
-        .args(["rev-list", "--first-parent", "--count", &range])
-        .current_dir(red.checkout)
-        .output()
-        .ok()
-        .filter(|ran| ran.status.success())
-        .and_then(|ran| {
-            String::from_utf8_lossy(&ran.stdout)
-                .trim()
-                .parse::<usize>()
-                .ok()
-        })
-        .ok_or(Unowned::Uncounted)?;
+    let since = merges_in(red.checkout, &range).map_err(Unowned::Uncounted)?;
+    if since == 0 {
+        return Err(Unowned::AtPassed);
+    }
     let from = if since > MOST_OWNER_MERGES {
         format!("{}~{MOST_OWNER_MERGES}", red.base)
     } else {
@@ -107,6 +111,26 @@ pub(super) fn owner_in(
         "merge-net: the train looks for the owner of {check} among the newest {looked} \
          of the {since} merges since main last passed"
     );
-    crate::watch::owner_of(&world, &from, red.base, check, failed)
-        .ok_or(Unowned::NoMerge { looked, since })
+    match crate::watch::owner_read(&world, &from, red.base, check, failed) {
+        (Some(owner), _) => Ok(owner),
+        (None, Some(why)) => Err(Unowned::Unread(why)),
+        (None, None) => Err(Unowned::NoMerge { looked, since }),
+    }
+}
+
+/// How many first-parent merges `range` holds in `checkout`, or why git
+/// couldn't count them.
+fn merges_in(checkout: &Path, range: &str) -> Result<usize, String> {
+    let ran = Command::new("git")
+        .args(["rev-list", "--first-parent", "--count", range])
+        .current_dir(checkout)
+        .output()
+        .map_err(|error| format!("git couldn't be run: {error}"))?;
+    let said = String::from_utf8_lossy(&ran.stdout);
+    if !ran.status.success() {
+        return Err(String::from_utf8_lossy(&ran.stderr).trim().to_owned());
+    }
+    said.trim()
+        .parse()
+        .map_err(|error| format!("git counted {:?}: {error}", said.trim()))
 }
