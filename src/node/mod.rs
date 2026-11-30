@@ -2874,6 +2874,9 @@ struct Shared<S> {
     /// connected, so a later read of it can tell its id wasn't taken
     /// again; none where it can't be read, as on a Mac.
     client_started: Option<u64>,
+    /// The account that process runs as, as the kernel says, which a
+    /// take is logged with.
+    client_user: Option<u32>,
     /// Who the node asks as where it carries on a carry a session asked
     /// of itself, as it judged that asker while it still ran; none for
     /// every client, each judged as it asks.
@@ -3153,6 +3156,7 @@ impl<S: Clone> Clone for Shared<S> {
             processes: self.processes.clone(),
             client: self.client,
             client_started: self.client_started,
+            client_user: self.client_user,
             vouched: self.vouched.clone(),
             stopped: self.stopped.clone(),
             carries: self.carries.clone(),
@@ -4776,6 +4780,7 @@ impl<S: Store> Shared<S> {
             carrying: Arc::default(),
             client: None,
             client_started: None,
+            client_user: None,
             vouched: None,
             stopped: Arc::default(),
             served: Arc::new(Served::start(serves)),
@@ -6791,11 +6796,33 @@ impl<S: Store> Shared<S> {
         Ok(Response::Updated(ending))
     }
 
+    /// Has `machine` take the signed build `take` names, and logs who
+    /// asked, as the kernel says, and how it ended
+    /// ([`crate::take::told`]), since a take has a new build run on a
+    /// machine; `from` is the machine a link's end says it asks for.
+    async fn take_build(
+        &self,
+        machine: &str,
+        take: crate::take::Take,
+        from: Option<String>,
+    ) -> Reply {
+        use crate::take::told;
+        let procs = match self.processes.kernel() {
+            Processes::Folder(procs) => Some(procs.as_path()),
+            _ => None,
+        };
+        let asker = told::Asker::of((self.client, self.client_user), procs, from);
+        eprintln!("{}", told::asked(&asker, machine, &take));
+        let reply = self.has_take(machine, take.clone()).await;
+        eprintln!("{}", told::ended(&asker, machine, &take, &reply));
+        reply
+    }
+
     /// Has `machine` take the signed build `take` names: this one itself
     /// ([`crate::take::here`]), and another through the link reaching it,
     /// answered by its `taken` fact once that says how the take ended
     /// ([`crate::take::asked::outcome`]).
-    async fn take_build(&self, machine: &str, take: crate::take::Take) -> Reply {
+    async fn has_take(&self, machine: &str, take: crate::take::Take) -> Reply {
         if machine == self.machine {
             let taken = crate::take::here(&self.builds, &take).await?;
             return Ok(Response::Taken(taken));
@@ -12624,8 +12651,10 @@ impl Inner {
 async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
     // The kernel says which process is at the other end, so no client can
     // say it is present for another, nor an agent's steer as the person.
-    let process = stream.peer_cred().ok().and_then(|cred| cred.pid());
+    let client = stream.peer_cred().ok();
+    let process = client.as_ref().and_then(tokio::net::unix::UCred::pid);
     shared.client = process;
+    shared.client_user = client.map(|cred| cred.uid());
     shared.client_started = started_at(process, &shared.processes);
     let (reading, mut writing) = stream.into_split();
     let mut lines = BufReader::new(reading).lines();
@@ -12726,9 +12755,10 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             machine,
             kind,
             path,
+            from,
         }) => {
             let take = crate::take::Take { kind, path };
-            shared.take_build(&machine, take).await.into()
+            shared.take_build(&machine, take, from).await.into()
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         // A receptor's cell is named `<source>@<machine>`, and only the

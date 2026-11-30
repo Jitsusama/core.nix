@@ -1969,7 +1969,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest"}}`, `stop`, `resume` or `list` from the person's own login |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"Update": {"machine"}}` | `{"Updated": ending}`, as its updater said it |
-| `{"Take": {"machine", "kind", "path"}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
+| `{"Take": {"machine", "kind", "path", "from"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
@@ -3656,7 +3656,12 @@ key, no cache and no command. This machine takes it itself, and one a
 link of this node's reaches directly is asked through that link, which
 this node must have dialled, and which the far end takes only when its
 key proved this machine asked. Any process of the node's account can
-ask through its socket.
+ask through its socket, so each node says in its log who did: a line
+as it is asked and a line as the take ends, with the machine, the
+kind, the path, and the asker's process, account and control group as
+the kernel says them. A link's end handing a take to its node adds
+`from`, the machine whose node asked, which is logged with it and
+decides nothing; a client asking for itself leaves it out.
 
 The machine taking it refuses a `path` that is not one entry of its
 store, `/nix/store`, or that names a derivation (`.drv`), which nix
@@ -3665,7 +3670,9 @@ the cache its nix already substitutes from (`nix-store --realise`),
 then has nix check that the path and all it needs carry a signature
 of a key its own configuration trusts (`nix store verify
 --sigs-needed 1 --recursive`). Where either fails the take is refused
-in nix's last words, and nothing is changed. Nix asks no signature of
+in nix's last words, and nothing is changed. Those words cross to
+whoever asked with no address's account or the values after its `?`
+in them, as do the words of a unit that refuses. Nix asks no signature of
 a content-addressed path, which anyone who can add to the store can
 make, so the build itself is refused where nix describes it as one
 (`nix path-info --json`), or describes it in no way that says; what

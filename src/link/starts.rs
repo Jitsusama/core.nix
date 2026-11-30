@@ -593,13 +593,14 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
     }
 }
 
-/// Hands a take the other end asks of `here` to this machine's node at
-/// `node`, which fetches and checks the build, and answers how the take
-/// ended. A node that takes mycelium restarts on it, and may stop before
-/// it has answered; a node that was asked and then went is answered as
+/// Hands a take the other end, `from`, asks of `here` to this machine's
+/// node at `node`, which fetches and checks the build, and answers how
+/// the take ended, telling the node which machine asked, for its log. A
+/// node that takes mycelium restarts on it, and may stop before it has
+/// answered; a node that was asked and then went is answered as
 /// restarting, since the machine's `taken` fact says how it ended either
 /// way.
-pub(super) async fn take(node: PathBuf, here: String, take: Take) -> Reply {
+pub(super) async fn take(node: PathBuf, (here, from): (String, String), take: Take) -> Reply {
     let (kind, restarting) = (take.kind, Taken::now(&take, RESTARTING, None));
     let asked = tokio::task::spawn_blocking(move || {
         let mut client = Client::connect(&node).map_err(|error| (false, error))?;
@@ -607,6 +608,7 @@ pub(super) async fn take(node: PathBuf, here: String, take: Take) -> Reply {
             machine: here,
             kind: take.kind,
             path: take.path,
+            from: Some(from),
         };
         client.ask(&take).map_err(|error| (true, error))
     })

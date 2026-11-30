@@ -2962,9 +2962,9 @@ impl<S: Store> End<S> {
             "{} asked {} to take {kind} at {path}",
             self.other, self.here
         );
-        let here = self.here.clone();
+        let between = (self.here.clone(), self.other.clone());
         tokio::spawn(async move {
-            let reply = starts::take(node, here, take).await;
+            let reply = starts::take(node, between, take).await;
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -8206,7 +8206,8 @@ mod tests {
                 kind,
                 path: "/nix/store/abc-build".into(),
             };
-            starts::take(node.to_owned(), "kestrel".to_owned(), take)
+            let between = ("kestrel".to_owned(), "tern".to_owned());
+            starts::take(node.to_owned(), between, take)
         };
         let said = asked(&socket, crate::take::Kind::Mycelium).await;
         assert!(

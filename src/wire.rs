@@ -204,6 +204,11 @@ pub enum Request {
         kind: crate::take::Kind,
         /// Its store path.
         path: PathBuf,
+        /// The machine whose node asked, as the link's end handing its
+        /// take to this node says; absent where a client asks for
+        /// itself. It is logged with the take, and decides nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<String>,
     },
     /// Records that the session asking, as the kernel and pi's records
     /// prove it, heads the orchestrating quest `heads` and orchestrates

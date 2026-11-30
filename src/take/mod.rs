@@ -31,6 +31,10 @@
 //! fact, as its `updated` fact is kept: that, not what an asker heard, is
 //! the record, since a node that takes mycelium restarts before it knows.
 //! The node that asked waits on that fact ([`asked`]).
+//!
+//! Each node asked a take says so in its log, with who asked, and what
+//! nix said of a build it refused crosses to the asker without a
+//! cache's secrets ([`told`]).
 
 use std::ffi::OsStr;
 use std::fmt;
@@ -51,6 +55,7 @@ pub mod pointed;
 pub mod started;
 #[cfg(test)]
 mod tests;
+pub mod told;
 
 /// How a take that restarts its node is answered: the node goes on to
 /// start on the build, and its `taken` fact says how that ended.
@@ -495,6 +500,8 @@ async fn said(
         .filter(|line| !line.trim().is_empty())
         .collect();
     let last = lines[lines.len().saturating_sub(MOST_WORDS)..].join("\n");
+    // These cross a link to whoever asked, so no cache's secret goes along.
+    let last = told::without_secrets(&last);
     Err(format!("nix couldn't {could} {}: {last}", path.display()))
 }
 

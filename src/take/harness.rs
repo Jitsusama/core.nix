@@ -231,8 +231,9 @@ pub async fn taken(
     match found {
         Found::Took => Ok(()),
         Found::Refused(why) => Err(format!(
-            "the harness's unit refused {}: {why}",
-            path.display()
+            "the harness's unit refused {}: {}",
+            path.display(),
+            super::told::without_secrets(&why)
         )),
         Found::Nothing if ask.exists() => {
             // Taken away, so a unit that wakes later moves nothing unasked.
