@@ -935,8 +935,7 @@ fn unquoted(text: &str) -> String {
     let mut chars = text.char_indices().peekable();
     while let Some((at, c)) = chars.next() {
         if c == '\n' {
-            if in_json
-                && let Some((opened, _, quote)) = open.take_if(|(opened, ..)| *opened == '"')
+            if in_json && let Some((opened, _, quote)) = open.take_if(|(opened, ..)| *opened == '"')
             {
                 plain.push(opened);
                 plain.push_str(&quote);
