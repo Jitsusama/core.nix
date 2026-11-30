@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -17,8 +17,18 @@ use serde_json::{Value, json};
 /// launcher's words as cadence's tests hold them, so a headline it makes
 /// of them is served as the launcher's would be (round 6 on #6875, F108).
 fn started(name: &str, body: &str) -> Daemon {
-    let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{}", std::process::id()));
-    fs::create_dir_all(&folder).expect("a folder");
+    // Made new and readable by its user alone, since it holds the stand-in
+    // the daemon runs: a path another user made first fails the test
+    // rather than running what they put there.
+    let nanos = std::time::UNIX_EPOCH
+        .elapsed()
+        .map_or(0, |d| d.subsec_nanos());
+    let id = std::process::id();
+    let folder = std::env::temp_dir().join(format!("cadence-spec-{name}-{id}-{nanos}"));
+    fs::DirBuilder::new()
+        .mode(0o700)
+        .create(&folder)
+        .expect("a folder of its own, made new");
     let cadence = folder.join("cadence");
     fs::write(
         &cadence,
