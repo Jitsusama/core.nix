@@ -95,10 +95,21 @@ in
   };
 
   config = {
-    # Tagged for systemd, so the relay can wait on it as a device unit.
-    services.udev.extraRules = ''
-      SUBSYSTEM=="video4linux", ATTR{name}=="${name}", SYMLINK+="ir-camera", TAG+="systemd"
-    '';
+    # Tagged for systemd, so the relay can wait on it as a device unit, and
+    # wanting the relay, so a relay whose wait ran out on a slow boot starts
+    # once the device comes after all, as mx-brio's does. systemd reads the
+    # wants on the device's own sysfs unit, not on the link's. Only a virtual
+    # device is matched, so a USB device calling itself the same can neither
+    # take the link face unlock reads nor start the relay.
+    services.udev.extraRules =
+      let
+        loopback = ''SUBSYSTEM=="video4linux", DEVPATH=="/devices/virtual/video4linux/*"'';
+        named = ''${loopback}, ATTR{name}=="${name}"'';
+      in
+      ''
+        ${named}, SYMLINK+="ir-camera", TAG+="systemd"
+        ${named}, ENV{SYSTEMD_WANTS}+="ir-camera.service"
+      '';
 
     # Nor is it offered through PipeWire.
     services.pipewire.wireplumber.extraConfig."50-hide-ir-camera"."monitor.v4l2.rules" = [
