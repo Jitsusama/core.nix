@@ -2057,7 +2057,10 @@ impl<S: Store> End<S> {
                 )))
             }
             // An idle session says its presence once, so one that can't
-            // be judged is held back to judge again, never dropped.
+            // be judged is held back to judge again. It owes a carry
+            // like any word held back, so one held only because the
+            // presences couldn't be read is dropped where the carries
+            // say this node never carried its session, as main drops it.
             Frame::Presence { session, body, .. } => {
                 let reading = match self.reading().await {
                     Ok(reading) => reading,
