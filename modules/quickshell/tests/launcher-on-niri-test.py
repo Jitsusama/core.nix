@@ -6366,17 +6366,18 @@ def test_a_charge_told_in_batterys_step_is_said_there(shell: Shell, machine: Sta
     assert selected["side"] == "77%", selected
 
 
-def test_a_part_served_before_a_closing_is_found_from_the_root_at_once(
+def test_a_part_served_before_a_closing_is_found_from_the_root_at_the_next_opening(
     shell: Shell, machine: StandIn
 ) -> None:
     """A part Power served before a closing is found from the root at the next opening.
 
     A closing's spots are made in slices from half a second after it, and an opening that came
     first stopped them, which nothing took up again once spots had been made, so a search found
-    only what the making before had: "health" three seconds after a closing found nothing in
-    three of the net's goes-places runs (27 to 29 November). Here every making is held from
-    before Battery's Health is served, so the reopening comes before the closing's making and its
-    letters before the opening's; let go, the making ends and the search is said again.
+    only what the making before had. Here every making is held from before Battery's Health is
+    served, so the reopening comes before the closing's making and its letters before the
+    opening's; let go, the making ends and the search is said again. The spots are made whole
+    once first, as a shell long started has them, since a shell that never made them makes them
+    at any opening, and the case would pass on the fault.
     """
     where = "Machine \u203a Power \u203a Battery"
 
@@ -6401,6 +6402,11 @@ def test_a_part_served_before_a_closing_is_found_from_the_root_at_once(
         "acts": [{"key": "verb:copy", "copy": said}],
     }
     records.append({"key": "row:power:health", "kind": "row", "row": row})
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    made = shell.mark()
+    shell.close_launcher()
+    shell.reported("spots made while closed", lambda _: True, made)
     shell.as_account(shell.ipc("holdSpots", "true"))
     try:
         shell.answer("battery")

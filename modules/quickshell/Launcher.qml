@@ -1048,8 +1048,7 @@ Scope {
     // after the opening's frames (spotsBegin). Nothing took it up while
     // spots had been made once, so a part its daemon served since, as the
     // battery's Health, could stay unfound from the root for the whole
-    // opening: three goes-places runs of the net's, 27 to 29 November,
-    // found nothing for "health" typed three seconds after a closing.
+    // opening.
     property bool spotsDue: false
     // Whether a search read the spots before a making ended, so it's said
     // again in place once it does (spotsListedAgain).
@@ -14625,7 +14624,8 @@ Scope {
 
         interval: 60000
         onTriggered: {
-            if (root.open || !root.spotsMade)
+            // Held, as every making is (holdSpots).
+            if (root.open || !root.spotsMade || root.spotsHeld)
                 return;
             root.madeSince("freshening");
             root.spots = root.spotsFrom(true);
