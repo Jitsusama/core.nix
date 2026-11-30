@@ -149,11 +149,11 @@ pub(super) fn is_asked(entry: &Entry) -> bool {
 /// Whether `entry` asks about what `asking` asks no one of: a slipped date
 /// or one at risk, and one of Joel's misses.
 fn asks_of_no_one(entry: &Entry, asking: spared::Asking) -> bool {
-    let hold = entry
+    let date = entry
         .key
         .strip_prefix("hour:")
-        .is_some_and(|key| key.starts_with(holds::KEY));
-    !asking.dates && entry.axis == Class::Slip.name() && !hold
+        .is_some_and(spared::of_dates_key);
+    !asking.dates && entry.axis == Class::Slip.name() && date
         || !asking.misses && asks_of_a_miss(entry)
 }
 
@@ -3309,7 +3309,11 @@ mod tests {
         risk.behind = vec!["a fix, 30 min before its date · RCTRF8".to_owned()];
         let mut held = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
         held.owner = "KNURBN".to_owned();
-        let mut all = [slips, risk, held];
+        // The net's quarantined tests with no date aren't the asks list's
+        // dates, so their owner is still asked.
+        let mut quarantined = measure("quarantine-undated", Class::Slip, 1.0, Some(0.0));
+        quarantined.owner = "Q4RNET".to_owned();
+        let mut all = [slips, risk, held, quarantined];
         let dates_off = spared::Asking {
             misses: true,
             dates: false,
@@ -3323,8 +3327,9 @@ mod tests {
         let asked = file_asking(&mut ledger, &all, "2026-11-29", 1000, dates_off);
         assert_eq!(
             asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
-            ["KNURBN"],
-            "a slipped date or one at risk was asked of its owner, or a hold wasn't"
+            ["KNURBN", "Q4RNET"],
+            "a slipped date or one at risk was asked of its owner, or a hold or the net's \
+             undated quarantine wasn't"
         );
         // An ask about a date, filed before no one kept them, closes, so
         // it never goes late; the hold's stays open.
@@ -3341,8 +3346,8 @@ mod tests {
             .collect();
         assert_eq!(
             open,
-            ["KNURBN"],
-            "an ask about a date stayed open to go late, or the hold's closed"
+            ["KNURBN", "Q4RNET"],
+            "an ask about a date stayed open to go late, or the hold's or the quarantine's closed"
         );
     }
 

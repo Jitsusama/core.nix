@@ -15,7 +15,7 @@
 
 use std::path::Path;
 
-use super::super::{Class, Measure, holds};
+use super::super::{Class, Measure, at_risk, slips, told_late};
 use super::UNTESTED;
 
 /// The file home.nix writes in the account's config folder when its
@@ -83,11 +83,22 @@ pub fn of_misses(m: &Measure) -> bool {
 }
 
 /// Whether `m` counts slipped dates or dates at risk, the dates keeper's
-/// to ask of their owners while one kept them: every slips measure but
-/// the undated holds.
+/// to ask of their owners while one kept them.
 #[must_use]
 pub fn of_dates(m: &Measure) -> bool {
-    m.class == Class::Slip && m.key != holds::KEY
+    m.class == Class::Slip && of_dates_key(&m.key)
+}
+
+/// Whether the measure keyed `key` counts the asks list's own dates: its
+/// slips, parked ones included, its dates at risk and those told late.
+/// Not the undated holds, which ask for a date rather than after one, nor
+/// the merge net's quarantined tests with no date, whose owner the net
+/// names and which no dates keeper ever asked.
+#[must_use]
+pub fn of_dates_key(key: &str) -> bool {
+    [slips::SLIPS, at_risk::KEY, told_late::KEY]
+        .iter()
+        .any(|of| key.starts_with(of))
 }
 
 /// Whether the card marks `m` as asked of no one, so it neither leads the
@@ -109,6 +120,7 @@ pub fn spared(measures: &mut [Measure], asking: Asking) {
 mod tests {
     use std::fs;
 
+    use super::super::super::holds;
     use super::*;
 
     #[test]
@@ -170,6 +182,8 @@ mod tests {
             measure("cells-idle", Class::Cells),
             measure("dates-at-risk", Class::Slip),
             measure(holds::KEY, Class::Slip),
+            measure("quarantine-undated", Class::Slip),
+            measure("dates-told-late-derived", Class::Slip),
         ];
         let mut asked = all.clone();
         spared(&mut asked, Asking::ALL);
@@ -187,9 +201,9 @@ mod tests {
         let dates = format!("count{UNKEPT}");
         assert_eq!(
             says,
-            ["count", "count", "count", &dates, "count"],
-            "the dates' asks off, the dates at risk didn't say no one keeps them, or another \
-             count did, the undated holds among them"
+            ["count", "count", "count", &dates, "count", "count", &dates],
+            "the dates' asks off, the dates at risk or told late didn't say no one keeps them, \
+             or another count did, the undated holds or the net's undated quarantine among them"
         );
         let mut off = all;
         spared(
@@ -203,12 +217,12 @@ mod tests {
         let misses = format!("count{UNASKED}");
         assert_eq!(
             says,
-            [&misses, &misses, "count", &dates, "count"],
+            [&misses, &misses, "count", &dates, "count", "count", &dates],
             "asks off, the misses counts didn't say no owner is asked, or another did"
         );
         assert_eq!(
             off.iter().map(unasked).collect::<Vec<_>>(),
-            [true, true, false, true, false],
+            [true, true, false, true, false, false, true],
             "the measures marked asked of no one weren't the ones read as unasked"
         );
     }
