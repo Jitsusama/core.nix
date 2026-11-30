@@ -108,9 +108,10 @@
   {
     "at": 1795445399,
     "commit": "3bdb3ff3d5ab32229543c192d0af39f7a83d9dc4",
-    "due": "2026-11-25",
+    "due": "2026-12-06",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 14 of 251 net runs from 20 Nov to 30 Nov 01:30 EST, and the train saw it red, then pass when built again, at candidate ec17d52a on 30 Nov about 01:00 EST, so it still flakes though the net's own runs have passed 28 in a row since 27 Nov. It comes off once 53 net runs in a row from 30 Nov exit 0, counted by exit code: at 14 in 251, that many pass by luck under 1 time in 20. At the net's pace of about ten a day that takes until about 5 Dec. A red run starts the count again, and its owner then moves the due and says why before this one passes; a fix naming the cause starts the count at its merge. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 6189,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at 3bdb3ff3d5ab",
     "subtests": [
       "test_the_first_step_into_landed_after_a_start_makes_no_landings_row_anew"
@@ -133,9 +134,10 @@
   {
     "at": 1795652869,
     "commit": "2a131056d2eb61e7cafeabece51f02f507d66a08",
-    "due": "2026-11-28",
+    "due": "2026-12-05",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 37 of 214 net runs from 20 Nov to 30 Nov, and has passed 6 in a row since 28 Nov 00:12 UTC. It comes off once 17 net runs in a row exit 0, counted by exit code: at 37 in 214, that many pass by luck under 1 time in 20. At the net's pace of under three a day that takes until about 4 Dec. A red run starts the count again, and its owner then moves the due and says why before this one passes; a fix naming the cause starts the count at its merge. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 6609,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at 2a131056d2eb",
     "subtests": [
       "test_a_held_chord_opens_the_launcher_once_and_a_held_return_does_its_row_once",
@@ -170,9 +172,10 @@
   {
     "at": 1795785057,
     "commit": "f4954625f987835aa026752c1b3b52d865b36b2d",
-    "due": "2026-11-29",
+    "due": "2026-12-07",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 4 of 39 net runs from 20 Nov to 30 Nov, and has passed 8 in a row since 27 Nov 12:13 UTC. It comes off once 28 net runs in a row exit 0, counted by exit code: at 4 in 39, that many pass by luck under 1 time in 20. At the net's pace of about three a day that takes until about 7 Dec. A red run starts the count again, and its owner then moves the due and says why before this one passes; a fix naming the cause starts the count at its merge. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 7053,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at f4954625f987",
     "subtests": [
       "test_the_house_holds_the_upload_under_what_it_leaves"
@@ -182,9 +185,10 @@
   {
     "at": 1795789654,
     "commit": "c06280ba548e891ff671079094e1dd38b6a74a6a",
-    "due": "2026-11-29",
+    "due": "2026-12-12",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 6 of 154 net runs from 20 Nov to 30 Nov, and has passed 14 in a row since 27 Nov 13:58 UTC. It comes off once 76 net runs in a row exit 0, counted by exit code: at 6 in 154, that many pass by luck under 1 time in 20. At the net's pace of about five a day that takes until about 12 Dec, so a fix is the quicker way off. A red run starts the count again, and its owner then moves the due and says why before this one passes; a fix naming the cause starts the count at its merge. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 7119,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at c06280ba548e",
     "subtests": [
       "test_each_track_is_full_once_the_image_is_read",
@@ -195,9 +199,10 @@
   {
     "at": 1795807227,
     "commit": "6b5965d226c94714ce829f96c8cbbb888352072d",
-    "due": "2026-11-29",
+    "due": "2026-12-07",
+    "due_why": "Its owner, 80ECO2, took it on 30 Nov from the orchestrator, which held it with no fix and no date. It failed 6 of 46 net runs from 20 Nov to 30 Nov, and has passed 6 in a row since 27 Nov 19:28 UTC. It comes off once 22 net runs in a row exit 0, counted by exit code: at 6 in 46, that many pass by luck under 1 time in 20. At the net's pace of under three a day that takes until about 7 Dec. A red run starts the count again, and its owner then moves the due and says why before this one passes; a fix naming the cause starts the count at its merge. While it stands, a failure in these subtests alone blocks nothing, so nothing catches a change that breaks what they check.",
     "owner_pr": 7133,
-    "owner_session": "orchestrator",
+    "owner_session": "80ECO2",
     "reason": "failed, then passed, at 6b5965d226c9",
     "subtests": [
       "test_a_held_port_yields_the_other",
