@@ -78,6 +78,10 @@ pub enum Line {
         step: &'static str,
         seconds: f64,
         read: Option<u64>,
+        /// The folders straight under a root it went no further into,
+        /// unchanged since a walk kept what they held; none where the
+        /// step spares nothing.
+        spared: Option<usize>,
     },
     /// How many replaced builds a pass took from one target, and their
     /// bytes, so how fast a build fills can be read beside what each
@@ -134,9 +138,16 @@ impl Line {
                 step,
                 seconds,
                 read,
-            } => json!({
-                "event": "walk", "at": at, "step": step, "seconds": seconds, "read": read,
-            }),
+                spared,
+            } => {
+                let mut line = json!({
+                    "event": "walk", "at": at, "step": step, "seconds": seconds, "read": read,
+                });
+                if let Some(spared) = spared {
+                    line["spared"] = json!(spared);
+                }
+                line
+            }
             Line::Begin { at, path, root } => {
                 json!({ "event": "begin", "at": at, "path": path, "root": root })
             }

@@ -90,6 +90,34 @@ fn an_hour_on_an_unchanged_root_is_marked_again_without_a_walk() {
 }
 
 #[test]
+fn a_changed_root_is_walked_again_only_where_it_changed() {
+    // On 30 November a root of about 1,600 work trees moved every hour,
+    // as trees came and went, and each marks walk read about 8 GB.
+    let Marked {
+        home,
+        mut guard,
+        deps,
+    } = marked();
+    let other = home.replaced_crate("other");
+    guard.step(&after(3601.0), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        2,
+        "a root a checkout was made in wasn't walked at the next marks: {walked:?}"
+    );
+    assert_eq!(
+        walked[1]["spared"], 1,
+        "the marks went again into a checkout nothing changed in: {walked:?}"
+    );
+    assert!(
+        hears_build(&guard, &other) && hears_build(&guard, &deps),
+        "a build in the root went unmarked: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
 fn a_target_made_in_a_changed_root_is_walked_and_marked_at_the_next_marks() {
     let Marked {
         home, mut guard, ..

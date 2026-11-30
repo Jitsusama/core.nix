@@ -170,6 +170,21 @@ pub fn walk_until(
     home: Option<&Path>,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Vec<Found>> {
+    walk_sparing(root, depth, home, stop, &mut |_| false)
+}
+
+/// Every target and install under `root`, as `walk_until` finds them,
+/// but for the folders straight under it `spare` says yes to, which the
+/// walk doesn't go into: a caller that kept what an unchanged one held
+/// reads it no more. One `root` holds as a target or install itself is
+/// found as ever, `spare` never asked of it.
+pub fn walk_sparing(
+    root: &Path,
+    depth: Option<usize>,
+    home: Option<&Path>,
+    stop: &dyn Fn() -> bool,
+    spare: &mut dyn FnMut(&Path) -> bool,
+) -> io::Result<Vec<Found>> {
     let root = fs::canonicalize(root)?;
     let device = fs::metadata(&root)?.dev();
     let mut found = Vec::new();
@@ -180,7 +195,7 @@ pub fn walk_until(
         if stop() {
             return Err(io::Error::new(io::ErrorKind::Interrupted, "told to stop"));
         }
-        if depth.is_some_and(|depth| level >= depth) {
+        if depth.is_some_and(|depth| level >= depth) || (level == 1 && spare(&dir)) {
             continue;
         }
         let Ok(entries) = fs::read_dir(&dir) else {

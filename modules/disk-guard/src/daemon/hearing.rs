@@ -8,8 +8,9 @@ use crate::discover;
 use crate::disk_reads::Walk;
 use crate::opens::Seen;
 use crate::replaced::Uses;
+use std::collections::BTreeSet;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -42,6 +43,66 @@ pub(super) fn spoken_for(hearing: Option<&Hearing>, device: u64) -> bool {
             .get(&device)
             .is_some_and(|at| at.elapsed() < SPOKEN_FOR)
     })
+}
+
+/// The targets under `root` to `depth`, by a walk that goes into only the
+/// folders straight under it whose stamp moved since a walk `marks` kept
+/// read what they held, and how many it spared. A stop ends the walk, as
+/// it ends a survey's: a walk of every cargo root under a loaded disk can
+/// take minutes. One it cut short is kept nowhere, and finds nothing. A
+/// finished one keeps what each folder it went into held, and what the
+/// whole root held, stamped `stamp`, read just before it began.
+fn walk_root(
+    marks: &mut crate::marks::Marks,
+    home: Option<&Path>,
+    (root, depth): (&Path, Option<u32>),
+    (stamp, now): (f64, f64),
+) -> (Vec<PathBuf>, usize) {
+    let below = depth.map(|depth| depth.saturating_sub(1));
+    let kept = &marks.trees;
+    let mut spared = Vec::new();
+    let mut standing = BTreeSet::new();
+    let mut walked = Vec::new();
+    let found = discover::walk_sparing(
+        root,
+        depth.map(|depth| depth as usize),
+        home,
+        &crate::commands::stop_waiting,
+        &mut |tree| {
+            standing.insert(tree.to_owned());
+            // Read before the walk goes in, as the root's is.
+            let stamp = crate::sizes::stamp(tree);
+            if let Some(targets) = kept.fresh((tree, below), stamp, now) {
+                spared.extend_from_slice(targets);
+                return true;
+            }
+            walked.push((tree.to_owned(), stamp));
+            false
+        },
+    );
+    let Ok(found) = found else {
+        return (Vec::new(), 0);
+    };
+    let trees = standing.len() - walked.len();
+    let mut targets: Vec<PathBuf> = found
+        .into_iter()
+        .filter(|tree| tree.kind == discover::Kind::Target)
+        .map(|tree| tree.path)
+        .collect();
+    for (tree, stamp) in walked {
+        let held = targets
+            .iter()
+            .filter(|target| target.starts_with(&tree))
+            .cloned()
+            .collect();
+        marks.trees.keep_paths((&tree, below), (stamp, now), held);
+    }
+    marks.trees.keep_only_under(root, &standing);
+    targets.extend(spared);
+    marks
+        .targets
+        .keep_paths((root, depth), (stamp, now), targets.clone());
+    (targets, trees)
 }
 
 impl Guard {
@@ -175,6 +236,12 @@ impl Guard {
     /// fails safe: its builds keep the hour, as those in a folder that
     /// couldn't be marked do. A mark that walked no root journals no
     /// walk, so the journal's walk lines count only what read the disk.
+    ///
+    /// A root whose stamp moved is walked into only where it changed: a
+    /// folder straight under it whose own stamp holds since a walk kept
+    /// what it held, under six hours ago, gives those targets unread, and
+    /// the walk line says how many were spared. A root of work trees moves
+    /// whenever one is cut or taken, while most trees in it lie idle.
     pub(super) fn mark(&mut self, tick: &Tick) {
         let Some(watch) = self.opens.clone() else {
             return;
@@ -188,6 +255,7 @@ impl Guard {
         self.marks.at = Some(tick.wall);
         let walk = Walk::start();
         let mut walked = false;
+        let mut spared = 0_usize;
         let mut marked = Vec::new();
         let mut unmarked = 0_usize;
         let mut why = None;
@@ -207,26 +275,11 @@ impl Guard {
                     targets.to_vec()
                 } else {
                     walked = true;
-                    // A stop ends the walk, as it ends a survey's: a walk
-                    // of every cargo root under a loaded disk can take
-                    // minutes. One it cut short is kept nowhere.
-                    let found = discover::walk_until(
-                        &root,
-                        depth.map(|depth| depth as usize),
-                        self.home.as_deref(),
-                        &crate::commands::stop_waiting,
-                    );
-                    if let Ok(found) = &found {
-                        self.marks
-                            .targets
-                            .keep((&root, *depth), (stamp, tick.wall), found);
-                    }
-                    found
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter(|tree| tree.kind == discover::Kind::Target)
-                        .map(|tree| tree.path)
-                        .collect()
+                    let home = self.home.as_deref();
+                    let (targets, trees) =
+                        walk_root(&mut self.marks, home, (&root, *depth), (stamp, tick.wall));
+                    spared += trees;
+                    targets
                 };
                 for target in targets {
                     for dir in crate::replaced::watched_dirs(&target) {
@@ -253,7 +306,7 @@ impl Guard {
         // below before what it marked again is dated.
         let forgot = watch.tidy();
         if walked {
-            self.journal_walk(tick.wall, "marks", walk.end());
+            self.journal_walk(tick.wall, "marks", walk.end(), Some(spared));
         }
         if let Some(why) = why {
             say!(
