@@ -11602,26 +11602,36 @@ Scope {
         // so they're drawn under a share too.
         const steps = asNow ? [placeStep(source)] : kept.held;
         openLap("kept rows");
+        // Each change the card is given is lapped apart, since each sets
+        // off its own bindings at once: two openings asked on 30 November
+        // spent 467 and 1,153 ms in them, said as one lap, so nothing said
+        // which ran (WCJQSG, 2026-11-30).
         keeping = true;
         try {
             held = steps;
             homeDepth = kept.depth;
+            openLap("kept card's steps");
             listing = false;
             listedInDrawer = false;
             steadying = false;
             typed = "";
             candidates = [];
             prompt.text = "";
+            openLap("kept card's clearing");
             matches = listed;
+            openLap("kept card's rows");
             current = 0;
+            openLap("kept card's choice");
             // Home's height, as the closed card already stands and as its
             // fill leaves it (the open handler), so the place is drawn in
             // its first frame at the size it was asked at and the foot
             // never jumps, whatever gaps or headings the place's rows hold.
             tall = sizedFor(homeKept);
+            openLap("kept card's height");
         } finally {
             keeping = false;
         }
+        // What letting `keeping` go sets off.
         openLap("kept card");
         unhold(`${name} opened from what was kept`);
         openChord = name;
@@ -12320,7 +12330,8 @@ Scope {
     // ms where later ones worked 4, said only as "showing" (5FWIUS's
     // finding, 2026-11-19). "asking" is all from the ask to the opening's
     // start, but for a kept place's "kept rows", its rows and steps made,
-    // "kept card", what giving the card them sets off at once, and
+    // what giving the card them sets off at once, as "kept card's steps",
+    // "clearing", "rows", "choice" and "height" and then "kept card", and
     // "letting go", the hold let go and the opening named (intoKept).
     // "showing" is now only what `opening` turning moves.
     property var openLaps: ({ at: -1, parts: {} })
