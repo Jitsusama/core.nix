@@ -1,8 +1,9 @@
 # A machine Joel writes code on: Neovim and coding agents, the broker that
 # hands their sandboxes GitHub tokens an hour each, the one that makes
 # their fenced commands' scopes, mycelium to carry their
-# mesh to his other machines, the to-do daemon that clears what the agents
-# ask of him by itself, and the ErgoDox he plugs into each one.
+# mesh to his other machines, the sweep that keeps what each ended session
+# leaves, the to-do daemon that clears what the agents ask of him by itself,
+# and the ErgoDox he plugs into each one.
 { homeModules }:
 {
   imports = [
@@ -16,6 +17,7 @@
     homeModules.gcloud-broker
     homeModules.model-relay
     homeModules.mycelium
+    homeModules.necromass
     homeModules.to-do
     homeModules.ergodox
   ];
