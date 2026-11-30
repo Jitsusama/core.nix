@@ -429,6 +429,9 @@ struct Asked {
     /// this was asked, so an answer for others is asked again at once.
     named: String,
     wanted: Vec<String>,
+    /// The lender's instance file it was asked for, so a way in another
+    /// lender's folder never names it.
+    lender: PathBuf,
     /// When the cloud last vouched for it.
     vouched: Option<Instant>,
     /// When root first trusted it, and whether its audit log has been read
@@ -602,6 +605,7 @@ impl HostKeys {
             before.lent_only = lent_only;
             let mut asked = self.vet(settings, &name, &zone, &lent.token, wanted, before);
             (asked.named, asked.wanted, asked.lent_only) = (named, wanted.to_vec(), lent_only);
+            asked.lender.clone_from(&lent.instance);
             self.asked.insert(key.clone(), asked);
         }
         self.asked
@@ -614,10 +618,11 @@ impl HostKeys {
     /// keeps its own way (`ways.rs`), with its host key, while the cloud
     /// vouches for it: a copy back of what it built goes through that way,
     /// and a fenced run's login there is signed only for a builder [`LENT`]
-    /// names. Only one root trusted while its lender named it is asked
-    /// of, again as [`ASK_LENT`] has it, since a way names no zone and
-    /// the lender's account writes it; one lines didn't hear of before it
-    /// last started stays unnamed, and its copy back fails as before.
+    /// names. Only one root trusted, and never refused since, while this
+    /// same lender named it is asked of, again as [`ASK_LENT`] has it,
+    /// since a way names no zone and the lender's account writes it; one
+    /// lines didn't hear of before it last started, or that another lender
+    /// named, stays unnamed, and its copy back fails as before.
     fn handed_over(&mut self, lent: &Lent, settings: &Settings) -> Vec<(String, String)> {
         let Some(folder) = lent.instance.parent() else {
             return Vec::new();
@@ -629,7 +634,13 @@ impl HostKeys {
             let then = self
                 .asked
                 .iter()
-                .find(|((name, _), _)| *name == builder && builder != now)
+                .find(|((name, _), asked)| {
+                    *name == builder
+                        && builder != now
+                        && asked.lender == lent.instance
+                        && asked.trusted_at.is_some()
+                        && !asked.spoiled
+                })
                 .map(|(key, asked)| (key.clone(), asked.named.clone(), asked.wanted.clone()));
             let Some((key, named, wanted)) = then else {
                 continue;
@@ -2047,7 +2058,13 @@ mod tests {
     /// Notes a way for `builder` in `dir`'s lender, held locked, as its
     /// relay holds it while it runs, until what's given is dropped.
     fn way_held(dir: &tempfile::TempDir, builder: &str) -> fs::File {
-        let ways = dir.path().join("from").join(crate::ways::FOLDER);
+        way_held_in(dir, "from", builder)
+    }
+
+    /// Notes a way for `builder` in the lender in `dir`'s `folder`, as
+    /// [`way_held`] does.
+    fn way_held_in(dir: &tempfile::TempDir, folder: &str, builder: &str) -> fs::File {
+        let ways = dir.path().join(folder).join(crate::ways::FOLDER);
         fs::create_dir_all(&ways).expect("the lender's ways");
         let path = ways.join(format!("{builder}.{}", std::process::id()));
         fs::write(&path, "127.0.0.1:40001\n").expect("the way");
@@ -2090,6 +2107,59 @@ mod tests {
         assert!(
             !lent_file(&dir).contains(&handed),
             "the builder handed over stayed in the lent file once its way was let go: {}",
+            lent_file(&dir)
+        );
+    }
+
+    #[test]
+    fn a_builder_first_asked_of_while_the_cloud_refused_is_never_named_for_its_way() {
+        let (dir, settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        fs::write(dir.path().join("refusing"), "").expect("the token refused");
+        copy_once(&settings, &mut keys);
+        assert_eq!(
+            lent_file(&dir),
+            "",
+            "a builder was named while the cloud refused"
+        );
+        let _held = way_held(&dir, "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        fs::remove_file(dir.path().join("refusing")).expect("the token taken again");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !lent_file(&dir).contains("offload-1a2b"),
+            "a builder root never trusted while its lender named it was vetted for its way: {}",
+            lent_file(&dir)
+        );
+    }
+
+    #[test]
+    fn a_way_in_another_lenders_folder_never_names_a_builder() {
+        let (dir, mut settings, mut keys) = lender(&format!("{IMAGES}debian-12-bookworm-v1"));
+        beside(&dir, &mut settings);
+        copy_once(&settings, &mut keys);
+        assert!(
+            lent_file(&dir).contains(&named("nix-offload", "offload-1a2b")),
+            "the builder wasn't vouched for first: {}",
+            lent_file(&dir)
+        );
+        // Its own lender hands over and keeps no way for it; the other
+        // lender's account notes one.
+        let _held = way_held_in(&dir, "vm", "offload-1a2b");
+        fs::write(
+            dir.path().join("from/instance"),
+            "offload-5e6f us-east1-b\n",
+        )
+        .expect("the lender hands over");
+        due(&mut keys);
+        copy_once(&settings, &mut keys);
+        assert!(
+            !lent_file(&dir).contains("offload-1a2b"),
+            "a way in another lender's folder named a builder it never lent: {}",
             lent_file(&dir)
         );
     }

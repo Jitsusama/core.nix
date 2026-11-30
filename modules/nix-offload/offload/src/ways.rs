@@ -46,9 +46,24 @@ pub fn file_for(moved: &Path, pid: u32) -> Option<PathBuf> {
 /// Whether the way noted at `path` is its relay's while it runs, which
 /// holds it locked: one unlocked was left by a relay a signal ended, and
 /// its port may be another's since.
+///
+/// The lender's account writes the folder, and root's lines read it, so
+/// it's opened without waiting or following a link, and only a file
+/// counts: a pipe there would hold an open for good, and a link would
+/// have root lock whatever it points at. Anything that can read the file
+/// may lock it, a fenced run's read-only view included, so a way locked
+/// by another than its relay stands too; root's lines still name its
+/// builder only while the cloud vouches for it (`lines.rs`).
 fn standing(path: &Path) -> bool {
-    fs::File::open(path)
-        .is_ok_and(|file| matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock)))
+    use std::os::unix::fs::OpenOptionsExt;
+    fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC)
+        .open(path)
+        .is_ok_and(|file| {
+            file.metadata().is_ok_and(|held| held.is_file())
+                && matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+        })
 }
 
 /// A way noted, held locked while the relay runs, and whose file is
@@ -232,6 +247,40 @@ mod tests {
             ["lend-1", "lend-2", "lend-9"],
             "a lender's held ways name their builders alone, its own and no other's"
         );
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_pipe_or_a_link_in_the_ways_names_no_builder_and_holds_nothing_up() {
+        let root = scratch("not-files");
+        let folder = root.join("nix-offload").join(FOLDER);
+        fs::create_dir_all(&folder).expect("a lender's ways");
+        let pipe = std::ffi::CString::new(folder.join("lend-1.1").to_string_lossy().as_bytes())
+            .expect("a path without a NUL");
+        // SAFETY: the path is a NUL-ended string that outlives the call.
+        let made = unsafe { libc::mkfifo(pipe.as_ptr(), 0o600) };
+        assert_eq!(made, 0, "the pipe wasn't made");
+        // A link to a file held locked, as a running relay's is.
+        let held = root.join("held");
+        fs::write(&held, "127.0.0.1:1\n").expect("a way");
+        let file = fs::File::open(&held).expect("the way, opened");
+        file.lock().expect("the way, locked");
+        std::os::unix::fs::symlink(&held, folder.join("lend-2.1")).expect("a link");
+        // Asked on a thread, so a read held up by the pipe fails the test
+        // rather than hanging it.
+        let lender = root.join("nix-offload");
+        let (said, heard) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = said.send((standing_builders(&lender), ports(&lender)));
+        });
+        let (builders, read) = heard
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("reading the ways waited on the pipe");
+        assert!(
+            builders.is_empty() && read.is_empty(),
+            "a pipe or a link was read as a way: {builders:?}, {read:?}"
+        );
+        drop(file);
         let _ = fs::remove_dir_all(root);
     }
 }
