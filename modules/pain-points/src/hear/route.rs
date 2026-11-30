@@ -420,10 +420,25 @@ pub fn finding_held(
          write a red case that shows it, fix it, and answer with a fix time in hours \
          (same day for a quick fix); if it isn't yours, send it to its owner. It stays open \
          until its fix runs here: once it lands, reply to this with \"merged at\" and the \
-         commit, or name its #entry beside them in your landing note. If it was no hurt, \
-         say why with pain-points test --miss AT --none \"why\", AT being its misses \
-         line's time; that closes it, and Joel reads the why on cadence's card.",
+         commit, or name its #entry beside them in your landing note.",
     );
+    // Only his words are kept in the misses ledger: a stall is the
+    // listener's own account, written to no ledger and followed to no
+    // landing, so it has no line `test --miss` could close, and on 29
+    // November an owner told to close one found none.
+    if pains.iter().any(|pain| !super::stalled::is(pain)) {
+        said.push_str(
+            " If what he said was no hurt, say why with pain-points test --miss AT --none \
+             \"why\", AT being its misses line's time; that closes it, and Joel reads the \
+             why on cadence's card.",
+        );
+    }
+    if pains.iter().any(|pain| super::stalled::is(pain)) {
+        said.push_str(
+            " A stall has no misses line, so your answer alone settles it: what you \
+             changed, or why nothing needs to.",
+        );
+    }
     for (n, pain) in pains.iter().take(NAMED_AT_MOST).enumerate() {
         // A subject is a cell's own word, which the node gives only as
         // one plain word of at most 80 characters, with no space or quote
