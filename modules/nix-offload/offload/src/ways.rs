@@ -16,6 +16,13 @@
 //! ("Host key for nix-offload has changed"), each failing its run. A
 //! copy back the shared port refuses tries each way noted, and ssh's
 //! pinned host key lets only the builder that built through.
+//!
+//! A run inside pi's fence logs in with the fence's agent, which signs
+//! only for a builder root's lent file names, and the lender names only
+//! its successor once it hands over. So on 30 November a fenced run's
+//! copy back through its builder's way was refused too ("agent refused
+//! operation"); lines names a builder handed over in the lent file while
+//! its way stands here ([`standing_builders`], `lines.rs`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -116,6 +123,26 @@ pub fn ports(dir: &Path) -> Vec<u16> {
     ports
 }
 
+/// The builders whose relays keep a way noted in the lender's folder
+/// `dir` now, by name, each once: a relay's file is named for its builder
+/// and its process. A folder that can't be listed notes none.
+pub fn standing_builders(dir: &Path) -> Vec<String> {
+    let Ok(ways) = fs::read_dir(dir.join(FOLDER)) else {
+        return Vec::new();
+    };
+    let mut builders: Vec<String> = ways
+        .flatten()
+        .filter(|way| standing(&way.path()))
+        .filter_map(|way| {
+            let name = way.file_name().into_string().ok()?;
+            name.rsplit_once('.').map(|(builder, _)| builder.to_owned())
+        })
+        .collect();
+    builders.sort_unstable();
+    builders.dedup();
+    builders
+}
+
 /// The port of `to`, a relay's `--to`, when it's on this machine.
 fn port_of(to: &str) -> Option<u16> {
     let (host, port) = to.rsplit_once(':')?;
@@ -152,8 +179,17 @@ mod tests {
             [32933],
             "its way wasn't read back"
         );
+        assert_eq!(
+            standing_builders(&root.join("nix-offload")),
+            ["lend-1"],
+            "its builder wasn't named while its way stands"
+        );
         drop(noted);
         assert!(!file.exists(), "the way goes with its relay");
+        assert!(
+            standing_builders(&root.join("nix-offload")).is_empty(),
+            "its builder was named once its relay ended"
+        );
         let _ = fs::remove_dir_all(root);
     }
 
@@ -190,6 +226,11 @@ mod tests {
             ports(&root.join("nix-offload-vm-6")),
             [32933, 39137, 40002],
             "a held way was missed, or one nothing holds was read"
+        );
+        assert_eq!(
+            standing_builders(&root.join("nix-offload")),
+            ["lend-1", "lend-2", "lend-9"],
+            "a lender's held ways name their builders alone, its own and no other's"
         );
         let _ = fs::remove_dir_all(root);
     }
