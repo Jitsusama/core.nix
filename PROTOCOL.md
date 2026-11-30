@@ -3033,10 +3033,11 @@ don't read as an offer's stop the node starting too. The marks are
 kept by the name the machine says for itself, which its link holds it
 to: a made machine's provider names it, and a `--via` machine's first
 hello does. A node started again reads its marks again from its book
-and its command line, and the world taint with them, but that a machine once carried the world taint
-lasts only in the node's memory: a taint a machine said of itself, or
-one a doubt since cleared gave it, lasts only until a restart, which
-loses nothing, since such a machine never reaches `world`.
+and its command line, and the world taint with them, but that a
+machine once carried the world taint lasts only in the node's memory:
+a taint a machine said of itself, or one a doubt since cleared gave
+it, lasts only until a restart, which loses nothing, since such a
+machine never reaches `world`.
 
 The node holds its own makes to a budget it reads from a plain JSON
 file named by `--makes-within FILE`, read again at each make, so it may
