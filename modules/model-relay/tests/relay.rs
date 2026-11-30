@@ -486,9 +486,19 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
         }
         // An origin that takes no coded body, as one may not, answering 415
         // as the proxy answers pi's coding when it won't take it.
-        "/plain-only" if parts.headers.contains_key("content-encoding") => Response::builder()
+        // `/refused-then-calm-down` refuses it coded the same way, then
+        // says to calm down when it comes again plain, so its resend fails.
+        "/plain-only" | "/refused-then-calm-down"
+            if parts.headers.contains_key("content-encoding") =>
+        {
+            Response::builder()
+                .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
+                .body(boxed(Full::new(Bytes::from_static(b"no coding here"))))
+        }
+        // An origin that refuses a body's media type whatever its coding.
+        "/no-media" => Response::builder()
             .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
-            .body(boxed(Full::new(Bytes::from_static(b"no coding here")))),
+            .body(boxed(Full::new(Bytes::from_static(b"not this media")))),
         _ => Response::builder()
             .status(StatusCode::CREATED)
             .header("x-origin-said", "echo")
@@ -589,7 +599,9 @@ fn in_small_frames(sent: Arc<AtomicUsize>) -> hyper::http::Result<Response<Answe
 fn resets(path: &str, heard: usize, connection: usize) -> Option<h2::Reason> {
     let resets = match path {
         "/calm-down" => return Some(h2::Reason::ENHANCE_YOUR_CALM),
-        "/reset-then-calm-down" if heard > 1 => return Some(h2::Reason::ENHANCE_YOUR_CALM),
+        "/reset-then-calm-down" | "/refused-then-calm-down" if heard > 1 => {
+            return Some(h2::Reason::ENHANCE_YOUR_CALM);
+        }
         "/reset" => true,
         "/reset-once" | "/reset-then-calm-down" | "/reset-then-drop" => heard == 1,
         "/reset-on-the-first" => connection == 0,
@@ -939,10 +951,13 @@ fn json(host: &str, path: &str, body: &'static [u8]) -> Request<Full<Bytes>> {
 async fn the_lends_plain_body_goes_coded_and_reads_back_whole() {
     let origin = origin().await;
     let host = origin.address.to_string();
-    let (_relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
     let plain = a_plain_body(64 * 1024);
 
     let got = ask(&lend, json(&host, "/echo", plain)).await;
+    // Stopped with nothing in hand, it says its last counts as it leaves.
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
 
     assert_eq!(
         got.status,
@@ -973,6 +988,153 @@ async fn the_lends_plain_body_goes_coded_and_reads_back_whole() {
         zstd::bulk::decompress(&one.body, plain.len()).expect("a zstd body"),
         plain,
         "the coded body doesn't read back as the lend's"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains(&format!(
+            "1 plain bodies sent coded, {} bytes that went as {}; 0 of them refused coded and \
+             sent plain too",
+            plain.len(),
+            one.body.len()
+        )),
+        "the coding line didn't count the body that went coded: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_coded_body_reset_and_sent_again_counts_each_time_it_went() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let plain = a_plain_body(4 * 1024);
+
+    let got = ask(&lend, json(&host, "/reset-but-on-the-second", plain)).await;
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    assert_eq!(
+        got.status,
+        StatusCode::CREATED,
+        "the coded body reset once wasn't answered on its second connection"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    assert_eq!(handed.len(), 2, "the coded body didn't go twice");
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains(&format!(
+            "1 plain bodies sent coded, {} bytes that went as {};",
+            plain.len(),
+            handed[0].body.len() + handed[1].body.len()
+        )),
+        "the coding line didn't count both times the body went: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_body_refused_plain_too_leaves_coding_on() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let plain = a_plain_body(4 * 1024);
+
+    let refused = ask(&lend, json(&host, "/no-media", plain)).await;
+    let next = ask(&lend, json(&host, "/echo", plain)).await;
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    assert_eq!(
+        (refused.status, next.status),
+        (StatusCode::UNSUPPORTED_MEDIA_TYPE, StatusCode::CREATED),
+        "a refusal of the media itself didn't come back, or the next body wasn't answered"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    let codings: Vec<bool> = handed
+        .iter()
+        .map(|one| {
+            one.headers
+                .iter()
+                .any(|(name, _)| name == "content-encoding")
+        })
+        .collect();
+    assert_eq!(
+        codings,
+        [true, false, true],
+        "a refusal of the media, coded and plain, rested coding for the next body"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains(
+            "the origin refused /no-media plain too, so its refusal coded rests no coding"
+        ),
+        "a refusal plain too wasn't said as leaving coding on: {said}"
+    );
+    assert!(
+        said.contains(&format!(
+            "2 plain bodies sent coded, {} bytes that went as {}; 1 of them refused coded and \
+             sent plain too",
+            2 * plain.len(),
+            handed[0].body.len() + handed[1].body.len() + handed[2].body.len()
+        )),
+        "the coding line didn't count the refused body's plain resend: {said}"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_refused_body_whose_plain_resend_fails_is_counted_and_coding_rests() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let plain = a_plain_body(4 * 1024);
+
+    let failed = ask(&lend, json(&host, "/refused-then-calm-down", plain)).await;
+    let next = ask(&lend, json(&host, "/echo", plain)).await;
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
+
+    assert_eq!(
+        (failed.status, next.status),
+        (StatusCode::BAD_GATEWAY, StatusCode::CREATED),
+        "the plain resend told to calm down wasn't answered 502, or the next body wasn't carried"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    let codings: Vec<bool> = handed
+        .iter()
+        .map(|one| {
+            one.headers
+                .iter()
+                .any(|(name, _)| name == "content-encoding")
+        })
+        .collect();
+    assert_eq!(
+        codings,
+        [true, false, false],
+        "coding didn't rest after a refusal whose plain resend failed"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains(&format!(
+            "1 plain bodies sent coded, {} bytes that went as {}; 1 of them refused coded and \
+             sent plain too",
+            plain.len(),
+            handed[0].body.len() + handed[1].body.len()
+        )),
+        "the refused body's bytes weren't all counted when its plain resend failed: {said}"
     );
 }
 
@@ -1116,10 +1278,12 @@ async fn a_body_pi_coded_goes_as_it_came_and_a_refusal_comes_back() {
 async fn a_lent_body_that_goes_alone_goes_plain() {
     let origin = origin().await;
     let host = origin.address.to_string();
-    let (_relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let (mut relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
     let plain = a_plain_body(4 * 1024);
 
     let got = ask(&lend, json(&host, "/reset-but-on-the-third", plain)).await;
+    relay.stop();
+    let left = relay.left_within(LISTENS_WITHIN);
 
     assert_eq!(
         (got.status, got.body.as_slice()),
@@ -1139,6 +1303,15 @@ async fn a_lent_body_that_goes_alone_goes_plain() {
         codings,
         [true, true, false],
         "it didn't go coded on the slots' connections, then plain alone"
+    );
+    assert!(
+        left.is_some_and(|status| status.success()),
+        "the relay didn't leave once stopped with nothing in hand: {left:?}"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("1 asked, 0 refused, 0 failed,") && !said.contains("plain bodies sent coded"),
+        "a body that went alone plain was counted as sent coded: {said}"
     );
 }
 
