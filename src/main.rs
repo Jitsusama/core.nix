@@ -28,7 +28,7 @@ use mycelium::hold::journal::SystemJournal;
 use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
-use mycelium::link::discovery::Listed;
+use mycelium::link::discovery::{Filed, READ_EVERY};
 use mycelium::link::membership::{Membership, Proven, Realm};
 use mycelium::link::refused::Refusals;
 use mycelium::placement::{Need, Work};
@@ -41,6 +41,7 @@ use mycelium::store::folders::Folders;
 use mycelium::web::Said;
 use mycelium::wire::{
     Answer, Draft, Ran, Reply, Request, Response, RoomsAct, Run, Sprout, Start, StartsAct,
+    title_refused,
 };
 use mycelium::{carry, hold, hosted_attach, install, link, node, place, rejoin, served};
 
@@ -838,6 +839,11 @@ struct Node {
     /// for each. PROTOCOL.md says what the program is asked.
     #[arg(long = "via", value_parser = Program::parse)]
     programs: Vec<Program>,
+    /// A file of more machines to keep linked with, a `PROGRAM:PLACE`
+    /// line each as `--via` takes it, read again every 30 seconds, so a
+    /// machine added to it is linked without the node starting again.
+    #[arg(long)]
+    vias_file: Option<PathBuf>,
     /// A provider's program to ask what machines it could make, by its
     /// path or as found on `PATH`; given again for each. PROTOCOL.md says
     /// what it is asked.
@@ -961,6 +967,16 @@ fn lent_builders(said: &str) -> Result<builders::File, String> {
 }
 
 impl Node {
+    /// The machines to keep linked with: those it dials, and those its
+    /// `--vias-file` names as it is read again.
+    fn discovery(&self) -> Filed {
+        Filed {
+            listed: self.dials(),
+            file: self.vias_file.clone(),
+            every: READ_EVERY,
+        }
+    }
+
     /// The ways its links are dialled: over SSH, then through programs.
     fn dials(&self) -> Vec<Way> {
         let over_ssh = self.destinations.iter().map(|destination| Ssh {
@@ -1122,7 +1138,9 @@ struct Holds {
     id: Option<String>,
     /// What is done to it: `attach` joins it from this terminal, `again`
     /// names the program after `--` as its next start, and `end` ends it
-    /// for good, on whichever machine holds it.
+    /// for good, on whichever machine holds it. `self end` ends the hold
+    /// this command runs in, through the worker socket, as a fenced
+    /// session that isn't told its hold's id may.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `add`: the folder it starts in, if not this one.
@@ -1131,6 +1149,10 @@ struct Holds {
     /// For `add`: prints its id and leaves it running, unjoined.
     #[arg(long)]
     detached: bool,
+    /// For `end`: how the tree it worked in stands, which its starter's
+    /// orchestrator must say to end it once its starter has ended.
+    #[arg(long, value_name = "HOW")]
+    tree: Option<Worked>,
     /// For `add` and `again`: the program and its arguments, after `--`.
     #[arg(last = true)]
     command: Vec<String>,
@@ -1145,8 +1167,34 @@ enum HoldAct {
     Again,
     /// Ends it for good, here or on the machine holding it: its program
     /// is told to end, given ten seconds, then killed. Only the person
-    /// may, or the session's orchestrator on the machine where both run.
+    /// may, or the session's orchestrator on the machine where both run,
+    /// or, once the cell that started it has ended, that cell's
+    /// orchestrator, saying how its tree stands with `--tree`.
     End,
+}
+
+/// How the tree a held session worked in stands, as its ender says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Worked {
+    /// Its work went back as a patch in the store, named on the mesh.
+    HandedBack,
+    /// Its work is pushed.
+    Pushed,
+    /// It holds no work.
+    Clean,
+    /// Its work is let go with it.
+    Drop,
+}
+
+impl From<Worked> for hold::end::Tree {
+    fn from(worked: Worked) -> Self {
+        match worked {
+            Worked::HandedBack => Self::HandedBack,
+            Worked::Pushed => Self::Pushed,
+            Worked::Clean => Self::Clean,
+            Worked::Drop => Self::Drop,
+        }
+    }
 }
 
 /// What a line asks of the machines or of what is held here, read the same
@@ -1173,8 +1221,12 @@ enum Tree {
     Attach(String),
     /// The program the session held as `id` runs at its next start.
     Again { id: String, command: Vec<String> },
-    /// The session held by this id, here or elsewhere, ended for good.
-    End(String),
+    /// The session held by this id, here or elsewhere, ended for good,
+    /// with what its ender says of its tree.
+    End(String, Option<hold::end::Tree>),
+    /// The hold this command runs in, ended for good by the node whose
+    /// worker socket it reaches, which finds it by the kernel's word.
+    EndOwn,
 }
 
 /// What `action` asks of the machines or the holds, its old spellings
@@ -1211,8 +1263,12 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
         act,
         folder,
         detached,
+        tree,
         command,
     } = holds;
+    if tree.is_some() && !matches!(act, Some(HoldAct::End)) {
+        return Err("--tree is for holds ID end".to_owned());
+    }
     let adding = match (id.as_deref(), act) {
         (Some("add"), None) => true,
         // `hold -- PROGRAM`, the old spelling, names no `add`.
@@ -1244,7 +1300,8 @@ fn holds_asked(holds: &Holds) -> Result<Tree, String> {
             Err("a program after -- is for holds add and holds ID again".to_owned())
         }
         (Some(id), Some(HoldAct::Attach)) => Ok(Tree::Attach(id.clone())),
-        (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone())),
+        (Some(id), Some(HoldAct::End)) if id == "self" => Ok(Tree::EndOwn),
+        (Some(id), Some(HoldAct::End)) => Ok(Tree::End(id.clone(), tree.map(Into::into))),
         (Some(id), None) => Ok(Tree::Held(id.clone())),
         (None, _) => Ok(Tree::Holds),
     }
@@ -1296,6 +1353,17 @@ struct Starting {
     /// twice.
     #[arg(long)]
     once: Option<String>,
+    /// What its cell is called on the map in place of its window's
+    /// name: one line of at most 120 characters, with no control
+    /// characters. It is kept with the start, and goes with it to the
+    /// machine it starts on.
+    #[arg(long, value_parser = title)]
+    title: Option<String>,
+    /// The cell that owns the work, by its address, kept with the start
+    /// and shown with its session as the owner you name. Only the
+    /// starter, the session asking, is proven.
+    #[arg(long, value_parser = owner)]
+    owner: Option<String>,
     /// The program and its arguments, after `--`.
     #[arg(last = true, required = true)]
     command: Vec<String>,
@@ -2078,7 +2146,8 @@ fn in_tree(socket: &Path, realm: &str, asked: Tree) -> io::Result<ExitCode> {
             command,
         } => hold(realm, folder, detached, &command),
         Tree::Attach(id) => attach(&held, &id),
-        Tree::End(id) => print_reply(socket, &Request::End { held: id }),
+        Tree::End(id, tree) => print_reply(socket, &Request::End { held: id, tree }),
+        Tree::EndOwn => end_own(),
         Tree::Again { id, command } => hold::name_next(&held, &id, &command)
             .and_then(|woke| print_line(&serde_json::json!({"id": id, "woke": woke}))),
     }
@@ -2310,7 +2379,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // The node names its machine for every command there: what it was
     // given, else the system's, recorded once its realm is settled.
     let machine = place::node_machine(node.here.machine.as_deref())?;
-    let (dials, serves) = (node.dials(), node.serves(&machine)?);
+    let (discovery, serves) = (node.discovery(), node.serves(&machine)?);
     let providers = node.providers;
     let declared = node.declared.unwrap_or_else(place::declared);
     let processes = processes_here(node.unattended);
@@ -2410,7 +2479,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
         // Probing ends with the process, when the node does.
         tokio::spawn(mycelium::reach::keep(declared, place::reached()));
         let stop = mycelium::stop::lends_drained(given.lend.clone(), node.lends_drain_within);
-        node::run(store, membership, Listed(dials), given, bound, stop).await
+        node::run(store, membership, discovery, given, bound, stop).await
     });
     // Once the node has stopped, its links ended and their sessions let go,
     // what its tasks still hold is left for the process's end to free.
@@ -3204,6 +3273,8 @@ fn start(socket: &Path, asked: Starting) -> io::Result<()> {
         may_cost: asked.may_cost,
         carries: false,
         once: asked.once,
+        title: asked.title,
+        owner: asked.owner,
     };
     print_reply(socket, &Request::Start(start))
 }
@@ -3862,6 +3933,25 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&Client::connect(socket)?.ask(request)?)
 }
 
+/// Asks the node whose worker socket this command was told to end the
+/// hold the command runs in, and prints its answer, failing where it
+/// refuses. The node judges the ask by the process the kernel names alone.
+fn end_own() -> io::Result<()> {
+    use std::io::BufRead as _;
+    let socket = std::env::var_os(hold::start::WORKER_SOCKET_SAID).ok_or_else(|| {
+        io::Error::other("no worker socket is named here, so no hold ends itself; use holds ID end")
+    })?;
+    let mut stream = std::os::unix::net::UnixStream::connect(&socket)?;
+    stream.write_all(b"{\"EndOwn\":{}}\n")?;
+    let mut answer = String::new();
+    io::BufReader::new(&stream).read_line(&mut answer)?;
+    let answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
+    match answer.get("Err").and_then(serde_json::Value::as_str) {
+        Some(why) => Err(io::Error::other(why.to_owned())),
+        None => print_line(&answer),
+    }
+}
+
 /// Prints the node's answer to a request a flow may refuse.
 fn print_answer(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&Client::connect(socket)?.answer(request)?)
@@ -3965,6 +4055,21 @@ fn need(said: &str) -> Result<Need, String> {
     };
     let (kind, value) = said.split_once('=').ok_or_else(not_one)?;
     serde_json::from_value(serde_json::json!({ kind: value })).map_err(|_| not_one())
+}
+
+/// A start's title as said, refused as the node would refuse it, so a
+/// title that breaks the map's line is refused here, before any node.
+fn title(said: &str) -> Result<String, String> {
+    title_refused(said).map_or_else(|| Ok(said.to_owned()), Err)
+}
+
+/// A start's owner as it can be named: a cell's address alone.
+fn owner(said: &str) -> Result<String, String> {
+    if mycelium::forage::is_address(said) {
+        Ok(said.to_owned())
+    } else {
+        Err(format!("{said:?} is not a cell's address"))
+    }
 }
 
 /// A kit's folder as it can go on a path: whole, since every session
@@ -4673,6 +4778,34 @@ mod tests {
             .unwrap_or_else(|| panic!("{words:?} is a tree"))
     }
 
+    // KP0L6A's ruling on an ended starter's holds (2026-11-28): its
+    // orchestrator ends one only saying how its tree stands.
+    #[test]
+    fn an_end_says_how_its_tree_stands_and_nothing_else_does() {
+        for (word, standing) in [
+            ("handed-back", super::hold::end::Tree::HandedBack),
+            ("pushed", super::hold::end::Tree::Pushed),
+            ("clean", super::hold::end::Tree::Clean),
+            ("drop", super::hold::end::Tree::Drop),
+        ] {
+            assert_eq!(
+                asked(&format!("holds h0 end --tree {word}")),
+                Ok(Tree::End("h0".to_owned(), Some(standing))),
+                "one held, ended saying its tree is {word}"
+            );
+        }
+        assert_eq!(
+            asked("holds h0 attach --tree clean"),
+            Err("--tree is for holds ID end".to_owned()),
+            "how a tree stands is said only of an end"
+        );
+        assert_eq!(
+            asked("holds h0 end --tree tidy"),
+            Err(clap::error::ErrorKind::InvalidValue.to_string()),
+            "a standing it doesn't know is refused as it's read"
+        );
+    }
+
     // Joel's pivot to command trees (2026-11-12): one command for each
     // collection, the singular a silent alias, and every old spelling
     // still working for the callers that use it.
@@ -4749,7 +4882,7 @@ mod tests {
         );
         assert_eq!(
             asked("holds h0 end"),
-            Ok(Tree::End("h0".to_owned())),
+            Ok(Tree::End("h0".to_owned(), None)),
             "one held, ended"
         );
         assert_eq!(
@@ -4799,6 +4932,46 @@ mod tests {
             assert_eq!(asked(words), Err(why.to_owned()), "{words}");
         }
         assert!(asked("holds h0 juggle").is_err(), "an act it doesn't know");
+    }
+
+    #[test]
+    fn a_session_ends_its_own_hold_by_naming_itself_and_a_title_is_bounded() {
+        assert_eq!(
+            asked("holds self end"),
+            Ok(Tree::EndOwn),
+            "a session ends the hold it runs in"
+        );
+        let titled = |title: &str| {
+            Command::try_parse_from(["mycelium", "start", "--title", title, "--", "pi"]).map(
+                |line| match line.action {
+                    Some(Action::Start(starting)) => starting.title,
+                    _ => panic!("{title:?} is a start"),
+                },
+            )
+        };
+        assert_eq!(
+            titled("Draws the lane").ok().flatten().as_deref(),
+            Some("Draws the lane")
+        );
+        for refused in ["two\nlines", "", &"x".repeat(121)] {
+            assert!(titled(refused).is_err(), "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn a_start_is_owned_by_a_cells_address_alone() {
+        let owned = |owner: &str| {
+            Command::try_parse_from(["mycelium", "start", "--owner", owner, "--", "pi"]).map(
+                |line| match line.action {
+                    Some(Action::Start(starting)) => starting.owner,
+                    _ => panic!("{owner:?} is a start"),
+                },
+            )
+        };
+        assert_eq!(owned("OAR001").ok().flatten().as_deref(), Some("OAR001"));
+        for refused in ["two words", "", "oar001!"] {
+            assert!(owned(refused).is_err(), "{refused:?}");
+        }
     }
 
     /// What the words after `mycelium --realm work swarm` ask, and whether

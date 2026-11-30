@@ -311,6 +311,10 @@ pub struct Sources {
     /// stand-in, below which a ceiling names the groups its disk pressure
     /// is read from.
     pub cgroups: PathBuf,
+    /// Whether how busy its processors are is counted from what its system
+    /// says. Unlike its other facts the count moves with the work beside
+    /// it, so a machine measured to stand in for another leaves it unsaid.
+    pub busy: bool,
 }
 
 impl Sources {
@@ -326,12 +330,15 @@ impl Sources {
             updated: place::updated(),
             procs: "/proc".into(),
             cgroups: "/sys/fs/cgroup".into(),
+            busy: true,
         }
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
     /// reached networks or update, and the root's disk. A machine
-    /// measured from them still says its own processors and memory.
+    /// measured from them still says its own processors and memory, but
+    /// not how busy those processors are, since a test's machine judged
+    /// by that would turn on whatever else its builder runs.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
@@ -343,6 +350,7 @@ impl Sources {
             updated: "/nowhere".into(),
             procs: "/nowhere/proc".into(),
             cgroups: "/nowhere/cgroup".into(),
+            busy: false,
         }
     }
 }
@@ -404,6 +412,12 @@ fn busy_now() -> Option<f64> {
     sampler
         .get_or_insert_with(busy::Sampler::default)
         .take(std::time::Instant::now(), ticks)
+}
+
+/// How busy the machine measured from `sources` is, as `count` says, where
+/// they say it is counted.
+fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
+    if sources.busy { count() } else { None }
 }
 
 /// A graphics or neural processor.
@@ -508,7 +522,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .as_ref()
             .and_then(|declared| declared.cores)
             .or(read.cpu.cores),
-        busy: busy_now(),
+        busy: busy_of(sources, busy_now),
         ..read.cpu
     };
     let room = room_of(declared.as_ref(), sources, now);
@@ -1295,19 +1309,26 @@ mod tests {
         );
     }
 
+    // A test's tern judged busy by its builder's load had no room on a
+    // busy builder, so a look at easing chose nothing it was to choose.
+    #[test]
+    fn only_a_machine_measured_where_it_is_says_how_busy_it_is() {
+        let builder = || Some(0.89);
+        assert_eq!(
+            busy_of(&Sources::nowhere(), builder),
+            None,
+            "how busy the machine running the test is isn't tern's"
+        );
+        assert_eq!(
+            busy_of(&Sources::here(), builder),
+            Some(0.89),
+            "but a node measuring itself says its own"
+        );
+    }
+
     #[test]
     fn a_machine_says_its_kit_only_where_it_has_one_as_an_older_node_reads_it() {
-        let nowhere = Sources {
-            home: "/".into(),
-            queue: None,
-            disk_guard: None,
-            declared: None,
-            reached: "/nowhere".into(),
-            updated: "/nowhere".into(),
-            procs: "/nowhere/proc".into(),
-            cgroups: "/nowhere/cgroup".into(),
-        };
-        let mut machine = measure("osprey", &nowhere);
+        let mut machine = measure("osprey", &Sources::nowhere());
         let said = serde_json::to_value(&machine).expect("it says itself");
         assert!(
             said.get("kit").is_none(),
@@ -1491,6 +1512,7 @@ mod tests {
                 updated: home.path().join("last.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
+                busy: true,
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -1837,6 +1859,7 @@ mod tests {
                 updated: home.path().join("last.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
+                busy: false,
             },
         );
         assert_eq!(
@@ -1869,6 +1892,7 @@ mod tests {
             updated: home.path().join("last.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            busy: false,
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -1914,6 +1938,7 @@ mod tests {
             updated: home.path().join("last.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            busy: false,
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -1951,6 +1976,7 @@ mod tests {
             updated: home.path().join("last.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            busy: false,
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

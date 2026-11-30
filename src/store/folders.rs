@@ -160,6 +160,12 @@ struct Counted {
     parsed: AtomicU64,
     /// Whether the next presence read is refused, as for a while.
     refusing: std::sync::atomic::AtomicBool,
+    /// Whether the next listing of the presence folder is refused, as for
+    /// a while.
+    refusing_listing: std::sync::atomic::AtomicBool,
+    /// Whether the next open of the presence folder is refused, as for a
+    /// while.
+    refusing_folder: std::sync::atomic::AtomicBool,
 }
 
 /// Each presence in the folder, with what it says of its session where
@@ -306,7 +312,17 @@ impl Folders {
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence, though one that can't for a while may.
-        let Ok(folder) = self.folder("presence") else {
+        // As a test asks, the next open refused for a while.
+        #[cfg(test)]
+        let folder_refused = self.counted.refusing_folder.swap(false, Ordering::AcqRel);
+        #[cfg(not(test))]
+        let folder_refused = false;
+        let folder = if folder_refused {
+            Err(io::Error::from(io::ErrorKind::Interrupted))
+        } else {
+            self.folder("presence")
+        };
+        let Ok(folder) = folder else {
             *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
             return Records {
                 read: Vec::new(),
@@ -321,7 +337,17 @@ impl Folders {
         // A listing that fails says nothing of what the folder holds, so it
         // is never read as empty: the presences last read stand, and the
         // reading only until the next call, as one that missed a file does.
-        let Ok(names) = folder.names() else {
+        // As a test asks, the next listing refused for a while.
+        #[cfg(test)]
+        let listing_refused = self.counted.refusing_listing.swap(false, Ordering::AcqRel);
+        #[cfg(not(test))]
+        let listing_refused = false;
+        let names = if listing_refused {
+            Err(io::Error::from(io::ErrorKind::Interrupted))
+        } else {
+            folder.names()
+        };
+        let Ok(names) = names else {
             return Records {
                 read: read_of(&kept),
                 whole: false,
@@ -690,15 +716,31 @@ impl Store for Folders {
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
         let file = format!("{}.newer", safe(machine)?);
-        let at = self
-            .superseded(machine)
-            .map_or_else(now, |last| now().max(last + 1));
+        // A last mark that can't be read refuses the ask, as one written
+        // without it might equal the mark the link holding the claim keeps;
+        // a read that fails heals by itself. One read whole but no mark at
+        // all never will, and no link can hold what it never parsed, so the
+        // ask writes a mark of its own over it.
+        let last = match self.superseded(machine) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            read => read?,
+        };
+        let at = last.map_or_else(now, |last| now().max(last + 1));
         write_whole(&self.claims, &file, &Value::from(at))
     }
 
-    fn superseded(&self, machine: &str) -> Option<i64> {
-        let file = self.claims.join(format!("{}.newer", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
+        let file = self.claims.join(format!("{}.newer", safe(machine)?));
+        match fs::read_to_string(&file) {
+            Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}: {error}", file.display()),
+                )
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
@@ -785,12 +827,12 @@ impl Store for Folders {
         // A session of this machine's that ended here and runs on
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
-        // otherwise stand for it here as ended for good.
+        // otherwise stand for it here as ended for good. One parked here
+        // this boot still stands here, for its holder to start again.
         let presence = self.folder("presence")?;
         if let Some(held) = read_in::<Facts>(&presence, &file)
             && held.machine.as_deref() != Some(machine)
-            && (held.machine.is_some()
-                || self.own_lives(&held, &self.ended_processes().clone(), boot_id().as_deref()))
+            && self.stands(&held, boot_id().as_deref())
         {
             let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
@@ -2330,15 +2372,19 @@ mod tests {
         }
 
         fs::remove_file(store.presence().join("s-old.json")).expect("removed");
-        for watch in &mut watches {
-            tokio::time::timeout(PATIENCE, async {
-                while watch.changes.recv().await.expect("still told") != Change::Presence {}
-            })
-            .await
-            .expect("its going is told");
-        }
-        assert!(!has(&other), "gone from one clone's reading");
-        assert!(!has(&store), "and from the other's");
+        // What is waited on is the presence gone, not the first change
+        // told: macOS may still tell a change made before its watch
+        // began, so the first told can come before the going. Each change
+        // is told only once the generation it moves has moved, so where
+        // the going never moves it, this waits out its patience.
+        let [watch, _] = &mut watches;
+        tokio::time::timeout(PATIENCE, async {
+            while has(&other) || has(&store) {
+                watch.changes.recv().await.expect("still told");
+            }
+        })
+        .await
+        .expect("gone from every clone's reading once its going is told");
     }
 
     #[tokio::test]
@@ -2355,6 +2401,54 @@ mod tests {
         store.counted.refusing.store(true, Ordering::Release);
         assert!(!has(&store), "missing while its read is refused");
         assert!(has(&store), "read again by the next to ask");
+    }
+
+    #[tokio::test]
+    async fn a_presence_listing_refused_for_a_while_keeps_what_was_last_read_for_one_call() {
+        // Proves a listing of the presence folder that fails, for a cause
+        // that may pass, is never read as an empty folder, and that the
+        // reading made of it isn't kept: the presences last read stand for
+        // that call, and the next reads the folder again.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        store
+            .put_presence("s-far", "tern", &json!({"session": "s-far"}))
+            .expect("kept");
+        let has = |store: &Folders, session: &str| {
+            store.presences().iter().any(|one| one.session == session)
+        };
+        assert!(has(&store, "s-far"), "read while it stands");
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        store
+            .counted
+            .refusing_listing
+            .store(true, Ordering::Release);
+        assert!(
+            has(&store, "s-far"),
+            "what was last read stands while the listing is refused"
+        );
+        assert!(
+            has(&store, "s-near"),
+            "the next to ask reads the folder again"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_presence_folder_refused_for_a_while_keeps_no_reading() {
+        // Proves a reading made while the presence folder can't be opened,
+        // for a cause that may pass, isn't kept: that one call is left as
+        // it was on main, but the next opens the folder again.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        store
+            .put_presence("s-far", "tern", &json!({"session": "s-far"}))
+            .expect("kept");
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-far");
+        store.counted.refusing_folder.store(true, Ordering::Release);
+        store.presences();
+        assert!(has(&store), "the next to ask opens the folder again");
     }
 
     #[tokio::test]
@@ -3022,6 +3116,36 @@ mod tests {
     }
 
     #[test]
+    fn no_machine_speaks_for_a_session_parked_here_this_boot() {
+        let (_dir, store) = store();
+        let pid = std::process::id().cast_signed();
+        let parked = |boot: Option<String>| {
+            json!({"session": "dozing", "state": "parked",
+                   "owner": {"pid": pid, "bootId": boot}})
+        };
+        write_whole(&store.presence(), "dozing.json", &parked(boot_id()))
+            .expect("this machine's session is written");
+        store.ended(pid);
+        let there = json!({"session": "dozing", "title": "runs there"});
+        let refused = store.put_presence("dozing", "kestrel", &there);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "its holder starts it again here"
+        );
+
+        write_whole(
+            &store.presence(),
+            "dozing.json",
+            &parked(Some("an-earlier-boot".to_owned())),
+        )
+        .expect("parked before the machine restarted");
+        store
+            .put_presence("dozing", "kestrel", &there)
+            .expect("a park of an earlier boot has no holder left, so the Mac speaks for it");
+    }
+
+    #[test]
     fn a_sessions_leases_elsewhere_are_kept_apart_from_this_machines_and_go_with_it() {
         let (_dir, store) = store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix",
@@ -3088,13 +3212,34 @@ mod tests {
     }
 
     #[test]
+    fn an_ask_writes_over_a_mark_that_is_no_mark() {
+        let (_dir, store) = store();
+        fs::write(store.claims.join("kestrel.newer"), "torn").expect("a garbled mark");
+        assert_eq!(
+            store.superseded("kestrel").map_err(|error| error.kind()),
+            Err(io::ErrorKind::InvalidData),
+            "the garbled mark is told apart from no ask"
+        );
+        store
+            .supersede("kestrel")
+            .expect("the ask is kept, as no link holds a mark it never parsed");
+        assert!(
+            store
+                .superseded("kestrel")
+                .expect("the mark reads now")
+                .is_some(),
+            "the ask's own mark stands in its place"
+        );
+    }
+
+    #[test]
     fn two_asks_for_a_claim_in_one_millisecond_are_told_apart() {
         let (_dir, store) = store();
         store.supersede("kestrel").expect("the first ask is kept");
-        let first = store.superseded("kestrel");
+        let first = store.superseded("kestrel").expect("the first ask reads");
         store.supersede("kestrel").expect("the second ask is kept");
         assert!(
-            store.superseded("kestrel") > first,
+            store.superseded("kestrel").expect("the second ask reads") > first,
             "the second ask's mark is later than the first's"
         );
     }
