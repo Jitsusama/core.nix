@@ -4,7 +4,8 @@
 //!
 //! A question counts as put to each peer it went to by address, and as
 //! answered for one once a message from that peer, under any address it
-//! goes by, answers it or anything in its thread. One its asker withdrew
+//! goes by, answers it or anything in its thread, unless that message
+//! only proposes an answer (`"proposes": true`). One its asker withdrew
 //! (`supersedes`) or moved on from, by asking again in answer to it, is
 //! closed. A hold stands until its sender answers or supersedes it, or a
 //! message answering it says `endsHold`, and for two hours at most.
@@ -111,7 +112,11 @@ impl Unanswered {
             // Answers to it that came first answer nothing further up.
             return;
         };
-        {
+        // A proposal offers an answer for the asker to take, as a steward
+        // relaying what its person said does, so it answers nothing
+        // itself, though an answer to it answers its thread.
+        let proposes = message.rest.get("proposes") == Some(&Value::Bool(true));
+        if !proposes {
             let said = self.said.entry(re.clone()).or_default();
             said.ended_by.insert(message.from.clone());
             said.ends_hold |= message.ends_hold;
@@ -126,7 +131,9 @@ impl Unanswered {
             .get(&message.id)
             .map(|said| said.answered_by.clone())
             .unwrap_or_default();
-        answering.insert(message.from.clone());
+        if !proposes {
+            answering.insert(message.from.clone());
+        }
         let mut up = Some(re.clone());
         for _ in 0..MOST_THREAD_DEPTH {
             let Some(id) = up else {

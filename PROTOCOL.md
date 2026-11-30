@@ -4769,7 +4769,10 @@ it names by address, as `@SKIFF1`, other than its asker, and carries
 them as `waiting_on`, its one live field; a peer has answered once a
 message from it, under any address its session goes by, answers the
 question or anything answering it, down to 20 deep, in whatever order
-they come. A question asked to a group alone waits on nobody named and
+they come. A message carrying `"proposes": true` offers an answer for
+the asker to take, as a steward relaying its person does, so it
+answers nothing itself, though an answer to it answers its thread.
+A question asked to a group alone waits on nobody named and
 is left out, as is one withdrawn (`supersedes`) or asked again by its
 asker in answer to it. A hold stands until its sender answers or
 withdraws it, or a message answering it carries `endsHold`, and says
