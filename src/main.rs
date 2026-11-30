@@ -1979,7 +1979,22 @@ fn asked_wrongly(error: &clap::Error) -> ExitCode {
         ErrorKind::MissingSubcommand => {
             group_helped(&mut reached(&words()).1, &Environment::here())
         }
-        _ => ended(&mistake(error, &words()), &Environment::here()),
+        _ => {
+            let words = words();
+            let mut failure = mistake(error, &words);
+            // A link key's line, `ssh --from` under the key's forced
+            // command, is one this machine pinned rather than the dialler
+            // typed, and the dialler passes the code on, so it fails. sshd
+            // sets SSH_ORIGINAL_COMMAND under any forced command, and
+            // every command it starts inherits it, so only a line reaching
+            // `ssh` counts.
+            if std::env::var_os("SSH_ORIGINAL_COMMAND").is_some()
+                && reached(&words).0.last().is_some_and(|name| name == "ssh")
+            {
+                failure.exit = Exit::Failed;
+            }
+            ended(&failure, &Environment::here())
+        }
     }
 }
 

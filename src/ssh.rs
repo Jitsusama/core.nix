@@ -154,10 +154,14 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
             host,
             "--session",
             session,
-        ] if is_mycelium(program) => realm_is(asked).map(|()| Asked::AttachHosted {
-            host: (*host).to_owned(),
-            session: (*session).to_owned(),
-        }),
+        ] if is_mycelium(program) => realm_is(asked)
+            // A host its realm has none of is refused here, and so kept,
+            // as any other ask a key may not make is.
+            .and_then(|()| crate::hosted_attach::host_of(realm, host))
+            .map(|()| Asked::AttachHosted {
+                host: (*host).to_owned(),
+                session: (*session).to_owned(),
+            }),
         _ => Err(format!(
             "{original:?} isn't a link or an attach, all a link key may ask"
         )),
@@ -235,6 +239,14 @@ mod tests {
                 session: "0193-ab".to_owned(),
             }),
             "joining a conversation a pi host holds"
+        );
+        assert!(
+            asked(
+                Some("mycelium --realm work attach --host home-attended --session 0193-ab"),
+                "work"
+            )
+            .is_err_and(|why| why.contains("is no host of realm work")),
+            "but not one in a host its realm has none of"
         );
     }
 
