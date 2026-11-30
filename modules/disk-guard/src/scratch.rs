@@ -118,13 +118,15 @@ pub const LIVE_BUDGET: usize = 100_000;
 /// most; those past it are kept for a later survey to read.
 pub const LIVE_SURVEY_BUDGET: usize = 1_000_000;
 
-/// The folders whose opens date the quests' scratch under `workspaces`:
-/// each quest's `tmp/` and the folders right in it, never through a link.
-/// A script or a tool a timer runs for seconds a minute is opened or run
-/// from one of these, where the shallow dating can only see its writes.
-/// What lies deeper goes unheard, dated by its writes as before. Quests
-/// come newest written first, by the newest entry in their `tmp/`.
-pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
+/// The folders whose opens date the quests' scratch under every one of
+/// `workspaces`: each quest's `tmp/` and the folders right in it, never
+/// through a link. A script or a tool a timer runs for seconds a minute
+/// is opened or run from one of these, where the shallow dating can only
+/// see its writes. What lies deeper goes unheard, dated by its writes as
+/// before. Quests come newest written first, by the newest entry in their
+/// `tmp/`, across all the roots: a root's idle quests come after another
+/// root's quest at work, as they do within one.
+pub fn heard_folders(workspaces: &[PathBuf]) -> Vec<PathBuf> {
     let folders = |dir: &Path| -> Vec<PathBuf> {
         let Ok(listing) = fs::read_dir(dir) else {
             return Vec::new();
@@ -143,8 +145,9 @@ pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
     // A write in a folder right in tmp/ moves that folder's time, so it
     // counts too. A tmp/ with nothing whose time can be read goes last,
     // since nothing says it's at work.
-    let mut quests: Vec<(Option<std::time::SystemTime>, PathBuf)> = folders(workspaces)
-        .into_iter()
+    let mut quests: Vec<(Option<std::time::SystemTime>, PathBuf)> = workspaces
+        .iter()
+        .flat_map(|root| folders(root))
         .map(|quest| quest.join("tmp"))
         .filter(|tmp| {
             // A quest with no tmp/, or one gone since the listing, has

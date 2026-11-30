@@ -326,15 +326,13 @@ impl Guard {
         let mut unmarked = 0_usize;
         let mut why = None;
         let share = crate::opens::Watch::most() / 2;
-        for root in self.scratch_roots() {
-            for dir in crate::scratch::heard_folders(&root) {
-                // One gone since it was listed has nothing left to date.
-                if let Err(error) = watch.watch_within(&dir, share)
-                    && dir.is_dir()
-                {
-                    unmarked += 1;
-                    why.get_or_insert(error);
-                }
+        for dir in crate::scratch::heard_folders(&self.scratch_roots()) {
+            // One gone since it was listed has nothing left to date.
+            if let Err(error) = watch.watch_within(&dir, share)
+                && dir.is_dir()
+            {
+                unmarked += 1;
+                why.get_or_insert(error);
             }
         }
         if let Some(why) = why {
