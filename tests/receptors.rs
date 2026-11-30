@@ -306,7 +306,11 @@ fn slack_names_a_change_asking_review_and_never_an_event() {
     assert_eq!(written["items"][0]["reason"], "review-asked");
 
     let said = slack(&["--event", "abc123defghi"]);
-    assert!(!said.status.success(), "slack named an event");
+    assert_eq!(
+        said.status.code(),
+        Some(64),
+        "slack named an event: asked wrongly"
+    );
     let refusal = String::from_utf8_lossy(&said.stderr);
     assert!(
         refusal.contains("the slack receptor keeps no events"),

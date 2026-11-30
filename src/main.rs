@@ -1577,26 +1577,14 @@ struct ReceptorSaid {
 fn receptor_said(said: ReceptorSaid, realm: String) -> io::Result<()> {
     use mycelium::receptor::{self, Counts, Record, Source, State};
     let word = |what: &str, value: &str| {
-        serde_json::from_value(serde_json::Value::from(value)).map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!("{value:?} is no receptor's {what}"),
-            )
-        })
+        serde_json::from_value(serde_json::Value::from(value))
+            .map_err(|_| asked_wrongly_by(format!("{value:?} is no receptor's {what}")))
     };
-    let source = Source::named(&said.source).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("{:?} is no receptor's source", said.source),
-        )
-    })?;
+    let source = Source::named(&said.source)
+        .ok_or_else(|| asked_wrongly_by(format!("{:?} is no receptor's source", said.source)))?;
     let state: State = word("state", &said.state)?;
-    let keeps_none = |what: &str| {
-        io::Error::new(
-            io::ErrorKind::InvalidInput,
-            format!("the {} receptor keeps no {what}", source.name()),
-        )
-    };
+    let keeps_none =
+        |what: &str| asked_wrongly_by(format!("the {} receptor keeps no {what}", source.name()));
     if !matches!(source, Source::Github | Source::Slack) && !said.owners.is_empty() {
         return Err(keeps_none("changes"));
     }
@@ -1872,9 +1860,17 @@ fn main() -> ExitCode {
             // Said where nobody reads any more, as a caller's `2>&1 | head`
             // leaves it, the failure still ends as one rather than a panic.
             // Its one line is what the tests and callers read, so it stays
-            // as it was; it ends 1, the shared table's `failed`, or 64,
-            // its `usage`, where the words asked what can't be done.
-            tell!("mycelium: {error}");
+            // as it was, marked an error only where stderr is the
+            // journal's, which takes the mark off; it ends 1, the shared
+            // table's `failed`, or 64, its `usage`, where the words asked
+            // what can't be done.
+            let said = format!("mycelium: {error}\n");
+            let said = if Environment::here().journal {
+                journal_marked(&said)
+            } else {
+                said
+            };
+            let _ = io::stderr().lock().write_all(said.as_bytes());
             let exit = if is_asked_wrongly(&error) {
                 Exit::Usage
             } else {
@@ -1883,6 +1879,17 @@ fn main() -> ExitCode {
             ExitCode::from(exit.code())
         }
     }
+}
+
+/// `said` with each line marked an error, as the journal reads a line
+/// starting `<3>`, each line ended.
+fn journal_marked(said: &str) -> String {
+    said.lines().fold(String::new(), |mut marked, line| {
+        marked.push_str("<3>");
+        marked.push_str(line);
+        marked.push('\n');
+        marked
+    })
 }
 
 /// Why the words of a command line clap read ask what can't be done, as
@@ -2090,12 +2097,7 @@ fn ended(failure: &Failure, environment: &Environment) -> ExitCode {
     );
     let said = failure.text(&pen, Room::of_stderr(environment), false);
     let said = if environment.journal {
-        said.lines().fold(String::new(), |mut marked, line| {
-            marked.push_str("<3>");
-            marked.push_str(line);
-            marked.push('\n');
-            marked
-        })
+        journal_marked(&said)
     } else {
         said
     };
@@ -2331,8 +2333,10 @@ fn said_text(text: String, input: impl io::Read) -> io::Result<String> {
     use std::io::Read as _;
     let refused = |why: String| io::Error::new(io::ErrorKind::InvalidInput, why);
     if text != "-" {
+        // Said on the command line, so nothing there is a wrong ask; what
+        // stdin holds is input, refused as a failure.
         return if text.is_empty() {
-            Err(refused("nothing is said".to_owned()))
+            Err(asked_wrongly_by("nothing is said"))
         } else {
             Ok(text)
         };
@@ -4065,8 +4069,7 @@ fn attach_hosted(realm: &str, host: &str, session: &str) -> io::Result<ExitCode>
     let runtime_dir = place::login_runtime().ok_or_else(|| {
         io::Error::new(io::ErrorKind::NotFound, "this login has no runtime folder")
     })?;
-    let socket = hosted_attach::socket(&runtime_dir, realm, host)
-        .map_err(|why| io::Error::new(io::ErrorKind::InvalidInput, why))?;
+    let socket = hosted_attach::socket(&runtime_dir, realm, host).map_err(asked_wrongly_by)?;
     // A host started before the runtime folder moved still serves where it
     // was, until it restarts.
     let socket = place::found(
@@ -4403,9 +4406,24 @@ mod tests {
 
     use super::{
         Action, Command, Exit, Failure, HELP_WIDTH, SAID_MOST, SwarmAsked, Tree, asked_of,
-        held_through, in_place, kit, mistake, need, orchestrates, processes_here, reader_left,
-        said_text, swarm_asked, tree, width, within, write_line,
+        asked_wrongly_by, held_through, in_place, is_asked_wrongly, journal_marked, kit, mistake,
+        need, orchestrates, processes_here, reader_left, said_text, swarm_asked, tree, width,
+        within, write_line,
     };
+
+    #[test]
+    fn only_a_refusal_made_as_asked_wrongly_ends_as_one() {
+        assert!(is_asked_wrongly(&asked_wrongly_by("say which realm")));
+        // The same kind made anywhere else is the work's failure, ending 1.
+        let plain = io::Error::new(io::ErrorKind::InvalidInput, "say which realm");
+        assert!(!is_asked_wrongly(&plain));
+        assert!(!is_asked_wrongly(&io::Error::other("gone")));
+    }
+
+    #[test]
+    fn the_journal_marks_every_line_and_ends_each() {
+        assert_eq!(journal_marked("one\ntwo"), "<3>one\n<3>two\n");
+    }
 
     #[test]
     fn the_cloud_is_a_need_with_no_value() {

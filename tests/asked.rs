@@ -33,6 +33,30 @@ fn said(output: &[u8]) -> String {
     String::from_utf8(output.to_vec()).expect("text")
 }
 
+/// What `words` say on a stderr that is the journal's, as a service's
+/// is: a file named in `JOURNAL_STREAM` by its device and inode. It ends
+/// as asked wrongly.
+fn journal_said(words: &[&str]) -> String {
+    use std::os::unix::fs::MetadataExt as _;
+    let home = tempfile::tempdir().expect("a home");
+    let journal = home.path().join("journal");
+    let stream = std::fs::File::create(&journal).expect("a journal");
+    let facts = stream.metadata().expect("its facts");
+    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(words)
+        .env("HOME", home.path())
+        .env("NO_COLOR", "1")
+        .env("JOURNAL_STREAM", format!("{}:{}", facts.dev(), facts.ino()))
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("XDG_CONFIG_HOME")
+        .env_remove("COLUMNS")
+        .stderr(stream)
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(ran.status.code(), Some(64), "{words:?}");
+    std::fs::read_to_string(&journal).expect("what it said")
+}
+
 #[test]
 fn a_word_it_doesnt_know_is_asked_wrongly_and_says_what_was_meant() {
     for realm in REALMS {
@@ -157,18 +181,25 @@ fn bare_says_what_it_is_and_where_its_help_is() {
 
 #[test]
 fn a_failure_of_the_work_still_ends_one() {
-    // A realm no node serves, so the node can't be reached: the work's
+    // A socket nothing serves, so the node can't be reached: the work's
     // failure, not the words'.
-    let ran = mycelium(&["sessions"], Some("asked-rs-has-no-node"));
+    let scratch = tempfile::tempdir().expect("a scratch folder");
+    let socket = scratch.path().join("none.sock");
+    let socket = socket.to_str().expect("a path in words");
+    let ran = mycelium(&["--socket", socket, "sessions"], Some("work"));
     let stderr = said(&ran.stderr);
     assert_eq!(ran.status.code(), Some(1), "{stderr}");
     assert!(stderr.starts_with("mycelium: "), "said as before: {stderr}");
+    assert_eq!(stderr.lines().count(), 1, "one line: {stderr}");
 }
 
 #[test]
 fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
     for (words, said_first) in [
-        (&["sessions"][..], "mycelium: say which realm"),
+        (
+            &["sessions"][..],
+            "mycelium: say which realm, with --realm or MYCELIUM_REALM\n",
+        ),
         (
             &["--realm", "no/such", "sessions"],
             "mycelium: \"no/such\" is not a realm",
@@ -188,25 +219,17 @@ fn words_mycelium_itself_refuses_end_as_asked_wrongly_with_their_line() {
 }
 
 #[test]
+fn words_mycelium_itself_refuses_are_marked_errors_in_the_journal() {
+    let said = journal_said(&["--realm", "no/such", "sessions"]);
+    assert_eq!(
+        said,
+        "<3>mycelium: \"no/such\" is not a realm: use letters, digits, - and _\n"
+    );
+}
+
+#[test]
 fn a_wrong_ask_said_into_the_journal_marks_every_line_an_error() {
-    use std::os::unix::fs::MetadataExt as _;
-    let home = tempfile::tempdir().expect("a home");
-    let journal = home.path().join("journal");
-    let stream = std::fs::File::create(&journal).expect("a journal");
-    let facts = stream.metadata().expect("its facts");
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .arg("netwerks")
-        .env("HOME", home.path())
-        .env("NO_COLOR", "1")
-        .env("JOURNAL_STREAM", format!("{}:{}", facts.dev(), facts.ino()))
-        .env_remove("MYCELIUM_REALM")
-        .env_remove("XDG_CONFIG_HOME")
-        .env_remove("COLUMNS")
-        .stderr(stream)
-        .output()
-        .expect("mycelium runs");
-    assert_eq!(ran.status.code(), Some(64));
-    let said = std::fs::read_to_string(&journal).expect("what it said");
+    let said = journal_said(&["netwerks"]);
     assert!(!said.is_empty(), "it said something");
     assert!(
         said.lines().all(|line| line.starts_with("<3>")),
