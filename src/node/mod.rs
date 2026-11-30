@@ -23171,6 +23171,9 @@ esac
             &build.join("bin/mycelium"),
             "#!/bin/sh\necho 'frame Take'\n",
         );
+        // Its revision, as every build that keeps take's floor says it.
+        fs::create_dir_all(build.join("share/mycelium")).expect("its share");
+        fs::write(build.join("share/mycelium/revision"), "1000\n").expect("its revision");
         let asked = || take_of_kestrel(crate::take::Kind::Mycelium, &build);
 
         assert_eq!(

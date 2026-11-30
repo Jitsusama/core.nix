@@ -10,6 +10,7 @@ use serde_json::json;
 use super::*;
 
 mod asking;
+mod floor;
 mod proving;
 mod telling;
 
@@ -32,10 +33,21 @@ impl Stood {
     }
 
     /// A build in its store named `name`, holding a mycelium to run
-    /// where `runs`, which says it knows a take.
+    /// where `runs`, which says it knows a take, at revision 1000.
     fn build(&self, name: &str, runs: bool) -> PathBuf {
+        self.build_at(name, runs, Some("1000\n"))
+    }
+
+    /// A build in its store named `name`, as [`Self::build`] makes one,
+    /// whose revision file says `revision`, or which holds none.
+    fn build_at(&self, name: &str, runs: bool, revision: Option<&str>) -> PathBuf {
         let path = self.given.store.join(name);
         std::fs::create_dir_all(path.join("bin")).expect("the build is made");
+        if let Some(revision) = revision {
+            let file = path.join("share/mycelium/revision");
+            std::fs::create_dir_all(file.parent().expect("its folder")).expect("its folder");
+            std::fs::write(&file, revision).expect("its revision is written");
+        }
         if runs {
             crate::stand_in::program(
                 &path.join("bin/mycelium"),
