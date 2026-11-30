@@ -1734,6 +1734,14 @@ fn keep_also(named: &std::ffi::OsStr) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Whether a run has the second lender make its builder: every run but
+/// a keep, whatever `--never-ask` says, since the Mac's gates run with it
+/// on the lender and would otherwise find neither builder once both were
+/// given back.
+fn asks_for_more(keeps: bool) -> bool {
+    !keeps
+}
+
 /// How a keep ends when a builder its keeper counts lacks its record,
 /// as one no builder answered does, which changed-checks' keeper sends
 /// again in minutes.
@@ -2929,9 +2937,10 @@ impl Sent<'_> {
         // the second's lender for its builder while it lives, so a run's
         // evaluation never waits on the first for a turn while the second
         // could have given it one.
-        // A run given `--never-ask`, as every keep is, has nothing made for
-        // it.
-        if self.waiting.asks && there::lends(more) {
+        // A keep has nothing made for it, so it never holds a builder up
+        // alone; every other run asks, `--never-ask` gates included, or
+        // with both given back each gate would end 69.
+        if asks_for_more(keeps) && there::lends(more) {
             there::want(more);
         }
         // A warm VM builder that stands takes the run while no lent
@@ -4763,6 +4772,12 @@ mod tests {
             keep_also(std::ffi::OsStr::new("/run/a::/run/b")),
             [PathBuf::from("/run/a"), PathBuf::from("/run/b")]
         );
+    }
+
+    #[test]
+    fn every_run_but_a_keep_asks_for_the_second_builder() {
+        assert!(asks_for_more(false), "a --never-ask gate still asks");
+        assert!(!asks_for_more(true), "a keep holds no builder up alone");
     }
 
     #[test]
