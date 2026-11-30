@@ -3987,6 +3987,40 @@ fn what_each_check_read_alone_is_given_where_no_vm_tests_reads_are_kept() {
     );
 }
 
+#[test]
+fn a_keep_whose_base_kept_no_reads_is_kept_once_its_checks_are_copied() {
+    // A base whose tracing failed keeps its checks and no reads, and a
+    // keep that counted a missing record as a failed copy ended as one
+    // nothing took, to be sent again without end.
+    let changed = Changed::new();
+    let more = changed.second();
+    for host in ["nix-offload", "nix-offload-more"] {
+        fs::write(
+            changed.bin.join(format!("kept-checks-{host}")),
+            "{\"a\":\"x\"}",
+        )
+        .unwrap();
+    }
+    let (ran, _) = changed.run_beside(
+        &["--name-only", "--keep-base", "--system", "x86_64-linux"],
+        &more,
+    );
+    assert_eq!(
+        ran.status.code(),
+        Some(0),
+        "a keep with no reads to copy ended as one a builder lacks: {ran:?}"
+    );
+    let took: Vec<String> = ["nix-offload", "nix-offload-more"]
+        .iter()
+        .filter_map(|host| fs::read_to_string(changed.bin.join(format!("took-kept-{host}"))).ok())
+        .collect();
+    assert_eq!(
+        took,
+        ["{\"a\":\"x\"}"],
+        "the other builder wasn't given the keep's checks alone"
+    );
+}
+
 /// `changed`'s main moved on from its kept head in a folder of its own,
 /// with a change on it in another, and a lent builder listing the kept
 /// head's checks.

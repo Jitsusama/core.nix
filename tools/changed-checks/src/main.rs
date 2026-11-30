@@ -123,6 +123,10 @@ const ORIGIN_MAIN: &str = "refs/remotes/origin/main";
 /// run, so it runs here.
 const NOT_TAKEN: i32 = 75;
 
+/// What nix-offload ends a run with when no builder answered while a
+/// lender runs, so nothing was evaluated anywhere.
+const UNANSWERED: u8 = 69;
+
 /// Set on the far side's run, which runs there and never sends itself on.
 const HERE: &str = "CHANGED_CHECKS_HERE";
 
@@ -372,8 +376,14 @@ fn keep_head(url: &str, clone: &Path, head: &str) -> Result<bool, String> {
         .map_err(|failure| failure.what)?;
     Ok(match elsewhere(&options, &root, head, &system)? {
         Some(0) => true,
+        // No builder answered while a lender runs, as when a switch
+        // replaces one, or a builder the keep is counted on lacks its
+        // record: either is sent again in minutes.
+        Some(UNANSWERED) => false,
         Some(_) => return Err("the far side's run failed".to_owned()),
-        None => false,
+        // Not sent at all, for a reason that holds as long as the head
+        // does, so it waits as long as a failure.
+        None => return Err("it wasn't sent to a builder".to_owned()),
     })
 }
 
@@ -739,6 +749,13 @@ fn named(comparison: &checks::Comparison, pen: &Pen) -> usize {
 /// the lent builder's store, while one stands.
 fn offload_dir() -> PathBuf {
     env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from("/run/nix-offload"), PathBuf::from)
+}
+
+/// Where nix-offload says its second lent builder: `NIX_OFFLOAD_MORE_DIR`,
+/// or /run/nix-offload-more, as nix-offload reads it.
+fn more_dir() -> PathBuf {
+    env::var_os("NIX_OFFLOAD_MORE_DIR")
+        .map_or_else(|| PathBuf::from("/run/nix-offload-more"), PathBuf::from)
 }
 
 /// Run a program on the path, and give what it printed, trimmed; what it
