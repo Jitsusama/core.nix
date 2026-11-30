@@ -7,9 +7,9 @@
 # each one's screen. Before the reboot the background host holds one parked
 # and one mid-turn in a tool that never ends; after it, the cut turn carries
 # on and the parked one runs no turn. Only the account's manager and a real
-# boot show that,
-# which is why this is a VM test; the harness's own killed-host and
-# release cases prove the same resumption in a host started by hand. The
+# boot show that, which is why this is a VM test; the harness's own
+# killed-host and release cases prove the same resumption in a host started
+# by hand. The
 # conversations answer the harness's scripted model, so nothing reaches a
 # network. The tests are pi-conversations-come-back-vm-test.py, which pytest
 # runs inside the driver.
