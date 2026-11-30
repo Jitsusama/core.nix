@@ -85,7 +85,7 @@ fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
             "--on",
             "skiff",
             "--first-wait",
-            "10",
+            "2000",
             "5e55",
             "--",
             "ssh",
@@ -125,8 +125,12 @@ fn a_join_whose_link_drops_joins_again_and_ends_as_the_join_there_does() {
             .repeat(3),
         "each try runs the words it was given, kept alive so a way that dies unsaid drops"
     );
+    // Told to wait two seconds, then four, it can't end before six
+    // however loaded the machine; a window's own second and two would
+    // end in three, so a lower bound tells them apart where an upper one
+    // loses to load.
     assert!(
-        began.elapsed() < Duration::from_secs(3),
+        began.elapsed() >= Duration::from_secs(6),
         "waiting as it was told to, not the second and two of a window's"
     );
 }
