@@ -108,17 +108,24 @@
       "verdict": "stop-asked"
     },
     {
-      "name": "a stop two sentences from his robots asks nothing of them",
+      "name": "a complaint about his bots, then what they did, then the stop, asks",
       "platform": "slack",
       "author": "U0OTHER002",
-      "text": "<@U0JOEL0001> we should stop shipping on Fridays. I asked around. The robots say you agree.",
+      "text": "<@U0JOEL0001> your bots reopened our PRs again. Here's the latest one. Please stop them.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a stop three sentences from his robots asks nothing of them",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> we should stop shipping on Fridays. I asked around. Most agree. The robots say you do.",
       "verdict": "nothing"
     },
     {
-      "name": "his robots two sentences before the stop ask nothing of them either",
+      "name": "his robots three sentences before the stop ask nothing of them either",
       "platform": "slack",
       "author": "U0OTHER002",
-      "text": "<@U0JOEL0001> the robots say you agree. I asked around. We should stop shipping on Fridays.",
+      "text": "<@U0JOEL0001> the robots say you agree. I asked around. Most agree. We should stop shipping on Fridays.",
       "verdict": "nothing"
     },
     {

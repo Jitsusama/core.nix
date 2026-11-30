@@ -365,22 +365,22 @@ const AGENTS: [&str; 11] = [
 /// toward telling him when unsure, so only a name joined as a program's
 /// is passed over: one written in words, as "the guest agent", asks.
 ///
-/// The two words must also be in one sentence or the next, as an ask
-/// aims one at the other: a post on 29 November opened "Stop using the
-/// console", said "According to the robots" two sentences later, and
-/// stood in his For You as an ask to stop everything until he dismissed
-/// it. The next sentence still counts, since "Your agents keep pushing.
-/// Can you stop them?" and "stop! Your robots keep pushing" both ask.
-/// Sentences are counted, not words, so a long ask still asks, and a
-/// Slack link or mention is taken out first, as it's no sentence of its
-/// own. A sentence ends only where a stop is plainly meant (`sentences`),
+/// The two words must also be in one paragraph, at most two sentences
+/// apart, as an ask aims one at the other: a post on 29 November opened
+/// "Stop using the console", said "According to the robots" in its next
+/// paragraph, and stood in his For You as an ask to stop everything
+/// until he dismissed it. Two sentences still count, since "Your bots
+/// reopened our PRs. Here's the latest. Please stop them." asks, and a
+/// row he didn't need costs him a press of d. Sentences are counted, not
+/// words, so a long ask still asks, and a Slack link or mention is taken
+/// out first, as it's no sentence of its own. A sentence ends only where a stop is plainly meant (`sentences`),
 /// so a dot in a version, a file or an address, a wrapped line or a list
 /// never parts an ask: when unsure, the two words stay together.
 fn asks_to_stop(own: &str) -> bool {
     let ours = |word: &String| STOPPING.contains(&word.as_str()) || AGENTS.contains(&word.as_str());
-    let sentences: Vec<(bool, bool)> = sentences(&unlinked(own))
+    let sentences: Vec<(usize, bool, bool)> = sentences(&unlinked(own))
         .iter()
-        .map(|sentence| {
+        .map(|(paragraph, sentence)| {
             let names = joined_words(sentence);
             let stopping = names
                 .iter()
@@ -391,15 +391,18 @@ fn asks_to_stop(own: &str) -> bool {
                 .filter(|name| name.len() == 1 || name.iter().all(ours))
                 .flatten()
                 .any(|word| AGENTS.contains(&word.as_str()));
-            (stopping, agents)
+            (*paragraph, stopping, agents)
         })
         .collect();
-    sentences.iter().enumerate().any(|(at, (stopping, _))| {
-        *stopping
-            && sentences[at.saturating_sub(1)..sentences.len().min(at + 2)]
-                .iter()
-                .any(|(_, agents)| *agents)
-    })
+    sentences
+        .iter()
+        .enumerate()
+        .any(|(at, (paragraph, stopping, _))| {
+            *stopping
+                && sentences[at.saturating_sub(2)..sentences.len().min(at + 3)]
+                    .iter()
+                    .any(|(near, _, agents)| *agents && near == paragraph)
+        })
 }
 
 /// `text` with Slack's links and mentions taken out: a span in angle
@@ -419,11 +422,19 @@ fn unlinked(text: &str) -> String {
             .unwrap_or(after.len());
         let target = &after[..target_end];
         let marked = target.starts_with(['@', '#', '!']) || target.contains(':');
+        // A label holds no bracket, as Slack writes one as &lt;, so its
+        // span ends at the first bracket, and a run of them costs a step
+        // each rather than a scan to the next `>`.
+        let label_end = || {
+            after[target_end..]
+                .find(['<', '>'])
+                .map(|end| target_end + end)
+        };
         let span = match after[target_end..].chars().next() {
             Some('>') => Some(target),
-            Some('|') => after[target_end..]
-                .find('>')
-                .map(|end| &after[..target_end + end]),
+            Some('|') => label_end()
+                .filter(|end| after[*end..].starts_with('>'))
+                .map(|end| &after[..end]),
             _ => None,
         };
         if let Some(span) = span.filter(|_| marked) {
@@ -440,35 +451,42 @@ fn unlinked(text: &str) -> String {
     kept
 }
 
-/// The sentences of `text`, holding only those with a word in them. One
-/// ends only where a stop is plain: at a blank line, or at a run of full
+/// The sentences of `text`, each with the paragraph it's in, holding only
+/// those with a word in them. A blank line ends a paragraph, and with it
+/// a sentence. One ends otherwise only where a stop is plain: at a run of full
 /// stops, question or exclamation marks with a space and then a capital
 /// after it, unless the word before is a list's number, a lone letter or
 /// already holds a dot, as "1.", "A." or "e.g." do. When unsure the
 /// words stay together, leaning toward telling Joel: a dot inside v1.2.3
 /// or config.yaml parts nothing, nor does a wrapped line, a list, an
-/// ellipsis before a small letter or an abbreviation, while "Fridays. I
-/// asked around. The robots" is three.
-fn sentences(text: &str) -> Vec<String> {
+/// ellipsis or an abbreviation, while "Fridays. I asked around. The
+/// robots" is three.
+fn sentences(text: &str) -> Vec<(usize, String)> {
     let chars: Vec<char> = text.chars().collect();
     let mut found = Vec::new();
     let mut sentence = String::new();
+    let mut paragraph = 0;
     for (at, &mark) in chars.iter().enumerate() {
         let ends = matches!(mark, '.' | '!' | '?') && stops_here(&chars, at);
+        // Only spaces are passed over to the next line's end, so a run of
+        // blank lines costs a step each.
         let blank = mark == '\n'
             && chars[at + 1..]
                 .iter()
-                .take_while(|after| after.is_whitespace())
-                .any(|after| *after == '\n');
+                .find(|after| !matches!(after, ' ' | '\t' | '\r'))
+                == Some(&'\n');
         sentence.push(mark);
         if ends || blank {
-            found.push(std::mem::take(&mut sentence));
+            found.push((paragraph, std::mem::take(&mut sentence)));
+        }
+        if blank {
+            paragraph += 1;
         }
     }
-    found.push(sentence);
+    found.push((paragraph, sentence));
     found
         .into_iter()
-        .filter(|sentence| sentence.chars().any(char::is_alphanumeric))
+        .filter(|(_, sentence)| sentence.chars().any(char::is_alphanumeric))
         .collect()
 }
 
@@ -489,12 +507,9 @@ fn stops_here(chars: &[char], at: usize) -> bool {
     if run.iter().filter(|c| **c == '.').count() > 1 {
         return false;
     }
-    let after: Vec<&char> = chars[at + 1..]
-        .iter()
-        .skip_while(|c| c.is_whitespace())
-        .collect();
+    let after = chars[at + 1..].iter().find(|c| !c.is_whitespace());
     let spaced = chars.get(at + 1).is_none_or(|c| c.is_whitespace());
-    if !spaced || after.first().is_some_and(|c| !c.is_uppercase()) {
+    if !spaced || after.is_some_and(|c| !c.is_uppercase()) {
         return false;
     }
     if run[0] != '.' {
