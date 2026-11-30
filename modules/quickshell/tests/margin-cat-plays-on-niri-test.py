@@ -712,10 +712,11 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     niri says that slide as the column's move (modules/niri/tiled-positions.patch's
     ColumnMove), which move-column-left gives the column it swaps past. Qt's engine holds
     which word is heard and where the cat goes; here, that niri's word of the move reached the
-    shell and that the cat comes to rest on its seat where the move put it. The shell may hear
-    of the move only once niri's spring is done, as a loaded builder's can, and then sits the
-    cat there at once, which its report says; the run says which it took, as a warning, so a
-    builder that only ever sits late is seen.
+    shell and that the cat comes to rest on its seat where the move put it, or walks there,
+    which the keys' rest may cut short. The shell may hear of the move only once niri's
+    spring is done, as a loaded builder's can, and then sits the cat there at once, which its
+    report says; the run says which it took, as a warning, so a builder that only ever sits
+    late is seen.
 
     Both columns are half the screen and niri centres no column, so neither the focus nor
     the move scrolls the strip: only the column's move carries the cat's window.
@@ -766,24 +767,29 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     assert cut is None or cut["at"] < sent - CLOCKED, (
         f"the column's move cut a visit the keys going before it should have ended: {carried}"
     )
-    rested = first_off_its_seat(shell, first, seat, since, resting=True)
-    if walked_on(shell, first, seat["x"] + move, since):
-        took_the_way = walked_or_dated(rested, sent, COLUMN)
-    else:
-        took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
-    rest = rested["x"]
     there = seat["x"] + move
-    assert abs(rest - there) <= 1, (
-        f"the cat came to rest at {rest}, not on its seat at {there}, where the column's move of"
-        f" {move} put it from {seat['x']}"
-    )
+    walk = walk_bound_for(shell, first, there, since)
+    if walk is not None:
+        # Walked on from where it's drawn, it may still be walking as the keys' rest sends it
+        # to the second column, so the walk bound for its moved seat is what shows it.
+        took_the_way = walked_or_dated(walk, sent, COLUMN)
+    else:
+        rested = first_off_its_seat(shell, first, seat, since, resting=True)
+        took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
+        rest = rested["x"]
+        assert abs(rest - there) <= 1, (
+            f"the cat came to rest at {rest}, not on its seat at {there}, where the column's"
+            f" move of {move} put it from {seat['x']}"
+        )
     # A loaded builder may hear of every move late, which passes, so the run says which way it
     # took, where the summary of a passing run shows it.
     warnings.warn(f"the column moved past {took_the_way}", stacklevel=1)
 
 
-def walked_on(shell: Shell, window: Json, moved: float, since: int) -> bool:
-    """Say whether the cat walked on `window` to `moved`, its moved seat, since the mark.
+def walk_bound_for(shell: Shell, window: Json, moved: float, since: int) -> Json | None:
+    """Give the last step of a walk on `window` to `moved`, its moved seat, since the mark.
+
+    None when it took no such walk.
 
     The visit ended mid-hop, the cat walks back to its seat (MarginCatScreen.qml's visitEnds),
     and a column's move catching that walk walks it on to the seat where niri moved it
@@ -793,20 +799,26 @@ def walked_on(shell: Shell, window: Json, moved: float, since: int) -> bool:
     until it ends, is bound for that column, so neither passes a ride off as a walk.
     """
     found, _ = reports(shell, since)
-    return any(
-        walking(at)
+    bound = [
+        at
+        for at in found
+        if walking(at)
         and at.get("window") == window["id"]
         and at["walk"].get("play") != "puppy"
         and abs(at["walk"]["to"] - moved) <= 1
-        for at in found
-    )
+    ]
+    return bound[-1] if bound else None
 
 
-def walked_or_dated(rested: Json, sent: float, motion: tuple[str, str, str]) -> str:
-    """Fail unless the cat, walked to its seat, dates `motion` from after `sent` at rest."""
+def walked_or_dated(walk: Json, sent: float, motion: tuple[str, str, str]) -> str:
+    """Fail unless the cat's walk to its moved seat dates `motion` from after `sent`.
+
+    The shell sends that walk as it takes the motion's word (MarginCatScreen.qml's
+    takeMoved, through walkOnTo), so every step of it dates the motion.
+    """
     began, _, called = motion
-    dated = rested[began]
-    assert dated is not None, f"the cat walked to its seat, dating no {called} at rest: {rested}"
+    dated = walk[began]
+    assert dated is not None, f"the cat walked to its moved seat, dating no {called}: {walk}"
     assert dated >= sent - CLOCKED, (
         f"the cat walked to its seat, the last of {called} it heard of begun at {dated}, before it"
         f" was set off at {sent:.0f}"
