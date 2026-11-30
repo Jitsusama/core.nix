@@ -700,7 +700,8 @@ fn a_held_line_s_question_says_only_how_it_closes() {
 /// made nothing or said it couldn't read under a key of its own, as his
 /// apps do while a call is on, so each leaves it open, until a day has
 /// passed since it was last found red, as for a measure no longer made.
-/// One whose word names no fix is left to close as gone, uncounted.
+/// So does one whose reply named a change that runs here; one whose word
+/// names no fix is left to close as gone, uncounted.
 #[test]
 fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     let mut ledger = Vec::new();
@@ -711,6 +712,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
             red("drift:a"),
             red("relay:x"),
             red("drift:c"),
+            red("drift:d"),
             red(&launcher),
             red("lone"),
         ],
@@ -718,13 +720,14 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
         NOW,
     );
     for e in &mut ledger {
-        let said = if e.key == "hour:drift:c" {
-            Said::Change {
-                text: "core #7196".to_owned(),
-                live: Live::No,
-            }
-        } else {
-            Said::Fix("core #7196".to_owned())
+        let change = |live| Said::Change {
+            text: "core #7196".to_owned(),
+            live,
+        };
+        let said = match e.key.as_str() {
+            "hour:drift:c" => change(Live::No),
+            "hour:drift:d" => change(Live::Runs),
+            _ => Said::Fix("core #7196".to_owned()),
         };
         e.shown.word = Some(Word {
             said,
@@ -768,6 +771,7 @@ fn a_line_whose_fix_was_named_closes_fixed_once_no_measure_carries_it() {
     for key in [
         "hour:drift:a",
         "hour:relay:x",
+        "hour:drift:d",
         &format!("hour:{launcher}"),
         "hour:lone",
     ] {

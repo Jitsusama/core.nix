@@ -202,7 +202,8 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
 }
 
 /// Whether `entry`, open and held to a fix shown, has its fix named with
-/// `--done` while no measure this hour, at `now`, carries it. Its figure
+/// `--done`, or by a reply naming a change that runs here, while no
+/// measure this hour, at `now`, carries it. Its figure
 /// can't come back in to show the fix, so it would stay open for good, or
 /// close a day on as gone with the fix its owner named left uncounted. An
 /// hour that read its source shows that at once: one whose rule says what
@@ -226,7 +227,11 @@ pub(super) fn named_and_gone(entry: &Entry, measures: &[Measure], now: i64) -> b
         && matches!(
             entry.shown.word,
             Some(Word {
-                said: Said::Fix(_),
+                said: Said::Fix(_)
+                    | Said::Change {
+                        live: Live::Runs,
+                        ..
+                    },
                 ..
             })
         )
