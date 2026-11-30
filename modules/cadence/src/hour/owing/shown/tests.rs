@@ -395,9 +395,10 @@ fn a_fall_kept_unfiled_drops_the_fix_it_disproved() {
     });
     // A run's wait, which the fall ends with the run, so the owner's next
     // merged fix waits on its switch from its own reply (#7611's tenth
-    // round, F277).
+    // round, F277). It is a firm one, seen merged, since a carried one is
+    // stamped afresh by its judgement whether the fall ends it or not.
     ledger[0].shown.merged_at = Some(NOW + 5400);
-    ledger[0].shown.merged_carried = true;
+    ledger[0].shown.merged_carried = false;
     file(
         &mut ledger,
         &[pains(2.0), red("drift")],
@@ -672,7 +673,7 @@ fn a_held_line_s_question_says_only_how_it_closes() {
                 && deferred
                 && text.contains(&closes_by(&format!("hour:{key}"))),
             "the question of {key:?} told its owner it closes by itself, that a reply moves \
-             nothing, or not how it closes: {text}"
+             nothing without deferring to its line's words, or not how it closes: {text}"
         );
     }
 }

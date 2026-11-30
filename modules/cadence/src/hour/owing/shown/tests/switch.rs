@@ -161,7 +161,10 @@ fn a_new_reply_unjudged_after(last: Live) {
         &BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), last)]),
     );
     let asked = ledger[0].asked[0].clone();
-    let text = "OWNER: Fixed: core #7196, and harness #12.";
+    // Only the unread journal leaves this reply unjudged: core's history
+    // merges nothing, so an hour that judged it would find it not merged
+    // (#7611's follow-up round, F288).
+    let text = "OWNER: Fixed: core #7196.";
     let reply = message(NOW + 4000, "OWNER", "CADENCE", Some(&asked), text);
     mesh.send(&reply).expect("a message sent");
     let repo = dir.path().join("core");
@@ -437,6 +440,11 @@ fn ends_from_the_first(unneeded_between: bool) -> bool {
             unneeded,
         ));
         let _ = hear(&mut ledger, &questions, &heard, NOW + 7800);
+        assert_eq!(
+            ledger[0].shown.word.as_ref().map(|w| (&w.said, w.at)),
+            Some((&Said::Unneeded("it fixed itself.".to_owned()), NOW + 7200)),
+            "a reply needing no fix, between two naming one, went unheard"
+        );
     }
     let later = NOW + LIVE_WITHIN - 3600;
     heard.push(reply(later, "core #7197"));

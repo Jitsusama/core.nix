@@ -574,9 +574,10 @@ pub(crate) mod tests {
             "a ledger not yet kept held findings, or failed its peek"
         );
         fs::create_dir(&path).expect("a ledger that can't be read");
+        let named = path.display().to_string();
         assert!(
-            peek(&path).is_err(),
-            "a ledger kept but unread was peeked as holding none"
+            peek(&path).is_err_and(|err| err.to_string().starts_with(&named)),
+            "a ledger kept but unread was peeked as holding none, or its error didn't name it"
         );
         fs::remove_dir(&path).expect("the unread ledger taken away");
         let mut ledger = Vec::new();
