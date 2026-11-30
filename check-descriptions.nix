@@ -2934,6 +2934,10 @@
     session alone, writes a newer line for one resumed and ended again, and counts a day's cells
     ended against those that left one
   '';
+  necromass-is-reached-through-omni = ''
+    a workstation's account reaches necromass only through omni: its program is on omni's own
+    PATH and not the account's
+  '';
   necromass-sweeps-in-the-background = ''
     a workstation's account sweeps for necromass every quarter of an hour in background.slice,
     catching up on a quarter slept through

@@ -36,6 +36,17 @@
           ]
         },
         {
+          "name": "necromass",
+          "about": "what each cell leaves when it ends",
+          "actions": [
+            {
+              "name": "list",
+              "runs": ["necromass", "count"],
+              "about": "a day's ended cells, and how many left one"
+            }
+          ]
+        },
+        {
           "name": "network",
           "plural": "networks",
           "about": "the networks the cells share",

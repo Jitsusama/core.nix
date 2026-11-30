@@ -42,4 +42,16 @@ onLinux {
         && timers.necromass.Timer.Persistent
         && timers.necromass.Install.WantedBy == [ "timers.target" ]
       );
+
+  # A machine that sweeps reaches necromass through omni alone: its program
+  # is on omni's own PATH and not the account's, so `omni necromass list`
+  # is the one way in.
+  necromass-is-reached-through-omni =
+    let
+      inherit (account workstation) home jitsusama;
+      isNecromass = package: lib.getName package == "necromass";
+    in
+    holds "necromass-is-reached-through-omni"
+      "A workstation's account has necromass on its own PATH, or omni doesn't reach it."
+      (lib.any isNecromass jitsusama.omni.behind && !(lib.any isNecromass home.packages));
 }
