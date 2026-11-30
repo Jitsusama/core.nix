@@ -44,7 +44,7 @@ const HOUR: u64 = 3_600_000;
 
 /// The most changes that are named to mycelium, which keeps no more than
 /// this for a receptor.
-const MOST_ITEMS: usize = 200;
+pub const MOST_ITEMS: usize = 200;
 
 /// The longest host name DNS allows.
 const LONGEST_HOST: usize = 253;
@@ -125,6 +125,34 @@ pub fn told(said: &Said, now: u64) -> Told {
 /// said beside. Each is looked up in a set and the reading stops at the
 /// most, so what a sender writes costs a round no more than its links.
 pub fn asked(said: &Said, hosts: &Hosts, owners: &Owners) -> Vec<String> {
+    reading(said, hosts, owners).0
+}
+
+/// Whether the messages waiting link more changes than the [`MOST_ITEMS`]
+/// named, so some, the oldest, are left out. Anyone who can write to Joel
+/// can link that many, pushing a real review request out, so the daemon
+/// says it rather than drop one with no word.
+pub fn crowded(said: &Said, hosts: &Hosts, owners: &Owners) -> bool {
+    reading(said, hosts, owners).1
+}
+
+/// Whether the receptor's rounds were crowded, so it's said as crowding
+/// starts rather than every round it lasts.
+#[derive(Debug, Default)]
+pub struct Crowding(bool);
+
+impl Crowding {
+    /// Whether a round `crowded` starts crowding, the one before it not.
+    pub fn starts(&mut self, crowded: bool) -> bool {
+        let starts = crowded && !self.0;
+        self.0 = crowded;
+        starts
+    }
+}
+
+/// The changes named, as `asked`, and whether another was left out past
+/// the most.
+fn reading(said: &Said, hosts: &Hosts, owners: &Owners) -> (Vec<String>, bool) {
     let mut named: Vec<String> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for item in waiting(said)
@@ -136,13 +164,17 @@ pub fn asked(said: &Said, hosts: &Hosts, owners: &Owners) -> Vec<String> {
         })
     {
         if named.len() == MOST_ITEMS {
-            break;
+            // A repeat of one named isn't one left out.
+            if seen.contains(&item) {
+                continue;
+            }
+            return (named, true);
         }
         if seen.insert(item.clone()) {
             named.push(item);
         }
     }
-    named
+    (named, false)
 }
 
 /// The pull request `link` names, as `owner/name#N`: none unless it's a
@@ -241,6 +273,12 @@ impl Receptor {
             return Vec::new();
         }
         self.owners.naming(&asked(said, &self.hosts, &self.owners))
+    }
+
+    /// Whether `said` links more changes than are named, as `crowded`:
+    /// never while Slack couldn't be read, since no change is named then.
+    pub fn crowded(&self, said: &Said) -> bool {
+        said.state == unreads::State::Ok && crowded(said, &self.hosts, &self.owners)
     }
 
     /// Says what a round read at `now`.

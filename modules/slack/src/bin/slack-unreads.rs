@@ -54,7 +54,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use slack_people::messages::Messages;
-use slack_people::receptor::Receptor;
+use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor};
 use slack_people::rows::Words;
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
@@ -153,6 +153,7 @@ fn serve(
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
     let receptor = Receptor::from_env();
+    let mut crowding = Crowding::default();
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -220,10 +221,16 @@ fn serve(
             // mycelium refusing, missing or hung costs the shell nothing,
             // since the shell was told above and receptor-say stops a hung
             // one within its time, so it's only said.
-            if let Some(receptor) = &receptor
-                && let Err(why) = receptor.say(said, checked, std::process::id())
-            {
-                eprintln!("<4>saying Slack's receptor: {why}");
+            if let Some(receptor) = &receptor {
+                if let Err(why) = receptor.say(said, checked, std::process::id()) {
+                    eprintln!("<4>saying Slack's receptor: {why}");
+                }
+                if crowding.starts(receptor.crowded(said)) {
+                    eprintln!(
+                        "<4>Slack links more than {MOST_ITEMS} changes waiting, so the \
+                         receptor names the newest {MOST_ITEMS} and leaves the older out"
+                    );
+                }
             }
         }
         alive();

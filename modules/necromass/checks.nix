@@ -58,7 +58,7 @@ onLinux {
   necromass-is-reached-through-omni =
     let
       name = "necromass-is-reached-through-omni";
-      message = "A workstation's account has necromass on its PATH, or its omni doesn't reach it.";
+      message = "A workstation's account installs necromass, or its omni doesn't reach it.";
       inherit (account workstation) home jitsusama;
       named = wanted: lib.findFirst (package: lib.getName package == wanted) null;
       omni = named "omni" home.packages;
