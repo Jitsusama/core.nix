@@ -200,6 +200,10 @@ WOVEN_BRIDGES = ["HERON1"]
 # Each two of its cells tied, the strongest first.
 WOVEN_TIES = [("HERON1", "SKIFF1"), ("SKIFF1", "TERN03"), ("HERON1", "TERN03")]
 WOVEN_KNOT = f'#world g.knot[data-key="n:{WOVEN}"]'
+# A network of ties woven of two cells of one orchestration, HERON1 and
+# HERON2, so all its cells stand on one ground and no knot is drawn for it.
+KNOTLESS = "ties.heron1"
+KNOTLESS_CELLS = ["HERON1", "HERON2"]
 # A cell's membrane in the map's units (view.js's R), the radius on screen it
 # draws from (view.js's FOLD_PX), and the radius one step out from node.json's
 # whole map stays under at a desk's width, 8 px across, where a hundred cells
@@ -559,6 +563,24 @@ def weaving() -> dict[str, list[dict[str, object]]]:
     }
 
 
+def knotless() -> dict[str, list[dict[str, object]]]:
+    """Node.json's realm with KNOTLESS woven of KNOTLESS_CELLS, the two tied."""
+    reading = json.loads((HERE / "node.json").read_text())["kinds"]
+    heard = int(datetime.now(UTC).timestamp() * 1000)
+    one, other = KNOTLESS_CELLS
+    tie = {"key": f"tie:{one}~{other}", "heard": heard, "strength": 2, "today": [1, 1]}
+    name = KNOTLESS.removeprefix("ties.")
+    woven = {
+        "key": f"woven:{name}",
+        "kind": "woven",
+        "heard": heard,
+        "name": name,
+        "cells": KNOTLESS_CELLS,
+        "bridges": [],
+    }
+    return {**reading, "tie": [tie], "woven": [woven]}
+
+
 def told(sender: str, nth: int) -> dict[str, object]:
     """Make `sender`'s `nth` finding for HEARD, a minute old, as node.json holds a message."""
     said = datetime.now(UTC) - MINUTE
@@ -688,6 +710,13 @@ def woven_node(tmp_path: Path) -> Iterator[StandIn]:
 @pytest.fixture
 def woven_served(tmp_path: Path, woven_node: StandIn) -> Iterator[Served]:
     yield from serve(tmp_path, woven_node)
+
+
+@pytest.fixture
+def knotless_served(tmp_path: Path) -> Iterator[Served]:
+    stand_in = StandIn(tmp_path / "knotless.sock", "node", knotless()).start()
+    yield from serve(tmp_path, stand_in)
+    stand_in.leave()
 
 
 @pytest.fixture
@@ -3226,6 +3255,53 @@ def test_a_network_of_ties_is_drawn_found_and_followed(
         )
         woven_node.tell("woven", gone=[WOVEN_KEY])
         expect(knot, "the network let go was still drawn").to_have_count(0, timeout=PACE_MS)
+    finally:
+        opened.close()
+
+
+# A network of ties whose cells fold into their grounds, as the map steps
+# out past reading them, still draws its ties, each from the edge of the
+# ground its end folded into, rather than losing them to the fold.
+def test_a_folded_network_of_ties_draws_its_ties_from_its_folds(
+    browser: Browser, woven_served: Served
+) -> None:
+    root, _ = woven_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "dark")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.wait_for_function(f"{PAINTED}.ties >= {len(WOVEN_CELLS) - 1}", timeout=PACE_MS)
+        assert page.evaluate(f"{PAINTED}.tiesFromFolds") == 0, "a tie ran from a fold unfolded"
+        page.locator("#map-view").focus()
+        page.keyboard.press("0")
+        *_, k = settled(page, "0 didn't fit the whole map")
+        while k * CELL_R >= FOLD_PX:
+            page.keyboard.press("o")
+            *_, further = settled(page, "o didn't step further out")
+            assert further < k, f"the map stopped stepping out at a cell {k * CELL_R:.2f} px round"
+            k = further
+        page.wait_for_function(
+            f"(p => p.folded > 0 && p.tiesFromFolds > 0 && p.hung === 1)({PAINTED})",
+            timeout=PACE_MS,
+        )
+    finally:
+        opened.close()
+
+
+# A network of ties whose cells all stand on one ground has no knot drawn,
+# so its first cell stands in for one; its ties are drawn all the same, and
+# nothing hangs, since they already join its cells.
+def test_a_network_of_ties_with_no_knot_still_draws_its_ties(
+    browser: Browser, knotless_served: Served
+) -> None:
+    root, _ = knotless_served
+    opened = Opened(browser, f"{root}mycelium/", SIZES[-1], "light")
+    try:
+        page = opened.page
+        the_map_stands(page, "live")
+        page.wait_for_function(f"(p => p.ties === 1 && p.hung === 0)({PAINTED})", timeout=PACE_MS)
+        knot = page.locator(f'#world g.knot[data-key="n:{KNOTLESS}"]')
+        expect(knot, "a network of ties on one ground was drawn a knot").to_have_count(0)
     finally:
         opened.close()
 

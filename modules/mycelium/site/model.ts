@@ -468,7 +468,9 @@ function tiesOf(held: Held | undefined, at: number): Tie[] | null {
 /**
  * The networks of ties, by name, each of two cells or more, its cells
  * each once and its bridges only among them, titled as the node titles
- * its network of that name; none at all when the node serves none.
+ * its network of that name; none at all when the node serves none. Two
+ * records of one name are drawn as one, the one with more cells, else
+ * the first, since the map keys a network by its name.
  */
 function wovenOf(
   held: Held | undefined,
@@ -484,14 +486,14 @@ function wovenOf(
       .map((network) => [text(network, "name"), text(network, "title") ?? null]),
   );
   const indexed = ties === null ? null : tiesByCell(ties);
-  const woven: Woven[] = [];
+  const woven = new Map<string, Woven>();
   for (const record of held.all()) {
     const name = text(record, "name");
     const cells = [...new Set(texts(record, "cells") ?? [])];
-    if (name && cells.length >= 2) {
-      const named = `${TIES_PREFIX}${name}`;
+    const named = `${TIES_PREFIX}${name}`;
+    if (name && cells.length >= 2 && cells.length > (woven.get(named)?.cells.length ?? 0)) {
       const members = new Set(cells);
-      woven.push({
+      woven.set(named, {
         name: named,
         title: titles.get(named) ?? null,
         cells,
@@ -500,7 +502,7 @@ function wovenOf(
       });
     }
   }
-  return woven.sort((one, other) => collate(one.name, other.name));
+  return [...woven.values()].sort((one, other) => collate(one.name, other.name));
 }
 
 /** Whether a cell is drawn as one: a session or a receptor, not a machine. */
