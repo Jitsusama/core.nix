@@ -517,6 +517,8 @@ pub async fn run(
         unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
+        unjudged: 0,
+        unjudged_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
         _claim: claim,
     };
@@ -1451,6 +1453,13 @@ struct End<S> {
     /// When a look next puts them again while [`Self::unsettled`] says a
     /// pass gave up, later the more passes in a row did.
     unsettled_next: tokio::time::Instant,
+    /// How many passes in a row kept a worker's unkept because the carries
+    /// told couldn't be read: while any did, looks put them again, as a
+    /// read that fails and then passes changes no file.
+    unjudged: u32,
+    /// When a look next puts them again while [`Self::unjudged`] says a
+    /// pass couldn't judge them.
+    unjudged_next: tokio::time::Instant,
     /// The presences the other end sent that the store refused as not
     /// its to say, and that the log was told of.
     refusals: Refusals,
@@ -2058,9 +2067,9 @@ impl<S: Store> End<S> {
             }
             // An idle session says its presence once, so one that can't
             // be judged is held back to judge again. It owes a carry
-            // like any word held back, so one held only because the
-            // presences couldn't be read is dropped where the carries
-            // say this node never carried its session, as main drops it.
+            // like any word held back, so it is dropped where the
+            // carries told say this node never carried its session to it,
+            // as is one held only because the reading failed to finish.
             Frame::Presence { session, body, .. } => {
                 let reading = match self.reading().await {
                     Ok(reading) => reading,
@@ -2584,6 +2593,7 @@ impl<S: Store> End<S> {
                 );
             }
             self.unsettled = 0;
+            self.unjudged = 0;
             return;
         }
         let standing = if self.worker {
@@ -2643,9 +2653,20 @@ impl<S: Store> End<S> {
                 self.kept(&session, Err(error));
             }
         }
-        if let Some(error) = unjudged {
-            eprintln!("kept {}'s unkept as they were: {error}", self.other);
+        let Some(error) = unjudged else {
+            self.unjudged = 0;
+            return;
+        };
+        if self.unjudged.is_multiple_of(UNSETTLED_SAID_EVERY) {
+            eprintln!(
+                "kept {}'s unkept as they were, {} passes in a row; looks put them \
+                 again: {error}",
+                self.other,
+                self.unjudged + 1
+            );
         }
+        self.unjudged = self.unjudged.saturating_add(1);
+        self.unjudged_next = tokio::time::Instant::now() + LOOK_EVERY * looks_after(self.unjudged);
     }
 
     /// A reading to judge a worker's unkept words by, or none, said in the
@@ -2688,11 +2709,8 @@ impl<S: Store> End<S> {
             );
         }
         self.unsettled = self.unsettled.saturating_add(1);
-        let looks = 1_u32
-            .checked_shl(self.unsettled)
-            .unwrap_or(u32::MAX)
-            .min(UNSETTLED_LOOKS_MOST);
-        self.unsettled_next = tokio::time::Instant::now() + LOOK_EVERY * looks;
+        self.unsettled_next =
+            tokio::time::Instant::now() + LOOK_EVERY * looks_after(self.unsettled);
         None
     }
 
@@ -2722,7 +2740,10 @@ impl<S: Store> End<S> {
     /// Looks for changes in the quests shared and the talks followed,
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        if self.unsettled > 0 && tokio::time::Instant::now() >= self.unsettled_next {
+        let now = tokio::time::Instant::now();
+        if (self.unsettled > 0 && now >= self.unsettled_next)
+            || (self.unjudged > 0 && now >= self.unjudged_next)
+        {
             self.put_unkept().await;
         }
         self.share(Exchange::look, writing).await?;
@@ -3792,6 +3813,16 @@ fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
     Refused::Dropped(format!(
         "{other} said {what}, which a worker can't while the presences held go unread: {error}"
     ))
+}
+
+/// How many looks a pass that is the `passes`th in a row to leave a
+/// worker's unkept waits before the next: two, doubling each time, to
+/// [`UNSETTLED_LOOKS_MOST`].
+fn looks_after(passes: u32) -> u32 {
+    1_u32
+        .checked_shl(passes)
+        .unwrap_or(u32::MAX)
+        .min(UNSETTLED_LOOKS_MOST)
 }
 
 /// What a worker's presence of `session` is refused with where what
