@@ -1,0 +1,45 @@
+# necromass keeps what each cell leaves when it ends: every quarter of an
+# hour a sweep reads the account's pi session logs and writes one JSON line,
+# a necromass, for each session that has ended and has none yet, into the
+# humus, ~/.local/state/humus/<machine>/<day>.jsonl (necromass.py says what a
+# line holds and when a session has ended). `necromass` counts a day's cells
+# ended against those that left one, for whoever tends the mycelium.
+#
+# It is a program a timer runs, with no daemon: a sweep after the first
+# reads only the logs written since, and whatever the account runs comes
+# first.
+{
+  lib,
+  pkgs,
+  ...
+}:
+let
+  package = pkgs.callPackage ./package.nix { };
+in
+{
+  home.packages = [ package ];
+
+  systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    services.necromass = {
+      Unit.Description = "Writes a necromass for each pi session that has ended";
+      Service = {
+        # Started once it runs, not once it's done: the first sweep reads
+        # every log the account has, and a oneshot's start job would hold
+        # the account's manager "starting" for as long.
+        Type = "exec";
+        ExecStart = "${lib.getExe package} sweep";
+        Slice = "background.slice";
+      };
+    };
+    timers.necromass = {
+      Unit.Description = "Writes a necromass for each ended pi session every quarter of an hour";
+      Timer = {
+        OnCalendar = "*:0/15";
+        RandomizedDelaySec = "2min";
+        # A quarter slept through is swept once the machine wakes.
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+  };
+}

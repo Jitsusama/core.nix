@@ -2928,6 +2928,16 @@
     receptors read, as its own source names them, so a renamed source can't make the node refuse
     the whole table and silence every source with nothing failing
   '';
+  necromass-leaves-a-line-for-each-ended-cell = ''
+    a sweep writes one line into the humus for each pi session that has ended, with what its log,
+    the harness's record and its presence say of it, leaves a live, a parked and a still-written
+    session alone, writes a newer line for one resumed and ended again, and counts a day's cells
+    ended against those that left one
+  '';
+  necromass-sweeps-in-the-background = ''
+    a workstation's account sweeps for necromass every quarter of an hour in background.slice,
+    catching up on a quarter slept through
+  '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
     can do now, a timed one first
