@@ -23413,7 +23413,7 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
         let given = Given {
-            lend: crate::lend::lender::Lender::named(Some(dir.path().join("lend.json")), &[]),
+            lend: crate::lend::lender::Lender::named(Some(dir.path().join("lend.json")), None, &[]),
             ..given_beside(&socket, None, None)
         };
         let (_stop, _node) = alone_with(&Memory::default(), &socket, given);
@@ -23477,7 +23477,7 @@ esac
             }],
             ..crate::lend::Hands::taken_back()
         };
-        let written = || std::fs::read_to_string(folder.path().join("forge")).ok();
+        let written = || fs::read_to_string(folder.path().join("forge")).ok();
         assert_eq!(
             shared.take_hands("kestrel", fed("planted")),
             Ok(Response::Handed)
