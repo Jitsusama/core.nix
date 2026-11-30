@@ -6233,8 +6233,7 @@ Scope {
             return;
         const place = source.settings.name;
         const was = updatesWaiting[place];
-        updatesWaiting = ChangesPresented.heard(updatesWaiting, place,
-            line + KeyTimes.now() - Date.now());
+        updatesWaiting = ChangesPresented.heard(updatesWaiting, place, line);
         if (updatesWaiting[place] !== was) {
             updatesHeard[place] = KeyTimes.now();
             updatesBy[place] = Hearing.heardBy();
@@ -13196,7 +13195,15 @@ Scope {
         const began = KeyTimes.now();
         const slice = [];
         const from = began - wakeBegan;
-        while (wakeQueue.length > 0 && KeyTimes.now() - began < budget) {
+        // Whether the slice ended on its budget, rather than on the queue
+        // running out, said so a check reads which way it ended, not its
+        // time.
+        let spent = false;
+        while (wakeQueue.length > 0) {
+            if (KeyTimes.now() - began >= budget) {
+                spent = true;
+                break;
+            }
             const source = wakeQueue[0];
             wakeQueue = wakeQueue.slice(1);
             const at = KeyTimes.now();
@@ -13204,7 +13211,7 @@ Scope {
             slice.push({ name: source.settings.name, took: KeyTimes.now() - at });
         }
         wakeSlices = wakeSlices.concat([{ from, took: KeyTimes.now() - began, woke: slice,
-            after }]);
+            after, spent }]);
         feltSpan("waking", began);
         if (wakeQueue.length > 0) {
             wakeLater();
@@ -13314,7 +13321,7 @@ Scope {
     function wokeSaid(span) {
         const slices = wakeSlices.map(one => Object.assign({ from: Math.round(one.from),
             took: Math.round(one.took), woke: one.woke.map(each => each.name) },
-            one.refreshed ? { refreshed: true } : {}));
+            one.refreshed ? { refreshed: true } : { spent: one.spent }));
         // The fill's finding, run by its own slice, a key, a click, a chord
         // or a share, is a slice of its own before the sources' (wakeTimes).
         const found = fillFoundBy === "" ? null : { from: fillFoundFrom, took: fillFoundTook };
@@ -14174,7 +14181,8 @@ Scope {
         const from = presentedFromChord ? "the chord" : "the ask";
         presentedFrom = -1;
         presentedAnswers = [];
-        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms);
+        openingsTimed = Presented.openingsPresented(openingsTimed, presentedTimed, ms,
+            presentedAt);
         const shown = ms >= 0 && presentedShown > 0
             ? Presented.shownSaid(surface.FramePresentation.timesOf(presentedShown), presentedAt)
             : "";

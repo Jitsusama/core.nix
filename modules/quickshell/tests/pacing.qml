@@ -167,6 +167,10 @@ QtObject {
             Presented.openingsPresented(records, true, -1)[1].presented, -1);
         check(failures, "with no records, a figure makes none",
             Presented.openingsPresented([], true, 61).length, 0);
+        check(failures, "a presented opening says when niri presented it",
+            Presented.openingsPresented(records, true, 61, 9061)[1].presentedAt, 9061);
+        check(failures, "one shut before niri showed it says no presenting",
+            Presented.openingsPresented(records, true, -1, 9061)[1].presentedAt, undefined);
     }
 
     // An opening says what its own work went on, slowest first, so the

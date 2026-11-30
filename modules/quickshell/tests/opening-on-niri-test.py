@@ -75,18 +75,8 @@ MARK_UNWRITTEN = "launcher: couldn't write the open mark"
 # The title a window takes while the launcher is shut, so its row is another.
 RETITLED = "Gannet, retitled"
 
-# How long niri leaves a surface wholly off the screen before it answers a frame of its: once
-# a second (niri.rs's FRAME_CALLBACK_THROTTLE), so an opening that waited on one is plain.
-UNANSWERED_MS = 900
-
-# How long a kept opening's sources are woken for in a frame (Launcher.qml's wakeBudget), less
-# the millisecond its times are rounded by.
-WAKE_BUDGET_MS = 7
-# How long niri is held as an opening's sources wake, how often that's tried, and the longest
-# a slice may wait after the one before: the fallback's 33 ms, with room for a busy builder.
-WAKE_HELD = timedelta(milliseconds=600)
+# How often niri is held as an opening's sources wake.
 WAKES_HELD = 3
-WAKE_WAITS_MS = 300
 # How far a wait worked out again from a record's times may stand from the one it says, as each
 # time is rounded apart from the others it's worked from.
 WAKE_ROUNDED_MS = 2
@@ -2139,10 +2129,11 @@ def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:
     frame at it, 100 to 150 ms past its own work on Joel's laptop (2026-11-10). Closed, it's
     off the screen but for a pixel, and wholly off it, niri answered its frames only once a
     second, so an opening that waited on a frame drawn there took most of a second to its own.
+    That a pixel of it stays on the screen is the closed launcher's cases': wholly off it, it
+    draws a frame a second as niri answers, which they count.
     """
     opening = opened_from_kept(shell)
     assert opening["frames"] == 1, f"the kept opening waited on niri's size: {opening}"
-    assert opening["took"] < UNANSWERED_MS, f"the opening waited on a frame unanswered: {opening}"
 
 
 def test_a_kept_opening_fills_in_once_niri_has_presented_its_frame(shell: Shell) -> None:
@@ -2313,7 +2304,7 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
 
     Woken at once as it filled in, they held Joel's shell 195 to 220 ms past its first frame,
     each key in that time waiting on them (2026-11-10). A slice ends once it's run past its
-    budget, so every one but the last has, and each source wakes once.
+    budget, so every one but the last says it did, and each source wakes once.
     """
     nth = opened_from_kept(shell)["nth"]
     woke: list[Json] = []
@@ -2329,9 +2320,7 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     names = [name for each in slices for name in each["woke"]]
     assert names[:1] == ["on"], f"home's first row's source didn't wake first: {slices}"
     assert len(names) == len(set(names)), f"a source woke twice: {slices}"
-    assert all(each["took"] >= WAKE_BUDGET_MS for each in slices[:-1]), (
-        f"a slice ended before its budget: {slices}"
-    )
+    assert all(each["spent"] for each in slices[:-1]), f"a slice ended before its budget: {slices}"
 
 
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:
@@ -2397,32 +2386,36 @@ def test_a_kept_openings_sources_wake_though_no_frame_comes(shell: Shell) -> Non
     times, as one that woke whole before niri was held shows nothing.
     """
 
-    def woken(nth: object) -> Json:
-        woke: list[Json] = []
+    def woken_held(timed: int) -> Json:
+        each: list[Json] = []
+
+        def filled(_: Json) -> bool:
+            each[:] = openings(shell)
+            return latest(each) > timed and "filled" in each[-1]
 
         def slept(_: Json) -> bool:
-            woke[:] = [each for each in openings(shell) if each.get("nth") == nth]
+            woke = [one for one in openings(shell) if one.get("nth") == each[-1]["nth"]]
             return bool(woke) and "slices" in woke[0]
 
-        shell.launcher_until(slept)
-        return woke[0]
+        # Every source wakes with niri held, as Joel's niri held its frame: a slice that waited
+        # for a frame never ends here, and the wait fails on its guard. Read from the shell's
+        # own calls alone, as niri answers nothing till it's let go.
+        with launcher_on_niri.niri_held():
+            shell.launcher_until(filled)
+            shell.launcher_until(slept)
+        return each[-1]
 
     for _ in range(WAKES_HELD):
         shell.launcher_until(lambda shown: shown.get("kept"))
         timed = latest(openings(shell))
         since = shell.mark()
         told("toggle")
-        deadline = time.monotonic() + WAKE_HELD.total_seconds()
+        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
         while FILLED_SAID not in shell.log.read_bytes()[since:]:
             assert time.monotonic() < deadline, "the opening never said it was filled in"
             time.sleep(CLOSING_READ)
-        with launcher_on_niri.niri_held():
-            # Held for the span measured, as Joel's niri held its frame, not a wait for an end.
-            time.sleep(WAKE_HELD.total_seconds())
-        woke = woken(filled_after(shell, timed)["nth"])
-        assert cast("int", woke["longestWake"]) < WAKE_WAITS_MS, (
-            f"a slice waited for a frame niri held: {woke['slices']}"
-        )
+        opening = woken_held(timed)
+        assert opening.get("kept"), f"the opening wasn't drawn from what was kept: {opening}"
         shell.close_launcher()
 
 

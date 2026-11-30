@@ -49,8 +49,6 @@ SETTLED = timedelta(seconds=3)
 CHORD_AGO = timedelta(seconds=2)
 # How long the shell is held stopped just after a chord, well past any opening's own time here.
 HELD = timedelta(seconds=2)
-# How long from its key a step out is held at most: its key's own work takes milliseconds.
-HELD_WITHIN = timedelta(seconds=1)
 # How much of niri's screen an opening's card changes at least, where nothing else moves.
 CARD_SHARE = 0.02
 # How many bytes of niri's screen are compared at once, a few rows of pixels.
@@ -4631,7 +4629,7 @@ def key_presented_since(shell: Shell, sent: float) -> Json:
     deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
     while time.monotonic() < deadline:
         presented = json.loads(shell.as_account(shell.ipc("keysPresented")))
-        since = [one for one in presented if one["heard"] >= sent - CLOCKS_APART_MS]
+        since = [one for one in presented if one["heard"] >= sent]
         if since:
             return cast("Json", since[0])
         time.sleep(launcher_on_niri.POLL)
@@ -5132,6 +5130,9 @@ def drawers_under_the_rest(said: list[str], *, before_the_first: bool = True) ->
     kind's drawer rightly joins the key's frame of a first letter, which no letters came before.
     One the shell judged cheap follows its letter rather than resting, made long before the
     next (Pacing.drawerRestsForLetters), so it's left out.
+    No time is judged: the gap and the rest are the shell's own, as it read them on one clock
+    to decide (Pacing.lettersComing), so a drawer followed before a letter it said came within
+    its rest was made while it knew letters still came, however a builder spaced them.
     """
     wrong: list[str] = []
     waiting: list[str] = []
@@ -5466,9 +5467,10 @@ def presented_after_unchanged(at: float, unchanged: float, what: str) -> None:
     niri's screencopy copies what the shell has committed, which niri presents only after, so a
     picture begun after the time said must show it. It's judged by order alone, never by how soon
     a picture came, which a loaded builder stretches past any bound (1036 ms against 1000 on
-    2026-11-11).
+    2026-11-11). Both are CLOCK_MONOTONIC ms, niri's presentation as frame-presentation.patch
+    reads it and the picture's start as Python's monotonic clock does, so no slack is due.
     """
-    assert unchanged < 0 or unchanged <= at + CLOCKS_APART_MS, (
+    assert unchanged < 0 or unchanged <= at, (
         f"{what} was said presented at {at:.0f},"
         f" yet niri's screen didn't show it at {unchanged:.0f}"
     )
@@ -5479,10 +5481,11 @@ def test_an_opening_is_presented_when_niri_first_shows_the_card(shell: Shell) ->
 
     A frame the shell drew isn't one niri showed (Joel, 2026-11-10: "we need 50ms launch ... that
     is time from trigger to visible on the screen"), so the launcher times each opening to niri's
-    presentation feedback. With the shell held stopped just after a chord, niri can show nothing
-    new, so the time is at least that long; and niri's own screen first shows the card no sooner
+    presentation feedback. With the shell held stopped just after a chord, it hears the ask only
+    once let go, so an opening timed from the chord says it began before the hold ended, where one
+    timed from the ask would say after; and niri's own screen first shows the card no sooner
     than the frame before the time said (COPIED_BEFORE_PRESENTED), and no picture after it lacks
-    the card.
+    the card. Each is judged by order on CLOCK_MONOTONIC, never by how long anything took.
     """
     before = still_screen()
     chord = time.time()
@@ -5496,20 +5499,25 @@ def test_an_opening_is_presented_when_niri_first_shows_the_card(shell: Shell) ->
     deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
     shown, unchanged = first_changed(before, deadline)
     assert shown >= 0, "niri's screen never showed the card"
-    seen = shown - chord_at
     shell.launcher_ready()
-    presented = -1
-    while presented < 0 and time.monotonic() < deadline:
+    opening: Json = {}
+    while "presentedAt" not in opening and time.monotonic() < deadline:
         openings = json.loads(shell.as_account(shell.ipc("openings")))
-        presented = openings[-1].get("presented", -1) if openings else -1
+        opening = openings[-1] if openings else {}
         time.sleep(launcher_on_niri.POLL)
-    held = HELD.total_seconds() * 1000
-    assert presented >= held, f"the opening was presented {presented} ms after a {held:.0f} ms hold"
-    lead = COPIED_BEFORE_PRESENTED.total_seconds() * 1000
-    assert presented <= seen + lead, (
-        f"said presented at {presented} ms; niri's screen showed it at {seen:.0f}"
+    assert "presentedAt" in opening, f"the opening never said when niri presented it: {opening}"
+    at = opening["presentedAt"]
+    # The shell was stopped from before chord_at until at least the hold past it, so an ask it
+    # heard came after; the chord it timed from came before.
+    released = chord_at + HELD.total_seconds() * 1000
+    assert at - opening["presented"] < released, (
+        f"the opening was timed from {at - opening['presented']:.0f}, after the hold ended at"
+        f" {released:.0f}, so not from its chord"
     )
-    presented_after_unchanged(chord_at + presented, unchanged, "the opening")
+    assert at >= released, f"the opening was presented at {at:.0f}, in the hold to {released:.0f}"
+    lead = COPIED_BEFORE_PRESENTED.total_seconds() * 1000
+    assert at <= shown + lead, f"said presented at {at:.0f}; niri's screen showed it at {shown:.0f}"
+    presented_after_unchanged(at, unchanged, "the opening")
 
 
 def test_a_key_is_presented_as_niri_first_shows_what_it_found(shell: Shell) -> None:
@@ -5598,11 +5606,6 @@ def test_a_key_is_presented_as_niri_first_shows_what_it_found(shell: Shell) -> N
     )
 
 
-# How long niri is held just after a daemon's line, well past Joel's 50 ms bar.
-NIRI_HELD = timedelta(seconds=1)
-# How far the shell's time of a line may read before the test's, both whole ms of one clock: the
-# shell reads its line by the realtime clock, moved onto the monotonic one (Hearing.js).
-CLOCKS_APART_MS = 2
 # How many rows a change adds, so it changes well over CARD_SHARE of niri's screen.
 ADDED = 6
 
@@ -5943,7 +5946,8 @@ def test_a_daemons_change_is_presented_as_niri_first_shows_it(
     quests.told([], [row["key"] for row in added()])
     assert presented, "the change was never said presented"
     change = presented[0]
-    assert change["from"] >= written - CLOCKS_APART_MS, (
+    # Both CLOCK_MONOTONIC ms: the line's as Daemon.qml read it (Hearing.js), and the write's.
+    assert change["from"] >= written, (
         f"said {change}, timed from before its line was written at {written:.0f}"
     )
     lead = COPIED_BEFORE_PRESENTED.total_seconds() * 1000
@@ -6028,26 +6032,23 @@ def test_a_daemons_change_niri_holds_back_is_presented_late(shell: Shell, quests
     """A change drawn while niri is held is said presented only once niri shows it, too late.
 
     The shell hears the line and draws the change at once, but niri, held, presents nothing, so
-    a measure taken at the shell's own frame would pass what Joel sees late.
+    a measure taken at the shell's own frame would pass what Joel sees late. Niri is held until
+    the shell shows the change, and then let go, so a change said presented before niri was let
+    go was timed by the shell's own frame: judged by order on one clock, not by how long.
     """
     after = quests_shown(shell)
     with launcher_on_niri.niri_held():
-        written = quests.told(added(), [])
-        # How long niri is held, as a compositor stalled behind a frame.
-        time.sleep(NIRI_HELD.total_seconds())
+        quests.told(added(), [])
+        shell.launcher_until(lambda shown: f"Kestrel {ADDED}" in shown["rows"])
+        released = time.monotonic() * 1000
     deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
     presented = updates_presented(shell, after, deadline)
-    shell.launcher_until(lambda shown: f"Kestrel {ADDED}" in shown["rows"])
     shell.close_launcher()
     quests.told([], [row["key"] for row in added()])
     assert presented, "the change was never said presented"
     change = presented[0]
-    held = NIRI_HELD.total_seconds() * 1000
-    assert change["at"] >= written + held, (
-        f"said {change}, presented before niri, held {held:.0f} ms from {written:.0f}, could"
-    )
-    assert change["at"] - change["from"] > launcher_on_niri.KEY_PACE_MS, (
-        f"a change niri held {held:.0f} ms was said presented within 50 ms: {change}"
+    assert change["at"] >= released, (
+        f"said {change}, presented before niri, held, was let go at {released:.0f}"
     )
 
 
@@ -6159,8 +6160,10 @@ def test_a_step_out_counts_the_rows_made_while_it_held(shell: Shell) -> None:
     assert holding is not None, "- out of Windows counted nothing as it held"
     made = {name: rows for name, rows in holding["rows"].items() if rows > 0}
     assert made, f"- out of Windows counted no rows made as it held: {holding}"
+    # Held after its key began, by order alone: how soon is a speed, which a loaded builder
+    # stretches, and no measure here holds it.
     until = timedelta(milliseconds=holding["untilHeld"])
-    assert timedelta(0) <= until < HELD_WITHIN, f"- out of Windows was held {until} from its key"
+    assert until >= timedelta(0), f"- out of Windows was held {until} before its key"
 
 
 def test_a_step_out_putting_words_back_is_timed_as_the_step(shell: Shell) -> None:
@@ -6295,7 +6298,7 @@ def moved_presented(shell: Shell, written: float, deadline: float) -> list[Json]
         moved = [
             one
             for one in presented
-            if one["place"] == "power" and one["from"] >= written - CLOCKS_APART_MS
+            if one["place"] == "power" and one["from"] >= written
         ]
         if moved:
             return moved

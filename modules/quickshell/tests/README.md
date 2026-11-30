@@ -19,4 +19,31 @@ repository's `tests/stand-ins/` and `tests/desktop/stand-ins/`.
 - `screen-picture/`: a shell showing the wallpaper's picture as its
   screen goes and comes back, as its README says.
 
+## Promises That Want a Measure
+
+No case here judges how long something took, by the test's clock or by
+the shell's own stamps: a builder's load stretches any bound, so such a
+case fails a right shell and proves nothing (Joel, 2026-11-29). A case
+proves what happened and in what order, through IPC or an event it waits
+for, and waits on time only as a guard against a hang.
+
+These promises are about speed, so they left the gate. Each wants a
+measure on a quiet machine, such as the GPU rig, and none is built yet.
+Each names the reading that would hold it:
+
+- A key pressed into an idle collection waits no longer than the
+  collection's longest slice, from its collected-idle lines' `longest`
+  and each key's wait once heard.
+- The margin cat steps in every frame it walks, about 50 a second, and
+  draws a typical frame in 4 ms or less, from walk.json's `stepped`
+  count and its `typical` frame.
+- The cat's glance holds about 375 ms, from 0.2 to 0.9 s between its pose
+  and its sitting again.
+- A pause's play ends within 2.5 s of beginning.
+- A key ends the cat's stroll, or its visit, within 1 s of the press.
+- A wake that waits on a frame from a stopped niri stops waiting within
+  300 ms, from the slice's length while niri is held.
+- The daemon presses a paste within 20 ms of the keys being let go, from
+  the stand-in's times of the release and the press.
+
 [1]: ../checks/

@@ -915,6 +915,22 @@ def niri_held() -> Iterator[None]:
         os.kill(held, signal.SIGCONT)
 
 
+@contextlib.contextmanager
+def cat_rests_held(shell: Shell) -> Iterator[None]:
+    """Hold the margin cat's rest on the keys from running out while what's done inside runs.
+
+    A case whose keys must come back before they rest on another column waits then on what
+    niri does, never racing the rest; let go, the rest runs whole from then
+    (modules/margin-cat/MarginCat.qml's holdRests).
+    """
+    cat = f"qs -p {shell.folder} ipc call cat holdRests"
+    shell.as_account(f"{cat} true")
+    try:
+        yield
+    finally:
+        shell.as_account(f"{cat} false")
+
+
 def laid_whole(path: Path, text: str) -> None:
     """Write a file whole, renamed into place as the harness writes a look (its writeWhole).
 
