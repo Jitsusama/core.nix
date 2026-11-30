@@ -929,8 +929,9 @@ import {
   // Where a line is knocked out round a name, it is said as two, ending
   // either side, since nothing is drawn there.
   // How many lines the canvas paints, by kind, said for the site's own
-  // checks: the lines across networks, of them the ties and the lines hung
-  // from a network of ties' knot, the talk arcs, the talk held, the
+  // checks: the lines across networks, of them the ties, those of the ties
+  // that run from a folded ground, and the lines hung from a network of
+  // ties' knot, the talk arcs, the talk held, the
   // talk with two ends to draw (talk inside one folded network has one),
   // the feedings, how many networks are folded into their grounds, and the
   // widest line the last frame stroked and the widest mark of a cell, each
@@ -938,6 +939,7 @@ import {
   groundEl.painted = () => ({
     across: (groundLayers[1] || []).length,
     ties: (groundLayers[1] || []).filter((l) => l.cls.includes("m-ties") && !l.cls.includes("hung")).length,
+    tiesFromFolds: (groundLayers[1] || []).filter((l) => l.fromFold && !l.cls.includes("hung")).length,
     hung: (groundLayers[1] || []).filter((l) => l.cls.includes("hung")).length,
     talk: talkLayer.length,
     talks: talkLayer.map((t) => t.cls),
@@ -1460,7 +1462,7 @@ import {
           joins.add(pair);
           if (part(ka) !== part(kb)) partOf.set(part(ka), part(kb));
           link(crossAdj, ka, kb);
-          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), hung ? " hung" : "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key) });
+          cross.push({ tag: "path", ...inked("m-cross m-ties", () => near.shared.has(n.key), hung ? " hung" : "", true, true), w: crossWeight(n.cells.length), line: opens(curve(pa, pb, 0.18), "net", n.key), fromFold: ka.startsWith("h:") || kb.startsWith("h:") });
         };
         for (const [a, b] of n.ties) {
           const [one, other] = [m.byAddress.get(a), m.byAddress.get(b)];
