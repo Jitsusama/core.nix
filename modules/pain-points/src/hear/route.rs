@@ -437,8 +437,7 @@ pub fn finding_held(
         said.push_str(
             " If it was no hurt, say why with pain-points test --miss AT --none \"why\", AT \
              being its misses line's time; that closes it, and Joel reads the why on \
-             cadence's card. Where it finds no misses line, as for a cell kept apart, your \
-             answer alone settles it.",
+             cadence's card.",
         );
     }
     if pains.iter().any(|pain| !stall(pain) && pain.void) {
