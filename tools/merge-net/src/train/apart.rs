@@ -70,14 +70,8 @@ pub(super) enum Found {
 /// The red candidate's riders, as `cut` merged them, and the commit it
 /// was cut on, in the train's `checkout`.
 pub(super) struct Riders<'a> {
-    /// The train's checkout, at the candidate.
-    pub checkout: &'a Path,
-    /// The commit the candidate was cut on.
-    pub base: &'a str,
-    /// The candidate.
-    pub candidate: &'a str,
-    /// Where the candidate's gate wrote its words.
-    pub log: &'a Path,
+    /// The candidate, where it was cut and what its gate said.
+    pub red: &'a flaky::Red<'a>,
     /// Each rider the candidate merged, in the order it merged them.
     pub riding: &'a [Merging],
     /// Every test main's quarantine at the base lists, or why it didn't
@@ -107,10 +101,11 @@ pub(super) fn find(
         Err(why) => return Found::Unfound(why),
     };
     let wanted: Vec<&str> = checks.iter().map(String::as_str).collect();
+    let red = riders.red;
     println!(
         "merge-net: the train builds {} for each of the candidate {}'s {} riders apart",
         checks.join(", "),
-        short(riders.candidate),
+        short(red.candidate),
         riders.riding.len()
     );
     let late = || {
@@ -123,8 +118,8 @@ pub(super) fn find(
         if Instant::now() >= riders.until {
             return None;
         }
-        let log = super::folder(root).join(format!("{}-apart-{named}.log", riders.candidate));
-        let (code, words) = lent.build(riders.checkout, ".", &log, &wanted, commit);
+        let log = super::folder(root).join(format!("{}-apart-{named}.log", red.candidate));
+        let (code, words) = lent.build(red.checkout, ".", &log, &wanted, commit);
         Some((flaky::at_base(code, &words), log))
     };
     if let Err(why) = git(&[
@@ -133,11 +128,11 @@ pub(super) fn find(
         "--force",
         "-B",
         "train-apart",
-        riders.base,
+        red.base,
     ]) {
         return Found::Unfound(format!("the base didn't check out: {why}"));
     }
-    match build(riders.base, "base") {
+    match build(red.base, "base") {
         None => return Found::Unfound(late()),
         Some((Gated::Passed, _)) => {}
         Some((Gated::Red, _)) => return Found::Unfound("the base fails them too".to_owned()),
@@ -148,7 +143,7 @@ pub(super) fn find(
     let mut breaking = Vec::new();
     let mut passed = 0;
     for rider in riders.riding {
-        let Ok(commit) = alone(git, riders.base, rider) else {
+        let Ok(commit) = alone(git, red.base, rider) else {
             continue;
         };
         let head = short(&rider.head);
@@ -179,14 +174,15 @@ pub(super) fn find(
 /// named, none a VM test or one the riders added, and none main's
 /// quarantine lists; or why they can't be built apart.
 fn failed_checks(riders: &Riders<'_>, lent: &dyn Lent) -> Result<Vec<String>, String> {
-    let words = super::words_of(riders.log);
+    let words = super::words_of(riders.red.log);
     let failed = flaky::failed_derivations(&words)
         .filter(|failed| !failed.is_empty())
         .ok_or_else(|| "its words name no failed check".to_owned())?;
     let built = flaky::built(&words);
     let added = flaky::added(&words);
-    let named = |others: &[String]| lent.named(riders.checkout, ".", others);
-    let needs = |checks: &[String]| lent.needs(riders.checkout, ".", checks);
+    let checkout = riders.red.checkout;
+    let named = |others: &[String]| lent.named(checkout, ".", others);
+    let needs = |checks: &[String]| lent.needs(checkout, ".", checks);
     let asked = flaky::Asked {
         named: &named,
         needs: &needs,
@@ -257,20 +253,8 @@ fn alone(
     rider: &Merging,
 ) -> Result<String, String> {
     git(&["checkout", "--quiet", "--force", "-B", "train-apart", base])?;
-    let merged = git(&[
-        "merge",
-        "--quiet",
-        "--no-ff",
-        "--no-edit",
-        "-m",
-        &rider.subject,
-        "-m",
-        &rider.title,
-        &rider.head,
-    ]);
-    if let Err(why) = merged {
-        git(&["merge", "--abort"])?;
-        return Err(why);
+    if !super::merge_one(git, rider)? {
+        return Err(format!("{} conflicts with the base", short(&rider.head)));
     }
     git(&["rev-parse", "HEAD"])
 }
