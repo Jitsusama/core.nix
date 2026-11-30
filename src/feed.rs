@@ -1081,13 +1081,25 @@ mod tests {
         let second = github.feed_beside(&items, &cells, "work", at(NOW), slack.heard(), |_| {
             panic!("a change fed by Slack was said again by GitHub")
         });
-        assert!(second.fed.is_empty());
+        assert_eq!(
+            fed_cells(&second.fed),
+            [] as [&str; 0],
+            "GitHub said what Slack fed"
+        );
         // Slack's message read, its change goes from Slack's items; GitHub
         // still names it, and doesn't say it again.
         let gone = slack.feed_beside(&[], &cells, "work", at(NOW), github.heard(), |_| true);
-        assert!(gone.fed.is_empty());
+        assert_eq!(
+            fed_cells(&gone.fed),
+            [] as [&str; 0],
+            "a read message fed again"
+        );
         let still = github.feed_beside(&items, &cells, "work", at(NOW), slack.heard(), |_| true);
-        assert!(still.fed.is_empty(), "GitHub fed {:?}", still.fed);
+        assert_eq!(
+            fed_cells(&still.fed),
+            [] as [&str; 0],
+            "GitHub said again what Slack fed"
+        );
         // Gone from both and back, it's fed again, once.
         github.feed_beside(&[], &cells, "work", at(NOW), slack.heard(), |_| true);
         let back = slack.feed_beside(&items, &cells, "work", at(NOW), github.heard(), |_| true);
