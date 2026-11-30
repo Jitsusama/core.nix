@@ -1,18 +1,5 @@
 [
   {
-    "at": 1794421209,
-    "commit": "042387bc604aa8b10fbf53100b0230c1f552e504",
-    "due": "2026-11-25",
-    "due_why": "Its owner, 2DZF5Z, given it by the orchestrator on 22 Nov after its date of 21 Nov passed with it failing 6 of the 39 net runs from 20 Nov 19:27 to 22 Nov 05:23 UTC. In all six, calendars_from_now pressed Return on Date's Calendars while that row still read Calendars with an ellipsis, asking, just after timekeeping.socket started again, and that row's Return only closed, so the launcher closed under Joel's way to the calendars. Ask 203 (#6078) makes Return on it step in, to a place the calendars fill as they come, which the-launcher-names-the-parts-it-builds proves on every run in Qt's engine; with a drop-in giving timekeeping.service ExecStartPre=sleep 15, run by run-subtests, the old launcher fails at that Return and the new one passes. It comes off once twenty net runs in a row after the fix exit 0, counted by exit code, since a failure only here is recorded as passed: at 6 in 39, twenty pass by luck about one time in thirty. A launcher closed at that Return means the fix is wrong. A wait for the four calendars that runs out, its 60 s covering the reader's start, means the fix is wrong if the journal says 'calendars held' at any point after the socket started again while the step still holds no rows, and a slow or hung reader if it doesn't; back at Date means the reader refused. Only a closed launcher and an answer that never filled the step count against the fix; any other failure restarts the count. If twenty in a row haven't passed by the end of 24 Nov UTC, its owner moves the due and sends the new one before this one passes. Firmware, listed beside it, came off on 22 Nov: all seven net runs after #5869 passed it, six exiting 0 and one failing only the time here. While it stands, nothing catches a change that breaks what the subtest checks: Date's calendars with the reader gone and back, the clock's figures, chrony's servers and their drawers, Time with chronyd stopped, and Time keeping one Clock when its reader answers late",
-    "owner_pr": 3304,
-    "owner_session": "2DZF5Z",
-    "reason": "failed, then passed, at 042387bc604a",
-    "subtests": [
-      "test_the_time_here_says_how_the_clock_is_kept"
-    ],
-    "test": "vm-desktop-launcher-answers"
-  },
-  {
     "at": 1794631096,
     "commit": "580dc8dbd5803c7bea2650e02ecb099ec1408af3",
     "due": "2026-12-01",
@@ -25,46 +12,6 @@
       "test_a_call_loses_little"
     ],
     "test": "vm-a-call-keeps-its-packets"
-  },
-  {
-    "at": 1795057672,
-    "commit": "7030d16c46ae51a01fbba1097171a051925097cb",
-    "due": "2026-11-28",
-    "due_why": "Its owner, the shaper's, found the cause on 23 Nov, and its fix, the client's second core, landed that day in #6254 (b0e93c56); the net runs counted since it decide by 2026-11-27 18:00 EST, a day before its due, whether it comes off. The test's client ran on one core: at b18b11bc945b its CAKE sent under the shaper's limit with data waiting and its kernel said htb had too many events, so the shaper, reading the client's own sending as the line's, cut again a second after its first cut, to 5391, and learned a plateau of 5280 to hold under, a median of 5016. The shaper climbs only while the client carries three quarters of its limit, so a client that falls behind drifts toward such a plateau instead, which is how the halved rate stayed low after the link came back. Neither is the shaper's on a real line: the owner's record of 22 Nov holds 1,312 cuts, and none of the 11 that came within 3 s of the one before stacked downward. The fix gives the client a second core, and a passing run prints its median, each reading's rate beside what the link's queues sent and held waiting, naming a client that fell behind, and the climb, from what rate and how long. It comes off once twenty net runs in a row after the fix exit 0 and their printed medians, readings and climbs show no client falling behind: at the 8 in 61 rate of 16 to 19 Nov ten pass by luck one time in four, but at the one failure in 30 seen since, twenty pass by luck about half the time, so the count alone can't show a fix. A red run past the seventh run after the fix, which starts the count again, moves the due. 8 of 61 net runs from 16 to 19 Nov exited 1, and each of the six whose logs remain held the upload under 6000, three failing here at medians of 5754 to 5887 and three timing out in a fixture, once never finding the connection in 90 s, at 4158, and twice never climbing back past 6000 from the halved rate in 120 s, once reaching 4880, as one failing here did too, still at 3923. While it stands, a run whose failed subtests are all listed, any of this one and the entry below's two, is excused whole, the net naming a subtest whose fixture timed out as failed, and so is one that loses its machine after them, its later lines dropped, but one cut off at its time limit names no subtest and is excused by nothing; a timeout in loaded names all six and isn't excused. Every other check in this subtest goes unguarded, among them its 8800 ceiling, answered pings, 80 ms ping bound, pings ending within 60 s and the shaper's status file being there",
-    "owner_pr": 5615,
-    "owner_session": "6EAC3DA6",
-    "reason": "failed on main at 89dc01f5ad2a twice, 3c36b575e846, 38063460e6a0, e3932cb77356 twice and 7030d16c46ae twice, passing between; #5615, the Mycelium lock where the net last met it, didn't cause it",
-    "subtests": [
-      "test_finds_the_connection"
-    ],
-    "test": "vm-the-connection-stays-quick"
-  },
-  {
-    "at": 1795244109,
-    "commit": "b18b11bc945b6bb13b41ae946fa3b170454acbee",
-    "due": "2026-11-28",
-    "due_why": "Its owner, the shaper's, found its cause with the entry above's on 23 Nov, and the same fix, the client's second core, landed that day in #6254 (b0e93c56): the returned fixture these two share timed out at b18b11bc945b, never climbing back past 6000 in 120 s, in the run in which test_finds_the_connection held a median of 5016 under its floor, since a client that falls behind its limit drifts toward the plateau it learned rather than climbing. It comes off with the entry above, on the same printed medians and climbs and the same twenty runs. While it stands, a run whose failed subtests are any of these two and test_finds_the_connection is excused whole, so nothing catches the shaper not climbing back after the link returns, eth2 not taking eth1's rate, the recorder not counting eth2, or the upload not held under the halved rate on a second link. Before test_second_link's own fix, a finally apart from the second core, it put the rig back only at its end, so failing before eth2's uploads started left eth1's stopped, and failing in its halved hold left eth2's uploads running on a halved connection, either way failing test_unshaped after it, unexcused. That finally stops eth2's uploads, restores the full connection and restarts eth1's uploads whatever happens",
-    "owner_pr": 5953,
-    "owner_session": "6EAC3DA6",
-    "reason": "failed, then passed, at b18b11bc945b",
-    "subtests": [
-      "test_climbs_back",
-      "test_second_link"
-    ],
-    "test": "vm-the-connection-stays-quick"
-  },
-  {
-    "at": 1795335524,
-    "commit": "a60435126103b2901210023deae7a9bda4bfe616",
-    "due": "2026-11-27",
-    "due_why": "Its owner, ISXEG8, who owns the fence's strength, took it on 24 Nov from the orchestrator. The subtest it names is an X11 window of Joel's taking the focus, and past it the secret copy's phase, split on 24 Nov from test_a_fenced_command_reads_no_secret_copy_through_x11, which isn't listed and fails the net's run as any subtest does. That one asserts in every run the line saying the fence's walls held, which are tried before any window takes the focus; where the satellite's two steps held, it asserts the script ended clean, and where one didn't, it takes only that step's own failure as the ending, 'niri focused no X11 window' or, past the focus, 'Joel's own X11 client didn't read his copy', so a run stopped at either fails the listed subtest alone and any other failure fails the unlisted one too. The precondition failed 6 of the net's 62 runs from 20 to 23 Nov, at a60435126103, 40c0beb33200 twice, ad1d4fc0cfb4, b5acf904044f and 3bdb3ff3d5ab, each with the script's 'niri focused no X11 window' and never a line of the fence's: xlogo opened and niri focused no window for a minute, and the satellite's log met xlogo's window only as the test killed it, saying it couldn't get the pid of a window whose program had gone. Of the 45 net logs still kept at 09:30 on 24 Nov, the 4 failures among them say that and never 'No last focused toplevel', the 37 other runs that reached the satellite say 'No last focused toplevel' and never the pid line, and 4 cut short have no satellite lines. Reading xwayland-satellite, xcb queues the events it reads while a request waits for a reply, and the main loop then polls the socket over them, so the window's CreateNotify waited for the next event; upstream fixed that in 779151fdfc, which modules/niri/drain-buffered-events.patch backports. It comes off once twenty net runs in a row after that patch merges pass this subtest, about a day and a half at the net's 62 runs in four days. The count only shows nothing else broke: at 6 in 62, twenty pass by luck about one time in eight, and the evidence for the fix is upstream's diagnosis, which the logs above fit. Any failure of this subtest resets the count, its log kept or not; a run red only elsewhere neither counts nor resets it. Its owner reads the net's logs of this test each day while the entry stands, and each failing run's log the day it fails. On any reset its owner moves the due and says why. One whose satellite log says it couldn't get the window's pid failed the same way, so the patch didn't fix the cause, and its owner finds it. Any other failure of it, a crash of the satellite or the test's own error among them, is its owner's to fix forward that day, or to revert the patch through the gate when the patch caused it. Taking the entry off alone reverts nothing. While it stands, a run stopped at either of the satellite's steps still proves every wall of the fence's, since refusing a connection owes nothing to what the clipboard holds, but with no secret copy on it, so in those runs alone nothing that blocks a merge catches Joel's own X11 client no longer reading his copies through the satellite",
-    "owner_pr": 6062,
-    "owner_session": "ISXEG8",
-    "reason": "failed, then passed, at a60435126103",
-    "subtests": [
-      "test_an_x11_window_of_joels_takes_the_focus"
-    ],
-    "test": "vm-desktop-keeps-copies"
   },
   {
     "at": 1795369415,
@@ -117,30 +64,6 @@
       "test_work_put_first_outruns_the_jobs"
     ],
     "test": "vm-a-hidden-queue-is-taken-back"
-  },
-  {
-    "at": 1795445399,
-    "commit": "3bdb3ff3d5ab32229543c192d0af39f7a83d9dc4",
-    "due": "2026-11-25",
-    "owner_pr": 6189,
-    "owner_session": "orchestrator",
-    "reason": "failed, then passed, at 3bdb3ff3d5ab",
-    "subtests": [
-      "test_the_first_step_into_landed_after_a_start_makes_no_landings_row_anew"
-    ],
-    "test": "an-agents-return-does-its-harmless-act-on-niri"
-  },
-  {
-    "at": 1795566013,
-    "commit": "943f05c672ef627c18bc8304fe8703bd8f5d9d77",
-    "due": "2026-11-27",
-    "owner_pr": 6365,
-    "owner_session": "orchestrator",
-    "reason": "failed, then passed, at 943f05c672ef",
-    "subtests": [
-      "test_what_in_slack_wants_joel_is_counted_in_now_and_never_an_old_count"
-    ],
-    "test": "vm-desktop-launcher-reads-mail"
   },
   {
     "at": 1795490696,
