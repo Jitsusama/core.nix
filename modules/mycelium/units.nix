@@ -14,12 +14,17 @@
   linuxNode =
     name: description: words: key: held:
     let
-      # Every store path the node's words name: its build, lend, kit and
-      # serves, written into one file so that rooting it keeps them all.
-      holds = pkgs.writeText "${name}-holds" (lib.concatStringsSep "\n" words);
+      start = lib.escapeShellArgs words;
+      # The node's start written whole into one file, which refers to
+      # every store path it names, its build, lend and kit among them, so
+      # rooting it keeps them all. What it serves is read through the
+      # config folder, outside the store, so the generation keeps that.
+      holds = pkgs.writeText "${name}-holds" start;
       store = lib.getExe' (
         if config.nix.package != null then config.nix.package else pkgs.nix
       ) "nix-store";
+      timeout = lib.getExe' pkgs.coreutils "timeout";
+      root = "%S/mycelium/${name}.running";
       unit = {
         Description = description;
         Wants = lib.optional (key != null) "${key}.socket";
@@ -33,9 +38,13 @@
         # gone. Each start roots what it names in the node's own state
         # folder, replacing the last start's root, so the files stay until
         # the next start reads newer ones. A failed root is said in the
-        # journal and the node starts anyway, as it did before.
-        ExecStartPre = "-${store} --add-root %S/mycelium/${name}.running --realise ${holds}";
-        ExecStart = lib.escapeShellArgs words;
+        # journal and the node starts anyway, as it did before; one held
+        # up by a stuck daemon is given up after 30 s, inside systemd's
+        # start timeout, rather than keeping the node down. Its stop lets
+        # the root go, so a node that has stopped keeps nothing alive.
+        ExecStartPre = "-${timeout} 30 ${store} --add-root ${root} --realise ${holds}";
+        ExecStopPost = "-${lib.getExe' pkgs.coreutils "rm"} -f ${root}";
+        ExecStart = start;
         Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
         # The node lets go of the sessions it carried when told to stop,
         # and redials a dropped link itself. It is started again however

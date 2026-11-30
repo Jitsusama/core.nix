@@ -2272,7 +2272,7 @@ in
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -2367,18 +2367,24 @@ in
             && !(node.Unit ? BindsTo)
             && !(node.Unit ? Requires);
           # A kept node roots what its start names, under its own name in
-          # the state folder, and a failed root never stops it starting.
+          # the state folder, from a file holding its start word for word,
+          # so every store path the start names is kept; a failed or stuck
+          # root never stops it starting, and its stop lets the root go.
           roots =
             services: name:
             let
-              root = services.${name}.Service.ExecStartPre or "";
-              said = "/bin/nix-store --add-root %S/mycelium/${name}.running --realise ";
+              service = services.${name}.Service;
+              root = service.ExecStartPre or "";
+              free = service.ExecStopPost or "";
+              running = "%S/mycelium/${name}.running";
+              start = pkgs.writeText "${name}-holds" (toString service.ExecStart);
+              said = "/bin/nix-store --add-root ${running} --realise ${start}";
             in
-            lib.all (holds: holds root) [
-              (lib.hasPrefix "-/nix/store/")
-              (lib.hasInfix said)
-              (lib.hasSuffix "-${name}-holds")
-            ];
+            lib.hasPrefix "-/nix/store/" root
+            && lib.hasInfix "/bin/timeout 30 /nix/store/" root
+            && lib.hasSuffix said root
+            && lib.hasPrefix "-/nix/store/" free
+            && lib.hasSuffix "/bin/rm -f ${running}" free;
           # The node's unit with ITS words over its own, which `kept` must
           # refuse, so it is shown to read each word it is given.
           unkept =
@@ -3078,6 +3084,8 @@ in
         && kept home.systemd.user.services "mycelium-other"
         && kept bothLinux "mycelium"
         && kept bothLinux "mycelium-other"
+        # Each kept node roots what it starts with, which no generation
+        # keeps once five newer ones and a collection have passed.
         && roots home.systemd.user.services "mycelium"
         && roots bothLinux "mycelium-other"
         && unkept (unit: removeAttrs unit [ "X-SwitchMethod" ])

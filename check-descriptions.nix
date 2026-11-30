@@ -2875,7 +2875,9 @@
     kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
     cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
     X-RestartIfChanged, has no restart triggers, isn't
-    part of or bound to another unit, and requires no unit;
+    part of or bound to another unit, and requires no unit; each kept node roots, as it starts
+    and for at most 30 s, a store file holding its start word for word, which keeps every store
+    path the start names past its own generation, and lets that root go as it stops;
     no unit of either account, the balance reader's included,
     has After= on a node, which leaves the state folder's mover, ordered before them; the
     lending node
