@@ -108,9 +108,12 @@ fn a_key_pinned_to_no_realm_fails_rather_than_being_asked_wrongly() {
 
 #[test]
 fn a_pinned_line_clap_refuses_fails_rather_than_being_asked_wrongly() {
-    // A key line a newer mycelium wrote, or one mistyped by hand, is this
-    // machine's line, not the dialler's words, and the dialler passes the
-    // code on; typed here, the same words are asked wrongly.
+    // A key line a newer mycelium wrote, with a word this one lacks after
+    // `ssh`, is this machine's line, not the dialler's words, and the
+    // dialler passes the code on; typed here, the same words are asked
+    // wrongly. A line clap refuses before it reaches `ssh`, as one naming
+    // no command or one with a flag this mycelium lacks before `ssh`,
+    // still ends 64: a pinned line carries only `--realm` there.
     let words = ["--realm", "work", "ssh", "--from", "kestrel", "--newer"];
     let run = |original: Option<&str>| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
