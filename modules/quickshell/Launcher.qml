@@ -9564,10 +9564,12 @@ Scope {
             root.idleHeld = held;
         }
 
-        // Have each slice of a kept opening's waking wake one source alone,
-        // or as many as its budget holds again (wakeAlone).
+        // Have each source a kept opening wakes charge its slice the whole
+        // budget, or the time it took again (wakeAlone); only a shell
+        // that reports takes it.
         function wakeEachAlone(alone: bool): void {
-            root.wakeAlone = alone;
+            if (Options.reports)
+                root.wakeAlone = alone;
         }
 
         // When each of the last keys, typed or arrowed, was pressed, when
@@ -13114,9 +13116,10 @@ Scope {
     property real wakeBegan: 0
     // Half a frame, so a slice and its frame's drawing fit in one.
     readonly property real wakeBudget: 8
-    // Whether each slice wakes one source alone, as if each spent the whole
-    // budget, for a test to see every slice but the last say it ended on
-    // its budget however quick the builder (wakeEachAlone).
+    // Whether each source woken is charged the whole budget rather than
+    // the time it took, for a test to see slices end on their budget
+    // however quick the builder, and see none if the budget's never
+    // held (wakeEachAlone).
     property bool wakeAlone: false
     // Which wait for the next slice is the live one, so the frame and the
     // fallback after it (wakeFallback) wake it once between them.
@@ -13201,7 +13204,7 @@ Scope {
                 return;
             }
         }
-        const budget = typed !== "" ? Infinity : wakeAlone ? 0 : wakeBudget;
+        const budget = typed === "" ? wakeBudget : Infinity;
         const began = KeyTimes.now();
         const slice = [];
         const from = began - wakeBegan;
@@ -13210,9 +13213,10 @@ Scope {
         // time.
         let spent = false;
         while (wakeQueue.length > 0) {
-            // Each slice wakes one at least, so one begun past its budget
-            // still moves the queue on.
-            if (slice.length > 0 && KeyTimes.now() - began >= budget) {
+            // Held to its budget as each source charged it whole, for a
+            // test (wakeAlone), or on the clock.
+            const charged = wakeAlone ? slice.length * wakeBudget : KeyTimes.now() - began;
+            if (charged >= budget) {
                 spent = true;
                 break;
             }

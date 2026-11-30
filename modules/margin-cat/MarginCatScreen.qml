@@ -268,6 +268,10 @@ PanelWindow {
     property var resumedAt: []
     property var releasedAt: []
     property var walkHolds: []
+    // Said as a hold opens or ends, so a check hears a walk set off held
+    // under the card, before its first step, by the cat's word (say's
+    // walkHeld) rather than a wait.
+    onWalkHoldsChanged: say()
     function unheld(): void {
         heldBegun = 0;
         heldAt = -1;
@@ -1926,6 +1930,10 @@ PanelWindow {
             // Whether it's held still under the launcher's card, which
             // what Joel's hand set off never is.
             stilled: window.stilled && !window.byHand,
+            // Whether a walk is under way with its hold under the card
+            // open, a walk set off there held before it takes a step.
+            walkHeld: going !== null && walkHolds.length > 0
+                && walkHolds[walkHolds.length - 1].released === null,
             landed: window.landedOn,
             yarn: yarnLies ? { x: yarnAt.x, y: yarnAt.y } : null,
             // Whether the puppy's drawn, visiting or fading where a key

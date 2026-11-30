@@ -2306,7 +2306,8 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
     each key in that time waiting on them (2026-11-10). A slice ends once it's run past its
     budget, so every one but the last says it did, and each source wakes once. A quick builder
     wakes them all in one slice, which would leave no slice but the last to say so, so each
-    slice here wakes one alone (wakeEachAlone), as if each spent the whole budget.
+    source here charges its slice the whole budget (wakeEachAlone): a slice held to its budget
+    wakes one, and one that isn't wakes more.
     """
     woke: list[Json] = []
     shell.as_account(shell.ipc("wakeEachAlone", "true"))

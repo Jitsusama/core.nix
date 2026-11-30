@@ -505,7 +505,9 @@ def test_a_walk_set_off_under_the_launcher_waits_for_it_to_close(shell: Shell) -
         shell.as_account(f"{counting(shell)} start")
         early = steps(shell, since)
     assert not early, f"the cat stepped with its rest held under the launcher: {early[:3]}"
-    time.sleep(RESTS + HELD)
+    # Let go, the rest runs whole and sets the walk off under the card, held from its start,
+    # which the cat says before any step; closing before then would see a walk set off after.
+    heard(shell, lambda report: bool((placed(report) or {}).get("walkHeld")), since)
     drew, drawn = cat_frames_of_its_own(shell)
     under = steps(shell, since)
     # The walk before tells of itself as this one sets off, under the card, so this one's
@@ -713,7 +715,7 @@ def ride_back_held(shell: Shell, first: Json, third: Json, sat_at: float) -> Non
     held = still[0]["x"]
     # The scroll it heard of last before the keys came back, the scroll away, as the shell
     # dated it, so one it hears after can be told from it on the shell's own clock.
-    away: float | None = still[-1].get("scrollBegan")
+    away_began: float | None = still[-1].get("scrollBegan")
     back = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {third['id']}")
     sits_over(shell, third, back)
@@ -731,10 +733,10 @@ def ride_back_held(shell: Shell, first: Json, third: Json, sat_at: float) -> Non
     ]
     rode = [at for at in back_on if abs(at["drawn"]["x"] - at["x"]) >= 1]
     if not rode:
-        seated_as_heard_late(back_on, held, away)
+        seated_as_heard_late(back_on, held, away_began)
         return
     # A ride on a scroll it never heard is a guess at one, not niri's scroll back carrying it.
-    heard_the_scroll_back(rode[0], away)
+    heard_the_scroll_back(rode[0], away_began)
     # Drawn short of its seat by what's left of the scroll back, as its window is, from where
     # it was held: never set off from elsewhere, nor ahead of its window.
     scroll = rode[0]["x"] - held
