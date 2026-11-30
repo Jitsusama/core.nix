@@ -233,6 +233,16 @@ for shell in "$@"; do
   [[ ${words} == "${former_words}" ]] ||
     fail "under ${name} gave node ${words} with only the former entry"
 
+  # A harness holding both, as every one since the .mjs does: node is given
+  # the .mjs, which starts the stripped-source cache before the .ts loads.
+  fresh
+  touch "${former}"
+  run GIVEN_TEMPORARY="${given}" || fail "under ${name} failed with both entries"
+  rm "${former}"
+  words=$(<"${work}/words")
+  [[ ${words} == "${expected_words}" ]] ||
+    fail "under ${name} gave node ${words} with both entries"
+
   # A temporary folder that isn't the account's alone is refused, rather
   # than putting the host's socket where another may reach it.
   refused "no temporary folder" ""
