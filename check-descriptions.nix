@@ -780,6 +780,10 @@
     the XPS 14's account gives call-transcripts its summarizer, on the GPU, and a graphical machine
     whose hardware names no device for it gives none, so never fetches the model
   '';
+  calls-heard-starts-only-in-a-persons-session-with-sound = ''
+    calls-heard is wanted by each session alone, kept from system accounts, started only where a
+    PipeWire socket is, pulls in no PipeWire unit, and is started, never restarted, at a switch
+  '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests
   '';

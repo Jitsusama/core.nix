@@ -77,6 +77,36 @@
     holds "system-accounts-start-no-persons-services"
       "every account's manager starts these, a system account's too, with no ConditionUser saying whose they are: ${lib.concatStringsSep ", " found}"
       (found == [ ]);
+  # calls-heard's unit took five review rounds to shape (modules/shaper's
+  # nixos.nix says why each part is so), and each wrong shape still
+  # evaluates: one naming a PipeWire unit starts PipeWire in system
+  # accounts' managers, since systemd queues it before ConditionUser is
+  # read; one restarting it at a switch flaps a call on; one with no
+  # socket to read fails every 2s for good.
+  calls-heard-starts-only-in-a-persons-session-with-sound =
+    let
+      unit = exampleLaptop.config.systemd.user.services.calls-heard;
+      activation = exampleLaptop.config.system.userActivationScripts.calls-heard;
+      script = if builtins.isString activation then activation else activation.text;
+      pulled = lib.filter (lib.hasPrefix "pipewire") (
+        unit.bindsTo ++ unit.requires ++ unit.requisite ++ unit.wants ++ unit.partOf ++ unit.upholds
+      );
+      wrong =
+        lib.optional (pulled != [ ]) "it pulls in ${lib.concatStringsSep ", " pulled}"
+        ++ lib.optional (unit.wantedBy != [ "default.target" ]) "the session doesn't alone want it"
+        ++ lib.optional (
+          unit.unitConfig.ConditionUser or null != "!@system"
+        ) "it isn't kept from system accounts"
+        ++ lib.optional (
+          unit.unitConfig.ConditionPathExists or null != "%t/pipewire-0"
+        ) "it starts where no PipeWire socket is"
+        ++ lib.optional (
+          !(lib.hasInfix " start calls-heard.service" script) || lib.hasInfix "restart" script
+        ) "a switch doesn't start it, or restarts it";
+    in
+    holds "calls-heard-starts-only-in-a-persons-session-with-sound"
+      "calls-heard's unit is shaped wrong: ${lib.concatStringsSep "; " wrong}"
+      (wrong == [ ]);
   example-apple-laptop = evaluates "example-apple-laptop" (
     import ./apple-laptop.nix {
       core = self;
