@@ -18,7 +18,11 @@
 //! outputs are in this machine's store, so an evaluation alone proves
 //! nothing. A record speaks for its own head alone, unlike a pass: a
 //! rebase onto a main that moved nixpkgs keeps the change's patch but
-//! changes the kernel it builds, which no one has built yet.
+//! changes the kernel it builds, which no one has built yet. For the same
+//! reason a head whose base main has since moved nixpkgs past waits to be
+//! rebased, recorded or not, since its merge would build the newer kernel.
+//! Only `flake.lock`'s nixpkgs counts here; main moving a kernel patch or
+//! an overlay since the base still lets a record through.
 //!
 //! The record is the caller's word that `DRV` is its machine's system
 //! evaluated with core at the head: `built` checks the derivation is a
@@ -29,7 +33,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use crate::state::{self, short};
-use crate::{gated, git, rules};
+use crate::{gated, git, git_at, rules};
 
 /// Record that the system `drv` was built with the change at the branch's
 /// head.
@@ -136,14 +140,95 @@ pub fn needed(records: &[String], files: &[String]) -> Vec<String> {
     needed
 }
 
-/// Why a change that moves `needed` may not merge yet, when no system was
-/// recorded built with it at `head`, or `None` when it may.
-pub fn refused(needed: &[String], head: &str) -> Option<String> {
-    refused_in(&state::State::from_env().root, needed, head)
+/// Why a change that moves `needed` may not merge onto `main` yet, when no
+/// system was recorded built with it at `head`, or main moved nixpkgs since
+/// `head`'s base, or `None` when it may.
+pub fn refused(needed: &[String], head: &str, main: &str) -> Option<String> {
+    if needed.is_empty() {
+        return None;
+    }
+    let lock = nixpkgs_moved(Path::new("."), head, main);
+    let root = state::State::from_env().root;
+    refused_in(&root, needed, head, &lock)
 }
 
-fn refused_in(root: &Path, needed: &[String], head: &str) -> Option<String> {
-    if needed.is_empty() || recorded(root, head).is_some() {
+/// Why a system built at `head`, in the repo at `repo`, can't speak for its
+/// merge onto `main`: main moved `flake.lock`'s nixpkgs since their merge
+/// base, or git can't say whether it did. A system built behind such a main
+/// builds an older nixpkgs than the merge holds, so the merge compiles a
+/// kernel nobody built, as the round on #6990 found. Only nixpkgs counts,
+/// since the kernel is built from it, and an input such as mycelium moves
+/// many times a day. Main's moves are asked, not the change's against main,
+/// since a change may bump nixpkgs itself. The node read is the one the
+/// lock's root names as its nixpkgs input, so a renamed node is followed.
+fn nixpkgs_moved(repo: &Path, head: &str, main: &str) -> Lock {
+    let nixpkgs = |at: &str| -> Result<serde_json::Value, String> {
+        let lock = git_at(repo, &["show", &format!("{at}:flake.lock")])?;
+        let said: serde_json::Value = serde_json::from_str(&lock)
+            .map_err(|error| format!("{}'s flake.lock doesn't read: {error}", short(at)))?;
+        let node = said["nodes"]["root"]["inputs"]["nixpkgs"]
+            .as_str()
+            .ok_or_else(|| format!("{}'s flake.lock names no nixpkgs at its root", short(at)))?;
+        let locked = &said["nodes"][node]["locked"];
+        if locked.is_null() {
+            return Err(format!("{}'s flake.lock locks no node {node}", short(at)));
+        }
+        Ok(locked.clone())
+    };
+    let asked = git_at(repo, &["merge-base", main, head])
+        .and_then(|base| Ok((nixpkgs(&base)? != nixpkgs(main)?, base)));
+    match asked {
+        Ok((false, _)) => Lock::Kept,
+        Ok((true, base)) => Lock::Moved(format!(
+            "main moved nixpkgs in flake.lock since {}, {}'s base",
+            short(&base),
+            short(head)
+        )),
+        Err(error) => Lock::Unread(error),
+    }
+}
+
+/// What main did with nixpkgs since a head's base, as `nixpkgs_moved` read it.
+#[derive(Debug, PartialEq, Eq)]
+enum Lock {
+    /// Main locks the nixpkgs the base did.
+    Kept,
+    /// Main moved it, as said.
+    Moved(String),
+    /// Either lock couldn't be read, for the reason given.
+    Unread(String),
+}
+
+/// Why a change that moves `needed` may not merge at `head`, given what
+/// main did with nixpkgs since its base (`lock`), or `None` when it may. A
+/// head behind a moved nixpkgs is told to rebase before it builds, record
+/// or not, so it pays for one long build rather than two.
+fn refused_in(root: &Path, needed: &[String], head: &str, lock: &Lock) -> Option<String> {
+    if needed.is_empty() {
+        return None;
+    }
+    match lock {
+        Lock::Kept => {}
+        Lock::Moved(behind) => {
+            return Some(format!(
+                "{behind}, so a system built with {} holds an older nixpkgs than its merge \
+                 would; rebase it onto main, then build a machine's system with it on a \
+                 builder, run merge-net built DRV on the branch, and merge again",
+                short(head)
+            ));
+        }
+        // Held as a move would be, since an unread lock might hide one;
+        // the error says what to mend, which a rebase may not.
+        Lock::Unread(error) => {
+            return Some(format!(
+                "whether main moved nixpkgs since {}'s base couldn't be read ({error}), so \
+                 no system built with it can speak for its merge; mend what keeps the lock \
+                 from reading, and merge again",
+                short(head)
+            ));
+        }
+    }
+    if recorded(root, head).is_some() {
         return None;
     }
     Some(format!(
@@ -208,7 +293,7 @@ mod tests {
     fn a_change_moving_a_long_build_waits_for_a_system_built_with_it() {
         let root = root("waits");
         let needed = vec!["long builds".to_owned()];
-        let refused = refused_in(&root, &needed, "c2");
+        let refused = refused_in(&root, &needed, "c2", &Lock::Kept);
         assert!(
             refused
                 .as_deref()
@@ -217,17 +302,35 @@ mod tests {
         );
         keep(&root, "c1", DRV, 7).expect("the record is kept");
         assert!(
-            refused_in(&root, &needed, "c2").is_some(),
+            refused_in(&root, &needed, "c2", &Lock::Kept).is_some(),
             "a system built before a rebase spoke for the rebased head"
+        );
+        let behind = Lock::Moved("main moved nixpkgs in flake.lock since m0, c2's base".into());
+        assert!(
+            refused_in(&root, &needed, "c2", &behind)
+                .is_some_and(|why| why.contains("rebase it onto main, then build")),
+            "a head behind a moved nixpkgs wasn't told to rebase before it builds"
         );
         keep(&root, "c2", DRV, 8).expect("the record is kept");
         assert_eq!(
-            refused_in(&root, &needed, "c2"),
+            refused_in(&root, &needed, "c2", &Lock::Kept),
             None,
             "a system built at the head didn't speak for it"
         );
+        assert!(
+            refused_in(&root, &needed, "c2", &behind)
+                .is_some_and(|why| why.contains("flake.lock") && why.contains("rebase")),
+            "a system built behind a main that moved nixpkgs spoke for the merge"
+        );
+        let unread = refused_in(&root, &needed, "c2", &Lock::Unread("no lock".into()));
+        assert!(
+            unread
+                .as_deref()
+                .is_some_and(|why| why.contains("(no lock)") && !why.contains("rebase")),
+            "an unread lock let a built head through, or was told a rebase mends it: {unread:?}"
+        );
         assert_eq!(
-            refused_in(&root, &needed, "c3"),
+            refused_in(&root, &needed, "c3", &Lock::Kept),
             Some(
                 "c3 moves long builds, which takes a builder past half an hour to build, and \
                  no machine's system was recorded built with it; build one with the change on \
@@ -238,11 +341,82 @@ mod tests {
             "a system built with another change spoke for this one"
         );
         assert_eq!(
-            refused_in(&root, &[], "c3"),
+            refused_in(&root, &[], "c3", &behind),
             None,
             "a change moving no long build was held"
         );
         let _gone = fs::remove_dir_all(&root);
+    }
+
+    /// Commits `lock` as `flake.lock` in `repo`, and gives the commit.
+    fn commit_lock(repo: &Path, lock: &serde_json::Value) -> String {
+        fs::write(repo.join("flake.lock"), format!("{lock}\n")).unwrap();
+        crate::tests::git_in(repo, &["add", "flake.lock"]);
+        crate::tests::git_in(repo, &["commit", "-qm", "lock"]);
+        crate::tests::git_in(repo, &["rev-parse", "HEAD"])
+    }
+
+    /// Commits a `flake.lock` whose root takes nixpkgs from the node
+    /// `node`, locked at `nixpkgs`, beside a node keyed `nixpkgs` locked at
+    /// `a` and mycelium locked at `mycelium`, and gives the commit.
+    fn lock(repo: &Path, node: &str, nixpkgs: &str, mycelium: &str) -> String {
+        let mut said = serde_json::json!({"nodes": {
+            "root": {"inputs": {"nixpkgs": node, "mycelium": "mycelium"}},
+            "nixpkgs": {"locked": {"rev": "a"}},
+            "mycelium": {"locked": {"rev": mycelium}},
+        }});
+        said["nodes"][node] = serde_json::json!({"locked": {"rev": nixpkgs}});
+        commit_lock(repo, &said)
+    }
+
+    #[test]
+    fn only_main_moving_nixpkgs_since_the_base_holds_a_built_head() {
+        let repo = root("lock");
+        fs::create_dir_all(&repo).unwrap();
+        crate::tests::git_in(&repo, &["init", "-q", "-b", "main"]);
+        let base = lock(&repo, "nixpkgs", "a", "m1");
+        let mycelium = lock(&repo, "nixpkgs", "a", "m2");
+        let moved = lock(&repo, "nixpkgs", "b", "m2");
+        let back = lock(&repo, "nixpkgs", "a", "m2");
+        let renamed = lock(&repo, "nixpkgs_2", "b", "m2");
+        let unread = commit_lock(&repo, &serde_json::json!({"nodes": {}}));
+        // The change is checked out, so a read of main from HEAD reads it.
+        crate::tests::git_in(&repo, &["checkout", "-qb", "change", &base]);
+        let head = lock(&repo, "nixpkgs", "c", "m1");
+        let moved_since = |why: &Lock| matches!(why, Lock::Moved(why) if why.starts_with("main"));
+        assert_eq!(
+            nixpkgs_moved(&repo, &head, &base),
+            Lock::Kept,
+            "a change bumping nixpkgs itself was held for main's lock"
+        );
+        assert_eq!(
+            nixpkgs_moved(&repo, &head, &mycelium),
+            Lock::Kept,
+            "main moving mycelium alone held a built kernel change"
+        );
+        assert!(
+            moved_since(&nixpkgs_moved(&repo, &head, &moved)),
+            "main moving nixpkgs since the base let a built head through"
+        );
+        assert_eq!(
+            nixpkgs_moved(&repo, &head, &back),
+            Lock::Kept,
+            "main moving nixpkgs and back held the change"
+        );
+        assert!(
+            moved_since(&nixpkgs_moved(&repo, &head, &renamed)),
+            "main taking nixpkgs from a renamed node let a built head through"
+        );
+        let unread = nixpkgs_moved(&repo, &head, &unread);
+        assert!(
+            matches!(&unread, Lock::Unread(why) if why.contains("no nixpkgs")),
+            "a main whose lock names no nixpkgs wasn't said to be unread: {unread:?}"
+        );
+        assert!(
+            matches!(nixpkgs_moved(&repo, &head, "no-such-main"), Lock::Unread(_)),
+            "a main git can't find wasn't said to be unread"
+        );
+        let _gone = fs::remove_dir_all(&repo);
     }
 
     #[test]

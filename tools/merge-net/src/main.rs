@@ -351,7 +351,7 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
 /// was asked of it, and refuse it until then.
 fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: &str) -> ExitCode {
     if needs_heard(commit, main, passes, files) {
-        if let Some(said) = long_builds_wait(commit, passes, files) {
+        if let Some(said) = long_builds_wait(commit, main, passes, files) {
             eprintln!("merge-net: {said}");
             return ExitCode::FAILURE;
         }
@@ -398,8 +398,9 @@ fn may_merge(commit: &str, main: &str, passes: &[&str], files: &[String], said: 
 /// speaking for it, its own or one of `passes`', moved a build that takes a
 /// builder past half an hour (`ready/built.rs`). Only a system built at
 /// `commit` itself speaks for it, unlike a pass: a rebase onto a main that
-/// moved nixpkgs keeps the patch but changes the kernel it builds.
-fn long_builds_wait(commit: &str, passes: &[&str], files: &[String]) -> Option<String> {
+/// moved nixpkgs keeps the patch but changes the kernel it builds, and a
+/// head behind a `main` that moved `flake.lock` waits to be rebased.
+fn long_builds_wait(commit: &str, main: &str, passes: &[&str], files: &[String]) -> Option<String> {
     let records: Vec<String> = passes
         .iter()
         .chain([&commit])
@@ -409,7 +410,7 @@ fn long_builds_wait(commit: &str, passes: &[&str], files: &[String]) -> Option<S
     if needed.is_empty() {
         return None;
     }
-    built::refused(&needed, commit)
+    built::refused(&needed, commit, main)
 }
 
 /// Mark `commit` for the net to compare a Mac's checks at its merge, when
@@ -541,7 +542,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             }
             // Nor does one whose long build no system has paid for yet,
             // since the train merges it as may_merge would.
-            if let Some(said) = long_builds_wait(commit, &[commit, &checked], &files) {
+            if let Some(said) = long_builds_wait(commit, main, &[commit, &checked], &files) {
                 eprintln!("merge-net: {said}");
                 return Ok(ExitCode::FAILURE);
             }
