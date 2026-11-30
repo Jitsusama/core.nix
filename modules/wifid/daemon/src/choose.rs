@@ -1086,6 +1086,9 @@ impl Chooser {
             Some(struck) => self.struck.insert(weighing.to.clone(), struck),
             None => self.struck.remove(&weighing.to),
         };
+        // What's kept past a restart is written again, or the restart
+        // would bring back the keep-off and the count just lifted.
+        self.keeping.changed = true;
         self.lifted = Some(Lifted {
             point: weighing.to,
             from: weighing.from,
@@ -1127,8 +1130,8 @@ impl Chooser {
 
     /// Each access point found worse on a trusted network, to keep past a
     /// restart of wifid, where any changed since this was last asked: a
-    /// point found worse, forgotten by a trial standing, or past
-    /// `SPURNED_MOST`. Another network's are left out, as which access
+    /// point found worse, forgotten by a trial standing, lifted as a
+    /// shared spell's (`weigh_back`), or past `SPURNED_MOST`. Another network's are left out, as which access
     /// points a machine was near, and when, would say where it has been.
     pub fn found_worse(&mut self) -> Option<Vec<FoundWorse>> {
         if !std::mem::take(&mut self.keeping.changed) {
@@ -5927,6 +5930,7 @@ pub(crate) mod tests {
     /// since the back. Its two choices back on the desk are given.
     pub(crate) fn tried_the_hall_losing(back: &Measured, start: Instant) -> (Chooser, [Choice; 2]) {
         let mut chooser = after_a_bad_minute(DESK);
+        chooser.keeping.trusted = true;
         let near = [hall(-53, Some(20), None)];
         let left = carried(400, 15.0);
         let tried = chooser.choose(start, (DESK, &left, -50, CH52), &near, false);
@@ -5946,6 +5950,13 @@ pub(crate) mod tests {
         assert!(
             chooser.keeps_off(HALL, minute),
             "the hall wasn't kept off at the back"
+        );
+        // Kept that minute, as the daemon keeps what's found worse.
+        assert!(
+            chooser
+                .found_worse()
+                .is_some_and(|found| found.iter().any(|kept| kept.point == HALL)),
+            "the hall's keep-off wasn't kept past a restart"
         );
         let young = chooser.choose(minute + SPAN / 2, (DESK, back, -50, CH52), &[], false);
         // Said that minute, as the daemon says each choice's asides.
@@ -5990,6 +6001,12 @@ pub(crate) mod tests {
         assert!(
             !chooser.struck.contains_key(HALL),
             "a trial that said nothing of the hall counted toward its next keep-off"
+        );
+        assert!(
+            chooser
+                .found_worse()
+                .is_some_and(|found| found.iter().all(|kept| kept.point != HALL)),
+            "the lifted keep-off stayed kept, so a restart would bring it back"
         );
     }
 
