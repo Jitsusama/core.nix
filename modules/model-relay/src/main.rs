@@ -41,8 +41,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use model_relay::{
-    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Relay,
-    Roots, Stay,
+    CONNECT_WITHIN, Clocks, DRAINS_WITHIN, HANDED_OVER_ANSWERS_WITHIN, IDLE_EXIT, Origin, Plain,
+    Relay, Roots, Stay,
 };
 use terminal_kit::{Exit, Failure, Help, flags};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -652,7 +652,12 @@ impl Shared {
 /// Starts the build `ask` names to take over `shared`, and once it says
 /// it listens, makes it systemd's main process, giving back its pid; or
 /// stops it and says why.
-async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result<u32, String> {
+async fn take_over(
+    ask: &[u8],
+    shared: &Shared,
+    stopping: &AtomicBool,
+    plain: &Plain,
+) -> Result<u32, String> {
     let mut parts = ask.split(|&byte| byte == 0);
     let exe = std::ffi::OsStr::from_bytes(parts.next().unwrap_or_default());
     if !Path::new(exe).is_absolute() {
@@ -662,8 +667,17 @@ async fn take_over(ask: &[u8], shared: &Shared, stopping: &AtomicBool) -> Result
     shared
         .across_exec(true)
         .map_err(|why| format!("its sockets couldn't be left open for the new build: {why}"))?;
+    // A relay told while it served to send bodies as they came tells its
+    // new build the same, since the last of a flag given twice is the one
+    // taken, so a test's plain hour holds across a switch.
+    let told: &[&str] = if plain.sends_plain() {
+        &[FLAGS[CODING], "off"]
+    } else {
+        &[]
+    };
     let started = std::process::Command::new(exe)
         .args(&args)
+        .args(told)
         .arg(FLAGS[TAKEN_OVER])
         .arg(shared.taken_over())
         .env_remove("LISTEN_PID")
@@ -765,6 +779,7 @@ async fn answer_hand_overs(
     stay: Stay,
     handed_over: tokio::sync::oneshot::Sender<()>,
     its_reload: Option<ItsReload>,
+    plain: Plain,
 ) {
     loop {
         let mut stream = match control.accept().await {
@@ -812,7 +827,7 @@ async fn answer_hand_overs(
                 // Kept while the new build starts, so a quiet relay doesn't
                 // leave idle under it.
                 let _staying = stay.keep();
-                take_over(&ask, &shared, &stopping).await
+                take_over(&ask, &shared, &stopping, &plain).await
             }
             (Ok(Err(why)), _) => Err(format!("its ask couldn't be read: {why}")),
             (Err(_), _) => Err(format!(
@@ -1044,7 +1059,7 @@ fn serve(args: &[String]) -> Result<(), Failure> {
     };
     let relay = Relay::new(origin, connections, roots, clocks)
         .map_err(|why| Failure::new(Exit::Failed, "its TLS couldn't be set up").because(why))?;
-    relay.plain().set(plain);
+    relay.plain().start(plain);
     answer(relay, &given)
 }
 
@@ -1103,6 +1118,7 @@ fn answer(relay: Relay, given: &[Option<String>]) -> Result<(), Failure> {
                 relay.stay(),
                 handed_over,
                 its_reload,
+                relay.plain(),
             ));
         }
         // systemd stops it with SIGTERM, which it takes as its word to

@@ -122,8 +122,12 @@ in
       either way with no restart, for a test's on and off hours:
       `systemctl --user kill --kill-whom=main -s SIGUSR1
       model-relay-agents.service` sends every body as it came, SIGUSR2
-      codes them again, and its journal says each change. A switch's new
-      build, or a restart, starts as this says.
+      codes them again, and its journal says each change. A build from
+      before either signal was heard has no word for them and is ended by
+      one, cutting every answer in hand, so flip only a relay whose journal
+      said at its start that it "starts coding" or "starts sending". A
+      switch's hand-over keeps what it was told; a restart, or a start after
+      it left idle, begins as this says, and says which.
     '';
   };
 

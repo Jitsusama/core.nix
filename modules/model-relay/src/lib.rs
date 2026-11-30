@@ -1485,6 +1485,24 @@ pub struct Relay {
 pub struct Plain(Arc<AtomicBool>);
 
 impl Plain {
+    /// Sets what it starts doing, and says so on its journal whichever it
+    /// is, so each start, a hand-over's or a restart's, names what it codes
+    /// and a build that says nothing of it is known to predate the telling.
+    pub fn start(&self, plain: bool) {
+        self.0.store(plain, Ordering::Relaxed);
+        if plain {
+            eprintln!("model-relay: starts sending each body as it came, so none is coded");
+        } else {
+            eprintln!("model-relay: starts coding plain JSON bodies");
+        }
+    }
+
+    /// Whether it has been told to send every body as it came.
+    #[must_use]
+    pub fn sends_plain(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+
     /// Tells it to send every body as it came, or to code plain ones
     /// again, and says so on its journal when that changes what it does,
     /// so a test's edges are read rather than guessed.
