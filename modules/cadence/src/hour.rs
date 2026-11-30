@@ -78,6 +78,10 @@ const BUMPS: &str = "0FX11G";
 /// here alone so the hour and its measures read the one record.
 const SWITCHES: &str = "integration/switches.jsonl";
 
+/// code-health's hourly read, under the state folder, named here alone so
+/// its measures and the notes on their targets come from the one file.
+const CODE_HEALTH: &str = "code-health/hour.json";
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
 /// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
@@ -170,7 +174,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         &said,
         &format!("{} tomorrow", clock(now + DAY)),
     );
-    stuck::daily(&mut card, &mut next, &measures, now, &TimeZone::system());
+    after_card(&mut card, &mut next, &measures, &state_home, now);
     next.red = falling::kept(&kept.red, this_hour);
     print!("{card}");
     // A look by hand lacks the timer's checkouts, so it can read a closed
@@ -234,6 +238,26 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // kept, and hour.json is kept after, whether they went or not.
     let claims = keep_with_claims(&ledger_at, &mut ledger, &measures, &date, now, asking);
     send_claims_and_keep(&mesh, claims, || kept.keep(&kept_at, &next))
+}
+
+/// What the card says after its lines and drag: the measures out every
+/// hour for a week, once a day, and why each target code-health's machine
+/// gave a note is what it is, every hour, whether the measure is listed or
+/// within its target and so only counted (WCJQSG, 30 November: "say on the
+/// card in one line that the targets became ratchets today and why, so Joel
+/// reads it there and can overrule it").
+fn after_card(
+    card: &mut String,
+    next: &mut Kept,
+    measures: &[Measure],
+    state_home: &Path,
+    now: i64,
+) {
+    stuck::daily(card, next, measures, now, &TimeZone::system());
+    // An unread hour of code-health's is said by its measures' line; its
+    // notes only explain targets, so with none read there's none to say.
+    let health = fs::read_to_string(state_home.join(CODE_HEALTH)).unwrap_or_default();
+    card.push_str(&measures::clean_notes(&health));
 }
 
 /// Reads what the nodes of `realms` say into `measures`: how crowded their
@@ -708,9 +732,7 @@ fn gather(
     let fetched = &mut kept.fetched;
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
-    all.extend(measures::clean(&text(
-        &state_home.join("code-health/hour.json"),
-    )));
+    all.extend(measures::clean(&text(&state_home.join(CODE_HEALTH))));
     all.extend(measures::apps::read(state_home));
     all.push(measures::load::hour(state_home, now));
     all.extend(met::met(state_home, now));

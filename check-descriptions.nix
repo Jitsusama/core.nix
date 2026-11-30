@@ -1009,8 +1009,8 @@
     code-health is handed every folder of a larger repository that a repository is given
   '';
   code-health-reads-hourly-against-targets = ''
-    code-health reads each hour, handed each repository's targets, its owner and each measure's
-    own owner
+    code-health reads each hour, handed each repository's targets, the note saying why one is
+    what it is (its % and $ doubled for systemd), its owner and each measure's own owner
   '';
   code-site-holds = ''
     the code page typechecks on the kit at its strictest and builds, its tests passing: each

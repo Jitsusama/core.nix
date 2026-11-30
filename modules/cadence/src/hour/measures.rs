@@ -518,6 +518,28 @@ pub fn clean(text: &str) -> Vec<Measure> {
         .collect()
 }
 
+/// A line for the card for each code-health measure its machine gave a
+/// note, saying why its target is what it is, such as one held where the
+/// count stands rather than lowered, so Joel reads the ruling and can
+/// overrule it; nothing where none has a note or the read can't be read.
+#[must_use]
+pub fn clean_notes(text: &str) -> String {
+    let read: Value = serde_json::from_str(text).unwrap_or_default();
+    read["measures"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| {
+            let note = m["note"].as_str()?;
+            Some(format!(
+                "Note on {} in {}: {note}\n",
+                m["measure"].as_str()?,
+                m["repo"].as_str()?
+            ))
+        })
+        .collect()
+}
+
 /// The strings in a JSON list, none where it isn't one.
 fn strings(list: &Value) -> impl Iterator<Item = &str> {
     list.as_array()

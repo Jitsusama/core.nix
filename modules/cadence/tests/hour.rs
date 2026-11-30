@@ -108,6 +108,36 @@ fn the_card_counts_the_pains_the_hearer_summed_up() {
     );
 }
 
+/// A target its machine says why of is said on the card, though the
+/// measure is within it and so isn't listed, so Joel reads the ruling
+/// behind it and can overrule it; one with no note says nothing.
+#[test]
+fn the_card_says_why_a_noted_target_is_what_it_is() {
+    let account = account();
+    let health = account.path().join("state/code-health");
+    fs::create_dir_all(&health).expect("code-health's folder");
+    fs::write(
+        health.join("hour.json"),
+        r#"{"measures": [
+            {"repo": "core", "measure": "suppressions", "now": 564, "target": 564,
+             "note": "held at 30 November's count, as WCJQSG ruled"},
+            {"repo": "core", "measure": "long-files", "now": 50, "target": 98}]}"#,
+    )
+    .expect("code-health's hour");
+
+    let ran = hour(account.path(), &[]);
+    let card = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        card.contains("Note on suppressions in core: held at 30 November's count, as WCJQSG ruled"),
+        "the card didn't say why the noted target is what it is: {card}"
+    );
+    assert_eq!(
+        card.matches("Note on ").count(),
+        1,
+        "a measure with no note was said with one: {card}"
+    );
+}
+
 /// A miss renamed in the ledger, or cut from it, leaves the misses unjudged
 /// the hour it goes, since the hour can't say whether it was fixed; the
 /// hour after reads the ledger as it now stands, so one rename doesn't

@@ -93,7 +93,8 @@
       (handed "some=apps/web" && handed "some=infra/web" && handed "one=apps/one");
   # cadence's hourly read holds each measure against the target and owner
   # a machine sets, so code-health reads each hour and is handed both: a
-  # repository's owner, a measure's own owner, and each target.
+  # repository's owner, a measure's own owner, and each target, with the
+  # note saying why, its % and $ doubled so systemd keeps them as written.
   code-health-reads-hourly-against-targets =
     let
       home = account (bareNixos [
@@ -104,6 +105,7 @@
               jitsusama.code-health.repos.some = {
                 checkout = "/home/someone/src/some";
                 targets.long-files = 3;
+                notes.long-files = "held at 50% of $HOME's = three";
                 owner = "someone";
                 owners.suppressions = "another";
               };
@@ -118,12 +120,16 @@
       handed = pair: pkgs.lib.hasInfix (pkgs.lib.escapeShellArgs pair) started;
     in
     holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour, or isn't handed a repository's targets and owners."
+      "code-health doesn't read each hour, or isn't handed a repository's targets, notes and owners."
       (
         home.systemd.user.timers.code-health.Timer.OnCalendar == "hourly"
         && handed [
           "--target"
           "some/long-files=3"
+        ]
+        && handed [
+          "--note"
+          "some/long-files=held at 50%% of $$HOME's = three"
         ]
         && handed [
           "--owner"
