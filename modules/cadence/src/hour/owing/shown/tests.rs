@@ -683,7 +683,8 @@ fn an_answer_days_after_its_question_still_names_the_fix() {
 }
 
 /// A line held to a fix shown doesn't close by itself once back in, so its
-/// question says only how it does close, never both.
+/// question says only how it does close, never both, nor that a reply
+/// moves nothing where a reply naming its fix closes it.
 #[test]
 fn a_held_line_s_question_says_only_how_it_closes() {
     for key in ["drift", "relay:x"] {
@@ -691,9 +692,11 @@ fn a_held_line_s_question_says_only_how_it_closes() {
         let questions = file_and_ask(&mut ledger, &[red(key)], "2026-11-14", NOW);
         let text = &questions[0].text;
         assert!(
-            !text.contains("closes by itself") && text.contains(&closes_by(&format!("hour:{key}"))),
-            "the question of {key:?} told its owner it closes by itself, or not how it closes: \
-             {text}"
+            !text.contains("closes by itself")
+                && !text.contains("moves nothing: a line closes once")
+                && text.contains(&closes_by(&format!("hour:{key}"))),
+            "the question of {key:?} told its owner it closes by itself, that a reply moves \
+             nothing, or not how it closes: {text}"
         );
     }
 }
