@@ -132,6 +132,20 @@ const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 
+/// How many readings a pass over a worker's unkept words makes, while
+/// presence moves as each is made, before it leaves them to the next.
+const SETTLING_READS: usize = 3;
+
+/// The most looks a pass that gave up waits before the next tries again:
+/// each give-up in a row doubles the wait, from two looks to this, so
+/// presence that keeps moving costs a worker's link a few readings each
+/// eight seconds rather than each second.
+const UNSETTLED_LOOKS_MOST: u32 = 8;
+
+/// How many give-ups in a row are said in the log once: about an hour's
+/// at the longest wait, so one that never settles is said again hourly.
+const UNSETTLED_SAID_EVERY: u32 = 450;
+
 /// One line on a link.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Frame {
@@ -500,6 +514,8 @@ pub async fn run(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        unsettled: 0,
+        unsettled_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
         _claim: claim,
     };
@@ -571,7 +587,11 @@ pub async fn run(
 /// said all of it, and when it looks at what it carries.
 fn paces() -> (tokio::time::Interval, tokio::time::Interval) {
     let keeping = tokio::time::interval_at(tokio::time::Instant::now() + KEEP_EVERY, KEEP_EVERY);
-    (keeping, tokio::time::interval(LOOK_EVERY))
+    // A look that ran long is followed a whole look later, never by the
+    // looks it missed back to back.
+    let mut looking = tokio::time::interval(LOOK_EVERY);
+    looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    (keeping, looking)
 }
 
 /// The next of what `asked` holds, or never when there is none.
@@ -1302,6 +1322,10 @@ pub fn closed_unheard(error: &io::Error) -> bool {
 /// once its node names one.
 type Sent = paced::Said;
 
+/// This machine's living sessions by id, each with its presence and the id
+/// a holder here keeps it by, if one does.
+type Living = BTreeMap<String, (Arc<Value>, Option<String>)>;
+
 /// Where an end runs, which says whether its node sees the link drop.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Housed {
@@ -1412,6 +1436,13 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// How many passes over a worker's unkept presences in a row left
+    /// them as presence moved through each reading: while any did, each
+    /// look puts them again, as the move may have told this end nothing.
+    unsettled: u32,
+    /// When a look next puts them again while [`Self::unsettled`] says a
+    /// pass gave up, later the more passes in a row did.
+    unsettled_next: tokio::time::Instant,
     /// The presences the other end sent that the store refused as not
     /// its to say, and that the log was told of.
     refusals: Refusals,
@@ -1671,7 +1702,7 @@ impl<S: Store> End<S> {
     /// the talks it follows.
     async fn open(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
         let messages = self.store.message_ids(self.reach);
-        let living = Some(self.living().into_keys().collect());
+        let living = Some(self.living().await?.into_keys().collect());
         send(writing, &Frame::Have { messages, living }).await?;
         self.send_machine(writing).await?;
         self.send_carries(writing).await?;
@@ -1702,7 +1733,7 @@ impl<S: Store> End<S> {
         match change {
             Change::Message(id) => self.send_messages(vec![id], writing, true).await,
             Change::Presence => {
-                self.put_unkept();
+                self.put_unkept().await;
                 self.send_presence(writing).await
             }
             Change::Rescan => self.catch_up(writing).await,
@@ -1755,7 +1786,7 @@ impl<S: Store> End<S> {
     /// Keeps a message the other end sent, unless its body names another
     /// id or it speaks as a receptor, which only its own machine's node
     /// does.
-    fn hear_message(&mut self, id: &str, body: &Value) {
+    async fn hear_message(&mut self, id: &str, body: &Value) {
         self.has.insert(id.to_owned());
         let as_receptor = body
             .get("from")
@@ -1768,7 +1799,7 @@ impl<S: Store> End<S> {
             // A message carried again, as after a link drops, woke its
             // sessions when it first came.
             if matches!(kept, Ok(true)) {
-                self.wake_parked(id, body);
+                self.wake_parked(id, body).await;
             }
             return self.kept(id, kept.map(drop));
         } else {
@@ -1782,9 +1813,16 @@ impl<S: Store> End<S> {
     /// on its own machine: no sender here sees this machine's markers. A
     /// worker's link wakes only for a session's own, and only so many a
     /// minute ([`crate::wake`]).
-    fn wake_parked(&mut self, id: &str, body: &Value) {
+    async fn wake_parked(&mut self, id: &str, body: &Value) {
         let Some((park, booted)) = self.parked.clone() else {
             return;
+        };
+        let reading = match self.reading().await {
+            Ok(reading) => reading,
+            Err(error) => {
+                eprintln!("woke none parked for {id} from {}: {error}", self.other);
+                return;
+            }
         };
         let at = now();
         while self
@@ -1797,13 +1835,12 @@ impl<S: Store> End<S> {
         let room = self
             .worker
             .then(|| crate::wake::WORKER_WAKES.saturating_sub(self.worker_wakes.len()));
-        let presences = self.store.presences();
         let (woken, left) = crate::wake::wake_for(
             &park,
             booted,
             id,
             body,
-            &presences,
+            &reading.presences,
             |earlier| self.store.message(earlier),
             room,
         );
@@ -1848,7 +1885,7 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         self.hearing.heard = now();
         if self.worker
-            && let Some(refused) = self.refused_of_worker(&frame)
+            && let Some(refused) = self.refused_of_worker(&frame).await
         {
             return match refused {
                 Refused::Answered(answer) => send(writing, &answer).await,
@@ -1952,8 +1989,9 @@ impl<S: Store> End<S> {
     /// asks nothing back, and speaks only for its own sessions
     /// ([`Connection::worker`]). Every frame is named, so one added later
     /// is weighed here rather than let through.
-    fn refused_of_worker(&self, frame: &Frame) -> Option<Refused> {
-        let other = &self.other;
+    async fn refused_of_worker(&mut self, frame: &Frame) -> Option<Refused> {
+        // Its own, as a reading is awaited below with this end lent out.
+        let other = &self.other.clone();
         match frame {
             // The one start a worker may ask, a gate, is judged as it's
             // answered ([`Self::answer_gate`]).
@@ -1977,21 +2015,29 @@ impl<S: Store> End<S> {
                     "{other} spoke for {session}, a session of another machine's, which a worker can't"
                 )))
             }
-            Frame::Presence { session, body, .. } => self
-                .taken_name(&self.store.presences(), session, body)
-                .map(|name| {
-                    Refused::Dropped(format!(
-                        "{other} spoke for {session} as {name}, which a session living \
-                         elsewhere answers to, so a worker can't"
-                    ))
-                }),
+            Frame::Presence { session, body, .. } => {
+                let reading = match self.reading().await {
+                    Ok(reading) => reading,
+                    Err(error) => return Some(unread_presences(other, session, &error)),
+                };
+                self.taken_name(&reading.presences, session, body)
+                    .map(|name| {
+                        Refused::Dropped(format!(
+                            "{other} spoke for {session} as {name}, which a session living \
+                             elsewhere answers to, so a worker can't"
+                        ))
+                    })
+            }
             Frame::Replies(replies) if !self.carries(&replies.address) => {
                 Some(Refused::Dropped(format!(
                     "{other} replied in a talk of {}, which isn't a session of its own",
                     replies.address
                 )))
             }
-            Frame::Message { id, body } => self.message_refused(id, body),
+            Frame::Message { id, body } => match self.reading().await {
+                Ok(reading) => self.message_refused(id, body, &reading.presences),
+                Err(error) => Some(unread_presences(other, id, &error)),
+            },
             // Quest ids and reasons aren't work.
             Frame::Carries { .. } => Some(Refused::Dropped(format!(
                 "{other}, a worker, told of carries, which aren't work"
@@ -2040,7 +2086,12 @@ impl<S: Store> End<S> {
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor of
     /// one between presences, nor say what no session said.
-    fn message_refused(&self, id: &str, body: &Value) -> Option<Refused> {
+    fn message_refused(
+        &self,
+        id: &str,
+        body: &Value,
+        presences: &[store::Presence],
+    ) -> Option<Refused> {
         let other = &self.other;
         if self.store.message(id).is_some() {
             return Some(Refused::Dropped(format!(
@@ -2060,13 +2111,13 @@ impl<S: Store> End<S> {
         // A sender is named by an address its presence lists, as the
         // mesh writes it, or by its id.
         let (mut its_own, mut taken) = (false, false);
-        for presence in self.store.presences() {
-            if !answers_to(&presence, from) {
+        for presence in presences {
+            if !answers_to(presence, from) {
                 continue;
             }
             if presence.elsewhere.as_deref() == Some(other.as_str()) {
                 its_own = true;
-            } else if stands(&presence) {
+            } else if stands(presence) {
                 taken = true;
             }
         }
@@ -2465,15 +2516,28 @@ impl<S: Store> End<S> {
     /// A worker's is judged again first, as one it said while its session
     /// lived here may since have parked here rather than ended, whose name
     /// stays taken.
-    fn put_unkept(&mut self) {
-        let unkept = std::mem::take(&mut self.unkept);
-        if unkept.is_empty() {
+    async fn put_unkept(&mut self) {
+        if self.unkept.is_empty() {
+            if self.unsettled > 0 {
+                eprintln!(
+                    "{}'s unkept were taken otherwise, {} passes on",
+                    self.other, self.unsettled
+                );
+            }
+            self.unsettled = 0;
             return;
         }
-        let standing = self.store.presences();
-        for (session, (body, leases)) in unkept {
-            if self.worker
-                && let Some(name) = self.taken_name(&standing, &session, &body)
+        let standing = if self.worker {
+            let Some(standing) = self.settled_reading().await else {
+                return;
+            };
+            Some(standing)
+        } else {
+            None
+        };
+        for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
+            if let Some(standing) = &standing
+                && let Some(name) = self.taken_name(&standing.presences, &session, &body)
             {
                 eprintln!(
                     "{} spoke for {session} as {name}, which a session parked here or \
@@ -2488,6 +2552,54 @@ impl<S: Store> End<S> {
                 self.kept(&session, Err(error));
             }
         }
+    }
+
+    /// A reading to judge a worker's unkept words by, or none, said in the
+    /// log, where it can't be read. It is made away from the node's thread,
+    /// so presence may move while it is, as a session here parking, whose
+    /// name a worker's word must then never take: one made as presence
+    /// moved is made again, and where presence keeps moving, none is
+    /// taken, and the words wait for the next look, or the pass the next
+    /// change brings, whichever comes first.
+    async fn settled_reading(&mut self) -> Option<Arc<Reading>> {
+        for _ in 0..SETTLING_READS {
+            let moved = self.store.presence_moved();
+            match self.reading().await {
+                Ok(reading) if self.store.presence_moved() == moved => {
+                    if self.unsettled > 0 {
+                        eprintln!(
+                            "put {}'s unkept again once presence settled, {} passes on",
+                            self.other, self.unsettled
+                        );
+                    }
+                    self.unsettled = 0;
+                    return Some(reading);
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    eprintln!("kept {}'s unkept as they were: {error}", self.other);
+                    return None;
+                }
+            }
+        }
+        // Said once a run, and again hourly while it never settles, as a
+        // busy machine may give up at each try.
+        if self.unsettled.is_multiple_of(UNSETTLED_SAID_EVERY) {
+            eprintln!(
+                "kept {}'s unkept as they were, as presence moved through each of \
+                 {SETTLING_READS} readings, {} passes in a row; looks put them again \
+                 until it settles",
+                self.other,
+                self.unsettled + 1
+            );
+        }
+        self.unsettled = self.unsettled.saturating_add(1);
+        let looks = 1_u32
+            .checked_shl(self.unsettled)
+            .unwrap_or(u32::MAX)
+            .min(UNSETTLED_LOOKS_MOST);
+        self.unsettled_next = tokio::time::Instant::now() + LOOK_EVERY * looks;
+        None
     }
 
     /// Tells an end that carries steers which talks this end follows, so
@@ -2516,6 +2628,9 @@ impl<S: Store> End<S> {
     /// Looks for changes in the quests shared and the talks followed,
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        if self.unsettled > 0 && tokio::time::Instant::now() >= self.unsettled_next {
+            self.put_unkept().await;
+        }
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
             return Ok(());
@@ -2976,7 +3091,8 @@ impl<S: Store> End<S> {
         self.keep_held_back();
         // A starter the node named none for is asked about again here too,
         // so one booked late still crosses while no presence changes.
-        self.ask_starters(&self.living());
+        let living = self.living().await?;
+        self.ask_starters(&living);
         self.send_machine(writing).await?;
         self.hand_over(writing).await?;
         self.keep_tally(&writing.tally);
@@ -3032,9 +3148,15 @@ impl<S: Store> End<S> {
         // and one kept from before it would let this machine go while it
         // runs. Its sessions are matched to these same holds, so none is
         // counted twice; a hold newer than the reading counts on its own.
-        let held = self.held.as_deref().map(hold::held).unwrap_or_default();
+        let (store, holder) = (self.store.clone(), self.held.clone());
+        let (reading, held) = tokio::task::spawn_blocking(move || {
+            let held = holder.as_deref().map(hold::held).unwrap_or_default();
+            (store.reading_away(), held)
+        })
+        .await
+        .map_err(io::Error::other)?;
         let held_as: Vec<Option<String>> = self
-            .living_in(&self.store.reading(), &held)
+            .living_in(&reading, &held)
             .into_values()
             .map(|(_, id)| id)
             .collect();
@@ -3142,7 +3264,7 @@ impl<S: Store> End<S> {
     /// as a watch that missed a session ending here tells no presence
     /// change, only a rescan or the next keep.
     async fn catch_up(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
-        self.put_unkept();
+        self.put_unkept().await;
         let ids = self.store.message_ids(self.reach);
         self.send_messages(ids, writing, true).await?;
         self.hearing.caught_up.get_or_insert_with(now);
@@ -3275,9 +3397,10 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
         if self.worker {
-            self.hear_message(id, &said_on_worker(body, &self.other));
+            self.hear_message(id, &said_on_worker(body, &self.other))
+                .await;
         } else {
-            self.hear_message(id, &body);
+            self.hear_message(id, &body).await;
         }
         match answered {
             Some(answered) if self.held_back.ids.contains(&answered) => {
@@ -3293,8 +3416,7 @@ impl<S: Store> End<S> {
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        let reading = self.store.reading();
-        let living = self.living_in(&reading, &self.holds_in(&reading));
+        let (reading, living) = self.read_living().await?;
         let interest = self
             .worker
             .then(|| interest::Interest::of(&reading, &self.other));
@@ -3430,20 +3552,44 @@ impl<S: Store> End<S> {
     /// parked session as parked, those parked this boot count too: each
     /// is started again for what is sent to it, so its address stands on
     /// every machine, not only this one, while it waits.
-    fn living(&self) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
+    async fn living(&mut self) -> io::Result<Living> {
+        Ok(self.read_living().await?.1)
+    }
+
+    /// This machine's living sessions, as [`Self::living`] says, with the
+    /// reading they were read from, for what else is judged by it.
+    async fn read_living(&mut self) -> io::Result<(Arc<Reading>, Living)> {
         // One reading of presence, and of holds, shared by every link told
-        // of the same change.
-        let reading = self.store.reading();
-        self.living_in(&reading, &self.holds_in(&reading))
+        // of the same change, read away from the node's one thread.
+        let (store, holder) = (self.store.clone(), self.held.clone());
+        let (reading, held) = tokio::task::spawn_blocking(move || {
+            let reading = store.reading_away();
+            let held = holder
+                .as_deref()
+                .map(|dir| held_once::held(dir, &reading))
+                .unwrap_or_default();
+            (reading, held)
+        })
+        .await
+        .map_err(io::Error::other)?;
+        let living = self.living_in(&reading, &held);
+        Ok((reading, living))
+    }
+
+    /// Every presence held, read away from the node's one thread, which
+    /// the node's loop and every link share: a reading a change has moved
+    /// reads the presence folder, which waited on the disk for seconds on
+    /// 29 November, and every link and the loop waited with it.
+    async fn reading(&mut self) -> io::Result<Arc<Reading>> {
+        let store = self.store.clone();
+        tokio::task::spawn_blocking(move || store.reading_away())
+            .await
+            .map_err(io::Error::other)
     }
 
     /// This machine's living sessions as `reading` says them, as
     /// [`Self::living`] says, each with the id one of `held` keeps it by.
-    fn living_in(
-        &self,
-        reading: &Reading,
-        held: &[hold::Held],
-    ) -> BTreeMap<String, (Arc<Value>, Option<String>)> {
+    fn living_in(&self, reading: &Reading, held: &[hold::Held]) -> Living {
         let boot = self.said.parks.then(store::folders::boot_id);
         reading
             .presences
@@ -3460,15 +3606,6 @@ impl<S: Store> End<S> {
                 (presence.session.clone(), (Arc::clone(&presence.body), id))
             })
             .collect()
-    }
-
-    /// The holds taken here, read once for `reading` by whichever link asks
-    /// first; none where this end keeps no holder.
-    fn holds_in(&self, reading: &Reading) -> Arc<Vec<hold::Held>> {
-        self.held
-            .as_deref()
-            .map(|dir| held_once::held(dir, reading))
-            .unwrap_or_default()
     }
 
     /// Says again that every session this link carried here still stands,
@@ -3522,6 +3659,15 @@ impl<S: Store> End<S> {
             ),
         }
     }
+}
+
+/// What a worker's `what` is refused with where the presences held, which
+/// say whose it may be, couldn't be read: dropped, never let through on
+/// a reading that isn't there.
+fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
+    Refused::Dropped(format!(
+        "{other} said {what}, which a worker can't while the presences held go unread: {error}"
+    ))
 }
 
 /// Whether `presence` stands for a session: one living, or one parked this
@@ -9133,6 +9279,77 @@ mod tests {
             !on_tern(&skiff, "dozing"),
             "a worker's word dropped for a parked name isn't held to put once the park ends"
         );
+    }
+
+    // Our round on the stall fix (2026-11-30, F4, F14 and F21): a pass whose
+    // every reading saw presence move left a worker's words to a change
+    // that might never come.
+    #[tokio::test]
+    async fn a_workers_words_left_as_presence_moved_are_put_again_by_the_next_look() {
+        let skiff = Memory::default();
+        let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
+        skiff.start_here("moved", session("moved", "MOVED1"), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carry told");
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str, address: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: session(id, address),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("moved", "MOVED1"),
+                said("zz-after", "ZZAFTR"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+        let on_tern = |store: &Memory| {
+            store
+                .presences()
+                .iter()
+                .any(|p| p.session == "moved" && p.elsewhere.as_deref() == Some("tern"))
+        };
+
+        // It ends here while presence moves through every reading, and a
+        // later session here crosses to tern only once that pass is done.
+        skiff.move_presence_as_read(true);
+        skiff.start_here("moved", session("moved", "MOVED1"), false);
+        skiff.start_here("zz-here", session("zz-here", "ZZHERE"), true);
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Presence { session, .. } if session == "zz-here"),
+        )
+        .await;
+        assert!(
+            !on_tern(&skiff),
+            "no worker's word is judged on a reading made as presence moved"
+        );
+
+        // Presence settles, which tells this end nothing.
+        skiff.move_presence_as_read(false);
+        until(&skiff, on_tern).await;
     }
 
     #[tokio::test]

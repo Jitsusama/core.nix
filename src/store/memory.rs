@@ -59,11 +59,22 @@ struct Held {
     /// the test said of them.
     ended: BTreeSet<i64>,
     told: Vec<mpsc::UnboundedSender<Change>>,
+    /// How many changes to presence have been told, as the folders count
+    /// their generation.
+    presence_moved: u64,
+    /// Whether each reading made away from the node's thread moves
+    /// presence as it is made, as a session here parking while a link's
+    /// reading lists the folder does.
+    moves_as_read: bool,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
     /// the test lets it go on.
     gate: Option<Arc<Gate>>,
+    /// Whether reading the presences waits, as a slow disk's open of their
+    /// folder does, until the test lets it go on, and what each read tells
+    /// as it begins.
+    presences_gate: Option<(Arc<Gate>, std::sync::mpsc::Sender<()>)>,
 }
 
 /// Shut while a test holds a store's reads, opened when it lets them go.
@@ -143,6 +154,25 @@ impl Memory {
         ReadsHeld(gate)
     }
 
+    /// Holds every read of the presences, as a disk too busy to open their
+    /// folder would, until what this answers is dropped, telling `begun`
+    /// as each read begins, held or not. Nothing else waits.
+    #[must_use]
+    pub fn hold_presences(&self, begun: std::sync::mpsc::Sender<()>) -> ReadsHeld {
+        let gate = Arc::new(Gate {
+            shut: Mutex::new(true),
+            opened: Condvar::new(),
+        });
+        self.held().presences_gate = Some((Arc::clone(&gate), begun));
+        ReadsHeld(gate)
+    }
+
+    /// Has each reading made away from the node's thread move presence
+    /// as it is made, or not, as `moving` says.
+    pub fn move_presence_as_read(&self, moving: bool) {
+        self.held().moves_as_read = moving;
+    }
+
     /// Has every read of when a claim was last asked for fail, or read
     /// again, as `failing` says.
     pub fn fail_ask_reads(&self, failing: bool) {
@@ -184,6 +214,9 @@ impl Memory {
 
 impl Held {
     fn tell(&mut self, change: &Change) {
+        if matches!(change, Change::Presence | Change::Rescan) {
+            self.presence_moved += 1;
+        }
         self.told
             .retain(|sender| sender.send(change.clone()).is_ok());
     }
@@ -293,7 +326,32 @@ impl Store for Memory {
         Ok(true)
     }
 
+    fn presence_moved(&self) -> u64 {
+        self.held().presence_moved
+    }
+
+    fn reading_away(&self) -> Arc<Reading> {
+        let reading = self.reading();
+        let mut held = self.held();
+        if held.moves_as_read {
+            held.presence_moved += 1;
+        }
+        reading
+    }
+
     fn reading(&self) -> Arc<Reading> {
+        // Waited on with the store let go, so only reads wait.
+        let gate = self.held().presences_gate.clone();
+        if let Some((gate, begun)) = gate {
+            // A test no longer counting reads has let them go.
+            let _ = begun.send(());
+            let shut = gate.shut.lock().unwrap_or_else(PoisonError::into_inner);
+            drop(
+                gate.opened
+                    .wait_while(shut, |shut| *shut)
+                    .unwrap_or_else(PoisonError::into_inner),
+            );
+        }
         // Read afresh each time, as the folders read while no watch stands,
         // so a fake's reading is never one older than its last change.
         let held = self.held();

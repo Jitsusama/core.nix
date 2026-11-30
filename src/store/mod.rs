@@ -149,6 +149,18 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// never past a write it made itself, nor past a change it was told.
     fn reading(&self) -> Arc<Reading>;
 
+    /// Every presence held, as [`Store::reading`] says, for a caller away
+    /// from the node's thread, which may wait for a reading another such
+    /// caller is making rather than make one beside it.
+    fn reading_away(&self) -> Arc<Reading> {
+        self.reading()
+    }
+
+    /// A count that moves with each change to presence this store made,
+    /// saw or was told of, so what judges a reading made away from the
+    /// node's thread can tell whether presence moved while it was made.
+    fn presence_moved(&self) -> u64;
+
     /// Every presence held, this machine's and others', copied from a
     /// [`Store::reading`].
     fn presences(&self) -> Vec<Presence> {

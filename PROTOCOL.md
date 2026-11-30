@@ -115,6 +115,12 @@ The presence of a session elsewhere is kept with its process taken out, which
 the mesh takes as there, and with `machine` naming where it runs. It never
 goes over a session of this machine's or of a third machine's.
 
+The node judges its sessions apart from what asks of it, one judgement at
+a time, so it answers while a contended disk holds a judgement back. An
+ask can be answered from the judgement before one still in flight: a
+client that writes a presence and asks at once may not see it yet, and
+one that must waits until a watch sends it.
+
 One link at a time carries a machine's sessions into a store: it claims
 that machine first, by a lock in `~/.local/state/mycelium/claims/`. A
 second link to the same machine asks the first to let it go, by writing

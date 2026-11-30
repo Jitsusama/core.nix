@@ -120,8 +120,10 @@ pub struct Folders {
     /// is another: each session rewrites its own every 30 seconds, and the
     /// node reads them all as any one changes, so reading only those that
     /// changed keeps an idle node from reading 150 files a second. Kept by
-    /// name, not path, so walking it compares no path's parts.
-    kept: Arc<Mutex<BTreeMap<String, Kept>>>,
+    /// name, not path, so walking it compares no path's parts. Each scan
+    /// reads the map as it stood and puts a new one in its place, so a
+    /// read beside a scan still finds every presence kept.
+    kept: Arc<Mutex<Arc<BTreeMap<String, Kept>>>>,
     /// The one reading of every presence the links share, made again only
     /// once presence has changed.
     reading: Arc<Shared>,
@@ -138,6 +140,10 @@ pub struct Folders {
     /// until it made one of that name again, the earliest kept: the
     /// node's word alone, never a file's, as the workers are.
     left: Arc<Mutex<BTreeMap<String, jiff::Timestamp>>>,
+    /// A gate a test shuts on the next scan of the presence folder, so
+    /// it can ask beside a scan still under way.
+    #[cfg(test)]
+    scan_gate: Arc<Mutex<Option<ScanGate>>>,
     /// How often what costs most in reading presence was done, for the
     /// tests that hold the store to doing it once.
     #[cfg(test)]
@@ -190,6 +196,11 @@ impl Folders {
     }
 }
 
+/// What a shut scan gate holds: where it says the scan began, and where
+/// the test opens it.
+#[cfg(test)]
+type ScanGate = (std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>);
+
 /// Whether each session's process lives, as last judged, kept until an end
 /// may have been told. The node reads every presence at each change and
 /// each message, many a second, and judging a process reads the system's
@@ -215,7 +226,7 @@ struct Verdict {
 /// A presence as it was read, what it says of its session, and the stamp
 /// of the file it was read from: its facts are read from its body once,
 /// not at every reading of the store.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Kept {
     stamp: Stamp,
     body: Option<Arc<Value>>,
@@ -242,6 +253,8 @@ impl Folders {
             judged: Arc::default(),
             workers: Arc::default(),
             left: Arc::default(),
+            #[cfg(test)]
+            scan_gate: Arc::default(),
             #[cfg(test)]
             counted: Arc::default(),
         })
@@ -295,7 +308,13 @@ impl Folders {
     /// read, and none kept of one gone; each shared, not copied, with what
     /// reads it.
     fn presence_records(&self) -> Records {
-        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        // What was kept is shared, not taken, and the lock let go before
+        // the scan, which looks at every file for as long as a contended
+        // disk takes: held across it, every other reader of presence
+        // waited, the node's one thread among them, and taken, a reader
+        // beside it found none kept and opened every file on that thread.
+        // Two scans that race each keep a whole view; the later stands.
+        let kept = Arc::clone(&self.kept.lock().unwrap_or_else(PoisonError::into_inner));
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
         // holds no presence, though one that can't for a while may.
@@ -310,12 +329,14 @@ impl Folders {
             self.folder("presence")
         };
         let Ok(folder) = folder else {
-            kept.clear();
+            *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::default();
             return Records {
                 read: Vec::new(),
                 whole: false,
             };
         };
+        #[cfg(test)]
+        self.at_scan();
         let mut whole = true;
         #[cfg(test)]
         self.counted.listed.fetch_add(1, Ordering::Relaxed);
@@ -359,7 +380,7 @@ impl Folders {
                     continue;
                 }
             };
-            if let Some(same) = kept.remove(&name).filter(|one| one.stamp == stamp) {
+            if let Some(same) = kept.get(&name).filter(|one| one.stamp == stamp).cloned() {
                 seen.insert(name, same);
                 continue;
             }
@@ -381,10 +402,24 @@ impl Folders {
             read.facts = read.body.as_deref().and_then(facts_of);
             seen.insert(name, read);
         }
-        *kept = seen;
-        Records {
-            read: read_of(&kept),
-            whole,
+        let read = read_of(&seen);
+        *self.kept.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(seen);
+        Records { read, whole }
+    }
+
+    /// Tells a test that shut the scan gate that a scan began, then waits
+    /// until it opens. The gate holds only the first scan after it shut,
+    /// so a scan beside it runs through.
+    #[cfg(test)]
+    fn at_scan(&self) {
+        let gate = self
+            .scan_gate
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some((begun, open)) = gate {
+            let _ = begun.send(());
+            let _ = open.recv();
         }
     }
 
@@ -679,6 +714,23 @@ impl Store for Folders {
             || self.read_presences(),
             |reading| self.still_judged(reading),
         )
+    }
+
+    fn reading_away(&self) -> Arc<Reading> {
+        // Away from the node's thread, waiting out a reading another link
+        // is making costs only this link, and the folder is listed once.
+        self.reading.awaited(
+            &self.judged.ends,
+            || self.read_presences(),
+            |reading| self.still_judged(reading),
+        )
+    }
+
+    fn presence_moved(&self) -> u64 {
+        // A reading stands for a generation and the ends told, so a move
+        // of either may change what it says.
+        let ends = self.judged.ends.load(Ordering::Acquire);
+        self.reading.generation().wrapping_add(ends)
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
@@ -1687,6 +1739,38 @@ mod tests {
             boot_id: boot_id(),
             start_ticks: start_ticks(pid),
         }
+    }
+
+    // A scan held mid-folder holds back no other reader of presence, as
+    // the node's one thread reads it beside a judgement's scan.
+    #[test]
+    fn presence_is_read_while_another_scan_is_held() {
+        let (_dir, folders) = store();
+        let said = json!({"session": "s-wren", "title": "a wren's"});
+        folders.put_own_presence("s-wren", &said).expect("kept");
+        let (begun, begins) = std::sync::mpsc::channel();
+        let (open, opens) = std::sync::mpsc::channel();
+        *folders.scan_gate.lock().expect("the gate") = Some((begun, opens));
+        let held = std::thread::spawn({
+            let folders = folders.clone();
+            move || folders.presences().len()
+        });
+        begins.recv_timeout(PATIENCE).expect("the scan begins");
+        let (read, came) = std::sync::mpsc::channel();
+        std::thread::spawn({
+            let folders = folders.clone();
+            move || {
+                let _ = read.send(folders.presences().len());
+            }
+        });
+        let answered = came.recv_timeout(PATIENCE);
+        let _ = open.send(());
+        assert_eq!(answered, Ok(1), "presence is read beside a held scan");
+        assert_eq!(
+            held.join().expect("the held scan ends"),
+            1,
+            "the held scan sees it too"
+        );
     }
 
     #[test]
