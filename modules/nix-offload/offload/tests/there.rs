@@ -213,7 +213,7 @@ fn executable(path: &Path, script: &str) {
 /// give up, and takes the file away. Every copy, up or back, adds the
 /// `SSH_ASKPASS` it was given in brackets (`unset` for none) and its
 /// `SSH_ASKPASS_REQUIRE` to `nix-askpass`, which an ssh with no tty asks
-/// through.
+/// through, and a copy back adds its `NIX_SSHOPTS` to `nix-back-sshopts`.
 const NIX: &str = r#"#!/bin/sh
 here=$(dirname "$0")
 echo "$@" > "$here/nix-was-given"
@@ -222,6 +222,9 @@ echo "${WORK_RUNS_ELSEWHERE:-}" > "$here/nix-marked"
 case "$*" in
   "copy "*) echo "${SSH_ASKPASS+[}${SSH_ASKPASS-unset}${SSH_ASKPASS+]} ${SSH_ASKPASS_REQUIRE-}" \
     >> "$here/nix-askpass" ;;
+esac
+case "$*" in
+  "copy "*"--from "*) echo "${NIX_SSHOPTS:-}" >> "$here/nix-back-sshopts" ;;
 esac
 case "$*" in
   "copy "*"--to "*)
@@ -1484,6 +1487,36 @@ fn a_copy_back_that_breaks_off_is_tried_again_and_says_what_it_keeps() {
         ),
         "{ran:?}"
     );
+}
+
+// A builder handing over to its successor leaves the shared port to the
+// successor's relay, whose host key the store doesn't pin: on 30 November
+// three gates' copies back were refused so while their own builder stood
+// on, finishing, behind its own way.
+#[test]
+fn a_copy_back_the_shared_port_refuses_comes_through_the_builders_own_way() {
+    let folder = tempfile::tempdir().unwrap();
+    let offload = folder.path().join("lenders").join("nix-offload");
+    fs::create_dir_all(offload.join("ways.d")).unwrap();
+    fs::write(offload.join("store"), STORE).unwrap();
+    fs::write(offload.join("ways.d").join("lend-0"), "localhost:4242\n").unwrap();
+    stand_ins(folder.path(), 0);
+    fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
+    fs::write(folder.path().join("nix-fails"), "1").unwrap();
+    let ran = there_with(folder.path(), &offload, &["--print-out-paths"]);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "/nix/store/aaaa-a\n");
+    let back = fs::read_to_string(folder.path().join("nix-back-sshopts")).unwrap();
+    let tries: Vec<&str> = back.lines().collect();
+    assert_eq!(tries.len(), 2, "the shared port, then the way: {back}");
+    assert!(!tries[0].contains("Port="), "{back}");
+    assert!(tries[1].ends_with(" -o Port=4242"), "{back}");
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        said.contains("so it's tried through the builder's own way, on port 4242"),
+        "{ran:?}"
+    );
+    assert!(!said.contains("tried again"), "{ran:?}");
 }
 
 #[test]
