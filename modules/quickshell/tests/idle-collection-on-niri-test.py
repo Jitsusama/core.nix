@@ -145,8 +145,8 @@ def quiet_from(cycle: Json) -> float:
     return began - quiet
 
 
-def came_quiet(now: Json, shell: Shell) -> None:
-    """Fail unless each collection of this opening counted its quiet from its last key.
+def came_quiet(now: Json, shell: Shell, since: float) -> None:
+    """Fail unless each collection since the case began counted its quiet from its last key.
 
     The shell counts it from the last input its event filter heard (Collector.idleQuietFrom),
     before the key's handler stamps it heard, so it's no sooner than the stamp of the key before
@@ -154,8 +154,9 @@ def came_quiet(now: Json, shell: Shell) -> None:
     """
     heard = sorted(at for at in now["heard"] if at is not None)
     for cycle in now["idle"]:
-        # One before the opening's first frame was another opening's.
-        if cycle["began"] < now["shownFirst"]:
+        # One before the opening's first frame was another opening's, and one before the case
+        # began an earlier case's, which that case judged.
+        if cycle["began"] < max(now["shownFirst"], since):
             continue
         before = [at for at in heard if at < cycle["began"]]
         ahead = before[-2:-1]
@@ -200,17 +201,18 @@ def test_an_idle_opening_collects_between_keys(
 ) -> None:
     """Walk On's drawers until a rest collects, then see the next key give the collector none."""
     mark = shell.mark()
+    since = now_ms()
     opened_on(shell)
     collected: list[str] = []
     walked = 0
     while not collected and walked < MOST:
         drawers_walked(shell, BATCH)
         walked += BATCH
-        came_quiet(framed(shell), shell)
+        came_quiet(framed(shell), shell, since)
         time.sleep(REST)
         collected = IDLE.findall(launcher_on_niri.logged_since(shell, mark))
     assert collected, f"no collection came while idle in {walked} drawers:\n{shell.tail()}"
-    came_quiet(framed(shell), shell)
+    came_quiet(framed(shell), shell, since)
     with capsys.disabled():
         print(f"after {walked} drawers: {collected[-1]}", flush=True)
     now = key_framed(shell, "up")
@@ -234,6 +236,7 @@ def test_a_chord_into_a_place_holds_a_collection_off(
     the call ran can't be judged, and one already running as it came was counted from the keys,
     so the chord is made again after the next 8 MB.
     """
+    since = now_ms()
     opened_on(shell)
     judged: list[Json] = []
     for _ in range(CHORDS):
@@ -243,7 +246,7 @@ def test_a_chord_into_a_place_holds_a_collection_off(
         shell.as_account(shell.ipc("collection", "on"))
         told = now_ms()
         after = next_ended(shell, seen)
-        came_quiet(after, shell)
+        came_quiet(after, shell, since)
         judged = [cycle for cycle in after["idle"] if cycle["began"] > told]
         if judged:
             break
@@ -265,6 +268,7 @@ def test_a_key_pressed_into_a_collection_is_marked(
     on, so the key's handler hears it inside one unless the collection ended in its first
     slice, and then the key must go unmarked and another is tried after the next 16 MB.
     """
+    since = now_ms()
     opened_on(shell)
     keys = ("down", "up")
     hits: list[tuple[Json, Json]] = []
@@ -272,7 +276,7 @@ def test_a_key_pressed_into_a_collection_is_marked(
         now = grown(shell, ASKED_GROWN_MB)
         shell.as_account(shell.ipc("collectOnNextInput"))
         after = key_framed(shell, keys[at % len(keys)])
-        came_quiet(after, shell)
+        came_quiet(after, shell, since)
         cycle = running_at(after["idle"], last_heard(after))
         marked = after["marked"] - now["marked"]
         assert marked == int(cycle is not None), (
