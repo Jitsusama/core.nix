@@ -3567,4 +3567,86 @@ in
       }
       touch $out
     '';
+
+  # What a link key reaches here is what core names below: each ask a
+  # linked machine may make, each kind of frame its link may carry and each
+  # kind of word of a quest shared over it, as the locked mycelium's
+  # `ssh --acts` lists them. So one mycelium gains fails here until it's
+  # read and named, rather than reaching every linked machine unseen, and
+  # one named that mycelium no longer lists fails too, so the list stays
+  # true. Order is not reach, so it isn't held. Each way of straying is
+  # shown to fail first, beside the list against itself, which must pass.
+  # It proves which acts a key reaches, not what each does or carries,
+  # which mycelium's own tests prove.
+  mycelium-link-key-reaches-what-core-names =
+    let
+      named = [
+        "ask link"
+        "ask attach"
+        "ask attach-hosted"
+        "frame Hello"
+        "frame Have"
+        "frame Message"
+        "frame Presence"
+        "frame Patch"
+        "frame Ended"
+        "frame Share"
+        "frame Machine"
+        "frame Start"
+        "frame Steer"
+        "frame Update"
+        "frame Carry"
+        "frame End"
+        "frame Follow"
+        "frame Replies"
+        "frame Run"
+        "frame Ran"
+        "frame Taken"
+        "frame Unrun"
+        "frame Lend"
+        "frame Lent"
+        "frame Unlend"
+        "frame Hands"
+        "frame Started"
+        "frame HandedOver"
+        "frame Carries"
+        "share Shares"
+        "share Holds"
+        "share Want"
+        "share Piece"
+        "share File"
+      ];
+      listOf = name: acts: pkgs.writeText name (lib.concatLines acts);
+      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
+    in
+    # Kept in Nix because the locked mycelium and the names it's held to
+    # come from this evaluation, and a script of its own would only be
+    # handed them back as words, beside a comparison of two lines.
+    pkgs.runCommandLocal "mycelium-link-key-reaches-what-core-names" { } ''
+      # Each act the first list holds and the second doesn't, and each the
+      # second holds and the first doesn't, a line each saying which.
+      strays() {
+        comm -23 <(sort -u "$1") <(sort -u "$2") | sed 's/^/reached, never named: /'
+        comm -13 <(sort -u "$1") <(sort -u "$2") | sed 's/^/named, no longer reached: /'
+      }
+      named=${listOf "named" named}
+      [ -z "$(strays "$named" "$named")" ] \
+        || { echo "the named acts stray from themselves"; exit 1; }
+      [ -n "$(strays ${listOf "gained" (named ++ [ "frame Shell" ])} "$named")" ] \
+        || { echo "an act gained went unseen"; exit 1; }
+      [ -n "$(strays ${listOf "lost" (lib.tail named)} "$named")" ] \
+        || { echo "an act taken away went unseen"; exit 1; }
+      mkdir home
+      # mycelium asks a realm of every command, though the acts are the same
+      # in each.
+      HOME="$PWD/home" timeout -k 10 60 ${mycelium} --realm personal ssh --acts < /dev/null > listed
+      said=$(strays listed "$named")
+      [ -z "$said" ] || {
+        echo "a link key reaches other acts than core names; read each, then name it here:"
+        echo "$said"
+        exit 1
+      }
+      touch $out
+    '';
 }

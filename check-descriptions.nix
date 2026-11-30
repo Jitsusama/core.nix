@@ -2716,6 +2716,12 @@
     alone to write; a further realm's node and a machine naming none serve no such socket, and a
     Mac naming one is refused
   '';
+  mycelium-link-key-reaches-what-core-names = ''
+    the acts a link key reaches, each ask a linked machine may make, each kind of frame its link
+    may carry and each kind of share word, as the locked mycelium's ssh --acts lists them, are the
+    ones core names, so an act mycelium gains fails until it is named and one named that mycelium
+    no longer lists fails too; a gained and a lost act are each shown to fail first
+  '';
   mycelium-takes-its-link-key-s-words = ''
     the words a link key pins mycelium to, read from the line a machine's system writes, are ones
     the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
