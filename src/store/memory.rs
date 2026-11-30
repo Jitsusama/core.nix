@@ -3,6 +3,10 @@
 //! keeps the folders' rules: a copy never goes over a session not its
 //! machine's, but for one of this machine's that has ended, and one claim
 //! per machine at a time.
+//!
+//! Long because it stands in for the whole of [`Store`], each rule the
+//! folders keep kept here too, with the hooks tests use to fail or hold
+//! a read, and split it would scatter one store's rules across files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
