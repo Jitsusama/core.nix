@@ -221,11 +221,20 @@ fn kept_with_reads(test: &str, diff: &str) -> StandIn {
     fs::write(stand_in.path("trace"), TRACE).expect("written");
     let ran = stand_in.run(&KEEPING);
     assert!(ran.status.success(), "{}", text(&ran.stderr));
-    // Its source holds no lock, so no input it names can be placed.
+    // Its source holds no lock, so no input it names can be placed, which
+    // is said once however often the keep reads the lock, and is each
+    // traced record's cause.
+    assert_eq!(
+        text(&ran.stderr)
+            .matches("/flake.lock names, so no record keeps the inputs")
+            .count(),
+        1,
+        "a keep of a source with no lock didn't say once that no record keeps inputs: {}",
+        text(&ran.stderr)
+    );
     assert!(
-        text(&ran.stderr).contains("couldn't place every input ")
-            && text(&ran.stderr).contains("/flake.lock names, so no record keeps the inputs"),
-        "a keep of a source with no lock didn't say no record keeps inputs: {}",
+        text(&ran.stderr).contains(" since the lock's inputs couldn't be placed"),
+        "a keep of a source with no lock didn't count its records' cause: {}",
         text(&ran.stderr)
     );
     stand_in.checks("working", WORKING);

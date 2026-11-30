@@ -321,10 +321,7 @@ fn record(
         );
     }
     // Said once the record stands whole, rather than at each write of it.
-    inputs::say_distrusted(
-        whole.values().map(|reads| reads.distrusted),
-        "for each check alone",
-    );
+    inputs::say_distrusted(whole.values(), "for each check alone");
     noted.evaluated(evaluation);
     Ok(())
 }

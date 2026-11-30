@@ -197,7 +197,15 @@ fn a_split_call_counts_as_read_and_missing_and_the_process_number_is_passed_over
 fn a_record_is_kept_for_its_tree_and_read_for_no_other() {
     let reads = read_by("vm-lists");
     let kept = reads.kept("abc").to_string();
-    assert_eq!(Reads::from_kept(&kept, "abc"), Some(reads));
+    // Why its inputs weren't trusted is said, never kept.
+    assert_eq!(
+        Reads::from_kept(&kept, "abc"),
+        Some(Reads {
+            distrusted: None,
+            ..reads
+        }),
+        "a record didn't read back as it was kept"
+    );
     assert_eq!(
         Reads::from_kept(&kept, "abd"),
         None,

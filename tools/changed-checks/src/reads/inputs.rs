@@ -29,10 +29,19 @@
 //! such read, rules-here's default nixpkgs, is one its check overrides.
 
 use std::collections::BTreeSet;
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
 
+use super::Reads;
 use super::touched::LOCK;
+
+/// Why a trace's inputs weren't trusted when its lock's couldn't be placed.
+pub const UNPLACED: &str = "the lock's inputs couldn't be placed";
+
+/// Why a record keeps no inputs when no trace said: it was copied or
+/// carried from an earlier keep's record, which kept none.
+const CARRIED: &str = "it was carried from an earlier keep, which kept none";
 
 /// The name Nix gives a flake input's source in the store.
 const NAMED: &str = "source";
@@ -138,13 +147,21 @@ pub fn known(text: &str, stored: &dyn Fn(&str) -> Option<String>) -> Option<BTre
 /// The store path of every input's source the lock in `source`, a flake's
 /// own source, names, or nothing when one can't be said.
 pub fn known_at(source: &str) -> Option<BTreeSet<String>> {
+    // A keep reads its lock several times, so each source is said once.
+    static SAID: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
     // A lock that can't be read knows no input, so none read is trusted.
     let placed = std::fs::read_to_string(std::path::Path::new(source).join(LOCK))
         .ok()
         .and_then(|text| known(&text, &stored));
     // Each record then keeps no inputs, and every lock bump costs every
-    // check again, which nothing else would say.
-    if placed.is_none() {
+    // check again, which nothing else would say. A thread that panicked
+    // holding the set left it whole: it only adds.
+    if placed.is_none()
+        && SAID
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(source.to_owned())
+    {
         eprintln!(
             "changed-checks: couldn't place every input {source}/{LOCK} names, so no record \
              keeps the inputs it read, and a lock moving any reaches every check"
@@ -170,18 +187,22 @@ pub fn distrusted(
     }
 }
 
-/// Say, in one line for the records a keep wrote `kept` (for what), how
-/// many keep no inputs, by each of their `causes`, since every record losing them makes
-/// every lock bump reach each check again unseen, and a line for each of
-/// 1,317 checks would bury the rest. Said only of records kept, since a
-/// trace dropped for another reason says nothing of the lock.
-pub fn say_distrusted(causes: impl IntoIterator<Item = Option<&'static str>>, kept: &str) {
+/// Say, in one line for the `records` a keep wrote `kept` (for what), how
+/// many keep no inputs, by each one's cause, since every record losing
+/// them makes every lock bump reach each check again unseen, and a line
+/// for each of 1,317 checks would bury the rest. A record copied or
+/// carried forward keeps none when the one it came from kept none, and
+/// counts too. Said only of records kept, since a trace dropped for
+/// another reason says nothing of the lock.
+pub fn say_distrusted<'a>(records: impl IntoIterator<Item = &'a Reads>, kept: &str) {
     let mut counted = std::collections::BTreeMap::<&str, usize>::new();
-    let mut records = 0;
-    for cause in causes {
-        records += 1;
-        if let Some(why) = cause {
-            *counted.entry(why).or_default() += 1;
+    let mut all = 0;
+    for reads in records {
+        all += 1;
+        if reads.inputs.is_none() {
+            *counted
+                .entry(reads.distrusted.unwrap_or(CARRIED))
+                .or_default() += 1;
         }
     }
     if counted.is_empty() {
@@ -194,7 +215,7 @@ pub fn say_distrusted(causes: impl IntoIterator<Item = Option<&'static str>>, ke
         .collect::<Vec<_>>()
         .join("; ");
     eprintln!(
-        "changed-checks: of the {records} records kept {kept}, {distrusted} keep no inputs, so \
+        "changed-checks: of the {all} records kept {kept}, {distrusted} keep no inputs, so \
          a lock moving any reaches them: {each}"
     );
 }

@@ -61,9 +61,9 @@ pub struct Reads {
     /// none when that can't be said, as a record kept before inputs were
     /// traced can't, which every change to `flake.lock` reaches.
     pub(crate) inputs: Option<BTreeSet<String>>,
-    /// Why the inputs a trace read weren't trusted, when the lock was read,
-    /// as [`inputs::distrusted`] says: said once the record is kept, and
-    /// never kept itself.
+    /// Why the inputs a trace read weren't trusted, as [`inputs::distrusted`]
+    /// says, or [`inputs::UNPLACED`] when the lock's couldn't be placed:
+    /// said once the record is kept, and never kept itself.
     pub(crate) distrusted: Option<&'static str>,
 }
 
@@ -122,7 +122,8 @@ impl Reads {
                     .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
             }
         }
-        reads.distrusted = inputs::distrusted(&inputs, known, fetched);
+        reads.distrusted = inputs::distrusted(&inputs, known, fetched)
+            .or_else(|| known.is_none().then_some(inputs::UNPLACED));
         reads.inputs = inputs::trusted(inputs, known.filter(|_| !fetched));
         Ok(reads)
     }
@@ -721,7 +722,7 @@ pub(crate) fn write(at: &Path, reads: &Reads, tree: &str) -> Result<(), String> 
     let writing = at.with_extension("writing");
     let failed = |error: std::io::Error| format!("{}: {error}", at.display());
     crate::whole::written(at, &writing, &reads.kept(tree).to_string()).map_err(failed)?;
-    inputs::say_distrusted([reads.distrusted], "for the VM tests");
+    inputs::say_distrusted([reads], "for the VM tests");
     Ok(())
 }
 

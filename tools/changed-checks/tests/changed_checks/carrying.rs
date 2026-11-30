@@ -86,6 +86,33 @@ fn a_keep_past_a_record_evaluates_only_the_checks_main_reached_and_carries_the_r
     );
 }
 
+#[test]
+fn a_carried_record_keeping_no_inputs_is_counted_as_keeping_none() {
+    // A record copied forward from one that kept no inputs keeps none
+    // either, so a lock moving any reaches it; counting only the checks a
+    // keep traced said too few, or nothing, of a keep that mostly copies.
+    let stand_in = past_a_carry("carry-inputs", 0, std::time::Duration::ZERO);
+    let head = format!("cache/changed-checks/{RECORDED}-x86_64-linux.alone.reads.json");
+    let mut record = alone_record(&stand_in, &head);
+    for read in record["checks"]
+        .as_object_mut()
+        .expect("each check's reads")
+        .values_mut()
+    {
+        read.as_object_mut()
+            .expect("a check's reads")
+            .remove("inputs");
+    }
+    fs::write(stand_in.path(&head), record.to_string()).expect("written");
+
+    let (_, said) = kept_now(&stand_in);
+
+    assert!(
+        said.contains(" since it was carried from an earlier keep, which kept none"),
+        "a keep didn't count the records it carried that keep no inputs: {said}"
+    );
+}
+
 /// Where the stand-in's base keeps its derivations by its tree, which git
 /// gives as `tree-of-<commit>`.
 const BASE_TREE: &str = concat!(
