@@ -7,6 +7,8 @@
       "name": "Resume",
       "verb": "resume",
       "glyph": "resume",
+      "act": "ending",
+      "ends": "resume",
       "said": {
         "arms": "resumes"
       }
@@ -46,7 +48,9 @@
       "in": "for-you:source:pineapple",
       "name": "Leave It",
       "verb": "leave",
-      "glyph": "dismiss"
+      "glyph": "dismiss",
+      "act": "ending",
+      "ends": "leave"
     },
     {
       "id": "pineapple:fact:said",

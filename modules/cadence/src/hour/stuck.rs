@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::card::{Kept, owner_or_none};
 use super::lines::figure;
-use super::measures::{Class, FINDINGS, Measure};
+use super::measures::{Class, FINDINGS, Measure, count};
 use super::owing::by_owner;
 use crate::DAY;
 
@@ -134,8 +134,7 @@ pub fn a_week(kept: &Kept, measures: &[Measure], now: i64, tz: &TimeZone) -> Mea
     }
     let from = kept_from(kept).filter(|_| !gone);
     let judged = from.is_some_and(|from| from <= due);
-    #[expect(clippy::cast_precision_loss, reason = "counts stay far below 2^52")]
-    let count = out.len() as f64;
+    let count = count(out.len());
     let mut behind: Vec<String> = out.into_values().collect();
     if !judged {
         behind.push(from.map_or_else(
@@ -221,10 +220,17 @@ pub fn named(out: &BTreeMap<String, Out>, measures: &[Measure], now: i64, tz: &T
     format!("Out of spec three days running, each with its owner:\n{lines}")
 }
 
+/// The most owners a run's line names before counting the rest: a slips
+/// measure out three days running can hold every owner on the asks list,
+/// and one line naming them all is too long to read, as the card's claims
+/// were (lines.rs; #7532's whole round, F77, F89).
+const OWNERS_NAMED: usize = 3;
+
 /// Who owns `m`, as its drag would be filed: each miss or finding by its
 /// own owner, the lines of a clean or cell measure, the slips and the
-/// holds by the owners `owing::by_owner` reads from them, and any other by
-/// the measure's owner.
+/// holds by the owners `owing::by_owner` reads from them, at most
+/// `OWNERS_NAMED` named and the rest counted, and any other by the
+/// measure's owner.
 fn whose(m: &Measure) -> String {
     let owners = by_owner(m);
     if m.class == Class::Miss {
@@ -234,7 +240,13 @@ fn whose(m: &Measure) -> String {
     } else if owners.is_empty() {
         owner_or_none(&m.owner).to_owned()
     } else {
-        owners.into_keys().collect::<Vec<_>>().join(", ")
+        let mut named: Vec<String> = owners.into_keys().collect();
+        let rest = named.len().saturating_sub(OWNERS_NAMED);
+        named.truncate(OWNERS_NAMED);
+        if rest > 0 {
+            named.push(format!("and {rest} more"));
+        }
+        named.join(", ")
     }
 }
 

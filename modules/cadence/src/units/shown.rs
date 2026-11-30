@@ -30,18 +30,64 @@ pub fn shown_from(unit: &str, said: &str) -> (Option<i64>, bool) {
     (since, run)
 }
 
-/// Whether `unit` is a scope systemd failed because its processes were
-/// gone before it could take them in, as it says by a result of
-/// `resources`. A second 1Password did so at 05:56 on 29 November, seeing
+/// Whether `unit` is a scope systemd failed with a result of `resources`:
+/// it couldn't set the scope up, most often since its processes were
+/// gone before it could take them in, though a failed attach says the
+/// same. A second 1Password did the first at 05:56 on 29 November, seeing
 /// one already running and closing, so the watch said its scope had
-/// failed and stayed down while 1Password ran. A scope never restarts, so
-/// there's nothing in one to stay down; an app that crashed as it
-/// started is told by its crash instead.
+/// failed and stayed down while 1Password ran. Either way a scope never
+/// restarts, so there's nothing in one to stay down. An app that crashed
+/// as it started counts among the day's crashes the readings hold to
+/// their bar, and the day's judge names it only once a day ends, and
+/// only when it didn't crash in the week before, not within a tick
+/// (#7545's round, F1, F3, F8, F10, F14).
 pub fn emptied(unit: &str, said: &str) -> bool {
-    let scope = unit
-        .rsplit_once('.')
-        .is_some_and(|(_, kind)| kind == "scope");
-    scope && once(said, "Result") == Some("resources")
+    scope(unit) && once(said, "Result") == Some("resources")
+}
+
+/// Whether `unit` is a scope, by the kind systemd names it with.
+fn scope(unit: &str) -> bool {
+    unit.rsplit_once('.')
+        .is_some_and(|(_, kind)| kind == "scope")
+}
+
+/// The lines of `listed`, as `systemctl --failed` says them, a unit first
+/// on each, but for scopes `show` says were [`emptied`], so the day's
+/// readings don't count as down what the unit watch leaves out (#7545's
+/// round, F4, F12, F15). `show` is asked only of scopes, and gives what
+/// `systemctl show -p Result` says of one.
+pub fn still_down(listed: &str, show: impl Fn(&str) -> String) -> String {
+    listed
+        .lines()
+        .filter(|line| {
+            let unit = line.split_whitespace().next().unwrap_or_default();
+            !(scope(unit) && emptied(unit, &show(unit)))
+        })
+        .flat_map(|line| [line, "\n"])
+        .collect()
+}
+
+/// The units `listed` says failed, as `systemctl list-units --failed`
+/// says them, a unit first on each line, each read from what `show` says
+/// of it as [`shown_from`] reads it, but for scopes it says were
+/// [`emptied`], which never become a unit down (#7545's round, F7, F16).
+pub fn failed_from(listed: &str, show: impl Fn(&str) -> String) -> Vec<Failed> {
+    listed
+        .lines()
+        .filter_map(|line| line.split_whitespace().next())
+        .filter_map(|unit| {
+            let shown = show(unit);
+            if emptied(unit, &shown) {
+                return None;
+            }
+            let (since, run) = shown_from(unit, &shown);
+            Some(Failed {
+                unit: unit.to_owned(),
+                since,
+                run,
+            })
+        })
+        .collect()
 }
 
 /// The value `said` gives `key`, only when it gives it once.
@@ -64,6 +110,50 @@ pub fn leave_runs(failed: &mut Vec<Failed>, held: impl Fn(&str) -> bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// systemd says only what's asked, so a key the watch reads but
+    /// doesn't ask for reads as never said (#7545's round, F2, F6).
+    #[test]
+    fn the_watch_asks_systemd_for_every_key_it_reads() {
+        let asked: Vec<&str> = SHOW
+            .windows(2)
+            .filter(|pair| pair[0] == "-p")
+            .flat_map(|pair| pair[1].split(','))
+            .collect();
+        for key in ["StateChangeTimestamp", "Transient", "Description", "Result"] {
+            assert!(
+                asked.contains(&key),
+                "the watch reads {key} but doesn't ask systemd for it: {asked:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_day_counts_down_every_failed_unit_but_an_emptied_scope() {
+        let listed = "camera.service loaded failed failed Camera\n\
+                      app-a-1.scope loaded failed failed A\n\
+                      app-b-2.scope loaded failed failed B\n";
+        let asked = std::cell::RefCell::new(Vec::new());
+        let show = |unit: &str| {
+            asked.borrow_mut().push(unit.to_owned());
+            if unit == "app-a-1.scope" {
+                "Result=resources".to_owned()
+            } else {
+                "Result=oom-kill".to_owned()
+            }
+        };
+        assert_eq!(
+            still_down(listed, show),
+            "camera.service loaded failed failed Camera\n\
+             app-b-2.scope loaded failed failed B\n",
+            "the day counted an emptied scope as down, or lost a unit still down"
+        );
+        assert_eq!(
+            *asked.borrow(),
+            ["app-a-1.scope", "app-b-2.scope"],
+            "systemd was asked of a unit that isn't a scope, or not of each scope"
+        );
+    }
 
     #[test]
     fn systemd_says_when_a_unit_failed_and_whether_systemd_run_started_it() {
@@ -120,6 +210,19 @@ mod tests {
                 said("resources"),
                 "a service out of resources",
             ),
+            // A socket or a mount out of resources failed to bind or mount
+            // and stays down, so only a scope's kind leaves it out, not any
+            // kind but a service's (#7545's round, F9).
+            (
+                "camera.socket",
+                said("resources"),
+                "a socket that couldn't bind",
+            ),
+            (
+                "x.scope.service",
+                said("resources"),
+                "a service named as though a scope",
+            ),
             (
                 scope,
                 "Result=resources\nResult=success".to_owned(),
@@ -129,6 +232,32 @@ mod tests {
         ] {
             assert!(!emptied(unit, &shown), "{why} was left out as emptied");
         }
+    }
+
+    #[test]
+    fn the_watch_leaves_an_emptied_scope_out_of_the_failed_units_and_reads_the_rest() {
+        let listed = "camera.service loaded failed failed Camera\n\
+                      app-a-1.scope loaded failed failed A\n\
+                      app-b-2.scope loaded failed failed B\n";
+        let show = |unit: &str| {
+            let result = if unit == "app-a-1.scope" {
+                "resources"
+            } else {
+                "oom-kill"
+            };
+            format!("StateChangeTimestamp=@50\nResult={result}")
+        };
+        let failed = |unit: &str| Failed {
+            unit: unit.into(),
+            since: Some(50),
+            run: false,
+        };
+        assert_eq!(
+            failed_from(listed, show),
+            [failed("camera.service"), failed("app-b-2.scope")],
+            "the watch told an emptied scope as down, or lost a unit still down or when it \
+             failed"
+        );
     }
 
     #[test]

@@ -58,6 +58,33 @@ fn the_page_gives_each_measure_a_target_a_line_of_joels_and_its_cost() {
     );
 }
 
+/// Those read from a machine's records, under the keys and targets the
+/// hour gives them, each target read where the hour holds it; a family's
+/// by one of its keys.
+const AT_MOST: &[(&str, f64)] = &[
+    ("misses", 0.0),
+    (measures::UNTESTED, 0.0),
+    (measures::FINDINGS, 0.0),
+    ("broken", 0.0),
+    (measures::locked::KEY, measures::locked::AT_MOST_MIN),
+    (measures::wifi::KEY, measures::wifi::TARGET),
+    (measures::apps::UNREAD, measures::apps::LOST),
+    (measures::load::KEY, measures::load::TARGET),
+    ("reports-unasked", 0.0),
+    ("map-cells", 0.0),
+    ("cells-idle", 0.0),
+    ("cells-parked-done", 0.0),
+    ("quests-without-cells", 0.0),
+    ("quests-cells-ended", 0.0),
+    ("quests-parked-past-start", 0.0),
+    (measures::rounds::KEY, measures::rounds::TARGET),
+    ("rounds-past-five-fixed-nothing:#6372", 5.0),
+    ("merge-to-on", 18.0),
+    ("commit-to-merge", 20.0),
+    ("apps:launcher-open", 50.0),
+    ("clean:core:long-files", 0.0),
+];
+
 #[test]
 fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     let mut shown = vec![
@@ -99,6 +126,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         at_risk(Tracking::Derived),
     ];
     shown.extend(measures::apps::apps(None, NOW));
+    shown.push(measures::load::load("", NOW));
     // Each of the relay's four judged, the share between two tallies.
     shown.extend(measures::way_out::relay::relay(Some(
         "model-relay: 10 asked, 0 refused, 0 failed\nmodel-relay: 19 asked, 0 refused, 0 failed",
@@ -129,32 +157,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
     shown.push(measures::site::site(&site_lines, NOW));
     let said = serde_json::json!({"none": "no pain", "none_at_ms": NOW * 1000});
     shown.extend(measures::said_none(&said.to_string(), NOW));
-    // Those read from a machine's records, under the keys and targets the
-    // hour gives them, each target read where the hour holds it; a
-    // family's by one of its keys.
-    let at_most = [
-        ("misses", 0.0),
-        (measures::UNTESTED, 0.0),
-        (measures::FINDINGS, 0.0),
-        ("broken", 0.0),
-        (measures::locked::KEY, measures::locked::AT_MOST_MIN),
-        (measures::wifi::KEY, measures::wifi::TARGET),
-        (measures::apps::UNREAD, measures::apps::LOST),
-        ("reports-unasked", 0.0),
-        ("map-cells", 0.0),
-        ("cells-idle", 0.0),
-        ("cells-parked-done", 0.0),
-        ("quests-without-cells", 0.0),
-        ("quests-cells-ended", 0.0),
-        ("quests-parked-past-start", 0.0),
-        (measures::rounds::KEY, measures::rounds::TARGET),
-        ("rounds-past-five-fixed-nothing:#6372", 5.0),
-        ("merge-to-on", 18.0),
-        ("commit-to-merge", 20.0),
-        ("apps:launcher-open", 50.0),
-        ("clean:core:long-files", 0.0),
-    ];
-    shown.extend(at_most.map(|(key, most)| held(key, Some(most))));
+    shown.extend(AT_MOST.iter().map(|&(key, most)| held(key, Some(most))));
     for queue in measures::queues::ALL {
         let key = format!("{}{}", measures::queues::QUEUE, queue.key);
         shown.push(held(&key, Some(queue.target)));

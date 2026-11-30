@@ -648,8 +648,8 @@
     and tells a merge's owner once when no Mac compared its Mac checks, saying how to run them,
     and says how far the machines' loads spread over the hour, each machine's share busiest first
     and the minutes each of balance's flags was held, from the newer definition alone, and a
-    file it keeps is named in one of its files outside its tests, or listed with the files that
-    name it until it is
+    JSON record it keeps is named in one of its files outside its tests, or listed with the
+    files that name it until it is
   '';
   cadence-hour-finds-nix-store = ''
     the hour's unit has the Nix of the user's config on its PATH, so it can list the closure of
@@ -2809,8 +2809,9 @@
     from the realm's own folders, and the home realm's alone the machine's waiting, verdicts and
     queue, the queue's jobs and the queue whole from the login's runtime folder, the void's
     answers whole, a line each, and the balance service's latest reading whole, each keyed as
-    the launcher reads it, a wait with no id by its title; and each node, on Linux or a Mac,
-    restarts when what it serves changes, since it reads that only as it starts
+    the launcher reads it, a wait with no id by its title; and each node on a Mac restarts when
+    what it serves changes, since it reads that only as it starts, where a Linux node, which no
+    switch restarts, takes it at its next start, a restart someone asks for
   '';
   mycelium-says-how-its-machine-stands = ''
     each of a machine's mycelium nodes, in its home realm or a further one, is given the system
@@ -2869,23 +2870,35 @@
   '';
   mycelium-lends-from-the-store = ''
     a NixOS machine that lends evaluates, and its home realm mycelium node is given what it lends
-    the worker machines it made as that file in the Nix store, rather than one in the account's
-    config folder, its fields exactly those the locked mycelium's lender parses the file into, by
-    name and type, from structs that derive Deserialize with only deny_unknown_fields over them
-    and no field attribute but default, which a scan shown to refuse eleven other layouts reads,
-    and the lender joins a relative upstream onto its runtime folder; the budget kinds the lend
-    takes, and the one it writes where none is said, are the lowercased variants of the lender's
-    Kind and the one marked default, read from an enum that derives Deserialize with one lowercase
-    rename over it and plain variants, by a scan shown to refuse ten other layouts; a lend
-    leaving a machine's also and a budget's kind unsaid is written with them filled in as the
-    lender takes them, beside a forge budget a machine names; a lend capping no machine's dollars
-    and pricing no model is written without them, which mycelium's own tests show its lender
-    reads as lending no model,
+    the worker machines it made as that file in the Nix store itself, never a link in the
+    account's folders, which mycelium's seal would refuse; every Linux node, of either realm, is
+    kept running by a switch, which would otherwise wait on a drain past sd-switch's 120 s and
+    cut the calls in flight: its unit says keep-old as X-SwitchMethod and false as
+    X-RestartIfChanged, has no restart triggers, isn't
+    part of or bound to another unit, and requires no unit; each kept node roots, as it starts,
+    a store file holding its start word for word, which keeps every store path the start names
+    past its own generation, gives the root 30 s and kills it 5 s later, and lets that root go
+    as it stops;
+    no unit of either account, the balance reader's included,
+    has After= on a node, which leaves the state folder's mover, ordered before them; the
+    lending node
+    is given a stop timeout at least a minute past its drain, which the locked mycelium reads in
+    seconds; the lend's fields are exactly those the locked mycelium's lender parses the file
+    into, by name and type, from structs that derive Deserialize with only deny_unknown_fields over
+    them and no field attribute but default or skip, a skipped field left out as never read
+    from the file, which a scan shown to refuse eleven other layouts reads, and the lender joins a relative upstream onto its runtime folder; the budget kinds
+    the lend takes, and the one it writes where none is said, are the lowercased variants of
+    the lender's Kind and the one marked default, read from an enum that derives Deserialize
+    with one lowercase rename over it and plain variants, by a scan shown to refuse ten other
+    layouts; a lend leaving a machine's also and a budget's kind unsaid is written with them
+    filled in as the lender takes them, beside a forge budget a machine names; a lend capping
+    no machine's dollars and pricing no model is written without them, which mycelium's own
+    tests show its lender reads as lending no model,
     its budget's prices among the fields the scan reads as defaulted, a scan shown to read as
     defaulted only a field whose own line above, past its doc lines, is the attribute, and warned
     of rather than refused, naming which it lacks, as is a models budget naming no spend-watch
-    budget or pricing none, and a machine lending models only beside a forge, each still meeting
-    every assertion; a lend whose every models budget is priced and watched and whose machines
+    budget or pricing none, a machine lending models only beside a forge, and one handed an
+    uncapped models budget, each still meeting every assertion; a lend whose every models budget is priced and watched and whose machines
     are capped is warned of by neither warning, nor is a machine lending only a forge or its
     forge budget; a price leaving its cache's prices unset is written without them, and a model
     with any of its four prices at nothing is refused by the option's type; a
@@ -2895,7 +2908,8 @@
     key packages are taken, and a lend with no realm, naming a budget it lacks, with a prefix that
     is empty, starts another, either way round, or is named twice, a key that is empty or whose
     program is outside the store, climbs out of it with .. or is named as text no package keeps
-    alive, a whole upstream or one with a dot part, a host with a scheme, a header holding a
+    alive, a machine handed a budget the lend lacks or a forge budget, a whole upstream or one
+    with a dot part, a host with a scheme, a header holding a
     space, a budget of a kind the lender lacks, or a path of / or /* alone or holding .. is
     refused, each by its own message or the option's type
   '';
@@ -2916,6 +2930,20 @@
     the sources a machine's stimuli table may name are exactly the ones the locked mycelium's
     receptors read, as its own source names them, so a renamed source can't make the node refuse
     the whole table and silence every source with nothing failing
+  '';
+  necromass-is-left-by-each-ended-cell = ''
+    a sweep writes one line into the humus for each pi session that has ended, with what its log,
+    the harness's record and its presence say of it, leaves a live, a parked and a still-written
+    session alone, writes a newer line for one resumed and ended again, and counts a day's cells
+    ended against those that left one
+  '';
+  necromass-is-reached-through-omni = ''
+    a workstation's account reaches necromass only through omni: its program is on omni's own
+    PATH and not the account's
+  '';
+  necromass-sweeps-in-the-background = ''
+    a workstation's account sweeps for necromass every quarter of an hour in background.slice,
+    catching up on a quarter slept through
   '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
@@ -3348,6 +3376,15 @@
     the hour's spells and what lies behind it, connecting for long or WARP not answering, and
     nothing while it's well, Joel took it down himself or it's only coming up
   '';
+  omni-passes-clippy = ''
+    clippy finds nothing in omni or its tests
+  '';
+  omni-routes-every-word = ''
+    omni reads core's table, refusing one whose words would name two things, sends every action
+    to its command with every word after it, keeps help after an action alone as its own,
+    refuses a flag before the action that would seem to hold, and answers each action's help
+    under its part, saying what it runs
+  '';
   one-niri = ''
     the screens go off through the machine's patched niri, not a second one
   '';
@@ -3611,7 +3648,8 @@
   '';
   pi-keeps-its-own-settings = ''
     pi's settings take core's at a switch and keep pi's own keys; a file holding them isn't
-    rewritten, a missing one is made, and one not JSON is refused untouched
+    rewritten, a missing one is made, one not JSON is refused untouched, and a setting dropped
+    from the declaration goes unless changed since or never recorded
   '';
   pi-keys-models-a-key-s-waits = ''
     pi-keys times a thread's bursts from its schedstat and stat, keeping the solid ones a key would
@@ -3685,17 +3723,22 @@
     them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
     clears, nor bash's start-up variables, rather than on a host's thread; left running through
     a switch for up to two hours, started only once it has waited up to 15 minutes for the
-    machine to have room, reading when the last sweep ended, a wait whose failure still starts
-    it, made to give memory back past 6 GiB with no hard limit, its own, its
-    slices' or its account manager's, to kill it at, skipped where the harness isn't installed,
-    and never on a Mac
+    machine to have room, reading when the last sweep ended, as a condition whose skip leaves
+    the unit unfailed, at disk weight 1 with its reads of its home's and its state folder's disks
+    capped at 40 MB/s, made to give memory back past 6 GiB with no hard
+    limit, its own, its slices' or its account manager's, to kill it at, skipped where the
+    harness isn't installed, and never on a Mac
   '';
   pi-sweep-waits-for-room = ''
     the hourly sweep's room check lets it start at once when memory and I/O stalled little over
     five minutes and a quarter of memory is free, and when either stalled past its mark or memory
-    is short waits, saying why, then lets it start as soon as the stall clears or its wait runs
-    out, never skipping the hour; one whose last sweep ended too long ago for a wait to end
-    before the hosts take over, or left no stamp, lets it start at once; one that can't read the
+    is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
+    out skips the hour, ending 1, only when the next hour's run would find the stamp young
+    enough to start before the hosts, judged by the stamp as read after its last sleep; one
+    whose last sweep ended too long ago for a wait to end before the hosts take over, or that
+    left no stamp or one ahead of the clock, lets it start at once; one that fails itself, by a
+    command or by bash, lets it start, and one asked wrongly ends 64, or under a unit says so
+    and lets it start, rather than skip every hour unheard; one that can't read the
     machine, or reads a value that isn't a number, lets it start at once, naming what it
     couldn't read, and runs nothing it read
   '';
@@ -3725,6 +3768,10 @@
     session's agent from pi's own options through the host, and a turn its durable generation
     commits waits for the host to end or continue it, once, across recovery; words the host's agent
     queued show as pending, never queued on the agent again, until a dequeue clears them
+  '';
+  pi-reads-the-idle-timeout-it-is-given = ''
+    pi as a host runs it reads the HTTP idle timeout the workstation declares for it, under the name
+    core writes it by, from its own settings file, rather than falling back to its own default
   '';
   pi-hosted-builds-boundary-context-when-read = ''
     pi built with the host's patches, applied exactly, builds a turn's boundary context only when a
@@ -3875,6 +3922,12 @@
     harness's program, with the build proving the realm's node takes it, while its hosts and
     every process of a realm that names none keep V8's own growth, and 10 and 100 percent are
     taken while 9 and 101 are refused outright
+  '';
+  pi-conversations-cap-the-young-generation = ''
+    a realm's conversationSemiSpaceMb reaches each of its conversations' own processes, attended
+    and background, as V8's --max-semi-space-size before the harness's program, while its hosts
+    and every process of a realm that names none keep V8's own, and 0, 12 and 32 MB, which V8
+    wouldn't keep as given, are refused
   '';
   pi-conversations-refuse-a-node-without-growth = ''
     a realm whose node refuses --heap-growing-percent as a bad option fails the build its
@@ -4949,7 +5002,7 @@
     can wait but never a critical one, a notice stays its sender's time or five seconds, ten with
     something to do, and an artist's name reads as written; a message to Joel knocks once for a
     burst, never while notices are held or with no sound set, and his safe word knocks even while
-    held
+    held; and a line waiting on its frame asks for one niri dropped only for ten seconds
   '';
   the-asks-say-how-long-each-was-shown = ''
     a yes says how long since its line's frame reached the screen this opening, counted from the
@@ -5298,14 +5351,13 @@
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
     colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
-    and quietly what needs a network couldn't, holds an
-    answer's row from the keystroke, finds the power acts by their names and the names they had
-    and asks before they act, draws nothing closed as a minute turns though it says the new time
-    as it opens, draws nothing left open and still, its caret steady, makes no window's rows
-    shut as windows open and close yet a pick knows them shut and it finds them as it opens,
-    searches text a program
-    types at once once for its newest letters, a Return among them acting on the row those
-    letters found, steps into For You's looks by :filter look and back out by -, stands the
+    and quietly what needs a network couldn't, holds an answer's row from the keystroke, finds
+    the power acts by their names and the names they had and asks before they act, draws nothing
+    closed as a minute turns though it says the new time as it opens, draws nothing left open
+    and still, its caret steady, makes no window's rows shut as windows open and close yet a
+    pick knows them shut and it finds them as it opens, searches text a program types at once
+    once for its newest letters, a Return among them acting on the row those letters found,
+    steps into For You's looks by :filter look and back out by -, stands the
     selection on the row an arrow lit in the arrow's first frame and draws it on its row as
     rows above it change, draws again no row a narrowing letter kept and, for a first letter, only
     the rows in view and one past them, reads on a long name while it's selected, tells the meaning daemon the
@@ -7541,8 +7593,9 @@
     program and a pi with the host's patches, holding a parked and an idle conversation, is
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
-    drawn each one's screen; a wait that fails says how the unit stands and quotes its manager's
-    journal and its own apart, its own holding the host's lines rather than none
+    drawn each one's screen, while the background host carries on the turn the reboot cut and
+    runs no turn in its parked one; a wait that fails says how the unit stands and quotes its
+    manager's journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''
     every USB 2 and 1.1 root hub may wake the machine, so a cable plugged into a sleeping laptop

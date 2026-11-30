@@ -63,6 +63,12 @@ IDLE = re.compile(r"launcher: collected idle in an opening in .*")
 # What a collection waits for (Collector.js's IDLE_QUIET_MS and IDLE_GROWN_MB), and how often
 # collectIdle's timer looks, from when it began looking.
 QUIET_MS, GROWN_MB, TICK_MS = 700, 8, 100
+# How much sooner than a key's heard a collection's quiet may count from. The shell counts it from
+# the key as its event filter hears it (KeyTimes.lastInputHeard), before Qt hands the key on, and
+# the framed IPC's heard is stamped later, as the key's handler begins: collections of a right
+# shell began 699.55 ms and 699 ms after a key's heard (2026-11-29). A shell missing a key is off
+# by the keys' spacing, hundreds of milliseconds, and tests/pacing.qml holds the 700 ms itself.
+DISPATCH_MS = 20
 # How long after the last key the chord into On comes, well short of the 700 ms a collection
 # waits for, so one held off from that key alone comes within 700 ms of the chord.
 CHORD_AFTER_MS = 300
@@ -145,7 +151,7 @@ def came_quiet(now: Json, shell: Shell) -> None:
     for cycle in now["idle"]:
         began = cycle["began"]
         before = max((at for at in heard if at < began), default=None)
-        assert before is None or began - before >= QUIET_MS, (
+        assert before is None or began - before >= QUIET_MS - DISPATCH_MS, (
             f"a collection began {began - before:.0f} ms after a key:\n{shell.tail()}"
         )
         # One before the opening's first frame was another opening's.

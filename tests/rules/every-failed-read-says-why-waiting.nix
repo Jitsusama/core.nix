@@ -37,7 +37,7 @@
   "modules/cadence/src/day/passed.rs" = 1;
   "modules/cadence/src/day/phases.rs" = 1;
   "modules/cadence/src/gate.rs" = 1;
-  "modules/cadence/src/hour.rs" = 12;
+  "modules/cadence/src/hour.rs" = 10;
   "modules/cadence/src/hour/measures/broken.rs" = 1;
   "modules/cadence/src/hour/measures/locked.rs" = 1;
   "modules/cadence/src/hour/measures/misses.rs" = 2;

@@ -7,7 +7,6 @@ an opening's work was done, or two traces' searches taken for one would pass uns
 
 from __future__ import annotations
 
-import xml.etree.ElementTree as ET
 from typing import TYPE_CHECKING
 from xml.sax.saxutils import escape
 
@@ -16,6 +15,7 @@ from lab_traces import (
     Opening,
     gathered,
     openings,
+    parsed,
     portions,
     profiled,
     readable,
@@ -181,7 +181,7 @@ def test_a_toggle_that_shut_the_launcher_is_no_opening(tmp_path: Path) -> None:
 
 def test_only_a_trace_begun_with_the_shell_holds_its_first_opening(tmp_path: Path) -> None:
     trace = written(tmp_path, "whole.qtd", WHOLE_EVENTS, WHOLE_RANGES)
-    root = ET.parse(trace).getroot()  # noqa: S314, the trace this test wrote
+    root = parsed(trace)
     hows = [one.how for one in openings(root, fresh=False)]
     assert hows == ["whole"], f"a trace begun later read its opening as {hows}"
 

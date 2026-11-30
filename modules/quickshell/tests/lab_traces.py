@@ -51,6 +51,16 @@ class Spent:
 Spans = dict[str, dict[str, Spent]]
 
 
+def parsed(trace: Path) -> ET.Element:
+    """Give the root of a profiler's trace, read in this one place.
+
+    Every trace read is one the lab's own profiler or its tests wrote, never one from outside, so
+    the standard library's parser is safe here, and its one waiver is said once rather than at
+    each read.
+    """
+    return ET.parse(trace).getroot()  # noqa: S314, a trace the lab or its tests wrote
+
+
 def spans_made() -> Spans:
     """Give spans to tally into, each place in each span beginning with nothing spent."""
     return defaultdict(lambda: defaultdict(Spent))
@@ -66,7 +76,7 @@ def profiled(trace: Path, asked: set[str], searched: int = 0) -> Spans:
     function's own place in its span says what its calls took. Its searches are numbered on from
     the `searched` in traces read before it.
     """
-    root = ET.parse(trace).getroot()  # noqa: S314, the trace this run wrote
+    root = parsed(trace)
     places: dict[str, str] = {}
     parts = Parts(searched)
     within: dict[str, str] = {}
@@ -261,7 +271,7 @@ def settled(trace: Path, *, fresh: bool) -> tuple[Spans, list[str]]:
     as its line says that was, is spanned `<how>-unheard`. Each opening is said too, its spans as
     the trace times them.
     """
-    root = ET.parse(trace).getroot()  # noqa: S314, the trace this run wrote
+    root = parsed(trace)
     places: dict[str, str] = {}
     kinds: dict[str, str] = {}
     for event in root.iter("event"):
@@ -380,7 +390,7 @@ class Parts:
 
 def census(trace: Path) -> list[str]:
     """Give how many events and ranges of each kind the trace holds, and a range of each."""
-    root = ET.parse(trace).getroot()  # noqa: S314, the trace this run wrote
+    root = parsed(trace)
     kinds = {one.get("index", ""): one.findtext("type") or "" for one in root.iter("event")}
     counted: dict[str, int] = defaultdict(int)
     sample: dict[str, str] = {}
@@ -393,7 +403,7 @@ def census(trace: Path) -> list[str]:
 
 def ranges_in(trace: Path) -> int:
     """Give how many ranges the trace holds."""
-    root = ET.parse(trace).getroot()  # noqa: S314, the trace this run wrote
+    root = parsed(trace)
     return len(list(root.iter("range")))
 
 
@@ -417,7 +427,7 @@ def readable(traces: list[tuple[Path, bool]]) -> tuple[list[tuple[Path, bool]], 
     unread: list[str] = []
     for trace, fresh in traces:
         try:
-            ET.parse(trace)  # noqa: S314, the trace this run wrote
+            parsed(trace)
         except ET.ParseError as error:
             unread.append(f"{trace.name}: {error}")
         else:

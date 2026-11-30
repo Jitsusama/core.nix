@@ -406,6 +406,117 @@ QtObject {
                 failures.push(`${what}: stands ${tall}, not ${want}`);
         }
 
+        // A row shown that's still offered, though not found, shows as
+        // it's offered now, in the order shown; one gone, or found, or no
+        // longer offered, doesn't. [what, shown, found, offered, want]
+        const renamings = [
+            ["a row offered but not found shows as it is now", "a b:play c", "a c",
+                "a b:pause c", "b:pause"],
+            ["a row found isn't said twice", "a b", "a b", "a b", ""],
+            ["a row gone from the list isn't", "a b-", "a", "a b", ""],
+            ["nor one no longer offered", "a b", "a", "a", ""],
+            ["nor one offered only gone", "a b", "a", "a b-", ""],
+            ["the first not gone of its key is the one offered", "a b", "a",
+                "a b:1- b:2 b:3", "b:2"],
+            ["rows keep the order shown", "c b a d", "d", "a b c d", "c b a"]
+        ];
+        for (const [what, shown, found, offered, want] of renamings) {
+            const got = read(Steady.renamed(rows(shown), rows(found),
+                Steady.onOfferIn(rows(offered))));
+            if (got !== want)
+                failures.push(`${what}: "${got}", not "${want}"`);
+        }
+        // A row with no key is offered as before, found among all of them.
+        const keyless = { side: "now" };
+        const unkeyed = Steady.renamed([{ side: "then" }], [], Steady.onOfferIn([keyless]));
+        if (unkeyed.length !== 1 || unkeyed[0] !== keyless)
+            failures.push(`a row with no key: ${JSON.stringify(unkeyed)}, not ["now"]`);
+
+        // One session among 135 changing, as Agents held open sees, looks
+        // at each row a few times, never every row offered for every row
+        // shown: 448,490 looks over 52 such refreshes in the keys lab
+        // (2026-11-29). Counted by each read of a row's key.
+        let looks = 0;
+        const looked = (key, side) => {
+            const row = { side: side };
+            Object.defineProperty(row, "key", { get: () => {
+                looks += 1;
+                return key;
+            } });
+            return row;
+        };
+        const sessions = Array.from({ length: 135 }, (_, at) => `session:${at}`);
+        const offeredRows = sessions.map(key => looked(key, key === "session:67" ? "working" : ""));
+        const shownRows = sessions.map(key => looked(key, ""));
+        const foundRows = sessions.filter(key => key !== "session:67").map(key => looked(key, ""));
+        looks = 0;
+        const lookups = Steady.renamed(shownRows, foundRows, Steady.onOfferIn(offeredRows));
+        const most = 2 * (shownRows.length + foundRows.length + offeredRows.length);
+        if (lookups.length !== 1 || lookups[0] !== offeredRows[67])
+            failures.push(`one session changed among 135: ${lookups.length} rows, not its own`);
+        if (looks > most)
+            failures.push(`one session changed among 135 looked ${looks} times, more than ${most}`);
+
+        // A refresh lists a place it says again once, however often its
+        // step, the step's rows and the search over them ask: a change in
+        // Agents held open listed every session three times. A place it
+        // doesn't say again, and any outside a refresh, is listed afresh.
+        let listings = 0;
+        const agentsPlace = { name: "agents" };
+        const peoplePlace = { name: "people" };
+        const lister = place => () => {
+            listings += 1;
+            return [place.name];
+        };
+        const inAgents = [{ row: { from: agentsPlace } }];
+        const refresh = { due: [agentsPlace], listed: [] };
+        const listedRows = ["everything", "everything", "whole", "everything", "whole"]
+            .map(kind => Steady.listedOnce(refresh, { source: agentsPlace, kind },
+                lister(agentsPlace), inAgents));
+        if (listings !== 2 || listedRows.some(rows => rows[0] !== "agents"))
+            failures.push(`a refresh listed its place ${listings} times, not once a listing`);
+        listings = 0;
+        const peopleEverything = { source: peoplePlace, kind: "everything" };
+        const agentsEverything = { source: agentsPlace, kind: "everything" };
+        Steady.listedOnce(refresh, peopleEverything, lister(peoplePlace), inAgents);
+        Steady.listedOnce(refresh, peopleEverything, lister(peoplePlace), inAgents);
+        Steady.listedOnce(null, agentsEverything, lister(agentsPlace), inAgents);
+        Steady.listedOnce(null, agentsEverything, lister(agentsPlace), inAgents);
+        if (listings !== 4)
+            failures.push(`a place not said again was listed ${listings} times, not 4`);
+
+        // A listing holds only while the steps held stay in the places it
+        // was listed under, since whether a place is wanted, and so what
+        // Agents lists, turns on them: a step another place's refresh left
+        // lists it again, once, and a step made again in the same place
+        // keeps it.
+        listings = 0;
+        const relisted = { due: [agentsPlace], listed: [] };
+        const madeAgain = [{ row: { from: agentsPlace, key: "again" } }];
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), inAgents);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), madeAgain);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), []);
+        Steady.listedOnce(relisted, agentsEverything, lister(agentsPlace), []);
+        if (listings !== 2 || relisted.listed.length !== 1)
+            failures.push(`a step left listed its place ${listings} times, not twice`);
+
+        // A place's whole lists its everything as it lists, as Launcher.qml's
+        // listedWhole does, so a step left lists both again and keeps each
+        // once: the whole, put back, never drops the everything listed
+        // inside it.
+        listings = 0;
+        const relistedWhole = { due: [agentsPlace], listed: [] };
+        const agentsWholeOf = { source: agentsPlace, kind: "whole" };
+        const wholeLister = steps => () => Steady.listedOnce(relistedWhole, agentsEverything,
+            lister(agentsPlace), steps).concat(["parts"]);
+        Steady.listedOnce(relistedWhole, agentsWholeOf, wholeLister(inAgents), inAgents);
+        Steady.listedOnce(relistedWhole, agentsWholeOf, wholeLister([]), []);
+        Steady.listedOnce(relistedWhole, agentsEverything, lister(agentsPlace), []);
+        const keptKinds = relistedWhole.listed.map(one => one.kind).sort().join(" ");
+        if (listings !== 2 || keptKinds !== "everything whole")
+            failures.push(`a whole listed again kept ${keptKinds} after ${listings} listings,`
+                + " not each once after 2");
+
         for (const failure of failures)
             console.warn(`FAIL ${failure}`);
         Qt.exit(failures.length === 0 ? 0 : 1);

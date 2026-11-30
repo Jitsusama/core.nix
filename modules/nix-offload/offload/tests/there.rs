@@ -108,6 +108,15 @@ case "$2" in
     [ -f "$here/unreached-$1" ] && exit 255
     cat "$here/load-$1" 2>/dev/null
     exit 0 ;;
+  # How many builds a builder runs beside its max-jobs, as slots-<host>
+  # says, asked before a whole run is sent there, and whom it was asked
+  # of is kept. Every run's own command reads max-jobs too, to say when
+  # it waits for room, so only the read's own echo is matched.
+  *'echo "$running $(nix config show max-jobs'*)
+    [ -f "$here/unreached-$1" ] && exit 255
+    printf '%s\n' "$1" >> "$here/slots-asked"
+    cat "$here/slots-$1" 2>/dev/null
+    exit 0 ;;
   *"test -e \""*/changed-checks/*)
     [ -f "$here/unreached-$1" ] && exit 255
     printf '%s\n' "$1" >> "$here/asked-kept"
@@ -748,14 +757,21 @@ fn a_slow_copy_up_gives_its_turn_back_and_sends_only_its_closure() {
 }
 
 #[test]
-fn a_copy_up_sent_first_takes_no_turn() {
-    let (ran, took) = sent_up_while_the_uplink_is_taken(&["--first"], Duration::from_secs(20));
+fn a_copy_up_sent_first_waits_its_turn_too() {
+    // A run sent first once took no turn, and on 27 November the watch's
+    // dozen at once kept the uplink's relay resetting, so the net's
+    // copies wait for a shared turn like any other.
+    let (ran, took) = sent_up_while_the_uplink_is_taken(&["--first"], Duration::from_secs(3));
     assert_eq!(ran.status.code(), Some(0), "{ran:?}");
     let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(!said.contains("waits its turn to send"), "{said}");
+    assert_eq!(
+        said.matches("so this waits its turn to send").count(),
+        1,
+        "a copy sent first didn't say once that it waits its turn: {said}"
+    );
     assert!(
-        took < Duration::from_secs(20),
-        "waited for a turn: {took:?}"
+        took >= Duration::from_secs(3),
+        "a copy sent first went up before a turn was free: {took:?}"
     );
 }
 
@@ -3788,6 +3804,65 @@ fn a_changed_run_both_lent_builders_turn_away_waits_at_the_first_it_asked() {
         "waits at the first, unmarked: {asked:?}"
     );
     assert!(asked[0].1 && asked[1].1, "{asked:?}");
+}
+
+#[test]
+fn a_changed_run_passes_over_a_lent_builder_whose_slots_are_full() {
+    // On 29 November a lent builder running as many builds as it runs at
+    // once took a gate whose 27 checks took 1671 s to build there, while
+    // an idle VM builder built 27 in 202 s.
+    let changed = Changed::new();
+    let more = changed.second();
+    fs::write(changed.bin.join("slots-nix-offload"), "32 32\n").unwrap();
+    fs::write(changed.bin.join("slots-nix-offload-more"), "3 32\n").unwrap();
+    let (ran, _) = changed.run_beside(&["--name-only", "--system", "x86_64-linux"], &more);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let asked = changed.asked();
+    assert_eq!(
+        asked,
+        [("nix-offload-more".to_owned(), true)],
+        "only the one with room is sent the run"
+    );
+    // Each run takes the two in turn by its process, so the full one is
+    // read, and passed over, only on the turns that ask it first.
+    let read = fs::read_to_string(changed.bin.join("slots-asked")).unwrap();
+    let full_first = read.lines().next() == Some("nix-offload");
+    assert_eq!(
+        String::from_utf8_lossy(&ran.stderr).contains(
+            "nix-offload runs as many builds as it runs at once, so this run asks the next"
+        ),
+        full_first,
+        "passed over exactly when read first, slots read of {read:?}: {ran:?}"
+    );
+    assert_eq!(
+        read.lines().count(),
+        if full_first { 2 } else { 1 },
+        "each builder is read only as it comes: {read:?}"
+    );
+}
+
+#[test]
+fn a_changed_run_with_both_lent_builders_full_waits_at_the_first_passed_over() {
+    let changed = Changed::new();
+    let more = changed.second();
+    fs::write(changed.bin.join("slots-nix-offload"), "32 32\n").unwrap();
+    fs::write(changed.bin.join("slots-nix-offload-more"), "33 32\n").unwrap();
+    let (ran, _) = changed.run_beside(&["--name-only", "--system", "x86_64-linux"], &more);
+    assert_eq!(ran.status.code(), Some(0), "{ran:?}");
+    let asked = changed.asked();
+    // Each run takes the two in turn by its process, so either is first.
+    assert_eq!(asked.len(), 1, "one run, sent once: {asked:?}");
+    assert!(!asked[0].1, "it waits there, unmarked: {asked:?}");
+    let stderr = String::from_utf8_lossy(&ran.stderr);
+    let passed: Vec<_> = stderr
+        .lines()
+        .filter(|line| line.contains(" runs as many builds as it runs at once, so this run"))
+        .collect();
+    assert_eq!(passed.len(), 2, "both are passed over: {stderr}");
+    assert!(
+        passed[0].starts_with(&format!("nix-offload: {} runs", asked[0].0)),
+        "the first passed over is where it waits: {stderr}"
+    );
 }
 
 #[test]

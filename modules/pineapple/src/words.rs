@@ -8,16 +8,30 @@
 /// message's own text.
 #[must_use]
 pub fn own_words(text: &str) -> String {
-    let unfenced = without_between(text, "```", "```");
-    let uncommented = without_between(&unfenced, "<!--", "-->");
+    own_with(text, ' ')
+}
+
+/// `text`'s own words as `own_words` takes them, with what's taken out
+/// left as a word joiner rather than a space: it parts words as a space
+/// does, but a line it's left on isn't blank, so a code block or a
+/// comment between two lines never reads as a paragraph's end.
+#[must_use]
+pub fn own_lines(text: &str) -> String {
+    own_with(text, '\u{2060}')
+}
+
+/// `text`'s own words, each span taken out left as `filler`.
+fn own_with(text: &str, filler: char) -> String {
+    let unfenced = without_between(text, "```", "```", filler);
+    let uncommented = without_between(&unfenced, "<!--", "-->", filler);
     let unquoted = uncommented
         .lines()
         .filter(|line| !is_quote_line(line))
         .collect::<Vec<_>>()
         .join("\n");
-    let uncoded = without_between(&unquoted, "`", "`");
-    let unstraight = without_between(&uncoded, "\"", "\"");
-    without_between(&unstraight, "\u{201c}", "\u{201d}")
+    let uncoded = without_between(&unquoted, "`", "`", filler);
+    let unstraight = without_between(&uncoded, "\"", "\"", filler);
+    without_between(&unstraight, "\u{201c}", "\u{201d}", filler)
 }
 
 /// Whether a line is a block quote, as markdown writes one and as Slack's
@@ -27,10 +41,11 @@ fn is_quote_line(line: &str) -> bool {
     start.starts_with('>') || start.starts_with("&gt;")
 }
 
-/// `text` with every span from `open` to the next `close` taken out. An
-/// unclosed one is left in, since a lone mark is likelier a slip than a
-/// quote, and leaving it in leans toward hearing the phrase.
-fn without_between(text: &str, open: &str, close: &str) -> String {
+/// `text` with every span from `open` to the next `close` taken out, each
+/// left as `filler`. An unclosed one is left in, since a lone mark is
+/// likelier a slip than a quote, and leaving it in leans toward hearing
+/// the phrase.
+fn without_between(text: &str, open: &str, close: &str, filler: char) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find(open) {
@@ -39,7 +54,7 @@ fn without_between(text: &str, open: &str, close: &str) -> String {
             break;
         };
         kept.push_str(&rest[..start]);
-        kept.push(' ');
+        kept.push(filler);
         rest = &after[end + close.len()..];
     }
     kept.push_str(rest);

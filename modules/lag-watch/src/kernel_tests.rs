@@ -19,6 +19,35 @@ fn a_pressure_file_gives_its_totals() {
 }
 
 #[test]
+fn the_machine_is_read_from_its_pressure_or_not_at_all() {
+    let proc = std::env::temp_dir().join(format!("lag-watch-machine-{}", std::process::id()));
+    assert_eq!(machine(&proc), None, "no pressure folder read as a machine");
+    fs::create_dir_all(proc.join("pressure")).expect("a pressure folder is made");
+    let some = |total: u64| format!("some avg10=0.00 avg60=0.00 avg300=0.00 total={total}\n");
+    fs::write(proc.join("pressure/cpu"), some(7)).expect("cpu is written");
+    fs::write(proc.join("pressure/io"), some(9)).expect("io is written");
+    let read = machine(&proc);
+    fs::remove_dir_all(&proc).ok();
+    let read = read.expect("a machine with pressure is read");
+    assert_eq!(
+        (read.cpu.some, read.memory.some, read.io.some),
+        (7, 0, 9),
+        "the machine's stalls weren't its pressure files'"
+    );
+}
+
+#[test]
+fn memory_available_is_meminfo_s_in_mib_or_none() {
+    let meminfo = "MemTotal: 65536000 kB\nMemAvailable:   16777216 kB\n";
+    assert_eq!(available_mib(meminfo), Some(16_384), "MemAvailable misread");
+    assert_eq!(
+        available_mib("MemTotal: 1 kB\n"),
+        None,
+        "a meminfo without MemAvailable read as some"
+    );
+}
+
+#[test]
 fn a_keyed_file_gives_the_field_named_and_not_one_it_starts() {
     let text = "workingset_refault_anon 12\nworkingset_refault_anon_x 99\nanon 4096\n";
     assert_eq!(field(text, "workingset_refault_anon"), 12);

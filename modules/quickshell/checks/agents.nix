@@ -54,7 +54,8 @@
   # from the stops written here, name Return in the foot only where Return
   # opens something, a web link, and another kind's foot is as the launcher
   # made it; each draws a drawer, only a linked one's offering Open by Return,
-  # which opens its link through xdg-open, and the five alerts draw one too
+  # which opens its link through xdg-open, and the five alerts draw one too;
+  # and every row holds an act d clears it by, asking first where it costs
   # (modules/quickshell/tests/safe-word-rows.qml), with the launcher and
   # niri stood in.
   a-safe-word-stop-offers-open-only-with-a-link =
@@ -70,6 +71,7 @@
       ${copied [
         "Confirm.js"
         "Daemon.qml"
+        "Operators.js"
         "Options.qml"
         "Words.qml"
         "launcher/FootReturn.js"
@@ -95,7 +97,7 @@
       EOF
       cat > state/pineapple/stops/unlinked.json <<'EOF'
       {"id": "quest-stop", "shadow": false, "said_by": "U0OTHER001",
-       "where": "pineapple stop all on vm", "words": "pineapple override",
+       "where": "a quest stop in SAFEQB", "words": "pineapple override",
        "said_at": 20, "heard_at": 20, "by_joel": false, "reaches": ["quest:SAFEQB"],
        "fell_back": false, "resumed": null}
       EOF
@@ -125,12 +127,20 @@
       socket=$XDG_RUNTIME_DIR/daemons/pineapple.sock
       # Never a machine's own plan, which pauses its real agents.
       XDG_STATE_HOME=$PWD/state PINEAPPLE_PAUSE=$PWD/no-plan.json \
-        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 &
+        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 \
+          2> serve.log &
       serving=$!
-      for _ in $(seq 100); do [ -S "$socket" ] && break; sleep 0.1; done
-      [ -S "$socket" ] || { echo "pineapple serve never listened on $socket"; exit 1; }
+      # What serve said is shown only when something failed, since a row
+      # that never came, or a case that failed, may be serve's doing.
+      said() { echo "pineapple serve said:"; cat serve.log; }
+      for _ in $(seq 100); do
+        [ -S "$socket" ] && break
+        kill -0 $serving 2>/dev/null || break
+        sleep 0.1
+      done
+      [ -S "$socket" ] || { echo "pineapple serve never listened on $socket"; said; exit 1; }
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      timeout 60 ${qs} -p shell.qml || { said; exit 1; }
       kill $serving
       touch $out
     '';

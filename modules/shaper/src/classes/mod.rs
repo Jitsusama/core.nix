@@ -292,7 +292,7 @@ pub fn typed(root: &Path, sessions: &[Session]) -> Vec<String> {
 /// would have had about one flow's part of it (model calls ahead round
 /// 1's F17). While a call may be on, the call goes first, as it always
 /// does. `on_a_call` is the call's `may_be_on_for_typed`, not the
-/// `calling` set, which empties once a-call-is-on has been silent for a
+/// `calling` set, which empties once calls-heard has been silent for a
 /// minute though the call may go on (model calls ahead round 2's F29).
 /// They're in `typed5` either way, so what `typed_video5`'s meter holds
 /// out of video goes as best effort rather than keeping the video it had.
@@ -773,13 +773,52 @@ mod tests {
             [
                 "ct mark and 0x07000000 == 0x03000000 return",
                 "ct mark and 0x07000000 == 0x04000000 return",
-                "oifname != @vpnlinks oifname @uplinks counter name \"nodesent\" goto bulk",
+                "oifname != @vpnlinks oifname @uplinks counter name \"nodesent\" goto node",
                 "ct mark and 0x07000000 != 0 return",
                 "goto best",
                 "}",
             ],
-            "chain agents doesn't keep a call's class, send the rest as bulk counted, \
+            "chain agents doesn't keep a call's class, send the rest as the nodes' counted, \
              and end classify"
+        );
+    }
+
+    // A node's tunnel sent straight is bulk marked the nodes' own, which
+    // postrouting sends to the nodes' class rather than agents' bulk: there
+    // the split sized it from agents' wait, and on 29 November held it to
+    // about 1 Mbit/s. Its rule comes after Wi-Fi's CS1, so the radio still
+    // sends it as background, and before bulk's, which would take it; a
+    // call's class on a node's connection keeps Joel's lane.
+    #[test]
+    fn a_node_s_tunnel_goes_to_the_nodes_class_as_bulk() {
+        let rules = rule_lines();
+        let at = |what: &str| rule_at(&rules, what);
+        let node = &rules[at("chain node {") + 1..];
+        assert_eq!(
+            node[..2],
+            ["ct mark set ct mark and 0xe8ffffff or 0x11000000", "}"],
+            "chain node doesn't mark its connection bulk and the nodes' own"
+        );
+        let to_class = at("ct mark and 0x17000000 == 0x11000000");
+        assert_eq!(
+            rules[to_class],
+            format!(
+                "ct mark and 0x17000000 == 0x11000000 meta priority set {} return",
+                crate::lanes::NODE_CLASS
+            ),
+            "a node's bulk doesn't go to the nodes' class"
+        );
+        assert!(
+            at("ct mark and 0x07000000 == 0x01000000 ip6 dscp cs0") < to_class,
+            "a node's bulk leaves before Wi-Fi's CS1 marks it background"
+        );
+        assert!(
+            to_class < at("ct mark and 0x07000000 == 0x01000000 meta priority set 2:1"),
+            "agents' bulk takes a node's tunnel before the nodes' class can"
+        );
+        assert!(
+            at("chain postrouting {") < to_class,
+            "the nodes' class isn't given where a packet leaves"
         );
     }
 

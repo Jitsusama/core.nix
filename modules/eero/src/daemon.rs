@@ -22,7 +22,6 @@
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
@@ -42,6 +41,7 @@ use crate::model::{Cloud, CloudState, HomeNetwork};
 use crate::notices::{self, Watch};
 use crate::probe::{self, Targets};
 use crate::read::{self, Answers};
+use crate::record::Record;
 use crate::schedule::{Looks, Read, Schedule};
 use crate::served::Mapped;
 use crate::session;
@@ -58,6 +58,7 @@ const NET_LOOK: Duration = Duration::from_secs(5);
 
 /// Keeps the home network until it's stopped.
 pub fn run() -> Result<(), String> {
+    let started = Instant::now();
     let runtime = runtime()?;
     let folder = runtime.join("eero");
     // The socket that changes the home network lives here, so no other
@@ -92,14 +93,28 @@ pub fn run() -> Result<(), String> {
         listeners.follow_net_every(NET_LOOK);
     }
     let mut daemon = Daemon::new(earlier(&file), history());
+    let mut record = Record::at(file);
     if let Some(model) = &daemon.model {
         listeners.send(&value(model));
     }
+    // Said once its socket listens, so health times each restart by it.
+    eprintln!("eero: ready in {} ms", started.elapsed().as_millis());
     loop {
         let listening = listeners.listening();
         if let Some(model) = daemon.cycle(Instant::now(), listening) {
-            write(&file, &line(&model)).map_err(|e| format!("{}: {e}", file.display()))?;
+            if let Some(said) = record.keep(&line(&model))? {
+                eprintln!("{said}");
+            }
             listeners.send(&value(&model));
+        } else if record.failing()
+            && let Some(model) = &daemon.model
+        {
+            // A model that stands still, as while the cloud is out, is never
+            // given again, so a write that failed is tried each wake until
+            // the file holds what the daemon does.
+            if let Some(said) = record.keep(&line(model))? {
+                eprintln!("{said}");
+            }
         }
         match woken.recv_timeout(daemon.wait(Instant::now(), listeners.listening())) {
             Ok(Call::Read) => daemon.schedule.ask(),
@@ -557,13 +572,6 @@ fn runtime() -> Result<PathBuf, String> {
     std::env::var_os("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .ok_or_else(|| "XDG_RUNTIME_DIR isn't set".into())
-}
-
-/// Writes a file whole, so the shell never reads half of one.
-fn write(file: &Path, contents: &str) -> io::Result<()> {
-    let fresh = file.with_extension("json.new");
-    fs::write(&fresh, contents)?;
-    fs::rename(fresh, file)
 }
 
 fn now_unix() -> i64 {

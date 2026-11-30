@@ -1,0 +1,198 @@
+//! omni's help, built from its table, and what a line the kit reads asks
+//! for. Each part lists its nouns, each noun its actions, and each
+//! action says the command it runs. A noun also answers alone under the
+//! whole, unlisted, since it's typed alone (docs/commands.md, One
+//! Command); a part sharing a noun's name lists that noun's actions
+//! beside its other nouns.
+
+use terminal_kit::{Context, Exit, Failure, Help, tree};
+
+use crate::resolve;
+use crate::table::{Action, Noun, Part, Table};
+
+/// What omni is, its help's first line.
+pub const ABOUT: &str = "every command of ours, by what it acts on";
+
+/// What a line the kit read asks omni to do.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// Show a person these words.
+    Say(String),
+    /// Become this command.
+    Run(Vec<String>),
+}
+
+/// omni's whole help.
+pub fn help(table: &Table) -> Help {
+    let mut root = Help::new("omni", ABOUT)
+        .example(
+            "omni",
+            &format!("{}, as {} says", table.about, table.system.join(" ")),
+        )
+        .example("omni cell list", "every cell, as mycelium cells says")
+        .example(
+            "omni vita show --json",
+            "the machine's health, as health --json answers",
+        )
+        .exit(
+            Exit::Unavailable,
+            "the command it runs isn't on this machine",
+        )
+        .passes("N the command's own code, since omni becomes it");
+    for part in &table.parts {
+        root = root.subcommand(part_help(part));
+    }
+    for part in &table.parts {
+        for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
+            root = root.subcommand(noun_help(noun).unlisted());
+        }
+    }
+    root
+}
+
+fn part_help(part: &Part) -> Help {
+    let mut help = Help::new(&part.name, &part.about);
+    let own = part.noun(&part.name);
+    help = match own {
+        Some(own) => help.example(&format!("omni {}", part.name), &bare(own)),
+        None => help.example(
+            &format!("omni {}", part.name),
+            "its nouns, and what each is",
+        ),
+    };
+    if let Some(own) = own {
+        for action in &own.actions {
+            help = help.subcommand(action_help(&part.name, action));
+        }
+        // Reached as `omni vita vita` too, as any noun is through its part.
+        help = help.subcommand(noun_help(own).unlisted());
+    }
+    for noun in part.nouns.iter().filter(|noun| noun.name != part.name) {
+        help = help.subcommand(noun_help(noun));
+    }
+    help
+}
+
+fn noun_help(noun: &Noun) -> Help {
+    let mut help = Help::new(&noun.name, &noun.about);
+    if let Some(plural) = &noun.plural {
+        help = help.alias(plural);
+    }
+    help = help.example(&format!("omni {}", noun.name), &bare(noun));
+    if let Some(whole) = &noun.whole {
+        let program = &whole[0];
+        return help
+            .argument(
+                "[words]...",
+                &format!("{program}'s own words, its flags included"),
+            )
+            .example(&format!("omni {} --help", noun.name), "this help")
+            .example(
+                &format!("omni {} -- --help", noun.name),
+                &format!("{program}'s own help"),
+            )
+            .exit(
+                Exit::Unavailable,
+                &format!("{program} isn't on this machine"),
+            )
+            .passes(&format!("N {program}'s own code"));
+    }
+    for action in &noun.actions {
+        help = help.subcommand(action_help(&noun.name, action));
+    }
+    help
+}
+
+fn action_help(noun: &str, action: &Action) -> Help {
+    let program = &action.runs[0];
+    let runs = action.runs.join(" ");
+    Help::new(&action.name, &action.about)
+        .argument(
+            "[words]...",
+            &format!("given to {runs} as typed, flags included"),
+        )
+        .example(
+            &format!("omni {noun} {}", action.name),
+            &format!("runs {runs}"),
+        )
+        .example(
+            &format!("omni {noun} {} -- --help", action.name),
+            &format!("{runs}'s own help"),
+        )
+        .exit(
+            Exit::Unavailable,
+            &format!("{program} isn't on this machine"),
+        )
+        .passes(&format!("N {program}'s own code"))
+}
+
+/// What a noun typed alone does, as its help's example says it.
+fn bare(noun: &Noun) -> String {
+    match bare_runs(noun) {
+        Some(runs) => format!("runs {}", runs.join(" ")),
+        None => "its actions, and what each runs".to_owned(),
+    }
+}
+
+/// What a noun typed alone runs: the whole command, its list action, or
+/// its show; a noun with neither shows its help.
+fn bare_runs(noun: &Noun) -> Option<&[String]> {
+    noun.whole
+        .as_deref()
+        .or_else(|| noun.action("list").map(|action| action.runs.as_slice()))
+        .or_else(|| noun.action("show").map(|action| action.runs.as_slice()))
+}
+
+/// What a line the kit has read asks for: bare `omni` runs system, a part
+/// shows its nouns, and a noun alone runs its list or show. A line naming
+/// an action never reaches here, since resolve.rs sends it on.
+pub fn answer(table: &Table, help: &Help, context: &Context) -> Result<Answer, Failure> {
+    let (flags, words): (Vec<String>, Vec<String>) = context
+        .args
+        .iter()
+        .cloned()
+        .partition(|word| resolve::is_flag(word));
+    let mut passed = resolve::shared_passed_on(&context.shared);
+    passed.extend(resolve::passed_on(&flags).map_err(|flag| resolve::refusal(&flag))?);
+    let run = |runs: &[String]| Answer::Run(runs.iter().chain(&passed).cloned().collect());
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let noun = match words.as_slice() {
+        [] => return Ok(run(&table.system)),
+        [one] => match table.part(one) {
+            Some(part) => part.noun(&part.name),
+            None => table.noun(one),
+        },
+        [part, noun] => table.part(part).and_then(|part| part.noun(noun)),
+        _ => None,
+    };
+    let Some(noun) = noun else {
+        return if words.len() == 1 {
+            Ok(Answer::Say(listed(help, context)?))
+        } else {
+            Err(
+                Failure::new(Exit::Bug, "omni reached a line it has no route for")
+                    .because(format!("the kit passed it {}", words.join(" "))),
+            )
+        };
+    };
+    match bare_runs(noun) {
+        Some(runs) => Ok(run(runs)),
+        None => Ok(Answer::Say(listed(help, context)?)),
+    }
+}
+
+/// The whole help of what the words name, as a part typed alone shows it:
+/// the brief help shows only the examples, and a part alone is typed to
+/// see its nouns, as a noun with nothing to run alone is to see its
+/// actions.
+fn listed(help: &Help, context: &Context) -> Result<String, Failure> {
+    let shown = tree::walk(help, &context.args)?.shown();
+    let mut text = shown.text(&context.out, context.room);
+    if !text.ends_with('\n') {
+        text.push('\n');
+    }
+    Ok(text)
+}
+
+#[cfg(test)]
+mod tests;

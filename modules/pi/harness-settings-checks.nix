@@ -12,8 +12,9 @@
 }:
 {
   # The harness's config gets the settings a machine declares for it at
-  # every switch, beside what the harness and a person wrote there; a
-  # machine declaring none has its file left alone.
+  # every switch, beside what the harness and a person wrote there, and
+  # keeps no record of them, so a setting dropped from the declaration
+  # stays; a machine declaring none has its file left alone.
   pi-harness-takes-its-settings =
     let
       settings.sections.quest-workflow.budgetWhenCapped = "a-budget";
@@ -22,11 +23,17 @@
           modules = [ { home-manager.users.someone.jitsusama.pi.harness = { inherit settings; }; } ];
         }
       );
-      program = lib.getExe (import ./settings.nix { inherit pkgs settings; });
+      program = lib.getExe (
+        import ./settings.nix {
+          inherit pkgs settings;
+          forgets = false;
+        }
+      );
       activated = lib.getExe (
         import ./settings.nix {
           inherit (workstation) pkgs;
           inherit settings;
+          forgets = false;
         }
       );
       script = home.home.activation.piHarnessTakesItsSettings.data or "";

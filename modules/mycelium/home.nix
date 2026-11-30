@@ -68,6 +68,11 @@
 # as the launcher does, and hears each change: its quests and the sessions
 # to restore, and on the home realm's the machine's waiting, verdicts and
 # queue.
+#
+# Long because a realm's options, the words its node is started with and
+# the assertions that refuse a wrong one change together: each option is
+# read in the words and checked in the assertions, so splitting them would
+# part what one change touches.
 { mycelium }:
 {
   config,
@@ -146,24 +151,39 @@ let
   # onto which the lender joins the upstream, is the account's cache folder,
   # DARWIN_USER_CACHE_DIR: nothing yet shows that a fenced agent there can't
   # bind a socket at the upstream and be handed the key.
+  #
+  #
+  # The node is told the store file itself, not a link to it in the
+  # account's folders: mycelium reads a lend only where root alone could
+  # have written every folder and link on its way, and the account's home
+  # is the account's. So a switch that changes the lend takes hold at the
+  # node's next start, as its build does (units.nix).
+  lendWritten = pkgs.writeText "mycelium-lend.json" (
+    builtins.toJSON {
+      vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
+      # A price's unset cache fields are left out too, as serde reads
+      # each Option the file leaves out as none.
+      budgets = lib.mapAttrs (
+        _: budget:
+        lib.filterAttrs (_: value: value != null) (
+          budget
+          // lib.optionalAttrs (budget.prices != null) {
+            prices = lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) budget.prices;
+          }
+        )
+      ) cfg.lend.budgets;
+    }
+  );
   lendArgs = lib.optionals (isLinux && cfg.lend != null) [
     "--lend"
-    "${pkgs.writeText "mycelium-lend.json" (
-      builtins.toJSON {
-        vms = map (lib.filterAttrs (_: value: value != null)) cfg.lend.vms;
-        # A price's unset cache fields are left out too, as serde reads
-        # each Option the file leaves out as none.
-        budgets = lib.mapAttrs (
-          _: budget:
-          lib.filterAttrs (_: value: value != null) (
-            budget
-            // lib.optionalAttrs (budget.prices != null) {
-              prices = lib.mapAttrs (_: lib.filterAttrs (_: value: value != null)) budget.prices;
-            }
-          )
-        ) cfg.lend.budgets;
-      }
-    )}"
+    "${lendWritten}"
+    # A stop waits this long for the calls in flight, and ends sooner once
+    # none is. The default minute cut 174 of 201 at a restart on
+    # 2026-11-29, each charged and asked again, since an opus call runs
+    # past 150 s. No switch stops the node (units.nix), which sizes the
+    # stop timeout past this.
+    "--lends-drain-within"
+    "240"
   ];
   # The person's table of which receptors' climbs the node says, from the
   # store as the declaration is: the node refuses one any other account
@@ -257,10 +277,14 @@ let
       "--ssh"
       machine
     ]) links
-    ++ lib.concatMap (machine: [
-      "--via"
-      machine
-    ]) vias
+    # The vias go in a file the node reads again every 30 seconds, so a
+    # switch that adds one changes only the file and the node dials it
+    # without starting again. A realm's first via still adds the words,
+    # so it takes hold at the node's next start.
+    ++ lib.optionals (vias != [ ]) [
+      "--vias-file"
+      (viasFile realm)
+    ]
     ++ lib.concatMap (program: [
       "--provider"
       program
@@ -281,6 +305,18 @@ let
   # machine's own and the balance's latest reading (serves.nix).
   servesIn = import ./serves.nix { inherit config cfg lib; };
   servesFile = realm: "${config.xdg.configHome}/mycelium/serves-${realm}.json";
+  # Where a realm's node reads the machines it reaches through a provider's
+  # program, one `PROGRAM:PLACE` a line. home-manager links it into the
+  # store, where root owns it. mycelium takes a file root or the node's
+  # own account owns, and none its group or anyone may write: unlike the
+  # lend and the declaration, it widens nothing, since each line runs a
+  # program as the account, which whatever can write the account's
+  # config folder can already do through its own user units.
+  viasFile = realm: "${config.xdg.configHome}/mycelium/vias-${realm}";
+  viasOf = {
+    ${cfg.realm} = cfg.vias;
+  }
+  // lib.mapAttrs (_: joined: joined.vias) cfg.alsoJoins;
   realms = lib.optional serving cfg.realm ++ lib.attrNames cfg.alsoJoins;
   builders = import ./builders.nix;
   # What the home realm's node may do to ease the machine (eases.nix).
@@ -338,7 +374,15 @@ let
           "ForwardAgent=no"
         ]
     );
-  inherit (import ./units.nix { inherit config lib servesIn; }) linuxNode macNode;
+  units = import ./units.nix {
+    inherit
+      config
+      lib
+      pkgs
+      servesIn
+      ;
+  };
+  inherit (units) linuxNode macNode;
   describe = realm: "Carries the harness mesh between the machines of the ${realm} realm";
   # Each machine reads, each minute, how evenly the home realm's machines
   # carry its work, and keeps each reading a file a day in mycelium's state,
@@ -480,9 +524,15 @@ in
         lends. Its names are those of the file mycelium reads, a store file
         it reads at every request; mycelium's PROTOCOL.md says what each
         means. Lending a machine model calls through a budget hands it no
-        key: the node adds the key to each request it carries upstream. To
-        stop lending at once, set it to null and switch, which restarts the
-        node.
+        key: the node adds the key to each request it carries upstream. A
+        vm's hands is the one exception: the budget it names goes to the
+        machine, key and all. The machine lends from it until the hand
+        lapses 25 minutes after it was last sent or `mycelium lend cut`
+        stops it, but it still knows the key, so only rotating the key
+        recalls it. No switch restarts
+        a Linux node, so a change takes hold at its next start. To stop
+        lending, set it to null, switch, and restart the node
+        (systemctl --user restart mycelium), which drains first.
       '';
     };
     healthSocket = lib.mkOption {
@@ -559,6 +609,8 @@ in
       warnings =
         let
           models = lib.filterAttrs (_: budget: budget.kind == "models") cfg.lend.budgets;
+          # A handed budget is refused uncapped rather than warned of, as
+          # its calls skip the lender that would refuse them.
           lendsModels = vm: lib.any (budget: models ? ${budget}) ([ vm.budget ] ++ vm.also);
           missing =
             budget:
@@ -614,9 +666,29 @@ in
           assertion =
             cfg.lend != null
             -> lib.all (
-              vm: lib.all (budget: cfg.lend.budgets ? ${budget}) ([ vm.budget ] ++ vm.also)
+              vm:
+              lib.all (budget: cfg.lend.budgets ? ${budget}) (
+                [ vm.budget ] ++ vm.also ++ lib.optional (vm.hands != null) vm.hands
+              )
             ) cfg.lend.vms;
-          message = "jitsusama.mycelium.lend.vms names a budget, in budget or also, jitsusama.mycelium.lend.budgets doesn't hold.";
+          message = "jitsusama.mycelium.lend.vms names a budget, in budget, also or hands, jitsusama.mycelium.lend.budgets doesn't hold.";
+        }
+        {
+          # A forge tells machines apart by the key its budget holds, so
+          # handing that key to a lent machine would let it speak as any.
+          assertion =
+            cfg.lend != null
+            -> lib.all (
+              vm: vm.hands == null || (cfg.lend.budgets.${vm.hands}.kind or "models") == "models"
+            ) cfg.lend.vms;
+          message = "jitsusama.mycelium.lend.vms hands a forge budget, whose key tells machines apart: hand only a models budget.";
+        }
+        {
+          # A handed budget's calls go straight up from the machine, never
+          # through the lender, whose refusal of an uncapped lend they
+          # skip, so the machine's usd_a_day is what holds them.
+          assertion = cfg.lend != null -> lib.all (vm: vm.hands == null || vm.usd_a_day != null) cfg.lend.vms;
+          message = "jitsusama.mycelium.lend.vms hands a budget to a machine naming no usd_a_day, whose calls skip the lender's caps: give it a usd_a_day.";
         }
         {
           # mycelium refuses a machine whose name starts as two prefixes do,
@@ -684,29 +756,20 @@ in
           realm:
           lib.nameValuePair "mycelium/serves-${realm}.json" { text = builtins.toJSON (servesIn realm); }
         ) realms
+        ++ map (
+          realm: lib.nameValuePair "mycelium/vias-${realm}" { text = lib.concatLines viasOf.${realm}; }
+        ) (lib.filter (realm: viasOf.${realm} != [ ]) realms)
       );
     })
     (lib.mkIf (isLinux && serving) {
       systemd.user.services = {
-        # Every session's socket goes through the machine's own node, so it
-        # keeps a hard floor among the sessions it serves, which agents.slice
-        # backs (modules/slices). On 2026-11-28 the sessions sat at their
-        # slice's 28.1 GB ceiling with 22.7 GB more in swap, reclaimed with
-        # the node among them: 2.63 million of its pages faulted back in its
-        # first two and a half hours. With these floors set at 14:56 it held
-        # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
-        # giving way 696 times while the hard one held. A further realm's
-        # node keeps none, since that day's held 6 MB.
-        mycelium = lib.recursiveUpdate (linuxNode (describe cfg.realm) node cfg.signsInWith cfg.realm) {
-          Service = {
-            MemoryMin = "2560M";
-            MemoryLow = "3G";
-          };
-        };
         mycelium-balance = {
           Unit = {
             Description = "Reads how evenly the ${cfg.realm} realm's machines carry its work";
-            After = [ "mycelium.service" ];
+            # Not ordered after the node, so starting it never waits on
+            # the node's start, nor a stop of the node on it. Where no
+            # node answers yet, it ends and is started again below, every
+            # 30 s, until one does.
           };
           Service = {
             ExecStart = lib.escapeShellArgs balance;
@@ -720,11 +783,25 @@ in
           Install.WantedBy = [ "default.target" ];
         };
       }
-      // lib.mapAttrs' (
+      # Every session's socket goes through the machine's own node, so it
+      # keeps a hard floor among the sessions it serves, which agents.slice
+      # backs (modules/slices). On 2026-11-28 the sessions sat at their
+      # slice's 28.1 GB ceiling with 22.7 GB more in swap, reclaimed with
+      # the node among them: 2.63 million of its pages faulted back in its
+      # first two and a half hours. With these floors set at 14:56 it held
+      # 2.68 GB and faulted back about 1.5 pages a second, its soft floor
+      # giving way 696 times while the hard one held. A further realm's
+      # node keeps none, since that day's held 6 MB.
+      // linuxNode "mycelium" (describe cfg.realm) node cfg.signsInWith {
+        MemoryMin = "2560M";
+        MemoryLow = "3G";
+      }
+      // lib.concatMapAttrs (
         realm: words:
-        lib.nameValuePair "mycelium-${realm}" (
-          linuxNode (describe realm) words cfg.alsoJoins.${realm}.signsInWith realm
-        )
+        let
+          inherit (cfg.alsoJoins.${realm}) signsInWith;
+        in
+        linuxNode "mycelium-${realm}" (describe realm) words signsInWith { }
       ) furtherNodes;
     })
     (lib.mkIf (isDarwin && serving) {

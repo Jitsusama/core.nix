@@ -873,6 +873,17 @@ fn fallbacks<'a>(
         .collect()
 }
 
+/// Who stands in for `dir`, the first pair in `fallbacks` naming it: a
+/// spill's lane is also a VM lane past the first, and its builds go back
+/// to the first lent builder, not to the first VM lane, so the spill's pair
+/// comes first and wins.
+fn fallback_for<'a>(fallbacks: &[(&PathBuf, &'a PathBuf)], dir: &Path) -> Option<&'a Path> {
+    fallbacks
+        .iter()
+        .find(|(from, _)| from.as_path() == dir)
+        .map(|(_, to)| to.as_path())
+}
+
 fn there(arguments: &[String]) -> Result<(), Failure> {
     if let Some(failure) = marked(arguments) {
         return Err(failure);
@@ -942,8 +953,9 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     let first_dir = dir;
     let general = [&first_dir, &more_dir];
     let room = vm_room();
-    // The spill's claim holds its lane's room for as long as the run goes.
-    let (left_dir, spill, _spill_claim) = left_to(
+    // The spill's claim holds its lane only while the builds spilled there
+    // go, not while the run's VM tests go on elsewhere (`at_once`).
+    let (left_dir, spill, spill_claim) = left_to(
         left.is_some(),
         general,
         (&vm_dirs, &vm_parts),
@@ -957,6 +969,7 @@ fn there(arguments: &[String]) -> Result<(), Failure> {
     let sends = Sends {
         vm_dirs: &vm_dirs,
         spill: spill.as_deref(),
+        spill_claim: &std::sync::Mutex::new(spill_claim),
         room,
         fallbacks: &fallbacks,
     };
@@ -1230,6 +1243,7 @@ fn warm_of(
 struct Sends<'a> {
     vm_dirs: &'a [&'a PathBuf],
     spill: Option<&'a Path>,
+    spill_claim: &'a std::sync::Mutex<Option<there::Claim>>,
     room: usize,
     fallbacks: &'a [(&'a PathBuf, &'a PathBuf)],
 }
@@ -1241,9 +1255,11 @@ struct Sends<'a> {
 /// many as its room, and are claimed there while they go. What's left sent
 /// to the spill's VM builder isn't a VM part: it claims the builder's
 /// whole room while it goes, so VM tests go elsewhere rather than beside
-/// big builds. Says how each ran, with when it began and ended and the
-/// seconds it waited for room and for its builder to stand, in the order
-/// given. Each waits for its builder as `waiting` says.
+/// big builds, and its claim goes as that part ends: held to the run's
+/// end, a lane stood claimed and idle while the run's VM tests went on
+/// elsewhere. Says how each ran,
+/// with when it began and ended and the seconds it waited for room and
+/// for its builder to stand, in the order given. Each waits for its builder as `waiting` says.
 fn at_once<'a>(
     parts: &'a [(&PathBuf, Option<there::Asked>)],
     sends: &Sends,
@@ -1253,6 +1269,7 @@ fn at_once<'a>(
     let Sends {
         vm_dirs,
         spill,
+        spill_claim,
         room,
         fallbacks,
     } = *sends;
@@ -1286,6 +1303,9 @@ fn at_once<'a>(
                     let roomed = now().saturating_sub(began);
                     let waits = [first, waiting];
                     let (ran, stood) = sent(part, dir, vm, fallbacks, &scratch, waits);
+                    if spilled && let Ok(mut held) = spill_claim.lock() {
+                        held.take();
+                    }
                     (part, began, now(), roomed + stood, ran)
                 })
             })
@@ -1315,8 +1335,8 @@ fn sent(
 ) -> (there::Ran, u64) {
     let asked = std::time::Instant::now();
     let (dir, store) = match standing(dir).or_else(|| there::waited(dir, first)) {
-        None => match fallbacks.iter().find(|(beside, _)| beside.as_path() == dir) {
-            Some((_, other)) => (other.as_path(), standing(other)),
+        None => match fallback_for(fallbacks, dir) {
+            Some(other) => (other, standing(other)),
             None => (dir, None),
         },
         store => (dir, store),
@@ -1352,11 +1372,7 @@ fn sent(
     // VM tests wait for their own lender, as above. Within the outage's
     // `longest` only, so two lost builders never hand a run back and
     // forth for good.
-    let beside = fallbacks
-        .iter()
-        .find(|(from, _)| from.as_path() == dir)
-        .map(|(_, to)| to.as_path())
-        .filter(|_| !vm);
+    let beside = fallback_for(fallbacks, dir).filter(|_| !vm);
     let again = |since: std::time::Instant| {
         beside
             .filter(|_| since.elapsed() < waiting.longest)
@@ -1543,6 +1559,8 @@ fn left_to(
 /// None while none is, or while another run's spill holds a lane: one at
 /// a time, never the first lane, and the last asked first, as
 /// `there::spill_order` says, so VM runs keep the lanes they reach first.
+/// A lane taken between its probe and its claim sends the run to the next,
+/// saying so, rather than leaving it on the full builders unsaid.
 fn spilled_onto(
     vm_dirs: &[PathBuf],
     parts: &[Option<there::Asked>],
@@ -1552,7 +1570,7 @@ fn spilled_onto(
     if vm_dirs.iter().any(|dir| there::spilled(dir)) {
         return None;
     }
-    let index = there::spill_order(vm_dirs.len()).find(|&index| {
+    let quiet = |&index: &usize| {
         let dir = &vm_dirs[index];
         let open = parts.get(index).is_none_or(Option::is_none)
             && there::lends(dir)
@@ -1562,26 +1580,40 @@ fn spilled_onto(
         standing(dir)
             .filter(|_| open)
             .is_some_and(|store| there::takes_spill(there::pressure(&store, scratch, "ssh")))
-    });
-    let Some(index) = index else {
-        eprintln!(
-            "nix-offload: both lent builders are full, but no VM builder stands idle and quiet \
-             to take this, so it waits on them"
-        );
-        return None;
     };
-    // The lane is probed unlocked, since a probe is an ssh; the claim is
-    // made only while still no lane holds a spill, so runs that start
-    // together spill once between them.
-    let claim = there::claim_only_spill(vm_dirs, index, room)?;
-    let idle = vm_dirs[index].clone();
+    // Each lane is probed unlocked, since a probe is an ssh, and only as
+    // the one before it is passed over; the claim is made only while still
+    // no lane holds a spill, so runs that start together spill once
+    // between them.
+    for index in there::spill_order(vm_dirs.len()).filter(quiet) {
+        let idle = &vm_dirs[index];
+        if let Some(claim) = there::claim_only_spill(vm_dirs, index, room) {
+            eprintln!(
+                "nix-offload: both lent builders' tasks wait past {:.0}% of the time for their \
+                 CPUs, so this goes to the idle VM builder in {}",
+                there::FULL,
+                idle.display()
+            );
+            return Some((idle.clone(), claim));
+        }
+        if vm_dirs.iter().any(|dir| there::spilled(dir)) {
+            eprintln!(
+                "nix-offload: another run's builds took an idle VM builder first, and one \
+                 spills at a time, so this waits on the lent builders"
+            );
+            return None;
+        }
+        eprintln!(
+            "nix-offload: the VM builder in {} couldn't be claimed, given VM tests as this \
+             asked for it or its folder unwritable, so the next is asked",
+            idle.display()
+        );
+    }
     eprintln!(
-        "nix-offload: both lent builders' tasks wait past {:.0}% of the time for their CPUs, \
-         so this goes to the idle VM builder in {}",
-        there::FULL,
-        idle.display()
+        "nix-offload: both lent builders are full, but no VM builder stands idle and quiet \
+         to take this, so it waits on them"
     );
-    Some((idle, claim))
+    None
 }
 
 /// How many VM tests each VM builder runs at once, as XDG's config folder
@@ -2310,13 +2342,18 @@ fn replay_kept(
     if listed.is_empty() {
         return (source, None);
     }
-    let kept: std::collections::HashSet<String> = listed
+    let mut kept: std::collections::HashSet<String> = listed
         .iter()
         .flat_map(|listed| replay::kept_in(listed, &system))
+        .collect();
+    let trees: std::collections::HashSet<String> = listed
+        .iter()
+        .flat_map(|listed| replay::trees_kept_in(listed, &system))
         .collect();
     let short = |commit: &str| commit.get(..12).unwrap_or(commit).to_owned();
     let not_kept = format!("no lent builder keeps {}'s checks evaluated", short(&base));
     let theirs = changed::theirs(arguments);
+    kept.extend(replay::kept_by_tree(folder, &base, theirs, &trees));
     let replayed = match replay::replayed(folder, &base, commit, theirs, &kept, scratch) {
         Ok(None) => return (source, None),
         Ok(Some(replayed)) => replayed,
@@ -2506,7 +2543,12 @@ impl Sent<'_> {
             .system
             .zip(base.as_deref())
             .filter(|_| lent.iter().all(Option::is_some))
-            .and_then(|(system, base)| changed::keeps_base(base, &system));
+            .and_then(|(system, base)| {
+                let tree = format!("{base}^{{tree}}");
+                let tree =
+                    there::git_with(self.folder, &["rev-parse", "--verify", &tree], None, &[]);
+                changed::keeps_base_or_tree(base, tree.as_deref().map(str::trim), &system)
+            });
         let Some(asking) = asking else {
             return lent;
         };
@@ -2546,8 +2588,9 @@ impl Sent<'_> {
     /// first, else the two taken in turn, then on a warm VM builder of
     /// `vm`'s, or none when none stood or ssh reached none.
     /// While more than one stands, each is asked to turn it away rather
-    /// than make it wait, so it goes to the next; when all do, it waits at
-    /// the first it asked. On 10 November an evaluation took 4.7 minutes
+    /// than make it wait, and one whose slots all run builds is passed over
+    /// ([`Self::full_at`]), so it goes to the next; when all do, it waits
+    /// at the first it asked or passed over. On 10 November an evaluation took 4.7 minutes
     /// with three or fewer on a lent builder and 7.5 with seven or more,
     /// while warm VM builders, whose gate keeps the same turns, stood idle.
     fn lent_somewhere(
@@ -2577,6 +2620,14 @@ impl Sent<'_> {
         let on_vm = |index: usize| index >= lent_builders;
         let mut busy = None;
         for (index, store) in stores.iter().enumerate() {
+            if let Some(host) = moving.full_at(store.as_deref()) {
+                eprintln!(
+                    "nix-offload: {host} runs as many builds as it runs at once, so this run \
+                     asks the next"
+                );
+                busy = busy.or_else(|| Some((index, store.clone()?)));
+                continue;
+            }
             match moving.lent_to(arguments, vm_apart, store.clone(), on_vm(index)) {
                 Some(finished) if moving.moves && finished.status == there::BUSY => {
                     busy = busy.or_else(|| Some((index, store.clone()?)));
@@ -2594,6 +2645,22 @@ impl Sent<'_> {
             self.share_kept(arguments, Some(&store), &stores);
         }
         finished
+    }
+
+    /// The host of the builder `store` names when it runs as many builds
+    /// as it runs at once, read there just before it would be asked, while
+    /// more than one stands to move to (`moves`), so a run passes over a
+    /// full one as it does one that turned it away: a builder with a turn
+    /// free but no slot free took whole runs in turn on 29 November, and
+    /// one gate's 27 checks took 1671 s to build there. With one alone
+    /// there's nowhere else, so none is read. Each is read in turn, never
+    /// side by side, since one run's ssh keeps one host key file and one
+    /// log, named by its process.
+    fn full_at(&self, store: Option<&str>) -> Option<String> {
+        if !self.moves {
+            return None;
+        }
+        store.and_then(|store| there::full_slots(store, self.scratch, "ssh"))
     }
 
     /// Copy what the run's base keeps evaluated on `ran`, the lent builder
@@ -4500,6 +4567,42 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn a_spills_lane_falls_back_to_the_first_lent_builder_not_the_first_vm_lane() {
+        let first = PathBuf::from("/run/nix-offload");
+        let more = PathBuf::from("/run/nix-offload-more");
+        let vm: Vec<PathBuf> = (1..=4)
+            .map(|lane| PathBuf::from(format!("/run/nix-offload-vm-{lane}")))
+            .collect();
+        let spilled = fallbacks(Some(&vm[2]), &first, &more, &vm);
+        assert_eq!(
+            fallback_for(&spilled, &vm[2]),
+            Some(first.as_path()),
+            "the spill's lane fell back to a VM lane, which builds no general work"
+        );
+        assert_eq!(
+            fallback_for(&spilled, &vm[3]),
+            Some(vm[0].as_path()),
+            "a VM lane that took no spill stopped leaving its tests to the first"
+        );
+        let unspilled = fallbacks(None, &first, &more, &vm);
+        assert_eq!(
+            fallback_for(&unspilled, &vm[2]),
+            Some(vm[0].as_path()),
+            "with no spill, a VM lane stopped leaving its tests to the first"
+        );
+        assert_eq!(
+            fallback_for(&unspilled, &more),
+            Some(first.as_path()),
+            "the second lent builder stopped leaving its builds to the first"
+        );
+        assert_eq!(
+            fallback_for(&unspilled, &vm[0]),
+            None,
+            "the first VM lane gained a stand-in it never had"
+        );
     }
 
     #[test]

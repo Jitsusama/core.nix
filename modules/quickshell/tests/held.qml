@@ -5,7 +5,8 @@
 // `qml -platform offscreen held.qml`. Each case is a promise Joel leans on
 // as agents change under a place he's stepped into: the step says the row
 // as it is now, and a row that now offers nothing is left rather than
-// kept showing what it offered before.
+// kept showing what it offered before. Long because every case is one
+// module's, Held.js, and shares the rows and steps built at its top.
 import QtQuick
 import "Held.js" as Held
 import "Thrown.js" as Thrown
@@ -310,7 +311,8 @@ QtObject {
             onIt({ key: "ask:7", at: -1 }, "named:answer"), false);
         // The guess a leave makes, as heldAgain asks for it: a leave at 5
         // keys, landing 2 deep.
-        const shown = g => `${g.keys}@${g.at} d${g.depth}${g.broken ? " broken" : ""}`;
+        const shown = g => `${g.keys}@${g.at} d${g.depth}${g.broken ? " broken" : ""}`
+            + `${(g.row ?? "") === "" ? "" : ` on ${g.row}`}`;
         const landing = (before, landed, more) => Held.landedAfter(before, ask, landed,
             Object.assign({ keys: 5, open: true, depth: 2, byKey: false }, more));
         const after = (before, landed, more) => shown(landing(before, landed, more));
@@ -318,8 +320,14 @@ QtObject {
         const left = landing(none, "copies");
         check("a landing on another row is guessed at its keys and depth", shown(left),
             "5@0 d2");
-        check("a landing back on its own row guesses nothing", after(none, "ask:7"),
-            "-1@0 d-1");
+        // A find holding the step's row renamed may search again after the
+        // leave, taking that row and the selection with it, so a landing
+        // back on its row is guessed on it, holding a Return only once the
+        // selection has left it (returnUnder).
+        check("a landing back on its own row by no key is guessed on that row",
+            after(none, "ask:7"), "5@0 d2 on ask:7");
+        check("but one Joel's key caused guesses nothing",
+            after(none, "ask:7", { byKey: true }), "-1@0 d-1");
         check("a shut launcher guesses nothing", after(none, "copies", { open: false }),
             "-1@0 d-1");
         // A leave made by the refresh of Joel's last key's act (Held.keyed)
@@ -337,9 +345,16 @@ QtObject {
         // whole again, so it holds once, not until another key.
         check("a leave back on its row keeps a broken guess whole again",
             after(Held.whileLeaving(5, true, none), "ask:7", { depth: 1 }), "5@0 d1");
-        check("but not once a key came between", after(left, "ask:7", { keys: 6 }),
-            "-1@0 d-1");
+        check("but not once a key came between, guessing on its row afresh",
+            after(left, "ask:7", { keys: 6 }), "6@0 d2 on ask:7");
         check("a leave that left nothing keeps it too", after(left, null), "5@0 d2");
+        // A second leave with no key between, back on the row the step a
+        // level up was entered from: the guess moves to that row, so a
+        // Return on it, the step's own row, acts.
+        const outer = { key: "named:outer" };
+        check("a second leave back on its row moves a guess on a row to it",
+            shown(Held.landedAfter(landing(none, "ask:7"), outer, "named:outer",
+                { keys: 5, open: true, depth: 1, byKey: false })), "5@0 d1 on named:outer");
         check("a leave that left nothing, with nothing pending, guesses nothing",
             after(none, null), "-1@0 d-1");
         check("a leave runs broken, so a throw partway holds",
@@ -365,7 +380,8 @@ QtObject {
                 Held.leaveSaid("no key's act", landing(none, "ask:7")),
                 Held.leaveSaid("a key's act, joined", left)].join(" | "),
             "a key's act; nothing holds | a key's act; a Return next holds"
-                + " | no key's act; nothing holds | a key's act, joined; a Return next holds");
+                + " | no key's act; a Return next holds off its row"
+                + " | a key's act, joined; a Return next holds");
 
         // Held.movedSaid: j the 4th key taken, the clock's. The prompt
         // clears its word as each key comes, and says a move once it's read.
@@ -485,7 +501,20 @@ QtObject {
         check("the first key after a guessed landing, a Return, holds, and marks when",
             said(first), "true 6@1000");
         check("a guess a Return was held under is no longer one a leave keeps",
-            after(first.next, "ask:7", { keys: 6 }), "-1@0 d-1");
+            after(first.next, "ask:7", { keys: 6 }), "6@0 d2 on ask:7");
+        // The find for "charge" left back to, holding the step's row renamed
+        // Cap: the leave lands on that row, then the find searches again,
+        // the row goes, and the selection stands on Charge, which Joel
+        // never chose. The Return is judged against the rows as they stand.
+        const onRow = landing(none, "ask:7");
+        check("a Return on the row a leave landed back on acts",
+            said(press(onRow, 6, 1000, { selected: "ask:7" })), "false -1@0");
+        check("but holds once the selection left that row with no key",
+            said(press(onRow, 6, 1000, { selected: "copies" })), "true 6@1000");
+        check("and holds where no row is selected",
+            said(press(onRow, 6, 1000, { selected: "" })), "true 6@1000");
+        check("a guess off its row holds whatever the selection reads",
+            said(press(left, 6, 1000, { selected: "ask:7" })), "true 6@1000");
         // One Return more costs less than a row Joel never chose acting,
         // so the first holds however late it comes.
         check("a first Return holds however late", said(press(left, 6, 60000)),
