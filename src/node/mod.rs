@@ -14170,6 +14170,7 @@ mod tests {
             links: beside("links"),
             kept: beside("taken.json"),
             runs: beside("mycelium"),
+            key: Some("house-1:a2V5".to_owned()),
             counted: false,
             harness: crate::take::harness::Places {
                 asks: beside("asks"),

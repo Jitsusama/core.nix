@@ -12,6 +12,7 @@ use super::*;
 mod asking;
 mod floor;
 mod proving;
+mod signing;
 mod telling;
 
 /// A store path's hash, as nix spells one: each letter it is written
@@ -100,9 +101,11 @@ impl Stood {
 /// asked: its `nix-store` fetches any path but one naming `unfetched`,
 /// and its `nix` finds any signed but one naming `unsigned`, each
 /// refusing in words of its own. Its `nix-store` fetches a path naming
-/// `slow` only once its fifo `held` has been written and let go. Its `nix` describes a path naming
-/// `added` as content-addressed, as an older nix writes it, and any
-/// other as signed, as a newer one does.
+/// `slow` only once its fifo `held` has been written and let go. Its
+/// `nix` finds a path naming `stranger` signed by a key it trusts, and
+/// not by the one key it is asked of alone, the node's own. It
+/// describes a path naming `added` as content-addressed, as an older
+/// nix writes it, and any other as signed, as a newer one does.
 fn stood() -> Stood {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let at = |name: &str| dir.path().join(name);
@@ -122,7 +125,11 @@ fn stood() -> Stood {
     crate::stand_in::program(
         &at("nix"),
         &format!(
-            "#!/bin/sh\necho \"nix $*\" >> '{asked}'\ncase \"$*\" in *unsigned*) \
+            "#!/bin/sh\necho \"nix $*\" >> '{asked}'\ncase \"$*\" in \
+             *trusted-public-keys*stranger*) \
+             echo \"error: path '$8' is untrusted\" >&2; exit 1;; \
+             *trusted-public-keys*) ;; \
+             *unsigned*) \
              echo \"error: path '$6' is untrusted\" >&2; exit 1;; \
              path-info*added*) printf '[{{\"path\":\"%s\",\"narHash\":\"sha256-AAAA\",\
              \"ca\":\"fixed:r:sha256:1b\"}}]\\n' \"$3\";; \
@@ -143,6 +150,7 @@ fn stood() -> Stood {
         kept: at("taken.json"),
         // Its image's own mycelium, which is no build of its store.
         runs: at("mycelium"),
+        key: Some(signing::KEY.to_owned()),
         counted: false,
         harness: harness::Places {
             asks: at("asks"),
@@ -281,13 +289,19 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
                 path.display()
             ),
             format!(
+                "nix store verify --sigs-needed 1 --option trusted-public-keys {} {}",
+                signing::KEY,
+                path.display()
+            ),
+            format!(
                 "nix store verify --sigs-needed 1 --recursive {}",
                 path.display()
             ),
             format!("nix path-info --json {}", path.display()),
         ],
         "the build its link names is held against collection, then the path is fetched \
-         and held, checked as signed and asked what it is, with no key of the ask's"
+         and held, checked as signed by the node's own key, and with all it needs by a key \
+         nix trusts, and asked what it is, with no key of the ask's"
     );
     assert_eq!(
         tern.linked(),
