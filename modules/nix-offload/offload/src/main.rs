@@ -1725,6 +1725,15 @@ fn recorded_at<T>(at: Option<T>, arguments: &[String]) -> Option<T> {
     at.filter(|_| !arguments.iter().any(|word| word == "--keep-base"))
 }
 
+/// The lenders' folders `named`, a path list as `NIX_OFFLOAD_KEEP_ALSO`
+/// gives it, none empty: an empty list splits into one empty path, which
+/// would read a file named store wherever the keep runs as a lender's.
+fn keep_also(named: &std::ffi::OsStr) -> Vec<PathBuf> {
+    env::split_paths(named)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .collect()
+}
+
 /// How a keep ends when a builder its keeper counts lacks its record,
 /// as one no builder answered does, which changed-checks' keeper sends
 /// again in minutes.
@@ -2758,11 +2767,7 @@ impl Sent<'_> {
         };
         let keeps = arguments.iter().any(|word| word == "--keep-base");
         let named = env::var_os(KEEP_ALSO).unwrap_or_default();
-        let also_dirs: Vec<PathBuf> = if keeps {
-            env::split_paths(&named).collect()
-        } else {
-            Vec::new()
-        };
+        let also_dirs: Vec<PathBuf> = if keeps { keep_also(&named) } else { Vec::new() };
         let Some(from) = lent(ran) else {
             return !keeps;
         };
@@ -2972,6 +2977,10 @@ impl Sent<'_> {
         let evaluators = fs::read_to_string(config().join("nix-offload/evaluators"))
             .ok()
             .filter(|_| !there::lent_only())
+            // A keep's evaluation on one reaches no builder, so it would
+            // be sent again and evaluated whole again while no lent
+            // builder answers: it ends as one nothing took instead.
+            .filter(|_| !keeps)
             .map(|text| changed::evaluators(&text))
             .unwrap_or_default();
         let github = match source {
@@ -3005,9 +3014,7 @@ impl Sent<'_> {
                     continue;
                 }
             };
-            // An evaluator keeps what it evaluated where no run is sent,
-            // so a keep it ran reaches no builder and is sent again.
-            return Some(self.built_named(&wanted, status, printed).shared(!keeps));
+            return Some(self.built_named(&wanted, status, printed));
         }
         // Asked for and waited on, as any `there` waits, while a lender
         // runs, then the second once more, which may have stood meanwhile.
@@ -4747,6 +4754,15 @@ mod tests {
         let words = |said: &str| -> Vec<String> { said.split(' ').map(str::to_owned).collect() };
         assert_eq!(recorded_at(Some(1), &words("--changed --keep-base")), None);
         assert_eq!(recorded_at(Some(1), &words("--changed")), Some(1));
+    }
+
+    #[test]
+    fn an_empty_keep_also_names_no_lender() {
+        assert!(keep_also(std::ffi::OsStr::new("")).is_empty());
+        assert_eq!(
+            keep_also(std::ffi::OsStr::new("/run/a::/run/b")),
+            [PathBuf::from("/run/a"), PathBuf::from("/run/b")]
+        );
     }
 
     #[test]

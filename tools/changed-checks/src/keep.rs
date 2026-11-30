@@ -183,7 +183,12 @@ pub fn builders(first: &Path, more: &Path, also: Option<&std::ffi::OsStr>) -> Op
     if sent.iter().all(Option::is_none) {
         return None;
     }
-    let rest = also.map(env::split_paths).into_iter().flatten();
+    // An empty list splits into one empty path, which names no lender.
+    let rest = also
+        .map(env::split_paths)
+        .into_iter()
+        .flatten()
+        .filter(|dir| !dir.as_os_str().is_empty());
     let lines: Vec<String> = sent
         .into_iter()
         .chain(rest.map(|dir| line(&dir)))
@@ -806,6 +811,18 @@ mod tests {
         assert_ne!(
             before, after,
             "a lender past the two lent afresh is kept again"
+        );
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn an_empty_list_of_lenders_past_the_two_adds_none() {
+        let (root, dirs) = lenders("empty", &[Some("a"), Some("b")]);
+        let empty = std::ffi::OsString::new();
+        assert_eq!(
+            builders(&dirs[0], &dirs[1], Some(&empty)).as_deref(),
+            Some("a\nb"),
+            "an empty list read as a lender"
         );
         let _ = std::fs::remove_dir_all(root);
     }
