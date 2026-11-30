@@ -136,15 +136,44 @@ pub fn needed(records: &[String], files: &[String]) -> Vec<String> {
     needed
 }
 
-/// Why a change that moves `needed` may not merge yet, when no system was
-/// recorded built with it at `head`, or `None` when it may.
-pub fn refused(needed: &[String], head: &str) -> Option<String> {
-    refused_in(&state::State::from_env().root, needed, head)
+/// Why a change that moves `needed` may not merge onto `main` yet, when no
+/// system was recorded built with it at `head`, or main moved `flake.lock`
+/// since `head`'s base, or `None` when it may.
+pub fn refused(needed: &[String], head: &str, main: &str) -> Option<String> {
+    if needed.is_empty() {
+        return None;
+    }
+    let moved = lock_moved(head, main);
+    refused_in(&state::State::from_env().root, needed, head, moved)
 }
 
-fn refused_in(root: &Path, needed: &[String], head: &str) -> Option<String> {
-    if needed.is_empty() || recorded(root, head).is_some() {
+/// Whether `main` moved `flake.lock` since its merge base with `head`. A
+/// system built at a head behind such a main builds an older nixpkgs than
+/// the merge holds, so the merge compiles a kernel nobody built, as the
+/// round on #6990 found. Main's moves are asked, not the change's against
+/// main, since a change may bump the lock itself. When git can't say, the
+/// lock counts as moved, which only asks for the system to be built again.
+fn lock_moved(head: &str, main: &str) -> bool {
+    let Ok(base) = git(&["merge-base", main, head]) else {
+        return true;
+    };
+    !git(&["diff", "--name-only", base.trim(), main, "--", "flake.lock"])
+        .is_ok_and(|moved| moved.trim().is_empty())
+}
+
+fn refused_in(root: &Path, needed: &[String], head: &str, lock_moved: bool) -> Option<String> {
+    if needed.is_empty() {
         return None;
+    }
+    if recorded(root, head).is_some() {
+        return lock_moved.then(|| {
+            format!(
+                "main moved flake.lock since {}'s base, so the system recorded built with it \
+                 holds an older nixpkgs than its merge would; rebase it onto main, build a \
+                 machine's system with it again, run merge-net built DRV, and merge again",
+                short(head)
+            )
+        });
     }
     Some(format!(
         "{} moves {}, which takes a builder past half an hour to build, and no machine's \
@@ -208,7 +237,7 @@ mod tests {
     fn a_change_moving_a_long_build_waits_for_a_system_built_with_it() {
         let root = root("waits");
         let needed = vec!["long builds".to_owned()];
-        let refused = refused_in(&root, &needed, "c2");
+        let refused = refused_in(&root, &needed, "c2", false);
         assert!(
             refused
                 .as_deref()
@@ -217,17 +246,22 @@ mod tests {
         );
         keep(&root, "c1", DRV, 7).expect("the record is kept");
         assert!(
-            refused_in(&root, &needed, "c2").is_some(),
+            refused_in(&root, &needed, "c2", false).is_some(),
             "a system built before a rebase spoke for the rebased head"
         );
         keep(&root, "c2", DRV, 8).expect("the record is kept");
         assert_eq!(
-            refused_in(&root, &needed, "c2"),
+            refused_in(&root, &needed, "c2", false),
             None,
             "a system built at the head didn't speak for it"
         );
+        assert!(
+            refused_in(&root, &needed, "c2", true)
+                .is_some_and(|why| why.contains("flake.lock") && why.contains("rebase")),
+            "a system built behind a main that moved nixpkgs spoke for the merge"
+        );
         assert_eq!(
-            refused_in(&root, &needed, "c3"),
+            refused_in(&root, &needed, "c3", false),
             Some(
                 "c3 moves long builds, which takes a builder past half an hour to build, and \
                  no machine's system was recorded built with it; build one with the change on \
@@ -238,7 +272,7 @@ mod tests {
             "a system built with another change spoke for this one"
         );
         assert_eq!(
-            refused_in(&root, &[], "c3"),
+            refused_in(&root, &[], "c3", true),
             None,
             "a change moving no long build was held"
         );
