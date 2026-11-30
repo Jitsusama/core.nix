@@ -4358,18 +4358,18 @@ pub fn slots_full(printed: &str) -> bool {
     )
 }
 
-/// Whether the builder a store names runs as many builds as it runs at
-/// once, read there, or not when that can't be read.
-pub fn full_slots(store: &str, scratch: &Path, ssh: &str) -> bool {
-    let Some(builder) = store.lines().next().and_then(|line| builder(line.trim())) else {
-        return false;
-    };
+/// The host of the builder a store names when it runs as many builds as
+/// it runs at once, read there, or none when it has room or that can't be
+/// read.
+pub fn full_slots(store: &str, scratch: &Path, ssh: &str) -> Option<String> {
+    let builder = store.lines().next().and_then(|line| builder(line.trim()))?;
     let reading = Sending {
         command: SLOTS_READ.to_owned(),
         bundle: None,
     };
     printed_on(&builder, &reading, scratch, ssh)
         .is_ok_and(|(ran, printed)| ran.status == 0 && slots_full(&printed))
+        .then_some(builder.host)
 }
 
 /// Whether a pid runs, as signal 0 says.
@@ -10297,12 +10297,13 @@ mod tests {
         let folder = tempfile::tempdir().expect("a folder");
         for (name, script) in [
             // Two builds by allocated range, one with two processes, and
-            // one by build user, beside a process of nobody's.
+            // one by build user, also with two, beside a process of
+            // nobody's.
             (
                 "ps",
-                "printf '872415232\\n872415300\\n872480768\\n30001\\n1000\\n'",
+                "printf '872415232\\n872415300\\n872480768\\n30001\\n30001\\n1000\\n'",
             ),
-            ("nix", "echo 3"),
+            ("nix", "echo 5"),
         ] {
             let path = folder.path().join(name);
             fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("written");
@@ -10321,10 +10322,10 @@ mod tests {
         let printed = String::from_utf8_lossy(&read.stdout);
         assert_eq!(
             printed.split_whitespace().collect::<Vec<_>>(),
-            ["3", "3"],
-            "three builds beside a max-jobs of 3, from {printed:?}"
+            ["3", "5"],
+            "three builds, then a max-jobs of 5, from {printed:?}"
         );
-        assert!(slots_full(&printed), "three of three must be full");
+        assert!(!slots_full(&printed), "three of five is room");
     }
 
     #[test]
