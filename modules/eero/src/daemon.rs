@@ -101,20 +101,12 @@ pub fn run() -> Result<(), String> {
     eprintln!("eero: ready in {} ms", started.elapsed().as_millis());
     loop {
         let listening = listeners.listening();
-        if let Some(model) = daemon.cycle(Instant::now(), listening) {
-            if let Some(said) = record.keep(&line(&model))? {
-                eprintln!("{said}");
-            }
-            listeners.send(&value(&model));
-        } else if record.failing()
-            && let Some(model) = &daemon.model
-        {
-            // A model that stands still, as while the cloud is out, is never
-            // given again, so a write that failed is tried each wake until
-            // the file holds what the daemon does.
-            if let Some(said) = record.keep(&line(model))? {
-                eprintln!("{said}");
-            }
+        let drawn = daemon.cycle(Instant::now(), listening);
+        if let Some(said) = recorded(&mut record, drawn.as_ref(), daemon.model.as_ref())? {
+            eprintln!("{said}");
+        }
+        if let Some(model) = &drawn {
+            listeners.send(&value(model));
         }
         match woken.recv_timeout(daemon.wait(Instant::now(), listeners.listening())) {
             Ok(Call::Read) => daemon.schedule.ask(),
@@ -124,6 +116,20 @@ pub fn run() -> Result<(), String> {
             Err(RecvTimeoutError::Disconnected) => return Err("the socket stopped".into()),
         }
     }
+}
+
+/// Keeps a cycle's `drawn` model in the record, and what the record has
+/// to say of it. A cycle that drew none leaves the record be, unless its
+/// last write failed: a model that stands still, as while the cloud is
+/// out, is never drawn again, so the `held` one is written each wake
+/// until the file holds what the daemon does.
+fn recorded(
+    record: &mut Record,
+    drawn: Option<&HomeNetwork>,
+    held: Option<&HomeNetwork>,
+) -> Result<Option<String>, String> {
+    let kept = drawn.or_else(|| held.filter(|_| record.failing()));
+    kept.map_or(Ok(None), |model| record.keep(&line(model)))
 }
 
 /// What eero said of a cycle's reads, as the model's cloud tells it.
@@ -656,6 +662,57 @@ mod tests {
 
     fn unreachable() -> Heard {
         Heard::Unreachable("couldn't reach eero: timed out".into())
+    }
+
+    fn record_folder(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("eero-daemon-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("a folder for the test");
+        folder
+    }
+
+    #[test]
+    fn a_failed_write_is_tried_again_by_a_cycle_that_drew_nothing() {
+        let folder = record_folder("retried");
+        let file = folder.join("home-network.json");
+        let model = next_model(None, &answers(), &Heard::Answered, FIRST).expect("a model");
+        // A folder in the record's place fails the rename, as a full disk
+        // fails a write partway through.
+        fs::create_dir_all(file.join("in-the-way")).expect("a folder in the record's place");
+        let mut record = Record::at(file.clone());
+        let failed = recorded(&mut record, Some(&model), Some(&model)).expect("the folder stayed");
+        assert!(failed.is_some(), "the failed write wasn't said");
+        fs::remove_dir_all(&file).expect("the way cleared");
+        let again = recorded(&mut record, None, Some(&model)).expect("the folder stayed");
+        assert!(
+            again
+                .as_deref()
+                .is_some_and(|said| said.contains("kept again")),
+            "a cycle that drew nothing didn't try the failed write again: {again:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&file).expect("the record written again"),
+            line(&model),
+            "the record tried again isn't the model the daemon holds"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_cycle_that_drew_nothing_leaves_a_kept_record_be() {
+        let folder = record_folder("unmoved");
+        let file = folder.join("home-network.json");
+        let model = next_model(None, &answers(), &Heard::Answered, FIRST).expect("a model");
+        let mut record = Record::at(file.clone());
+        recorded(&mut record, Some(&model), Some(&model)).expect("the folder stayed");
+        fs::remove_file(&file).expect("the record taken away");
+        recorded(&mut record, None, Some(&model)).expect("the folder stayed");
+        assert!(
+            !file.exists(),
+            "a cycle that drew nothing wrote a record that hadn't failed"
+        );
+        let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
