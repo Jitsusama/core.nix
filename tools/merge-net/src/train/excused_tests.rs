@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use super::super::flaky::{Blame, Red};
-use super::{beside, keep, recent, record, unread};
+use super::{beside, keep, recent, record, recorded};
 use crate::ready::built_there;
 
 const BASE: &str = "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0";
@@ -137,20 +137,14 @@ fn a_record_past_its_day_or_from_the_future_is_neither_read_nor_kept() {
 
 /// A candidate never excused has no record, and is said nothing of; one
 /// whose record can't be read reads as none too, so it speaks for no
-/// recut, and the train says it couldn't read it.
+/// recut, and the train says it couldn't read it, and why.
 #[test]
 fn a_missing_or_unreadable_record_reads_as_none_and_only_the_unreadable_is_said() {
     let (root, checkout) = state("unreadable");
     assert_eq!(
-        record(&checkout, CANDIDATE),
-        "",
-        "a candidate never excused had a record"
-    );
-    let missing = fs::read_to_string(beside(&checkout).join(CANDIDATE)).unwrap_err();
-    assert_eq!(
-        unread(CANDIDATE, &missing),
-        None,
-        "a candidate with no record was said to have one that couldn't be read"
+        recorded(&checkout, CANDIDATE),
+        (String::new(), None),
+        "a candidate never excused had a record, or was said to have one unread"
     );
     // A folder where the record would be is a record that exists but can't
     // be read as text.
@@ -161,15 +155,17 @@ fn a_missing_or_unreadable_record_reads_as_none_and_only_the_unreadable_is_said(
         vec![CANDIDATE.to_owned()],
         "the unreadable record wasn't listed, so this doesn't test reading it"
     );
+    let (kept, said) = recorded(&checkout, CANDIDATE);
     assert_eq!(
-        record(&checkout, CANDIDATE),
-        "",
+        kept, "",
         "a record that couldn't be read was read as something"
     );
-    let failed = fs::read_to_string(&unreadable).unwrap_err();
-    let said = unread(CANDIDATE, &failed).unwrap_or_default();
+    let said = said.unwrap_or_default();
     assert!(
-        said.starts_with("merge-net: the excuse of ") && said.contains(&failed.to_string()),
+        said.starts_with(
+            "merge-net: the excuse of c1c1c1c1c1c1 couldn't be read, so it speaks for no \
+             recut of it: "
+        ) && said.contains("directory"),
         "a record that exists but couldn't be read wasn't said, with why: {said:?}"
     );
     fs::remove_dir_all(&root).unwrap();

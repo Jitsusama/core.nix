@@ -78,10 +78,21 @@ pub(super) fn recent(checkout: &Path) -> Vec<String> {
 
 /// The record the train kept of `candidate` beside its `checkout` within
 /// its day, as `recent` lists them; nothing for one past its day, which
-/// `keep` hasn't removed yet, as no pass speaks for longer.
+/// `keep` hasn't removed yet, as no pass speaks for longer. The train
+/// says why where one couldn't be read.
 pub(super) fn record(checkout: &Path, candidate: &str) -> String {
+    let (kept, said) = recorded(checkout, candidate);
+    if let Some(said) = said {
+        println!("{said}");
+    }
+    kept
+}
+
+/// `record`, and what the train says of it: why it couldn't be read, or
+/// nothing.
+fn recorded(checkout: &Path, candidate: &str) -> (String, Option<String>) {
     if candidate.len() != COMMIT_LENGTH {
-        return String::new();
+        return (String::new(), None);
     }
     let file = beside(checkout).join(candidate);
     // Most candidates were never excused, so they have no record: none is
@@ -97,12 +108,10 @@ pub(super) fn record(checkout: &Path, candidate: &str) -> String {
                 Ok(String::new())
             }
         });
-    read.unwrap_or_else(|error| {
-        if let Some(said) = unread(candidate, &error) {
-            println!("{said}");
-        }
-        String::new()
-    })
+    match read {
+        Ok(kept) => (kept, None),
+        Err(error) => (String::new(), unread(candidate, &error)),
+    }
 }
 
 /// What the train says when reading `candidate`'s record failed with
