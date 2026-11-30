@@ -5158,8 +5158,8 @@ reading as no items.
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
 worded from the item's fields alone: `github: your person's review is
-asked on owner/name#N` (or `slack:` the same), or `calls: a summary is written of your
-person's call for calendar event ID`. Each cell hears an item once
+asked on owner/name#N` (or `slack:` the same), or `calls: a summary
+is written of your person's call for calendar event ID`. Each cell hears an item once
 while it stands, and again only once it went and came back; a restarted
 node may say one again. A feeding counts only once it was said, so one
 the node couldn't say is tried again on its next look. The node serves
