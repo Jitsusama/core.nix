@@ -19,7 +19,10 @@ use serde_json::{Value, json};
 fn started(name: &str, body: &str) -> Daemon {
     // Made new and readable by its user alone, since it holds the stand-in
     // the daemon runs: a path another user made first fails the test
-    // rather than running what they put there.
+    // rather than running what they put there. Only the second's
+    // nanoseconds name it, not all since the epoch, since the daemon's
+    // socket sits in this folder and a Mac's socket paths are held to 104
+    // bytes, which the longer name would pass.
     let nanos = std::time::UNIX_EPOCH
         .elapsed()
         .map_or(0, |d| d.subsec_nanos());
