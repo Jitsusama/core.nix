@@ -260,13 +260,15 @@
   },
   {
     "at": 1796013794,
-    "commit": "4096f6ba2053a4fe1ea58c2ba1932a3fdfad20e6",
+    "commit": "de6b49eaed3299938bbcc0641a74a63e4462f99d",
     "due": "2026-12-01",
-    "due_why": "Its owner, XY9H5C, is taking the time judgement out of every nested-niri test (branch jitsusama/niri-tests-judge-state-not-time, a draft by about 03:00 on 30 Nov), and that PR takes this entry out itself. The case fails when a collection begins 700 ms after a key on a loaded builder: at the train's candidate de6b49ea on 29 Nov, while its base 6550c70a passed all three of the check's cases, and at #7608's 0b132ec1 with main at bc7d01e3 merged in, a change that doesn't touch idle collection. While it stands, nothing catches a change that stops a key pressed into a collection being marked; the check's other cases still guard collection while idle.",
+    "due_why": "Its owner, XY9H5C, is taking the time judgement out of every nested-niri test (branch jitsusama/niri-tests-judge-state-not-time, a draft by about 03:00 on 30 Nov), and that PR takes this entry out itself. came_quiet failed at the train's candidate de6b49ea on 29 Nov, while its base 6550c70a passed all three of the check's subtests, and at #7608's 0b132ec1 with main at bc7d01e3 merged in, a change that doesn't touch idle collection. At de6b49ea it said 'a collection began 700 ms after a key'; the message rounds to whole milliseconds, so that is a collection that began a fraction of a millisecond short of the 700 ms the collector waits, as the test's heard stamp reads it. That may be the test's stamp and the collector's own quiet start disagreeing, or the collector starting early; which is untested, and the fix names it. All three subtests call came_quiet, so all three are listed. The entry comes off when the fix lands and ten net runs in a row after it pass the check; a failure among them, read with the fix's own words, moves this due. While it stands, nothing catches a change that lets a collection start inside 700 ms of a key or the first frame, a chord into a place that doesn't hold one off, or a key pressed into a collection going unmarked or past its one slice.",
     "owner_session": "XY9H5C",
-    "reason": "failed at de6b49ea and at 0b132ec1 (#7608 with main merged in), a collection beginning 700 ms after a key on loaded builders",
+    "reason": "came_quiet failed at de6b49ea, a collection beginning under a millisecond short of 700 ms after a key, and at 0b132ec1 (#7608 with main merged in)",
     "subtests": [
-      "test_a_key_pressed_into_a_collection_is_marked"
+      "test_a_chord_into_a_place_holds_a_collection_off",
+      "test_a_key_pressed_into_a_collection_is_marked",
+      "test_an_idle_opening_collects_between_keys"
     ],
     "test": "the-launcher-collects-while-idle-in-an-opening-on-niri"
   }
