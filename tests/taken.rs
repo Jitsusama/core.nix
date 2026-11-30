@@ -4,7 +4,9 @@
 //! service manager starts the build it ran before. Each in the state
 //! folder the node was given. A node started beside the one that serves
 //! does neither: it ends at the socket it can't have, and leaves the
-//! build on trial as it found it.
+//! build on trial as it found it. And the key a node takes mycelium by
+//! is read from its environment, where a build from before takes is
+//! given it unharmed.
 
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
@@ -45,6 +47,24 @@ fn taken_under(home: &Path, state: &Path) -> (PathBuf, PathBuf) {
 fn fact(state: &Path) -> serde_json::Value {
     let kept = fs::read_to_string(state.join("taken.json")).expect("its fact is kept");
     serde_json::from_str(&kept).expect("its fact reads")
+}
+
+/// A watch of the node under `home`, once it serves: it serves once it
+/// answers, since a socket bound is not yet a node that hears its
+/// service manager's stop.
+fn serving_at(home: &Path) -> UnixStream {
+    let socket = home.join("r").join("mycelium").join("work.sock");
+    made(&home.join("r"), &socket, PATIENCE);
+    let mut watching = UnixStream::connect(&socket).expect("the node answers");
+    watching
+        .write_all(b"{\"Watch\":{\"groups\":\">\",\"recent\":0}}\n")
+        .expect("a watch asked");
+    let mut first = String::new();
+    BufReader::new(&watching)
+        .read_line(&mut first)
+        .expect("the watch answered");
+    assert!(first.contains("Watching"), "it serves: {first}");
+    watching
 }
 
 /// How `node` ended, waited on for [`PATIENCE`].
@@ -112,19 +132,7 @@ fn a_node_started_beside_the_one_serving_leaves_a_build_on_trial_alone() {
         .stderr(fs::File::create(&served).expect("somewhere to say"))
         .spawn()
         .expect("the node starts");
-    let socket = home.join("r").join("mycelium").join("work.sock");
-    made(&home.join("r"), &socket, PATIENCE);
-    // It serves once it answers: a socket bound is not yet a node that
-    // hears its service manager's stop.
-    let mut watching = UnixStream::connect(&socket).expect("the node answers");
-    watching
-        .write_all(b"{\"Watch\":{\"groups\":\">\",\"recent\":0}}\n")
-        .expect("a watch asked");
-    let mut first = String::new();
-    BufReader::new(&watching)
-        .read_line(&mut first)
-        .expect("the watch answered");
-    assert!(first.contains("Watching"), "it serves: {first}");
+    let _watching = serving_at(home);
     // A build on trial there, its one start counted.
     let (build, before) = taken_under(home, &state);
     let links = state.join("links");
@@ -165,6 +173,73 @@ fn a_node_started_beside_the_one_serving_leaves_a_build_on_trial_alone() {
     assert!(
         status.success(),
         "the node that serves ended {status}: {served}"
+    );
+}
+
+// What a node starts is never given the key its node takes by: a node
+// a session started would take builds by it. So a node given it in its
+// environment starts itself again with it as its flag, and without it
+// there. Linux alone says what a process was started with.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_node_given_its_key_in_its_environment_keeps_it_from_what_it_starts() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(home.join("r"))
+        .expect("its runtime folder is made");
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env("MYCELIUM_TAKE_KEY", "house-1:a2V5")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let _watching = serving_at(home);
+    let started_with = |what: &str| {
+        let read = fs::read(format!("/proc/{}/{what}", node.id())).expect("the system says");
+        String::from_utf8_lossy(&read).replace('\0', " ")
+    };
+    let (variables, words) = (started_with("environ"), started_with("cmdline"));
+    assert!(
+        !variables.contains("MYCELIUM_TAKE_KEY"),
+        "nothing it starts inherits the key: {variables}"
+    );
+    assert!(
+        words.contains("--take-key=house-1:a2V5"),
+        "and it serves with the key it was given: {words}"
+    );
+
+    let pid = rustix::process::Pid::from_child(&node);
+    rustix::process::kill_process(pid, rustix::process::Signal::TERM).expect("told to stop");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(status.success(), "the node ended {status}: {said}");
+}
+
+// A unit starts whichever build its link names, and a build from before
+// takes knows no flag for the key, so the key is read from what every
+// build is started in. One nix would read as two keys shows it is read.
+#[test]
+fn a_node_reads_the_key_it_takes_mycelium_by_from_its_environment() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let said = home.join("said");
+    let node = mycelium(home, &["node"])
+        .env("MYCELIUM_TAKE_KEY", "house-1:a2V5 stranger-1:a2V5")
+        .stderr(fs::File::create(&said).expect("somewhere to say"))
+        .spawn()
+        .expect("the node starts");
+    let status = ended(node);
+    let said = fs::read_to_string(&said).unwrap_or_default();
+    assert!(
+        !status.success(),
+        "it never starts with a key that is two: {said}"
+    );
+    assert!(
+        said.contains("is no key as nix writes one"),
+        "it says why: {said}"
     );
 }
 
