@@ -713,7 +713,7 @@ fn gather(
         &state_home.join("code-health/hour.json"),
     )));
     all.extend(measures::apps::read(state_home));
-    all.push(measures::load::hour(state_home, now));
+    all.extend(measures::load::hour(state_home, now));
     all.extend(met::met(state_home, now));
     all.extend(measures::site::hour(state_home, now));
     // The balance service names a day's file by the date here, so read yesterday's too.

@@ -38,14 +38,31 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
   unseen until he finds it himself.
 
-## The Machine Loaded Past His Limits
+## Joel Slowed
 
-- Measures: `load-over`
+- Measures: `joel-slowed`
 - Target: 0 minutes in the hour.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall. i would like to more heavily
   weight cloud VMs and the MacBook and keep this laptop lively but never heavily loaded."
-- Over costs him: a machine he works on that answers slowly, its apps and desktop waiting while
-  agents run there that could have run elsewhere.
+- Over costs him: his apps and desktop waiting on a CPU, memory or the disk for more than 2% of a
+  minute, which he feels as the laptop answering slowly.
+
+## The Agents Held With Room
+
+- Measures: `agents-held-with-room`
+- Target: 20 percent of the agents' waiting in the hour.
+- Joel, 14 Nov: "something constantly evaluating how we can ship more and faster while also
+  delivering insane quality"
+- Over costs him: the agents' work waits on the disk or a CPU while both had room to spare, so it
+  lands later for nothing he gains; holding it back behind him is meant only when there's no room.
+
+## The Drive Slow
+
+- Measures: `drive-slow`
+- Target: 2 minutes in the hour.
+- Joel, 25 Nov: "keep this laptop lively but never heavily loaded."
+- Over costs him: the drive itself taking over 3 ms a read where it usually takes under one, which
+  slows every program that reads from it, his among them, and which no slice's weight can mend.
 
 ## Wi-Fi Holding a Call's Video
 
