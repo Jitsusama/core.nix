@@ -256,15 +256,15 @@ async fn a_build_anyone_could_have_added_is_refused_though_nix_asks_it_no_signat
 #[test]
 fn a_build_is_signed_only_where_nix_describes_one_path_that_isnt_content_addressed() {
     let path = Path::new("/nix/store/hhh-mycelium");
-    for signed in [
+    for described in [
         json!([{"path": path, "narHash": "sha256-AAAA", "signatures": ["cache.example:c2ln"]}]),
         json!({"/nix/store/hhh-mycelium": {"narHash": "sha256-AAAA", "ca": null}}),
         json!({"version": 2, "info": {"hhh-mycelium": {"narHash": "sha256-AAAA"}}}),
     ] {
         assert_eq!(
-            super::signed(path, signed.to_string().as_bytes()),
+            signed(path, described.to_string().as_bytes()),
             Ok(()),
-            "{signed}"
+            "{described}"
         );
     }
     let content_addressed = json!({"/nix/store/hhh-mycelium": {
@@ -272,7 +272,7 @@ fn a_build_is_signed_only_where_nix_describes_one_path_that_isnt_content_address
         "ca": {"method": "nar", "hash": "sha256-AAAA"},
     }});
     assert!(
-        super::signed(path, content_addressed.to_string().as_bytes())
+        signed(path, content_addressed.to_string().as_bytes())
             .is_err_and(|why| why.contains("is content-addressed")),
         "however nix writes what addresses it"
     );
@@ -284,7 +284,7 @@ fn a_build_is_signed_only_where_nix_describes_one_path_that_isnt_content_address
         r#"[{"narHash": "a"}, {"narHash": "b"}]"#,
     ] {
         assert_eq!(
-            super::signed(path, unread.as_bytes()),
+            signed(path, unread.as_bytes()),
             Err(
                 "nix described /nix/store/hhh-mycelium as nothing that says whether it is \
                  content-addressed, so it isn't known to be signed and isn't taken"
