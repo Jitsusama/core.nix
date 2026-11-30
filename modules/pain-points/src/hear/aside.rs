@@ -110,15 +110,24 @@ pub fn set(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
 /// Whether the misses ledger will never hold a line of `pain`: sent,
 /// before the ledger began, as `missed::owner` writes a line only of one
 /// sent since, or carried unsent since.
-fn unledgered(pain: &Heard) -> bool {
+pub(super) fn unledgered(pain: &Heard) -> bool {
     pain.to.is_some() && pain.routed_at.is_none_or(|at| at < FROM_MS)
+}
+
+/// How many lines of `text` won't read as a pain set aside, torn by a
+/// hand's edit or a writer stopped, so its pain's aside can't be read.
+pub fn torn(text: &str) -> usize {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .filter(|line| serde_json::from_str::<Value>(line).is_err())
+        .count()
 }
 
 /// Why each pain `text` sets aside was set aside, by its key.
 pub fn said(text: &str) -> Vec<(String, String)> {
     text.lines()
         // A line torn by a hand's edit sets nothing aside, as its why
-        // can't be read; the rest still do.
+        // can't be read; the rest still do, and `torn` counts it.
         .filter_map(|line| serde_json::from_str::<Value>(line).ok())
         .filter_map(|line| {
             let key = line.get(PAIN)?.as_str()?;

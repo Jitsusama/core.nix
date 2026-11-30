@@ -392,45 +392,61 @@ fn said(hour: &Hour) -> String {
 /// seen so.
 /// Before, only a landing closed a pain, so one heard wrongly stayed open
 /// in the hour, and its owner was asked of it again, until it aged out.
-/// A ledger that can't be read closes none, as nobody's word is read; one
-/// not there, in a folder that is, holds no word yet, as
-/// `missed::ledgered` reads it. Its word is read afresh each run, as cadence reads it, so a reason
+/// Its word is read afresh each run, as cadence reads it, so a reason
 /// reworded is kept as reworded, and a none taken back, by naming a test
 /// in its place, opens the pain again unless a landing closed it.
 /// A pain no misses line holds is said none by its keeper setting it
-/// aside, in the listener's folder (aside.rs), read the same way. Asides
-/// that can't be read still let the ledger's word close a pain, but
-/// reopen none, as one they closed can't be told from one taken back, and
-/// that is said as a trouble (#7704's round, C).
+/// aside, in the listener's folder (aside.rs), read the same way; which
+/// word closed a pain `aside::unledgered` tells, as the ledger never
+/// holds a line of one it passes. A word that can't be read, the ledger
+/// gone or unread, or the asides unread or torn, closes nothing and
+/// reopens nothing it closed, as its silence is no taking back; the
+/// other's still closes, and asides unread or torn are said as a trouble,
+/// returned (#7704's rounds).
 fn close_said_none(ears: &Ears, kept: &mut [Heard]) -> Option<String> {
     let at = ears.at;
-    let gone = |e: &std::io::Error, file: &Path| {
-        e.kind() == std::io::ErrorKind::NotFound && file.parent().is_some_and(Path::is_dir)
-    };
-    // Unread, nobody's word that a pain was none is read, so none closes;
-    // not there, in a folder that is, it holds no word yet.
-    let text = match fs::read_to_string(&ears.misses) {
-        Ok(text) => text,
-        Err(e) if gone(&e, &ears.misses) => String::new(),
-        Err(_) => return None,
-    };
+    // Gone or unread, the ledger's word reopens none it closed: one gone
+    // was moved or deleted, and its unread nones aren't taken back.
+    let ledger = fs::read_to_string(&ears.misses).ok();
     let file = ears.state.join(aside::FILE);
-    // Not there, no pain is set aside yet; unread, it is said as a trouble.
+    // Not there, no pain is set aside yet; unread or torn, the asides
+    // reopen none they closed, and say so.
     let (set_aside, unread) = match fs::read_to_string(&file) {
-        Ok(text) => (aside::said(&text), None),
-        Err(e) if gone(&e, &file) => (Vec::new(), None),
+        Ok(text) => (
+            aside::said(&text),
+            Some(aside::torn(&text))
+                .filter(|torn| *torn > 0)
+                .map(|torn| {
+                    format!(
+                        "{} has {torn} lines that won't read, so no pain set aside reopens until \
+                     they're mended",
+                        file.display()
+                    )
+                }),
+        ),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Vec::new(), None),
         Err(e) => (
             Vec::new(),
             Some(format!(
-                "{} couldn't be read, so no pain said none reopens until it can: {e}",
+                "{} couldn't be read, so no pain set aside reopens until it can: {e}",
                 file.display()
             )),
         ),
     };
-    let said: Vec<(String, String)> = heard::said_none(&text)
+    let said: Vec<(String, String)> = ledger
+        .as_deref()
+        .map(heard::said_none)
+        .unwrap_or_default()
         .into_iter()
         .chain(set_aside)
         .collect();
+    let read = |h: &Heard| {
+        if aside::unledgered(h) {
+            unread.is_none()
+        } else {
+            ledger.is_some()
+        }
+    };
     for h in kept.iter_mut() {
         match said.iter().find(|(key, _)| *key == h.key) {
             Some((_, why)) => {
@@ -439,7 +455,7 @@ fn close_said_none(ears: &Ears, kept: &mut [Heard]) -> Option<String> {
                 }
                 h.none = Some(why.clone());
             }
-            None if h.none.is_some() && unread.is_none() => {
+            None if h.none.is_some() && read(h) => {
                 h.none = None;
                 if h.closed_by.is_none() {
                     h.closed_at = None;
