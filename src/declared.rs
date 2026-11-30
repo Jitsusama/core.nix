@@ -1744,6 +1744,13 @@ mod tests {
             r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": 7}"#,
             r#"{"folders": ["repo"], "prefers": ["cloud"], "told": ["cut"]}"#,
             r#"{"folders": ["repo"]}"#,
+            r#"{"folders": ["repo"], "prefers": [], "begins_in": "repo/trees"}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": ""}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": "."}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": "/"}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": "~/repo/trees"}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": "repo/../.."}"#,
+            r#"{"folders": ["repo"], "prefers": ["cloud"], "begins_in": "/srv/../home"}"#,
         ] {
             fs::write(&file, with(&format!("[{misshapen}, {rule}, {bare}]"))).expect("written");
             let spoiled = read(&file).expect("a misshapen rule spoils only itself");

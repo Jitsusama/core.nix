@@ -3729,6 +3729,11 @@ pub(crate) mod tests {
             matches!(place(&rather, &workers), Placement::Refused { .. }),
             "while rather the cloud names none"
         );
+        rather.prefers = vec![Need::Machine("tern".to_owned())];
+        assert!(
+            matches!(place(&rather, &workers), Placement::Refused { .. }),
+            "nor does rather another machine by name"
+        );
     }
 
     #[test]
@@ -3759,6 +3764,13 @@ pub(crate) mod tests {
             placed(&place(&elsewhere, &realm)),
             Some("lent"),
             "unless it names another worker"
+        );
+        let mut rather = needing(Vec::new());
+        rather.prefers = vec![Need::Machine("lent".to_owned())];
+        assert_eq!(
+            placed(&place(&asked_on(&rather, &cloud, &realm), &realm)),
+            Some("lent"),
+            "or would rather another by name"
         );
         let at_home = needing(Vec::new());
         assert_eq!(
