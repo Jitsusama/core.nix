@@ -407,7 +407,8 @@
     the dev shell's cargo sends an agent's words, from pi in a terminal or a hosted session, each
     kept whole, through nix-offload cargo naming cargo itself, and runs cargo itself for a person,
     one whose session variable is empty, an agent's or a hosted session's on a lent builder, and
-    without nix-offload or beside one too old to know cargo
+    without nix-offload or beside one too old to know cargo; and over cargo itself, a clippy
+    the shell gives answers ahead of one in cargo's home, CARGO_HOME's or the person's own
   '';
   agents-lists-spec-once-on-niri = ''
     on the account's whole shell on niri, over the cadence-spec daemon itself, Agents lists Spec
@@ -2744,15 +2745,16 @@
     mycelium gains fails until it is named and one named that mycelium no longer lists fails too;
     every key line, one for each machine linked, is held whole to its sshd options, the locked
     mycelium's path, those words with its machine's --from and that machine's key, so a widening
-    option or flag, another program or a line more or less fails as well; each way of straying is
-    shown to fail first
+    option or flag, another program, two machines' keys swapped or a line more or less fails as
+    well, naming the lines written and owed; the key lines and --acts take their realm and action
+    from one list; each way of straying is shown to fail first
   '';
   mycelium-takes-its-link-key-s-words = ''
-    the words a link key pins mycelium to, read from the line a machine's system writes, are ones
-    the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
+    the words each link key pins mycelium to, read from every line a machine's system writes, are
+    ones the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
     parse whole and reach the action, which refuses the login and keeps the refusal naming the
-    machine the key is from, so a renamed or newly required action or flag fails the check rather
-    than the first link or attach
+    machine that line names, so a renamed or newly required action or flag, or a line's words
+    naming another machine, fails the check rather than the first link or attach
   '';
   mycelium-map-check-answers-soon = ''
     mycelium-map-check says what its last reading found and when, with the day if not today, then
@@ -2986,8 +2988,8 @@
     elsewhere when asked, reading none of this machine's state for it
   '';
   necromass-is-reached-through-omni = ''
-    a workstation's account reaches necromass only through omni: its program is on omni's own
-    PATH and not the account's
+    a workstation's account reaches necromass only through omni: the omni it installs, built,
+    names necromass's bin folder in its program, and none of the account's packages is necromass
   '';
   necromass-sweeps-in-the-background = ''
     a workstation's account sweeps for necromass every quarter of an hour in background.slice,
@@ -4350,10 +4352,12 @@
   receptor-say-gives-mycelium-words-and-numbers-alone = ''
     a receptor is said by running mycelium's absolute path with fixed words, a realm of
     mycelium's letters and counts held to the most it takes, with any words its caller adds
-    put after its own and given as built; said off, each count is none; only the account
-    or login declared, ASCII case aside, is taken as the source's own; a realm's owners are
-    those it alone lists, none if declared with whitespace; and changes are named after the
-    realm's owners, each once in byte order, in names mycelium takes
+    put after its own and given as built; said off, each count is none; a mycelium that
+    hangs is stopped within its time and said as failing; only the account or login
+    declared, ASCII case aside, is taken as the source's own; a realm's owners are those it
+    alone lists, none if declared with whitespace or empty; and the declared owners
+    mycelium takes, and those the given items spell, are each named once in byte order
+    before the items as given
   '';
   receptor-say-passes-clippy = ''
     clippy finds nothing in receptor-say, how the daemons say mycelium's receptors
@@ -7559,7 +7563,7 @@
   '';
   vm-ir-camera-opens-for-readers = ''
     the IR camera waits for udev and its loopback, opens only while read, its frames grey, no frame
-    from before a reader opened
+    from before a reader opened; a loopback held through its restart is taken, not added beside
   '';
   vm-keyring-opens-without-asking = ''
     the keyring opens with its TPM-sealed password, unasked

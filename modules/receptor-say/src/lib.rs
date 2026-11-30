@@ -15,7 +15,9 @@
 //!   these (`say_with`). They are passed on as built, unchecked here, so
 //!   its caller answers for what they hold and its tests prove it.
 //! - mycelium is run by the absolute path the service names, its
-//!   arguments given one by one and never through a shell.
+//!   arguments given one by one and never through a shell, and is given
+//!   [`LONGEST_SAY`] to answer, so a hung node stalls no daemon's round
+//!   for longer than that.
 //! - The realm is the service's, in `MYCELIUM_REALM`, of mycelium's own
 //!   letters, never anything a source holds. With it or `MYCELIUM` unset,
 //!   as on a machine in no realm, nothing is said.
@@ -30,7 +32,16 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
+
+/// How long mycelium is given to answer one receptor before it's stopped
+/// and the receptor said as failing to be said. Saying one is a word to
+/// the node's socket, answered in milliseconds, so a node that takes this
+/// long is hung, and the daemon's own round, which waits on it, goes on.
+pub const LONGEST_SAY: Duration = Duration::from_secs(10);
+
+/// How often a running mycelium is looked at to see whether it answered.
+const LOOKED_AT: Duration = Duration::from_millis(10);
 
 /// The sources a receptor reads, as mycelium names them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,6 +127,7 @@ impl Told {
 pub struct Speaker {
     program: PathBuf,
     realm: String,
+    within: Duration,
 }
 
 impl Speaker {
@@ -128,7 +140,18 @@ impl Speaker {
             .bytes()
             .all(|letter| letter.is_ascii_lowercase() || letter.is_ascii_digit() || letter == b'-');
         let sound = !realm.is_empty() && lettered && !realm.starts_with('-');
-        (program.is_absolute() && sound).then_some(Self { program, realm })
+        (program.is_absolute() && sound).then_some(Self {
+            program,
+            realm,
+            within: LONGEST_SAY,
+        })
+    }
+
+    /// This speaker, giving mycelium `within` to answer rather than
+    /// [`LONGEST_SAY`], as a test of a hung one needs.
+    #[must_use]
+    pub fn within(self, within: Duration) -> Self {
+        Self { within, ..self }
     }
 
     /// The speaker the service's environment names, in `MYCELIUM` and
@@ -212,18 +235,39 @@ impl Speaker {
     }
 
     /// Runs mycelium with `arguments`, given one by one, never through a
-    /// shell.
+    /// shell, and stops it if it hasn't answered within the speaker's
+    /// time.
     fn run(&self, arguments: Vec<OsString>) -> Result<(), String> {
-        let status = Command::new(&self.program)
+        let program = self.program.display();
+        let mut child = Command::new(&self.program)
             .args(arguments)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .status()
-            .map_err(|why| format!("running {}: {why}", self.program.display()))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(format!("{} {status}", self.program.display()))
+            .spawn()
+            .map_err(|why| format!("running {program}: {why}"))?;
+        let deadline = Instant::now() + self.within;
+        loop {
+            let answered = child
+                .try_wait()
+                .map_err(|why| format!("waiting on {program}: {why}"))?;
+            if let Some(status) = answered {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(format!("{program} {status}"))
+                };
+            }
+            if Instant::now() >= deadline {
+                // Killing one already gone fails, and waiting reaps it
+                // either way, so neither failure changes what's said.
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(format!(
+                    "{program} didn't answer within {} ms, so it was stopped",
+                    self.within.as_millis()
+                ));
+            }
+            std::thread::sleep(LOOKED_AT);
         }
     }
 
@@ -294,9 +338,9 @@ impl Owners {
     }
 
     /// The words naming `items`, each `owner/name#N`, after a receptor's
-    /// counts: each owner that may be named, the declared ones mycelium
-    /// takes and those the items spell, as `--owner` in byte order and
-    /// each once, then each item as `--item` in the order given. The
+    /// counts: the declared owners mycelium takes, and those the given
+    /// items spell, each once as `--owner` in byte order, then each item
+    /// as `--item` in the order given. The
     /// owners are named even with no item, so mycelium clears what it
     /// kept. A declared owner mycelium wouldn't take would make it refuse
     /// the counts too, so it's left out rather than said. The items are

@@ -15,12 +15,12 @@
           "actions": [
             {
               "name": "list",
-              "runs": ["launcher", "show", "now", "for"],
+              "runs": ["launcher", "show", "now", "for-you"],
               "about": "what waits on Joel, or one kind of it"
             },
             {
               "name": "show",
-              "runs": ["launcher", "show", "--drawers", "now", "for"],
+              "runs": ["launcher", "show", "--drawers", "now", "for-you"],
               "about": "one ask, with its choices and what each does"
             }
           ]

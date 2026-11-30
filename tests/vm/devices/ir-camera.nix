@@ -2,8 +2,10 @@
 # known pattern, to the camera programs open. What has to hold shows only with
 # the devices there: the camera stays closed until a program reads, the reader
 # gets the pattern in 8-bit grey, the camera closes when it stops, and no reader
-# gets a frame from before it opened, the last one's face least of all, and a
-# relay whose loopback has gone waits for it rather than failing over and over.
+# gets a frame from before it opened, the last one's face least of all, a
+# loopback a program holds through its restart is taken rather than added
+# beside, and a relay whose loopback has gone waits for it rather than failing
+# over and over.
 # The tests are ir-camera-vm-test.py, which pytest runs inside the driver.
 { self, pkgs }:
 let

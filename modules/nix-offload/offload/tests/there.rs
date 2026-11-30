@@ -5962,10 +5962,84 @@ fn a_build_goes_to_a_second_builder_while_the_first_is_full() {
             .filter(|(_, command)| command.contains("nix build"))
             .map(|(host, _)| host)
             .collect();
-        built.join(" ")
+        let journal = fs::read_to_string(folder.path().join("nix-offload/there.jsonl")).unwrap();
+        let last: serde_json::Value =
+            serde_json::from_str(journal.lines().last().unwrap()).unwrap();
+        (built.join(" "), last["pressures"].clone())
     };
-    assert_eq!(built_on("55.00"), "nix-offload-more", "the first is full");
-    assert_eq!(built_on("10.00"), "nix-offload", "the first has room");
+    // Each run journals what it read as it chose, so where runs went can
+    // be held against what they saw: the second's only once it was read.
+    let (built, read) = built_on("55.00");
+    assert_eq!(built, "nix-offload-more", "the first is full");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 55.0, "second": 5.0 }),
+        "the full first's pressure and the second's are journalled"
+    );
+    let (built, read) = built_on("10.00");
+    assert_eq!(built, "nix-offload", "the first has room");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 10.0, "second": null }),
+        "a first with room is journalled with no second read"
+    );
+    // A full first beside a busier second keeps the build, the case the
+    // journal tells apart from a first that was never full.
+    fs::write(
+        folder.path().join("pressure-nix-offload-more"),
+        pressure("60.00"),
+    )
+    .unwrap();
+    let (built, read) = built_on("55.00");
+    assert_eq!(built, "nix-offload", "the second is busier");
+    assert_eq!(
+        read,
+        serde_json::json!({ "first": 55.0, "second": 60.0 }),
+        "both pressures it stayed by are journalled"
+    );
+}
+
+// A run's VM tests go where the VM builders have room, whatever the lent
+// builders' pressures said, so only what it left for a lent builder is
+// journalled with the pressures it chose that builder by.
+#[test]
+fn only_what_a_run_left_journals_the_pressures_it_chose_by() {
+    let rig = TwoVm::new();
+    let general = rig.folder.path().join("offload-more");
+    fs::create_dir(&general).unwrap();
+    fs::write(general.join("lender"), std::process::id().to_string()).unwrap();
+    fs::write(
+        general.join("store"),
+        STORE.replace("nix-offload", "nix-offload-more"),
+    )
+    .unwrap();
+    fs::write(rig.bin.join("pressure-nix-offload"), pressure("55.00")).unwrap();
+    fs::write(rig.bin.join("pressure-nix-offload-more"), pressure("5.00")).unwrap();
+    let running = rig.start_with(2, &[("NIX_OFFLOAD_MORE_DIR", &general)]);
+    let (built, said) = rig.finish(running);
+    assert!(
+        built.iter().any(|(to, _)| to == "nix-offload-more"),
+        "what's left goes to the second: {built:?} {said}"
+    );
+    let journal = fs::read_to_string(rig.folder.path().join("nix-offload/there.jsonl")).unwrap();
+    let lines: Vec<serde_json::Value> = journal
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let (left, vm): (Vec<_>, Vec<_>) = lines
+        .iter()
+        .partition(|line| line["attributes"][0] == "checks.x.a");
+    assert_eq!(left.len(), 1, "{journal}");
+    assert_eq!(
+        left[0]["pressures"],
+        serde_json::json!({ "first": 55.0, "second": 5.0 }),
+        "what was left carries what placed it: {journal}"
+    );
+    assert!(!vm.is_empty(), "{journal}");
+    assert!(
+        vm.iter().all(|line| line.get("pressures").is_none()),
+        "a VM test carries no pressure that didn't place it: {journal}"
+    );
 }
 
 #[test]

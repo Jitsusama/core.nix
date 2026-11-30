@@ -4,7 +4,8 @@ ir-camera.nix, beside this, runs this through pytest inside the driver (tests/li
 its opening comment says what has to hold. Each test asks for the state it starts from as a
 fixture: the relay booted, or the stand-in camera sending its pattern. A test that reads what
 the relay said counts only what came after it began, so any test runs alone with `-k`. The
-two that change the machine, stopping the stand-in and taking the loopback away, come last.
+three that change the machine, stopping the stand-in, restarting the loopback while it's held
+and taking it away, come last.
 The frames' size, the one value the tests need from Nix, is the `values` fixture.
 """
 
@@ -159,6 +160,39 @@ def test_the_next_reader_never_gets_the_last_ones_frames(camera: Camera) -> None
     )
     names = camera.machine.succeed("frames /tmp/next").split()
     assert "pattern" not in names, "The next reader got the last one's frames"
+
+
+def test_a_held_loopback_is_taken_not_added_beside(booted: BaseMachine) -> None:
+    """A loopback whose delete failed, as a program held it, is taken by the next start.
+
+    It restarts the loopback, so it comes after every test that reads from the relay.
+    """
+    held = booted.succeed("readlink /run/ir-camera-loopback/sink").strip()
+    taking = f"Taking IR Camera at {held}, already there."
+    took = f"journalctl -b -o cat -u ir-camera-loopback.service | grep -c -x -F '{taking}' || true"
+    before = int(booted.succeed(took))
+    # systemd opens the node as the holder's input; systemd-run finds sleep by the caller's PATH,
+    # which a unit's own lacks.
+    booted.succeed(f"systemd-run --unit=holder -p Type=exec -p StandardInput=file:{held} sleep inf")
+    try:
+        booted.wait_until_succeeds(
+            f"readlink /proc/$(systemctl show -P MainPID holder.service)/fd/0 | grep -q -x {held}",
+            timeout=LETTING_GO,
+        )
+        # Held, the node can't be deleted, so the stop's delete fails and the start finds it.
+        booted.fail(f"v4l2loopback-ctl delete {held}")
+        booted.execute("systemctl restart ir-camera-loopback.service")
+        booted.wait_for_unit("ir-camera-loopback.service")
+        names = booted.succeed("cat /sys/devices/virtual/video4linux/*/name").splitlines()
+        assert names.count("IR Camera") == 1, f"the loopbacks are {names}, not one IR Camera"
+        sink = booted.succeed("readlink /run/ir-camera-loopback/sink").strip()
+        assert sink == held, f"the sink names {sink}, not the held {held}"
+        after = int(booted.succeed(took))
+        assert after == before + 1, f"the start said {taking!r} {after - before} times, not once"
+    finally:
+        booted.succeed("systemctl stop holder.service")
+    booted.succeed("systemctl start ir-camera.service")
+    booted.wait_for_unit("ir-camera.service")
 
 
 def test_a_relay_whose_loopback_has_gone_waits_for_it(booted: BaseMachine) -> None:

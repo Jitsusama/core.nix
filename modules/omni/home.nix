@@ -10,6 +10,7 @@
 }:
 let
   omni = pkgs.callPackage ./package.nix { };
+  behind = lib.makeBinPath config.jitsusama.omni.behind;
 in
 {
   # The programs reached only through omni: on its own PATH and never the
@@ -26,15 +27,22 @@ in
     description = "Programs on omni's own PATH alone, each named by its module.";
   };
 
+  # omni is wrapped only when something is behind it, so a machine with
+  # nothing there runs the program as built, with no wrapper to read past.
   config.home.packages = [
-    (pkgs.symlinkJoin {
-      name = "omni-${omni.version}";
-      paths = [ omni ];
-      nativeBuildInputs = [ pkgs.makeWrapper ];
-      postBuild = ''
-        wrapProgram $out/bin/omni --prefix PATH : ${lib.makeBinPath config.jitsusama.omni.behind}
-      '';
-      inherit (omni) meta;
-    })
+    (
+      if config.jitsusama.omni.behind == [ ] then
+        omni
+      else
+        pkgs.symlinkJoin {
+          name = "omni-${omni.version}";
+          paths = [ omni ];
+          nativeBuildInputs = [ pkgs.makeWrapper ];
+          postBuild = ''
+            wrapProgram $out/bin/omni --prefix PATH : ${behind}
+          '';
+          inherit (omni) meta;
+        }
+    )
   ];
 }
