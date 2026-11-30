@@ -10,7 +10,8 @@
 # finds held to all its own rules and Google's, what trivy finds insecure, what tofu validate refuses or warns of, what
 # says nothing of what it is and what no tofu test tests.
 # It writes hour.json beside them, each figure against the target and
-# owner a repository's `targets`, `owner` and `owners` give it, and the
+# owner a repository's `targets`, `owner` and `owners` give it, with the
+# reason its `notes` give a target, for cadence's hour to tell Joel, and the
 # figure the hour before, with the first files counted, those of a file
 # holding more than the day before's counts by file first, and each of
 # those files' entries by the owner `folders` gives its folder;
@@ -30,7 +31,7 @@
 let
   cfg = config.jitsusama.code-health;
   package = pkgs.callPackage ./package.nix { };
-  # A target or owner as its flag takes it, NAME/MEASURE=VALUE.
+  # A target, note or owner as its flag takes it, NAME/MEASURE=VALUE.
   byMeasure =
     flag: name: values:
     lib.concatLists (
@@ -43,6 +44,10 @@ let
     lib.mapAttrsToList (
       name: repo:
       byMeasure "--target" name repo.targets
+      # systemd expands a % or $ in ExecStart, which a note's prose may hold.
+      ++ byMeasure "--note" name (
+        lib.mapAttrs (_: lib.replaceStrings [ "%" "$" ] [ "%%" "$$" ]) repo.notes
+      )
       ++ lib.optionals (repo.owner != null) [
         "--owner"
         "${name}=${repo.owner}"
@@ -95,6 +100,18 @@ in
               long-files = 0;
             };
             description = "The most each measure should be, by its name; a measure left out is unjudged.";
+          };
+          notes = lib.mkOption {
+            # No control character nor backslash, since systemd unescapes a
+            # backslash in ExecStart and ends its line at a line feed or a
+            # carriage return, and a broken ExecStart stops code-health for
+            # every repository.
+            type = lib.types.attrsOf (lib.types.strMatching "[^[:cntrl:]\\\\]*");
+            default = { };
+            example = {
+              suppressions = "held at today's count, since each already says why";
+            };
+            description = "Why a measure's target is what it is, by its name, in one line with no control character or backslash, told Joel through cadence's hour when it first appears or changes.";
           };
           owner = lib.mkOption {
             type = lib.types.nullOr lib.types.str;

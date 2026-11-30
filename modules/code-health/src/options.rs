@@ -1,5 +1,5 @@
 //! What code-health is asked to read: the repositories its flags name,
-//! each with its ref, folders, targets and owners, and the folder its
+//! each with its ref, folders, targets, notes and owners, and the folder its
 //! files go into, refused whole when a flag names what no repository or
 //! measure is.
 
@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use crate::hour;
 
 /// The flags it takes, each with a value.
-const FLAGS: [&str; 6] = [
-    "--repo", "--ref", "--under", "--target", "--owner", "--into",
+const FLAGS: [&str; 7] = [
+    "--repo", "--ref", "--under", "--target", "--note", "--owner", "--into",
 ];
 
 /// Every measure it reads (measure.rs, merges.rs, and main.rs's stray
@@ -56,6 +56,7 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
     let mut refs = BTreeMap::new();
     let mut unders = BTreeMap::new();
     let mut targets = Vec::new();
+    let mut notes = Vec::new();
     let mut owners = Vec::new();
     let mut into = None;
     let mut given = arguments.iter();
@@ -104,6 +105,9 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
                     .map_err(|_| format!("--target {name} wants a figure, not {said}"))?;
                 targets.push((name, figure));
             }
+            "--note" => {
+                notes.push((name, said));
+            }
             "--owner" => {
                 owners.push((name, said));
             }
@@ -129,16 +133,37 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
             .targets
             .insert(measure.to_owned(), figure);
     }
+    for (named, note) in notes {
+        let (name, measure) = measured(&named, "--note")?;
+        let measure = measure.ok_or_else(|| format!("--note wants NAME/MEASURE, not {named}"))?;
+        judged(&mut repos, name, "--note")?
+            .notes
+            .insert(measure.to_owned(), note);
+    }
+    give_owners(&mut repos, owners)?;
+    if repos.is_empty() {
+        return Err("no --repo given".to_owned());
+    }
+    Ok((repos, into))
+}
+
+/// Each `--owner` given, `NAME:FOLDER=WHO`, `NAME/MEASURE=WHO` or
+/// `NAME=WHO`, to the repository it names: a folder's, a measure's or the
+/// whole repository's.
+fn give_owners(
+    repos: &mut BTreeMap<String, Repo>,
+    owners: Vec<(String, String)>,
+) -> Result<(), String> {
     for (named, owner) in owners {
         if let Some((name, folder)) = named.split_once(':') {
             let folder = folder.trim_end_matches('/').to_owned();
-            judged(&mut repos, name, "--owner")?
+            judged(repos, name, "--owner")?
                 .folders
                 .insert(folder, owner);
             continue;
         }
         let (name, measure) = measured(&named, "--owner")?;
-        let judged = judged(&mut repos, name, "--owner")?;
+        let judged = judged(repos, name, "--owner")?;
         match measure {
             Some(measure) => {
                 judged.owners.insert(measure.to_owned(), owner);
@@ -146,10 +171,7 @@ pub fn parse(arguments: &[String]) -> Result<(BTreeMap<String, Repo>, Option<Pat
             None => judged.owner = Some(owner),
         }
     }
-    if repos.is_empty() {
-        return Err("no --repo given".to_owned());
-    }
-    Ok((repos, into))
+    Ok(())
 }
 
 /// A `NAME/MEASURE` split, or a bare `NAME`, its measure one it reads.
@@ -245,6 +267,26 @@ mod tests {
     }
 
     #[test]
+    fn a_note_goes_to_the_measure_it_names_whole() {
+        let given = [
+            "--repo",
+            "core=/src/core",
+            "--note",
+            "core/suppressions=held at 564 = the count of 30 November",
+        ]
+        .map(str::to_owned);
+        let (repos, _) = parse(&given).expect("a good note was refused");
+        assert_eq!(
+            repos["core"].judged.notes,
+            BTreeMap::from([(
+                "suppressions".to_owned(),
+                "held at 564 = the count of 30 November".to_owned()
+            )]),
+            "a note was lost or cut at its own ="
+        );
+    }
+
+    #[test]
     fn a_folders_owner_goes_to_its_repository() {
         let (repos, _) = parse(&said(
             "--repo core=/src/core --owner core:modules/net/=someone \
@@ -281,6 +323,9 @@ mod tests {
             "--repo core=/src/core --target core=96",
             "--repo core=/src/core --target core/long-files=many",
             "--repo core=/src/core --owner other=someone",
+            "--repo core=/src/core --note core=why",
+            "--repo core=/src/core --note core/long-file=why",
+            "--repo core=/src/core --note other/long-files=why",
         ] {
             assert!(parse(&said(given)).is_err(), "{given} was taken");
         }

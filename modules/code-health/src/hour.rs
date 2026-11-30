@@ -29,11 +29,13 @@ const SWINGING: [&str; 3] = ["edit-to-merge", "files-per-change", "shared-files"
 pub const STRAY_OWNERS: &str = "stray-owners";
 
 /// What a repository's machine judges it by: a target for some of its
-/// measures, who owns each, by measure or for the whole repository, and
-/// who owns each folder, by its path from the repository's top.
+/// measures, why some are what they are, who owns each, by measure or for
+/// the whole repository, and who owns each folder, by its path from the
+/// repository's top.
 #[derive(Debug, Default, PartialEq)]
 pub struct Judged {
     pub targets: BTreeMap<String, f64>,
+    pub notes: BTreeMap<String, String>,
     pub owner: Option<String>,
     pub owners: BTreeMap<String, String>,
     pub folders: BTreeMap<String, String>,
@@ -55,7 +57,9 @@ pub struct Judged {
 /// A target ratchets down to the lowest figure `days`, the newest day
 /// records, held two in a row, so a gain is kept rather than lost back to
 /// the target set, which it then says as `set`; the merges' figures,
-/// which swing day to day, are held only to the target set.
+/// which swing day to day, are held only to the target set. A measure
+/// the machine gives a note, saying why its target is what it is, says it
+/// as `note`, so cadence's card can tell Joel.
 ///
 /// The worst is the measure most past its target for the target's size,
 /// so 22 tests past 21 outranks 227 lines past 7,000; a measure with no
@@ -106,6 +110,9 @@ pub fn hour(
             });
             if target != set {
                 said["set"] = json!(set);
+            }
+            if let Some(note) = judged.notes.get(*measure) {
+                said["note"] = json!(note);
             }
             if let (Some(counted), Some(gained)) = (counted, &gained) {
                 said["by_owner"] = json!(by_owner(counted, gained, &judged.folders, owner));
@@ -606,6 +613,24 @@ mod tests {
             (&merges["target"], merges.get("set")),
             (&json!(10.0), None),
             "a merges figure was ratcheted"
+        );
+    }
+
+    #[test]
+    fn a_note_is_said_only_on_the_measure_it_names() {
+        let read = figures(&[("dots", "suppressions", 9.0), ("dots", "long-files", 9.0)]);
+        let mut set = judged(&[("suppressions", 9.0)], None);
+        set.notes
+            .insert("suppressions".to_owned(), "held where it is".to_owned());
+        let judged = BTreeMap::from([("dots".to_owned(), set)]);
+        let hour = hour("now", &read, &BTreeMap::new(), &judged, None, None, &[]);
+        assert_eq!(
+            (
+                measure(&hour, "dots", "suppressions").get("note"),
+                measure(&hour, "dots", "long-files").get("note"),
+            ),
+            (Some(&json!("held where it is")), None),
+            "a note was lost, or said on a measure it doesn't name"
         );
     }
 }
