@@ -107,6 +107,55 @@ fn a_key_pinned_to_no_realm_fails_rather_than_being_asked_wrongly() {
 }
 
 #[test]
+fn a_pinned_line_clap_refuses_fails_rather_than_being_asked_wrongly() {
+    // A key line a newer mycelium wrote, or one mistyped by hand, is this
+    // machine's line, not the dialler's words, and the dialler passes the
+    // code on; typed here, the same words are asked wrongly.
+    let words = ["--realm", "work", "ssh", "--from", "kestrel", "--newer"];
+    let run = |original: Option<&str>| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+        command
+            .args(words)
+            .env_remove("SSH_ORIGINAL_COMMAND")
+            .env_remove("JOURNAL_STREAM");
+        if let Some(original) = original {
+            command.env("SSH_ORIGINAL_COMMAND", original);
+        }
+        command.output().expect("mycelium runs")
+    };
+    let pinned = run(Some("mycelium --realm work link"));
+    let typed = run(None);
+    let said = String::from_utf8_lossy(&pinned.stderr);
+
+    assert_eq!(pinned.status.code(), Some(1), "{said}");
+    assert!(
+        said.contains("unexpected argument '--newer' found"),
+        "clap's refusal, said as ever: {said}"
+    );
+    assert_eq!(
+        said,
+        String::from_utf8_lossy(&typed.stderr),
+        "in the same words as typed"
+    );
+    assert_eq!(typed.status.code(), Some(64), "typed, it is asked wrongly");
+
+    // sshd sets the variable under any forced command, and every command
+    // it starts inherits it, so only a line reaching `ssh` is a key's.
+    let elsewhere = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+        .args(["--realm", "work", "machines", "--newer"])
+        .env("SSH_ORIGINAL_COMMAND", "tmux new -A")
+        .env_remove("JOURNAL_STREAM")
+        .output()
+        .expect("mycelium runs");
+    assert_eq!(
+        elsewhere.status.code(),
+        Some(64),
+        "another command under a forced command is asked wrongly: {}",
+        String::from_utf8_lossy(&elsewhere.stderr)
+    );
+}
+
+#[test]
 fn a_key_asking_for_no_host_fails_rather_than_being_asked_wrongly() {
     // The host is the client's word, not this command line's, so the
     // dialler's attach, which passes the code on, never ends 64 for it.
@@ -116,4 +165,17 @@ fn a_key_asking_for_no_host_fails_rather_than_being_asked_wrongly() {
     let refusal = String::from_utf8_lossy(&attaching.stderr);
     assert_eq!(attaching.status.code(), Some(1), "{refusal}");
     assert!(refusal.contains("is no host of realm work"), "{refusal}");
+    // Kept as any refused ask is, since a key asking for no host is a key
+    // asking what it may not.
+    let kept = std::fs::read_to_string(dir.path().join("refused-keys.jsonl"))
+        .expect("the refusal is kept");
+    let line: serde_json::Value = serde_json::from_str(kept.trim()).expect("a JSON line");
+    assert_eq!(
+        (
+            &line["asked"],
+            line["why"].as_str().map(|why| why.contains("no host"))
+        ),
+        (&serde_json::json!(asked), Some(true)),
+        "what it asked, and why it was refused: {kept}"
+    );
 }
