@@ -54,7 +54,7 @@ use std::process::ExitCode;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use slack_people::messages::Messages;
-use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor};
+use slack_people::receptor::{Crowding, MOST_ITEMS, Receptor, Refusals};
 use slack_people::rows::Words;
 use slack_people::unreads::{
     self, Conversation, Counted, Counts, Kind, Said, State, link, sign_in_waits,
@@ -153,7 +153,14 @@ fn serve(
     let mut messages = Messages::sharing(daemon.people());
     let mut misses = 0;
     let receptor = Receptor::from_env();
+    if receptor.is_none() {
+        eprintln!(
+            "<6>Slack's receptor is off: the machine doesn't declare a mycelium, a realm, \
+             hosts and owners whole"
+        );
+    }
     let mut crowding = Crowding::default();
+    let mut refusals = Refusals::default();
     loop {
         // The file is read each time, so signing in again from pi is
         // taken without a restart. Waiting on one is no hang, so the
@@ -224,13 +231,22 @@ fn serve(
             // Crowding is judged only on a round mycelium took, so it's said
             // of what was named.
             if let Some(receptor) = &receptor {
-                match receptor.say(said, checked, std::process::id()) {
-                    Err(why) => eprintln!("<4>saying Slack's receptor: {why}"),
-                    Ok(crowded) if crowding.starts(crowded) => eprintln!(
+                let said = receptor.say(said, checked, std::process::id());
+                match (&said, refusals.after(said.is_err())) {
+                    (Err(why), Some(true)) => eprintln!(
+                        "<4>saying Slack's receptor: {why}; said again only once mycelium \
+                         takes it"
+                    ),
+                    (Ok(_), Some(false)) => eprintln!("<6>mycelium takes Slack's receptor again"),
+                    _ => {}
+                }
+                if let Ok(crowded) = said
+                    && crowding.starts(crowded)
+                {
+                    eprintln!(
                         "<4>Slack links more than {MOST_ITEMS} changes waiting, so the \
                          receptor names the newest {MOST_ITEMS} and leaves the older out"
-                    ),
-                    Ok(_) => {}
+                    );
                 }
             }
         }
