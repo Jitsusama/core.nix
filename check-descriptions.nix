@@ -2987,7 +2987,7 @@
   '';
   necromass-is-reached-through-omni = ''
     a workstation's account reaches necromass only through omni: the omni it installs, built,
-    names necromass's bin folder in its program, and the account's PATH lacks necromass
+    names necromass's bin folder in its program, and none of the account's packages is necromass
   '';
   necromass-sweeps-in-the-background = ''
     a workstation's account sweeps for necromass every quarter of an hour in background.slice,

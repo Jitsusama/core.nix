@@ -50,10 +50,11 @@ onLinux {
       );
 
   # A machine that sweeps reaches necromass through omni alone: its program
-  # is on omni's own PATH and not the account's, so `omni necromass list`
-  # is the one way in. It reads the omni the account installs, built: its
-  # program has to name necromass's bin folder, so an omni left unwrapped,
-  # or wrapped without necromass, fails it, whatever the option says.
+  # is on omni's own PATH, and the account installs no package named
+  # necromass, so `omni necromass list` is the one way in. It reads the
+  # omni the account installs, built: its program has to name necromass's
+  # bin folder, so an omni left unwrapped, or wrapped without necromass,
+  # fails it, whatever the option says.
   necromass-is-reached-through-omni =
     let
       name = "necromass-is-reached-through-omni";
