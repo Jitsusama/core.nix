@@ -71,10 +71,18 @@ pub(super) fn cut_command(
                 let _ = said.send(None);
                 return;
             }
-            let read =
-                History::open_taking(&owned.history(), || crate::daemon::taken(&owned.state))
+            // Never built here: one cut off at the deadline would be
+            // stopped partway, so a history to build is left, as an older
+            // shape is, to the read that has no deadline.
+            let read = match History::open_taking(&owned.history(), || Ok(None::<()>)) {
+                Err(why) if why.contains(crate::history::ONLY_THE_HOLDER) => {
+                    let _ = said.send(None);
+                    return;
+                }
+                opened => opened
                     .and_then(|history| Picture::read_spend(&history, &owned, now))
-                    .map(|picture| report::cut(&picture, period, cut, report::REPORTED));
+                    .map(|picture| report::cut(&picture, period, cut, report::REPORTED)),
+            };
             let _ = said.send(Some(read));
         });
     // A host that can't make the thread can't time the read, so the
@@ -99,14 +107,14 @@ pub(super) fn cut_command(
                 let _ = reading.done(if read.is_some() {
                     "read"
                 } else {
-                    "of an older shape"
+                    "to bring up to date"
                 });
             }
             match read {
                 Some(read) => give_report(context, schema, &read.map_err(unread)?, false),
-                // A history of an older shape is brought up to date as it's
-                // read, which takes minutes and says so as it goes, and is
-                // left to finish.
+                // A history of an older shape, or one to build, is brought
+                // up to date as it's read, which takes minutes and says so
+                // as it goes, and is left to finish.
                 None => whole(context),
             }
         }
