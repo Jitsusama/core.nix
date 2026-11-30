@@ -25,24 +25,12 @@ pub(super) const CUT_LINES_WITHIN: Duration = Duration::from_secs(5);
 /// Why a lend asked once the node is stopping is refused, with a 503.
 /// A borrowing node that hears it asks again, as it does a lender no
 /// link reaches, rather than handing it to pi, since nothing of it went
-/// upstream; pi asks again on it too, from a node too old to. It names
-/// the lending machine and calls the borrower fine, since an older
-/// borrower hands it to pi as it is, and an agent once read "this
-/// machine's node is stopping" as its own machine going away.
-pub const STOPPING: &str = "the lending machine's node is restarting, so it takes no new lend; \
-                            the borrowing machine is fine, so ask again soon";
-
-/// What [`STOPPING`] said before it named the lending machine, which a
-/// borrower still asks again on while lenders move to the new words.
-const STOPPING_BEFORE: &str =
+/// upstream; pi asks again on it too, from a node too old to. Every
+/// borrower compares these words exactly, so they stay as they are: new
+/// words would end an older borrower's wait at once. What pi hears is
+/// the borrower's own, naming the lender.
+pub const STOPPING: &str =
     "this machine's node is stopping, so it takes no new lend; ask again soon";
-
-/// Whether `why` refuses a lend as its lender's node stopping, in the
-/// words of this release or the one before.
-#[must_use]
-pub fn is_stopping(why: &str) -> bool {
-    why == STOPPING || why == STOPPING_BEFORE
-}
 
 /// What a lend's line says of one the node's stop cut, so a reader can
 /// tell it from one whose borrower stopped reading.

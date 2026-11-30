@@ -4022,18 +4022,16 @@ it is settled.
 A lending node asked to stop, by its service manager's terminate or
 Ctrl-C, lets the lends it is answering end first. From the stop it
 takes no new lend: each is refused 503 at once, before anything of it
-goes upstream, its `why` exactly `the lending machine's node is
-restarting, so it takes no new lend; the borrowing machine is fine, so
-ask again soon`. The words name the lending machine and call the
-borrower fine, since an older borrower hands them to pi as they are,
-and an agent once read a lender's stop as its own machine going away.
-A borrowing node that hears them, or the words before this release,
-`this machine's node is stopping, so it takes no new lend; ask again
-soon`, as the first word of a lend asks it again every 5 s, for as
-long as it waits on a lender no link reaches, and then tells pi 503
-that the lender, by name, was restarting its node and that this
-machine is fine; pi asks again on the 503 itself where an older node
-hands it on. Those in
+goes upstream, its `why` exactly
+`this machine's node is stopping, so it takes no new lend; ask again soon`.
+Every borrower compares those words exactly, so they never change: new
+words would end an older borrower's wait at once.
+A borrowing node that hears that as the first word of a lend asks it
+again every 5 s, for as long as it waits on a lender no link reaches,
+and then tells pi 503 in its own words, naming the lender as the
+machine it borrows from and saying its own node runs on, since an agent
+once read a lender's stop as its own machine going away; pi asks
+again on the 503 itself where an older node hands it on. Those in
 flight run on, for at most `--lends-drain-within SECS`, 60 unless said,
 which leaves the rest of the stop time within systemd's default stop
 timeout of 90 s. A lend counts as in flight until its link has written

@@ -46,7 +46,7 @@ use crate::lend::{BACKLOG, Hands, Key, Lend, Lent};
 use drain::{CUT, CUT_WHY, InFlight, Lends};
 use spend::{Meter, dollars, millionths, spend_watch_allows, usd};
 
-pub use drain::{LENDS_DRAIN_WITHIN, STOPPING, is_stopping};
+pub use drain::{LENDS_DRAIN_WITHIN, STOPPING};
 
 /// The most of an answer's body one [`Lent::Body`] carries.
 const PIECE: usize = 16 * 1024;
