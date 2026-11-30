@@ -86,8 +86,8 @@
   calls-heard-starts-only-in-a-persons-session-with-sound =
     let
       unit = exampleLaptop.config.systemd.user.services.calls-heard;
-      activation = exampleLaptop.config.system.userActivationScripts.calls-heard;
-      script = if builtins.isString activation then activation else activation.text;
+      # NixOS gives every session's activation fragments as one script.
+      inherit (exampleLaptop.config.system.userActivationScripts) script;
       pulled = lib.filter (lib.hasPrefix "pipewire") (
         unit.bindsTo ++ unit.requires ++ unit.requisite ++ unit.wants ++ unit.partOf ++ unit.upholds
       );
@@ -101,7 +101,7 @@
           unit.unitConfig.ConditionPathExists or null != "%t/pipewire-0"
         ) "it starts where no PipeWire socket is"
         ++ lib.optional (
-          !(lib.hasInfix " start calls-heard.service" script) || lib.hasInfix "restart" script
+          !(lib.hasInfix " start calls-heard.service" script) || lib.hasInfix "restart calls-heard" script
         ) "a switch doesn't start it, or restarts it";
     in
     holds "calls-heard-starts-only-in-a-persons-session-with-sound"
