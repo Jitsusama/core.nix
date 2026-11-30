@@ -2683,6 +2683,11 @@
     realm's doesn't; one naming none runs it dialling nothing, and one in no realm has neither a
     realm nor a node
   '';
+  mycelium-is-tested-on-core-s-nixpkgs = ''
+    the mycelium core locks names in its own lock the nixpkgs core builds it on, so core ships
+    only a mycelium whose gate ran its tests on that toolchain and fetches the package that gate
+    built; a stand-in lock on another nixpkgs, and one naming none, each part
+  '';
   mycelium-carry-guards-match-its-lock = ''
     the mycelium core locks has a line of code matching each of carry-guards.nix's patterns, so
     a lock moving to one that wrote either guard in another form fails here rather than every

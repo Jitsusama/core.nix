@@ -38,6 +38,13 @@ judgement, which is why this is a skill and not a script.
    `chore(flake): take every input to <date>`, with the date each input
    moved to in the body, from `git diff flake.lock` (`lastModified`).
 
+   mycelium's package runs no tests, since its own gate runs them on the
+   nixpkgs its lock names, so core takes it only on core's own nixpkgs,
+   which `mycelium-is-tested-on-core-s-nixpkgs` holds. When nixpkgs moved,
+   start at once a mycelium change moving its `flake.lock`'s nixpkgs node
+   to core's new one, and its gate, which builds the package core then
+   fetches; the check fails until core locks a mycelium carrying it.
+
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
    renamed package or an assertion. For each break:
@@ -113,6 +120,7 @@ judgement, which is why this is a skill and not a script.
 A security fix announced for something the machines run (the kernel,
 OpenSSH, systemd, a browser, the Nix daemon) doesn't wait for the weekend.
 Take only that input, or only the kernel's point release, and if
+it's nixpkgs, move mycelium's lock with it as step 2 says; and if
 `merge-net needs` names no VM test, `changed-checks` alone gates it
 ([docs/delivery.md][delivery]).
 

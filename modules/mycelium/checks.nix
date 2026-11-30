@@ -684,6 +684,29 @@ in
         && lib.any (package: (package.pname or "") == "mycelium") apart.home.packages
       );
 
+  # mycelium's package runs no tests: its gate's own check runs them, on the
+  # nixpkgs mycelium's lock names, and builds the package beside them for
+  # the builders' cache. Core makes mycelium follow core's nixpkgs, so the
+  # two locks must name one: where they part, core ships a mycelium no test
+  # ran on that toolchain, and builds it rather than fetching it. Read from
+  # mycelium's own lock, which the follows leaves unread; a stand-in lock on
+  # another nixpkgs must part, so the reading can't pass whatever it reads.
+  mycelium-is-tested-on-core-s-nixpkgs =
+    let
+      testedOn = lock: lock.nodes.${lock.nodes.root.inputs.nixpkgs or ""}.locked.rev or null;
+      ours = self.inputs.nixpkgs.rev;
+      theirs = testedOn (lib.importJSON "${self.inputs.mycelium}/flake.lock");
+      elsewhere = {
+        nodes = {
+          root.inputs.nixpkgs = "nixpkgs_2";
+          nixpkgs_2.locked.rev = "0000000000000000000000000000000000000000";
+        };
+      };
+    in
+    holds "mycelium-is-tested-on-core-s-nixpkgs"
+      "Core's locked mycelium was tested on nixpkgs ${toString theirs}, but core builds it on ${ours}, so it would ship untested on core's toolchain and be built rather than fetched: move mycelium's own lock to ${ours} through its gate, then lock that mycelium here (the take-new-inputs skill, step 2)."
+      (theirs == ours && testedOn elsewhere != ours && testedOn { nodes.root.inputs = { }; } == null);
+
   # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
   # a mycelium that wrote either line in a form the patterns don't accept
   # fails here, naming what it lacks, rather than every machine on core's
