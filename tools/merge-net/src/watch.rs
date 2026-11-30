@@ -1168,12 +1168,17 @@ pub(crate) fn owner_read(
 
 /// Whether `merge` moved `test`'s derivation from the commit `before` it,
 /// or added the test; why not where its derivation at `merge` didn't
-/// evaluate.
+/// evaluate. A test `merge` doesn't have, from before it was added, was
+/// never moved by it: told as unevaluated, a search that reached a merge
+/// that old was said not to have read it.
 fn moved(world: &dyn World, merge: &str, before: &str, test: &str) -> Result<bool, String> {
     match (world.drv(merge, test), world.drv(before, test)) {
         (Ok(now), Ok(was)) => Ok(now != was),
         (Ok(_), Err(_)) => Ok(true),
-        (Err(why), _) => Err(why),
+        (Err(why), _) => match world.has_check(merge, test) {
+            Ok(false) => Ok(false),
+            Ok(true) | Err(_) => Err(why),
+        },
     }
 }
 
@@ -2574,6 +2579,9 @@ mod tests {
         exits: Mutex<HashMap<(String, String), Vec<i32>>>,
         built: Mutex<Vec<(String, String)>>,
         missing: Vec<(String, String)>,
+        /// Checks that don't exist at a commit, which say so as nix does
+        /// when asked for their derivation there, as `missing` doesn't.
+        unprovided: Vec<(String, String)>,
         /// Merges that change no check since the commit before them.
         same: Vec<String>,
         /// Merges that leave the one check named with them unchanged.
@@ -2748,13 +2756,21 @@ mod tests {
             self.mac_skipped.iter().any(|skipped| skipped == merge)
         }
         fn has_check(&self, commit: &str, check: &str) -> Result<bool, String> {
-            Ok(!self
-                .missing
-                .contains(&(commit.to_owned(), check.to_owned())))
+            let at = (commit.to_owned(), check.to_owned());
+            Ok(!self.missing.contains(&at) && !self.unprovided.contains(&at))
         }
         /// A merge in `same`, or in `still` with this check, builds what
         /// the merge before it built.
         fn drv(&self, commit: &str, check: &str) -> Result<String, String> {
+            if self
+                .unprovided
+                .contains(&(commit.to_owned(), check.to_owned()))
+            {
+                return Err(format!(
+                    "error: flake 'github:someone/core/{commit}' does not provide attribute \
+                     'checks.x86_64-linux.{check}.drvPath'"
+                ));
+            }
             if let Some(like) = &self.newest_builds_as
                 && commit == self.head
             {
@@ -4875,6 +4891,47 @@ mod tests {
         assert_eq!(found[0]["kind"], "failed");
         assert_eq!(found[0]["owner_pr"], 1);
         assert_eq!(found[0]["quarantine_pr"], 8);
+    }
+
+    /// A check that doesn't exist at a merge was never moved by it, so a
+    /// search that reaches a merge from before a check was added says it
+    /// read every merge, not that one didn't evaluate: the train told such
+    /// a search as unread, never as one that found no owner. Here another
+    /// family's test came in at m2, beside the test itself, so the search
+    /// passes m2 over and reaches m1, where neither the other test nor,
+    /// in the second world, the test itself is there yet.
+    #[test]
+    fn a_check_absent_at_an_older_merge_leaves_the_search_read() {
+        let tests = ["vm-desktop-a".to_owned(), "vm-install-b".to_owned()];
+        let unprovided = |checks: &[&str]| {
+            ["s", "m1"]
+                .iter()
+                .flat_map(|commit| checks.iter().map(|check| ((*commit).into(), (*check).into())))
+                .collect()
+        };
+        let other_new = Stand {
+            head: "m2".into(),
+            merges: names("m1 m2"),
+            unprovided: unprovided(&["vm-install-b"]),
+            still: vec![("m1".into(), "vm-desktop-a".into())],
+            ..Stand::default()
+        };
+        assert_eq!(
+            owner_read(&other_new, "s", "m2", "vm-desktop-a", &tests),
+            (None, None),
+            "another family's test absent at an older merge was said not to evaluate"
+        );
+        let both_new = Stand {
+            head: "m2".into(),
+            merges: names("m1 m2"),
+            unprovided: unprovided(&["vm-install-b", "vm-desktop-a"]),
+            ..Stand::default()
+        };
+        assert_eq!(
+            owner_read(&both_new, "s", "m2", "vm-desktop-a", &tests),
+            (None, None),
+            "the test absent at a merge before it was added was said not to evaluate"
+        );
     }
 
     #[test]
