@@ -35,6 +35,7 @@
 //! `lag-watch run` is the watch itself, as its service runs it.
 
 mod apps;
+mod drive;
 mod kernel;
 mod niri;
 mod now;
