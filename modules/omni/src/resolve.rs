@@ -108,9 +108,10 @@ fn next<'a>(args: &'a [String], at: &mut usize, flags: &mut Vec<String>) -> Opti
 
 /// A refused flag's name, without a value given with it: `--why` of
 /// `--why=WORDS`, and `-w` of `-wWORDS`, since a short flag takes its
-/// value joined. Short flags may be run together too, so the `-v`s omni
-/// passes on are read past: `-vn` is refused as the `-n` it holds rather
-/// than as a `-v` omni takes, and `-vv`, holding no value, is said whole.
+/// value joined. Short flags may be run together too, so the `-v` and
+/// `-h` omni reads are read past: `-vn` is refused as the `-n` it holds
+/// rather than as a `-v` omni takes, and `-vh`, holding only those and so
+/// no value, is said whole.
 fn flag_name(flag: &str) -> String {
     if let Some(long) = flag.strip_prefix("--") {
         return long
@@ -119,7 +120,7 @@ fn flag_name(flag: &str) -> String {
             .to_owned();
     }
     let letters = flag.strip_prefix('-').unwrap_or(flag);
-    match letters.chars().find(|letter| *letter != 'v') {
+    match letters.chars().find(|letter| !matches!(letter, 'v' | 'h')) {
         Some(letter) => format!("-{letter}"),
         None => flag.to_owned(),
     }

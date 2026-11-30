@@ -124,6 +124,8 @@ fn short_flags_run_together_are_refused_by_the_one_omni_wont_take() {
         ("-vn", "-n"),
         ("-vvy", "-y"),
         ("-vv", "-vv"),
+        ("-vh", "-vh"),
+        ("-hvn", "-n"),
         ("-json", "-j"),
         ("-\u{e9}REASON", "-\u{e9}"),
     ] {

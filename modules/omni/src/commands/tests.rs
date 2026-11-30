@@ -1,5 +1,8 @@
+use std::ffi::OsString;
+use std::os::unix::ffi::OsStringExt as _;
+
 use serde_json::Value;
-use terminal_kit::{Environment, Exit, run};
+use terminal_kit::{Environment, Exit, run, run_os};
 
 use super::{Answer, answer, help_for};
 use crate::testing::{core, words};
@@ -9,7 +12,7 @@ use crate::testing::{core, words};
 fn helped(line: &str) -> terminal_kit::Ending {
     let table = core();
     run(
-        &help_for(&table, &words(line)),
+        &help_for(&table, &typed(line)),
         "1.0",
         &Environment::of([false; 3], &[]),
         words(line),
@@ -17,10 +20,15 @@ fn helped(line: &str) -> terminal_kit::Ending {
     )
 }
 
+/// A line as the system gives omni its words.
+fn typed(line: &str) -> Vec<OsString> {
+    words(line).into_iter().map(OsString::from).collect()
+}
+
 /// What omni's body answers a line the kit has read.
 fn answered(line: &str) -> Result<Answer, (Exit, String)> {
     let table = core();
-    let help = help_for(&table, &words(line));
+    let help = help_for(&table, &typed(line));
     let mut seen = None;
     let ending = run(
         &help,
@@ -150,19 +158,39 @@ fn a_refused_flag_before_a_bare_noun_is_said_back_without_its_value() {
 
 #[test]
 fn a_refused_flag_before_a_word_no_route_answers_goes_unsaid() {
-    for line in [
-        "secret -wREASON akk",
-        "secret --why REASON akk",
-        "-wREASON cell lst",
-    ] {
+    for line in ["secret -wREASON akk", "cell -wREASON lst", "-wREASON cll"] {
         let ending = helped(line);
         assert_eq!(ending.exit, Exit::Usage, "{line}: {}", ending.stderr);
         assert!(
-            !ending.stderr.contains("REASON"),
+            !ending.stderr.contains("REASON") && ending.stderr.contains("not said here"),
             "{line} said its value back: {}",
             ending.stderr
         );
     }
+}
+
+#[test]
+fn a_line_holding_a_word_that_isnt_text_says_none_back() {
+    let table = core();
+    let line = vec![
+        OsString::from("-wREASON"),
+        OsString::from_vec(b"caf\xe9".to_vec()),
+        OsString::from("cell"),
+        OsString::from("end"),
+    ];
+    let ending = run_os(
+        &help_for(&table, &line),
+        "1.0",
+        &Environment::of([false; 3], &[]),
+        line.clone(),
+        |_| panic!("a word that isn't text started omni's body"),
+    );
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
+    assert!(
+        !ending.stderr.contains("REASON") && !ending.stderr.contains("caf"),
+        "a line with a word that isn't text said its words: {}",
+        ending.stderr
+    );
 }
 
 #[test]

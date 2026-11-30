@@ -488,7 +488,9 @@ omni <noun> <action> [words]  the action's command, given the words after it
   real. A refused flag is said back by its name alone, `-w` of
   `-wREASON`, since its value may be words meant for no screen; short
   flags run together are refused by the one omni won't take, `-n` of
-  `-vn`, and a line holding one says back none of its words.
+  `-vn`, or whole where they hold only `-v` and `-h`, as `-vh`. A line
+  holding a refused flag, or a word that isn't text, says back none of
+  its words.
 - **A route is a line of omni's table**, core's own in the omni module.
   A machine's own routes, which core can't name, wait on its next
   version. commands-agree walks omni as it walks any command: each part,
