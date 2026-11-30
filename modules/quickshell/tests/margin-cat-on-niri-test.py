@@ -1079,12 +1079,15 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
     before = shell.as_account(level).strip()
     assert before not in {"", "still"}, f"the cat was {before or 'unsaid'} before the lock"
     marker.write_text("locked\n")
-    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
-    while shell.as_account(level).strip() != "still":
-        assert time.monotonic() < deadline, f"the cat never heard the lock:\n{shell.tail()}"
-        time.sleep(POLL)
-    since = shell.mark()
-    marker.write_text("unlocked\n")
+    # The shell lasts the whole module, so a lock left written would hold every later cat still.
+    try:
+        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+        while shell.as_account(level).strip() != "still":
+            assert time.monotonic() < deadline, f"the cat never heard the lock:\n{shell.tail()}"
+            time.sleep(POLL)
+        since = shell.mark()
+    finally:
+        marker.write_text("unlocked\n")
     stretched = False
 
     def sat_after_stretching(said: str) -> bool:
