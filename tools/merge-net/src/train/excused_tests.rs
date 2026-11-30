@@ -69,33 +69,55 @@ fn an_excused_red_reads_beside_the_checkout_as_a_pass_on_its_base() {
     fs::remove_dir_all(&root).unwrap();
 }
 
-#[test]
-fn a_record_past_its_day_is_neither_read_nor_kept() {
-    let (root, checkout) = state("day");
-    let folder = beside(&checkout);
-    fs::create_dir_all(&folder).unwrap();
-    let old = folder.join(OLDER);
-    fs::write(
-        &old,
-        format!("{{\"dir\":null,\"run\":[\"--base\",\"{BASE}\"]}}\n"),
-    )
-    .unwrap();
-    let day_and_an_hour = Duration::from_hours(25);
+/// Keep, as the train does once it excuses one, the record of `candidate`:
+/// where it is kept.
+fn kept(root: &Path, checkout: &Path, candidate: &str) -> PathBuf {
+    let log = root.join("gate.log");
+    let red = Red {
+        checkout,
+        base: BASE,
+        candidate,
+        log: &log,
+    };
+    keep(root, &red, &[("vm-pi".to_owned(), Blame::Flaky)]);
+    beside(checkout).join(candidate)
+}
+
+/// Set the record at `kept` written `at`.
+fn written_at(kept: &Path, at: SystemTime) {
     fs::File::options()
         .write(true)
-        .open(&old)
+        .open(kept)
         .unwrap()
-        .set_modified(SystemTime::now() - day_and_an_hour)
+        .set_modified(at)
         .unwrap();
+}
+
+/// A record past its day, or one from the future, which would never age
+/// past it, is neither read nor kept once the train next excuses a red.
+#[test]
+fn a_record_past_its_day_or_from_the_future_is_neither_read_nor_kept() {
+    let (root, checkout) = state("day");
+    let hour = Duration::from_hours(1);
+    // Both kept before either is aged, since each keep removes the stale.
+    let old = kept(&root, &checkout, OLDER);
+    let ahead = kept(&root, &checkout, BASE);
+    written_at(&old, SystemTime::now() - 25 * hour);
+    written_at(&ahead, SystemTime::now() + hour);
     assert_eq!(
         recent(&checkout),
         Vec::<String>::new(),
-        "a record past its day was read"
+        "a record past its day, or from the future, was read"
     );
     assert_eq!(
         record(&checkout, OLDER),
         "",
         "a record past its day was read as a pass, though no excuse kept since removed it"
+    );
+    assert_eq!(
+        record(&checkout, BASE),
+        "",
+        "a record from the future was read as a pass"
     );
     let log = root.join("gate.log");
     keep(
@@ -104,7 +126,12 @@ fn a_record_past_its_day_is_neither_read_nor_kept() {
         &[("vm-pi".to_owned(), Blame::Flaky)],
     );
     assert!(!old.exists(), "a record past its day was kept");
-    assert_eq!(recent(&checkout), vec![CANDIDATE.to_owned()]);
+    assert!(!ahead.exists(), "a record from the future was kept");
+    assert_eq!(
+        recent(&checkout),
+        vec![CANDIDATE.to_owned()],
+        "the record just kept wasn't the only one read"
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 

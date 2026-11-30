@@ -12,7 +12,8 @@
 //! net's own account in the net's state folder, which nothing else
 //! writes; so a record there is believed as the train's own word.
 //!
-//! A record is read for a day (`KEPT_FOR`) and never after. One past its
+//! A record is read for a day (`KEPT_FOR`) and never after, nor one from
+//! the future, which would never age past its day. One past its
 //! day stays on disk until the train next excuses a red, when `keep`
 //! removes it; until then neither `recent` nor `record` reads it.
 
@@ -136,13 +137,13 @@ fn records_in(folder: &Path) -> Vec<(SystemTime, String)> {
         .collect()
 }
 
-/// Whether a record written `at` is still within its day; one written
-/// after now, as a clock set back leaves it, is.
+/// Whether a record written `at` is still within its day. One written
+/// after now, as a clock set back leaves it, isn't: it would never age
+/// past its day, so it would speak for a recut, and stay on disk, for good.
 fn within_its_day(at: SystemTime) -> bool {
-    match SystemTime::now().duration_since(at) {
-        Ok(age) => age < KEPT_FOR,
-        Err(_) => true,
-    }
+    SystemTime::now()
+        .duration_since(at)
+        .is_ok_and(|age| age < KEPT_FOR)
 }
 
 #[cfg(test)]
