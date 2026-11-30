@@ -4767,7 +4767,7 @@ mod tests {
 
     #[test]
     fn an_empty_keep_also_names_no_lender() {
-        assert!(keep_also(std::ffi::OsStr::new("")).is_empty());
+        assert_eq!(keep_also(std::ffi::OsStr::new("")), Vec::<PathBuf>::new());
         assert_eq!(
             keep_also(std::ffi::OsStr::new("/run/a::/run/b")),
             [PathBuf::from("/run/a"), PathBuf::from("/run/b")]
