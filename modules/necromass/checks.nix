@@ -51,13 +51,21 @@ onLinux {
 
   # A machine that sweeps reaches necromass through omni alone: its program
   # is on omni's own PATH and not the account's, so `omni necromass list`
-  # is the one way in.
+  # is the one way in. It reads the omni the account installs, its wrapper
+  # naming necromass's programs, rather than the option alone, so an omni
+  # left unwrapped fails it.
   necromass-is-reached-through-omni =
     let
       inherit (account workstation) home jitsusama;
       isNecromass = package: lib.getName package == "necromass";
+      behind = lib.filter isNecromass jitsusama.omni.behind;
+      reaches =
+        package:
+        lib.getName package == "omni"
+        && behind != [ ]
+        && lib.hasInfix (lib.makeBinPath behind) (package.postBuild or "");
     in
     holds "necromass-is-reached-through-omni"
-      "A workstation's account has necromass on its own PATH, or omni doesn't reach it."
-      (lib.any isNecromass jitsusama.omni.behind && !(lib.any isNecromass home.packages));
+      "A workstation's account has necromass on its PATH, or its omni doesn't reach it."
+      (lib.any reaches home.packages && !(lib.any isNecromass home.packages));
 }

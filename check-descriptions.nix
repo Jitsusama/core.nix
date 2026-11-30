@@ -2986,8 +2986,8 @@
     elsewhere when asked, reading none of this machine's state for it
   '';
   necromass-is-reached-through-omni = ''
-    a workstation's account reaches necromass only through omni: its program is on omni's own
-    PATH and not the account's
+    a workstation's account reaches necromass only through omni: the omni it installs is
+    wrapped with necromass's program on its own PATH, and the account's PATH lacks it
   '';
   necromass-sweeps-in-the-background = ''
     a workstation's account sweeps for necromass every quarter of an hour in background.slice,
