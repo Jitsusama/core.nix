@@ -3690,10 +3690,13 @@ manager's stop does, to be started again on the build. While that
 record is there another take of mycelium is refused, saying to ask
 again once the first has ended.
 
-A node that starts with that record is the build taken. It counts its
-start in the record, then asks its own socket what `mycelium health`
-asks, its machines and its sessions. Answered within two minutes, the
-record is let go and the take stands. Refused, or unanswered by then,
+A node that starts with that record and whose own program is the
+build's is the build taken. One that is another program was started
+by something that reads no link: it points the link back, lets the
+record go and runs on, saying so as `pointed back`. The build taken
+counts its start in the record, then asks its own socket what
+`mycelium health` asks, its machines and its sessions. Answered
+within two minutes, the record is let go and the take stands. Refused, or unanswered by then,
 it points the link back at what the record says it named, or takes
 the link away where it named nothing, and stops to be started on the
 build it ran before. A node that starts with a record already

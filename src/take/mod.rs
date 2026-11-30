@@ -173,6 +173,10 @@ pub struct Given {
     pub links: PathBuf,
     /// The file the last take's ending is kept in.
     pub kept: PathBuf,
+    /// The program this node is, which is the build a take pointed its
+    /// link at only where what starts the node starts what the link
+    /// names.
+    pub runs: PathBuf,
     /// Where the harness's unit is asked, and the profiles it moves.
     pub harness: harness::Places,
     /// How the node is restarted on a build it took.
@@ -192,6 +196,8 @@ impl Given {
             verify: "nix".into(),
             links: links_in(state),
             kept: kept_in(state),
+            // Unknown, it is no build's, and a take then points back.
+            runs: std::env::current_exe().unwrap_or_default(),
             harness: harness::Places::here(),
             restart,
             busy: Arc::default(),

@@ -14,12 +14,18 @@
 //! was stopped first. It points the link back at once and ends, so its
 //! service manager starts the build it ran before.
 //!
+//! A node that starts with a record and isn't the build it names was
+//! started by something that reads no link, or by a link pointed back
+//! with its record left: it points the link back, lets the record go and
+//! runs on as the build it is, so its fact never says a build it doesn't
+//! run took.
+//!
 //! Either way how the take ended is kept as the machine's `taken` fact.
 //! A build that dies before it reads the record is started again on
 //! itself: only what starts it could count that.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{Given, Kind, POINTED_BACK, TOOK, Take, Taken, keep, pointed};
@@ -44,7 +50,8 @@ pub enum Started {
 }
 
 /// What a node given `given` finds of a take as it starts, counting its
-/// start, and pointing its link back where it is started a second time.
+/// start, and pointing its link back where it is started a second time
+/// or isn't the build taken.
 #[must_use]
 pub fn started(given: &Given) -> Started {
     let was = match pointed::read(&given.links) {
@@ -55,6 +62,16 @@ pub fn started(given: &Given) -> Started {
             return Started::Standing;
         }
     };
+    if !is_build(&given.runs, &was.path) {
+        let why = format!(
+            "its node was started as {}, not as the build taken, so what starts it doesn't \
+             start what its link names",
+            given.runs.display()
+        );
+        eprintln!("mycelium: pointed back from {}: {why}", was.path.display());
+        back(given, &was, why);
+        return Started::Standing;
+    }
     if was.starts > 0 {
         let why = format!(
             "it was started {} times before its health passed, so it crashed or was stopped first",
@@ -140,6 +157,17 @@ pub async fn answers(socket: PathBuf) -> Result<(), String> {
         Ok(answered) => answered.map_err(|error| error.to_string()),
         Err(error) => Err(format!("asking it stopped: {error}")),
     }
+}
+
+/// Whether the program `runs` is the `build`'s: its `bin/mycelium`,
+/// through whatever links name it, or a program within the build that
+/// one starts.
+fn is_build(runs: &Path, build: &Path) -> bool {
+    let Ok(runs) = std::fs::canonicalize(runs) else {
+        return false;
+    };
+    std::fs::canonicalize(build).is_ok_and(|build| runs.starts_with(build))
+        || std::fs::canonicalize(build.join("bin/mycelium")).is_ok_and(|program| program == runs)
 }
 
 /// The take `was` records.
