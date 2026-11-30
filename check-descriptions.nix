@@ -794,8 +794,8 @@
     and one it would skip refused; no other user service, a system's or a home's, conflicts with
     it or passes it its stop; no enabled file in the system's or a home's files is written as its
     unit or a drop-in of it; a switch only starts it, by every line naming it; a laptop with each
-    stopping shape planted in it has each named by its own stopping clause, and one with right
-    shapes in systemd's other spellings passes
+    stopping shape planted in it has each named by its own stopping clause, one with only a skipped
+    line has that alone named, and one with right shapes in systemd's other spellings passes
   '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests

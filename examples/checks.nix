@@ -116,28 +116,50 @@
           planted-passer.Unit.PropagatesStopTo = [ "calls-heard.service" ];
         };
       };
-      # Each part of what's said, so a part matches only the clause that
-      # says it rather than any sentence holding its words. Conflicts are
-      # listed in the order their definitions merge, which isn't pinned.
+      # Each clause of what's said, split where the stopping sentence joins
+      # its clauses, and each conflict apart within its own clause, so a
+      # part matches only the clause that says it. Conflicts are listed in
+      # the order their definitions merge, which isn't pinned.
       opening = "it may be stopped for good by ";
-      said = map (lib.removePrefix "conflicts with ") (
-        lib.concatMap (sentence: lib.splitString ", " (lib.removePrefix opening sentence)) planted
+      conflicts = "conflicts with ";
+      partsOf =
+        clause:
+        if lib.hasPrefix conflicts clause then
+          map (name: conflicts + name) (lib.splitString ", " (lib.removePrefix conflicts clause))
+        else
+          [ clause ];
+      parts = lib.concatMap (
+        sentence:
+        if lib.hasPrefix opening sentence then
+          lib.concatMap partsOf (lib.splitString "; " (lib.removePrefix opening sentence))
+        else
+          [ sentence ]
       );
+      said = parts planted;
       meant = [
-        "it's masked"
-        "planted-a.service"
-        "planted-b.service"
+        "it's masked, so it never starts"
+        "conflicts with planted-a.service"
+        "conflicts with planted-b.service"
         "StopWhenUnneeded"
         "StopWhenUnneeded holds a line systemd skips"
         "RefuseManualStart"
         "StopPropagatedFrom"
-        "planted-stopper"
-        "planted-conflicter"
-        "planted-tabbed"
-        "planted-rival"
-        "planted-passer"
+        "planted-stopper, which stops it"
+        "planted-conflicter, which stops it"
+        "planted-tabbed, which stops it"
+        "planted-rival, which stops it"
+        "planted-passer, which stops it"
       ];
-      missed = lib.filter (part: !lib.elem part said) meant;
+      # A skipped line alone, with no yes before it, is refused for itself
+      # and not read as turned on.
+      skipped = parts (shapedWith {
+        systemd.user.services.calls-heard.unitConfig.StopWhenUnneeded = [ "" ];
+      });
+      missed =
+        lib.filter (part: !lib.elem part said) meant
+        ++ lib.optional (
+          skipped != [ "StopWhenUnneeded holds a line systemd skips" ]
+        ) "a skipped line alone, read as ${lib.concatStringsSep "; " skipped}";
       # Turned off at last, conflicting only with the manager's end, and
       # neighbours naming other units: what systemd runs as it should.
       spelled = shapedWith {
