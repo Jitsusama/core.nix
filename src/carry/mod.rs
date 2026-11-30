@@ -1760,6 +1760,10 @@ mod tests {
         /// hold of before this carry's start, as a park left from an
         /// earlier stay there that no pi of this start took up.
         parked_before: BTreeSet<String>,
+        /// The sessions, by id, whose record there reads ended, not parked,
+        /// under a hold of before this carry's start, as a pi of an earlier
+        /// stay there that ended before this start took the session up.
+        ended_before: BTreeSet<String>,
         /// The sessions, by id, whose record once started reads out of
         /// reach there, as one on a machine whose link has dropped.
         unreachable_there: BTreeSet<String>,
@@ -1866,11 +1870,11 @@ mod tests {
         /// Each session started, as the node it started on lists it once
         /// pi runs it there: by the address it went by here, or its id, on
         /// the machine its start needs, idle, but on wren for one `astray`
-        /// and ended for one `ended_there`, `parked_there` or
-        /// `parked_before`, the last two parked, and under another id for
-        /// one `misnamed`. Each is held by its start's hold, or an earlier
-        /// one for one `parked_before`, as the link writes a held session's
-        /// hold into its presence there.
+        /// and ended for one `ended_there`, `ended_before`, `parked_there`
+        /// or `parked_before`, the last two parked, and under another id
+        /// for one `misnamed`. Each is held by its start's hold, or an
+        /// earlier one for one `parked_before` or `ended_before`, as the
+        /// link writes a held session's hold into its presence there.
         /// None for the quest's own trees, which no pi takes up, nor for
         /// one `silent`.
         fn arrived_there(&self) -> Vec<Session> {
@@ -1899,9 +1903,11 @@ mod tests {
                         .flapping
                         .get(id)
                         .is_some_and(|parity| self.looks % 2 != *parity);
-                    let earlier = self.parked_before.contains(id);
-                    let parks = self.parked_there.contains(id) || earlier;
-                    let state = if self.ended_there.contains(id) || parks {
+                    let ended_before = self.ended_before.contains(id);
+                    let parked_before = self.parked_before.contains(id);
+                    let earlier = parked_before || ended_before;
+                    let parks = self.parked_there.contains(id) || parked_before;
+                    let state = if self.ended_there.contains(id) || ended_before || parks {
                         "ended"
                     } else if self.unreachable_there.contains(id) || flapped {
                         "unreachable"
@@ -3409,6 +3415,32 @@ mod tests {
                 && !said.contains("has ended")
                 && said.contains("`mycelium attach h1`"),
             "a park under an earlier hold says nothing of this start, so it may still be \
+             arriving, and its start can be joined: {said}"
+        );
+    }
+
+    // Our round on #622 (F8): a pi of an earlier stay there that ended
+    // says nothing of this start, yet it was said as this start's pi
+    // having ended, sending whoever read it to a log of another start.
+    #[test]
+    fn an_end_left_from_before_the_start_is_said_as_still_arriving() {
+        let mut realm = Realm {
+            ended_before: ["s-naps02"].map(str::to_owned).into(),
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Answer }),
+            "an end under an earlier hold is no pi this start took up: {lines:?}"
+        );
+        let said = last_said(&lines);
+        assert!(
+            said.contains("NAPS02")
+                && said.contains("isn't running there yet")
+                && !said.contains("has ended")
+                && said.contains("`mycelium attach h1`"),
+            "an end under an earlier hold says nothing of this start, so it may still be \
              arriving, and its start can be joined: {said}"
         );
     }
