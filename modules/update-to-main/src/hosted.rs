@@ -103,6 +103,76 @@ pub fn head(config: &Config, hosted: &Hosted, last: Option<&str>) -> Result<Stri
     Ok(head)
 }
 
+/// `own`, the commit an ask pins main to, once the host's main holds it,
+/// with root's copy made able to read it as `head` makes it able to read
+/// main's head; or why it's refused, when main doesn't hold it. The host's
+/// word on main's head, over TLS, is what makes the pin good: a commit main
+/// holds is one the host named, as its head's parents are. When the folder
+/// is where it was at `last`, that's the commit instead, unread.
+pub fn head_at(
+    config: &Config,
+    hosted: &Hosted,
+    own: &str,
+    last: Option<&str>,
+) -> Result<Result<String, String>, Failure> {
+    let account = run::account(&hosted.user)?;
+    let main = Repo::main(config);
+    git::make_copy(&main)?;
+    let token = token(hosted, &account)?;
+    let head = ask(config, &token)?;
+    borrow(config, hosted, &account)?;
+    // With no host to ask, only root's copy can show main holds the pin,
+    // so it's fetched first when it lacks either commit and may be.
+    let unseen = !git::has(&main, own) || !git::has(&main, &head);
+    if hosted.api.is_none() && unseen && may_fetch(hosted, &account) {
+        fetch(config, hosted, &account)?;
+    }
+    if !holds(config, hosted, own, &head)? {
+        return Ok(Err(crate::update::off_main(own, &head)));
+    }
+    if git::has(&main, own) {
+        return Ok(Ok(own.to_owned()));
+    }
+    if let Some(api) = &hosted.api {
+        match read::read(config, hosted, api, &token, own, last) {
+            Ok(found) => match last {
+                Some(last) if folder(config, hosted, last).as_ref() == Some(&found.folder) => {
+                    return Ok(Ok(last.to_owned()));
+                }
+                _ => return Ok(Ok(own.to_owned())),
+            },
+            // A pin neither the copy nor the host's API gives is fetched,
+            // when main may be; otherwise the ask fails, since taking
+            // another commit would build what it didn't ask for.
+            Err(failure) if may_fetch(hosted, &account) => {
+                eprintln!("{}", fell_back(&failure, "so main is fetched instead"));
+            }
+            Err(failure) => {
+                return Err(Failure {
+                    why: format!("{}, and main mayn't be fetched now", failure.why),
+                    ..failure
+                });
+            }
+        }
+    } else if !may_fetch(hosted, &account) {
+        return Err(Failure::new(format!(
+            "{} isn't in {}, and mayn't be fetched now",
+            git::short(own),
+            hosted.checkout.display()
+        )));
+    }
+    fetch(config, hosted, &account)?;
+    if git::has(&main, own) {
+        Ok(Ok(own.to_owned()))
+    } else {
+        Err(Failure::new(format!(
+            "{} isn't in {} even after fetching main there",
+            git::short(own),
+            hosted.checkout.display()
+        )))
+    }
+}
+
 /// Says why main isn't read from the host, with what the read said, such
 /// as which answer curl failed on and its HTTP status, on one line, then
 /// what follows: `then`, a fetch or none. On 11 and 12 November a read

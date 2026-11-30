@@ -258,7 +258,11 @@ input at COMMIT, by its full id, instead of its main's head, so a machine
 can step back from a merge held until its revert lands and still take
 everything before it. The commit must be on that main, signed, and past
 what the machine last followed, so the ask only ever chooses how far
-forward to go, and holds judge it as they judge a head. An input of an
+forward to go, and holds judge it as they judge a head. `--at
+self=COMMIT` pins the flake's own repository the same way: the machine
+builds main at COMMIT, once main's head is shown to hold it, rather than
+at a head that moved since, so a switch can build exactly what a build
+made ahead of it was made from. An input of an
 input is named by its path, `follows."core/mycelium"`, and `--at` may be
 given once for each input. One with `asked = true` never follows its own
 main: it moves when an ask names it, or as its lock moves, so a merge to a

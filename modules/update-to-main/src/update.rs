@@ -193,6 +193,8 @@ fn run(
     tell: &mut dyn FnMut(&Line),
 ) -> Line {
     let last = last(config);
+    let (own, at) = own_commit(at);
+    let at = &at;
     // Every judgement of the holds this update makes shares what it fetched.
     let mut copies = held::Copies::default();
     if let Some(why) = paused(config, following)
@@ -211,6 +213,7 @@ fn run(
     // was built beats building newer, as for any waiting switch.
     if granted
         && let Some(waiting) = waited(config)
+        && own.as_ref().is_none_or(|own| *own == waiting.commit)
         && at
             .iter()
             .all(|(name, commit)| waiting.followed.get(name) == Some(commit))
@@ -228,12 +231,9 @@ fn run(
     }
     tell(&Line::Fetching);
     let main = Repo::main(config);
-    let head = match &config.hosted {
-        Some(hosted) => hosted::head(config, hosted, last.as_deref()),
-        None => git::keyring(&main).and_then(|()| git::fetch(&main)),
-    };
-    let head = match head {
-        Ok(head) => head,
+    let head = match main_head(config, &main, own.as_deref(), last.as_deref()) {
+        Ok(Ok(head)) => head,
+        Ok(Err(why)) => return Line::Refused { commit: last, why },
         Err(failure) => return failed(last, failure),
     };
     // An unsigned main's lock is whoever pushed it, so a main that moved
@@ -317,6 +317,57 @@ fn run(
         overrides: &overrides,
     };
     switch(config, &built, last, head, followed)
+}
+
+/// The name an ask pins the flake's own repository by, as Nix names a
+/// flake's own source, rather than an input the machine follows.
+pub const OWN: &str = "self";
+
+/// The commit an ask pins the flake's own repository to, if it pins it,
+/// and the followed inputs it names besides.
+fn own_commit(at: &follows::Followed) -> (Option<String>, follows::Followed) {
+    let mut followed = at.clone();
+    let own = followed.remove(OWN);
+    (own, followed)
+}
+
+/// The commit of main to build: main's head, or `own`, the commit an ask
+/// pinned main to, once main at its head is shown to hold it. A pin lets
+/// a switch build the very commit a build made ahead of it was made at,
+/// already in the store, rather than a head that moved since: on 30
+/// November World's main moved the flake's folder under three such builds
+/// before they could switch. A pin off main is refused, building nothing.
+fn main_head(
+    config: &Config,
+    main: &Repo<'_>,
+    own: Option<&str>,
+    last: Option<&str>,
+) -> Result<Result<String, String>, Failure> {
+    match (&config.hosted, own) {
+        (Some(hosted), None) => hosted::head(config, hosted, last).map(Ok),
+        (Some(hosted), Some(own)) => hosted::head_at(config, hosted, own, last),
+        (None, own) => {
+            git::keyring(main)?;
+            let head = git::fetch(main)?;
+            let Some(own) = own else {
+                return Ok(Ok(head));
+            };
+            if git::descends(main, own, &head)? {
+                Ok(Ok(own.to_owned()))
+            } else {
+                Ok(Err(off_main(own, &head)))
+            }
+        }
+    }
+}
+
+/// Why an ask pinning main to `own` is refused, main being at `head`.
+pub fn off_main(own: &str, head: &str) -> String {
+    format!(
+        "{OWN} at {} isn't on main, which is at {}, so nothing is built at it",
+        git::short(own),
+        git::short(head)
+    )
 }
 
 /// Why an update the follower alone asked for mustn't run, if updates

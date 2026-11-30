@@ -4261,6 +4261,69 @@ fn an_ask_at_a_commit_off_its_main_is_refused_and_nothing_is_built() {
     assert_eq!(world.builds(), built, "a commit off core's main was built");
 }
 
+/// A switch asked at the commit a build ahead of it was made at builds
+/// that commit, not a head of main that moved since.
+#[test]
+fn an_ask_at_self_builds_that_commit_of_main_rather_than_its_head() {
+    let world = World::new();
+    let pinned = world.signed("pinned");
+    world.signed("newer");
+    let system = world.system(&pinned);
+    assert_eq!(world.update_at("self", &pinned), done(&pinned));
+    assert_eq!(world.running(), system);
+}
+
+#[test]
+fn an_ask_at_self_off_main_is_refused_and_nothing_is_built() {
+    let world = World::new();
+    let head = world.signed("one");
+    world.system(&head);
+    git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
+    let aside = world.signed("aside");
+    git(&world.origin, &["checkout", "--quiet", "main"]);
+    let Line::Refused { why, .. } = world.update_at("self", &aside) else {
+        panic!("an ask at a commit off main wasn't refused")
+    };
+    assert!(
+        why.contains("isn't on main"),
+        "refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), 0, "a commit off main was built");
+}
+
+#[test]
+fn a_hosted_ask_at_self_builds_that_commit_of_main_rather_than_its_head() {
+    let world = World::hosted_from(World::new(), counted_token);
+    let pinned = world.hosted_commit("pinned", None);
+    world.hosted_commit("newer", None);
+    let system = world.system(&pinned);
+    assert_eq!(world.update_at("self", &pinned), done(&pinned));
+    assert_eq!(world.running(), system);
+    assert_eq!(world.read("seen"), "pinned");
+}
+
+/// A commit the checkout holds that main doesn't is refused too, by the
+/// copy's own walk: holding it says nothing of main holding it.
+#[test]
+fn a_hosted_ask_at_self_off_main_is_refused_and_nothing_is_built() {
+    let world = World::hosted_from(World::new(), counted_token);
+    let head = world.hosted_commit("one", None);
+    world.system(&head);
+    git(&world.origin, &["checkout", "--quiet", "-b", "aside"]);
+    let aside = world.hosted_commit("aside", None);
+    git(&world.origin, &["checkout", "--quiet", "main"]);
+    let checkout = world.config.hosted.as_ref().unwrap().checkout.clone();
+    git(&checkout, &["fetch", "--quiet", "origin", "aside"]);
+    let Line::Refused { why, .. } = world.update_at("self", &aside) else {
+        panic!("an ask at a commit off main wasn't refused")
+    };
+    assert!(
+        why.contains("isn't on main"),
+        "refused for another reason: {why}"
+    );
+    assert_eq!(world.builds(), 0, "a commit off main was built");
+}
+
 #[test]
 fn an_ask_at_a_commit_behind_what_was_followed_or_of_no_followed_input_is_refused() {
     let world = following();
