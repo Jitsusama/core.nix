@@ -19,7 +19,14 @@
 //! moved input names no NAR hash, whose store path can't be said. A trace
 //! holding a source the lock doesn't name says its paths came otherwise
 //! than from the lock, so that record trusts no input it read
-//! ([`trusted`]).
+//! ([`trusted`]). Nor does one whose evaluation opened Nix's fetcher
+//! caches ([`fetched`]): an input not yet in the store may be read from
+//! there, not from its source's store path, so the trace misses it.
+//!
+//! A check reading `flake.lock`'s bytes itself, as `builtins.readFile`,
+//! isn't reached by a lock moving only inputs, since every evaluation
+//! reads the lock and so its read says nothing. None does today: the one
+//! such read, rules-here's default nixpkgs, is one its check overrides.
 
 use std::collections::BTreeSet;
 
@@ -65,6 +72,16 @@ pub fn trusted(
     known
         .is_some_and(|known| !read.is_empty() && read.is_subset(known))
         .then_some(read)
+}
+
+/// Where Nix keeps what it fetched apart from the store: github and
+/// tarball inputs in `tarball-cache`, git ones in `gitv3`.
+const FETCHED: [&str; 2] = ["/nix/tarball-cache", "/nix/gitv3/"];
+
+/// Whether a trace's `line` opened one of Nix's fetcher caches, as an
+/// evaluation fetching an input not yet in the store does.
+pub fn fetched(line: &str) -> bool {
+    FETCHED.iter().any(|cache| line.contains(cache))
 }
 
 /// What a change to the lock moved, from `before`'s text to `after`'s: the

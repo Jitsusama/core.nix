@@ -296,6 +296,26 @@ fn a_trace_names_each_input_read_but_the_flakes_own_source() {
 }
 
 #[test]
+fn a_trace_that_fetched_an_input_trusts_none_it_read() {
+    // An input not in the store as the evaluation starts may be read from
+    // Nix's fetcher cache, by no path of its source's, so the trace can't
+    // say the check didn't read it.
+    let known = BTreeSet::from([input('a')]);
+    for cache in ["tarball-cache/objects/pack", "gitv3/0abc/HEAD"] {
+        let trace = format!(
+            "openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 4\n\
+             openat(AT_FDCWD</tmp>, \"/tmp/cache1/nix/{cache}\", O_RDONLY) = 5\n",
+            a = input('a'),
+        );
+        let reads = Reads::traced(&trace, SOURCE, Some(&known)).expect("read");
+        assert_eq!(
+            reads.inputs, None,
+            "a trace opening {cache} trusted its inputs"
+        );
+    }
+}
+
+#[test]
 fn joined_inputs_are_said_only_when_both_sides_say_theirs() {
     let mut reads = reading(Some(&['a']));
     reads.join(reading(Some(&['b'])));

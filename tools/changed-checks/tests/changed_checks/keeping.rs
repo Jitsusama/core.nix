@@ -331,12 +331,25 @@ fn lock_of(hashes: (&str, &str)) -> String {
 
 #[test]
 fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated() {
-    for (after, reached) in [(("a1", "b2"), false), (("a2", "b1"), true)] {
+    use std::fmt::Write as _;
+    // The VM test opens input a's flake.nix, and nothing of b; with `e`, a
+    // source the lock doesn't name too, so it trusts none it read.
+    for (also, after, reached) in [
+        (None, ("a1", "b2"), false),
+        (None, ("a2", "b1"), true),
+        (Some('e'), ("a1", "b2"), true),
+    ] {
         let stand_in = StandIn::new("reads-input");
         stand_in.checks("base", BASE);
-        // The VM test opens input a's flake.nix, and nothing of b.
-        let a = format!("/nix/store/{}-source", "a".repeat(32));
-        let opened = format!("openat(AT_FDCWD</tmp>, \"{a}/flake.nix\", O_RDONLY) = 9\n");
+        let mut opened = String::new();
+        for letter in [Some('a'), also].into_iter().flatten() {
+            let source = format!("/nix/store/{}-source", letter.to_string().repeat(32));
+            writeln!(
+                opened,
+                "openat(AT_FDCWD</tmp>, \"{source}/flake.nix\", O_RDONLY) = 9"
+            )
+            .expect("written");
+        }
         fs::write(stand_in.path("trace"), format!("{TRACE}{opened}")).expect("written");
         for (hash, letter) in [("a1", 'a'), ("a2", 'c'), ("b1", 'b'), ("b2", 'd')] {
             let placed = format!("/nix/store/{}-source", letter.to_string().repeat(32));
@@ -359,7 +372,7 @@ fn a_lock_moving_only_an_input_the_vm_tests_didnt_read_leaves_them_unevaluated()
         assert_eq!(
             text(&ran.stdout).contains("changed  vm-x\n"),
             reached,
-            "moving {after:?} should reach the VM test: {reached}; it said {}",
+            "moving {after:?} with {also:?} read should reach the VM test: {reached}; said {}",
             text(&ran.stdout)
         );
     }

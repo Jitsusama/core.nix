@@ -108,15 +108,17 @@ impl Reads {
     ) -> Result<Self, String> {
         let mut reads = Self::default();
         let mut inputs = BTreeSet::new();
+        let mut fetched = false;
         for line in trace.lines() {
             inputs.extend(inputs::sources_in(line, source));
+            fetched |= inputs::fetched(line);
             if line.contains(source) {
                 reads
                     .take(line, source)
                     .ok_or_else(|| line.chars().take(LINE_SHOWN).collect::<String>())?;
             }
         }
-        reads.inputs = inputs::trusted(inputs, known);
+        reads.inputs = inputs::trusted(inputs, known.filter(|_| !fetched));
         Ok(reads)
     }
 
