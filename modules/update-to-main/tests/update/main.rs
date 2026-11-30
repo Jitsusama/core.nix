@@ -4562,6 +4562,36 @@ fn a_left_pin_off_main_is_let_go_for_main_s_head() {
     assert_eq!(world.running(), system, "another system runs");
 }
 
+/// A pin a switch left unended that main holds but no longer trusts, as
+/// one whose signature isn't trusted, is let go, and main's head built,
+/// rather than refuse every plain update after it.
+#[test]
+fn a_left_pin_main_no_longer_trusts_is_let_go_for_main_s_head() {
+    let world = World::new();
+    let one = world.signed("one");
+    let first = world.system(&one);
+    assert_eq!(
+        world.update().1,
+        done(&one),
+        "main's head wasn't switched to"
+    );
+    let untrusted = world.unsigned("untrusted");
+    let left = world.system(&untrusted);
+    let head = world.signed("head");
+    let system = world.system(&head);
+    fs::write(
+        world.config.state.join("switching.json"),
+        serde_json::json!({ "system": left, "previous": first, "pinned": untrusted }).to_string(),
+    )
+    .unwrap();
+    assert_eq!(
+        world.update().1,
+        done(&head),
+        "a left pin main no longer trusts wasn't let go for main's head"
+    );
+    assert_eq!(world.running(), system, "another system runs");
+}
+
 /// A pinned ask that ends at what runs lets go of a held build of another
 /// commit of main, as one naming an input does.
 #[test]

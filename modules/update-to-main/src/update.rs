@@ -383,20 +383,30 @@ fn pinned_head(
         && let Some(unended) = begun(config)
         && let Some(left) = unended.pinned
     {
+        // What a failed judgement's program said is kept beside its why, so
+        // the line says why the pin was given up.
+        let unjudged = |why: &str, lines: &[String]| {
+            let said = lines.join("; ");
+            let said = if said.is_empty() {
+                String::new()
+            } else {
+                format!(" ({said})")
+            };
+            format!("{} can't be judged now: {why}{said}", git::short(&left))
+        };
         let why = match main_head(config, main, Some(&left), last) {
             Ok(Ok(head)) => match untrusted(config, main, last, &head) {
                 Some(Line::Refused { why, .. }) => why,
-                Some(Line::Failed { why, .. }) => {
-                    format!("{} can't be judged now: {why}", git::short(&left))
-                }
-                Some(_) => format!("{} can't be judged now", git::short(&left)),
+                Some(Line::Failed { why, lines, .. }) => unjudged(&why, &lines),
+                // Any other ending untrusted gains lets the pin go too.
+                Some(_) => unjudged("untrusted ended otherwise", &[]),
                 None => match held::stops(config, &head, &unended.followed, copies) {
                     None => return Ok(Ok((head, Some(left)))),
                     Some(why) => why,
                 },
             },
             Ok(Err(why)) => why,
-            Err(failure) => format!("{} can't be judged now: {}", git::short(&left), failure.why),
+            Err(failure) => unjudged(&failure.why, &failure.lines),
         };
         eprintln!(
             "update-to-main: {why}, so main's head is taken, not the pin {} a switch left \
