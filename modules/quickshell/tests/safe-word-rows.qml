@@ -6,10 +6,10 @@ pragma ComponentBehavior: Bound
 // in the foot: one whose where is words, a stranger's quest stop or Joel's
 // own Pause All, opens nothing on Return, so its foot names no Return and
 // keeps its other keys, while another kind's foot is as the launcher made
-// it (launcher/FootReturn.js). Each stop is
-// a thing with a drawer, and only the linked one's offers Open by Return,
-// as its body says, Return opening its link through xdg-open. Each of the
-// five alerts, a saying that stopped nothing, draws a drawer too.
+// it (launcher/FootReturn.js). Each stop is a thing with a drawer, and
+// only the linked one's offers Open by Return, as its body says, Return
+// opening its link through xdg-open. Each of the five alerts, a saying
+// that stopped nothing, draws a drawer too.
 // Every case runs, each said PASS or FAIL by name, and it exits 0 only
 // once every one holds, so a case broken on purpose shows alone.
 import qs
@@ -162,7 +162,7 @@ ShellRoot {
             const row = root.served(root.unlinked);
             const plate = root.drawn(row);
             Expect.same("an unlinked stop's drawer says where in words",
-                root.factOf(plate, "pineapple:fact:where"), "pineapple stop all on vm");
+                root.factOf(plate, "pineapple:fact:where"), "a quest stop in SAFEQB");
             Expect.same("an unlinked stop's drawer says nothing of Return opening",
                 plate.body, Words.of("for-you:source:pineapple").tells["stop:unlinked"]);
             Expect.same("an unlinked stop's drawer offers only its verbs, Resume first",

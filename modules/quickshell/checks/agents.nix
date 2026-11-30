@@ -95,7 +95,7 @@
       EOF
       cat > state/pineapple/stops/unlinked.json <<'EOF'
       {"id": "quest-stop", "shadow": false, "said_by": "U0OTHER001",
-       "where": "pineapple stop all on vm", "words": "pineapple override",
+       "where": "a quest stop in SAFEQB", "words": "pineapple override",
        "said_at": 20, "heard_at": 20, "by_joel": false, "reaches": ["quest:SAFEQB"],
        "fell_back": false, "resumed": null}
       EOF
@@ -125,12 +125,19 @@
       socket=$XDG_RUNTIME_DIR/daemons/pineapple.sock
       # Never a machine's own plan, which pauses its real agents.
       XDG_STATE_HOME=$PWD/state PINEAPPLE_PAUSE=$PWD/no-plan.json \
-        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 &
+        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 2> serve.log &
       serving=$!
-      for _ in $(seq 100); do [ -S "$socket" ] && break; sleep 0.1; done
-      [ -S "$socket" ] || { echo "pineapple serve never listened on $socket"; exit 1; }
+      # What serve said is shown only when something failed, since a row
+      # that never came, or a case that failed, may be serve's doing.
+      said() { echo "pineapple serve said:"; cat serve.log; }
+      for _ in $(seq 100); do
+        [ -S "$socket" ] && break
+        kill -0 $serving 2>/dev/null || break
+        sleep 0.1
+      done
+      [ -S "$socket" ] || { echo "pineapple serve never listened on $socket"; said; exit 1; }
       ${shellFolderLint}
-      timeout 60 ${qs} -p shell.qml
+      timeout 60 ${qs} -p shell.qml || { said; exit 1; }
       kill $serving
       touch $out
     '';
