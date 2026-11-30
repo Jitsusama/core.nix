@@ -123,7 +123,7 @@ pub const LIVE_SURVEY_BUDGET: usize = 1_000_000;
 /// A script or a tool a timer runs for seconds a minute is opened or run
 /// from one of these, where the shallow dating can only see its writes.
 /// What lies deeper goes unheard, dated by its writes as before. Quests
-/// come newest written first.
+/// come newest written first, by the newest entry in their `tmp/`.
 pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
     let folders = |dir: &Path| -> Vec<PathBuf> {
         let Ok(listing) = fs::read_dir(dir) else {
@@ -137,17 +137,21 @@ pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
     };
     // Newest written first: the groups a watch may claim run out before
     // its marks do, and go in this order, so a quest at work now claims
-    // one before a quest left for days. A tmp/ whose time can't be read
-    // goes last, since nothing says it's at work.
+    // one before a quest left for days. A quest is as new as the newest
+    // entry in its tmp/, not tmp/ itself, whose time the guard's own
+    // deletes there move: a quest it just found idle would sort first.
+    // A write in a folder right in tmp/ moves that folder's time, so it
+    // counts too. A tmp/ with nothing whose time can be read goes last,
+    // since nothing says it's at work.
     let mut quests: Vec<(Option<std::time::SystemTime>, PathBuf)> = folders(workspaces)
         .into_iter()
         .map(|quest| quest.join("tmp"))
-        .filter_map(|tmp| {
+        .filter(|tmp| {
             // A quest with no tmp/, or one gone since the listing, has
             // nothing to hear.
-            let meta = fs::symlink_metadata(&tmp).ok()?;
-            meta.is_dir().then(|| (meta.modified().ok(), tmp))
+            fs::symlink_metadata(tmp).is_ok_and(|meta| meta.is_dir())
         })
+        .map(|tmp| (newest_entry(&tmp), tmp))
         .collect();
     quests.sort_by_key(|(written, _)| std::cmp::Reverse(*written));
     let mut heard = Vec::new();
@@ -156,6 +160,20 @@ pub fn heard_folders(workspaces: &Path) -> Vec<PathBuf> {
         heard.push(tmp);
     }
     heard
+}
+
+/// When the newest entry right in `tmp/` was written, never through a
+/// link; nothing when it holds none whose time can be read.
+fn newest_entry(tmp: &Path) -> Option<std::time::SystemTime> {
+    // A tmp/ gone or unreadable since it was found has nothing to date it,
+    // so its quest goes last.
+    let listing = fs::read_dir(tmp).ok()?;
+    listing
+        .filter_map(Result::ok)
+        // An entry gone since the listing, or one whose time can't be read,
+        // says nothing of when the quest last worked.
+        .filter_map(|entry| entry.metadata().ok()?.modified().ok())
+        .max()
 }
 
 /// The entry of a quest's `tmp/` under `workspaces` that `opened` lies in,
