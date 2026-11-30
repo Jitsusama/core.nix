@@ -152,6 +152,8 @@ fn a_new_reply_an_hour_can_t_judge_keeps_how_the_last_stood() {
 fn a_new_reply_unjudged_after(last: Live) {
     let (mut ledger, dir, mesh) = named_and_merged();
     let filed = start_of("2026-11-14");
+    // As a run whose word was first judged `last`, never merged before it.
+    ledger[0].shown.merged_at = None;
     judge(
         &mut ledger,
         &BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), last)]),
@@ -186,6 +188,12 @@ fn a_new_reply_unjudged_after(last: Live) {
         Some(Live::Merged),
         "a new reply in an hour that couldn't judge it, after one judged {last:?}, \
          lost the last one's merge or kept its running"
+    );
+    assert!(
+        ledger[0].shown.merged_at.is_some_and(|at| at < NOW + 4000),
+        "a new reply carried as merged from one judged {last:?} restarts the wait on a \
+         switch from itself: {:?}",
+        ledger[0].shown.merged_at
     );
 }
 

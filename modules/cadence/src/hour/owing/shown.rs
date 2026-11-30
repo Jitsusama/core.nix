@@ -604,7 +604,10 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
             && let Some(now) = live.get(&(text.clone(), filed))
         {
             *was = *now;
-            if *now == Live::Merged {
+            // A change running here merged too, so a later reply carried
+            // from it to merged waits on a switch from this word, not its
+            // own (#7611's fifth round, F147).
+            if matches!(*now, Live::Merged | Live::Runs) {
                 entry.shown.merged_at.get_or_insert(*at);
             }
         }
