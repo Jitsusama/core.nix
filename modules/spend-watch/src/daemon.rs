@@ -194,7 +194,7 @@ pub fn lock(state: &Path) -> Result<std::fs::File, String> {
 /// The history's lock, or nothing while something else holds it. A
 /// state folder that can't be made or opened is its own error, so a wait
 /// for the lock never waits out a fault nothing will mend.
-fn taken(state: &Path) -> Result<Option<std::fs::File>, String> {
+pub(crate) fn taken(state: &Path) -> Result<Option<std::fs::File>, String> {
     std::fs::create_dir_all(state)
         .map_err(|error| format!("making {}: {error}", state.display()))?;
     let path = state.join("lock");

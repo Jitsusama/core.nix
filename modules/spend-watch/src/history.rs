@@ -9,7 +9,7 @@
 //! The daemon writes it and the command line reads it, both at once, so it
 //! runs in WAL mode with a patient lock.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, params};
 use std::path::Path;
 use std::time::Duration;
 
@@ -561,6 +561,10 @@ fn on_disk<T>(db: &Connection, step: impl FnOnce() -> Result<T, String>) -> Resu
 /// history is busy.
 const WAIT: Duration = Duration::from_secs(10);
 
+/// Why a reader without the lock leaves a history it would build or bring
+/// up, in the words a reader's failure is told apart by.
+pub const ONLY_THE_HOLDER: &str = "only the spend-watch holding its lock may, and another holds it";
+
 /// Why a history a newer spend-watch keeps, at `shape`, isn't opened.
 fn kept_by_newer(path: &Path, shape: i64) -> String {
     format!(
@@ -570,12 +574,58 @@ fn kept_by_newer(path: &Path, shape: i64) -> String {
     )
 }
 
+/// What an open found: a history that reads, or one that has to be built
+/// again, with the shape it said it had and whether a file was there to
+/// set aside.
+enum Opened {
+    Read(History),
+    Unread { schema: Option<i64>, existing: bool },
+}
+
 impl History {
     /// Opens the history, setting aside one that doesn't read so it's
     /// built again from the sources. One a newer spend-watch keeps is left
     /// as it is and refused: an older system booted again shouldn't cost
     /// the bill the newer one was told.
+    ///
+    /// Only whatever holds spend-watch's lock opens it this way, since a
+    /// set-aside is three moves and a build, and two openers making them
+    /// at once can each set aside or build over the other's. Anything else
+    /// opens it with `open_taking`.
     pub fn open(path: &Path) -> Result<History, String> {
+        match History::opened(path, true)? {
+            Opened::Read(history) => Ok(history),
+            Opened::Unread { schema, existing } => History::built(path, schema, existing),
+        }
+    }
+
+    /// Opens the history for one that doesn't hold spend-watch's lock, as
+    /// a reader beside the watch: one that reads at this shape is opened as
+    /// it is, and one to be built or brought up waits on `take`, which
+    /// takes the lock, or answers none while another holds it. The open is
+    /// then made again under it, since whatever held the lock may have
+    /// built the history meanwhile, and the lock is held until it's done.
+    pub fn open_taking<Held>(
+        path: &Path,
+        take: impl FnOnce() -> Result<Option<Held>, String>,
+    ) -> Result<History, String> {
+        if let Opened::Read(history) = History::opened(path, false)? {
+            return Ok(history);
+        }
+        let Some(_held) = take()? else {
+            return Err(format!(
+                "the history at {} has to be built or brought up, which {ONLY_THE_HOLDER}",
+                path.display()
+            ));
+        };
+        History::open(path)
+    }
+
+    /// The history at `path` when it reads, or what's to be built when it
+    /// doesn't. Only one that `holds` the lock brings an older shape up or
+    /// makes the file where none is; for anything else those are left for
+    /// the holder, as a history to be built.
+    fn opened(path: &Path, holds: bool) -> Result<Opened, String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
@@ -588,8 +638,20 @@ impl History {
         // that doesn't parse fails here too, as damage, but so does one a
         // newer SQLite wrote, which `newer` can't read either, so that
         // history is kept and named rather than lost to a rollback.
-        let history = match History::connected(path) {
+        let history = match History::connected(path, holds) {
             Ok(history) => Some(history),
+            // Only where none was there to open, since the file isn't made;
+            // one that's there and can't be opened is the open's error.
+            Err(error)
+                if !holds
+                    && !existing
+                    && error.sqlite_error_code() == Some(ErrorCode::CannotOpen) =>
+            {
+                return Ok(Opened::Unread {
+                    schema: None,
+                    existing,
+                });
+            }
             Err(error) if not_a_database(&error) => None,
             Err(error) => return Err(kept("open the history at", path, &error)),
         };
@@ -606,17 +668,25 @@ impl History {
         if let Some(history) = history {
             if schema == Some(SCHEMA) {
                 history.index_sessions()?;
-                return Ok(history);
+                return Ok(Opened::Read(history));
             }
-            if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from)) {
+            if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from))
+                && holds
+            {
                 history.upgrade(from)?;
                 history.index_sessions()?;
-                return Ok(history);
+                return Ok(Opened::Read(history));
             }
-            // Closed before it's set aside, so its last close folds the
-            // write-ahead log into the file that's moved.
+            // Closed before it's set aside, or brought up by the holder, so
+            // its last close folds the write-ahead log into the file that's
+            // moved.
             drop(history);
         }
+        Ok(Opened::Unread { schema, existing })
+    }
+
+    /// A history built at `path`, with what was there set aside first.
+    fn built(path: &Path, schema: Option<i64>, existing: bool) -> Result<History, String> {
         if existing {
             let aside = History::aside(path, schema.unwrap_or(0));
             set_aside(path, &aside, move_new)?;
@@ -760,14 +830,20 @@ impl History {
     }
 
     fn connect(path: &Path) -> Result<History, String> {
-        History::connected(path).map_err(sql)
+        History::connected(path, true).map_err(sql)
     }
 
     /// A connection to the history at `path`, with SQLite's own error for
     /// one that can't be made, so the open can tell a file that doesn't
-    /// read from one it can't reach for now.
-    fn connected(path: &Path) -> Result<History, rusqlite::Error> {
-        let db = Connection::open(path)?;
+    /// read from one it can't reach for now. It makes the file only where
+    /// it may `create` it.
+    fn connected(path: &Path, create: bool) -> Result<History, rusqlite::Error> {
+        let flags = if create {
+            OpenFlags::default()
+        } else {
+            OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE
+        };
+        let db = Connection::open_with_flags(path, flags)?;
         db.busy_timeout(WAIT)?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "journal_size_limit", WAL_LIMIT)?;
@@ -1455,6 +1531,142 @@ mod tests {
             words,
             "the file that isn't a database wasn't set aside as it was"
         );
+    }
+
+    // A reader beside the lock's holder leaves a history that doesn't read
+    // as it is, since only one may set it aside, and says so.
+    #[test]
+    fn a_reader_without_the_lock_leaves_a_damaged_history_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let why = History::open_taking(&path, || Ok::<Option<()>, String>(None))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains(ONLY_THE_HOLDER) && why.contains(&path.display().to_string()),
+            "a reader without the lock didn't say why it left the history: {why:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            words,
+            "the history moved"
+        );
+        assert!(
+            !dir.path().join("history.db.schema-0").exists(),
+            "a reader without the lock set the history aside"
+        );
+    }
+
+    // One that takes the lock sets it aside and builds it, as the holder
+    // would.
+    #[test]
+    fn a_reader_that_takes_the_lock_builds_the_history_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let history = History::open_taking(&path, || Ok::<_, String>(Some(()))).unwrap();
+        assert_eq!(history.meta("schema"), Some(SCHEMA.to_string()));
+        assert_eq!(
+            fs::read_to_string(dir.path().join("history.db.schema-0")).unwrap(),
+            words,
+            "the history wasn't set aside as it was"
+        );
+    }
+
+    // Nor does a reader build a history that isn't there, which would race
+    // the holder's own build, and it leaves no file behind.
+    #[test]
+    fn a_reader_without_the_lock_builds_no_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let why = History::open_taking(&path, || Ok::<Option<()>, String>(None))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains(ONLY_THE_HOLDER),
+            "not refused for the lock: {why:?}"
+        );
+        assert!(!path.exists(), "a reader without the lock made a history");
+    }
+
+    // A lock that can't be taken at all, as in a state folder that can't
+    // be made, is its own error, not one another holder ends.
+    #[test]
+    fn a_lock_that_cant_be_taken_says_its_own_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let why = History::open_taking(&path, || Err::<Option<()>, _>("no folder".into()))
+            .err()
+            .unwrap_or_default();
+        assert_eq!(why, "no folder");
+    }
+
+    // An older shape is brought up only by the lock's holder, since the
+    // step writes the whole history, so a reader without it leaves it be.
+    #[test]
+    fn a_reader_without_the_lock_brings_no_older_shape_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(&TABLES.replace(moves!(), "")).unwrap();
+            db.execute_batch("INSERT INTO meta VALUES ('schema', '11');")
+                .unwrap();
+        }
+        let why = History::open_taking(&path, || Ok::<Option<()>, String>(None))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains(ONLY_THE_HOLDER),
+            "not refused for the lock: {why:?}"
+        );
+        assert_eq!(History::older(&path), Some(11), "the shape was brought up");
+    }
+
+    // The lock is held until the history is built, not let go as it's
+    // taken.
+    #[test]
+    fn the_lock_is_held_until_the_history_is_built() {
+        // Records the history's shape as the lock goes, which is none
+        // when it went before the build.
+        struct Guard(
+            std::path::PathBuf,
+            std::rc::Rc<std::cell::Cell<Option<i64>>>,
+        );
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                self.1.set(History::shape(&self.0));
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let shape_as_let_go = std::rc::Rc::new(std::cell::Cell::new(None));
+        let history = History::open_taking(&path, || {
+            Ok::<_, String>(Some(Guard(path.clone(), shape_as_let_go.clone())))
+        })
+        .unwrap();
+        assert_eq!(
+            shape_as_let_go.get(),
+            Some(SCHEMA),
+            "the lock went before the history was built"
+        );
+        assert_eq!(history.meta("schema"), Some(SCHEMA.to_string()));
+    }
+
+    // A history that reads is opened without the lock, as every pi
+    // session's reader opens it beside the watch.
+    #[test]
+    fn a_history_that_reads_is_opened_without_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        drop(History::open(&path).unwrap());
+        let history = History::open_taking(&path, || -> Result<Option<()>, String> {
+            panic!("the lock was asked for a history that reads")
+        });
+        assert!(history.is_ok(), "a history that reads wasn't opened");
     }
 
     // A shape that reads as damaged once connected, here the meta table's
