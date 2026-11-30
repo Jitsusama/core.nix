@@ -1,7 +1,8 @@
 # What's wrong with calls-heard's unit in a machine's configuration, one
 # sentence each, for the check in checks.nix, which reads the example
-# laptop and one with wrong shapes planted in it: an empty list when it's
-# shaped right. modules/shaper's nixos.nix says why each part is so.
+# laptop, one with every stopping shape planted in it and one with right
+# shapes in systemd's other spellings: an empty list when it's shaped
+# right. modules/shaper's nixos.nix says why each part is so.
 { lib }:
 config:
 let
@@ -59,8 +60,9 @@ let
       "on"
     ];
   turnedOn = key: unit.unitConfig ? ${key} && truthy unit.unitConfig.${key};
-  # Another unit stops it too, by conflicting with it or passing it its
-  # own stop, whether a system's user unit or a home's.
+  # Another service stops it too, by conflicting with it or passing it its
+  # own stop, whether a system's user service or a home's. A target,
+  # socket or timer could as well, and isn't read yet.
   stopsIt = values: lib.elem "calls-heard.service" (lib.concatMap words values);
   rivals =
     lib.attrNames (
@@ -125,8 +127,12 @@ let
   pulled = lib.filter (name: unit.${name} != [ ]) (lib.attrNames pulling);
   written = lib.filter (lib.flip lib.elem (lib.attrValues pulling)) (lib.attrNames unit.unitConfig);
 in
-lib.optional (pulled ++ written != [ ])
-  "it pulls in units by ${lib.concatStringsSep ", " (pulled ++ written)}"
+# A unit switched off is written as a link to /dev/null, so it never
+# starts.
+lib.optional (!unit.enable) "it's masked, so it never starts"
+++
+  lib.optional (pulled ++ written != [ ])
+    "it pulls in units by ${lib.concatStringsSep ", " (pulled ++ written)}"
 ++ lib.optional (unit.wantedBy != [ "default.target" ]) "the session doesn't alone want it"
 ++ lib.optional (
   unit.unitConfig.ConditionUser or null != "!@system"

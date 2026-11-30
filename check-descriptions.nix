@@ -787,13 +787,14 @@
     whose hardware names no device for it gives none, so never fetches the model
   '';
   calls-heard-starts-in-each-persons-session-pulling-in-nothing = ''
-    calls-heard is wanted by each session alone, kept from system accounts, pulls in no unit by
-    any option or written key, restarts always with no limit, has no condition but whose session
-    it is, no exit status that prevents restarts, and none of its own settings that stop it for
-    good, read as systemd reads lists and booleans; no other user unit, a system's or a home's,
-    conflicts with it or passes it its stop; no enabled file in the system's or a home's files is
-    written as its unit or a drop-in of it; a switch only starts it, by every line naming it; and a
-    laptop with stopping shapes planted in it fails
+    calls-heard is switched on, wanted by each session alone, kept from system accounts, pulls in
+    no unit by any option or written key, restarts always with no limit, has no condition but
+    whose session it is, no exit status that prevents restarts, and none of its own settings that stop it for
+    good, read as systemd reads lists and booleans; no other user service, a system's or a
+    home's, conflicts with it or passes it its stop; no enabled file in the system's or a home's
+    files is written as its unit or a drop-in of it; a switch only starts it, by every line naming
+    it; a laptop with each stopping shape planted in it fails each clause, and one with right
+    shapes in systemd's other spellings passes
   '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests
