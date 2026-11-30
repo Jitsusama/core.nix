@@ -35,6 +35,21 @@ impl Record {
         self.failing.is_some()
     }
 
+    /// Keeps what a cycle `drawn`, answering as `keep` does. A cycle that
+    /// drew nothing leaves the record be, unless its last write failed: a
+    /// model that stands still, as while the cloud is out, is never drawn
+    /// again, so the `held` one is written each wake until the file holds
+    /// what the daemon does. `held` is asked only then, since it's the
+    /// model written out.
+    pub fn after_cycle(
+        &mut self,
+        drawn: Option<String>,
+        held: impl FnOnce() -> Option<String>,
+    ) -> Result<Option<String>, String> {
+        let kept = drawn.or_else(|| if self.failing() { held() } else { None });
+        kept.map_or(Ok(None), |contents| self.keep(&contents))
+    }
+
     /// Writes `contents` whole, answering with what to say of it: the
     /// first failure of a spell, a failure of another kind than the last,
     /// since its cause changed, and the first write after one. It answers
@@ -158,6 +173,63 @@ mod tests {
             kept(&mut record, "{}"),
             None,
             "a kept record was spoken of after the spell"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_failed_write_is_tried_again_by_a_cycle_that_drew_nothing() {
+        let folder = folder("retried");
+        let file = folder.join("home-network.json");
+        // A folder in the record's place fails the rename, as a full disk
+        // fails a write partway through.
+        fs::create_dir_all(file.join("in-the-way")).expect("a folder in the record's place");
+        let mut record = Record::at(file.clone());
+        let failed = record
+            .after_cycle(Some("{}".into()), || Some("{}".into()))
+            .expect("the folder stayed");
+        assert!(failed.is_some(), "the failed write wasn't said");
+        fs::remove_dir_all(&file).expect("the way cleared");
+        let again = record
+            .after_cycle(None, || Some("{}".into()))
+            .expect("the folder stayed");
+        assert!(
+            again
+                .as_deref()
+                .is_some_and(|said| said.contains("kept again")),
+            "a cycle that drew nothing didn't try the failed write again: {again:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&file).expect("the record written again"),
+            "{}",
+            "the record tried again isn't the model the daemon holds"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_cycle_that_drew_nothing_leaves_a_kept_record_be() {
+        let folder = folder("unmoved");
+        let file = folder.join("home-network.json");
+        let mut record = Record::at(file.clone());
+        record
+            .after_cycle(Some("{}".into()), || Some("{}".into()))
+            .expect("the folder stayed");
+        fs::remove_file(&file).expect("the record taken away");
+        let mut asked = false;
+        record
+            .after_cycle(None, || {
+                asked = true;
+                Some("{}".into())
+            })
+            .expect("the folder stayed");
+        assert!(
+            !file.exists(),
+            "a cycle that drew nothing wrote a record that hadn't failed"
+        );
+        assert!(
+            !asked,
+            "the held model was written out with nothing to keep"
         );
         let _ = fs::remove_dir_all(&folder);
     }

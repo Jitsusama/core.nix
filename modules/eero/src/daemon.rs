@@ -102,7 +102,8 @@ pub fn run() -> Result<(), String> {
     loop {
         let listening = listeners.listening();
         let drawn = daemon.cycle(Instant::now(), listening);
-        if let Some(said) = recorded(&mut record, drawn.as_ref(), daemon.model.as_ref())? {
+        let held = || daemon.model.as_ref().map(line);
+        if let Some(said) = record.after_cycle(drawn.as_ref().map(line), held)? {
             eprintln!("{said}");
         }
         if let Some(model) = &drawn {
@@ -116,20 +117,6 @@ pub fn run() -> Result<(), String> {
             Err(RecvTimeoutError::Disconnected) => return Err("the socket stopped".into()),
         }
     }
-}
-
-/// Keeps a cycle's `drawn` model in the record, and what the record has
-/// to say of it. A cycle that drew none leaves the record be, unless its
-/// last write failed: a model that stands still, as while the cloud is
-/// out, is never drawn again, so the `held` one is written each wake
-/// until the file holds what the daemon does.
-fn recorded(
-    record: &mut Record,
-    drawn: Option<&HomeNetwork>,
-    held: Option<&HomeNetwork>,
-) -> Result<Option<String>, String> {
-    let kept = drawn.or_else(|| held.filter(|_| record.failing()));
-    kept.map_or(Ok(None), |model| record.keep(&line(model)))
 }
 
 /// What eero said of a cycle's reads, as the model's cloud tells it.
@@ -617,5 +604,160 @@ fn journal_line(act: &Act, failure: &Failure) -> String {
 }
 
 #[cfg(test)]
-#[path = "daemon_tests.rs"]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_journal_line_names_the_mac_as_written_and_stays_one_line() {
+        let act = Act::Reserve {
+            mac: acts::Mac::parse("02:00:00:00:00:01").expect("a MAC"),
+            address: "10.0.0.31".parse().expect("an address"),
+        };
+        for failure in [
+            Failure::Refused("held by kitchen\neero: forged".into()),
+            Failure::Unknown("held by kitchen\neero: forged".into()),
+        ] {
+            let line = journal_line(&act, &failure);
+            assert!(
+                !line.contains('\n'),
+                "a reason's line break wrote a journal entry of its own: {line:?}"
+            );
+            assert!(
+                line.contains("02:00:00:00:00:01"),
+                "the journal wrote the MAC otherwise than the CLI does: {line:?}"
+            );
+        }
+    }
+
+    fn contract(file: &str) -> Value {
+        let path = format!("{}/contract/{file}", env!("CARGO_MANIFEST_DIR"));
+        let answer: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        answer["data"].clone()
+    }
+
+    fn answers() -> Answers {
+        Answers {
+            network: contract("network.json"),
+            devices: contract("net.devices.json"),
+            ..Answers::default()
+        }
+    }
+
+    const FIRST: &str = "2026-11-07T22:54:43Z";
+    const LATER: &str = "2026-11-07T23:00:00Z";
+    const LATER_STILL: &str = "2026-11-07T23:05:00Z";
+
+    fn unreachable() -> Heard {
+        Heard::Unreachable("couldn't reach eero: timed out".into())
+    }
+
+    #[test]
+    fn there_is_no_model_until_eero_first_answers() {
+        assert_eq!(next_model(None, &answers(), &unreachable(), FIRST), None);
+        let model = next_model(None, &answers(), &Heard::Answered, FIRST).unwrap();
+        assert_eq!(model.read, FIRST);
+        assert_eq!(model.cloud.state, CloudState::Answering);
+        assert_eq!(model.cloud.since, FIRST);
+    }
+
+    #[test]
+    fn answering_on_keeps_since_and_moves_read() {
+        let first = next_model(None, &answers(), &Heard::Answered, FIRST).unwrap();
+
+        let later = next_model(Some(&first), &answers(), &Heard::Answered, LATER).unwrap();
+
+        assert_eq!(later.read, LATER);
+        assert_eq!(later.cloud.since, FIRST);
+    }
+
+    #[test]
+    fn unreachable_keeps_the_last_figures_and_says_since_when_and_why() {
+        let first = next_model(None, &answers(), &Heard::Answered, FIRST).unwrap();
+
+        let out = next_model(Some(&first), &Answers::default(), &unreachable(), LATER).unwrap();
+        let still = next_model(Some(&out), &Answers::default(), &unreachable(), LATER_STILL);
+
+        assert_eq!(out.read, FIRST, "read is when eero last answered");
+        assert_eq!(out.nodes, first.nodes);
+        assert_eq!(out.cloud.state, CloudState::Unreachable);
+        assert_eq!(out.cloud.since, LATER);
+        assert_eq!(
+            out.cloud.reason.as_deref(),
+            Some("couldn't reach eero: timed out")
+        );
+        assert_eq!(
+            still.as_ref(),
+            Some(&out),
+            "nothing changed, so nothing is written"
+        );
+    }
+
+    #[test]
+    fn answering_again_after_an_outage_starts_a_new_since() {
+        let first = next_model(None, &answers(), &Heard::Answered, FIRST).unwrap();
+        let out = next_model(Some(&first), &answers(), &unreachable(), LATER).unwrap();
+
+        let back = next_model(Some(&out), &answers(), &Heard::Answered, LATER_STILL).unwrap();
+
+        assert_eq!(back.cloud.state, CloudState::Answering);
+        assert_eq!(back.cloud.since, LATER_STILL);
+        assert_eq!(back.cloud.reason, None);
+    }
+
+    #[test]
+    fn signed_out_keeps_the_last_figures_and_says_how_to_sign_in() {
+        let first = next_model(None, &answers(), &Heard::Answered, FIRST).unwrap();
+        let reason = "eero's session aged and couldn't be refreshed: run `eero sign-in`";
+
+        let out = next_model(
+            Some(&first),
+            &answers(),
+            &Heard::SignedOut(reason.into()),
+            LATER,
+        );
+
+        let out = out.unwrap();
+        assert_eq!(out.read, FIRST);
+        assert_eq!(out.cloud.state, CloudState::SignedOut);
+        assert_eq!(out.cloud.since, LATER);
+        assert_eq!(out.cloud.reason.as_deref(), Some(reason));
+    }
+
+    #[test]
+    fn a_speed_test_runs_until_eero_has_figures_as_new_or_its_time_is_up() {
+        let asked = 1_794_091_483;
+        let at = time::from_unix;
+        assert_eq!(
+            testing(Some(asked), Some(&at(asked - 3600)), asked + 60),
+            Some(asked),
+            "eero's last test is the one before, so this one still runs"
+        );
+        assert_eq!(
+            testing(Some(asked), Some(&at(asked + 40)), asked + 60),
+            None,
+            "eero has this test's figures"
+        );
+        assert_eq!(
+            testing(
+                Some(asked),
+                Some(&at(asked - 3600)),
+                asked + TESTING_AT_MOST
+            ),
+            None,
+            "eero never gave figures, so after a while it isn't said to run"
+        );
+        assert_eq!(
+            testing(None, Some(&at(asked)), asked),
+            None,
+            "none was asked"
+        );
+    }
+
+    #[test]
+    fn the_usage_window_is_the_last_day_by_hour() {
+        assert_eq!(
+            usage_window(1_794_091_483),
+            "start=2026-11-06T22:44:43Z&end=2026-11-07T22:44:43Z&cadence=hourly"
+        );
+    }
+}
