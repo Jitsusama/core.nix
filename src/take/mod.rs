@@ -217,8 +217,9 @@ pub fn kept_in(state: &Path) -> PathBuf {
     state.join("taken.json")
 }
 
-/// Why `path` is no entry of `store`, if it isn't: a take names a store
-/// path itself, never a file below one nor a path that climbs out.
+/// Why `path` is no build in `store`, if it isn't: a take names a store
+/// path itself, never a file below one nor a path that climbs out, and
+/// never a derivation, which nix would build where it is asked to fetch.
 ///
 /// # Errors
 ///
@@ -229,6 +230,17 @@ pub fn checked(store: &Path, path: &Path) -> Result<(), String> {
         .ok()
         .map(|rest| rest.components().collect::<Vec<_>>());
     match below.as_deref() {
+        Some([Component::Normal(name)])
+            if Path::new(name)
+                .extension()
+                .is_some_and(|kind| kind == "drv") =>
+        {
+            Err(format!(
+                "{} is a derivation, which nix would build, and a take builds nothing, so it \
+                 isn't taken",
+                path.display()
+            ))
+        }
         Some([Component::Normal(_)]) => Ok(()),
         _ => Err(format!(
             "{} is no path of {}, so it isn't taken",

@@ -3657,7 +3657,8 @@ key proved this machine asked. Any process of the node's account can
 ask through its socket.
 
 The machine taking it refuses a `path` that is not one entry of its
-store, `/nix/store`, before anything runs. It fetches the path from
+store, `/nix/store`, or that names a derivation (`.drv`), which nix
+would build, before anything runs. It fetches the path from
 the cache its nix already substitutes from (`nix-store --realise`),
 then has nix check that the path and all it needs carry a signature
 of a key its own configuration trusts (`nix store verify
@@ -3697,12 +3698,11 @@ record go and runs on, saying so as `pointed back`. The build taken
 counts its start in the record, then asks its own socket what
 `mycelium health` asks, its machines and its sessions. Answered
 within two minutes, the record is let go and the take stands.
-Refused, or unanswered by then,
-it points the link back at what the record says it named, or takes
-the link away where it named nothing, and stops to be started on the
-build it ran before. A node that starts with a record already
-counting a start crashed or was stopped before it proved itself: it
-points the link back at once and ends. A build that dies before it
+Refused, or unanswered by then, it points the link back at what the
+record says it named, or takes the link away where it named nothing,
+and stops to be started on the build it ran before. A node that
+starts with a record already counting a start crashed or was stopped
+before it proved itself: it points the link back at once and ends. A build that dies before it
 reads the record is started again on itself, which only what starts
 it could count.
 
