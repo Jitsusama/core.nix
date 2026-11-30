@@ -57,7 +57,8 @@
 //! before the train. A rider whose pull request moved on, or closed, steps
 //! off. What landed, and each rider that left unlanded with when it
 //! boarded, is kept a line each in `train/landed.jsonl`, so a day's rides
-//! can be counted against the runs again they saved.
+//! can be counted against the runs again they saved. A rider's asker is
+//! told on the mesh as it lands or falls (`told.rs`).
 //!
 //! Long because one ride, from boarding through each run to landing, is
 //! read here in order; its parts that stand alone are modules below.
@@ -85,6 +86,7 @@ mod landing;
 mod order;
 mod pulls;
 mod splitting;
+mod told;
 pub use gated::CHANGED_FAILED;
 use gated::{Gated, gated, words_of};
 use hub::GitHub;
@@ -109,6 +111,9 @@ pub struct Rider {
     /// passed, so it rides last (`order.rs`); a file kept before this was
     /// said reads as not.
     pub shares: bool,
+    /// The mesh address its asker is told at as it lands or falls, if any
+    /// (`told.rs`).
+    pub tell: Option<String>,
 }
 
 /// What `ready` does with a change main moved beside.
@@ -156,6 +161,7 @@ pub fn board(root: &Path, rider: &Rider) -> io::Result<()> {
         "branch": rider.branch,
         "at": rider.at,
         "shares": rider.shares,
+        "tell": rider.tell,
     });
     fs::write(
         riders.join(format!("{}.json", rider.head)),
@@ -179,6 +185,7 @@ pub fn riders(root: &Path) -> Vec<Rider> {
                 branch: said["branch"].as_str()?.to_owned(),
                 at: said["at"].as_u64()?,
                 shares: said["shares"].as_bool().unwrap_or(false),
+                tell: said["tell"].as_str().map(str::to_owned),
             })
         })
         .collect();
@@ -227,8 +234,23 @@ pub fn fall(root: &Path, head: &str, why: &str) -> io::Result<()> {
     let fell = fell_folder(root);
     fs::create_dir_all(&fell)?;
     fs::write(fell.join(head), format!("{why}\n"))?;
+    // Read before leaving, which takes the rider's file.
+    let rider = rider_at(root, head);
     leave(root, head, Left::Fell);
+    if let Some(rider) = rider {
+        let word = told::fell_word(head, &rider.branch, why);
+        told::tell(root, rider.tell.as_deref(), &word);
+    }
     Ok(())
+}
+
+/// Tell the asker of each of `heads`, as they rode under `root` before
+/// alighting (`aboard`), that they landed, main then at `landed`.
+fn tell_landed(root: &Path, aboard: &[Rider], heads: &[String], landed: &str) {
+    for rider in aboard.iter().filter(|rider| heads.contains(&rider.head)) {
+        let word = told::landed_word(&rider.head, &rider.branch, landed);
+        told::tell(root, rider.tell.as_deref(), &word);
+    }
 }
 
 /// What `ready` does with the change at `head`, by whether it rides and
@@ -340,6 +362,7 @@ pub fn offer(head: &str, branch: &str, shares: bool) -> Option<String> {
                 branch: branch.to_owned(),
                 at: crate::state::now(),
                 shares,
+                tell: told::asker(),
             };
             board(&root, &rider).ok()?;
         }
@@ -801,11 +824,12 @@ fn after_landing(
         Landing::Landed(landed) => {
             splitting.landed(merged);
             // Read before alighting, which takes each rider's file.
-            let boarded = boarded_at(root, merged);
+            let (boarded, aboard) = (boarded_at(root, merged), riders(root));
             for head in merged {
                 alight(root, head);
             }
             keep_landed(root, &landed, merged, &boarded, crate::state::now() - began);
+            tell_landed(root, &aboard, merged, &landed);
             println!("merge-net: the train landed {} on main", short(&landed));
             let left = !riders(root).is_empty();
             way(root, &Ended::Landed { left });
@@ -823,11 +847,12 @@ fn after_landing(
             // search for a red candidate looks past it too.
             let left: Vec<String> = kept.iter().chain([&refused]).cloned().collect();
             splitting.landed(&left);
-            let boarded = boarded_at(root, &kept);
+            let (boarded, aboard) = (boarded_at(root, &kept), riders(root));
             for head in &kept {
                 alight(root, head);
             }
             keep_landed(root, &landed, &kept, &boarded, crate::state::now() - began);
+            tell_landed(root, &aboard, &kept, &landed);
             let (before, stay) = match kept.len() {
                 1 => ("the rider before it".to_owned(), "stays"),
                 riders => (format!("the {riders} riders before it"), "stay"),

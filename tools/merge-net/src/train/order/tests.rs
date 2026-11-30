@@ -14,6 +14,7 @@ fn rider(head: &str, branch: &str, at: u64, shares: bool) -> Rider {
         branch: branch.to_owned(),
         at,
         shares,
+        tell: None,
     }
 }
 

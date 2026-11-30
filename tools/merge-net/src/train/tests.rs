@@ -146,6 +146,7 @@ fn rider(head: &str, at: u64) -> Rider {
         branch: format!("jitsusama/{head}"),
         at,
         shares: false,
+        tell: None,
     }
 }
 
@@ -397,6 +398,56 @@ fn a_landing_keeps_when_each_rider_boarded_in_its_heads_order() {
         "the boarding times weren't kept in the heads' order: {line}"
     );
     assert!(riders(&root).is_empty(), "the landed riders stayed aboard");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn each_rider_with_an_asker_is_told_it_landed_or_fell_and_one_without_isnt() {
+    let root = root("told");
+    for (head, tell) in [("a1", Some("cgfuht")), ("b2", None), ("c3", Some("ncfyok"))] {
+        let mut rider = rider(head, 10);
+        rider.tell = tell.map(str::to_owned);
+        board(&root, &rider).unwrap();
+    }
+    assert_eq!(
+        rider_at(&root, "a1").and_then(|rider| rider.tell),
+        Some("cgfuht".to_owned()),
+        "a rider's asker wasn't kept aboard"
+    );
+    let merged = heads(&["a1", "b2"]);
+    after_landing(
+        &root,
+        Landing::Landed("m1".to_owned()),
+        &merged,
+        0,
+        &mut Splitting::default(),
+    );
+    fall(&root, "c3", "it conflicts with main").unwrap();
+    let kept = fs::read_to_string(folder(&root).join("told.jsonl")).unwrap();
+    let told: Vec<(String, String)> = kept
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .map(|line| {
+            (
+                line["to"].as_str().unwrap().to_owned(),
+                line["text"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            (
+                "cgfuht".to_owned(),
+                told::landed_word("a1", "jitsusama/a1", "m1")
+            ),
+            (
+                "ncfyok".to_owned(),
+                told::fell_word("c3", "jitsusama/c3", "it conflicts with main")
+            ),
+        ],
+        "the askers weren't each told once, or a rider without one was"
+    );
     fs::remove_dir_all(&root).unwrap();
 }
 
