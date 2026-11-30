@@ -5898,10 +5898,13 @@ mod tests {
         most_asked: usize,
     }
 
+    /// Each file's bytes as skiff wrote them, beside what kestrel landed.
+    type Landed = Vec<(Vec<u8>, Vec<u8>)>;
+
     /// Writes each of `names` to skiff's bench scratch, `count` pieces
     /// long, shares the quest, and crosses it to kestrel, a trip at a
     /// time, answering each with the bytes of each name.
-    fn crossing(names: &[&str], count: u64) -> (Crossing, Vec<(Vec<u8>, Vec<u8>)>) {
+    fn crossing(names: &[&str], count: u64) -> (Crossing, Landed) {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         let at = |machine: &Machine, name: &str| {
@@ -5997,7 +6000,7 @@ mod tests {
         let gone = (QUEST.to_owned(), "bench/gone.bin".to_owned());
         let lone = (QUEST.to_owned(), "bench/lone.bin".to_owned());
         far.ahead.insert(gone, 8);
-        far.wanted.insert(lone.clone(), std::time::Instant::now());
+        far.wanted.insert(lone.clone(), Instant::now());
         let turn = u64::try_from(ASKED_AT_ONCE).expect("few");
 
         assert_eq!(
