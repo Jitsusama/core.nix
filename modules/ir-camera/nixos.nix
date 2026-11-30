@@ -21,8 +21,8 @@ let
   takeLoopback = pkgs.callPackage ../v4l2loopback/loopback.nix { inherit ctl; };
   name = "IR Camera";
   sink = "/run/ir-camera-loopback/sink";
-  # The loopback's node as soon as it's made or taken, before udev is done
-  # with it and the sink names it, so the stop finds it either way.
+  # The loopback's node, as camera-loopback writes it once it's made or
+  # taken; the sink links it only once udev is done with it.
   node = "/run/ir-camera-loopback/node";
   device = "dev-ir\\x2dcamera.device";
 

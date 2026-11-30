@@ -167,21 +167,29 @@ def test_a_held_loopback_is_taken_not_added_beside(booted: BaseMachine) -> None:
 
     It restarts the loopback, so it comes after every test that reads from the relay.
     """
-    held = booted.succeed("cat /run/ir-camera-loopback/node").strip()
+    held = booted.succeed("readlink /run/ir-camera-loopback/sink").strip()
+    taking = f"Taking IR Camera at {held}, already there."
+    took = f"journalctl -b -o cat -u ir-camera-loopback.service | grep -c -x -F '{taking}' || true"
+    before = int(booted.succeed(took))
     booted.succeed(
         f"systemd-run --unit=holder -p Type=exec bash -c 'exec 3<{held}; exec sleep infinity'"
     )
-    booted.wait_until_succeeds(
-        f"readlink /proc/$(systemctl show -P MainPID holder.service)/fd/3 | grep -q -x {held}"
-    )
-    # The stop's delete fails on the held node, which a plain restart doesn't report.
-    booted.execute("systemctl restart ir-camera-loopback.service")
-    booted.wait_for_unit("ir-camera-loopback.service")
-    names = booted.succeed("cat /sys/devices/virtual/video4linux/*/name").splitlines()
-    assert names.count("IR Camera") == 1, f"the loopbacks are {names}, not one IR Camera"
-    sink = booted.succeed("readlink /run/ir-camera-loopback/sink").strip()
-    assert sink == held, f"the sink names {sink}, not the held {held}"
-    booted.succeed("systemctl stop holder.service")
+    try:
+        booted.wait_until_succeeds(
+            f"readlink /proc/$(systemctl show -P MainPID holder.service)/fd/3 | grep -q -x {held}"
+        )
+        # Held, the node can't be deleted, so the stop's delete fails and the start finds it.
+        booted.fail(f"v4l2loopback-ctl delete {held}")
+        booted.execute("systemctl restart ir-camera-loopback.service")
+        booted.wait_for_unit("ir-camera-loopback.service")
+        names = booted.succeed("cat /sys/devices/virtual/video4linux/*/name").splitlines()
+        assert names.count("IR Camera") == 1, f"the loopbacks are {names}, not one IR Camera"
+        sink = booted.succeed("readlink /run/ir-camera-loopback/sink").strip()
+        assert sink == held, f"the sink names {sink}, not the held {held}"
+        after = int(booted.succeed(took))
+        assert after == before + 1, f"the start said {taking!r} {after - before} times, not once"
+    finally:
+        booted.succeed("systemctl stop holder.service")
     booted.succeed("systemctl start ir-camera.service")
     booted.wait_for_unit("ir-camera.service")
 
