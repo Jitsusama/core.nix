@@ -8,10 +8,10 @@
 //! switch's report by how long each has stood (src/awake.rs), so one left
 //! stale through a spell is soon taken as stopped.
 
-use std::ffi::OsString;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+
+use daemon_serve::whole::{self, Folder};
 
 /// A file kept each round, what it's called in what's said of it, what
 /// goes on while it can't be kept, and why the last round's couldn't be.
@@ -73,24 +73,10 @@ impl Record {
     }
 }
 
-/// Writes a file whole, by way of `<file>.new`, so a reader never reads
-/// half of one. Its folder is made again when it's gone, as a runtime
-/// folder cleared under a running daemon is, which a restart used to mend.
-/// A failed write takes its partial file with it, since on a full disk
-/// that file is what holds the space.
+/// Writes a file whole, so a reader never reads half of one. Its folder is
+/// made again when it's gone, since no socket of net's lives there.
 pub fn write(file: &Path, contents: &str) -> io::Result<()> {
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    let mut fresh = OsString::from(file.as_os_str());
-    fresh.push(".new");
-    let fresh = PathBuf::from(fresh);
-    let written = fs::write(&fresh, contents).and_then(|()| fs::rename(&fresh, file));
-    if written.is_err() {
-        // Gone already when the folder itself couldn't be written to.
-        let _ = fs::remove_file(&fresh);
-    }
-    written
+    whole::write(file, contents, Folder::MadeAgain)
 }
 
 #[cfg(test)]
