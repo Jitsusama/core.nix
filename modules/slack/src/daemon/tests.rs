@@ -45,6 +45,7 @@ fn message(channel: &str, ts: &str, done: Option<Done>) -> Raised {
         text: "hi".to_owned(),
         at: 1_730_300_001_000,
         link: "https://ada.slack.com/archives/D1/p1730300001000100".to_owned(),
+        links: Vec::new(),
         team: "T1".to_owned(),
         done,
     }

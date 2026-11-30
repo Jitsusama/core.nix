@@ -1,0 +1,242 @@
+//! The Slack receptor over rounds made up here: which links name a change,
+//! which owners are the realm's, and that nothing a message says reaches
+//! mycelium but the name of a change it links to.
+
+use super::*;
+use crate::messages::{Done, Raised};
+use crate::unreads::State as Asked;
+
+const NOW: u64 = 1_800_000_000_000;
+
+/// The machine's declared owners: acme for work, jsama for the personal
+/// realm, and shared listed for both, as one word.
+const DECLARED: &str = "work=Acme,shared;personal=jsama,SHARED";
+
+/// The review request of 24 November as a code-review bot wrote it, its
+/// host and owner made up, as core must.
+const REVIEW_ASKED: &str = ":eyes: *<https://people.example/users/1|A Person>* \
+     (<@W01|A Person>) requested your review\n\
+     *<https://code.example/acme/world/pull/2533597|some title>* \
+     (<https://code.example/acme/world/pull/2533597|acme/world#2533597>)";
+
+fn message(ts: &str, at: u64, text: &str) -> Raised {
+    Raised {
+        key: format!("slack-message:D1:{ts}"),
+        channel: "D1".to_owned(),
+        ts: ts.to_owned(),
+        place: "Review Bot".to_owned(),
+        who: "Review Bot".to_owned(),
+        user: "U7".to_owned(),
+        named: true,
+        mine: false,
+        first: crate::plain(text, &[]),
+        text: crate::plain(text, &[]),
+        at,
+        link: String::new(),
+        links: crate::links(text),
+        team: "T1".to_owned(),
+        done: None,
+    }
+}
+
+fn said(state: Asked, messages: Vec<Raised>) -> Said {
+    Said {
+        state,
+        conversations: Vec::new(),
+        recent: Vec::new(),
+        messages,
+        marks: Vec::new(),
+        seen: Vec::new(),
+        whole: true,
+    }
+}
+
+/// The work realm's receptor, run as `program`.
+fn receptor(program: &str) -> Receptor {
+    Receptor::named(
+        Some(program.into()),
+        Some("work".into()),
+        Some("code.example".into()),
+        Some(DECLARED.into()),
+    )
+    .expect("the declared receptor")
+}
+
+fn words(arguments: &[OsString]) -> Vec<&str> {
+    arguments
+        .iter()
+        .map(|word| word.to_str().expect("every argument is text"))
+        .collect()
+}
+
+#[test]
+fn a_review_request_in_a_dm_is_fed_to_the_cell_claiming_its_change() {
+    let round = said(
+        Asked::Ok,
+        vec![message("1.000100", NOW - 60_000, REVIEW_ASKED)],
+    );
+    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    assert_eq!(
+        words(&arguments),
+        [
+            "--realm",
+            "work",
+            "receptors",
+            "say",
+            "slack",
+            "--state",
+            "reading",
+            "--hour",
+            "1",
+            "--today",
+            "1",
+            "--addressed",
+            "1",
+            "--every",
+            "120",
+            "--pid",
+            "7",
+            "--owner",
+            "Acme",
+            "--owner",
+            "acme",
+            "--item",
+            "acme/world#2533597",
+        ],
+        "the change alone is named, once, with its owner as the link spells it"
+    );
+}
+
+#[test]
+fn nothing_a_message_says_is_an_argument() {
+    let round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    for word in words(&arguments) {
+        for said in [
+            "some title",
+            "A Person",
+            "W01",
+            "U7",
+            "D1",
+            "Review Bot",
+            "people",
+        ] {
+            assert!(
+                !word.contains(said),
+                "{said:?} reached mycelium in {word:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_change_is_taken_from_the_links_address_never_its_label() {
+    let text = "<https://code.example/acme/world/pull/12|acme/world#99> and \
+                <https://elsewhere.example/acme/world/pull/13|code.example/acme/world/pull/14>";
+    let round = said(Asked::Ok, vec![message("1.000100", NOW, text)]);
+    let hosts = Hosts::of("code.example");
+    let owners = Owners::of(DECLARED, "work");
+    assert_eq!(asked(&round, &hosts, &owners), ["acme/world#12"]);
+}
+
+#[test]
+fn an_owner_not_the_realms_is_named_nowhere() {
+    let text = "<https://code.example/jsama/kestrel/pull/3> \
+                <https://code.example/shared/both/pull/4> \
+                <https://code.example/osprey/nest/pull/5>";
+    let round = said(Asked::Ok, vec![message("1.000100", NOW, text)]);
+    let hosts = Hosts::of("code.example");
+    assert_eq!(
+        asked(&round, &hosts, &Owners::of(DECLARED, "work")),
+        Vec::<String>::new(),
+        "another realm's, one listed for two realms and one listed nowhere are all left out"
+    );
+}
+
+#[test]
+fn only_a_pull_request_by_its_number_is_a_change() {
+    let hosts = Hosts::of("code.example,github.com");
+    for link in [
+        "https://code.example/acme/world/issues/3",
+        "https://code.example/acme/world/pull/0",
+        "https://code.example/acme/world/pull/03",
+        "https://code.example/acme/world/pull/+3",
+        "https://code.example/acme/world/pull/3/files",
+        "https://code.example/acme/-world/pull/3",
+        "https://code.example/acme/../pull/3",
+        "https://code.example:8443/acme/world/pull/3",
+        "https://someone@code.example/acme/world/pull/3",
+        "http://code.example/acme/world/pull/3",
+    ] {
+        assert_eq!(spelled(link, &hosts), None, "{link} named a change");
+    }
+    assert_eq!(
+        spelled(
+            "https://GitHub.com/acme/world/pull/3#issuecomment-1",
+            &hosts
+        ),
+        Some("acme/world#3".to_owned())
+    );
+}
+
+#[test]
+fn with_no_host_or_no_owner_nothing_is_said() {
+    let declared = |hosts: &str, owners: &str| {
+        Receptor::named(
+            Some("/bin/mycelium".into()),
+            Some("work".into()),
+            Some(hosts.into()),
+            Some(owners.into()),
+        )
+    };
+    assert!(declared("", DECLARED).is_none());
+    assert!(declared("code.example", "").is_none());
+    assert!(declared("code.example", "personal=jsama").is_none());
+    assert!(declared("code.example/acme", DECLARED).is_none());
+    assert!(declared("code.example, github.com", DECLARED).is_none());
+    assert!(declared("code.example", DECLARED).is_some());
+}
+
+#[test]
+fn a_message_done_counts_nowhere_and_names_nothing() {
+    let mut done = message("1.000100", NOW, REVIEW_ASKED);
+    done.done = Some(Done {
+        how: "read",
+        at: String::new(),
+        millis: NOW,
+    });
+    let round = said(Asked::Ok, vec![done]);
+    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    let words = words(&arguments);
+    assert_eq!(words[6], "quiet");
+    assert_eq!(words[10], "0");
+    assert_eq!(
+        &words[17..],
+        ["--owner", "Acme"],
+        "the owners alone, so mycelium clears what it kept"
+    );
+}
+
+#[test]
+fn while_slack_cant_be_read_it_is_failing_and_names_no_change() {
+    for state in [Asked::SignedOut, Asked::Unreachable] {
+        let round = said(state, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+        let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+        let words = words(&arguments);
+        assert_eq!(words[6], "failing");
+        assert_eq!(words.len(), 17, "no owner and no item: {words:?}");
+    }
+}
+
+#[test]
+fn the_hour_counts_only_what_came_within_it() {
+    let round = said(
+        Asked::Ok,
+        vec![
+            message("2.000100", NOW - 1_000, "new"),
+            message("1.000100", NOW - HOUR, "old"),
+        ],
+    );
+    let told = told(&round, NOW);
+    assert_eq!((told.hour, told.today, told.addressed), (1, 2, 2));
+}

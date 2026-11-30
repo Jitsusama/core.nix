@@ -226,6 +226,7 @@ mod tests {
             text: "the deploy is out\nand green".to_owned(),
             at,
             link: format!("https://ada.slack.com/archives/{channel}/p{ts}"),
+            links: Vec::new(),
             team: "T1".to_owned(),
             done: None,
         }

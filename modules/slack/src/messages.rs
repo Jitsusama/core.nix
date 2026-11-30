@@ -84,6 +84,12 @@ pub struct Raised {
     /// Where Slack shows it on the web, for its link to be copied, as a
     /// search's is; empty until Slack has said where its workspace is.
     pub link: String,
+    /// Each web address its own markup links to, from Slack's
+    /// `<URL|label>`, never the label, so the Slack receptor can name a
+    /// change a message asks of Joel (receptor.rs); `text` keeps only
+    /// the labels.
+    #[serde(skip)]
+    pub links: Vec<String>,
     /// The workspace it's in, which a `slack://` link opening its
     /// conversation in Slack names.
     pub team: String,
@@ -375,6 +381,7 @@ impl Messages {
                         first: cut(words.lines().next().unwrap_or_default(), FIRST_WORDS),
                         text: cut(&words, LONGEST),
                         at: millis(&one.ts).unwrap_or_default(),
+                        links: crate::links(&one.text),
                         ts: one.ts,
                         link,
                         team: account.team.clone(),
@@ -571,6 +578,7 @@ pub(crate) mod tests {
             text: "hi".to_owned(),
             at: millis(ts).unwrap(),
             link: String::new(),
+            links: Vec::new(),
             team: "T1".to_owned(),
             done: None,
         }
