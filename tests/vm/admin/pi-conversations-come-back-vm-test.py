@@ -1,4 +1,4 @@
-"""A realm's attended pi host gives back the conversations it held, after a kill -9 and a reboot.
+"""A realm's pi hosts give back the conversations they held, after a kill -9 and a reboot.
 
 pi-conversations-come-back.nix, beside this, runs this through pytest inside the driver
 (tests/lib/vm_pytest.py), on a machine whose account lingers with the work realm's hosts as their
@@ -7,7 +7,9 @@ The machine boots before the harness is there, so neither host starts; the tests
 out as pi-packages installs it, give pi the harness's scripted model and its park workflow, and
 start the attended host holding two conversations, one parked and one idle. The kill and the
 reboot each start from the host holding both, so either runs alone with `-k`; the viewer's test
-reads the screens after the reboot.
+reads the screens after the reboot. Before the reboot the background host is started too, holding
+one conversation parked and one mid-turn in a tool that never ends, so the reboot cuts that turn,
+which its next start carries on, while the parked one stays parked.
 """
 
 from __future__ import annotations
@@ -31,7 +33,9 @@ if TYPE_CHECKING:
 
 UNIT = "pi-host-work-attended.service"
 KEY = "work-attended"
-SOCKET = f"/run/user/1000/pi-host/{KEY}.sock"
+# The realm's other host, whose conversations each run in a process of its own, a unit its
+# manager stops at a reboot as it stops the host.
+BACKGROUND_KEY = "work-background"
 # Where pi-packages keeps the harness: each version in a folder of its own, `current` linking the
 # one pi runs, and `loaded`, where each pi says which it loaded, which the host reads.
 INSTALL = "/home/alice/.local/share/pi-packages/github.com/Jitsusama/agentic-harness.pi"
@@ -55,6 +59,14 @@ MODEL = "faux-1"
 FIRST_WORDS = {"parked": "the-parked-one-asks", "idle": "the-idle-one-asks"}
 # The scripted model's answer as a record keeps it.
 ANSWERED = '"text":"ok"'
+# What the background host's busy conversation is first told, and the bash call the scripted model
+# then starts, which never ends by itself, so the reboot comes while that conversation is mid-turn.
+DAWDLE = "dawdle"
+DAWDLING = "tail -f /dev/null"
+# A model's answer in a record, one a stop never writes: a stop ends a run as aborted.
+MODEL_ANSWERED = r'"role":"assistant".*"stopReason":"(stop|toolUse)"'
+# What the background host's resting conversation is first told, which the scripted model answers.
+RESTING_WORDS = "the-resting-one-asks"
 # A kill's five seconds before the next start, the engine's build and both resumed.
 COMING_BACK = dt.timedelta(minutes=2)
 # Two minutes idle and the park workflow's look each minute, with room.
@@ -80,12 +92,14 @@ CONTROLS = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\
 
 
 class Host:
-    """The attended host of alice's work realm, as her user manager runs it."""
+    """A host of alice's work realm, the attended one unless named, as her manager runs it."""
 
-    def __init__(self, machine: QemuMachine, values: dict[str, Any]) -> None:
-        """Act on the attended host on that machine, with what the tests need from Nix."""
+    def __init__(self, machine: QemuMachine, values: dict[str, Any], key: str = KEY) -> None:
+        """Act on the host with that key on that machine, with what the tests need from Nix."""
         self.machine = machine
-        self.asking = f"{values['node']} {values['ask']} {SOCKET}"
+        self.unit = f"pi-host-{key}.service"
+        self.host_lines = f"_UID=1000 _SYSTEMD_USER_UNIT={self.unit}"
+        self.asking = f"{values['node']} {values['ask']} /run/user/1000/pi-host/{key}.sock"
         self.mycelium = str(values["mycelium"])
         self.ids: dict[str, str] = {}
         self.files: dict[str, str] = {}
@@ -106,7 +120,7 @@ class Host:
 
     def show(self, field: str) -> str:
         """Give one of the unit's properties, as systemd says it."""
-        return self.run(f"systemctl --user show -p {field} --value {UNIT}").strip()
+        return self.run(f"systemctl --user show -p {field} --value {self.unit}").strip()
 
     def asked(self, request: dict[str, Any]) -> str:
         """Give the command that sends the host one request through its socket."""
@@ -142,10 +156,12 @@ class Host:
         # StatusText alone is empty in the commonest states a host fails in: starting,
         # failed, or being started again.
         fields = "ActiveState,SubState,Result,MainPID,StatusText"
-        command = f"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user show -p {fields} {UNIT}"
+        command = (
+            f"export XDG_RUNTIME_DIR=/run/user/1000; systemctl --user show -p {fields} {self.unit}"
+        )
         return self.reading(f"su - alice -c {shlex.quote(command)}")
 
-    def waited[T](self, what: str, wait: Callable[[], T], own: str = HOST_LINES) -> T:
+    def waited[T](self, what: str, wait: Callable[[], T], own: str | None = None) -> T:
         """Give what a wait gave, or if it fails, say what the host never did and how it stood."""
         try:
             return wait()
@@ -157,8 +173,8 @@ class Host:
             message = never_did(
                 what,
                 self.standing(),
-                self.reading(journal_tail(MANAGER_LINES)),
-                self.reading(journal_tail(own)),
+                self.reading(journal_tail(f"_UID=1000 USER_UNIT={self.unit}")),
+                self.reading(journal_tail(own or self.host_lines)),
             )
             raise AssertionError(message) from error
 
@@ -293,8 +309,37 @@ def held(machine: BaseMachine, values: dict[str, Any]) -> Host:
 
 
 @pytest.fixture(scope="module")
-def rebooted(held: Host) -> Host:
-    """Reboot the machine with the host holding both, and wait for the host to say it's ready."""
+def background(held: Host, values: dict[str, Any]) -> Host:
+    """Start the background host holding a parked conversation and one mid-turn in its tool."""
+    host = Host(held.machine, values, BACKGROUND_KEY)
+    host.run(f"systemctl --user start {host.unit}")
+    host.until(f"systemctl --user is-active {host.unit}")
+    for name, words in (("resting", RESTING_WORDS), ("busy", DAWDLE)):
+        opened = host.ask({"op": "open", "cwd": WORK, "attended": False, "first": words})
+        host.ids[name] = opened["sessionId"]
+        host.files[name] = opened["file"]
+    host.until(f"grep -qF {shlex.quote(ANSWERED)} {shlex.quote(host.files['resting'])}")
+    host.until(f"grep -qF {shlex.quote(DAWDLING)} {shlex.quote(host.files['busy'])}")
+    resting, busy = host.ids["resting"], host.ids["busy"]
+    # Beside the attended host's parked one, which the switch already names.
+    host.run(f"echo {resting} >> {SWITCH}")
+    listed_parked = '"sessionId":"' + resting + '"[^}]*"state":"parked"'
+    host.waited(
+        "parked the resting one",
+        lambda: host.until(
+            f"{host.asked({'op': 'list'})} | grep -qE {shlex.quote(listed_parked)}", PARKING
+        ),
+    )
+    assert host.states() == {resting: "parked", busy: "busy"}, host.states()
+    host.records = {name: host.record(name) for name in host.ids}
+    return host
+
+
+@pytest.fixture(scope="module")
+def rebooted(held: Host, background: Host) -> Host:
+    """Reboot with both hosts holding theirs, and wait for the attended host to say it's ready."""
+    # The background host is asked for only so that it holds its two as the machine goes down.
+    del background
     held.machine.reboot()
     held.machine.wait_for_unit("multi-user.target", timeout=REBOOTING)
     held.machine.wait_for_unit("user@1000.service")
@@ -357,6 +402,31 @@ def test_a_rebooted_machine_starts_the_host_and_resumes_both(rebooted: Host) -> 
         # A stop parks what the host holds, which may add to a record, never take from it.
         before, now = host.records[name], host.record(name)
         assert now[: len(before)] == before, (name, digest(before), digest(now[: len(before)]))
+
+
+def test_a_rebooted_machine_carries_the_background_hosts_cut_turn_on(
+    rebooted: Host, background: Host
+) -> None:
+    """A reboot: the background host carries a turn it cut on, and the parked one stays parked."""
+    del rebooted
+    host = background
+    resting, busy = host.ids["resting"], host.ids["busy"]
+    listed = f"{host.asked({'op': 'list'})} | grep -F {resting} | grep -qF {busy}"
+    host.waited("listed both after the reboot", lambda: host.until(listed, REBOOTING))
+    # Read from where the record stood before the reboot: the stop ends the cut run as aborted,
+    # so a model's answer past it is the turn carried on, or else its tool started again.
+    since = len(host.records["busy"]) + 1
+    record = shlex.quote(host.files["busy"])
+    answered = f"tail -c +{since} {record} | grep -qE {shlex.quote(MODEL_ANSWERED)}"
+    dawdling = f"pgrep -u alice -fx {shlex.quote(DAWDLING)}"
+    host.waited(
+        "carried the busy one's cut turn on",
+        lambda: host.until(f"{answered} || {dawdling} > /dev/null", COMING_BACK),
+    )
+    assert host.states()[resting] == "parked", host.states()
+    before, now = host.records["resting"], host.record("resting")
+    assert now[: len(before)] == before, (digest(before), digest(now[: len(before)]))
+    assert not re.search(MODEL_ANSWERED.encode(), now[len(before) :]), now[len(before) :]
 
 
 def test_a_viewer_after_a_reboot_is_drawn_each_conversation(rebooted: Host) -> None:

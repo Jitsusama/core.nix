@@ -4,7 +4,10 @@
 # a kill -9 of its process, and a reboot of the machine. Each time the
 # account's own systemd brings the host back, which resumes both from their
 # records, and after the reboot a viewer attaching through mycelium is drawn
-# each one's screen. Only the account's manager and a real boot show that,
+# each one's screen. Before the reboot the background host holds one parked
+# and one mid-turn in a tool that never ends; after it, the cut turn carries
+# on and the parked one stays parked. Only the account's manager and a real
+# boot show that,
 # which is why this is a VM test; the harness's own killed-host and
 # release cases prove the same resumption in a host started by hand. The
 # conversations answer the harness's scripted model, so nothing reaches a
@@ -61,8 +64,9 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
 
   nodes.machine = {
     imports = [ self.nixosModules.home-manager ];
-    # A pi host holds every conversation in one node, with its screen.
-    virtualisation.memorySize = 2048;
+    # The attended host holds every conversation in one node, with its screen,
+    # and the background host runs each of its two in a node of its own.
+    virtualisation.memorySize = 3072;
     # The account lingers, as the one this was written for does, so its
     # manager and the hosts it starts come up with the machine.
     users.users.alice = {
