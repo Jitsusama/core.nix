@@ -777,12 +777,15 @@ fn answered(hands: &mut impl Hands, to: &str, arrived: &[Arrived]) -> Result<usi
                         .map(|word| crate::declared::controls_escaped(&quoted(word)))
                         .collect();
                     // A park here is under another hold than this start's,
-                    // or it would have run, so it says nothing of this start.
-                    match record(one)
-                        .filter(|there| !parked(there, None))
-                        .map(|there| there.state)
-                    {
-                        Some(State::Ended) => format!(
+                    // or it would have run, so it says nothing of this start;
+                    // nor does an end under another hold, a pi of an earlier
+                    // stay there.
+                    let there = record(one).filter(|there| !parked(there, None));
+                    let own = there.is_some_and(|there| {
+                        there.held.as_deref() == Some(one.held.as_str())
+                    });
+                    match there.map(|there| there.state) {
+                        Some(State::Ended) if own => format!(
                             "{} started on {to} but its pi there has ended, its start with \
                              it, so {to}'s node log says why",
                             one.address
