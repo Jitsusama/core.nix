@@ -2740,10 +2740,12 @@
   mycelium-link-key-reaches-what-core-names = ''
     the acts a link key reaches, each ask a linked machine may make, each kind of frame its link
     may carry and each kind of share word, as the locked mycelium's ssh --acts lists them with the
-    words of the key line a machine's system writes, are the ones core names, so an act mycelium
-    gains fails until it is named and one named that mycelium no longer lists fails too; the line
-    is held to its sshd options, those words and its key alone, so a widening option or flag fails
-    as well; each way of straying is shown to fail first
+    realm and action of the key lines a machine's system writes, are the ones core names, so an act
+    mycelium gains fails until it is named and one named that mycelium no longer lists fails too;
+    every key line, one for each machine linked, is held whole to its sshd options, the locked
+    mycelium's path, those words with its machine's --from and that machine's key, so a widening
+    option or flag, another program or a line more or less fails as well; each way of straying is
+    shown to fail first
   '';
   mycelium-takes-its-link-key-s-words = ''
     the words a link key pins mycelium to, read from the line a machine's system writes, are ones
