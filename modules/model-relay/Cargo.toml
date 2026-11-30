@@ -40,6 +40,9 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 webpki-roots = "1"
 # The shape every command of ours takes: its flags, help, errors and exits.
 terminal-kit = { path = "../terminal-kit" }
+# A plain body coded before it goes up the uplink, as pi codes its own:
+# the lend's are plain, since its lender reads them to charge them.
+zstd = { version = "0.13", default-features = false }
 
 [dev-dependencies]
 # A streamed answer, sent a half at a time.

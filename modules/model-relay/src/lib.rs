@@ -16,8 +16,12 @@
 //! and again whenever the origin lets it go. What it forwards is the
 //! request as pi made it: its method, path and query, every header but
 //! the ones that belong to the connection (HTTP/2 forbids them), and its
-//! body byte for byte, compressed or not. It holds no credential and adds
-//! none: each request's own authorization goes as it came. A request
+//! body byte for byte. The one exception is a plain JSON body, which goes
+//! coded as zstd, as pi codes its own: the node's lend sends its bodies
+//! plain, since its lender reads each to charge it, and on 30 November
+//! they were 872 MB an hour up the uplink. One the origin won't take
+//! coded, answering 415, goes once more plain. It holds no credential and
+//! adds none: each request's own authorization goes as it came. A request
 //! naming any other host is refused with a 421 and goes nowhere.
 //!
 //! A request never waits on a connection being opened while another is
@@ -1933,6 +1937,26 @@ impl Relay {
             eprintln!("model-relay: the lend asked as it leaves, so its request goes alone");
             return self.alone(&parts, &whole, in_hand).await;
         }
+        // A plain body goes coded, as pi codes its own; the origin refusing
+        // the coding has the plain one go after it, once.
+        if let Some((coded_parts, coded_whole)) = coded(&parts, &whole).await {
+            match self.carry(&coded_parts, &coded_whole, lends).await {
+                Ok((answer, on_the_way))
+                    if answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE =>
+                {
+                    on_the_way.end();
+                    eprintln!(
+                        "model-relay: the origin refused a body the relay coded, so it goes \
+                         again plain"
+                    );
+                }
+                Ok((answer, on_the_way)) => return answered(answer, on_the_way, in_hand),
+                Err(NotCarried::GoesAlone) => {
+                    return self.alone(&coded_parts, &coded_whole, in_hand).await;
+                }
+                Err(NotCarried::Answered(answer)) => return *answer,
+            }
+        }
         let (answer, on_the_way) = match self.carry(&parts, &whole, lends).await {
             Ok(answered) => answered,
             Err(NotCarried::GoesAlone) => return self.alone(&parts, &whole, in_hand).await,
@@ -2963,6 +2987,60 @@ impl Went {
             when: Instant::now(),
         }
     }
+}
+
+/// A body smaller than this goes as it is, as coding saves it next to
+/// nothing.
+const CODED_FROM: usize = 1024;
+
+/// zstd's level for a coded body: pi's own, which coded a 546 KB body 3.3
+/// times in about a millisecond.
+const CODED_AT: i32 = 3;
+
+/// The request with its body coded as zstd, when it's plain JSON worth
+/// coding: a lend's, or a pi's whose coding is off. The origin takes zstd
+/// from every pi on the machine already, and the lend's go plain because
+/// its lender reads them to charge them, so coding here, after the lender,
+/// is the one place they can be. Coded off the runtime's thread, as a body
+/// may be up to `BODY_AT_MOST`.
+async fn coded(
+    parts: &hyper::http::request::Parts,
+    whole: &Bytes,
+) -> Option<(hyper::http::request::Parts, Bytes)> {
+    let json = parts
+        .headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|kind| {
+            kind.trim_start()
+                .to_ascii_lowercase()
+                .starts_with("application/json")
+        });
+    if !json || whole.len() < CODED_FROM || parts.headers.contains_key(header::CONTENT_ENCODING) {
+        return None;
+    }
+    let plain = whole.clone();
+    let coded = tokio::task::spawn_blocking(move || zstd::bulk::compress(&plain, CODED_AT))
+        .await
+        .ok()?
+        .ok()?;
+    if coded.len() >= whole.len() {
+        return None;
+    }
+    let (mut coded_parts, ()) = Request::new(()).into_parts();
+    coded_parts.method = parts.method.clone();
+    coded_parts.uri = parts.uri.clone();
+    coded_parts.version = parts.version;
+    coded_parts.headers = parts.headers.clone();
+    coded_parts.headers.insert(
+        header::CONTENT_ENCODING,
+        header::HeaderValue::from_static("zstd"),
+    );
+    coded_parts.headers.insert(
+        header::CONTENT_LENGTH,
+        header::HeaderValue::from(coded.len()),
+    );
+    Some((coded_parts, Bytes::from(coded)))
 }
 
 /// The request `parts` names with its body `whole`, made afresh each time

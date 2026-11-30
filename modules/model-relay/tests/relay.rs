@@ -473,6 +473,11 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
             gone.notify_one();
             return std::future::pending().await;
         }
+        // An origin that takes no coded body, as one may not, answering 415
+        // as the proxy answers pi's coding when it won't take it.
+        "/plain-only" if parts.headers.contains_key("content-encoding") => Response::builder()
+            .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
+            .body(boxed(Full::new(Bytes::from_static(b"no coding here")))),
         _ => Response::builder()
             .status(StatusCode::CREATED)
             .header("x-origin-said", "echo")
@@ -885,6 +890,107 @@ fn request(host: &str, path: &str, body: &'static [u8]) -> Request<Full<Bytes>> 
         .header("content-length", body.len().to_string())
         .body(Full::new(Bytes::from_static(body)))
         .expect("a request")
+}
+
+/// A plain JSON body of `size` bytes, as a lend's, which codes well.
+fn a_plain_body(size: usize) -> &'static [u8] {
+    let turn = b"{\"role\":\"user\",\"content\":\"read the file and say what it does\"},";
+    let mut body = b"{\"messages\":[".to_vec();
+    while body.len() + turn.len() < size {
+        body.extend_from_slice(turn);
+    }
+    body.extend_from_slice(b"{}]}");
+    Box::leak(body.into_boxed_slice())
+}
+
+/// `body` asked of `path` as JSON, as a lender asks.
+fn json(host: &str, path: &str, body: &'static [u8]) -> Request<Full<Bytes>> {
+    let mut asked = request(host, path, body);
+    asked
+        .headers_mut()
+        .insert("content-type", "application/json".parse().expect("a value"));
+    asked
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn the_lends_plain_body_goes_coded_and_reads_back_whole() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let (_relay, lend) = Relay::start_lending(&format!("https://{host}"), &origin.roots, 1, &[]);
+    let plain = a_plain_body(64 * 1024);
+
+    let got = ask(&lend, json(&host, "/echo", plain)).await;
+
+    assert_eq!(
+        got.status,
+        StatusCode::CREATED,
+        "the lend's coded request wasn't answered"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    assert_eq!(handed.len(), 1, "the lend's request didn't go once");
+    let one = &handed[0];
+    let value = |name: &str| {
+        one.headers
+            .iter()
+            .find(|(named, _)| named == name)
+            .map(|(_, value)| value.clone())
+    };
+    assert_eq!(
+        value("content-encoding").as_deref(),
+        Some(&b"zstd"[..]),
+        "the lend's plain body didn't go coded"
+    );
+    assert!(
+        one.body.len() * 3 < plain.len(),
+        "a body that codes well went at {} of its {} bytes",
+        one.body.len(),
+        plain.len()
+    );
+    assert_eq!(
+        zstd::bulk::decompress(&one.body, plain.len()).expect("a zstd body"),
+        plain,
+        "the coded body doesn't read back as the lend's"
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_body_the_origin_wont_take_coded_goes_again_plain() {
+    let origin = origin().await;
+    let host = origin.address.to_string();
+    let relay = Relay::start(&format!("https://{host}"), &origin.roots, 1);
+    let plain = a_plain_body(4 * 1024);
+
+    let got = ask(&relay.socket, json(&host, "/plain-only", plain)).await;
+
+    assert_eq!(
+        (got.status, got.body.as_slice()),
+        (StatusCode::CREATED, plain),
+        "a body refused coded wasn't answered plain"
+    );
+    let handed = origin.handed.lock().expect("the record").clone();
+    let codings: Vec<bool> = handed
+        .iter()
+        .map(|one| {
+            one.headers
+                .iter()
+                .any(|(name, _)| name == "content-encoding")
+        })
+        .collect();
+    assert_eq!(
+        codings,
+        [true, false],
+        "it didn't go coded once, then plain once"
+    );
+    let said = relay.said();
+    assert!(
+        said.contains("the origin refused a body the relay coded, so it goes again plain"),
+        "the refused coding wasn't said: {said}"
+    );
+    assert_eq!(
+        as_cadence_counts(&said),
+        (0, 0),
+        "a coding refused and sent plain was counted as a reset or a 502: {said}"
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]
