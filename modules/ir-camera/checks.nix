@@ -43,13 +43,14 @@ onLinux {
         let
           found = lib.filter (match: match != null) (map (builtins.match pattern) (lines text));
           pick = if last then lib.last found else lib.head found;
+          suffix = toString (lib.last pick);
           scale = {
             "" = 1;
             s = 1;
             min = 60;
           };
         in
-        if found == [ ] then 0 else lib.toInt (lib.head pick) * scale.${toString (lib.last pick)} or 0;
+        if found == [ ] then 0 else lib.toInt (lib.head pick) * scale.${suffix} or 0;
       waited = seconds ".*/udevadm wait --timeout ([0-9]+)() .*" false (
         services.ir-camera-loopback.serviceConfig.ExecStart.text or ""
       );
