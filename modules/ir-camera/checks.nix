@@ -18,7 +18,10 @@ onLinux {
   # script has it, by a minute for what runs ahead of the wait. The device
   # exists only as udev tags the node for systemd under its name, and the
   # timeout reaches it only as a drop-in: written whole, the unit would
-  # replace the one udev makes.
+  # replace the one udev makes. Each rule naming the camera matches only a
+  # virtual device, so a USB device calling itself the same can't take the
+  # link face unlock reads, and one wants the relay, so a late device starts
+  # it.
   ir-camera-device-outlasts-udevs-wait =
     let
       machine =
@@ -37,6 +40,11 @@ onLinux {
       device = "dev-ir\\x2dcamera.device";
       unit = units.${device} or { };
       lines = text: map lib.trim (lib.splitString "\n" text);
+      rules = lib.filter (lib.hasInfix ''ATTR{name}=="IR Camera"'') (
+        lines machine.services.udev.extraRules
+      );
+      virtual = ''DEVPATH=="/devices/virtual/video4linux/*"'';
+      wants = ''ENV{SYSTEMD_WANTS}+="ir-camera.service"'';
       # The seconds the first match of pattern in text's lines gives, with
       # its unit, or of the last when last is set; 0 when none matches.
       seconds =
@@ -62,7 +70,8 @@ onLinux {
       (lib.concatStringsSep " " [
         "the IR camera's device, given ${toString allowed} s, doesn't outlast the loopback's"
         "${toString waited} s wait for udev by ${toString ahead} s, by a drop-in,"
-        "udev doesn't tag it for systemd,"
+        "udev doesn't tag it for systemd, a rule naming the camera matches more than"
+        "a virtual device, none wants the relay,"
         "or the relay doesn't bind to it and start after it"
       ])
       (
@@ -71,6 +80,9 @@ onLinux {
         && waited > 0
         && allowed >= waited + ahead
         && lib.hasInfix ''SYMLINK+="ir-camera", TAG+="systemd"'' machine.services.udev.extraRules
+        && rules != [ ]
+        && lib.all (lib.hasInfix virtual) rules
+        && lib.any (lib.hasInfix wants) rules
         && lib.elem device services.ir-camera.bindsTo
         && lib.elem device services.ir-camera.after
       );

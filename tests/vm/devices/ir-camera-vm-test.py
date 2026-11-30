@@ -192,6 +192,8 @@ def test_a_relay_whose_loopback_has_gone_waits_for_it(booted: BaseMachine) -> No
     # With the relay stopped and no job for it, the loopback's new device alone starts it.
     booted.succeed("systemctl stop ir-camera.service")
     booted.succeed("systemctl restart ir-camera-loopback.service")
-    booted.wait_for_unit("ir-camera.service")
+    # The relay's job comes only once systemd hears the new device from udev, which may be a
+    # moment after the restart returns, so it's waited for rather than read at once.
+    booted.wait_until_succeeds("systemctl is-active --quiet ir-camera.service", timeout=LETTING_GO)
     booted.wait_for_unit("ir-camera-holders.service")
     assert booted.succeed("cat /run/camera-holders/ir-camera") == ""
