@@ -20,9 +20,9 @@
 //! coded as zstd, as pi codes its own: the node's lend sends its bodies
 //! plain, since its lender reads each to charge it, and on 30 November
 //! they were 872 MB an hour up the uplink. One the origin won't take
-//! coded, answering 415, goes once more plain, and when the origin takes
-//! it plain none is coded for ten minutes after, as pi's own coding
-//! rests. It holds no credential and adds none: each request's own
+//! coded, answering 415, goes once more plain, and none is coded for ten
+//! minutes after, as pi's own coding rests, unless the origin refuses it
+//! plain too. It holds no credential and adds none: each request's own
 //! authorization goes as it came. A request
 //! naming any other host is refused with a 421 and goes nowhere.
 //!
@@ -510,7 +510,12 @@ struct Counts {
     /// uplink reads from its journal: how many, their bytes plain and the
     /// bytes that went for them, and how many the origin refused coded and
     /// was sent plain too. One coded that went nowhere, or went alone
-    /// plain, isn't among them, so an outage can't read as a saving.
+    /// plain, isn't among them, so an outage can't read as a saving. The
+    /// bytes that went count the whole body at each send, though a send
+    /// the origin refused as a stream may have taken none of it, so they
+    /// are at most what went: a saving read from them is never too large.
+    /// A refused body's plain bytes count once its plain answer comes, or
+    /// once it goes alone.
     coded: AtomicU64,
     coded_from: AtomicU64,
     coded_to: AtomicU64,
@@ -529,6 +534,13 @@ impl Counts {
         if let Some(line) = self.coding_line() {
             eprintln!("{line}");
         }
+    }
+
+    /// A refused body's `plain` bytes, sent plain once more after it went
+    /// coded.
+    fn sent_plain_too(&self, plain: usize) {
+        self.coded_to
+            .fetch_add(u64::try_from(plain).unwrap_or(u64::MAX), Ordering::Relaxed);
     }
 
     /// A plain body of `from` bytes that went to the origin as `to`.
@@ -1458,8 +1470,8 @@ pub struct Relay {
     /// Those of the lend's requests going alone now, each held until its
     /// answer has streamed or failed.
     alone_now: Arc<Connections>,
-    /// When the origin last refused a body coded and took it plain, so none
-    /// is coded for `CODING_RESTS_FOR` after.
+    /// When the origin last refused a body coded, so none is coded for
+    /// `CODING_RESTS_FOR` after, unless it refused that body plain too.
     coding_refused: Held<Option<Instant>>,
 }
 
@@ -2017,49 +2029,44 @@ impl Relay {
                 // Alone, it goes plain, as nothing alone would take a 415
                 // back to send it plain again.
                 Coded::GoesAlone => return self.alone(parts, whole, in_hand).await,
-                Coded::Refused(went) => refused = Some(went),
+                Coded::Refused(rested) => refused = Some(rested),
             }
         }
         let (answer, on_the_way, went) = match self.carry(parts, whole, lends).await {
             Ok(carried) => carried,
-            Err(NotCarried::GoesAlone) => return self.alone(parts, whole, in_hand).await,
+            Err(NotCarried::GoesAlone) => {
+                if refused.is_some() {
+                    self.counts.sent_plain_too(whole.len());
+                }
+                return self.alone(parts, whole, in_hand).await;
+            }
             Err(NotCarried::Answered(answer)) => return *answer,
         };
-        if let Some(coded_went) = refused {
-            self.took_plain(parts, whole.len(), coded_went + whole.len() * went, &answer);
+        if let Some(rested) = refused {
+            self.counts.sent_plain_too(whole.len() * went);
+            if answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE {
+                self.coding_goes_on(parts, rested);
+            }
         }
         answered(answer, on_the_way, in_hand)
     }
 
-    /// Counts a body of `plain` bytes the origin refused coded and was then
-    /// sent plain, `went` bytes in all, now that its plain answer has come.
-    /// The origin taking it plain says the coding was what it refused, so
-    /// coding rests for `CODING_RESTS_FOR`, as pi's own coding does; one
-    /// refused plain too was refused for something else, and coding goes on.
-    fn took_plain(
-        &self,
-        parts: &hyper::http::request::Parts,
-        plain: usize,
-        went: usize,
-        answer: &Response<Incoming>,
-    ) {
-        self.counts.coded(plain, went);
-        self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
-        if answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE {
-            eprintln!(
-                "model-relay: the origin refused {} plain too, so coding goes on",
-                parts.uri.path()
-            );
-            return;
-        }
-        *self
+    /// Lifts the rest a refused body's 415 began at `rested`, now the
+    /// origin has refused it plain too, which says it refused something
+    /// other than the coding. A rest begun since, by another body's
+    /// refusal, stands.
+    fn coding_goes_on(&self, parts: &hyper::http::request::Parts, rested: Instant) {
+        let mut refused = self
             .coding_refused
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+            .unwrap_or_else(PoisonError::into_inner);
+        if *refused == Some(rested) {
+            *refused = None;
+        }
+        drop(refused);
         eprintln!(
-            "model-relay: the origin took {} plain, so none is coded for {} s",
-            parts.uri.path(),
-            CODING_RESTS_FOR.as_secs(),
+            "model-relay: the origin refused {} plain too, so coding goes on",
+            parts.uri.path()
         );
     }
 
@@ -2121,11 +2128,12 @@ impl Relay {
     }
 
     /// Carries a request coded from a body of `plain` bytes, and says what
-    /// that came to, counting it when the origin answered it coded. A
-    /// refusal is read to its end before the request is ended, so the
-    /// stream closes as an answer rather than as a cancel; one that won't
-    /// end inside `REFUSAL_READ_WITHIN` is let go as a cancel, and counted
-    /// as one. A refused body is counted once its plain answer has come.
+    /// that came to, counting it once the origin answers it. The origin
+    /// refusing it coded rests coding for `CODING_RESTS_FOR`, as pi's own
+    /// coding does, and its refusal is read to its end before the request
+    /// is ended, so the stream closes as an answer rather than as a cancel;
+    /// one that won't end inside `REFUSAL_READ_WITHIN` is let go as a
+    /// cancel, and counted as one.
     async fn carry_coded(
         self: &Arc<Relay>,
         parts: &hyper::http::request::Parts,
@@ -2139,10 +2147,18 @@ impl Relay {
             Err(NotCarried::Answered(answer)) => return Coded::Answered(answer),
         };
         let went = coded_whole.len() * went;
+        self.counts.coded(plain, went);
         if answer.status() != StatusCode::UNSUPPORTED_MEDIA_TYPE {
-            self.counts.coded(plain, went);
             return Coded::Carried(answer, on_the_way);
         }
+        self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
+        // It rests at once, so no other body goes coded while this one
+        // waits on its plain answer, and stays rested if that never comes.
+        let rested = Instant::now();
+        *self
+            .coding_refused
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(rested);
         let read = tokio::time::timeout(
             REFUSAL_READ_WITHIN,
             Limited::new(answer.into_body(), REFUSAL_AT_MOST).collect(),
@@ -2153,11 +2169,12 @@ impl Relay {
         }
         eprintln!(
             "model-relay: the origin refused {} coded, {} bytes from {plain}, so it goes again \
-             plain",
+             plain and none is coded for {} s",
             parts.uri.path(),
             coded_whole.len(),
+            CODING_RESTS_FOR.as_secs(),
         );
-        Coded::Refused(went)
+        Coded::Refused(rested)
     }
 
     /// Sends the lend's request once on a connection opened for it alone,
@@ -2380,7 +2397,8 @@ impl Relay {
                         self.counts.again.fetch_add(1, Ordering::Relaxed);
                     }
                     // It went once, and once before on the connection
-                    // that reset it, if one did.
+                    // that reset it, if one did; that send counts whole,
+                    // though one refused as a stream may have taken none.
                     break Ok((answer, on_the_way, 1 + usize::from(reset_on.is_some())));
                 }
                 Err(failed) => {
@@ -3214,9 +3232,9 @@ enum Coded {
     Answered(Box<Response<Body>>),
     /// The lend's, which goes alone, plain.
     GoesAlone,
-    /// The origin refused it coded, after this many bytes went, so it goes
-    /// plain.
-    Refused(usize),
+    /// The origin refused it coded, so it goes plain, and coding rests
+    /// from this instant.
+    Refused(Instant),
 }
 
 /// The request `parts` names with its body `whole`, made afresh each time
