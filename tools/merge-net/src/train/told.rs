@@ -10,11 +10,19 @@
 //! `mycelium send` as the rider lands or falls, and keeps each in
 //! `train/told.jsonl`, saying whether it went. A rider with no address,
 //! asked outside a session, is told nothing, as before.
+//!
+//! Each send runs on a thread of its own, so the train never waits on the
+//! mesh inside a landing, which merges from outside wait out: a mesh that
+//! doesn't answer would otherwise hold main 20 seconds a rider. The train
+//! waits for its sends ([`settle`]) only as it ends or hands over, each
+//! bounded by `timeout`.
 
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
+use std::thread::JoinHandle;
 
 use serde_json::json;
 
@@ -31,8 +39,12 @@ const MYCELIUM: &str = "mycelium";
 #[cfg(test)]
 const MYCELIUM: &str = "/nonexistent/mycelium";
 
-/// How long `mycelium send` may take before the train goes on untold.
-const WAITED: &str = "20";
+/// How long `mycelium send` may take before it's stopped untold, and how
+/// long one that won't stop then has before it's killed.
+const WAITED: [&str; 3] = ["-k", "5", "20"];
+
+/// The sends still running, waited for by [`settle`].
+static SENDING: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 
 /// The mesh address of whoever asks `ready` now, if any.
 pub(super) fn asker() -> Option<String> {
@@ -61,19 +73,42 @@ pub(super) fn landed_word(head: &str, branch: &str, landed: &str) -> String {
     )
 }
 
-/// What a rider at `head` from `branch` is told as it falls, `why`.
+/// What a rider at `head` from `branch` is told as it falls, `why`. It
+/// gives no next step, since the why says it where one differs: a rider
+/// the train reverted lands again only through a revert of the revert,
+/// and asking `ready` of it would gate it alone for nothing.
 pub(super) fn fell_word(head: &str, branch: &str, why: &str) -> String {
     format!(
-        "merge-net's train let {branch} at {} fall, so it runs again alone: {why}. Ask \
-         `merge-net ready` of it again to start that run.",
+        "merge-net's train let {branch} at {} fall, and it has left the train: {why}.",
         short(head)
     )
 }
 
 /// Tell `to` `text` on the mesh, keeping it in the train's record under
-/// `root`.
+/// `root`, on a thread of its own.
 pub(super) fn tell(root: &Path, to: Option<&str>, text: &str) {
-    tell_by(root, &[MYCELIUM], to, text);
+    let Some(to) = to else {
+        return;
+    };
+    let (root, to, text): (PathBuf, String, String) = (root.into(), to.into(), text.into());
+    let sending = std::thread::spawn(move || tell_by(&root, &[MYCELIUM], Some(&to), &text));
+    SENDING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(sending);
+}
+
+/// Wait for every send still running, so none is cut short as the train
+/// ends or hands over.
+pub(super) fn settle() {
+    let sending = std::mem::take(
+        &mut *SENDING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    for send in sending {
+        let _ = send.join();
+    }
 }
 
 /// Tell `to` `text` by `program`, its words before `send`, as
@@ -83,7 +118,7 @@ fn tell_by(root: &Path, program: &[&str], to: Option<&str>, text: &str) {
         return;
     };
     let sent = Command::new("timeout")
-        .arg(WAITED)
+        .args(WAITED)
         .args(program)
         .args(["send", "--from", "merge-net", "--intent", "fyi"])
         .args(["--text", text, &format!("peer.{to}")])
@@ -137,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rider_is_told_what_landed_it_or_why_it_fell_and_each_telling_is_kept() {
+    fn a_telling_goes_as_mycelium_takes_it_and_each_is_kept_saying_whether_it_went() {
         let root = super::super::tests::root("told-by");
         std::fs::create_dir_all(folder(&root)).unwrap();
         let heard = root.join("heard");

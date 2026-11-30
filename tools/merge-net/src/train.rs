@@ -518,6 +518,7 @@ pub fn ride(url: &str) -> Result<ExitCode, String> {
     let ridden = ride_from(&root, url);
     right_of_way::run_ends(&root);
     way(&root, &Ended::Otherwise);
+    told::settle();
     ridden
 }
 
@@ -544,6 +545,8 @@ fn go_on_as_installed(root: &Path) {
             "merge-net: another merge-net is installed, so the train goes on as {}",
             newer.display()
         );
+        // The build it goes on as holds none of this one's sends.
+        told::settle();
         println!("merge-net: {}, so it goes on as it is", hand_over(&newer));
     }
 }

@@ -140,6 +140,25 @@ fn pathdiff(path: &Path, from: &Path) -> PathBuf {
     relative.join(path.strip_prefix("/").unwrap())
 }
 
+/// Whom the train under `root` told what, once its sends end, in the
+/// order of whom, since each goes on a thread of its own.
+fn told(root: &Path) -> Vec<(String, String)> {
+    told::settle();
+    let kept = fs::read_to_string(folder(root).join("told.jsonl")).unwrap();
+    let mut told: Vec<(String, String)> = kept
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .map(|line| {
+            (
+                line["to"].as_str().unwrap().to_owned(),
+                line["text"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect();
+    told.sort();
+    told
+}
+
 fn rider(head: &str, at: u64) -> Rider {
     Rider {
         head: head.to_owned(),
@@ -308,8 +327,14 @@ fn a_train_that_gives_up_makes_every_rider_fall_saying_why() {
 #[test]
 fn a_partial_landing_keeps_the_landed_drops_the_refused_and_seats_the_rest() {
     let root = root("partly");
-    for (head, at) in [("a1", 10), ("b2", 20), ("c3", 30)] {
-        board(&root, &rider(head, at)).unwrap();
+    for (head, at, tell) in [
+        ("a1", 10, Some("cgfuht")),
+        ("b2", 20, Some("ncfyok")),
+        ("c3", 30, None),
+    ] {
+        let mut rider = rider(head, at);
+        rider.tell = tell.map(str::to_owned);
+        board(&root, &rider).unwrap();
     }
     let merged: Vec<String> = ["a1", "b2", "c3"].map(str::to_owned).into();
     let landing = Landing::Partly {
@@ -329,6 +354,20 @@ fn a_partial_landing_keeps_the_landed_drops_the_refused_and_seats_the_rest() {
     assert!(
         why.contains("is a draft") && why.contains("the rider before it landed as m1"),
         "the refused rider wasn't told why, and that the one before it stays: {why}"
+    );
+    assert_eq!(
+        told(&root),
+        [
+            (
+                "cgfuht".to_owned(),
+                told::landed_word("a1", "jitsusama/a1", "m1")
+            ),
+            (
+                "ncfyok".to_owned(),
+                told::fell_word("b2", "jitsusama/b2", &why)
+            ),
+        ],
+        "the landed rider's asker wasn't told it landed and the refused one's that it fell"
     );
     let kept: Vec<Value> = fs::read_to_string(folder(&root).join("landed.jsonl"))
         .unwrap()
@@ -423,19 +462,8 @@ fn each_rider_with_an_asker_is_told_it_landed_or_fell_and_one_without_isnt() {
         &mut Splitting::default(),
     );
     fall(&root, "c3", "it conflicts with main").unwrap();
-    let kept = fs::read_to_string(folder(&root).join("told.jsonl")).unwrap();
-    let told: Vec<(String, String)> = kept
-        .lines()
-        .map(|line| serde_json::from_str::<Value>(line).unwrap())
-        .map(|line| {
-            (
-                line["to"].as_str().unwrap().to_owned(),
-                line["text"].as_str().unwrap().to_owned(),
-            )
-        })
-        .collect();
     assert_eq!(
-        told,
+        told(&root),
         [
             (
                 "cgfuht".to_owned(),
