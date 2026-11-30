@@ -298,6 +298,9 @@ struct Spending {
     asked: u64,
     /// Its tokens answered at most: its `max_tokens`.
     answered: u64,
+    /// Whether it asks its answer streamed, whose head comes before any
+    /// token of it is made.
+    streamed: bool,
 }
 
 /// How many requests a lend's machine may make a day, and what a model's
@@ -1173,12 +1176,24 @@ async fn lent(
 /// whole whose upstream stated its tokens asked, as a stream's
 /// `message_start` does, those at their own prices and its `max_tokens`
 /// answered, since it may have been made whole upstream but never runs
-/// past its most; and otherwise all it reserved, as an answer cut short
-/// before it stated them or whole but never saying what it used.
+/// past its most; for a streamed one whose upstream never answered, as
+/// one its borrower let go or the node's stop cut while it waited, its
+/// asking alone ([`Price::unanswered`]); and otherwise all it reserved,
+/// as an answer cut short before it stated them or whole but never
+/// saying what it used.
+///
+/// An unanswered call charged all it reserved was charged every byte
+/// as a token at the dearest rate and its `max_tokens` besides: on 29
+/// November, 15,455 calls let go so came to $81,554 of a day's $106,832
+/// tallied, against $14,363 for 64,720 answered, and nodes met a cap
+/// they hadn't spent.
 fn charged(ended: &Ended, used: &Used, spending: Spending) -> u64 {
     let Ended::Whole = ended else {
         return match used.meter.as_ref().and_then(Meter::asked) {
             Some(asked) => spending.price.cut_short(asked, spending.answered),
+            None if spending.streamed && used.status.is_none() => {
+                spending.price.unanswered(spending.asked)
+            }
             None => spending.reserved,
         };
     };
@@ -1543,6 +1558,9 @@ fn spending(
                 ),
             )
         })?;
+    let streamed = modelled
+        .as_ref()
+        .is_some_and(|modelled| modelled.stream == Some(true));
     let most = modelled
         .and_then(|modelled| modelled.max_tokens)
         .ok_or_else(|| refused(400, "a model's request names no max_tokens"))?;
@@ -1566,6 +1584,7 @@ fn spending(
         price,
         asked,
         answered: most,
+        streamed,
     })
 }
 
@@ -1575,6 +1594,7 @@ fn spending(
 struct Modelled {
     model: Option<String>,
     max_tokens: Option<u64>,
+    stream: Option<bool>,
 }
 
 /// Whether `said` can stand in a request's head as it is: printable,

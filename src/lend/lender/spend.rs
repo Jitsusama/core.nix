@@ -100,6 +100,22 @@ impl Price {
         ])
     }
 
+    /// What a streamed request its upstream never answered is charged, in
+    /// millionths of a dollar: each of the `asked` bytes of its body as a
+    /// token read from the cache, and none answered. A stream's head comes
+    /// before any token of its answer is made, so none was; what its
+    /// upstream read of the asking, if any, a session's request mostly
+    /// reads from the cache, as it asks again all it asked before. It is
+    /// a fair charge, not a bound: an asking read whole and uncached costs
+    /// more, and it is let stand short rather than charge every call let
+    /// go as though it were. A price that isn't one charges everything.
+    pub(super) fn unanswered(self, asked: u64) -> u64 {
+        let Some(rates) = self.rates() else {
+            return u64::MAX;
+        };
+        micros(&[(rates.cache_read, asked)])
+    }
+
     /// What an answer cut short can have cost, in millionths of a dollar:
     /// the tokens its upstream said were `asked`, each at its own price,
     /// and its `most` tokens answered, as no answer runs past its most. A
