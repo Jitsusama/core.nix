@@ -66,7 +66,7 @@ fn machines_gone_down_at_once_are_one_notice_and_one_finding_for_each() {
         panic!("machines gone down at once weren't one notice: {notices:?}");
     };
     assert!(
-        notice.title == "3 machines"
+        notice.title == "3 machines: alpha, beta, gamma"
             && notice.urgency == "critical"
             && MACHINES
                 .iter()
@@ -106,10 +106,36 @@ fn machines_gone_down_at_once_are_one_notice_and_one_finding_for_each() {
 }
 
 #[test]
+fn groups_gone_down_apart_are_titled_apart_so_neither_folds_the_other() {
+    let gone = |machines: &[&str]| -> Vec<Tell> {
+        machines
+            .iter()
+            .map(|machine| Tell::Down {
+                machine: (*machine).to_owned(),
+                realm: "work".to_owned(),
+                minutes: 10,
+            })
+            .collect()
+    };
+    let (first, second) = (gone(&["alpha", "beta"]), gone(&["gamma", "delta"]));
+    let titles = [
+        gone_notice(&first.iter().collect::<Vec<_>>()).title,
+        gone_notice(&second.iter().collect::<Vec<_>>()).title,
+    ];
+    assert_eq!(
+        titles,
+        ["2 machines: alpha, beta", "2 machines: gamma, delta"],
+        "two groups' notices shared a title, so the daemon would fold the first one's alarm \
+         into the second"
+    );
+}
+
+#[test]
 fn machines_back_replace_their_shared_notice_naming_any_still_down() {
     let (mut told, tells) = all_gone();
     let fine = |_: &str, _: String| Ok::<(), ()>(());
-    let first = tell(&tells, &mut told, "ORCH", |_| None, |_| Some(42), fine);
+    let owner = |key: &str| (key == "down:beta").then(|| "OWNER".to_owned());
+    let first = tell(&tells, &mut told, "ORCH", owner, |_| Some(42), fine);
     assert_eq!(first, Ok(()), "a send that couldn't fail failed");
     let back = due(
         &read(&["alpha", "beta"], false),
@@ -118,11 +144,22 @@ fn machines_back_replace_their_shared_notice_naming_any_still_down() {
         &mut told,
         NOW + 25 * 60,
     );
+    let mut promised = told.clone();
+    assert_eq!(
+        tell(&back, &mut promised, "ORCH", |_| None, |_| Some(0), fine),
+        Ok(()),
+        "a send that couldn't fail failed"
+    );
+    assert_eq!(
+        promised.machines["gamma"].notice,
+        Some(42),
+        "the promise's stand-in id took the place of the notice still showing gamma"
+    );
     let notices = RefCell::new(Vec::new());
     let findings = RefCell::new(Vec::new());
     let notify = |shown: &Notice| {
         notices.borrow_mut().push(shown.clone());
-        Some(42)
+        Some(43)
     };
     let send = |to: &str, text: String| {
         findings.borrow_mut().push(format!("{to}: {text}"));
@@ -148,12 +185,18 @@ fn machines_back_replace_their_shared_notice_naming_any_still_down() {
         "the shared notice wasn't kept critical for the machine still down: {notice:?}"
     );
     assert_eq!(
+        told.machines["gamma"].notice,
+        Some(43),
+        "the machine still down didn't take the id of the notice that replaced its own"
+    );
+    assert_eq!(
         findings.take(),
         [
             "ORCH: 2 machines read ready again, after time down: alpha after 20 min, beta after \
-          20 min."
+          20 min.",
+            "OWNER: beta reads ready again, after 20 min down."
         ],
-        "machines back at once weren't one finding"
+        "machines back at once weren't one finding each, an owner hearing only of its own"
     );
     let last = due(
         &read(&MACHINES, false),
@@ -174,7 +217,7 @@ fn machines_back_replace_their_shared_notice_naming_any_still_down() {
             .map(|shown| (shown.replaces, shown.urgency, shown.body.as_str()))
             .collect::<Vec<_>>(),
         [(
-            Some(42),
+            Some(43),
             "normal",
             "Back after 25 min, and its work carries on."
         )],

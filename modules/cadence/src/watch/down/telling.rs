@@ -118,7 +118,9 @@ pub fn tell<E>(
             .filter(|(_, spell)| spell.notice == Some(id))
             .map(|(machine, _)| machine.clone())
             .collect();
-        let shown = notify(&back_notice(&back, &still, id));
+        // No notice is numbered 0, so a 0, as the promise's stand-in for
+        // notify gives, never takes the place of the id they're shown by.
+        let shown = notify(&back_notice(&back, &still, id)).filter(|&new| new != 0);
         for machine in &still {
             told.machines.entry(machine.clone()).or_default().notice = shown.or(Some(id));
         }
@@ -201,12 +203,15 @@ pub(super) fn back_notice(back: &[&Tell], still: &[String], id: u32) -> Notice {
     }
 }
 
-/// A notice's title for `machines`: one by its name, several by how many.
+/// A notice's title for `machines`: one by its name, several by how many
+/// and each name. The notices daemon folds a new notice into an open one
+/// of the same title, so a title shared by two groups would close the
+/// first one's alarm while its machines are still down.
 fn titled<'a>(machines: impl IntoIterator<Item = &'a str>) -> String {
     let machines: Vec<&str> = machines.into_iter().collect();
     match machines.as_slice() {
         [one] => (*one).to_owned(),
-        many => format!("{} machines", many.len()),
+        many => format!("{} machines: {}", many.len(), many.join(", ")),
     }
 }
 
