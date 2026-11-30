@@ -1131,8 +1131,9 @@ impl Chooser {
     /// Each access point found worse on a trusted network, to keep past a
     /// restart of wifid, where any changed since this was last asked: a
     /// point found worse, forgotten by a trial standing, lifted as a
-    /// shared spell's (`weigh_back`), or past `SPURNED_MOST`. Another network's are left out, as which access
-    /// points a machine was near, and when, would say where it has been.
+    /// shared spell's (`weigh_back`), or past `SPURNED_MOST`. Another
+    /// network's are left out, as which access points a machine was near,
+    /// and when, would say where it has been.
     pub fn found_worse(&mut self) -> Option<Vec<FoundWorse>> {
         if !std::mem::take(&mut self.keeping.changed) {
             return None;
