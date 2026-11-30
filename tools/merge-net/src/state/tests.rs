@@ -114,6 +114,41 @@ fn the_budget_leaves_the_logs_the_net_still_reads() {
     );
 }
 
+// A failure a quarantine excused makes no finding, yet its owner reads
+// its log to name the case's cause, so the budget leaves it; a pass's
+// and a plain failure's go as before.
+#[test]
+fn the_budget_leaves_an_excused_failures_log() {
+    let state = state("excused-kept");
+    let now = SystemTime::now();
+    let written = |name: &str| log_aged(&state, now, name, Duration::from_hours(48), 40);
+    let excused = written("aaaaaaaaaaaa-vm-a-1.log");
+    let passed = written("bbbbbbbbbbbb-vm-a-1.log");
+    let failed = written("cccccccccccc-vm-a-1.log");
+    for (commit, ran, code, log) in [
+        ("a", Ran::Passed, Some(1), &excused),
+        ("b", Ran::Passed, Some(0), &passed),
+        ("c", Ran::Failed, Some(1), &failed),
+    ] {
+        state
+            .record(&commit.repeat(40), "vm-a", ran, code, log, 40)
+            .expect("the run");
+    }
+    assert_eq!(
+        state.age_out_logs(now, 0),
+        Aged { old: 0, over: 2 },
+        "not just the pass's and the plain failure's logs went for the budget"
+    );
+    assert!(
+        excused.exists(),
+        "an excused failure's log went for the budget"
+    );
+    assert!(
+        !passed.exists() && !failed.exists(),
+        "a log no finding or quarantine names stayed past the budget"
+    );
+}
+
 #[test]
 fn the_budget_leaves_the_logs_a_kept_job_or_a_finding_names() {
     let state = state("still-told");
