@@ -56,10 +56,11 @@ pub fn keep(root: &Path, head: &str, records: &[String]) -> std::io::Result<()> 
     }
     let marks = root.join("macs");
     if marks.is_file() {
-        let note = fs::read_to_string(&marks).unwrap_or_default();
+        let note = fs::read_to_string(&marks)
+            .map(|note| note.trim().to_owned())
+            .unwrap_or_else(|error| format!("its note couldn't be read: {error}"));
         return Err(std::io::Error::other(format!(
-            "Mac comparisons are held: {}",
-            note.trim()
+            "Mac comparisons are held: {note}"
         )));
     }
     fs::create_dir_all(marks)?;
@@ -261,15 +262,15 @@ mod tests {
         fs::create_dir_all(&root).expect("the state wasn't made");
         fs::write(root.join("macs"), "held for a reboot\n").expect("the note wasn't written");
         let said = keep(&root, "cccc", &[skip(MAC, "away", 2)]).map_err(|error| error.to_string());
-        let marked = skipped_at(&root, "cccc");
+        let kept = fs::read_to_string(root.join("macs")).ok();
         let _ = fs::remove_dir_all(&root);
         assert_eq!(
-            (said, marked),
+            (said, kept),
             (
                 Err("Mac comparisons are held: held for a reboot".to_owned()),
-                false
+                Some("held for a reboot\n".to_owned())
             ),
-            "a held mark didn't say the hold's words, or marked the head"
+            "a held mark didn't say the hold's words, or didn't leave the hold as it was"
         );
     }
 
