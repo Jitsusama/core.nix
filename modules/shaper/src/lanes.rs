@@ -430,26 +430,14 @@ impl Lanes {
             }
             self.dropped = (straight.dropped, inside.dropped);
         }
-        let (beside, within) = (
-            straight.waiting(self.lately(self.pressed_at.0)),
-            inside.waiting(self.lately(self.pressed_at.1)),
-        );
         // The nodes' floor comes off first, never past half the rate nor
         // into what Joel needs on his two lanes; the three lanes share
-        // what it leaves. While agents wait their quarter comes off what
-        // it leaves too, so Joel's needs must fit in the other three
-        // quarters of it: capped at what Joel needs alone, the quarter
-        // came out of him (#7591's round 1, F72 and F73).
+        // what it leaves.
         let joel_needs = need(seen.joel_straight) + need(seen.joel_vpn);
-        let joel_room = if beside || within {
-            joel_needs / (1.0 - AGENTS_FLOOR)
-        } else {
-            joel_needs
-        };
         let nodes = seen
             .nodes
             .min(seen.rate / 2.0)
-            .min(seen.rate - joel_room)
+            .min(seen.rate - joel_needs)
             .max(0.0);
         let rate = seen.rate - nodes;
         if rate <= 0.0 {
@@ -459,8 +447,19 @@ impl Lanes {
             self.due = 0.0;
             return Split::default();
         }
+        let (beside, within) = (
+            straight.waiting(self.lately(self.pressed_at.0)),
+            inside.waiting(self.lately(self.pressed_at.1)),
+        );
+        // Waiting agents' quarter comes last, after Joel and the nodes:
+        // it is at most what his needs leave of the rate past the nodes.
+        // Taken whole, it came out of him whenever the nodes' floor and his
+        // needs filled more than three quarters of the rate (#7591's
+        // round 1, F72 and F73), and taken from the nodes it would let
+        // agents' own backlog move the tunnels Joel's remote sessions
+        // ride (#7675's round 1, F4).
         let floor = if beside || within {
-            rate * AGENTS_FLOOR
+            (rate * AGENTS_FLOOR).min(rate - joel_needs).max(0.0)
         } else {
             0.0
         };
@@ -3518,43 +3517,70 @@ mod tests {
         );
     }
 
-    // With agents waiting their quarter comes off what the nodes' floor
-    // leaves, so the floor leaves room for that quarter as well as what
-    // Joel needs, or the quarter comes out of him.
+    // Waiting agents' quarter comes after Joel and the nodes: it never
+    // comes out of what Joel needs, and agents' own backlog never moves the
+    // nodes' floor.
     #[test]
-    fn the_nodes_floor_leaves_joel_whole_beside_waiting_agents() {
-        let busy = Seen {
-            rate: 10_800.0,
-            nodes: 4_500.0,
-            ..seen((4_000.0, 0.0), (waiting(4), Agents::default()))
+    fn waiting_agents_take_their_quarter_after_joel_and_the_nodes() {
+        let split = |joel: (f64, f64), agents: (Agents, Agents)| {
+            let busy = Seen {
+                rate: 10_800.0,
+                nodes: 4_500.0,
+                ..seen(joel, agents)
+            };
+            Lanes::default().split(&busy, 1.0)
         };
-        let split = Lanes::default().split(&busy, 1.0);
-        let joel_needs = need(4_000.0) + need(0.0);
+        let quiet = (Agents::default(), Agents::default());
+        // Joel needs 5,800 straight and 1,000 inside: the nodes keep the
+        // 4,000 that leaves, waiting agents or not, and agents get nothing
+        // held for them.
+        for agents in [
+            quiet,
+            (waiting(4), Agents::default()),
+            (waiting(4), waiting(4)),
+        ] {
+            let got = split((4_000.0, 0.0), agents);
+            assert!(
+                near(got.nodes, 4_000.0),
+                "the nodes took {} with agents {agents:?}",
+                got.nodes
+            );
+            assert!(
+                got.joel >= 5_800.0 - 1.0 && got.vpn >= 1_000.0 - 1.0,
+                "Joel got {} straight and {} inside of 5,800 and 1,000",
+                got.joel,
+                got.vpn
+            );
+        }
+        // Busy inside the VPN with its agents waiting, Joel needs 3,400
+        // there and 1,000 straight: the nodes keep their 4,500, and agents
+        // keep their whole quarter of the 6,300 that leaves, 1,575, since
+        // Joel's 4,400 fits beside it.
+        let inside = split((0.0, 2_000.0), (Agents::default(), waiting(4)));
         assert!(
-            near(split.nodes, 10_800.0 - joel_needs / (1.0 - AGENTS_FLOOR)),
-            "the nodes took {} beside waiting agents while Joel needed {joel_needs}",
-            split.nodes
+            near(inside.nodes, 4_500.0),
+            "the nodes took {} with agents waiting inside",
+            inside.nodes
         );
         assert!(
-            split.joel >= need(4_000.0) - 1.0,
-            "Joel's straight lane got {} of the {} he needs",
-            split.joel,
-            need(4_000.0)
+            inside.vpn >= 3_400.0 + 1_575.0 - 1.0 && inside.joel >= 1_000.0 - 1.0,
+            "the VPN got {} of Joel's 3,400 and agents' 1,575, Joel straight {}",
+            inside.vpn,
+            inside.joel
+        );
+        // Busy on both, Joel needs 5,800 and 2,200: the nodes keep 2,800
+        // and both his lanes are whole beside agents waiting on both.
+        let both = split((4_000.0, 1_000.0), (waiting(4), waiting(4)));
+        assert!(
+            near(both.nodes, 2_800.0),
+            "the nodes took {} with Joel busy on both lanes",
+            both.nodes
         );
         assert!(
-            split.agents >= (10_800.0 - split.nodes) * AGENTS_FLOOR - 1.0,
-            "agents straight got {} of their quarter",
-            split.agents
-        );
-        let calm = Seen {
-            agents_straight: Agents::default(),
-            ..busy
-        };
-        let calm = Lanes::default().split(&calm, 1.0);
-        assert!(
-            near(calm.nodes, 10_800.0 - joel_needs),
-            "with no agent waiting the nodes took {}, not all Joel leaves",
-            calm.nodes
+            both.joel >= 5_800.0 - 1.0 && both.vpn >= 2_200.0 - 1.0,
+            "Joel got {} straight and {} inside of 5,800 and 2,200",
+            both.joel,
+            both.vpn
         );
     }
 
