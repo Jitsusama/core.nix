@@ -34,6 +34,12 @@ pub struct Shown {
     /// its word: its questions stay, and a reply before would bring it back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fell_at: Option<i64>,
+    /// When the first word of this run naming a change judged merged was
+    /// said, in seconds, from which it waits on a switch: a later reply
+    /// naming another doesn't restart the wait, so replies can't hold a
+    /// red line off late for good.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merged_at: Option<i64>,
 }
 
 impl Shown {
@@ -44,6 +50,7 @@ impl Shown {
             && self.ended.is_none()
             && self.red_at.is_none()
             && self.fell_at.is_none()
+            && self.merged_at.is_none()
     }
 
     /// Whether the hour ended its run on a fall while it was back, so the
@@ -55,8 +62,9 @@ impl Shown {
     }
 
     /// Whether the line waits only on a change its owner named going live
-    /// here at `now`, in seconds: merged, not yet running, and named within
-    /// `LIVE_WITHIN`, so it never goes late.
+    /// here at `now`, in seconds: merged, not yet running, and within
+    /// `LIVE_WITHIN` of the run's first merged change named, so it never
+    /// goes late.
     #[must_use]
     pub fn awaits_switch(&self, now: i64) -> bool {
         self.word.as_ref().is_some_and(|word| {
@@ -66,7 +74,7 @@ impl Shown {
                     live: Live::Merged,
                     ..
                 }
-            ) && now < word.at + LIVE_WITHIN
+            ) && now < self.merged_at.unwrap_or(word.at) + LIVE_WITHIN
         })
     }
 }

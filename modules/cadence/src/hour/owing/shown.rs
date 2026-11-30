@@ -172,6 +172,7 @@ pub(super) fn close(entry: &mut Entry, back: Back, date: &str, now: i64) {
                 // questions stay, so its owner can still name the real
                 // fix, and `hear` takes only a reply sent after the fall.
                 entry.shown.word = None;
+                entry.shown.merged_at = None;
                 entry.shown.fell_at = Some(now);
             }
             return;
@@ -559,11 +560,14 @@ pub fn judge(ledger: &mut [Entry], live: &BTreeMap<(String, i64), Live>) {
         let filed = filed_at(entry);
         if let Some(Word {
             said: Said::Change { text, live: was },
-            ..
+            at,
         }) = entry.shown.word.as_mut()
             && let Some(now) = live.get(&(text.clone(), filed))
         {
             *was = *now;
+            if *now == Live::Merged {
+                entry.shown.merged_at.get_or_insert(*at);
+            }
         }
     }
 }
