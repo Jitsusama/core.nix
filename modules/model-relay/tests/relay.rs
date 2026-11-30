@@ -1312,10 +1312,19 @@ async fn a_request_reset_then_told_to_calm_down_is_a_502() {
         2,
         "a request reset wasn't sent once more, or was sent more"
     );
+    // The 502 is said on the reset that told it to calm down, not on some
+    // other line of the log.
     let said = relay.said();
     assert!(
-        said.contains("pi is answered 502"),
-        "a request told to calm down as it went again wasn't said as a 502: {said}"
+        said.lines().any(|line| {
+            line.contains("the origin reset a request on connection ")
+                && line.contains(
+                    ": http2 error: stream error received: detected excessive load generating \
+                     behavior; pi is answered 502",
+                )
+        }),
+        "a request told to calm down as it went again wasn't said as a 502 on its reset: \
+         {said}"
     );
 }
 
@@ -1927,17 +1936,28 @@ async fn a_request_the_origin_resets_twice_goes_direct_and_retires_its_connectio
         said.contains("the origin reset a request on connection 0.0, so it's retired"),
         "the reset, or the connection it came on, went unsaid: {said}"
     );
-    assert!(
-        said.contains(&format!(
-            "so it's retired, its {} bytes handed over ",
+    // Each reset says its own body's size and how long since it went,
+    // straight after how its connection fared, so a size or a time from
+    // another line can't pass for it.
+    for (connection, fared) in [
+        ("0.0", "so it's retired"),
+        ("0.1", "kept, as one was retired lately"),
+    ] {
+        let opens = format!(
+            "connection {connection}, {fared}, its {} bytes handed over ",
             SECRET_BODY.len()
-        )),
-        "a reset didn't say the size of the body that went: {said}"
-    );
-    assert!(
-        said.contains("connection 0.1, kept, as one was retired lately"),
-        "the second reset's connection wasn't said as kept: {said}"
-    );
+        );
+        let before = said
+            .lines()
+            .find_map(|line| line.split_once(opens.as_str()))
+            .and_then(|(_, rest)| rest.split_once(" s before, after "))
+            .and_then(|(seconds, _)| seconds.parse::<f64>().ok());
+        assert!(
+            before.is_some_and(|seconds| seconds < LISTENS_WITHIN.as_secs_f64()),
+            "the reset on {connection} didn't say its body's size and a time since it went \
+             within the test's own: {said}"
+        );
+    }
     assert!(
         said.contains("pi goes directly") && !said.contains("pi is answered 502"),
         "a request reset twice wasn't said as sent direct: {said}"
@@ -2792,7 +2812,7 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
     let host = origin.address.to_string();
     let relay = Relay::start(&format!("https://{host}"), &origin.roots, 2);
 
-    let got = ask(&relay.socket, request(&host, "/calm-down", b"")).await;
+    let got = ask(&relay.socket, request(&host, "/calm-down", b"hello")).await;
 
     assert_eq!(
         got.status,
@@ -2804,11 +2824,22 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
         1,
         "a request reset saying to calm down was sent again"
     );
+    // One line says it all, in the words CADENCE's fixtures copy, so an h2
+    // that rewords its reason or a change to how causes are joined fails
+    // here rather than leaving those fixtures reading a line no journal
+    // holds.
     let said = relay.said();
     assert!(
-        said.contains("the origin reset a request on connection 0.0, so it's retired")
-            && said.contains("pi is answered 502"),
-        "the reset went unsaid: {said}"
+        said.lines().any(|line| {
+            line.contains(
+                "the origin reset a request on connection 0.0, so it's retired, its 5 bytes \
+                 handed over ",
+            ) && line.contains(
+                " cancelled on it: http2 error: stream error received: detected excessive load \
+                 generating behavior; pi is answered 502",
+            )
+        }),
+        "the reset wasn't said on one line with its size, its cause and its 502: {said}"
     );
 }
 
