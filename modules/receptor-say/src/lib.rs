@@ -259,7 +259,9 @@ impl Speaker {
             }
             if Instant::now() >= deadline {
                 // Killing one already gone fails, and waiting reaps it
-                // either way, so neither failure changes what's said.
+                // either way, so neither failure changes what's said. Only
+                // mycelium itself is killed, not a group: its say starts no
+                // program of its own, so this stops all of it.
                 let _ = child.kill();
                 let _ = child.wait();
                 return Err(format!(
