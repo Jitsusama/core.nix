@@ -288,14 +288,17 @@ def still_there(pid: int) -> bool:
 
 
 def runs_a_host(line: bytes) -> bool:
-    """Say whether a command line is a pi host's: node, its own flags, then a host's entry.
+    """Say whether a command line is a pi host's: a node, its own flags, then a host's entry.
+
+    A node may be named for its version, as node22 is, so any program whose name begins
+    with node counts.
 
     A unit gives each of node's flags its value after `=`, so the first word past them is the
     program node runs; one that names the entry anywhere else, an editor's or a later
     argument, runs no host.
     """
     program, *words = line.split(b"\0")
-    if program.rsplit(b"/", 1)[-1] != b"node":
+    if not program.rsplit(b"/", 1)[-1].startswith(b"node"):
         return False
     script = next((word for word in words if not word.startswith(b"-")), b"")
     return script.endswith(HOST_ENTRIES)

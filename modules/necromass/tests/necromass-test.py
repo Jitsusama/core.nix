@@ -774,6 +774,12 @@ def a_torn_roster_ends_nothing_a_host_with_node_flags_owns(machine: Machine) -> 
     torn_roster_ends_nothing(machine, None)
 
 
+def a_torn_roster_ends_nothing_a_host_on_a_versioned_node_owns(machine: Machine) -> None:
+    """Keep what a host holds whose node is named for its version, as node22."""
+    machine.process(43, b"node22", line=b"/opt/bin/node22\0/x/scripts/pi-host.mjs\0background\0")
+    torn_roster_ends_nothing(machine, None)
+
+
 def torn_roster_ends_nothing(machine: Machine, entry: str | None) -> None:
     """While a roster is torn, a host started on `entry` keeps what it holds.
 
@@ -1168,6 +1174,7 @@ def main() -> None:
         a_torn_roster_ends_nothing_a_host_owns,
         a_torn_roster_ends_nothing_a_host_on_the_mjs_owns,
         a_torn_roster_ends_nothing_a_host_with_node_flags_owns,
+        a_torn_roster_ends_nothing_a_host_on_a_versioned_node_owns,
         a_torn_roster_keeps_nothing_for_one_merely_naming_a_host,
         what_cant_be_read_costs_only_itself,
         a_cell_resumed_and_ended_again_leaves_a_newer_one,
