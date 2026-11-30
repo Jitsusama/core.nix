@@ -90,7 +90,9 @@ def test_the_relay_waits_for_udev(booted: BaseMachine) -> None:
     # The device waits udev's two minutes and one more, and wants the relay.
     waits = booted.succeed("systemctl show -P JobRunningTimeoutUSec /dev/ir-camera").strip()
     assert waits == "3min", f"the device waits {waits}, not 3min"
-    wants = booted.succeed("systemctl show -P Wants /dev/ir-camera").split()
+    # systemd keeps udev's wants on the device's own sysfs unit, not on the link's.
+    sysfs = booted.succeed("udevadm info -q path -n /dev/ir-camera").strip()
+    wants = booted.succeed(f"systemctl show -P Wants /sys{sysfs}").split()
     assert "ir-camera.service" in wants, f"the device wants {wants}, not the relay"
 
 
@@ -187,7 +189,9 @@ def test_a_relay_whose_loopback_has_gone_waits_for_it(booted: BaseMachine) -> No
     assert restarts == "0", "The relay kept retrying a loopback that had gone"
     holders = booted.succeed("systemctl show -P NRestarts ir-camera-holders.service").strip()
     assert holders == "0", "Saying who holds the camera failed while it was gone"
-    booted.succeed("systemctl restart ir-camera-loopback.service ir-camera.service")
+    # With the relay stopped and no job for it, the loopback's new device alone starts it.
+    booted.succeed("systemctl stop ir-camera.service")
+    booted.succeed("systemctl restart ir-camera-loopback.service")
     booted.wait_for_unit("ir-camera.service")
     booted.wait_for_unit("ir-camera-holders.service")
     assert booted.succeed("cat /run/camera-holders/ir-camera") == ""
