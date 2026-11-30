@@ -10,8 +10,10 @@ case "${1:-}" in
 pi-settings  put the settings declared for pi in pi's file
 
   Keeps every key pi wrote and gives the declared ones
-  their values. A file that isn't JSON is left for a
-  person to look at. Every switch runs it.
+  their values. A setting declared last time and not now
+  goes, unless pi's file holds another value for it. A
+  file that isn't JSON is left for a person to look at.
+  Every switch runs it.
 
 EXAMPLES
   pi-settings ~/.pi/agent/settings.json
@@ -33,16 +35,46 @@ if [ "$#" -ne 1 ]; then
 fi
 
 file=$1
+# What was declared at the last switch, so a setting since dropped from the
+# declaration leaves pi's file rather than outliving the revert that
+# dropped it.
+ledger=$file.declared
 mkdir -p "$(dirname "$file")"
 current='{}'
 if [ -s "$file" ]; then
   current=$(cat "$file")
 fi
+before='{}'
+if [ -s "$ledger" ] && jq -e 'type == "object"' "$ledger" > /dev/null 2>&1; then
+  before=$(cat "$ledger")
+fi
 merged=$(mktemp "$file.XXXXXX")
-trap 'rm -f "$merged"' EXIT
-if ! jq --slurpfile declared "$DECLARED" '. * $declared[0]' <<< "$current" > "$merged"; then
+kept=$(mktemp "$ledger.XXXXXX")
+trap 'rm -f "$merged" "$kept"' EXIT
+# A leaf declared before and not now goes only while pi's file still holds
+# the value declared, since a value pi or a person wrote since is theirs.
+# A path into an array is a whole value, never taken apart.
+# shellcheck disable=SC2016 # A jq program, whose $names are jq's.
+forget='
+  def at($path): try getpath($path) catch null;
+  ($before[0]) as $was | ($declared[0]) as $now
+  | reduce ($was | paths(type != "object") | select(all(.[]; type == "string"))) as $path
+      (.;
+        if ($now | at($path)) != null then .
+        elif at($path) == ($was | at($path)) then delpaths([$path])
+        else . end)
+  | . * $now'
+if ! jq --slurpfile declared "$DECLARED" --argjson before "[$before]" "$forget" \
+  <<< "$current" > "$merged"; then
   echo "pi-settings: $file isn't JSON, so it's left as it is" >&2
   exit 1
+fi
+was=$(jq -S . <<< "$before")
+now=$(jq -S . "$DECLARED")
+if [ "$now" != "$was" ]; then
+  printf '%s\n' "$now" > "$kept"
+  chmod 0644 "$kept"
+  mv "$kept" "$ledger"
 fi
 # Written only when something changed, so pi's file keeps its time.
 if [ -s "$file" ] && cmp -s <(jq -S . <<< "$current") <(jq -S . "$merged"); then

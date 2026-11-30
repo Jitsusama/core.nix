@@ -53,3 +53,25 @@ echo '{"theme":"jitsusama","defaultModel":"picked-in-pi"}' > "$file"
 "$machines" "$file"
 holds '.theme == "jitsusama" and .defaultModel == "a-model"' "a machine's setting didn't go in"
 holds '.compaction.reserveTokens == 64000' "core's settings didn't go in beside a machine's"
+
+# A setting no longer declared, as after a revert, goes at the next switch,
+# every key pi wrote staying.
+holds '.aMachinesOwn == "here"' "a machine's own setting didn't go in"
+"$program" "$file"
+holds 'has("aMachinesOwn") | not' "a setting no longer declared outlived its declaration"
+holds '.theme == "jitsusama" and .compaction.reserveTokens == 64000' \
+  "a key pi wrote or one still declared went with a dropped setting"
+
+# One pi or a person changed since it was declared is theirs, and stays.
+"$machines" "$file"
+jq '.aMachinesOwn = "picked-in-pi"' "$file" > "$work/changed"
+mv "$work/changed" "$file"
+"$program" "$file"
+holds '.aMachinesOwn == "picked-in-pi"' "a value pi wrote over a dropped setting was taken away"
+
+# With no record of what was declared, as at the first switch keeping one,
+# nothing goes.
+rm "$file.declared"
+echo '{"aMachinesOwn":"here"}' > "$file"
+"$program" "$file"
+holds '.aMachinesOwn == "here"' "a setting went with no record that it was ever declared"

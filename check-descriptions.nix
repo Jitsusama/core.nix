@@ -3737,6 +3737,10 @@
     commits waits for the host to end or continue it, once, across recovery; words the host's agent
     queued show as pending, never queued on the agent again, until a dequeue clears them
   '';
+  pi-reads-the-idle-timeout-it-is-given = ''
+    pi as a host runs it reads the HTTP idle timeout the workstation declares for it, under the name
+    core writes it by, from its own settings file, rather than falling back to its own default
+  '';
   pi-hosted-builds-boundary-context-when-read = ''
     pi built with the host's patches, applied exactly, builds a turn's boundary context only when a
     handler reads it, once a handler and afresh for the next, and builds entries a handler returns at
