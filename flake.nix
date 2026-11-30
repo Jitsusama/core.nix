@@ -20,15 +20,18 @@
       each = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       # The command linked in whole against musl, so it runs on a Linux machine
       # with no Nix, such as a provider's sandbox. Where no musl is named for a
-      # system, there is none.
+      # system, there is none. Its tests run as it builds, since it is the
+      # only build musl's branches of them get and core.nix never takes it,
+      # so nothing fetches it in place of building it.
       musl = {
         x86_64-linux = "musl64";
         aarch64-linux = "aarch64-multiplatform-musl";
       };
       static =
         pkgs:
-        (pkgs.pkgsCross.${musl.${pkgs.stdenv.hostPlatform.system}}.callPackage ./nix/package.nix { })
-        .overrideAttrs
+        (pkgs.pkgsCross.${musl.${pkgs.stdenv.hostPlatform.system}}.callPackage ./nix/package.nix {
+          gateTests = true;
+        }).overrideAttrs
           (old: {
             env = (old.env or { }) // {
               RUSTFLAGS = "-C target-feature=+crt-static";

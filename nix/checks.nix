@@ -208,7 +208,8 @@ let
   }
   // pkgs.lib.optionalAttrs (static != null) {
     # The command linked in whole needs no library, so it runs where no Nix
-    # is. Its tests pass as it builds, as the other build's do.
+    # is. Its tests pass as it builds (flake.nix), as the `mycelium` check's
+    # do.
     mycelium-needs-no-libraries =
       pkgs.runCommand "mycelium-needs-no-libraries" { nativeBuildInputs = [ pkgs.file ]; }
         ''
