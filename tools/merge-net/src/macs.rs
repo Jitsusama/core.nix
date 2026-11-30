@@ -56,9 +56,10 @@ pub fn keep(root: &Path, head: &str, records: &[String]) -> std::io::Result<()> 
     }
     let marks = root.join("macs");
     if marks.is_file() {
-        let note = fs::read_to_string(&marks)
-            .map(|note| note.trim().to_owned())
-            .unwrap_or_else(|error| format!("its note couldn't be read: {error}"));
+        let note = match fs::read_to_string(&marks) {
+            Ok(note) => note.trim().to_owned(),
+            Err(error) => format!("its note couldn't be read: {error}"),
+        };
         return Err(std::io::Error::other(format!(
             "Mac comparisons are held: {note}"
         )));
