@@ -1930,6 +1930,13 @@ async fn a_request_the_origin_resets_twice_goes_direct_and_retires_its_connectio
         "the reset, or the connection it came on, went unsaid: {said}"
     );
     assert!(
+        said.contains(&format!(
+            "so it's retired, its {} bytes handed over ",
+            SECRET_BODY.len()
+        )),
+        "a reset didn't say the size of the body that went: {said}"
+    );
+    assert!(
         said.contains("connection 0.1, kept, as one was retired lately"),
         "the second reset's connection wasn't said as kept: {said}"
     );
@@ -2899,7 +2906,11 @@ async fn a_connection_says_how_many_requests_pi_gave_up_on_it() {
     assert!(left.is_some(), "the relay didn't leave once idle");
     let said = relay.said();
     assert!(
-        said.contains("connection 0.0, so it's retired, after 6 asked and"),
+        said.contains("connection 0.0, so it's retired, its "),
+        "the reset didn't say its connection was retired: {said}"
+    );
+    assert!(
+        said.contains(" s before, after 6 asked and"),
         "the reset didn't say how many requests its connection carried: {said}"
     );
     assert!(
