@@ -2530,6 +2530,12 @@ impl Exchange {
             return 1;
         }
         if at == 0 {
+            // A crossing begun again counts nothing it asked before, and
+            // one that ended however it did, its ask taken back, holds no
+            // turn on.
+            self.ahead.remove(file);
+            let wanted = &self.wanted;
+            self.ahead.retain(|asked, _| wanted.contains_key(asked));
             // Each piece asked ahead takes a turn of its quest's, so a
             // quest of several large files keeps no more in flight than
             // one of a single file.
@@ -2543,11 +2549,11 @@ impl Exchange {
     }
 
     /// How many pieces of quest `id`'s files are kept asked beyond the
-    /// one of each file its turn holds.
+    /// one of each file its turn holds, of files still asked.
     fn asked_ahead_of(&self, id: &str) -> usize {
         self.ahead
             .iter()
-            .filter(|((quest, _), _)| quest == id)
+            .filter(|(file, _)| file.0 == id && self.wanted.contains_key(*file))
             .map(|(_, ahead)| usize::try_from(ahead.saturating_sub(1)).unwrap_or(usize::MAX))
             .sum()
     }
@@ -5977,6 +5983,37 @@ mod tests {
         assert!(
             landed.iter().all(|(sent, landed)| sent == landed),
             "and landed whole"
+        );
+    }
+
+    /// A crossing that ended with no whole file, its ask taken back,
+    /// holds none of its quest's turns, and one begun again counts
+    /// nothing it asked before; a piece longer than this end's keeps one
+    /// in flight.
+    #[test]
+    fn only_a_crossing_still_asked_holds_turns_of_pieces() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut far = kestrel.exchange(&skiff);
+        let gone = (QUEST.to_owned(), "bench/gone.bin".to_owned());
+        let lone = (QUEST.to_owned(), "bench/lone.bin".to_owned());
+        far.ahead.insert(gone, 8);
+        far.wanted.insert(lone.clone(), std::time::Instant::now());
+        let turn = u64::try_from(ASKED_AT_ONCE).expect("few");
+
+        assert_eq!(
+            far.ahead_of(&lone, (0, PIECE), false),
+            turn,
+            "a crossing no longer asked took a turn"
+        );
+        assert_eq!(
+            far.ahead_of(&lone, (0, PIECE), false),
+            turn,
+            "a crossing begun again counted its own pieces"
+        );
+        assert_eq!(
+            far.ahead_of(&lone, (0, 2 * PIECE), false),
+            1,
+            "an older end's longer pieces were asked ahead"
         );
     }
 
