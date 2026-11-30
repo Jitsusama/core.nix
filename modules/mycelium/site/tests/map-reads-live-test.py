@@ -93,14 +93,6 @@ TWIN_RECEPTORS = 4
 # How long the checks wait for a twin of ten thousand cells to be read and judged, which is
 # patience, not a budget: a busy builder takes what it takes.
 TWIN_MS = 60_000
-# The share of the map's marks a key may make while the twin answers it, as a divisor: half.
-# What keeps ten thousand cells quick to walk is that a key changes the few marks it moves, not
-# the realm, so a key that made the map again would make about as many marks as the map is
-# drawn with, whatever each hub or cell costs. The drawer and the tree are written whole by
-# design, so only the map (#world) is counted. It is a count of the work done, not a time, which
-# a builder's load moved past every fixed budget the case once held (Return in 804 ms against
-# 500 at main's own head, 29 November), on a change that never touched the map.
-TWIN_MADE_SHARE = 2
 
 
 # A crowd of networks, past the seven names a screen holds, around one cell
@@ -2846,19 +2838,27 @@ KEY_PAINTED = """async (pace) => {
 }"""
 
 
-# Every element the map (#world) makes from here on, each one added with all it holds, so a
-# key's work can be read as a count rather than a time.
+# Every element the map (#world) makes from here on, each one added with all it holds, and
+# of them the hubs and the nodes' layer, which only a map made again writes. It counts work
+# rather than timing it, since a builder's load moved the twin past every fixed time budget it
+# once held (Return in 804 ms against 500 at main's own head, 29 November). The drawer and the
+# tree are written whole by design, so only the map is watched. A network that unfolds adds its
+# cells' marks to the layer already there (view.js's refoldMarks), while making the map again
+# writes the layer whole with every hub in it, so the hubs say a remake whatever a key unfolds,
+# and the count of elements says how much else a key made.
 COUNT_MADE = """() => {
-  window.made = 0;
-  window.madeWatch = new MutationObserver((changes) => {
+  window.made = { elements: 0, hubs: 0 };
+  const remade = ".hub, g.nodes";
+  window.tallyMade = (changes) => {
     for (const change of changes) {
       for (const node of change.addedNodes) {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          window.made += 1 + node.getElementsByTagName("*").length;
-        }
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        window.made.elements += 1 + node.getElementsByTagName("*").length;
+        window.made.hubs += (node.matches(remade) ? 1 : 0) + node.querySelectorAll(remade).length;
       }
     }
-  });
+  };
+  window.madeWatch = new MutationObserver(window.tallyMade);
   window.madeWatch.observe(document.getElementById("world"), { childList: true, subtree: true });
 }"""
 # The elements made since it was last asked. It waits first for the work the map puts off past
@@ -2867,15 +2867,9 @@ COUNT_MADE = """() => {
 MADE_SINCE = """async () => {
   await new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)));
   await new Promise((done) => setTimeout(done, 0));
-  for (const change of window.madeWatch.takeRecords()) {
-    for (const node of change.addedNodes) {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        window.made += 1 + node.getElementsByTagName("*").length;
-      }
-    }
-  }
+  window.tallyMade(window.madeWatch.takeRecords());
   const made = window.made;
-  window.made = 0;
+  window.made = { elements: 0, hubs: 0 };
   return made;
 }"""
 
@@ -2970,7 +2964,7 @@ def test_the_map_answers_its_keys_at_ten_thousand(
                 f"j Return {step}; . {now}; made in the map {made}"
             )
         for keys, count in made:
-            assert count * TWIN_MADE_SHARE <= marks, f"{keys} made {count} of the map's {marks}"
+            assert count["hubs"] == 0, f"{keys} made the map again, {count} of its {marks}"
     finally:
         opened.close()
 
