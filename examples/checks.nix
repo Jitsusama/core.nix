@@ -100,15 +100,16 @@
         && !(lib.hasPrefix "printf \"Activation script snippet " line)
       ) (map lib.trim (lib.splitString "\n" script));
       # A condition or an assertion besides whose session it is can keep it
-      # from starting, or from starting again, for the whole session, and
-      # an exit status that ends its restarts does as much.
-      conditions = lib.filter (
-        key: (lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key) && key != "ConditionUser"
-      ) (lib.attrNames unit.unitConfig);
-      ending = lib.filter (lib.flip lib.hasAttr unit.serviceConfig) [
-        "RestartPreventExitStatus"
-        "SuccessExitStatus"
-      ];
+      # from starting, or from starting again, for the whole session, as an
+      # ExecCondition does, since a start it skips isn't restarted. An exit
+      # status that prevents restarts ends them, even under Restart=always;
+      # one only counted a success doesn't, since always restarts past it.
+      conditions =
+        lib.filter (
+          key: (lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key) && key != "ConditionUser"
+        ) (lib.attrNames unit.unitConfig)
+        ++ lib.optional (unit.serviceConfig ? ExecCondition) "ExecCondition";
+      ending = lib.filter (lib.flip lib.hasAttr unit.serviceConfig) [ "RestartPreventExitStatus" ];
       # Each way a unit pulls another in, as an option and as written.
       pulling = {
         bindsTo = "BindsTo";
