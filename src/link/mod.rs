@@ -9544,6 +9544,71 @@ mod tests {
         .await;
     }
 
+    // #652's look (F18): a reading that gave up left the count where
+    // holding the word put it, so the word was put again every two looks
+    // however long presence kept moving.
+    #[tokio::test]
+    async fn a_held_word_whose_readings_give_up_is_put_again_ever_less_often() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Presence {
+                    session: "moved".to_owned(),
+                    body: session,
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let held = tokio::time::timeout(PATIENCE, async {
+            while skiff.told_reads_failed() < 1 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(held.is_ok(), "the word was never held back");
+
+        // From here presence moves through every reading, so each pass
+        // gives up, and only the back-off says when the next comes.
+        skiff.move_presence_as_read(true);
+        let since = tokio::time::Instant::now();
+        let before = skiff.readings_away();
+        let passes = tokio::time::timeout(PATIENCE, async {
+            while skiff.readings_away() < before + 4 * SETTLING_READS {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        assert!(passes.is_ok(), "the held word wasn't put again four times");
+        let took = since.elapsed();
+        assert!(
+            took >= 12 * LOOK_EVERY,
+            "four passes that gave up came within {took:?}, so the wait never grew"
+        );
+    }
+
     // Our stack round on #559 (2026-11-28, F30): a session carried onto a
     // worker comes up there before it ends here, and an idle one says its
     // presence only once, so a worker's word of it dropped then was never

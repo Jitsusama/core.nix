@@ -78,6 +78,8 @@ struct Held {
     /// presence as it is made, as a session here parking while a link's
     /// reading lists the folder does.
     moves_as_read: bool,
+    /// How many readings have been made away from the node's thread.
+    readings_away: usize,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
@@ -227,6 +229,12 @@ impl Memory {
     /// How many reads of one machine's carries told have failed.
     pub fn told_reads_failed(&self) -> usize {
         self.held().told_failed
+    }
+
+    /// How many readings have been made away from the node's thread, as
+    /// a link judging a worker's unkept words makes them.
+    pub fn readings_away(&self) -> usize {
+        self.held().readings_away
     }
 
     /// How many times a message has been read, as each is a file opened
@@ -389,6 +397,7 @@ impl Store for Memory {
     fn reading_away(&self) -> Arc<Reading> {
         let reading = self.reading();
         let mut held = self.held();
+        held.readings_away += 1;
         if held.moves_as_read {
             held.presence_moved += 1;
         }
