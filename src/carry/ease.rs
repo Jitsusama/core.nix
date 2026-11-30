@@ -2908,6 +2908,22 @@ pub(super) mod tests {
             r#""\u{338}tern""#,
             "a mark on our opening quote is written as its code"
         );
+        // #646's third round: a mark rides only what it can extend.
+        assert_eq!(
+            one_line("down\u{2800}\u{30B}; push\u{B7}\u{30E} \u{3002}\u{30B}"),
+            r#""down\u{2800}\u{30b}; push\u{b7}\u{30e} \u{3002}\u{30b}""#,
+            "a mark on a blank or on a stop of any script is written as its code"
+        );
+        assert_eq!(
+            one_line("push \u{FF02}\u{200D}\u{30E} \u{338}\u{200D}\u{338}tern"),
+            r#""push \u{ff02}\u{200d}\u{30e} \u{338}\u{200d}\u{338}tern""#,
+            "a joiner and a mark after it ride no letter, so both are written as codes"
+        );
+        assert_eq!(
+            one_line("\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}"),
+            "\"\u{928}\u{94D}\u{200D}\u{92F} \u{2764}\u{FE0F}\"",
+            "a joiner after a mark on a letter, and an emoji's own selector, stay as they are"
+        );
         assert_eq!(
             one_line("tern's \u{A0}stay"),
             r#""tern's \u{a0}stay""#,
