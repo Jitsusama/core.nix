@@ -155,6 +155,21 @@ fn only_an_entry_of_the_store_is_a_path_to_take() {
     }
 }
 
+#[test]
+fn a_derivation_is_no_build_to_take_since_nix_would_build_it() {
+    assert_eq!(
+        checked(
+            Path::new("/nix/store"),
+            Path::new("/nix/store/abc-mycelium.drv")
+        ),
+        Err(
+            "/nix/store/abc-mycelium.drv is a derivation, which nix would build, and a take \
+             builds nothing, so it isn't taken"
+                .to_owned()
+        )
+    );
+}
+
 #[tokio::test]
 async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
     let tern = stood();
