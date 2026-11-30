@@ -35,11 +35,13 @@ fn opening_comment(text: &str) -> String {
             .or_else(|| line.starts_with("/*").then_some("*/"));
         if let Some(closing) = closing {
             // A block runs on to the line that closes it, which may be its
-            // first, past its opening mark.
+            // first, past its opening mark's three characters, as the rule
+            // skips them: a byte count would fall inside a banner's or an
+            // accent's character and miss the close.
             let mut end = at;
             while end < lines.len() {
                 let rest = if end == at {
-                    line.get(3..).unwrap_or("")
+                    line.char_indices().nth(3).map_or("", |(i, _)| &line[i..])
                 } else {
                     lines[end]
                 };
@@ -179,9 +181,15 @@ mod tests {
             assert!(says_why_long(text), "case {n}'s reason wasn't read: {text}");
         }
         let unsaid = [
-            // Past its opening comment, a reason is a later one's.
-            "//! A crate.\nuse x;\n// Long because one.\n".to_owned(),
-            "\"\"\"A program.\"\"\"\nx = 1\n# Long because one.\n".to_owned(),
+            // Past its opening comment, a reason is a later one's: after
+            // code, after a blank line, or after a block or docstring
+            // closed on its own first line, a banner's or an accent's too.
+            "//! A crate.\nuse x;\n// It grew. Long because one.\n".to_owned(),
+            "//! A crate.\n\n// It grew. Long because one.\n".to_owned(),
+            "\"\"\"A program.\"\"\"\nx = 1\n# It grew. Long because one.\n".to_owned(),
+            "/* A table. */\nx = 1;\n/* It grew. Long because one. */\n".to_owned(),
+            "/*━━━ A table ━━━*/\nx = 1;\n/* It grew. Long because one. */\n".to_owned(),
+            "/*é A table. */\nx = 1;\n/* It grew. Long because one. */\n".to_owned(),
         ];
         for (n, text) in unsaid.iter().enumerate() {
             assert!(

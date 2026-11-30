@@ -88,12 +88,22 @@ $(repeat 60 '# A line.')
 long after-code.rs '//! A crate.
 use x;
 // Long because one.' 800
+long after-blank.rs '//! A crate.
+
+// It grew. Long because one.' 800
+long after-docstring.py '"""A program."""
+x = 1
+# It grew. Long because one.' 800
+long after-banner.rs '/*━━━ A crate ━━━*/
+use x;
+/* It grew. Long because one. */' 800
 long joined.sh '# Long becausewords.' 800
 long unopened.rs '// It grew
 // Long because one.' 800
 # How lines are counted: one at the limit is short.
 long full.py '"""A program."""' 799
-lengthy=$(printf 'long/%s\n' after-code.rs joined.sh silent.py unopened.rs)
+lengthy=$(printf 'long/%s\n' after-banner.rs after-blank.rs after-code.rs after-docstring.py \
+  joined.sh silent.py unopened.rs)
 
 status=0
 python3 "${rule}" "${tree}" /dev/null 2>"${said}" >/dev/null || status=$?
