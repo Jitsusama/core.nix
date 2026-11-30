@@ -1553,8 +1553,10 @@ def test_a_place_its_chord_opened_is_drawn_as_it_stood(shell: Shell) -> None:
     assert opening.get("into") == "on", f"the opening didn't say its chord: {opening}"
     working_spent(opening)
     # Its rows, its card and its hold are lapped apart from the ask, since an opening into a
-    # place asked 13 to 18 ms where home asked 1 to 3 (Joel's journal, 2026-11-24).
-    laps = {"asking", "kept rows", "kept card", "letting go"}
+    # place asked 13 to 18 ms where home asked 1 to 3 (Joel's journal, 2026-11-24). The card's
+    # changes are lapped one by one, as two openings spent up to 1,153 ms in them unnamed.
+    card = {f"kept card's {part}" for part in ("steps", "clearing", "rows", "choice", "height")}
+    laps = {"asking", "kept rows", "kept card", "letting go"} | card
     assert laps <= set(cast("dict[str, float]", opening.get("parts", {}))), (
         f"the kept opening's laps went unsaid: {opening.get('parts')}"
     )
