@@ -3662,7 +3662,11 @@ the cache its nix already substitutes from (`nix-store --realise`),
 then has nix check that the path and all it needs carry a signature
 of a key its own configuration trusts (`nix store verify
 --sigs-needed 1 --recursive`). Where either fails the take is refused
-in nix's last words, and nothing is changed. One take runs at a time, and a
+in nix's last words, and nothing is changed. Nix asks no signature of
+a content-addressed path, which anyone who can add to the store can
+make, so the build itself is refused where nix describes it as one
+(`nix path-info --json`), or describes it in no way that says; what
+it needs may be one, since the build's signature names each. One take runs at a time, and a
 second waits its turn.
 
 A `harness` is taken by the harness's own unit, since its profile is

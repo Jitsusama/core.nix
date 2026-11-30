@@ -9,6 +9,13 @@
 //! is no entry of the store is refused before either runs, and what nix
 //! refuses is refused in nix's words.
 //!
+//! Nix asks no signature of a content-addressed path, which its own
+//! content names, so anyone who can add to the store can make one. The
+//! build itself is so refused where it is one (`nix path-info --json`):
+//! what it needs may be, since the signature over the build names each
+//! path it needs, and a content-addressed one among them can be no other
+//! than the signer's.
+//!
 //! By kind, the node then asks the harness's own unit to move the
 //! harness's profile ([`harness`]), or points its own link at the build
 //! and restarts on it ([`pointed`]), where the build proves itself or is
@@ -282,16 +289,63 @@ fn runs(program: &Path) -> bool {
 }
 
 /// Fetches `path` from the cache nix substitutes from, then has nix
-/// check it and all it needs are signed by a key nix trusts.
+/// check it and all it needs are signed by a key nix trusts, and that
+/// it is no content-addressed path itself, of which nix asks none.
 async fn fetched(given: &Given, path: &Path) -> Result<(), String> {
     said(&given.realise, &["--realise"], path, "fetch").await?;
     let verify = ["store", "verify", "--sigs-needed", "1", "--recursive"];
-    said(&given.verify, &verify, path, "find signed").await
+    said(&given.verify, &verify, path, "find signed").await?;
+    let described = said(&given.verify, &["path-info", "--json"], path, "describe").await?;
+    signed(path, &described)
 }
 
-/// Runs `program` with `words` and then `path`, or says why nix couldn't
-/// do what it was asked, in its own last words.
-async fn said(program: &Path, words: &[&str], path: &Path, could: &str) -> Result<(), String> {
+/// Why the build at `path`, which nix found signed, isn't known to be,
+/// from what nix `described` it as: nix takes a content-addressed path
+/// unsigned, so one is refused, as is a description that doesn't say.
+/// Nix has written it as a list, as a map by path and within a wrapper,
+/// each path's part holding its `narHash`, and its `ca` where it is
+/// content-addressed, so the one part holding a `narHash` is read.
+fn signed(path: &Path, described: &[u8]) -> Result<(), String> {
+    let described = serde_json::from_slice::<Value>(described).unwrap_or(Value::Null);
+    let mut parts = Vec::new();
+    described_parts(&described, &mut parts);
+    match parts.as_slice() {
+        [part] if part.get("ca").is_none_or(Value::is_null) => Ok(()),
+        [_] => Err(format!(
+            "{} is content-addressed, which nix takes unsigned from anyone who can add to \
+             its store, so it isn't taken",
+            path.display()
+        )),
+        _ => Err(format!(
+            "nix described {} as nothing that says whether it is content-addressed, so it \
+             isn't known to be signed and isn't taken",
+            path.display()
+        )),
+    }
+}
+
+/// Gathers into `parts` each part of `described` that describes a path,
+/// which is one holding a `narHash`.
+fn described_parts<'a>(described: &'a Value, parts: &mut Vec<&'a Value>) {
+    match described {
+        Value::Object(part) if part.contains_key("narHash") => parts.push(described),
+        Value::Object(within) => {
+            for one in within.values() {
+                described_parts(one, parts);
+            }
+        }
+        Value::Array(within) => {
+            for one in within {
+                described_parts(one, parts);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Runs `program` with `words` and then `path`, answering what it wrote,
+/// or says why nix couldn't do what it was asked, in its own last words.
+async fn said(program: &Path, words: &[&str], path: &Path, could: &str) -> Result<Vec<u8>, String> {
     let running = tokio::process::Command::new(program)
         .args(words)
         .arg(path)
@@ -315,7 +369,7 @@ async fn said(program: &Path, words: &[&str], path: &Path, could: &str) -> Resul
         }
     };
     if output.status.success() {
-        return Ok(());
+        return Ok(output.stdout);
     }
     let words = String::from_utf8_lossy(&output.stderr);
     let lines: Vec<&str> = words
