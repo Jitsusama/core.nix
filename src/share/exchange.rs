@@ -3029,21 +3029,13 @@ mod tests {
             Some("# Shared\n"),
             "skiff's own README stands"
         );
-        let aside = fs::read_dir(kestrel.places.state.join("before-share"))
-            .expect("something moved aside")
-            .next()
-            .expect("one move")
-            .expect("read")
-            .path()
-            .join(QUEST)
-            .join("record");
         assert_eq!(
-            fs::read_to_string(aside.join("README.md")).expect("kept"),
+            kept_aside(&kestrel, "README.md"),
             "# Live here\n",
             "kestrel's own README was kept aside"
         );
         assert_eq!(
-            fs::read_to_string(aside.join("plans/PLAN-20261026-IZH11J.md")).expect("kept"),
+            kept_aside(&kestrel, "plans/PLAN-20261026-IZH11J.md"),
             "kestrel's plan\n",
             "with its plan"
         );
@@ -3170,6 +3162,93 @@ mod tests {
             .aside
     }
 
+    /// What `machine` kept aside of the quest's record at `path`, in the
+    /// one move aside it made.
+    fn kept_aside(machine: &Machine, path: &str) -> String {
+        let moved = fs::read_dir(machine.places.state.join("before-share"))
+            .expect("something moved aside")
+            .next()
+            .expect("one move")
+            .expect("read")
+            .path();
+        fs::read_to_string(moved.join(QUEST).join("record").join(path)).expect("kept")
+    }
+
+    /// Links `top`'s ledger lock at `machine` to nowhere, which keeps the
+    /// parent's ledger from being held until the lock it gives is removed.
+    fn lock_leading_nowhere(machine: &Machine, top: &str) -> PathBuf {
+        let lock = machine
+            .places
+            .state
+            .join("shared")
+            .join(format!("{top}.lock"));
+        std::os::unix::fs::symlink(machine.places.state.join("nowhere/lock"), &lock)
+            .expect("linked");
+        lock
+    }
+
+    /// Kestrel and skiff, skiff sharing `child` under `top`, with what
+    /// skiff says carried to kestrel while kestrel withholds the quests
+    /// above: kestrel, skiff, kestrel's end and skiff's.
+    fn withheld_under_top(top: &str, child: &str) -> (Machine, Machine, Exchange, Exchange) {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        under_top(&skiff, top, child);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        near.withhold_above(true);
+        let said = far.look().expect("skiff looks");
+        carry(said, &mut far, &mut near);
+        (kestrel, skiff, near, far)
+    }
+
+    /// Kestrel's end, withholding the quests above, told skiff holds
+    /// `readme` of `top` at `state`.
+    fn told_while_withheld(near: &mut Exchange, top: &str, readme: &str, state: State) {
+        near.withhold_above(true);
+        near.hear(Say::Holds {
+            quest: top.to_owned(),
+            files: BTreeMap::from([(readme.to_owned(), state)]),
+        })
+        .expect("kestrel hears");
+    }
+
+    /// Kestrel, skiff and tern, kestrel sharing the quest with `plan` in
+    /// its record.
+    fn a_plan_kestrel_shares(plan: &str) -> (Machine, Machine, Machine) {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        kestrel.write("README.md", "# Shared\n");
+        kestrel.write(plan, "plan\n");
+        share(&kestrel, QUEST);
+        (kestrel, skiff, tern)
+    }
+
+    /// The quest's README at `status`, as an end sharing it writes it.
+    fn shared_readme(status: &str) -> String {
+        format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n")
+    }
+
+    /// `machine` sharing the quest, active, with its map.
+    fn shared_with_a_map(machine: &Machine) {
+        machine.write("README.md", &shared_readme("active"));
+        machine.write("attachments/map.md", "the map\n");
+        share(machine, QUEST);
+    }
+
+    /// `machine` sharing the quest again, active, with a plan in its
+    /// notes, which it names.
+    fn reshared_with_a_plan(machine: &Machine) {
+        machine.write("README.md", &shared_readme("active"));
+        put(
+            &machine.places.scratch,
+            &format!("{QUEST}/notes/plan.md"),
+            "the plan\n",
+        );
+        share(machine, QUEST);
+        machine.places.name_scratch(QUEST, "notes").expect("named");
+    }
+
     #[test]
     fn a_deletion_coming_first_leaves_a_waiting_record_where_it_is() {
         let (_skiff, kestrel, mut far) = waiting_at_kestrel();
@@ -3209,14 +3288,8 @@ mod tests {
             Some("# Shared\n"),
             "and skiff's README stands in its place"
         );
-        let aside = fs::read_dir(kestrel.places.state.join("before-share"))
-            .expect("something moved aside")
-            .next()
-            .expect("one move")
-            .expect("read")
-            .path();
         assert_eq!(
-            fs::read_to_string(aside.join(QUEST).join("record").join("README.md")).expect("kept"),
+            kept_aside(&kestrel, "README.md"),
             "# Live here\n",
             "with kestrel's own kept aside"
         );
@@ -3255,14 +3328,8 @@ mod tests {
             Some("plan\n"),
             "the plan crossed"
         );
-        let aside = fs::read_dir(kestrel.places.state.join("before-share"))
-            .expect("something moved aside")
-            .next()
-            .expect("one move")
-            .expect("read")
-            .path();
         assert_eq!(
-            fs::read_to_string(aside.join(QUEST).join("record").join("README.md")).expect("kept"),
+            kept_aside(&kestrel, "README.md"),
             "# Stale\n",
             "the far end's own copy was kept aside"
         );
@@ -3496,26 +3563,13 @@ mod tests {
         // Proves that a parent refused as the hold on the quests above
         // lifts keeps what skiff said it holds of it while withheld, so its
         // retry still takes its README up, though skiff says nothing new.
-        let kestrel = Machine::new("kestrel");
-        let skiff = Machine::new("skiff");
         let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
-        under_top(&skiff, top, child);
-        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
-        near.withhold_above(true);
-        let said = far.look().expect("skiff looks");
-        carry(said, &mut far, &mut near);
+        let (kestrel, _skiff, mut near, mut far) = withheld_under_top(top, child);
         assert!(
             near.held_back.contains_key(top),
             "what skiff holds of the parent is kept back"
         );
-        // A lock leading nowhere keeps the parent's ledger from being held.
-        let lock = kestrel
-            .places
-            .state
-            .join("shared")
-            .join(format!("{top}.lock"));
-        std::os::unix::fs::symlink(kestrel.places.state.join("nowhere/lock"), &lock)
-            .expect("linked");
+        let lock = lock_leading_nowhere(&kestrel, top);
 
         near.withhold_above(false);
         near.look().expect("kestrel looks");
@@ -3586,7 +3640,7 @@ mod tests {
         // again.
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         skiff.write("README.md", &readme("active"));
         share(&skiff, QUEST);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
@@ -3607,14 +3661,7 @@ mod tests {
             &format!("{QUEST}/notes/old.md"),
             "skiff's own\n",
         );
-        kestrel.write("README.md", &readme("active"));
-        put(
-            &kestrel.places.scratch,
-            &format!("{QUEST}/notes/plan.md"),
-            "the plan\n",
-        );
-        share(&kestrel, QUEST);
-        kestrel.places.name_scratch(QUEST, "notes").expect("named");
+        reshared_with_a_plan(&kestrel);
         for _ in 0..3 {
             talk(&mut near, &mut far);
         }
@@ -3877,18 +3924,11 @@ mod tests {
         let kestrel = Machine::new("kestrel");
         let skiff = Machine::new("skiff");
         let (mut near, readme, changed, _) = told_of_a_changed_parent(&kestrel, &skiff, top);
-        near.withhold_above(true);
-        near.hear(Say::Holds {
-            quest: top.to_owned(),
-            files: BTreeMap::from([(
-                readme.to_owned(),
-                State {
-                    hash: None,
-                    version: changed.version,
-                },
-            )]),
-        })
-        .expect("kestrel hears");
+        let gone = State {
+            hash: None,
+            version: changed.version,
+        };
+        told_while_withheld(&mut near, top, readme, gone);
         assert!(
             near.held_back.contains_key(top),
             "skiff's Holds is kept back"
@@ -3910,12 +3950,7 @@ mod tests {
         let kestrel = Machine::new("kestrel");
         let skiff = Machine::new("skiff");
         let (mut near, readme, changed, body) = told_of_a_changed_parent(&kestrel, &skiff, top);
-        near.withhold_above(true);
-        near.hear(Say::Holds {
-            quest: top.to_owned(),
-            files: BTreeMap::from([(readme.to_owned(), changed.clone())]),
-        })
-        .expect("kestrel hears");
+        told_while_withheld(&mut near, top, readme, changed.clone());
         assert!(
             near.held_back.contains_key(top),
             "skiff's Holds is kept back"
@@ -3945,12 +3980,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let (mut near, readme, _, _) = told_of_a_changed_parent(&kestrel, &skiff, top);
         let ours = kestrel.places.ledgers().look(top).expect("read").files[readme].state();
-        near.withhold_above(true);
-        near.hear(Say::Holds {
-            quest: top.to_owned(),
-            files: BTreeMap::from([(readme.to_owned(), ours)]),
-        })
-        .expect("kestrel hears");
+        told_while_withheld(&mut near, top, readme, ours);
         assert!(
             near.held_back.contains_key(top),
             "skiff's Holds is kept back"
@@ -3983,14 +4013,7 @@ mod tests {
             near.held_back.contains_key(top),
             "skiff's Holds is kept back"
         );
-        // A lock leading nowhere keeps the parent's ledger from being held.
-        let lock = kestrel
-            .places
-            .state
-            .join("shared")
-            .join(format!("{top}.lock"));
-        std::os::unix::fs::symlink(kestrel.places.state.join("nowhere/lock"), &lock)
-            .expect("linked");
+        let lock = lock_leading_nowhere(&kestrel, top);
 
         near.withhold_above(false);
         near.look().expect("kestrel looks");
@@ -4087,13 +4110,8 @@ mod tests {
 
     #[test]
     fn a_machine_away_when_a_file_was_deleted_is_still_told_of_it() {
-        let kestrel = Machine::new("kestrel");
-        let skiff = Machine::new("skiff");
-        let tern = Machine::new("tern");
         let plan = "plans/PLAN-20261115-AAAAAA.md";
-        kestrel.write("README.md", "# Shared\n");
-        kestrel.write(plan, "plan\n");
-        share(&kestrel, QUEST);
+        let (kestrel, skiff, tern) = a_plan_kestrel_shares(plan);
         let key = format!("record/{plan}");
         let ledger = |machine: &Machine| machine.places.ledgers().hold(QUEST).expect("held").ledger;
 
@@ -4146,13 +4164,8 @@ mod tests {
     /// back as new.
     #[test]
     fn every_machine_of_a_full_mesh_forgets_a_deletion_and_none_takes_it_back() {
-        let kestrel = Machine::new("kestrel");
-        let skiff = Machine::new("skiff");
-        let tern = Machine::new("tern");
         let plan = "plans/PLAN-20261115-AAAAAA.md";
-        kestrel.write("README.md", "# Shared\n");
-        kestrel.write(plan, "plan\n");
-        share(&kestrel, QUEST);
+        let (kestrel, skiff, tern) = a_plan_kestrel_shares(plan);
         let key = format!("record/{plan}");
         let ledger = |machine: &Machine| machine.places.ledgers().hold(QUEST).expect("held").ledger;
 
@@ -4510,14 +4523,8 @@ mod tests {
 
     #[test]
     fn what_a_withheld_end_said_of_a_parent_is_taken_up_once_the_hold_lifts() {
-        let kestrel = Machine::new("kestrel");
-        let skiff = Machine::new("skiff");
         let (top, child) = ("QEST-20261007-WCJQSG", "QEST-20261115-5XF89V");
-        under_top(&skiff, top, child);
-        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
-        near.withhold_above(true);
-        let said = far.look().expect("skiff looks");
-        carry(said, &mut far, &mut near);
+        let (kestrel, _skiff, mut near, mut far) = withheld_under_top(top, child);
         assert!(
             !kestrel.places.ledgers().shares(top),
             "withheld, the parent isn't taken up"
@@ -4759,12 +4766,7 @@ mod tests {
             let kestrel = Machine::new("kestrel");
             let skiff = Machine::new("skiff");
             let (mut near, readme, changed, body) = told_of_a_changed_parent(&kestrel, &skiff, top);
-            near.withhold_above(true);
-            near.hear(Say::Holds {
-                quest: top.to_owned(),
-                files: BTreeMap::from([(readme.to_owned(), changed.clone())]),
-            })
-            .expect("kestrel hears");
+            told_while_withheld(&mut near, top, readme, changed.clone());
 
             near.withhold_above(false);
             let said = near
@@ -4805,12 +4807,7 @@ mod tests {
             hash: Some(content(body.as_bytes()).hash),
             version: changed.version.changed_on("skiff"),
         };
-        near.withhold_above(true);
-        near.hear(Say::Holds {
-            quest: top.to_owned(),
-            files: BTreeMap::from([(readme.to_owned(), changed)]),
-        })
-        .expect("kestrel hears");
+        told_while_withheld(&mut near, top, readme, changed);
 
         // The README crosses in two pieces once the hold lifts, before
         // the look that replays what was kept.
@@ -4841,18 +4838,11 @@ mod tests {
         let kestrel = Machine::new("kestrel");
         let skiff = Machine::new("skiff");
         let (mut near, readme, changed, body) = told_of_a_changed_parent(&kestrel, &skiff, top);
-        near.withhold_above(true);
-        near.hear(Say::Holds {
-            quest: top.to_owned(),
-            files: BTreeMap::from([(
-                readme.to_owned(),
-                State {
-                    hash: Some("older".to_owned()),
-                    version: changed.version.clone(),
-                },
-            )]),
-        })
-        .expect("kestrel hears");
+        let older = State {
+            hash: Some("older".to_owned()),
+            version: changed.version.clone(),
+        };
+        told_while_withheld(&mut near, top, readme, older);
 
         // The README comes live between the lift and the look that
         // replays what was kept.
@@ -6226,7 +6216,7 @@ mod tests {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
         let scratch = |machine: &Machine, path: &str| machine.places.scratch.join(QUEST).join(path);
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
         skiff.write("README.md", &readme("active"));
         let notes = scratch(&skiff, "notes/plan.md");
@@ -6282,11 +6272,9 @@ mod tests {
     fn what_an_end_said_before_it_stopped_moves_no_ended_record_aside() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
-        skiff.write("README.md", &readme("active"));
-        skiff.write("attachments/map.md", "the map\n");
-        share(&skiff, QUEST);
+        shared_with_a_map(&skiff);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         for _ in 0..2 {
             talk(&mut near, &mut far);
@@ -6521,7 +6509,7 @@ mod tests {
     fn a_quest_ended_at_both_ends_and_reopened_at_one_is_taken_up_at_the_other() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
         skiff.write("README.md", &readme("active"));
         share(&skiff, QUEST);
@@ -6536,15 +6524,8 @@ mod tests {
             "neither end shares it"
         );
 
-        kestrel.write("README.md", &readme("active"));
         kestrel.write("attachments/map.md", "the map\n");
-        put(
-            &kestrel.places.scratch,
-            &format!("{QUEST}/notes/plan.md"),
-            "the plan\n",
-        );
-        share(&kestrel, QUEST);
-        kestrel.places.name_scratch(QUEST, "notes").expect("named");
+        reshared_with_a_plan(&kestrel);
         for _ in 0..3 {
             talk(&mut near, &mut far);
         }
@@ -6566,11 +6547,9 @@ mod tests {
     fn a_quest_reopened_at_an_end_still_sharing_it_is_taken_up_whole_at_the_other() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
-        skiff.write("README.md", &readme("active"));
-        skiff.write("attachments/map.md", "the map\n");
-        share(&skiff, QUEST);
+        shared_with_a_map(&skiff);
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         let working = Arc::new(std::sync::atomic::AtomicBool::new(true));
         far.users = Box::new(Working(working));
@@ -6613,7 +6592,7 @@ mod tests {
     fn an_ended_quests_scratch_in_use_is_kept_shared_until_nothing_works_there() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
         let notes = kestrel.places.scratch.join(QUEST).join("notes/plan.md");
         skiff.write("README.md", &readme("active"));
@@ -6657,7 +6636,7 @@ mod tests {
     fn an_ended_quests_sweep_keeps_this_machines_own_copy_moved_aside() {
         let skiff = Machine::new("skiff");
         let kestrel = Machine::new("kestrel");
-        let readme = |status: &str| format!("---\nid: {QUEST}\nstatus: {status}\n---\n# Shared\n");
+        let readme = shared_readme;
         let shares = |machine: &Machine| machine.places.ledgers().shares(QUEST);
         let scratch = kestrel.places.scratch.join(QUEST);
         let copy = scratch.join(super::super::ended::beside("notes", "20261127T000000Z"));
