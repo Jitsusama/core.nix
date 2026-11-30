@@ -76,6 +76,11 @@ if [[ ${ran} == *"error: could not compile"* || ${ran} == *$'\nerror['* ]]; then
   grep -E '^error' <<< "${ran}" || true
   exit 2
 fi
+if ! grep -qE '^test .* \.\.\. ' <<< "${ran}"; then
+  echo "Can't judge: the run said no test's result, ending:"
+  tail -n 20 <<< "${ran}"
+  exit 2
+fi
 
 green=() unnamed=()
 for name in "${asked[@]}"; do
