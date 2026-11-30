@@ -2367,8 +2367,9 @@ own and push each commit."}]`: a sprout `folders` or `words` name, as
 placement ranks a machine meeting more of them first and spreads alike
 work among those meeting as many. A machine `prefers` names by name
 is named as work needing it names it, so a worker lent or paid for
-takes it, as does one booked for the person a granted session names,
-while preferring
+takes it; yet it only ranks, so it opens no machine booked for
+another, and work asked on a worker stays there unless it needs
+another. Preferring
 what a worker is, as `cloud`, names none: where every cloud machine is
 lent or paid for, `cloud` alone sends work to none of them, and a rule
 names the one it means. Only the first rule naming it applies, and
@@ -2377,13 +2378,19 @@ down from home or whole, the sprout begins there instead, still
 strict: a folder each machine it would rather go to has, as the
 folder a repository's trees are kept in, where `told` says how to
 cut one. It moves only where this machine has that folder too, so
-work kept here begins where it can, never to home itself, and a
-sprout naming its own folder moves only where that folder is one of
-the rule's, never for its words alone. Its session is told where it
-was asked to begin, then `told`, and the node's log says it moved.
+work kept here begins where it can, never to home itself, however
+home is named, and a
+sprout naming its own folder with `--in` moves only where that folder
+is one of the rule's, never for its words alone; one begun where its
+asker stands names none. Each is judged on the disk the sprout was,
+so an agent's never begins where it couldn't reach. Its session is
+told where it was asked to begin, then `told`, and the node's log
+says it moved. Moved, it needs what `needs_in` declares of the folder
+it begins in as well as the one it was asked to begin in.
 A sprout staying here only because its folder is a tree no other
-machine has is set free where its rule moves it, and needs what that
-folder declares. A preference never narrows where work may go: where
+machine has is set free where its rule moves it, needing nothing
+declared, so where no machine it would rather takes it, it begins
+here as it would have stayed. A preference never narrows where work may go: where
 no machine it would rather takes it, it goes where placement
 chooses, or waits or is refused as it would have been anyway. A
 sprout naming a machine is started as asked; one asking needs of its

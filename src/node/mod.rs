@@ -994,7 +994,10 @@ fn shown_since() -> jiff::Timestamp {
 /// read, the person's ask is judged on this disk from where it says it
 /// is, and an agent's is refused, since its view is the bound. What the
 /// judging refuses is answered `Refused` with its code, so a launcher
-/// tells each apart; anything else, `Err`.
+/// tells each apart; anything else, `Err`. As this machine has `declared`
+/// work like it should go ([`sprout::as_declared`]), judged on the same
+/// disk, so a rule never begins an agent's work where it couldn't reach;
+/// with the move a rule made, if one did, for the node's log.
 fn sprouted(
     asked: &Sprout,
     by: By,
@@ -1002,15 +1005,13 @@ fn sprouted(
     processes: &Processes,
     home: &Path,
     here: &str,
-) -> Result<sprout::Sprouted, Answer> {
+    declared: Option<&crate::declared::Declared>,
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
     #[cfg(target_os = "linux")]
     let unseen = match (connected, processes.kernel()) {
         (Some((pid, ticks)), Processes::Folder(procs)) => {
             match viewed::Viewed::of(procs, pid, ticks) {
-                Ok(view) => {
-                    return sprout::starting(asked, view.cwd(), home, here, &view)
-                        .map_err(Answer::Refused);
-                }
+                Ok(view) => return judged_on(asked, view.cwd(), (home, here), &view, declared),
                 Err(why) => why,
             }
         }
@@ -1024,13 +1025,36 @@ fn sprouted(
     match by {
         By::Person => {
             let cwd = asked.cwd.as_deref().unwrap_or(home);
-            sprout::starting(asked, cwd, home, here, &sprout::ThisDisk).map_err(Answer::Refused)
+            judged_on(asked, cwd, (home, here), &sprout::ThisDisk, declared)
         }
         By::Agent(_) => Err(Answer::Err(format!(
             "an agent's sprout is judged on the disk as it sees it, and {unseen}; \
              the person can start it"
         ))),
     }
+}
+
+/// The start `asked` makes on `here`, from `cwd`, judged on `disk`, then
+/// as `declared` says work like it should go, on that same disk; with
+/// the move a rule made, if one did.
+fn judged_on(
+    asked: &Sprout,
+    cwd: &Path,
+    (home, here): (&Path, &str),
+    disk: &impl sprout::Disk,
+    declared: Option<&crate::declared::Declared>,
+) -> Result<(sprout::Sprouted, Option<String>), Answer> {
+    let mut judged = sprout::starting(asked, cwd, home, here, disk).map_err(Answer::Refused)?;
+    let moved = declared.and_then(|declared| {
+        sprout::as_declared(
+            &mut judged,
+            asked,
+            home,
+            (&declared.needs_in, &declared.prefers_in),
+            disk,
+        )
+    });
+    Ok((judged, moved))
 }
 
 /// `asked`, the person's start past room, as it is asked of the cloud:
@@ -6448,7 +6472,7 @@ impl<S: Store> Shared<S> {
         let mut at = 0;
         machines.retain(|one| {
             at += 1;
-            let named = placement::names_by_name(work, &one.name);
+            let named = work.needs.contains(&Need::Machine(one.name.clone()));
             at == 1 || self.admitted_among(&one.name, admits, &rooms, named)
         });
         let mut refused = fence
@@ -9286,26 +9310,26 @@ impl<S: Store> Shared<S> {
         // judging, off the node's serving thread, so a folder that hangs
         // holds up only this sprout.
         let judged = tokio::task::spawn_blocking(move || {
-            let mut judged = sprouted(&asked, by, client.zip(started), &processes, &home, &here)?;
             // Read as it starts, so a switch's new word counts from then.
-            let moved = crate::declared::read(&declared_at).and_then(|declared| {
-                sprout::as_declared(
-                    &mut judged,
-                    &asked,
-                    &home,
-                    (&declared.needs_in, &declared.prefers_in),
-                    &sprout::ThisDisk,
-                )
-            });
-            if let Some(moved) = moved {
-                eprintln!("{moved}");
-            }
-            Ok(judged)
+            let declared = crate::declared::read(&declared_at);
+            let connected = client.zip(started);
+            sprouted(
+                &asked,
+                by,
+                connected,
+                &processes,
+                &home,
+                &here,
+                declared.as_ref(),
+            )
         })
         .await;
-        let sprout::Sprouted {
-            start, left_out, ..
-        } = match judged {
+        let (
+            sprout::Sprouted {
+                start, left_out, ..
+            },
+            moved,
+        ) = match judged {
             Ok(Ok(sprouted)) => sprouted,
             Ok(Err(refused)) => return refused,
             Err(error) => return Answer::Err(format!("the sprout couldn't be judged: {error}")),
@@ -9319,6 +9343,9 @@ impl<S: Store> Shared<S> {
             .log
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(moved) = moved {
+            let _ = io::Write::write_all(&mut *log, format!("{moved}\n").as_bytes());
+        }
         let _ = left_out.tell(&reply, &mut *log);
         drop(log);
         reply.into()

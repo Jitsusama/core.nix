@@ -798,30 +798,44 @@ pub fn needs_as_declared(
     if !start.work.needs.is_empty() {
         return;
     }
-    let judging = Ruled::of(start, words, home, disk);
-    let needs: Vec<Need> = rules
-        .iter()
-        .filter(|rule| judging.named_by(&rule.folders, &rule.words))
-        .flat_map(|rule| rule.needs.iter().cloned())
-        .collect();
-    for need in needs {
+    for need in declared_needs(start, words, home, rules, disk) {
         if !start.work.needs.contains(&need) {
             start.work.needs.push(need);
         }
     }
 }
 
+/// What each of `rules` naming `start` says it needs, as
+/// [`needs_as_declared`] judges one.
+fn declared_needs(
+    start: &Start,
+    words: &[String],
+    home: &Path,
+    rules: &[NeedsIn],
+    disk: &impl Disk,
+) -> Vec<Need> {
+    let judging = Ruled::of(start, words, home, disk);
+    rules
+        .iter()
+        .filter(|rule| judging.named_by(&rule.folders, &rule.words))
+        .flat_map(|rule| rule.needs.iter().cloned())
+        .collect()
+}
+
 /// `sprouted`, as `asked`, as this machine declares work like it should
-/// go, by its rules of what work needs and would rather: first set free
-/// of this machine where it was kept here only by its folder and a rule
-/// of what it would rather begins it elsewhere ([`freed_as_declared`]),
-/// then needing what's declared ([`needs_as_declared`]), then preferring
-/// it ([`prefers_as_declared`]), in that order, so work set free needs
-/// what its folder declares as any work does, and a need naming a
-/// machine keeps it where that says. Each is judged on the folder it was
-/// asked to begin in. What it says is the move a rule made, if one did,
-/// for the node's log, so a refusal naming the rule's folder is traced
-/// back to the rule.
+/// go, by its rules of what work needs and would rather, all judged on
+/// `disk`, the one it was judged on. Work kept here only by its folder is
+/// set free of this machine where a rule of what it would rather begins
+/// it elsewhere ([`freed_as_declared`]), needing nothing declared, since
+/// where nothing it would rather takes it, it begins here as it would
+/// have stayed, and here may not meet what's declared. Other work needs
+/// what's declared of the folder it was asked to begin in
+/// ([`needs_as_declared`]), so a need naming a machine keeps it where
+/// that says, then prefers what's declared ([`prefers_as_declared`]), and
+/// where that moves it, needs what's declared of the folder it begins in
+/// too, since needs only add. What it says is the move a rule made, if
+/// one did, for the node's log, so a refusal naming the rule's folder is
+/// traced back to the rule.
 #[must_use]
 pub fn as_declared(
     sprouted: &mut Sprouted,
@@ -835,20 +849,34 @@ pub fn as_declared(
         named_folder: asked.folder.is_some(),
         kept_here: sprouted.kept_here,
     };
-    freed_as_declared(&mut sprouted.start, asking, home, prefers, disk);
-    needs_as_declared(&mut sprouted.start, &asked.words, home, needs, disk);
-    let was = sprouted.start.folder.clone();
-    prefers_as_declared(&mut sprouted.start, asking, home, prefers, disk);
-    let now = sprouted
-        .start
+    let start = &mut sprouted.start;
+    let placed = start.work.needs.is_empty();
+    if asking.kept_here {
+        freed_as_declared(start, asking, home, prefers, disk);
+    } else {
+        needs_as_declared(start, &asked.words, home, needs, disk);
+    }
+    let was = start.folder.clone();
+    prefers_as_declared(start, asking, home, prefers, disk);
+    let now = start
         .folder
-        .as_ref()
-        .filter(|now| was.as_ref() != Some(*now))?;
+        .clone()
+        .filter(|now| was.as_ref() != Some(now))?;
+    if placed {
+        for need in declared_needs(start, &asked.words, home, needs, disk) {
+            if !start.work.needs.contains(&need) {
+                start.work.needs.push(need);
+            }
+        }
+    }
+    // Quoted, since each folder in it is one an asker or a rule chose.
     Some(format!(
-        "sprout {} begins in {} rather than {}, as a prefers_in rule says",
+        "sprout {} asks to begin in {} rather than {}, as a prefers_in rule says",
         sprouted.left_out.id,
-        from_home(now),
-        was.as_deref().map_or_else(|| "home".to_owned(), from_home)
+        from_home(&now).escape_debug(),
+        was.as_deref()
+            .map_or_else(|| "home".to_owned(), from_home)
+            .escape_debug()
     ))
 }
 
@@ -869,7 +897,9 @@ pub struct Rather<'a> {
 /// its folder ([`Rather::kept_here`]) and the first of `rules` naming it
 /// begins it in a folder of its own ([`moved_by`]), which each machine it
 /// would rather has, so the tree only this machine holds no longer
-/// holds it here.
+/// holds it here. It's freed only where [`prefers_as_declared`] then
+/// moves it, judged the same way, since it gains no need naming a
+/// machine first ([`as_declared`]).
 pub fn freed_as_declared(
     start: &mut Start,
     asking: Rather<'_>,
@@ -957,14 +987,17 @@ fn moved_by<'r>(
     let rule = rules
         .iter()
         .find(|rule| judging.named_by(&rule.folders, &rule.words))?;
+    // Judged within home as the start's own folder is, through home's
+    // link, so home named either way is home, and a folder named either
+    // way is where it begins already.
     let moved = rule
         .begins_in
         .as_ref()
         .filter(|_| !asking.named_folder || judging.begun_in(&rule.folders))
-        .map(|folder| within_home(folder.clone(), home))
+        .filter(|folder| disk.is_folder(&home.join(folder)))
+        .map(|folder| judging.inside(disk.resolved(&home.join(folder))))
         .filter(|folder| !folder.as_os_str().is_empty())
-        .filter(|folder| start.folder.as_ref() != Some(folder))
-        .filter(|folder| disk.is_folder(&home.join(folder)));
+        .filter(|folder| judging.begun.as_ref() != Some(folder));
     Some((rule, moved))
 }
 
@@ -2006,7 +2039,14 @@ pub(crate) mod tests {
         let mut with_home = holding_trees();
         with_home.folders.insert(PathBuf::from("/home/kestrel"));
         assert_eq!(
-            rather(placed_in("repo/trees/trunk"), "tidy", false, &whole, &with_home).folder,
+            rather(
+                placed_in("repo/trees/trunk"),
+                "tidy",
+                false,
+                &whole,
+                &with_home
+            )
+            .folder,
             Some(PathBuf::from("repo/trees/trunk")),
             "nor ever in home itself"
         );

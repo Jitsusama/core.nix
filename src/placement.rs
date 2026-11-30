@@ -1484,11 +1484,14 @@ fn names_worker(work: &Work, lasting: &BTreeSet<&str>) -> bool {
 
 /// Whether `work` names the machine `name` outright, needed or only
 /// preferred: whoever may say it would rather a machine may say it needs
-/// it, so either names a worker, or a machine booked for another, while a
-/// preference for what a worker is, as the cloud, names none. Whether a
-/// start of the person's may cost unasked reads its needs alone, since a
-/// machine's rule of what work would rather is never his asking to pay.
-pub(crate) fn names_by_name(work: &Work, name: &str) -> bool {
+/// it, so either names a worker as one that may take it, while a
+/// preference for what a worker is, as the cloud, names none. Only what
+/// a machine may take reads a preference so: a pin to where work was
+/// asked ([`asked_on`]) and a machine booked for another read its needs
+/// alone, since a preference only ranks and never narrows where work may
+/// go, nor may a start of the person's cost unasked, since a machine's
+/// rule of what work would rather is never his asking to pay.
+fn names_by_name(work: &Work, name: &str) -> bool {
     work.needs
         .iter()
         .chain(&work.prefers)
@@ -1509,15 +1512,20 @@ fn worker_refuses() -> Because {
 /// `work` asked on `here`, as it is to be placed: where `here` is a worker
 /// and the work names no worker of `machines`, it stays on `here`, so an
 /// agent on a machine lent for its work runs that work where it was lent,
-/// never on the person's own machines, which it was never given.
+/// never on the person's own machines, which it was never given. Only a
+/// need names another worker here: a preference for one by name only
+/// ranks, so it lifts no pin, else work would rather a worker with no
+/// room could leave for the person's own machines.
 #[must_use]
 pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine]) -> Work {
     let mut work = work.clone();
     let is_worker = |one: &Machine| one.declared.as_ref().is_some_and(Declared::is_worker);
     let names_one = names_worker(&work, &lasting_reach(machines))
-        || machines
-            .iter()
-            .any(|one| is_worker(one) && names_by_name(&work, &one.name));
+        || work.needs.iter().any(|need| {
+            machines
+                .iter()
+                .any(|one| is_worker(one) && *need == Need::Machine(one.name.clone()))
+        });
     if is_worker(here) && !names_one {
         work.needs.push(Need::Machine(here.name.clone()));
     }
