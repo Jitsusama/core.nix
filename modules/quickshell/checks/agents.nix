@@ -125,7 +125,8 @@
       socket=$XDG_RUNTIME_DIR/daemons/pineapple.sock
       # Never a machine's own plan, which pauses its real agents.
       XDG_STATE_HOME=$PWD/state PINEAPPLE_PAUSE=$PWD/no-plan.json \
-        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 2> serve.log &
+        ${pineapple}/bin/pineapple serve --socket "$socket" --vocabulary ${words} --every 50 \
+          2> serve.log &
       serving=$!
       # What serve said is shown only when something failed, since a row
       # that never came, or a case that failed, may be serve's doing.
