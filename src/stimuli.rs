@@ -168,6 +168,7 @@ impl Signals {
                 ),
                 re: None,
                 realm: None,
+                proposes: false,
             });
         }
         drafts

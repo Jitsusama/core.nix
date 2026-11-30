@@ -1183,6 +1183,7 @@ impl Exchange {
                 text,
                 re: None,
                 realm: None,
+                proposes: false,
             }),
             None => eprintln!("{text} (its sessions' group couldn't be read, so none was told)"),
         }

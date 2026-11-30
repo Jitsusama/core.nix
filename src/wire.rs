@@ -564,6 +564,12 @@ pub struct Draft {
     /// The realm it is for, by a flow, if not this one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub realm: Option<String>,
+    /// That it only proposes an answer to what `re` names, for the
+    /// person behind those asked to confirm, so it answers no question
+    /// itself, as the unanswered index reads it. A crossing doesn't carry
+    /// it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub proposes: bool,
 }
 
 /// The node's answer to one request.

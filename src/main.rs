@@ -470,6 +470,13 @@ enum Action {
         /// The realm it is for, by a flow, if not this one.
         #[arg(long = "to-realm")]
         to_realm: Option<String>,
+        /// The id of the message it answers.
+        #[arg(long)]
+        re: Option<String>,
+        /// That it only proposes an answer to what --re names, for the
+        /// person behind those asked to confirm, so the ask stays open.
+        #[arg(long, requires = "re")]
+        proposes: bool,
     },
     /// Prints the realms this realm's text may cross into.
     ///
@@ -2316,6 +2323,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             groups,
             text,
             to_realm,
+            re,
+            proposes,
         } => send(
             &socket,
             Draft {
@@ -2323,8 +2332,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
                 groups,
                 intent,
                 text: String::new(),
-                re: None,
+                re,
                 realm: to_realm,
+                proposes,
             },
             text,
         ),

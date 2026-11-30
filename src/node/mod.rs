@@ -5179,6 +5179,7 @@ impl<S: Store> Shared<S> {
             text: told,
             re: None,
             realm: None,
+            proposes: false,
         });
         if let Err(error) = draft.and_then(|draft| self.send(&draft)) {
             eprintln!(
@@ -5202,6 +5203,7 @@ impl<S: Store> Shared<S> {
                 text: notice.text.clone(),
                 re: None,
                 realm: None,
+                proposes: false,
             });
             match draft.and_then(|draft| self.send(&draft)) {
                 Ok(_) => {
@@ -5819,6 +5821,11 @@ impl<S: Store> Shared<S> {
         }
         if draft.groups.is_empty() {
             return Err("a message needs at least one group".to_owned());
+        }
+        if draft.proposes && draft.re.is_none() {
+            return Err(
+                "a proposal offers an answer, so it names what it answers in re".to_owned(),
+            );
         }
         store::folders::safe(&draft.from).map_err(|error| format!("from: {error}"))?;
         let (id, body) = mesh::written(draft, std::process::id());
@@ -15472,6 +15479,7 @@ esac
                 text: text.to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             mesh::written(&draft, 1)
         };
@@ -15524,6 +15532,7 @@ esac
                 text: "words that stay here".to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             mesh::written(&draft, 1)
         };
@@ -20647,6 +20656,7 @@ esac
             text: "a word".to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (said, body) = mesh::written(&draft, 1);
         store.send_here(&said, body);
@@ -21493,6 +21503,7 @@ esac
             text: text.to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         mesh::written(&draft, 1)
     }
@@ -21593,6 +21604,7 @@ esac
                 text: "slack: 9 asked of you, up from 0; 9 today".to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             sender
                 .ask(&Request::Send(forged))
@@ -28528,6 +28540,7 @@ esac
             text: "held".to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (id, body) = mesh::written(&draft, 1);
         store.send_here(&id, body);
@@ -28722,6 +28735,7 @@ esac
                 text: text.to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             mesh::written(&draft, pid)
         };
@@ -29080,6 +29094,7 @@ esac
                 text: "how far along?".to_owned(),
                 re: None,
                 realm: None,
+                proposes: false,
             };
             let sent = sender.ask(&Request::Send(draft));
             let Ok(Response::Sent(sent)) = sent.expect("the node answers") else {

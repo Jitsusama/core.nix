@@ -261,6 +261,7 @@ impl<S: Store> Shared<S> {
             ),
             re: Some(message.id.clone()),
             realm: None,
+            proposes: false,
         };
         if let Err(error) = self.send(&draft) {
             eprintln!(

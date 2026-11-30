@@ -135,6 +135,7 @@ fn draft(intent: Intent, to: Vec<Group>, realm: Option<&str>) -> Draft {
         text: "the finding vanished".to_owned(),
         re: None,
         realm: realm.map(str::to_owned),
+        proposes: false,
     }
 }
 

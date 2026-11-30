@@ -175,6 +175,9 @@ pub fn written(draft: &Draft, pid: u32) -> (String, Value) {
     if let Some(re) = &draft.re {
         body["re"] = json!(re);
     }
+    if draft.proposes {
+        body["proposes"] = json!(true);
+    }
     (id, body)
 }
 
@@ -724,6 +727,7 @@ mod tests {
             text: "how far along?".to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (id, body) = written(&draft, 42);
         assert!(id.contains("-joel-42-"), "the id is the mesh's shape: {id}");
@@ -865,6 +869,7 @@ mod tests {
             text: "kept beside".to_owned(),
             re: None,
             realm: None,
+            proposes: false,
         };
         let (id, body) = written(&draft, 4242);
         crate::store::folders::safe(&id).expect("its id is a name the store keeps");
