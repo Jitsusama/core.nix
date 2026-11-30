@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, TryLockError};
 use std::time::Instant;
 
 use super::Reading;
@@ -36,11 +36,14 @@ pub(super) struct Shared {
     /// a week.
     seen: Mutex<HashMap<String, Option<Stamp>>>,
     /// The reading kept, locked only to look at it or put one in its
-    /// place, never while one is made: the node's links ask on its one
-    /// thread, so they never make two at once, and a judgement made off
-    /// that thread, as long as a contended disk takes, would otherwise
-    /// hold the thread for all of it.
+    /// place, never while one is made: a judgement made off the node's
+    /// one thread, as long as a contended disk takes, would otherwise hold
+    /// the thread for all of it.
     kept: Mutex<Option<Kept>>,
+    /// Held while a reading is made, so a caller away from the node's
+    /// thread waits for the one under way and takes it, rather than list
+    /// the folder beside it; one on the thread never waits for it.
+    making: Mutex<()>,
 }
 
 /// A reading kept, and what it was made at.
@@ -82,7 +85,6 @@ impl Shared {
     }
 
     /// The folder's generation as it stands.
-    #[cfg(test)]
     pub(super) fn generation(&self) -> u64 {
         self.generation.load(Ordering::Acquire)
     }
@@ -114,34 +116,62 @@ impl Shared {
     /// fewer ends told is kept still where `still` finds what it holds
     /// unmoved by them, as when another clone's end, or the same end told
     /// to another clone's watch, has already been judged. While no watch
-    /// stands, nothing is kept.
+    /// stands, nothing is kept. One on the node's thread never waits for
+    /// a reading another is making, and makes its own beside it.
     pub(super) fn reading(
         &self,
         ends: &AtomicU64,
         read: impl FnOnce() -> Made,
-        still: impl FnOnce(&Reading) -> Option<Instant>,
+        still: impl Fn(&Reading) -> Option<Instant>,
     ) -> Arc<Reading> {
+        self.made(ends, read, still, false)
+    }
+
+    /// The reading of this generation as [`Self::reading`] makes it, for
+    /// a caller away from the node's thread, which waits for one being
+    /// made and takes it, so two links told of one change list the folder
+    /// once between them.
+    pub(super) fn awaited(
+        &self,
+        ends: &AtomicU64,
+        read: impl FnOnce() -> Made,
+        still: impl Fn(&Reading) -> Option<Instant>,
+    ) -> Arc<Reading> {
+        self.made(ends, read, still, true)
+    }
+
+    /// The reading kept where it stands, as [`Self::reading`] says, or
+    /// one made by `read`, waiting first for one being made where `waits`.
+    fn made(
+        &self,
+        ends: &AtomicU64,
+        read: impl FnOnce() -> Made,
+        still: impl Fn(&Reading) -> Option<Instant>,
+        waits: bool,
+    ) -> Arc<Reading> {
+        if let Some(kept) = self.standing(ends, &still) {
+            return kept;
+        }
+        let making = if waits {
+            Some(self.making.lock().unwrap_or_else(PoisonError::into_inner))
+        } else {
+            match self.making.try_lock() {
+                Ok(making) => Some(making),
+                Err(TryLockError::Poisoned(making)) => Some(making.into_inner()),
+                Err(TryLockError::WouldBlock) => None,
+            }
+        };
+        // What was made while this waited stands for it too.
+        if making.is_some()
+            && let Some(kept) = self.standing(ends, &still)
+        {
+            return kept;
+        }
         // The watches are counted before the generation is taken, so a
         // watch that begins after can't vouch for a reading made before.
         let watched = self.watching.load(Ordering::Acquire) > 0;
         let generation = self.generation.load(Ordering::Acquire);
         let ends = ends.load(Ordering::Acquire);
-        {
-            let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-            if let Some(one) = kept
-                .as_mut()
-                .filter(|one| watched && one.generation == generation && Instant::now() < one.until)
-            {
-                if one.ends == ends {
-                    return Arc::clone(&one.reading);
-                }
-                if let Some(until) = still(&one.reading) {
-                    one.ends = ends;
-                    one.until = one.until.min(until);
-                    return Arc::clone(&one.reading);
-                }
-            }
-        }
         let Made { reading, until } = read();
         let reading = Arc::new(reading);
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
@@ -154,7 +184,33 @@ impl Shared {
                 reading: Arc::clone(&reading),
             });
         }
+        drop(kept);
+        drop(making);
         reading
+    }
+
+    /// The reading kept, where a watch stands and it is of this
+    /// generation, holds no verdict past its time, and was judged at as
+    /// many ends told as `ends` says or `still` finds it unmoved by them.
+    fn standing(
+        &self,
+        ends: &AtomicU64,
+        still: &impl Fn(&Reading) -> Option<Instant>,
+    ) -> Option<Arc<Reading>> {
+        // As in making one, the watches are counted first.
+        let watched = self.watching.load(Ordering::Acquire) > 0;
+        let generation = self.generation.load(Ordering::Acquire);
+        let ends = ends.load(Ordering::Acquire);
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let one = kept
+            .as_mut()
+            .filter(|one| watched && one.generation == generation && Instant::now() < one.until)?;
+        if one.ends != ends {
+            let until = still(&one.reading)?;
+            one.ends = ends;
+            one.until = one.until.min(until);
+        }
+        Some(Arc::clone(&one.reading))
     }
 }
 

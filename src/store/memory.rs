@@ -59,6 +59,9 @@ struct Held {
     /// the test said of them.
     ended: BTreeSet<i64>,
     told: Vec<mpsc::UnboundedSender<Change>>,
+    /// How many changes to presence have been told, as the folders count
+    /// their generation.
+    presence_moved: u64,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
@@ -201,6 +204,9 @@ impl Memory {
 
 impl Held {
     fn tell(&mut self, change: &Change) {
+        if matches!(change, Change::Presence | Change::Rescan) {
+            self.presence_moved += 1;
+        }
         self.told
             .retain(|sender| sender.send(change.clone()).is_ok());
     }
@@ -308,6 +314,10 @@ impl Store for Memory {
         held.messages.insert(id.to_owned(), body.clone());
         held.tell(&Change::Message(id.to_owned()));
         Ok(true)
+    }
+
+    fn presence_moved(&self) -> u64 {
+        self.held().presence_moved
     }
 
     fn reading(&self) -> Arc<Reading> {

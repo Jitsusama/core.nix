@@ -716,6 +716,23 @@ impl Store for Folders {
         )
     }
 
+    fn reading_away(&self) -> Arc<Reading> {
+        // Away from the node's thread, waiting out a reading another link
+        // is making costs only this link, and the folder is listed once.
+        self.reading.awaited(
+            &self.judged.ends,
+            || self.read_presences(),
+            |reading| self.still_judged(reading),
+        )
+    }
+
+    fn presence_moved(&self) -> u64 {
+        // A reading stands for a generation and the ends told, so a move
+        // of either may change what it says.
+        let ends = self.judged.ends.load(Ordering::Acquire);
+        self.reading.generation().wrapping_add(ends)
+    }
+
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
         Ok(self.held(machine)?.map(|held| Box::new(held) as Claim))
     }

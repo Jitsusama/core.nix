@@ -131,6 +131,10 @@ const SILENT_AFTER: Duration = Duration::from_secs(3 * 60);
 /// How often this end looks for changes in the quests it shares.
 const LOOK_EVERY: Duration = Duration::from_secs(1);
 
+/// How many readings a pass over a worker's unkept words makes, while
+/// presence moves as each is made, before it leaves them to the next.
+const SETTLING_READS: usize = 3;
+
 /// One line on a link.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Frame {
@@ -2433,20 +2437,19 @@ impl<S: Store> End<S> {
     /// lived here may since have parked here rather than ended, whose name
     /// stays taken.
     async fn put_unkept(&mut self) {
-        let unkept = std::mem::take(&mut self.unkept);
-        if unkept.is_empty() {
+        if self.unkept.is_empty() {
             return;
         }
-        let standing = match self.reading().await {
-            Ok(reading) => reading,
-            Err(error) => {
-                eprintln!("kept {}'s unkept as they were: {error}", self.other);
-                self.unkept = unkept;
+        let standing = if self.worker {
+            let Some(standing) = self.settled_reading().await else {
                 return;
-            }
+            };
+            Some(standing)
+        } else {
+            None
         };
-        for (session, (body, leases)) in unkept {
-            if self.worker
+        for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
+            if let Some(standing) = &standing
                 && let Some(name) = self.taken_name(&standing.presences, &session, &body)
             {
                 eprintln!(
@@ -2462,6 +2465,27 @@ impl<S: Store> End<S> {
                 self.kept(&session, Err(error));
             }
         }
+    }
+
+    /// A reading to judge a worker's unkept words by, or none, said in the
+    /// log, where it can't be read. It is made away from the node's thread,
+    /// so presence may move while it is, as a session here parking, whose
+    /// name a worker's word must then never take: one made as presence
+    /// moved is made again, and where presence keeps moving, none is
+    /// taken, and the words wait for the pass the next change brings.
+    async fn settled_reading(&mut self) -> Option<Arc<Reading>> {
+        for _ in 0..SETTLING_READS {
+            let moved = self.store.presence_moved();
+            match self.reading().await {
+                Ok(reading) if self.store.presence_moved() == moved => return Some(reading),
+                Ok(_) => {}
+                Err(error) => {
+                    eprintln!("kept {}'s unkept as they were: {error}", self.other);
+                    return None;
+                }
+            }
+        }
+        None
     }
 
     /// Tells an end that carries steers which talks this end follows, so
@@ -3407,7 +3431,7 @@ impl<S: Store> End<S> {
         // of the same change, read away from the node's one thread.
         let (store, holder) = (self.store.clone(), self.held.clone());
         let (reading, held) = tokio::task::spawn_blocking(move || {
-            let reading = store.reading();
+            let reading = store.reading_away();
             let held = holder
                 .as_deref()
                 .map(|dir| held_once::held(dir, &reading))
@@ -3426,7 +3450,7 @@ impl<S: Store> End<S> {
     /// 29 November, and every link and the loop waited with it.
     async fn reading(&mut self) -> io::Result<Arc<Reading>> {
         let store = self.store.clone();
-        tokio::task::spawn_blocking(move || store.reading())
+        tokio::task::spawn_blocking(move || store.reading_away())
             .await
             .map_err(io::Error::other)
     }
