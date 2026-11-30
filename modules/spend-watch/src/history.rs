@@ -1979,6 +1979,10 @@ mod tests {
         mode(0o555);
         // Where a folder's mode doesn't bind, as for root, nothing fails
         // to move, so the test fails saying so rather than passing unread.
+        // That fails the package's build as root too, as a single-user Nix
+        // with no build users would make it; every build here goes through
+        // the daemon's build users, so the trade is taken for a test that
+        // always runs where it builds.
         let probed = fs::write(held.join("probe"), "");
         if probed.is_ok() {
             mode(0o755);
