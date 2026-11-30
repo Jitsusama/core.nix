@@ -336,8 +336,9 @@ pub fn checked_beside(
 /// it, so it counts for nothing. Each is judged as a miss's check is, from
 /// the merges and runs the misses keep in `folder`, so a change seen
 /// running for either is known to both, keyed by its words and when. One
-/// naming a change in a main that doesn't read this hour is left out, so
-/// its line stands as it was rather than its fix counting for nothing.
+/// naming a change in a main that doesn't read this hour is judged from
+/// the mains that do, and left out unless one of theirs runs, so its line
+/// stands as it was rather than its fix counting for nothing.
 ///
 /// # Errors
 ///
@@ -360,28 +361,26 @@ pub fn live(
         let (merged_at, unlogged) = merged_at(said, repos, judged.merged);
         said.iter()
             .filter_map(|(text, since)| {
-                let named = named(text, repos);
-                if named
+                let unread =
+                    |c: &Named| judged.unread.contains(&c.repo) || unlogged.contains(&c.repo);
+                let (unseen, changes): (Vec<Named>, Vec<Named>) =
+                    named(text, repos).into_iter().partition(unread);
+                let merged: Vec<&Named> = changes
                     .iter()
-                    .any(|c| judged.unread.contains(&c.repo) || unlogged.contains(&c.repo))
-                {
-                    return None;
-                }
-                let changes: Vec<Named> = named
-                    .into_iter()
-                    .filter(|c| merged_at.get(c).is_some_and(|at| at >= since))
+                    .filter(|c| merged_at.get(*c).is_some_and(|at| at >= since))
+                    .filter(|c| judged.merged.contains(*c))
                     .collect();
-                let merged = |c: &&Named| judged.merged.contains(*c);
-                let runs =
-                    |c: &&Named| !judged.unrun.contains_key(*c) && !judged.unread.contains(&c.repo);
-                let live = if changes.iter().filter(merged).any(|c| runs(&c)) {
+                let live = if merged.iter().any(|c| !judged.unrun.contains_key(*c)) {
                     Live::Runs
-                } else if changes.iter().any(|c| merged(&c)) {
-                    Live::Merged
-                } else {
+                } else if merged.is_empty() {
                     Live::No
+                } else {
+                    Live::Merged
                 };
-                Some(((text.clone(), *since), live))
+                // A change in a main unread this hour might be the one
+                // that merged or runs, so only a change seen running is
+                // sure enough to judge the reply by.
+                (live == Live::Runs || unseen.is_empty()).then(|| ((text.clone(), *since), live))
             })
             .collect()
     })
@@ -1446,20 +1445,43 @@ mod tests {
 
     /// A change in a main that doesn't read this hour can't be judged, so
     /// it's left as it stood rather than judged not merged, which would
-    /// start its line's clock towards unnamed for the hour's fault.
+    /// start its line's clock towards unnamed for the hour's fault. A
+    /// reply naming beside it a change seen running is judged by that one.
     #[test]
     fn a_reply_s_change_in_an_unread_main_is_left_unjudged() {
         let filed = 1_800_000_000;
         let root = std::env::temp_dir().join(format!("cadence-unread-{}", std::process::id()));
         std::fs::remove_dir_all(&root).ok();
-        std::fs::create_dir_all(&root).expect("a scratch folder");
-        let said = [("elsewhere #100".to_owned(), filed)];
-        let checkouts = [format!("elsewhere={}", root.join("gone").display())];
+        let repo = root.join("elsewhere");
+        std::fs::create_dir_all(&repo).expect("a scratch history");
+        let init = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["init", "-q", "-b", "main"])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .expect("git runs");
+        assert!(init.success(), "the scratch history wasn't made");
+        commit_at(&repo, "the root", filed - 2 * BEFORE);
+        commit_at(&repo, "fix(x): after (#200)", filed + DAY);
+        let said = [
+            ("gone #100".to_owned(), filed),
+            ("elsewhere #200, after gone #100".to_owned(), filed),
+            ("elsewhere #300, after gone #100".to_owned(), filed),
+        ];
+        let checkouts = [
+            format!("gone={}", root.join("gone").display()),
+            format!("elsewhere={}", repo.display()),
+        ];
         let live = live(&said, &root, &checkouts, "").expect("the changes judged");
         assert_eq!(
             live,
-            BTreeMap::new(),
-            "a change in a main that didn't read was judged"
+            BTreeMap::from([(
+                ("elsewhere #200, after gone #100".to_owned(), filed),
+                Live::Runs
+            )]),
+            "a change in a main that didn't read was judged, or held back one seen running"
         );
         std::fs::remove_dir_all(&root).expect("the scratch folder removed");
     }

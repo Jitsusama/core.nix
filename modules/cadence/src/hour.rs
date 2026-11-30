@@ -406,9 +406,10 @@ fn hear_fixes(
             return;
         }
     };
-    // The changes found merged couldn't be kept: the hour's filing, card
-    // and keep matter more than this judging, so it says why and leaves
-    // every named fix as it stood.
+    // The misses' pass kept the changes found merged this hour, or the
+    // hour would have ended there; keeping those the replies found failed.
+    // The hour's filing, card and keep matter more than this judging, so
+    // it says why and leaves every named fix as it stood.
     match measures::live(&said, folder, checkouts, &switches) {
         Ok(live) => owing::shown::judge(ledger, &live),
         Err(error) => eprintln!(
