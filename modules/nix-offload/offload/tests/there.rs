@@ -4977,17 +4977,18 @@ fn skipped_at(changed: &Changed, commit: &str) -> serde_json::Value {
 }
 
 /// Whether `changed`'s Mac was asked to build, as its stand-in ssh writes
-/// down, before `running` ended or a minute passed. On 30 November a gate
-/// that never asked left a test looking for the build for 8.5 hours, and
-/// the lent builder it ran on held for all of them.
+/// down, before `running` ended or the minute an idle host takes, stretched
+/// by how busy this one is, passed. On 30 November a gate that never asked
+/// left a test looking for the build for 8.5 hours, and the lent builder it
+/// ran on held for all of them.
 fn the_mac_builds<T>(changed: &Changed, running: &std::thread::ScopedJoinHandle<'_, T>) -> bool {
-    let until = std::time::Instant::now() + Duration::from_mins(1);
+    let asking = test_pace::Timed::start();
     loop {
         let asked = changed.sent_to("mac");
         if asked.iter().any(|line| line.contains("nix build")) {
             return true;
         }
-        if running.is_finished() || std::time::Instant::now() > until {
+        if running.is_finished() || !asking.within(Duration::from_mins(1)) {
             return false;
         }
         // Looked for often, since the build is held only 3 s.
