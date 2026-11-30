@@ -351,6 +351,28 @@ mod tests {
         );
     }
 
+    // A fresh dump forgets the old graph, so a recording gone while
+    // PipeWire hung ends the call rather than holding it on for good
+    // (calls heard by account round 3's F66).
+    #[test]
+    fn a_fresh_dump_forgets_a_recording_gone_meanwhile() {
+        let (mut keeper, start) = (Keeper::default(), Instant::now());
+        keeper.take(&graph(true), start);
+        let on = start + calls::STARTS_AFTER;
+        keeper.step(on);
+        assert_eq!(keeper.due(on), Some(true), "the call wasn't heard");
+        keeper.renew();
+        let fresh = on + WRITE_EVERY;
+        keeper.take(&graph(false), fresh);
+        let ended = fresh + calls::ENDS_AFTER + Duration::from_secs(1);
+        keeper.step(ended);
+        assert_eq!(
+            keeper.due(ended),
+            Some(false),
+            "a recording the fresh graph lacks kept the call on"
+        );
+    }
+
     // The file is replaced whole, and says the word a reader matches.
     #[test]
     fn the_file_says_on_or_off() {
