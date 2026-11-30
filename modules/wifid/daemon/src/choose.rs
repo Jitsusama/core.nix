@@ -144,8 +144,9 @@ const FAILING: f64 = 10.0;
 /// so another heard however much fainter may be tried, down to `FAINTER`
 /// above where a link gives way for faintness (`fading::FADED`), lest a
 /// call's give-way and this pass one point back and forth. Such a trial
-/// goes back only if it's cut off there too (`Trial::past_reach`), as loss
-/// every point shares would be, and stands however slow, as the card lost
+/// goes back only if it's cut off there too, losing within `WORSE_LOSS`
+/// of the point it left or more (`Trial::past_reach`), as loss every
+/// point shares would be, and stands however slow, as the card lost
 /// a fifth of its echoes where it was. From 15:58 to 16:01 on
 /// 29 Nov 2026 a card heard its access point at -39 to -44 dBm while it
 /// lost 21, 55 and 36% of its echoes, and kept to it, as every other
@@ -559,9 +560,10 @@ struct Trial {
     widened: bool,
     /// Whether the move was cut off (`CUT_OFF`) to a point out of the
     /// usual reach, judged by its loss alone: it goes back only cut off
-    /// there too, or echoing nothing at all, which reads no loss, as the
-    /// minute it was made off says nothing of loss every point shares, and
-    /// any point carries better than one cut off.
+    /// there too, losing within `WORSE_LOSS` of the point it left or more,
+    /// or echoing nothing at all, which reads no loss. One cut off but
+    /// losing less stands, as going back would lose more, and any point
+    /// carries better than one cut off.
     past_reach: bool,
 }
 
@@ -1496,7 +1498,9 @@ impl Chooser {
         let against = weighed_by(&trial.before, trial.usual.as_ref(), like);
         let cut = Against::Slowed(trial.before.moving.unwrap_or(0));
         let why = if trial.past_reach {
-            (measured.lost >= CUT_OFF || measured.echoes == 0).then_some(Against::CutOff)
+            let as_cut_off =
+                measured.lost >= CUT_OFF && measured.lost + WORSE_LOSS >= trial.before.lost;
+            (as_cut_off || measured.echoes == 0).then_some(Against::CutOff)
         } else if trial.widened && holds_wide {
             slowed.then_some(cut)
         } else if trial.banded {
@@ -6026,7 +6030,8 @@ pub(crate) mod tests {
             (back, chooser.went_back())
         };
 
-        let shared = judged(carried(20, CUT_OFF));
+        let shared = judged(carried(20, 53.0));
+        let less = judged(carried(20, 52.9));
         let silent = judged(Measured {
             echoes: 0,
             p50: None,
@@ -6040,6 +6045,11 @@ pub(crate) mod tests {
             shared,
             (Choice::Back(DESK.into()), Some(Against::CutOff)),
             "a trial past reach cut off as the point it left stood, or went back for another"
+        );
+        assert_ne!(
+            less.0,
+            Choice::Back(DESK.into()),
+            "a trial past reach losing less than the point it left went back to it"
         );
         assert_eq!(
             silent,
