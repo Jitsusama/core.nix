@@ -86,14 +86,14 @@ let
     config.systemd.user.systemctlPath
     "--unit"
     "model-relay-agents.service"
+    "--coding"
+    (if cfg.codesBodies then "on" else "off")
     "--connections"
     (toString connections)
     "--drain-within"
     (toString drainsWithin)
     "--origin"
     cfg.origin
-    "--coding"
-    (if cfg.codesBodies then "on" else "off")
   ];
   # Where it's asked to hand over, bound into its sandbox, which hides the
   # runtime folder, so the reload, run in the same sandbox, reaches it.
