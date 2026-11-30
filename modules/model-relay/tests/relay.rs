@@ -1327,6 +1327,11 @@ async fn a_request_reset_then_told_to_calm_down_is_a_502() {
         "a request told to calm down as it went again wasn't said as a 502 on its reset, \
          once: {said}"
     );
+    assert_eq!(
+        as_cadence_counts(&said),
+        (2, 1),
+        "CADENCE wouldn't count a reset sent once more, then one answered 502: {said}"
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -2662,16 +2667,29 @@ async fn a_request_a_goodbye_saying_to_calm_down_left_out_is_answered_502() {
         "a request told to calm down was sent again"
     );
     let said = relay.said();
+    let goodbyes: Vec<&str> = lines_reading(
+        &said,
+        "the origin left a request out of its goodbye on connection ",
+        "; pi is answered 502",
+    )
+    .collect();
     assert_eq!(
-        lines_reading(
-            &said,
-            "the origin left a request out of its goodbye on connection ",
-            "; pi is answered 502",
-        )
-        .filter(|line| line.contains(", so it's let go, "))
-        .count(),
+        goodbyes.len(),
         ASKED_IN_A_ROW,
-        "a goodbye saying to calm down wasn't said, its connection let go: {said}"
+        "a goodbye saying to calm down wasn't said once for each request: {said}"
+    );
+    assert!(
+        goodbyes
+            .iter()
+            .all(|line| line.contains(", so it's let go, ")),
+        "a connection a goodbye saying to calm down ended wasn't let go: {said}"
+    );
+    // CADENCE doesn't yet count a goodbye as a reset, which is its own to
+    // change, so only its 502s are held to here.
+    assert_eq!(
+        as_cadence_counts(&said).1,
+        ASKED_IN_A_ROW,
+        "CADENCE wouldn't count one 502 for each request a goodbye left out: {said}"
     );
     assert!(
         !said.contains(" is sent again on "),
@@ -2843,6 +2861,11 @@ async fn a_reset_saying_to_calm_down_is_a_502_and_goes_no_more() {
         .count(),
         1,
         "the reset wasn't said once, on one line with its size, its cause and its 502: {said}"
+    );
+    assert_eq!(
+        as_cadence_counts(&said),
+        (1, 1),
+        "CADENCE wouldn't count one reset and one 502: {said}"
     );
 }
 
@@ -3314,8 +3337,30 @@ fn lines_reading<'a>(
     ends: &'a str,
 ) -> impl Iterator<Item = &'a str> {
     said.lines()
-        .filter_map(|line| line.strip_prefix("model-relay: "))
+        .map(past_the_name)
         .filter(move |line| line.starts_with(opens) && line.ends_with(ends))
+}
+
+/// The resets and the 502s in `said` as CADENCE's hour counts pi's, by
+/// every line of any shape, so a second line saying either, which a test
+/// reading its own line's shape can't see, is counted here as it is there.
+fn as_cadence_counts(said: &str) -> (usize, usize) {
+    let lines = || said.lines().map(past_the_name);
+    let resets = lines()
+        .filter(|line| line.starts_with("the origin reset a request"))
+        .count();
+    let answered_502 = lines()
+        .filter(|line| {
+            line.contains("so pi is answered 502: ") || line.ends_with("; pi is answered 502")
+        })
+        .count();
+    (resets, answered_502)
+}
+
+/// A line of the relay's log past its name, as CADENCE reads it: one
+/// without the name is read whole.
+fn past_the_name(line: &str) -> &str {
+    line.strip_prefix("model-relay: ").unwrap_or(line)
 }
 
 /// Whether `said` holds one counts line after `mark`, saying one answer cut.
