@@ -43,6 +43,8 @@ fn urgent(rider: &Rider, named: &[String]) -> bool {
 /// The heads and branches the train's file `urgent` names. A missing
 /// file names none, since most trains have no urgent rider.
 fn named(root: &Path) -> Vec<String> {
+    // No file is no urgent rider, and an unread one leaves every rider in
+    // the order it boarded in, which is how the train rode before urgency.
     fs::read_to_string(folder(root).join("urgent"))
         .unwrap_or_default()
         .lines()
