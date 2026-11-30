@@ -24,11 +24,14 @@ let
   # The loopback announces itself as an output as well as a camera, which
   # browsers take as not a camera, so it's never offered for a call.
   # The node is root's alone until udev gives it to the video group, so the
-  # relay is let at it only once udev is done with it.
+  # relay is let at it only once udev is done with it. udev answers in a
+  # second on a quiet machine, but past ten on a loaded builder, where the
+  # ten-second wait failed a VM test once; the wait ends as soon as udev
+  # is done, so two minutes costs nothing when it's quick.
   add = pkgs.writeShellScript "ir-camera-add" ''
     set -eu
     device=$(${loopback} add -n '${name}' -x 0 -b 2)
-    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 10 "$device"
+    ${lib.getExe' config.systemd.package "udevadm"} wait --timeout 120 "$device"
     ln -sfn "$device" ${sink}
   '';
   delete = pkgs.writeShellScript "ir-camera-delete" ''
