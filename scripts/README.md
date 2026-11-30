@@ -27,6 +27,15 @@ Programs run beside the repository rather than built into the command:
   main as merge commits and pushes the tip as `train/<sha>`; `land` moves
   main to that tip once main's own gate lets it, which only goes if main
   hasn't moved since. Run main's copy, as the gate is run.
+- `red-first.sh`: whether each test a change adds fails on main's code
+  alone, run as `red-first.sh BASE HEAD` in the dev shell. It reverts
+  every commit in the range but the `test` ones in a clone of its own,
+  runs the added tests there, and fails naming any that pass. It fails
+  too, saying why, where it can't judge: a merge in the range, a commit
+  that won't revert cleanly, a tree that won't compile, or a test the run
+  never names. It reads only tests added whole, not tests changed.
+- `red-first-test.sh`: its cases, with a stand-in cargo, which
+  `merge-gate-holds` runs
 - `merge-gate-test.sh`: the gate's cases and the train's, each in a
   repository made for it, which `nix/checks.nix` runs as
   `merge-gate-holds`

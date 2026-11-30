@@ -36,7 +36,8 @@ let
   # The merge gate refuses a head that doesn't hold main or lacks a check
   # passed there, and asks for every check the flake has on Linux, this one
   # among them, so a check added is one the gate asks for. The merge train
-  # lands only as the gate lets its tip. The rise cases run again under the
+  # lands only as the gate lets its tip. The red-first check's cases run
+  # here too, beside the gate it serves. The rise cases run again under the
   # one true awk, a Mac's own, since the gate weighs a rise with whatever
   # awk its host has.
   gateHolds =
@@ -44,7 +45,9 @@ let
     inTree "merge-gate-holds" [ pkgs.git pkgs.shellcheck ] ''
       ${inUtf8}
       shellcheck --enable=all --external-sources scripts/merge-gate.sh scripts/gate-test-kit.sh \
-        scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh
+        scripts/merge-gate-test.sh scripts/merge-gate-rise-test.sh scripts/merge-train.sh \
+        scripts/red-first.sh scripts/red-first-test.sh
+      bash scripts/red-first-test.sh scripts/red-first.sh
       bash scripts/merge-gate-test.sh scripts/merge-gate.sh scripts/merge-train.sh \
         nix/counts.sh
       bash scripts/merge-gate-rise-test.sh scripts/merge-gate.sh

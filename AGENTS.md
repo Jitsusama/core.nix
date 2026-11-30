@@ -78,4 +78,7 @@ How this repository keeps Joel's repository standard:
   that need none.
 - **Tests:** unit tests beside the code they prove, with the fakes in
   `src/store/memory.rs`; tests of the command as its own process go in
-  `tests/`.
+  `tests/`. A change lands its tests in `test` commits before its fix,
+  and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
+  lent builder, shows each added test fails on main's code alone, or
+  says why it can't judge (exit 2).
