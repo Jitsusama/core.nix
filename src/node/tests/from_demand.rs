@@ -752,10 +752,14 @@ async fn a_via_machine_given_a_cost_is_counted_by_the_budget_once_it_links() {
     let skiff = Program::parse("/usr/bin/lend:skiff-1").expect("a --via");
     let wren = Program::parse("/usr/bin/lend:wren-1").expect("a --via");
     let programs = [harbour.clone(), skiff.clone(), wren.clone()];
-    let said = [("harbour-1", costing), ("skiff-1", costing), ("wren-1", "{}")]
-        .into_iter()
-        .map(|(place, marks)| Via::of(&format!("{place}={marks}")).expect("it reads"))
-        .collect();
+    let said = [
+        ("harbour-1", costing),
+        ("skiff-1", costing),
+        ("wren-1", "{}"),
+    ]
+    .into_iter()
+    .map(|(place, marks)| Via::of(&format!("{place}={marks}")).expect("it reads"))
+    .collect();
     let demand = Demand::of(
         demand::Given {
             via_marks: demand::via_marks(&programs, said).expect("each marks a --via"),
@@ -765,8 +769,14 @@ async fn a_via_machine_given_a_cost_is_counted_by_the_budget_once_it_links() {
     );
 
     wren.named.set("wren".to_owned()).expect("named once");
-    skiff.named.set(standing.machine.clone()).expect("named once");
-    let room = demand.makes.room_for(&book, &standing.costs, pinned_now()).await;
+    skiff
+        .named
+        .set(standing.machine.clone())
+        .expect("named once");
+    let room = demand
+        .makes
+        .room_for(&book, &standing.costs, pinned_now())
+        .await;
     let reserved = room.expect("one costing nothing counts nothing, one made and dialled once");
     drop(reserved);
 
