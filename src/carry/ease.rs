@@ -1117,8 +1117,16 @@ fn one_line(said: &str) -> String {
 fn escaped(each: char) -> String {
     match each {
         '\\' | '"' => format!("\\{each}"),
-        '\u{AB}' | '\u{BB}' | '\u{201C}'..='\u{201F}' | '\u{2033}' | '\u{2036}'
-        | '\u{275D}' | '\u{275E}' | '\u{2E42}' | '\u{301D}'..='\u{301F}' | '\u{FF02}' => {
+        '\u{AB}'
+        | '\u{BB}'
+        | '\u{201C}'..='\u{201F}'
+        | '\u{2033}'
+        | '\u{2036}'
+        | '\u{275D}'
+        | '\u{275E}'
+        | '\u{2E42}'
+        | '\u{301D}'..='\u{301F}'
+        | '\u{FF02}' => {
             format!("\\u{{{:x}}}", u32::from(each))
         }
         _ => each.to_string(),
