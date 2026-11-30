@@ -1,7 +1,9 @@
 //! Each lent builder's own way: a port of this machine's that its relay
 //! listens on alone, beside the port ssh is told, which it shares with a
-//! successor's. A file for each builder in its lender's `ways.d` holds
-//! its address.
+//! successor's. A file for each relay in its lender's `ways.d`, named for
+//! its builder and its process, holds its address: a relay ended by a
+//! signal leaves its file, which names a process gone, so it's passed
+//! over, and two relays for one builder never share one.
 //!
 //! A builder near its end hands over to a successor, whose relay listens
 //! on the shared port, and a relay told to leave takes no new connection
@@ -23,12 +25,21 @@ pub const FOLDER: &str = "ways.d";
 /// their lenders' folders start, as /run/nix-offload-more does.
 pub const RELAYED: &str = "nix-offload";
 
-/// The file the relay whose minute of bytes goes to `moved`, a file in
-/// its lender's `moving.d` named for its builder, notes its way in.
-pub fn file_for(moved: &Path) -> Option<PathBuf> {
-    let name = moved.file_name()?;
+/// The file the relay `pid` whose minute of bytes goes to `moved`, a file
+/// in its lender's `moving.d` named for its builder, notes its way in.
+pub fn file_for(moved: &Path, pid: u32) -> Option<PathBuf> {
+    let name = moved.file_name()?.to_str()?;
     let lender = moved.parent()?.parent()?;
-    Some(lender.join(FOLDER).join(name))
+    Some(lender.join(FOLDER).join(format!("{name}.{pid}")))
+}
+
+/// Whether the way noted in the file `name` is its relay's while it runs:
+/// one whose process is gone was left by a relay a signal ended, and its
+/// port may be another's since.
+fn standing(name: &str) -> bool {
+    name.rsplit_once('.')
+        .and_then(|(_, pid)| pid.parse::<u32>().ok())
+        .is_some_and(|pid| Path::new("/proc").join(pid.to_string()).exists())
 }
 
 /// A way noted, whose file is removed once it's dropped, as its relay
@@ -47,7 +58,7 @@ impl Drop for Noted {
 /// costs only the copy back that would have needed it, so it's said and
 /// the relay goes on.
 pub fn note(moved: Option<&Path>, to: &str) -> Option<Noted> {
-    let file = file_for(moved?)?;
+    let file = file_for(moved?, std::process::id())?;
     let written = file
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
@@ -84,6 +95,7 @@ pub fn ports(dir: &Path) -> Vec<u16> {
         .flatten()
         .flatten()
         // A way removed as it's read was its relay's ending, so it's none.
+        .filter(|way| standing(&way.file_name().to_string_lossy()))
         .filter_map(|way| fs::read_to_string(way.path()).ok())
         .filter_map(|to| port_of(to.trim()))
         .collect();
@@ -117,11 +129,16 @@ mod tests {
     fn a_relay_notes_its_way_beside_its_builders_moving_file_until_it_ends() {
         let root = scratch("noted");
         let moved = root.join("nix-offload/moving.d/lend-1");
-        let noted = note(Some(&moved), "localhost:32933");
-        let file = root.join("nix-offload/ways.d/lend-1");
+        let noted = note(Some(&moved), "127.0.0.1:32933");
+        let file = root.join(format!("nix-offload/ways.d/lend-1.{}", std::process::id()));
         assert_eq!(
             fs::read_to_string(&file).ok().as_deref(),
-            Some("localhost:32933\n")
+            Some("127.0.0.1:32933\n")
+        );
+        assert_eq!(
+            ports(&root.join("nix-offload")),
+            [32933],
+            "its way wasn't read back"
         );
         drop(noted);
         assert!(!file.exists(), "the way goes with its relay");
@@ -141,11 +158,19 @@ mod tests {
             fs::create_dir_all(&folder).expect("a lender's ways");
             fs::write(folder.join(name), format!("{to}\n")).expect("a way");
         };
-        way("nix-offload", "lend-1", "localhost:32933");
-        way("nix-offload", "lend-2", "localhost:39137");
-        way("nix-offload-more", "more-1", "localhost:39137");
-        way("nix-offload-vm-6", "vm6-1", "10.0.0.2:22");
-        way("other", "x", "localhost:1");
+        let here = std::process::id();
+        way("nix-offload", &format!("lend-1.{here}"), "127.0.0.1:32933");
+        way("nix-offload", &format!("lend-2.{here}"), "localhost:39137");
+        way(
+            "nix-offload-more",
+            &format!("more-1.{here}"),
+            "127.0.0.1:39137",
+        );
+        way("nix-offload-vm-6", &format!("vm6-1.{here}"), "10.0.0.2:22");
+        way("other", &format!("x.{here}"), "127.0.0.1:1");
+        // Left by a relay a signal ended, its process gone, or by none.
+        way("nix-offload", "lend-0.4294967295", "127.0.0.1:40001");
+        way("nix-offload", "lend-9", "127.0.0.1:40002");
         assert_eq!(ports(&root.join("nix-offload-vm-6")), [32933, 39137]);
         let _ = fs::remove_dir_all(root);
     }

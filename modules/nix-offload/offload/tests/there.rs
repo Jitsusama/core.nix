@@ -1499,7 +1499,9 @@ fn a_copy_back_the_shared_port_refuses_comes_through_the_builders_own_way() {
     let offload = folder.path().join("lenders").join("nix-offload");
     fs::create_dir_all(offload.join("ways.d")).unwrap();
     fs::write(offload.join("store"), STORE).unwrap();
-    fs::write(offload.join("ways.d").join("lend-0"), "localhost:4242\n").unwrap();
+    // Named for a relay that runs, as this test's own process does.
+    let way = format!("lend-0.{}", std::process::id());
+    fs::write(offload.join("ways.d").join(way), "127.0.0.1:4242\n").unwrap();
     stand_ins(folder.path(), 0);
     fs::write(folder.path().join("says"), "/nix/store/aaaa-a\n").unwrap();
     fs::write(folder.path().join("nix-fails"), "1").unwrap();
@@ -1510,7 +1512,10 @@ fn a_copy_back_the_shared_port_refuses_comes_through_the_builders_own_way() {
     let tries: Vec<&str> = back.lines().collect();
     assert_eq!(tries.len(), 2, "the shared port, then the way: {back}");
     assert!(!tries[0].contains("Port="), "{back}");
-    assert!(tries[1].ends_with(" -o Port=4242"), "{back}");
+    assert!(
+        tries[1].ends_with(" -o Port=4242 -o HostKeyAlias=nix-offload"),
+        "{back}"
+    );
     let said = String::from_utf8_lossy(&ran.stderr);
     assert!(
         said.contains("so it's tried through the builder's own way, on port 4242"),

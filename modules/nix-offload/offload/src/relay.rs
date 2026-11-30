@@ -698,7 +698,9 @@ mod tests {
         let at = format!("127.0.0.1:{}", free_port());
         let listeners = listening(&at);
         let relay = relay_to(&far, Duration::from_secs(5));
-        let lingers = Duration::from_millis(500);
+        // Well past the shared port's check below, so a loaded machine
+        // never sees it go quiet before the caller dials its own way.
+        let lingers = Duration::from_secs(2);
         let serving =
             thread::spawn(move || relay.serve_with_own(listeners, Some((own, lingers)), &LEAVING));
         LEAVING.store(true, Ordering::SeqCst);
@@ -722,6 +724,11 @@ mod tests {
         );
         drop(caller);
         drop(builder);
+        thread::sleep(lingers / 4);
+        assert!(
+            !serving.is_finished(),
+            "it ended as its caller closed, not once quiet from then"
+        );
         let ending = Instant::now() + Duration::from_secs(5);
         while !serving.is_finished() {
             assert!(Instant::now() < ending, "it never ended once quiet");
