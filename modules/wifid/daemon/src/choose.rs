@@ -559,8 +559,9 @@ struct Trial {
     widened: bool,
     /// Whether the move was cut off (`CUT_OFF`) to a point out of the
     /// usual reach, judged by its loss alone: it goes back only cut off
-    /// there too, as the minute it was made off says nothing of loss every
-    /// point shares, and any point carries better than one cut off.
+    /// there too, or echoing nothing at all, which reads no loss, as the
+    /// minute it was made off says nothing of loss every point shares, and
+    /// any point carries better than one cut off.
     past_reach: bool,
 }
 
@@ -1495,7 +1496,7 @@ impl Chooser {
         let against = weighed_by(&trial.before, trial.usual.as_ref(), like);
         let cut = Against::Slowed(trial.before.moving.unwrap_or(0));
         let why = if trial.past_reach {
-            (measured.lost >= CUT_OFF).then_some(Against::CutOff)
+            (measured.lost >= CUT_OFF || measured.echoes == 0).then_some(Against::CutOff)
         } else if trial.widened && holds_wide {
             slowed.then_some(cut)
         } else if trial.banded {
@@ -6026,6 +6027,12 @@ pub(crate) mod tests {
         };
 
         let shared = judged(carried(20, CUT_OFF));
+        let silent = judged(Measured {
+            echoes: 0,
+            p50: None,
+            p95: None,
+            ..carried(20, 0.0)
+        });
         let slow = judged(carried(200, 2.5));
         let quick = judged(carried(20, 0.0));
 
@@ -6033,6 +6040,11 @@ pub(crate) mod tests {
             shared,
             (Choice::Back(DESK.into()), Some(Against::CutOff)),
             "a trial past reach cut off as the point it left stood, or went back for another"
+        );
+        assert_eq!(
+            silent,
+            (Choice::Back(DESK.into()), Some(Against::CutOff)),
+            "a trial past reach echoing nothing stood, as it read no loss"
         );
         assert_ne!(
             slow.0,
