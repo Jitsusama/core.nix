@@ -513,9 +513,9 @@ struct Counts {
     /// plain, isn't among them, so an outage can't read as a saving. The
     /// bytes that went count the whole body at each send, though a send
     /// the origin refused as a stream may have taken none of it, so they
-    /// are at most what went: a saving read from them is never too large.
-    /// A refused body's plain bytes count once its plain answer comes, or
-    /// once it goes alone.
+    /// are at least what went: a saving read from them is never too large.
+    /// A refused body's plain bytes count as it's handed to go plain, and
+    /// again at each further send, its going alone among them.
     coded: AtomicU64,
     coded_from: AtomicU64,
     coded_to: AtomicU64,
@@ -2029,43 +2029,50 @@ impl Relay {
                 // Alone, it goes plain, as nothing alone would take a 415
                 // back to send it plain again.
                 Coded::GoesAlone => return self.alone(parts, whole, in_hand).await,
-                Coded::Refused(rested) => refused = Some(rested),
+                Coded::Refused(rest) => refused = Some(rest),
             }
         }
+        // Counted as it's handed over, so a plain send that then fails
+        // still counts as having gone, and a 415 can't read as a saving.
+        let plain_too = |sends: usize| {
+            if refused.is_some() {
+                self.counts.sent_plain_too(whole.len() * sends);
+            }
+        };
+        plain_too(1);
         let (answer, on_the_way, went) = match self.carry(parts, whole, lends).await {
             Ok(carried) => carried,
             Err(NotCarried::GoesAlone) => {
-                if refused.is_some() {
-                    self.counts.sent_plain_too(whole.len());
-                }
+                plain_too(1);
                 return self.alone(parts, whole, in_hand).await;
             }
             Err(NotCarried::Answered(answer)) => return *answer,
         };
-        if let Some(rested) = refused {
-            self.counts.sent_plain_too(whole.len() * went);
-            if answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE {
-                self.coding_goes_on(parts, rested);
-            }
+        plain_too(went - 1);
+        if let Some(rest) = refused
+            && answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE
+        {
+            self.coding_goes_on(parts, rest);
         }
         answered(answer, on_the_way, in_hand)
     }
 
-    /// Lifts the rest a refused body's 415 began at `rested`, now the
-    /// origin has refused it plain too, which says it refused something
-    /// other than the coding. A rest begun since, by another body's
-    /// refusal, stands.
-    fn coding_goes_on(&self, parts: &hyper::http::request::Parts, rested: Instant) {
+    /// Lifts the rest a refused body's 415 began, now the origin has
+    /// refused it plain too, which says it refused something other than
+    /// the coding, and puts back the rest it took the place of. A rest
+    /// begun since, by another body's refusal, stands.
+    fn coding_goes_on(&self, parts: &hyper::http::request::Parts, rest: Rest) {
         let mut refused = self
             .coding_refused
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if *refused == Some(rested) {
-            *refused = None;
+        if *refused != Some(rest.began) {
+            return;
         }
+        *refused = rest.replaced;
         drop(refused);
         eprintln!(
-            "model-relay: the origin refused {} plain too, so coding goes on",
+            "model-relay: the origin refused {} plain too, so its refusal coded rests no coding",
             parts.uri.path()
         );
     }
@@ -2154,11 +2161,13 @@ impl Relay {
         self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
         // It rests at once, so no other body goes coded while this one
         // waits on its plain answer, and stays rested if that never comes.
-        let rested = Instant::now();
-        *self
+        let began = Instant::now();
+        let replaced = self
             .coding_refused
             .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(rested);
+            .unwrap_or_else(PoisonError::into_inner)
+            .replace(began);
+        let rest = Rest { began, replaced };
         let read = tokio::time::timeout(
             REFUSAL_READ_WITHIN,
             Limited::new(answer.into_body(), REFUSAL_AT_MOST).collect(),
@@ -2174,7 +2183,7 @@ impl Relay {
             coded_whole.len(),
             CODING_RESTS_FOR.as_secs(),
         );
-        Coded::Refused(rested)
+        Coded::Refused(rest)
     }
 
     /// Sends the lend's request once on a connection opened for it alone,
@@ -3232,9 +3241,16 @@ enum Coded {
     Answered(Box<Response<Body>>),
     /// The lend's, which goes alone, plain.
     GoesAlone,
-    /// The origin refused it coded, so it goes plain, and coding rests
-    /// from this instant.
-    Refused(Instant),
+    /// The origin refused it coded, so it goes plain, and coding rests.
+    Refused(Rest),
+}
+
+/// The rest a 415 to a coded body began, and the one it took the place of,
+/// to put back should the origin refuse the body plain too.
+#[derive(Clone, Copy)]
+struct Rest {
+    began: Instant,
+    replaced: Option<Instant>,
 }
 
 /// The request `parts` names with its body `whole`, made afresh each time

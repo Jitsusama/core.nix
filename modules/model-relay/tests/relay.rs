@@ -486,14 +486,15 @@ async fn answer(request: Request<Incoming>, served: Served) -> Result<Response<A
         }
         // An origin that takes no coded body, as one may not, answering 415
         // as the proxy answers pi's coding when it won't take it.
-        "/plain-only" if parts.headers.contains_key("content-encoding") => Response::builder()
-            .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
-            .body(boxed(Full::new(Bytes::from_static(b"no coding here")))),
-        // An origin that refuses a body coded, then says to calm down when
-        // it comes again plain, so its plain resend fails.
-        "/refused-then-calm-down" => Response::builder()
-            .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
-            .body(boxed(Full::new(Bytes::from_static(b"no coding here")))),
+        // `/refused-then-calm-down` refuses it coded the same way, then
+        // says to calm down when it comes again plain, so its resend fails.
+        "/plain-only" | "/refused-then-calm-down"
+            if parts.headers.contains_key("content-encoding") =>
+        {
+            Response::builder()
+                .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
+                .body(boxed(Full::new(Bytes::from_static(b"no coding here"))))
+        }
         // An origin that refuses a body's media type whatever its coding.
         "/no-media" => Response::builder()
             .status(StatusCode::UNSUPPORTED_MEDIA_TYPE)
@@ -1073,7 +1074,9 @@ async fn a_body_refused_plain_too_leaves_coding_on() {
     );
     let said = relay.said();
     assert!(
-        said.contains("the origin refused /no-media plain too, so coding goes on"),
+        said.contains(
+            "the origin refused /no-media plain too, so its refusal coded rests no coding"
+        ),
         "a refusal plain too wasn't said as leaving coding on: {said}"
     );
     assert!(
@@ -1128,9 +1131,9 @@ async fn a_refused_body_whose_plain_resend_fails_is_counted_and_coding_rests() {
             "1 plain bodies sent coded, {} bytes that went as {}; 1 of them refused coded and \
              sent plain too",
             plain.len(),
-            handed[0].body.len()
+            handed[0].body.len() + handed[1].body.len()
         )),
-        "the refused body's coded bytes weren't counted when its plain resend failed: {said}"
+        "the refused body's bytes weren't all counted when its plain resend failed: {said}"
     );
 }
 
