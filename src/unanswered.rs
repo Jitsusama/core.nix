@@ -4,7 +4,9 @@
 //!
 //! A question counts as put to each peer it went to by address, and as
 //! answered for one once a message from that peer, under any address it
-//! goes by, answers it or anything in its thread. One its asker withdrew
+//! goes by, answers it or anything in its thread, unless that message
+//! only proposes an answer (`"proposes": true`), which holds take as
+//! any reply. One its asker withdrew
 //! (`supersedes`) or moved on from, by asking again in answer to it, is
 //! closed. A hold stands until its sender answers or supersedes it, or a
 //! message answering it says `endsHold`, and for two hours at most.
@@ -119,6 +121,11 @@ impl Unanswered {
                 said.asked_again_by.insert(message.from.clone());
             }
         }
+        // A proposal offers an answer for the person behind the one asked
+        // to confirm, as a steward relaying what its person said does, so
+        // it answers no question itself, though an answer to it answers
+        // its thread. A hold takes it as any other reply.
+        let proposes = message.rest.get("proposes") == Some(&Value::Bool(true));
         // Whoever answered this one, before it was heard, answered its
         // thread too.
         let mut answering: HashSet<String> = self
@@ -126,7 +133,9 @@ impl Unanswered {
             .get(&message.id)
             .map(|said| said.answered_by.clone())
             .unwrap_or_default();
-        answering.insert(message.from.clone());
+        if !proposes {
+            answering.insert(message.from.clone());
+        }
         let mut up = Some(re.clone());
         for _ in 0..MOST_THREAD_DEPTH {
             let Some(id) = up else {
@@ -705,6 +714,72 @@ mod tests {
             waiting(&again, alone),
             vec![("q2".to_owned(), vec!["SKIFF1".to_owned()])],
             "the asker moved on to its second question"
+        );
+    }
+
+    #[test]
+    fn a_proposal_answers_nothing_though_an_answer_to_it_does() {
+        let asked = said("q", "KESTRL", &["@SKIFF1", "@SKIFF2"], Intent::Question, 0);
+        let mut proposal = re(said("p", "SKIFF1", &["@KESTRL"], Intent::Fyi, 1), "q");
+        proposal
+            .rest
+            .insert("proposes".to_owned(), Value::Bool(true));
+        let both = vec!["SKIFF1".to_owned(), "SKIFF2".to_owned()];
+        assert_eq!(
+            waiting(&heard(&[asked.clone(), proposal.clone()]), alone),
+            vec![("q".to_owned(), both)],
+            "a proposal offers an answer for the asker to take, so it answers nothing"
+        );
+        let answer = re(said("a", "SKIFF2", &["@SKIFF1"], Intent::Fyi, 2), "p");
+        let messages = [asked.clone(), proposal.clone(), answer];
+        assert_eq!(
+            waiting(&heard(&messages), alone),
+            vec![("q".to_owned(), vec!["SKIFF1".to_owned()])],
+            "another's answer to the proposal answers its thread for that other"
+        );
+        let mut late = messages.clone();
+        late.reverse();
+        assert_eq!(
+            waiting(&heard(&late), alone),
+            vec![("q".to_owned(), vec!["SKIFF1".to_owned()])],
+            "in whatever order they come"
+        );
+        let plain = re(said("b", "SKIFF1", &["@KESTRL"], Intent::Fyi, 3), "q");
+        assert_eq!(
+            waiting(&heard(&[asked.clone(), proposal.clone(), plain]), alone),
+            vec![("q".to_owned(), vec!["SKIFF2".to_owned()])],
+            "its proposer's own answer still answers"
+        );
+        let confirmed = re(said("c", "SKIFF1", &["@KESTRL"], Intent::Fyi, 4), "p");
+        assert_eq!(
+            waiting(&heard(&[asked, proposal, confirmed]), alone),
+            vec![("q".to_owned(), vec!["SKIFF2".to_owned()])],
+            "and so does its plain answer to its own proposal"
+        );
+    }
+
+    #[test]
+    fn a_hold_takes_a_proposal_as_any_reply() {
+        let hold = said("h", "KESTRL", &["#machine"], Intent::Hold, 0);
+        let proposing = |from: &str, ends_hold: bool| {
+            let mut message = Message {
+                ends_hold,
+                ..re(said("p", from, &["#machine"], Intent::Fyi, 1), "h")
+            };
+            message
+                .rest
+                .insert("proposes".to_owned(), Value::Bool(true));
+            message
+        };
+        assert_eq!(
+            waiting(&heard(&[hold.clone(), proposing("KESTRL", false)]), alone),
+            Vec::new(),
+            "its sender's proposal ends it, as its sender's answer does"
+        );
+        assert_eq!(
+            waiting(&heard(&[hold, proposing("SKIFF1", true)]), alone),
+            Vec::new(),
+            "and one saying it ends on the person's word ends it"
         );
     }
 
