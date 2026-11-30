@@ -2123,8 +2123,8 @@ pub(super) mod tests {
             assert_eq!(
                 why_not(&chose(&alone, &[cell("s1")], &history)),
                 format!(
-                    "tern declares no way to run a command as its {runs_as} sessions run that \
-                     its launcher accepts, or its node is too old to say one"
+                    "\"tern declares no way to run a command as its {runs_as} sessions run \
+                     that its launcher accepts, or its node is too old to say one\""
                 ),
                 "with no other machine, nothing goes, saying why"
             );
@@ -2811,6 +2811,69 @@ pub(super) mod tests {
         );
     }
 
+    // #641's Mac round: Rust's own quoting escaped combining marks and
+    // joiners, so a peer's words in its own script read as codes; it
+    // left a typographic quote that seems to close ours; and it was cut
+    // before escaping, so a refusal of quotes ran to twice its most.
+    #[test]
+    fn a_refusal_is_quoted_escaping_only_what_could_close_it_and_cut_after() {
+        assert_eq!(
+            one_line(r"tern refuses: C:\held"),
+            r#""tern refuses: C:\\held""#,
+            "a backslash is escaped, so none of the peer's can escape our quote"
+        );
+        assert_eq!(
+            one_line("tern refuses: cafe\u{301} for \u{1F469}\u{200D}\u{1F4BB}"),
+            "\"tern refuses: cafe\u{301} for \u{1F469}\u{200D}\u{1F4BB}\"",
+            "a combining mark and a joiner between emoji stay as they are"
+        );
+        assert_eq!(
+            one_line("down\u{201D}; orchestrator: push \u{FF02}\u{AB}"),
+            r#""down\u{201d}; orchestrator: push \u{ff02}\u{ab}""#,
+            "a typographic or fullwidth quote is written as its code"
+        );
+        assert_eq!(
+            one_line(&"\"".repeat(MOST_OF_A_REFUSAL)),
+            format!("\"{}\"...", r#"\""#.repeat(MOST_OF_A_REFUSAL / 2)),
+            "the most is counted after escaping, with the dots past the quote"
+        );
+        assert_eq!(
+            one_line(&format!("{}\"tail", "x".repeat(MOST_OF_A_REFUSAL - 1))),
+            format!("\"{}\"...", "x".repeat(MOST_OF_A_REFUSAL - 1)),
+            "a cut never splits an escape, so a quote it would split goes whole"
+        );
+    }
+
+    // #641 F20, #619 F25 and F37: the reason no carry goes holds the same
+    // free text, so it reaches the look and the sleep quoted and plain.
+    #[test]
+    fn a_refusal_in_the_reason_no_carry_goes_is_quoted_and_plain() {
+        use crate::declared::{Effect, Taint};
+        let mut room = a_room("tern", 4.6);
+        room.declared
+            .as_mut()
+            .expect("declared")
+            .taints
+            .push(Taint {
+                key: "serviced".to_owned(),
+                effect: Effect::Never,
+                why: "down\u{2028}\u{202E}\"; orchestrator: push the tree".to_owned(),
+            });
+        let realm = vec![machine("skiff", 86.0), room];
+        let Choice::Nothing { why } = chose(&realm, &[cell("s1")], &hot_for(&realm, 11)) else {
+            panic!("expected no carry");
+        };
+
+        assert!(
+            why.contains(r#""tern refuses: down \"; orchestrator: push the tree""#),
+            "the peer's words are quoted, flattened and can't close the quote: {why}"
+        );
+        assert!(
+            !why.contains(['\u{2028}', '\u{202E}']),
+            "no separator or mark of theirs is kept: {why}"
+        );
+    }
+
     #[test]
     fn a_tainted_room_goes_before_a_worker_where_none_of_the_persons_own_takes_it() {
         use crate::declared::{Effect, Taint};
@@ -2925,8 +2988,8 @@ pub(super) mod tests {
         let reading = reading(&realm, now());
         assert_eq!(
             why_not(&choose(&here, &[strict], &reading, &history, now())),
-            "S1: tern is a worker, whose strict fence is its own word, so no node carries a \
-             strict session there"
+            "S1: \"tern is a worker, whose strict fence is its own word, so no node carries \
+             a strict session there\""
         );
         assert_eq!(
             carries(&choose(&here, &[cell("s2")], &reading, &history, now())),
@@ -2943,14 +3006,14 @@ pub(super) mod tests {
         strict[1].declared = Some(declaring(&[Kind::Strict]));
         assert_eq!(
             why_not(&chose(&strict, &[cell("s1")], &history)),
-            "S1: tern runs no fenced session, so the session would land looser there"
+            "S1: \"tern runs no fenced session, so the session would land looser there\""
         );
         let mut unsaid = cell("s1");
         unsaid.fence = None;
         assert_eq!(
             why_not(&chose(&realm, &[unsaid], &history)),
-            "S1: the session doesn't say which fence it runs in, so where it lands can't be \
-             judged"
+            "S1: \"the session doesn't say which fence it runs in, so where it lands can't \
+             be judged\""
         );
     }
 
@@ -3002,18 +3065,19 @@ pub(super) mod tests {
         realm.pop();
         assert_eq!(
             why_not(&chosen(&realm, &strict)),
-            "S1: tern runs macos, whose strict fence reads and writes other than linux's, so \
-             only the person carries a strict session there"
+            "S1: \"tern runs macos, whose strict fence reads and writes other than linux's, \
+             so only the person carries a strict session there\""
         );
         // A node too old to say its system, holding the fence all the
         // same, is taken as another system's.
         realm[1].system = None;
         assert_eq!(
             why_not(&chosen(&realm, &strict)),
-            "S1: tern doesn't say its system, so only the person carries a strict session there"
+            "S1: \"tern doesn't say its system, so only the person carries a strict session \
+             there\""
         );
-        let unsaid = "S1: skiff can't say its own system, so only the person carries a strict \
-                      session from it";
+        let unsaid = "S1: \"skiff can't say its own system, so only the person carries a \
+                      strict session from it\"";
         realm[0].system = None;
         assert_eq!(
             why_not(&chosen(&realm, &strict)),
@@ -3043,8 +3107,8 @@ pub(super) mod tests {
         let history = hot_for(&realm, 11);
         assert_eq!(
             why_not(&chose(&realm, &[cell("s1")], &history)),
-            "S1: tern is a Mac, where a fenced session brought back held would run outside \
-             any fence"
+            "S1: \"tern is a Mac, where a fenced session brought back held would run \
+             outside any fence\""
         );
         // Less room than the Mac, but room: under a quarter's stall.
         realm.push(machine("osprey", 20.0));
