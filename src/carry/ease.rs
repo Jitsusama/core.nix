@@ -762,7 +762,7 @@ fn carried(
     // With none left, placement would say the realm knows no machine, so
     // the look says why each was left out instead.
     if peers.is_empty() {
-        return nothing(left_out.join("; "));
+        return nothing(told(&left_out));
     }
     let mut smallest_first: Vec<&Cell> = cells.iter().collect();
     smallest_first.sort_by_key(|cell| cell.size.map_or((1, 0), |size| (0, size)));
@@ -801,7 +801,7 @@ fn carried(
         }
         if firm.is_empty() {
             refused.extend(apart);
-            why_not.push(format!("{who}: {}", refused.join("; ")));
+            why_not.push(format!("{who}: {}", told(&refused)));
             continue;
         }
         let peers = firm;
@@ -826,7 +826,9 @@ fn carried(
     nothing(if why_not.is_empty() {
         format!("no session runs on {}", here.name)
     } else {
-        why_not.extend(left_out);
+        if !left_out.is_empty() {
+            why_not.push(told(&left_out));
+        }
         why_not.join("; ")
     })
 }
@@ -904,7 +906,7 @@ fn placed(work: &Work, peers: &[Machine], loads: &Loads, now: Timestamp) -> Resu
             machine: best.machine,
             refused,
         }),
-        None => Err(refused.join("; ")),
+        None => Err(told(&refused)),
     }
 }
 
@@ -1085,17 +1087,42 @@ fn told(refused: &[String]) -> String {
 }
 
 /// `said` as [`forage::one_line`](crate::forage::one_line) lays it out,
-/// so no separator breaks the line and no mark turns it backwards, cut to
-/// [`MOST_OF_A_REFUSAL`] characters and quoted, its own quotes escaped,
+/// so no separator breaks the line and no mark turns it backwards, quoted
+/// with each character that could end the quote escaped, and cut to
+/// [`MOST_OF_A_REFUSAL`] characters inside the quotes, escapes counted,
 /// with three dots past the quote where it was cut. Quoted, a peer's
-/// words read as what it said, never as an act of the steer's own.
+/// words read as what it said, never as an act of the steer's own; only
+/// what could end the quote is escaped, so words in any script read as
+/// written.
 fn one_line(said: &str) -> String {
-    let flat = crate::forage::one_line(said);
-    if flat.chars().count() <= MOST_OF_A_REFUSAL {
-        return format!("{flat:?}");
+    let mut quoted = String::from('"');
+    let mut kept = 0;
+    for each in crate::forage::one_line(said).chars() {
+        let escaped = escaped(each);
+        let width = escaped.chars().count();
+        if kept + width > MOST_OF_A_REFUSAL {
+            quoted.push_str("\"...");
+            return quoted;
+        }
+        kept += width;
+        quoted.push_str(&escaped);
     }
-    let cut: String = flat.chars().take(MOST_OF_A_REFUSAL).collect();
-    format!("{cut:?}...")
+    quoted.push('"');
+    quoted
+}
+
+/// `each` as it goes inside a refusal's quotes: a backslash or an ASCII
+/// quote behind a backslash, a quote of another kind, which a reader can
+/// take for ours, as its code, and any other as it is.
+fn escaped(each: char) -> String {
+    match each {
+        '\\' | '"' => format!("\\{each}"),
+        '\u{AB}' | '\u{BB}' | '\u{201C}'..='\u{201F}' | '\u{2033}' | '\u{2036}'
+        | '\u{275D}' | '\u{275E}' | '\u{2E42}' | '\u{301D}'..='\u{301F}' | '\u{FF02}' => {
+            format!("\\u{{{:x}}}", u32::from(each))
+        }
+        _ => each.to_string(),
+    }
 }
 
 #[cfg(test)]
