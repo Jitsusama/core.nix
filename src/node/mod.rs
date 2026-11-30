@@ -32626,6 +32626,8 @@ esac
             may_cost: false,
             carries: false,
             once: None,
+            title: None,
+            owner: None,
         };
         (link, fenced)
     }
