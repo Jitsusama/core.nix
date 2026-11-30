@@ -197,6 +197,15 @@ impl Memory {
         self.held().asks_garbled.insert(machine.to_owned());
     }
 
+    /// Writes an ask for `machine`'s claim marked `mark`, over whatever
+    /// mark stood, as a link in a process of its own would, its clock
+    /// gone back to it.
+    pub fn ask_at(&self, machine: &str, mark: i64) {
+        let mut held = self.held();
+        held.asks_garbled.remove(machine);
+        held.superseded.insert(machine.to_owned(), mark);
+    }
+
     /// Has every read of the carries told fail, or read again, as
     /// `failing` says, telling of each machine's as their file's change
     /// would.
