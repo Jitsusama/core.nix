@@ -150,7 +150,7 @@ enum Action {
     /// Its pinned `authorized_keys` line runs this: a link, whose far
     /// end must be that machine, or an attach; anything else is refused
     /// and kept in `refused-keys.jsonl` in mycelium's folder.
-    #[command(after_help = "Examples:\n  mycelium ssh --from tern\n  mycelium ssh --acts")]
+    #[command(after_help = "Example:\n  mycelium ssh --acts")]
     Ssh {
         #[command(flatten)]
         here: Here,
