@@ -14,9 +14,10 @@
 
 const hearing = { at: 0, by: "" };
 
-// A line read at `at`, on Date's clock, since Daemon.qml reaches no other,
-// from the daemon named `by`; what was marked before it, put back once
-// it's heard.
+// A line read at `at`, on KeyTimes' monotonic clock, the one a key and
+// niri's presentation are timed on, so a change is timed from its line
+// with no clock moved onto another, from the daemon named `by`; what was
+// marked before it, put back once it's heard.
 function begun(at, by) {
     const was = { at: hearing.at, by: hearing.by };
     hearing.at = at;

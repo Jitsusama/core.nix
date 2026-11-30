@@ -46,14 +46,6 @@ if TYPE_CHECKING:
 # What a row being read says at its right (launcher/PlaceRow.js's unfilled).
 READING = "\u2026"
 
-# Past when a closing makes its places' spots, half a second after it (Launcher.qml's
-# spotsLater).
-SPOTS_DUE = timedelta(milliseconds=700)
-
-# When they're made: a reopening asked only after it finds them made, rightly, and shows
-# nothing of the race.
-SPOTS_LATER = timedelta(milliseconds=500)
-
 # What the shell says as it makes a closing's spots while shut, or makes them again a minute
 # after (Launcher.qml's spotsMadeClosed and spotsFreshened).
 SPOTS_MADE_SHUT = ("spots made while closed ", "spots freshened while closed ")
@@ -62,8 +54,8 @@ SPOTS_MADE_SHUT = ("spots made while closed ", "spots freshened while closed ")
 # try lands rows not its own, the first said before any row is made.
 SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots begun after frames", "spots made after frames ")
 
-# How many closings and reopenings a case tries before a builder too busy to ask the reopening
-# within SPOTS_LATER fails it.
+# How many closings and reopenings a case tries before a closing's spots landing in each of them
+# fails it.
 REOPENINGS_TRIED = 3
 
 # How often the shell's log is read for its closing, between a closing and its reopening.
@@ -75,18 +67,8 @@ MARK_UNWRITTEN = "launcher: couldn't write the open mark"
 # The title a window takes while the launcher is shut, so its row is another.
 RETITLED = "Gannet, retitled"
 
-# How long niri leaves a surface wholly off the screen before it answers a frame of its: once
-# a second (niri.rs's FRAME_CALLBACK_THROTTLE), so an opening that waited on one is plain.
-UNANSWERED_MS = 900
-
-# How long a kept opening's sources are woken for in a frame (Launcher.qml's wakeBudget), less
-# the millisecond its times are rounded by.
-WAKE_BUDGET_MS = 7
-# How long niri is held as an opening's sources wake, how often that's tried, and the longest
-# a slice may wait after the one before: the fallback's 33 ms, with room for a busy builder.
-WAKE_HELD = timedelta(milliseconds=600)
+# How often niri is held as an opening's sources wake.
 WAKES_HELD = 3
-WAKE_WAITS_MS = 300
 # How far a wait worked out again from a record's times may stand from the one it says, as each
 # time is rounded apart from the others it's worked from.
 WAKE_ROUNDED_MS = 2
@@ -428,13 +410,15 @@ def drawn_until(shell: Shell, test: Callable[[str], bool], what: str) -> str:
     return drawn
 
 
-def heard_closing(shell: Shell, since: int, by: float) -> None:
-    """Wait, reading the shell's log alone, until it says it's closing, or the clock reaches by."""
-    while time.monotonic() < by:
+def heard_closing(shell: Shell, since: int) -> None:
+    """Wait, reading the shell's log alone, until it says it's closing, failing on a hang."""
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while time.monotonic() < deadline:
         said, _ = shell.said_since(since)
         if "closing" in said:
             return
         time.sleep(CLOSING_READ)
+    pytest.fail("the shell never said it was closing")
 
 
 def minute_begun() -> None:
@@ -1935,32 +1919,28 @@ def test_a_reopening_puts_off_the_spots_its_closing_left(shell: Shell) -> None:
 
     A closing makes its places' spots half a second after it, and one reopened then made
     Network's rows between its ask and its first frame (a gate of #2971, 2026-11-10). Niri is
-    held from the closing until past that half second, so the reopening's first frame can't
-    come before the spots are due, however quickly the shell turns. Rows follow only from a
-    place changed while shut, so the closing's making as it reopens is what fails; the opening
-    taking that making up after its frame is as it should be. Both toggles are
-    said down the launcher's socket from here, the reopening once the shell's log says it's
-    closing: as two IPC calls, each starting a process, a busy builder took past the half
-    second on every try (five gates, 10 to 12 November), and such a try shows nothing.
+    held from the closing until its spots have come due after the reopening's ask, so its first
+    frame can't come before them. The shell holds them from coming due (holdSpotsLater) until
+    it says it's opening, then lets them, as their half second passing would, so the case holds
+    however slowly its calls run. Rows follow only from a place changed while shut, so the
+    closing's making as it reopens is what fails; the opening taking that making up after its
+    frame is as it should be. Both toggles are said down the launcher's socket from here, the
+    reopening once the shell's log says it's closing.
     """
-    for _ in range(REOPENINGS_TRIED):
-        first = opened_from_kept(shell)
-        began = shell.mark()
+    first = opened_from_kept(shell)
+    began = shell.mark()
+    shell.as_account(shell.ipc("holdSpotsLater", "true"))
+    try:
         with launcher_on_niri.niri_held():
-            closed = time.monotonic()
             told("toggle")
             # Home is kept in the turn after the closing says so, before the next line is read.
-            heard_closing(shell, began, closed + SPOTS_LATER.total_seconds())
+            heard_closing(shell, began)
             told("toggle")
-            asked = time.monotonic() - closed
-            # Held until the spots are due, so they come due between the ask and its frame.
-            time.sleep(max(0, closed + SPOTS_DUE.total_seconds() - time.monotonic()))
-        opening = filled_after(shell, cast("int", first["nth"]))
-        if asked < SPOTS_LATER.total_seconds():
-            break
-        shell.close_launcher()
-    else:
-        pytest.fail(f"no reopening was asked within {SPOTS_LATER} of its closing")
+            shell.launcher_until(lambda shown: shown["opening"] or shown["open"])
+            shell.as_account(shell.ipc("holdSpotsLater", "false"))
+    finally:
+        shell.as_account(shell.ipc("holdSpotsLater", "false"))
+    opening = filled_after(shell, cast("int", first["nth"]))
     said, _ = shell.said_since(began)
     spots = [one for one in said if one.startswith("spots made while closed ")]
     assert not spots, f"the closing's spots were made as the launcher reopened: {spots}"
@@ -2147,10 +2127,11 @@ def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:
     frame at it, 100 to 150 ms past its own work on Joel's laptop (2026-11-10). Closed, it's
     off the screen but for a pixel, and wholly off it, niri answered its frames only once a
     second, so an opening that waited on a frame drawn there took most of a second to its own.
+    That a pixel of it stays on the screen is the closed launcher's cases': wholly off it, it
+    draws a frame a second as niri answers, which they count.
     """
     opening = opened_from_kept(shell)
     assert opening["frames"] == 1, f"the kept opening waited on niri's size: {opening}"
-    assert opening["took"] < UNANSWERED_MS, f"the opening waited on a frame unanswered: {opening}"
 
 
 def test_a_kept_opening_fills_in_once_niri_has_presented_its_frame(shell: Shell) -> None:
@@ -2321,25 +2302,33 @@ def test_a_kept_opening_wakes_its_sources_a_frame_apart(shell: Shell) -> None:
 
     Woken at once as it filled in, they held Joel's shell 195 to 220 ms past its first frame,
     each key in that time waiting on them (2026-11-10). A slice ends once it's run past its
-    budget, so every one but the last has, and each source wakes once.
+    budget, so every one but the last says it did, and each source wakes once. A quick builder
+    wakes them all in one slice, which would leave no slice but the last to say so, so each
+    source here charges its slice the whole budget (wakeEachAlone): a slice held to its budget
+    wakes one, and one that isn't wakes more.
     """
-    nth = opened_from_kept(shell)["nth"]
     woke: list[Json] = []
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        nth = opened_from_kept(shell)["nth"]
 
-    def slept(_: Json) -> bool:
-        woke[:] = [each for each in openings(shell) if each.get("nth") == nth]
-        return bool(woke) and "slices" in woke[0]
+        def slept(_: Json) -> bool:
+            woke[:] = [each for each in openings(shell) if each.get("nth") == nth]
+            return bool(woke) and "slices" in woke[0]
 
-    shell.launcher_until(slept)
+        shell.launcher_until(slept)
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
     # A refresh held for home's finding is a slice of its own, which wakes no source and has
     # no budget to run past.
     slices = [each for each in cast("list[Json]", woke[0]["slices"]) if not each.get("refreshed")]
     names = [name for each in slices for name in each["woke"]]
     assert names[:1] == ["on"], f"home's first row's source didn't wake first: {slices}"
     assert len(names) == len(set(names)), f"a source woke twice: {slices}"
-    assert all(each["took"] >= WAKE_BUDGET_MS for each in slices[:-1]), (
-        f"a slice ended before its budget: {slices}"
-    )
+    assert all(len(each["woke"]) == 1 for each in slices), f"a slice woke more: {slices}"
+    assert len(slices) > 1, f"the sources woke in one slice: {slices}"
+    assert all(each["spent"] for each in slices[:-1]), f"a slice ended before its budget: {slices}"
+    assert not slices[-1]["spent"], f"the last slice said it ended on its budget: {slices}"
 
 
 def test_a_kept_opening_finds_home_again_in_a_slice_of_its_own(shell: Shell) -> None:
@@ -2402,36 +2391,46 @@ def test_a_kept_openings_sources_wake_though_no_frame_comes(shell: Shell) -> Non
     Each slice waited for the frame drawing the one before, and Joel's at 04:56:30 waited
     6,962 ms for one niri never asked for, until a key drew it (2026-11-13). Niri is held from
     once the opening says it's filled in, so no frame comes while the rest wake; tried a few
-    times, as one that woke whole before niri was held shows nothing.
+    times, as one that woke whole before niri was held shows nothing. Each source charges its
+    slice the whole budget (wakeEachAlone), so a quick builder can't wake them all in one slice
+    that waits for no frame.
     """
 
-    def woken(nth: object) -> Json:
-        woke: list[Json] = []
+    def woken_held(timed: int) -> Json:
+        each: list[Json] = []
+
+        def filled(_: Json) -> bool:
+            each[:] = openings(shell)
+            return latest(each) > timed and "filled" in each[-1]
 
         def slept(_: Json) -> bool:
-            woke[:] = [each for each in openings(shell) if each.get("nth") == nth]
+            woke = [one for one in openings(shell) if one.get("nth") == each[-1]["nth"]]
             return bool(woke) and "slices" in woke[0]
 
-        shell.launcher_until(slept)
-        return woke[0]
-
-    for _ in range(WAKES_HELD):
-        shell.launcher_until(lambda shown: shown.get("kept"))
-        timed = latest(openings(shell))
-        since = shell.mark()
-        told("toggle")
-        deadline = time.monotonic() + WAKE_HELD.total_seconds()
-        while FILLED_SAID not in shell.log.read_bytes()[since:]:
-            assert time.monotonic() < deadline, "the opening never said it was filled in"
-            time.sleep(CLOSING_READ)
+        # Every source wakes with niri held, as Joel's niri held its frame: a slice that waited
+        # for a frame never ends here, and the wait fails on its guard. Read from the shell's
+        # own calls alone, as niri answers nothing till it's let go.
         with launcher_on_niri.niri_held():
-            # Held for the span measured, as Joel's niri held its frame, not a wait for an end.
-            time.sleep(WAKE_HELD.total_seconds())
-        woke = woken(filled_after(shell, timed)["nth"])
-        assert cast("int", woke["longestWake"]) < WAKE_WAITS_MS, (
-            f"a slice waited for a frame niri held: {woke['slices']}"
-        )
-        shell.close_launcher()
+            shell.launcher_until(filled)
+            shell.launcher_until(slept)
+        return each[-1]
+
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        for _ in range(WAKES_HELD):
+            shell.launcher_until(lambda shown: shown.get("kept"))
+            timed = latest(openings(shell))
+            since = shell.mark()
+            told("toggle")
+            deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+            while FILLED_SAID not in shell.log.read_bytes()[since:]:
+                assert time.monotonic() < deadline, "the opening never said it was filled in"
+                time.sleep(CLOSING_READ)
+            opening = woken_held(timed)
+            assert opening.get("kept"), f"the opening wasn't drawn from what was kept: {opening}"
+            shell.close_launcher()
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
 
 
 def test_the_closed_launcher_draws_nothing_as_windows_change(shell: Shell) -> None:

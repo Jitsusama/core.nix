@@ -44,6 +44,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import KeyTimes
 import "Hearing.js" as Hearing
 import "Mending.js" as Mending
 
@@ -408,7 +409,7 @@ Scope {
         Quickshell.env("XDG_RUNTIME_DIR") ?? "")
 
     function said(line) {
-        const was = Hearing.begun(Date.now(), heardAs);
+        const was = Hearing.begun(KeyTimes.now(), heardAs);
         try {
             hear(line);
         } finally {

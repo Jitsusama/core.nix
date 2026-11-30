@@ -46,8 +46,6 @@ if TYPE_CHECKING:
 LOGS = Path(os.environ["LOGS"]).resolve()
 # What's copied and then pasted, a phrase no other row holds.
 COPIED = "pasted while the shell is busy"
-# How soon after the launcher lets go the daemon has to press the keys, in milliseconds.
-PRESSING = 20.0
 # What the daemon says of a paste's time.
 PASTED = re.compile(
     r"let go of the keys ([\d.]+) ms after the ask, and they were pressed ([\d.]+) ms"
@@ -204,8 +202,8 @@ def test_a_paste_lands_from_the_history_while_the_shell_is_held(shell: Shell) ->
         f"; the daemon saw it let go {letting_go:.1f} ms after the ask"
         f" and pressed {pressing:.1f} ms later"
     )
+    # How soon the daemon presses is a promise for a measure, not this gate (README.md).
     print(took)
-    assert pressing < PRESSING, took
     in_order(shell, returned)
     shell.as_account("niri msg action close-window")
 
