@@ -338,8 +338,8 @@ in
       );
 
   # A realm's cap on the young generation reaches its conversations' own
-  # processes as V8's semi-space size, beside the growth percent and before
-  # the harness's program, while its hosts and a realm that names none keep
+  # processes as V8's semi-space size, beside the growth percent among the
+  # node words the shell hands the harness's entry, while its hosts and a realm that names none keep
   # V8's own, and a cap V8 wouldn't keep as given, a size not a power of
   # two or one past its own 16 MB, is refused.
   pi-conversations-cap-the-young-generation =
@@ -376,8 +376,10 @@ in
         lib.all
           (
             kind:
-            lib.hasInfix " '--max-semi-space-size=8' /" (startIn capped "pi-conversation-small-${kind}@")
-            && lib.hasSuffix "/scripts/pi-host.ts --child" (startIn capped "pi-conversation-small-${kind}@")
+            # The shell chooses the entry and ends node's words with --child
+            # (pi-conversations-run-apart), so node's own words end the line.
+            lib.hasInfix "/scripts/pi-host.mjs; else e=/" (startIn capped "pi-conversation-small-${kind}@")
+            && lib.hasSuffix " '--max-semi-space-size=8'" (startIn capped "pi-conversation-small-${kind}@")
             && keepsOwn "pi-host-small-${kind}"
             && keepsOwn "pi-conversation-plain-${kind}@"
             && keepsOwn "pi-host-plain-${kind}"
@@ -664,8 +666,8 @@ in
   pi-conversations-take-heap-growth =
     let
       start = startOf growing "pi-conversation-traced-attended@";
-      # The one word between the heap and the program.
-      words = builtins.match ".* '--max-old-space-size=4096' '([^']*)' /.*" (
+      # The one word after the heap, which ends node's words.
+      words = builtins.match ".* '--max-old-space-size=4096' '([^']*)'" (
         builtins.unsafeDiscardStringContext start
       );
       # Said rather than given to node as an empty word, which it would fail
