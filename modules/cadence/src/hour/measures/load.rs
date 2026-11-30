@@ -91,7 +91,9 @@ const HIS: [(&str, &str, &str); 6] = [
 
 /// The slices holding the agents' work: the commands they run, Nix's
 /// builds, and pi itself. The commands must be read; the others count
-/// where they are. Joel's own work is left out: his daemons in
+/// where they are. Nix's builds are mostly the agents', but the daemon
+/// runs every build in build.slice, so one Joel starts counts too. The
+/// rest of Joel's own work is left out: his daemons in
 /// background.slice, and his terminal's in jobs-awaited.slice, so the
 /// agents' commands are read from jobs-work.slice rather than jobs.slice
 /// whole, beside their timed work in jobs-timed.slice and the work other
@@ -101,7 +103,9 @@ const WORK: [&str; 5] = ["jobs-work", "jobs-timed", "shared", "build", "agents"]
 
 /// Seconds the work must wait on the disk in an hour for its share to
 /// tell anything: a minute of it wholly stalled. Less is noise, as a
-/// fraction of a second all waited with room would read 100%.
+/// fraction of a second all waited with room would read 100%, so such
+/// an hour is unread: neither past nor back within, so a quiet night
+/// neither asks the owner nor closes the ask.
 const HELD_FLOOR: f64 = 60.0;
 
 /// The drive has room while io.cost reckons under half its time used and
@@ -356,27 +360,26 @@ fn held(watched: &[&Minute]) -> Measure {
     });
     // Each wait is a share of its window in percent, weighted by the
     // window's seconds, so a hundredth of it is seconds waited.
-    let (says, now) = if disk / 100.0 < HELD_FLOOR {
-        let floor = figure(HELD_FLOOR);
-        (
-            format!("{SAYS}, too little waiting to tell, under {floor} s"),
-            0.0,
-        )
-    } else {
-        (SAYS.to_owned(), percent(room, disk))
-    };
+    let behind = vec![format!(
+        "{} s waited on the disk, {} s of it with room",
+        figure(disk / 100.0),
+        figure(room / 100.0)
+    )];
+    if disk / 100.0 < HELD_FLOOR {
+        let why = format!("too little waiting to tell, under {} s", figure(HELD_FLOOR));
+        return Measure {
+            behind,
+            ..unread(HELD, Class::Ship, SAYS, HELD_OWNER, &why)
+        };
+    }
     Measure {
         key: HELD.to_owned(),
         class: Class::Ship,
-        says,
-        now,
+        says: SAYS.to_owned(),
+        now: percent(room, disk),
         target: Some(HELD_TARGET),
         owner: HELD_OWNER.to_owned(),
-        behind: vec![format!(
-            "{} s waited on the disk, {} s of it with room",
-            figure(disk / 100.0),
-            figure(room / 100.0)
-        )],
+        behind,
     }
 }
 
@@ -397,9 +400,13 @@ fn drive(watched: &[&Minute]) -> Measure {
         "{} of {read} minutes busy enough to tell, {BUSY_READS} reads or more",
         busy.len()
     )];
-    if let Some(slowest) = busy.iter().copied().reduce(f64::max) {
-        behind.push(format!("slowest {} ms a read", figure(slowest)));
-    }
+    let Some(slowest) = busy.iter().copied().reduce(f64::max) else {
+        // An idle hour witnesses nothing of the drive, so it's unread
+        // rather than back within, closing no ask.
+        let why = format!("no minute busy enough to tell, {BUSY_READS} reads or more");
+        return unread(DRIVE, Class::Apps, SAYS, MACHINE_OWNER, &why);
+    };
+    behind.push(format!("slowest {} ms a read", figure(slowest)));
     Measure {
         key: DRIVE.to_owned(),
         class: Class::Apps,

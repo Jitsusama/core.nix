@@ -224,26 +224,68 @@ fn the_work_s_waiting_is_held_with_room_only_while_the_drive_had_it() {
 }
 
 #[test]
-fn too_little_waiting_to_tell_is_no_share_past() {
-    // The agents' commands wait a tenth of a percent on the disk, all of
-    // it with room: 3.6 s in the hour, under a minute.
-    let text = hour(60, |_| {
-        let mut stalls = QUIET.to_vec();
-        stalls[2].3 = 0.2;
-        stalls[3].3 = 0.0;
-        (stalls, Some(ROOMY))
-    });
-    let [_, held, _] = lines(&text);
+fn too_little_waiting_to_tell_is_unread_on_either_side_of_a_minute() {
+    // The agents' commands alone wait on the disk all hour, all of it
+    // with room: 1.6% of the time is 57.6 s, under the minute, and 1.7%
+    // is 61.2 s, over it.
+    let held_at = |some: f64| {
+        let text = hour(60, |_| {
+            let mut stalls = QUIET.to_vec();
+            stalls[2].3 = some;
+            stalls[3].3 = 0.0;
+            (stalls, Some(ROOMY))
+        });
+        let [_, held, _] = lines(&text);
+        held
+    };
+    let under = held_at(3.2);
     assert_eq!(
-        (held.now, held.past()),
-        (0.0, None),
-        "a few seconds' waiting read as a share past: {held:?}"
+        (under.target, under.past()),
+        (None, None),
+        "under a minute's waiting was judged, past or back within: {under:?}"
     );
     assert!(
-        held.says
-            .ends_with("too little waiting to tell, under 60 s"),
-        "it didn't say why it was no share: {}",
-        held.says
+        under
+            .says
+            .ends_with("unread: too little waiting to tell, under 60 s"),
+        "it didn't say why it was unread: {}",
+        under.says
+    );
+    assert_eq!(
+        under.behind,
+        ["57.6 s waited on the disk, 57.6 s of it with room"],
+        "how long the work waited wasn't said"
+    );
+    let over = held_at(3.4);
+    assert_eq!(
+        (over.now, over.target),
+        (100.0, Some(20.0)),
+        "over a minute's waiting wasn't judged: {over:?}"
+    );
+}
+
+#[test]
+fn an_hour_with_no_busy_minute_is_the_drive_unread() {
+    let text = hour(60, |_| {
+        let quiet = Room {
+            reads: 100,
+            read_ms: 900,
+            ..ROOMY
+        };
+        (QUIET.to_vec(), Some(quiet))
+    });
+    let [_, _, drive] = lines(&text);
+    assert_eq!(
+        (drive.target, drive.past()),
+        (None, None),
+        "an idle hour judged the drive: {drive:?}"
+    );
+    assert!(
+        drive
+            .says
+            .ends_with("unread: no minute busy enough to tell, 1000 reads or more"),
+        "it didn't say why it was unread: {}",
+        drive.says
     );
 }
 
@@ -293,6 +335,21 @@ fn the_work_held_with_room_past_its_target_is_asked_of_its_owner() {
     assert!(
         told.iter().any(|(who, _)| who == HELD_OWNER),
         "its owner wasn't asked: {told:?}"
+    );
+    // A quiet night after it neither closes the ask nor marks it back,
+    // which would let it go late to nobody.
+    let quiet = hour(60, |_| {
+        let mut stalls = QUIET.to_vec();
+        stalls[3].3 = 0.2;
+        (stalls, Some(ROOMY))
+    });
+    let [_, held, _] = lines(&quiet);
+    crate::hour::owing::file(&mut ledger, &[held], "2026-11-30", NOW + 3600);
+    assert!(
+        ledger
+            .iter()
+            .any(|e| e.open && e.key == key && e.back.is_none()),
+        "a quiet hour took the owner's ask as back within: {ledger:?}"
     );
 }
 
