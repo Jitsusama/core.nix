@@ -253,6 +253,7 @@
         mpv = ./modules/mpv/home.nix;
         mycelium = moduleFrom ./modules/mycelium/home.nix { inherit mycelium; };
         name-lookups = ./modules/name-lookups/home.nix;
+        necromass = ./modules/necromass/home.nix;
         neovim = moduleFrom ./modules/neovim/home.nix { inherit neovim-pi; };
         net = ./modules/net/home.nix;
         network-revive = ./modules/network-revive/home.nix;
@@ -262,6 +263,7 @@
         nixfmt = ./modules/nixfmt/home.nix;
         noise-cancelled = ./modules/noise-cancelled/home.nix;
         notices = ./modules/notices/home.nix;
+        omni = ./modules/omni/home.nix;
         onepassword = moduleFrom ./modules/onepassword/home.nix { inherit (self.homeModules) passwords; };
         open-with = ./modules/open-with/home.nix;
         opencode = ./modules/opencode/home.nix;

@@ -2928,6 +2928,16 @@
     receptors read, as its own source names them, so a renamed source can't make the node refuse
     the whole table and silence every source with nothing failing
   '';
+  necromass-is-left-by-each-ended-cell = ''
+    a sweep writes one line into the humus for each pi session that has ended, with what its log,
+    the harness's record and its presence say of it, leaves a live, a parked and a still-written
+    session alone, writes a newer line for one resumed and ended again, and counts a day's cells
+    ended against those that left one
+  '';
+  necromass-sweeps-in-the-background = ''
+    a workstation's account sweeps for necromass every quarter of an hour in background.slice,
+    catching up on a quarter slept through
+  '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
     can do now, a timed one first
@@ -3359,6 +3369,15 @@
     the hour's spells and what lies behind it, connecting for long or WARP not answering, and
     nothing while it's well, Joel took it down himself or it's only coming up
   '';
+  omni-passes-clippy = ''
+    clippy finds nothing in omni or its tests
+  '';
+  omni-routes-every-word = ''
+    omni reads core's table, refusing one whose words would name two things, sends every action
+    to its command with every word after it, keeps help after an action alone as its own,
+    refuses a flag before the action that would seem to hold, and answers each action's help
+    under its part, saying what it runs
+  '';
   one-niri = ''
     the screens go off through the machine's patched niri, not a second one
   '';
@@ -3696,17 +3715,22 @@
     them, only the agents' SSH proxy its hosts get and none of the variables a pi host's unit
     clears, nor bash's start-up variables, rather than on a host's thread; left running through
     a switch for up to two hours, started only once it has waited up to 15 minutes for the
-    machine to have room, reading when the last sweep ended, a wait whose failure still starts
-    it, made to give memory back past 6 GiB with no hard limit, its own, its
-    slices' or its account manager's, to kill it at, skipped where the harness isn't installed,
-    and never on a Mac
+    machine to have room, reading when the last sweep ended, as a condition whose skip leaves
+    the unit unfailed, at disk weight 1 with its reads of its home's and its state folder's disks
+    capped at 40 MB/s, made to give memory back past 6 GiB with no hard
+    limit, its own, its slices' or its account manager's, to kill it at, skipped where the
+    harness isn't installed, and never on a Mac
   '';
   pi-sweep-waits-for-room = ''
     the hourly sweep's room check lets it start at once when memory and I/O stalled little over
     five minutes and a quarter of memory is free, and when either stalled past its mark or memory
-    is short waits, saying why, then lets it start as soon as the stall clears or its wait runs
-    out, never skipping the hour; one whose last sweep ended too long ago for a wait to end
-    before the hosts take over, or left no stamp, lets it start at once; one that can't read the
+    is short waits, saying why, then lets it start as soon as the stall clears; a wait that runs
+    out skips the hour, ending 1, only when the next hour's run would find the stamp young
+    enough to start before the hosts, judged by the stamp as read after its last sleep; one
+    whose last sweep ended too long ago for a wait to end before the hosts take over, or that
+    left no stamp or one ahead of the clock, lets it start at once; one that fails itself, by a
+    command or by bash, lets it start, and one asked wrongly ends 64, or under a unit says so
+    and lets it start, rather than skip every hour unheard; one that can't read the
     machine, or reads a value that isn't a number, lets it start at once, naming what it
     couldn't read, and runs nothing it read
   '';
@@ -4966,7 +4990,7 @@
     can wait but never a critical one, a notice stays its sender's time or five seconds, ten with
     something to do, and an artist's name reads as written; a message to Joel knocks once for a
     burst, never while notices are held or with no sound set, and his safe word knocks even while
-    held
+    held; and a line waiting on its frame asks for one niri dropped only for ten seconds
   '';
   the-asks-say-how-long-each-was-shown = ''
     a yes says how long since its line's frame reached the screen this opening, counted from the
@@ -5315,14 +5339,13 @@
   the-launcher-answers-whats-typed-on-niri = ''
     on the account's whole shell on niri, typed into, the launcher answers units, zones and
     colours and copies them, Ctrl+Y putting in a sum's place what its Return copies, says once
-    and quietly what needs a network couldn't, holds an
-    answer's row from the keystroke, finds the power acts by their names and the names they had
-    and asks before they act, draws nothing closed as a minute turns though it says the new time
-    as it opens, draws nothing left open and still, its caret steady, makes no window's rows
-    shut as windows open and close yet a pick knows them shut and it finds them as it opens,
-    searches text a program
-    types at once once for its newest letters, a Return among them acting on the row those
-    letters found, steps into For You's looks by :filter look and back out by -, stands the
+    and quietly what needs a network couldn't, holds an answer's row from the keystroke, finds
+    the power acts by their names and the names they had and asks before they act, draws nothing
+    closed as a minute turns though it says the new time as it opens, draws nothing left open
+    and still, its caret steady, makes no window's rows shut as windows open and close yet a
+    pick knows them shut and it finds them as it opens, searches text a program types at once
+    once for its newest letters, a Return among them acting on the row those letters found,
+    steps into For You's looks by :filter look and back out by -, stands the
     selection on the row an arrow lit in the arrow's first frame and draws it on its row as
     rows above it change, draws again no row a narrowing letter kept and, for a first letter, only
     the rows in view and one past them, reads on a long name while it's selected, tells the meaning daemon the
@@ -7558,7 +7581,8 @@
     program and a pi with the host's patches, holding a parked and an idle conversation, is
     started again after a kill -9 holding both with their records unchanged, and after a reboot
     starts with the account's manager, ready and holding both, and a viewer attaching then is
-    drawn each one's screen; a wait that fails says how the unit stands and quotes its manager's
+    drawn each one's screen, while the background host carries on the turn the reboot cut and
+    runs no turn in its parked one; a wait that fails says how the unit stands and quotes its manager's
     journal and its own apart, its own holding the host's lines rather than none
   '';
   vm-plugging-in-wakes-it = ''

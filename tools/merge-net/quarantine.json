@@ -181,24 +181,6 @@
     "test": "vm-screens-keep-the-launcher"
   },
   {
-    "at": 1795760740,
-    "commit": "536a6d77e989efb78e8c42f115830b566a4df64d",
-    "due": "2026-11-29",
-    "owner_pr": 7042,
-    "owner_session": "80ECO2",
-    "reason": "fails only because the net's lent-only setting sends a Mac's comparisons to Linux lenders, which refuse each check for its platform, not through #6763; #7042 reads such a run as not run, and 80ECO2 takes this off once the net runs it",
-    "test": "a-macs-checks-since-063296b4dae0652f63e1c3d95ddd9e30a80d7c7d"
-  },
-  {
-    "at": 1795762789,
-    "commit": "84ec95294d0cda750cc873c6cf024eb596db1a8d",
-    "due": "2026-11-29",
-    "owner_pr": 7042,
-    "owner_session": "80ECO2",
-    "reason": "fails only because the net's lent-only setting sends a Mac's comparisons to Linux lenders, which refuse each check for its platform, not through #6204; #7042 reads such a run as not run, and 80ECO2 takes this off once the net runs it",
-    "test": "a-macs-checks-since-6b3efce3479449e4385a7c608c587a64b45eee82"
-  },
-  {
     "at": 1795765361,
     "commit": "b15e429906da19af7e95cc6a170d8247541b5396",
     "due": "2026-11-29",
@@ -253,11 +235,11 @@
   {
     "at": 1795955407,
     "commit": "c1ff21d0d2b681b5758984a51192243693988c17",
-    "due": "2026-11-29",
-    "due_why": "Its owner, RTOIMQ, took the fix on 29 Nov as item 10 of the launcher follow-ups: Return is judged against the rows the step shows after the change, proven first by a red QML case. It failed 2 of 5 train runs, d5a4019c at 05:45 and c1ff21d0 at 06:40, and passed in 6366761b, af4e43a5 and e76564c6. Both failures were the same: the step entered from a find left by itself to its third row with nothing holding the next Return, so the first Return acted on Charge and closed the launcher, and pressed_return's second Return found it shut. Neither rider touched a Return path. The fix is due merged by 29 Nov 16:00 EST and takes this entry off; if it misses that, its owner moves the due and says why before it passes. While it stands, nothing on niri catches a change that lets a Return through once a step entered from a find closes off its row; the check's other subtests still run.",
-    "owner_pr": 7165,
+    "due": "2026-12-02",
+    "due_why": "Its owner, RTOIMQ, fixed its first cause in #7617: Return is judged against the rows as they stand when pressed, proven by held.qml's red cases. It failed 2 of 5 train runs, d5a4019c at 05:45 and c1ff21d0 at 06:40, the first Return acting on Charge rather than held. At #7617's head 628b9b9e it failed a second way: after the step left by itself, the find for charge searched again yet still listed Cap, so the case's wait for the rows to settle ran out before any Return. That second cause is the launcher's find, not the Return path, and is RTOIMQ's next follow-up, due merged by 2 Dec; this entry comes off with it. Moved from 2026-11-29 on 30 Nov. While it stands, nothing on niri catches a change that lets a Return through once a step entered from a find closes off its row; the check's other subtests still run.",
+    "owner_pr": 7617,
     "owner_session": "RTOIMQ",
-    "reason": "failed 2 of 5 train runs, at d5a4019c84123 and c1ff21d0d2b6, the first Return acting rather than held",
+    "reason": "failed 2 of 5 train runs, at d5a4019c84123 and c1ff21d0d2b6, the first Return acting rather than held; at 628b9b9e the find still listed a renamed row",
     "subtests": [
       "test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row"
     ],

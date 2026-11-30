@@ -278,12 +278,18 @@ def test_ctrl_y_puts_in_a_sums_place_what_its_return_copies(shell: Shell) -> Non
     them, said in the field's grey, grouped as it's shown but bare as it's copied. Ctrl+Y puts
     in what's copied (KeyActs.answerPut), so the sum can be carried on as a number.
     """
+    # The clipboard holds something else first, so a Return that never copied leaves it
+    # there and fails here, rather than passing on a copy an earlier case left behind.
+    stale = "a copy from before the sum"
+    # wl-copy stays behind to serve the copy, so it's given nothing to hold open.
+    with shell.told(f"heard copy {stale}"):
+        shell.as_account(f"printf %s {shlex.quote(stale)} | wl-copy > /dev/null 2>&1")
     shell.answer("1000*1000")
     with shell.told("parted copied"):
         shell.send_key("ret")
     shell.launcher_closed()
     copy = shell.copied()
-    assert copy not in {"", "1,000,000"}, f"Return on 1000*1000 copied {copy!r}"
+    assert copy not in {"", stale, "1,000,000"}, f"Return on 1000*1000 copied {copy!r}"
     shell.answer("1000*1000")
     shell.launcher_until(
         lambda shown: shown["current"] == -1 and shown["completion"] == " = 1,000,000"
@@ -5044,32 +5050,50 @@ def test_a_held_arrow_makes_one_drawer_once_it_rests(shell: Shell) -> None:
     A session's or a program's drawer was made on each key's own path, 56 to 122 ms a key in a
     VM (2026-11-09), so the highlight waited on it (Joel, 2026-11-08: "the highlight doesn't
     always perfectly match my keyboard interactions").
+    Windows are taught dear, since one made under the line rightly joins each key's frame, and
+    a quiet builder makes them quicker than a loaded one (#6737's council, 2026-11-26).
     """
-    windows = [shell.opened(f"Drawn {at}") for at in range(1, 5)]
-    try:
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_ready()
-        typed = shell.mark()
-        shell.type_in("drawn")
-        shell.reported("drawer follows ", lambda _: True, typed)
-        shell.held_still()
-        since = shell.mark()
-        # Three in one go, as a held arrow's repeat sends them, quicker than the drawer follows:
-        # sent while the shell is held stopped, so a loaded builder spacing wtype's keys apart
-        # can't make them three rests (two of RTOIMQ's runs, 2026-11-09).
-        with shell.frozen():
-            shell.as_account("wtype -k Down -k Down -k Down")
-        rested = shell.showing()["selected"]
-        shell.reported("drawer follows ", lambda _: True, since)
-        shell.held_still()
-        said, _ = shell.said_since(since)
-        followed = [report for report in said if report.startswith("drawer follows ")]
-        assert len(followed) == 1, f"the drawer was made for each key: {followed}"
-        assert shell.showing()["selected"] == rested, rested
-    finally:
-        shell.close_launcher()
-        for window in windows:
-            shell.close(window)
+    with taught(shell, {"home window": DEAR}):
+        windows = [shell.opened(f"Drawn {at}") for at in range(1, 5)]
+        try:
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_ready()
+            typed = shell.mark()
+            shell.type_in("drawn")
+            shell.reported("drawer follows ", lambda _: True, typed)
+            shell.held_still()
+            since = shell.mark()
+            # Three in one go, as a held arrow's repeat sends them, quicker than the drawer
+            # follows: sent while the shell is held stopped, so a loaded builder spacing wtype's
+            # keys apart can't make them three rests (two of RTOIMQ's runs, 2026-11-09).
+            with shell.frozen():
+                shell.as_account("wtype -k Down -k Down -k Down")
+            rested = shell.showing()["selected"]
+            shell.reported("drawer follows ", lambda _: True, since)
+            shell.held_still()
+            said, _ = shell.said_since(since)
+            followed = [report for report in said if report.startswith("drawer follows ")]
+            # The teaching is judged by what it does, before the count it keeps from flaking:
+            # the drawer last made is the rested window's, and one taught dear never comes in
+            # its key's frame. Only a drawer already out can, and only one out is presented and
+            # logged, so those logged are judged. A kind drifted from "home window" is dear anyway
+            # where a loaded builder makes windows slowly; on a quiet one, where the flake
+            # lived, these name it rather than the count (#7603's council, 2026-11-29).
+            key = followed[-1].removeprefix("drawer follows ")
+            assert key.startswith("window:"), f"the drawer followed no window: {followed}"
+            assert key.endswith(f":{rested['name']}"), f"not the rested row's: {key}, {rested}"
+            # Each is logged by its row as Presented.rowShown names it, not by its key, and every
+            # row the Downs reach is a window, so any drawer logged since then is one of them.
+            logged = launcher_said(shell, since)
+            presented = [one for one in logged if "launcher: drawer for " in one]
+            joined = [one for one in presented if ", in the key's frame" in one]
+            assert not joined, f"a window taught dear came in its key's frame: {joined}"
+            assert len(followed) == 1, f"the drawer was made for each key: {followed}"
+            assert shell.showing()["selected"] == rested, rested
+        finally:
+            shell.close_launcher()
+            for window in windows:
+                shell.close(window)
 
 
 def drawer_trace(said: list[str]) -> list[str]:
@@ -6753,9 +6777,10 @@ def test_a_step_whose_row_offers_nothing_now_closes_onto_its_row_holding_nothing
 
     The Charge Limit served again as the firmware's offers no stops, so the step into it is left
     as a session's verbs are once it ends, rather than kept showing what it offered (Held.js's
-    remade). Entered by moving, it lands back on its own row, which Joel chose, so nothing is
-    guessed (Held.landedAfter), the journal says it closed and that nothing holds, and the next
-    Return goes on through the field's own path rather than being held.
+    remade). Entered by moving, it lands back on its own row, which Joel chose, so the landing
+    is guessed on that row alone (Held.landedAfter): the journal says it closed and that a Return
+    holds only off its row, and the next Return, with the selection still there, goes on through
+    the field's own path rather than being held.
     """
     into_the_limit(shell, machine)
     depth = len(shell.showing()["held"])
@@ -6773,8 +6798,8 @@ def test_a_step_whose_row_offers_nothing_now_closes_onto_its_row_holding_nothing
     shell.close_launcher()
     left = [line for line in said if LEFT_BY_ITSELF in line]
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
-    assert left[0].endswith("; nothing holds"), left[0]
-    assert guessed["keys"] == -1, f"landing on its own row guessed one: {guessed}"
+    assert left[0].endswith("; a Return next holds off its row"), left[0]
+    assert guessed.get("row"), f"landing on its own row wasn't guessed on it: {guessed}"
     assert returned["act"] != "waited", f"the Return after was held: {returned}"
     assert not any(RETURN_HELD in line for line in said), f"a Return was held: {said}"
 
@@ -6800,7 +6825,11 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     # "charge" renamed Cap, it settled on [Charge] alone, Charge selected, a Return next held.
     told_past_the_last_key(machine, charge_limit("Cap", settable=False), LIMIT_STOPS)
     try:
-        shell.launcher_until(lambda shown: len(shown["held"]) == depth - 1)
+        # The change may come as two: the leave lands on the step's own row, renamed Cap, and
+        # the find searches again after, taking it. The Return is judged as the rows then stand.
+        shell.launcher_until(
+            lambda shown: len(shown["held"]) == depth - 1 and "Cap" not in shown["rows"]
+        )
         landed = shell.showing()
         returned = pressed_return(shell)
         held = shell.showing()
@@ -6816,7 +6845,8 @@ def test_return_is_held_once_a_step_entered_from_a_find_closes_off_its_row(
     assert len(left) == 1, f"the step never said once it closed by itself: {said}"
     rows = landed["rows"]
     assert "Cap" not in rows, f"the find still holds the renamed row: {rows}"
-    assert left[0].endswith("no key's act; a Return next holds"), f"{left[0]}, over {rows}"
+    # "off its row" follows when the leave landed on the renamed row before the find took it.
+    assert "no key's act; a Return next holds" in left[0], f"{left[0]}, over {rows}"
     chose = (landed["selected"] or {}).get("name")
     assert chose == "Charge", f"the leave landed on {chose!r} of {rows}, not the row beside it"
     assert returned["act"] == "waited", f"the Return wasn't held: {returned}"

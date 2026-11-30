@@ -56,8 +56,12 @@ impl Lent for Builders {
         }
     }
 
-    fn named(&self, _: &Path, _: &str, _: &[String]) -> BTreeMap<String, String> {
-        BTreeMap::new()
+    fn named(&self, _: &Path, _: &str, _: &[String]) -> Option<BTreeMap<String, String>> {
+        Some(BTreeMap::new())
+    }
+
+    fn needs(&self, _: &Path, _: &str, _: &[String]) -> Option<BTreeSet<String>> {
+        Some(BTreeSet::new())
     }
 }
 

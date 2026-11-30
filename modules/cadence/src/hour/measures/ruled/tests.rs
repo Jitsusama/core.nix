@@ -218,6 +218,69 @@ fn his_rule_counts_only_in_a_sentence_naming_joel() {
 }
 
 #[test]
+fn a_claim_quoted_inside_a_ledger_line_passed_on_isnt_the_senders() {
+    // As a cell passed on findings.jsonl's line for an ask, its claim in
+    // the line's escaped quotes, live on 29 Nov.
+    let line = concat!(
+        r#"{"key":"hour:rulings-unsourced:5UTLKM:d7b6f5d6","#,
+        r#""words":"a claim of his rule with no word of his, yours: "#,
+        r#"\"Under Joel's rule, reviews stay full ...\"","open":true}"#,
+    );
+    assert_eq!(
+        unbacked(line),
+        None,
+        "a claim inside a ledger line's escaped quotes was read as its sender's"
+    );
+    assert_eq!(
+        unbacked(&format!("The first two:\n{line}")),
+        None,
+        "a ledger line after a line of prose wasn't read as a ledger line"
+    );
+    // Escapes end with the ledger line, so the prose below reads as prose.
+    let below = r#"Path "C:\" then "Joel wants the lab shut." and "y"."#;
+    assert_eq!(
+        unbacked(&format!("{line}\n{below}")),
+        None,
+        "escapes were read on the prose line after a ledger line"
+    );
+    // A ledger line cut inside a quote doesn't hold it open past its end.
+    assert_eq!(
+        unbacked("{\"words\":\"yours: \\\"see below.\nJoel wants the lab shut. See \"notes\".")
+            .as_deref(),
+        Some("Joel wants the lab shut."),
+        "a quote cut at a ledger line's end hid the claim on the line below"
+    );
+    // The line's words passed on without its outer quotes still quote the
+    // claim in their bare escaped marks.
+    assert_eq!(
+        unbacked(r#"yours: \"Under Joel's rule, reviews stay full ...\" Thanks."#),
+        None,
+        "a claim in bare escaped quotes was read as its sender's"
+    );
+    // In a ledger line an escaped backslash before a closing mark doesn't
+    // escape it, so the quote closes and the claim after it is read.
+    assert_eq!(
+        unbacked(r#"{"a":"x \\"}. Joel wants the lab shut. See "notes"."#).as_deref(),
+        Some("Joel wants the lab shut."),
+        "an escaped backslash escaped the closing mark after it and hid the claim"
+    );
+    // In prose a backslash escapes nothing, so a quote ending in one
+    // closes and the quotes after it pair as written.
+    assert_eq!(
+        unbacked(r#"Path "C:\" then "Joel wants the lab shut." and "y"."#),
+        None,
+        "a prose quote ending in a backslash ran on and paired the next quotes wrong"
+    );
+    // A backslash ending a backtick span is code, not an escape, so the
+    // span still closes and the claim after it is read.
+    assert_eq!(
+        unbacked(r"Run `cd \` first. Joel wants the lab shut. Then `ls`.").as_deref(),
+        Some("Joel wants the lab shut."),
+        "a backslash ending a code span ate its closing mark and hid the claim"
+    );
+}
+
+#[test]
 fn a_claim_inside_quotes_is_words_about_a_claim_and_isnt_counted() {
     let about = [
         "The measure counts messages like \"Joel wants\" and nothing more.",
@@ -1210,12 +1273,22 @@ fn the_count_says_no_sender_is_asked_only_when_asks_are_off() {
         asked[0].says, "claims",
         "asking, the count still said no one is asked"
     );
-    let mut spared = vec![count];
+    // Another measure beside it says nothing of the asks.
+    let other = Measure {
+        key: "slips".to_owned(),
+        says: "slips".to_owned(),
+        ..count.clone()
+    };
+    let mut spared = vec![count, other];
     unasked(&mut spared, false);
     assert_eq!(
         spared[0].says,
         format!("claims{UNASKED}"),
         "asks off, the count didn't say no sender is asked"
+    );
+    assert_eq!(
+        spared[1].says, "slips",
+        "asks off, a measure other than the count said no sender is asked"
     );
 }
 

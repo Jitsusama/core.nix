@@ -22,6 +22,8 @@
   "Pixels.js"
   "PixelMark.qml"
   "Columns.js"
+  # How long the notice and talk lines ask for a frame niri dropped.
+  "Asks.js"
   "Reading.js"
   "Measures.js"
   "Marks.js"

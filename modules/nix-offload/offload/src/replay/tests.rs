@@ -90,6 +90,81 @@ fn only_a_bases_checks_for_the_system_are_kept() {
 }
 
 #[test]
+fn only_a_trees_checks_for_the_system_are_kept_by_tree() {
+    let (base, tree) = ("a".repeat(40), "c".repeat(40));
+    let listing = format!(
+        "{base}-x86_64-linux.json\ntrees/{tree}-x86_64-linux.json\n\
+         trees/{other}-aarch64-darwin.json\ntrees/short-x86_64-linux.json\n",
+        other = "b".repeat(40)
+    );
+    assert_eq!(
+        trees_kept_in(&listing, "x86_64-linux"),
+        kept(&[&tree]),
+        "kept more or less than the one tree's checks for the system"
+    );
+    assert_eq!(
+        kept_in(&listing, "x86_64-linux"),
+        kept(&[&base]),
+        "a tree was read as a base"
+    );
+}
+
+#[test]
+fn the_listing_names_kept_trees_and_still_lists_bases_without_any() {
+    let home = tempfile::tempdir().expect("no folder for a home");
+    let cache = home.path().join(".cache/changed-checks");
+    fs::create_dir_all(&cache).expect("no cache folder");
+    fs::write(cache.join("base-x86_64-linux.json"), "{}").expect("no base kept");
+    let listed = || {
+        let output = Command::new("sh")
+            .args(["-c", LISTING])
+            .env("HOME", home.path())
+            .env_remove("XDG_CACHE_HOME")
+            .output()
+            .expect("sh didn't start");
+        assert!(output.status.success(), "the listing failed: {output:?}");
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
+    assert_eq!(
+        listed(),
+        "base-x86_64-linux.json\n",
+        "a builder keeping no tree"
+    );
+    fs::create_dir_all(cache.join("trees")).expect("no trees folder");
+    fs::write(cache.join("trees/tree-x86_64-linux.json"), "{}").expect("no tree kept");
+    assert_eq!(
+        listed(),
+        "base-x86_64-linux.json\ntrees\ntrees/tree-x86_64-linux.json\n",
+        "a builder keeping a tree"
+    );
+}
+
+#[test]
+fn a_main_commit_holding_a_kept_tree_is_kept() {
+    let tree = Tree::new();
+    tree.wrote("modules/one/a", "one\n", "start");
+    let candidate = tree.wrote("modules/two/b", "two\n", "candidate");
+    let evaluated = tree.said(&["rev-parse", "HEAD^{tree}"]);
+    let landed = tree.said(&["commit-tree", &evaluated, "-p", &candidate, "-m", "landed"]);
+    tree.said(&["update-ref", "refs/heads/main", &landed]);
+    let later = tree.wrote("modules/three/c", "three\n", "later");
+    assert_eq!(
+        kept_by_tree(tree.top(), &later, "main", &kept(&[&evaluated])),
+        kept(&[&candidate, &landed]),
+        "not every main commit holding the kept tree"
+    );
+    let elsewhere = tree.said(&["commit-tree", &evaluated, "-m", "off main"]);
+    assert!(
+        kept_by_tree(tree.top(), &elsewhere, "main", &kept(&[&evaluated])).contains(&elsewhere),
+        "a base off main holding the kept tree"
+    );
+    assert!(
+        kept_by_tree(tree.top(), &later, "main", &kept(&[])).is_empty(),
+        "kept by no tree"
+    );
+}
+
+#[test]
 fn a_change_isnt_checked_where_main_moved_beside_it() {
     let change = ["modules/one/a".to_owned()];
     let none = Crates::default();

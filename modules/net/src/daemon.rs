@@ -23,18 +23,20 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use daemon_serve::serve::{self, Shared};
 use serde_json::Value;
 use ureq::Agent;
 
+use crate::awake;
 use crate::collect::{self, Said};
 use crate::history::{self, Moment};
 use crate::model::{self, Kept};
+use crate::record::Record;
 use crate::room;
 use crate::serve as served;
-use crate::sources::{airplay, hp, modem, samsung, sony, switch};
+use crate::sources::{airplay, eero, hp, modem, samsung, sony, switch};
 use crate::time;
 
 /// How often the sources are read: the eero daemon's own pace, so each
@@ -45,14 +47,28 @@ const EVERY: Duration = Duration::from_secs(60);
 /// in a fraction of this.
 const PAGE: Duration = Duration::from_secs(2);
 
-pub fn run() -> Result<(), String> {
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .ok_or("XDG_RUNTIME_DIR isn't set")?;
-    let record = runtime.join("net/network.json");
-    let eero = runtime.join("eero/home-network.json");
-    fs::create_dir_all(runtime.join("net"))
-        .map_err(|error| format!("can't make net's folder: {error}"))?;
+/// The agent for the modem, and the one for the house's devices, which
+/// follows no redirect.
+fn agents() -> (Agent, Agent) {
+    let agent: Agent = Agent::config_builder()
+        .timeout_global(Some(PAGE))
+        .build()
+        .into();
+    // A receiver's answers name where it's asked next; sony.rs keeps only
+    // those on the receiver itself, and this agent never follows a
+    // redirect, so no answer can send a request elsewhere. A printer's
+    // pages and an Apple TV's and a TV's answers are asked with it too, so
+    // a redirect can't lead one away.
+    let at_home: Agent = Agent::config_builder()
+        .timeout_global(Some(PAGE))
+        .max_redirects(0)
+        .build()
+        .into();
+    (agent, at_home)
+}
+
+/// net's state folder, made if it isn't there yet.
+fn state_folder() -> Result<PathBuf, String> {
     let state = std::env::var_os("XDG_STATE_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/state")))
@@ -60,7 +76,24 @@ pub fn run() -> Result<(), String> {
         .join("net");
     fs::create_dir_all(&state)
         .map_err(|error| format!("can't make net's state folder: {error}"))?;
-    let day = state.join("day.jsonl");
+    Ok(state)
+}
+
+/// How long `read` has stood, counted while the machine was awake.
+fn aged(stamp: &mut awake::Stamp, read: Option<u64>, now: u64) -> Option<u64> {
+    stamp.age(read, now, Instant::now())
+}
+
+pub fn run() -> Result<(), String> {
+    let started = Instant::now();
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .ok_or("XDG_RUNTIME_DIR isn't set")?;
+    let record = runtime.join("net/network.json");
+    let eero = runtime.join("eero/home-network.json");
+    fs::create_dir_all(runtime.join("net"))
+        .map_err(|error| format!("can't make net's folder: {error}"))?;
+    let day = state_folder()?.join("day.jsonl");
     let socket = runtime.join("daemons/net.sock");
     let shared = Shared::new(served::DOMAIN, Box::new(|_| None));
     let held = served::Served::new(Arc::clone(&shared));
@@ -78,26 +111,34 @@ pub fn run() -> Result<(), String> {
     let listener = serve::listen(&socket)
         .map_err(|error| format!("can't listen on {}: {error}", socket.display()))?;
     serve::accept(Arc::clone(&shared), listener);
-    let agent: Agent = Agent::config_builder()
-        .timeout_global(Some(PAGE))
-        .build()
-        .into();
-    // A receiver's answers name where it's asked next; sony.rs keeps only
-    // those on the receiver itself, and this agent never follows a
-    // redirect, so no answer can send a request elsewhere. A printer's
-    // pages and an Apple TV's and a TV's answers are asked with it too, so
-    // a redirect can't lead one away.
-    let at_home: Agent = Agent::config_builder()
-        .timeout_global(Some(PAGE))
-        .max_redirects(0)
-        .build()
-        .into();
+    // Said once its socket is served, so health times each restart by it.
+    eprintln!("net: ready in {} ms", started.elapsed().as_millis());
+    let (agent, at_home) = agents();
     // Each TV's last answer, so a minute it's silent keeps its name.
     let mut tvs = samsung::Heard::new();
     // Each source as the last minute that named it said it.
     let mut kept = last_sources(&record);
+    let mut record = Record::at(record);
+    let mut figures = Record::named(
+        day,
+        "the minute's figures",
+        "the record goes on without them",
+    );
+    // How long eero's read and the switch's report have each stood, so a
+    // suspend never makes either look stopped.
+    let mut eero_stamp = awake::Stamp::default();
+    let mut switch_stamp = awake::Stamp::default();
     loop {
+        let now = time::now();
         let heard = read_eero(&eero);
+        let eero_age = aged(
+            &mut eero_stamp,
+            heard.as_ref().ok().and_then(eero::stamp),
+            now,
+        );
+        let switch = read_switch(Path::new(switch::REPORT));
+        let switch_at = switch.as_ref().ok().map(|report| report.read_at);
+        let switch_age = aged(&mut switch_stamp, switch_at, now);
         let receivers = heard
             .as_ref()
             .map(sony::listed)
@@ -124,25 +165,29 @@ pub fn run() -> Result<(), String> {
         });
         let said = Said {
             eero: heard,
+            eero_age,
             modem: read_modem(&agent),
-            switch: read_switch(Path::new(switch::REPORT)),
+            switch,
+            switch_age,
             receivers,
             printers,
             apple_tvs,
             televisions,
         };
-        let mut network = collect::carried(said, time::now(), &mut kept);
-        let earlier = history::read(&day, network.collected_at);
+        let mut network = collect::carried(said, now, &mut kept);
+        let earlier = history::read(figures.file(), network.collected_at);
         history::recall(&mut network, &earlier);
         room::work_out(&mut network);
         // A day that can't be kept costs what net says of the day, never
         // the record itself.
-        if let Err(error) = history::keep(&day, &Moment::of(&network)) {
-            eprintln!("can't keep the minute's figures: {error}");
+        let kept = history::keep(figures.file(), &Moment::of(&network));
+        if let Some(said) = figures.heard(&kept) {
+            eprintln!("{said}");
         }
         let written = serde_json::to_string_pretty(&network).map_err(|error| error.to_string())?;
-        write(&record, &(written + "\n"))
-            .map_err(|error| format!("can't write the record: {error}"))?;
+        if let Some(said) = record.keep(&(written + "\n")) {
+            eprintln!("{said}");
+        }
         held.network(&network);
         thread::sleep(EVERY);
     }
@@ -313,11 +358,4 @@ fn read_receiver(agent: &Agent, address: &str) -> Result<sony::Answers, String> 
     }
     answers.insert("description".into(), description);
     Ok(answers)
-}
-
-/// Writes a file whole, so a view never reads half of one.
-fn write(file: &Path, contents: &str) -> io::Result<()> {
-    let fresh = file.with_extension("json.new");
-    fs::write(&fresh, contents)?;
-    fs::rename(fresh, file)
 }

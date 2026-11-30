@@ -89,11 +89,31 @@ it("keeps a group's key from one reading to the next, as what it reads of the ce
   // while it names its repository, that is the group it keeps.
   const tides = { key: "t", repo: "github:jitsusama/oars", branch: "jsama/tides" };
   const keel = { key: "k", repo: "local:keel", branch: null };
-  assert.equal(
-    gatheringOf({ repo: "github:jitsusama/oars", trees: [tides, keel] }, "shut").key,
-    gatheringOf({ repo: "github:jitsusama/oars", trees: [keel, tides] }, "shut").key,
-    "a cell's group moved with the order of its trees",
-  );
+  for (const trees of [
+    [tides, keel],
+    [keel, tides],
+  ]) {
+    assert.equal(
+      gatheringOf({ repo: "github:jitsusama/oars", trees }, "shut").key,
+      "#repository.github:jitsusama/oars",
+      "a cell's group moved with the order of its trees",
+    );
+  }
+  // A cell naming its repository by its last part alone, with trees of two
+  // whole repositories of that name, keeps one group in either order.
+  const ours = { key: "o", repo: "github:harbour/oars", branch: null };
+  const theirs = { key: "s", repo: "github:shore/oars", branch: null };
+  // Neither is more its own than the other, so it keeps the word it said.
+  for (const trees of [
+    [ours, theirs],
+    [theirs, ours],
+  ]) {
+    assert.equal(
+      gatheringOf({ repo: "oars", trees }, "shut").key,
+      "#repository.oars",
+      "a bare-named cell's group moved with the order of its trees",
+    );
+  }
 });
 
 it("draws a cell in no network in the network of the cell that started it", () => {
@@ -147,5 +167,15 @@ it("gathers a cell naming its repository by its last part with the one whole of 
     gatheringOf(bare, "shut", wholesOf([{ trees: [ours] }, { trees: [theirs] }])).key,
     "#repository.oars",
     "a last part two repositories share joined one of them",
+  );
+});
+
+it("gathers a bare-named cell with a whole repository a cell names by its own word alone", () => {
+  const whole = { repo: "github:harbour/oars", machine: "osprey" };
+  const bare = { repo: "oars", machine: "kestrel" };
+  assert.equal(
+    gatheringOf(bare, "shut", wholesOf([whole, bare])).key,
+    gatheringOf(whole, "shut").key,
+    "a cell holding no tree, its own word whole, left a bare-named one in a group apart",
   );
 });
