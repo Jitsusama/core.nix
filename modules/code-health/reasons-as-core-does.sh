@@ -33,12 +33,18 @@ repeat() {
     printf '%s\n' "${2}"
   done
 }
+# Each run of lines is made once, so a failed repeat fails the script.
+lines45=$(repeat 45 'A line.')
+lines60=$(repeat 60 'A line.')
+stars60=$(repeat 60 ' * A line.')
+docs60=$(repeat 60 '//! A line.')
+hashes60=$(repeat 60 '# A line.')
 
 # How each note gives its reason, each folder past the limit.
 plant silent 41 README.md "Each file is a case."
 plant opening 41 README.md "Many entries because each is a case."
 # The reason past the 40 lines a code file's opening was once read in.
-plant late 41 README.md "$(repeat 45 'A line.')"$'\n'"Many entries because each is a case."
+plant late 41 README.md "${lines45}"$'\n'"Many entries because each is a case."
 plant wrapped 41 README.md "$(printf -- '- Many entries\n  because each is one.')"
 plant agents 41 AGENTS.md "(Many entries because each is one.)"
 plant after 41 README.md "Too Many entries becausewords."
@@ -69,21 +75,21 @@ long() {
 long silent.py '"""A program."""' 800
 long opening.rs '// Long because a table.' 800
 long late.py "\"\"\"A program.
-$(repeat 60 'A line.')
+${lines60}
 Long because one file.
 \"\"\"" 800
 long block.qml "pragma Singleton
 /*
-$(repeat 60 ' * A line.')
+${stars60}
  * Long because one.
  */" 800
-long wrapped.rs "$(repeat 60 '//! A line.')
+long wrapped.rs "${docs60}
 /// It grew. Long because
 /// one." 800
 long shebang.sh "#!/usr/bin/env bash
 
 # A script.
-$(repeat 60 '# A line.')
+${hashes60}
 # Long because one." 800
 long after-code.rs '//! A crate.
 use x;
