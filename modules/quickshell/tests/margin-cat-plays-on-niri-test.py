@@ -760,21 +760,21 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
         f"niri said {after.get('tile_animation')} of the column moved past, not ColumnMove:"
         " the case's own"
     )
-    carried = first_off_its_seat(shell, first, seat, since, resting=False)
+    there = seat["x"] + move
+    carried = carried_or_walked(shell, first, (seat["x"], there), since)
     cut = carried.get("cutVisit")
     # Cut by the move after the shell heard the keys go, the visit would have outlasted their
     # going, which ends it.
     assert cut is None or cut["at"] < sent - CLOCKED, (
         f"the column's move cut a visit the keys going before it should have ended: {carried}"
     )
-    there = seat["x"] + move
-    walk = walk_bound_for(shell, first, there, since)
-    if walk is not None:
+    if walking(carried):
         # Walked on from where it's drawn, it may still be walking as the keys' rest sends it
-        # to the second column, so the walk bound for its moved seat is what shows it.
-        took_the_way = walked_or_dated(walk, sent, COLUMN)
+        # to the second column, so the walk bound for its moved seat is what shows it, with no
+        # wait for a rest on this window that it may never take.
+        took_the_way = walked_or_dated(carried, sent, COLUMN)
     else:
-        rested = first_off_its_seat(shell, first, seat, since, resting=True)
+        rested = first_off_its_seat(shell, first, seat, since)
         took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
         rest = rested["x"]
         assert abs(rest - there) <= 1, (
@@ -786,28 +786,39 @@ def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
     warnings.warn(f"the column moved past {took_the_way}", stacklevel=1)
 
 
-def walk_bound_for(shell: Shell, window: Json, moved: float, since: int) -> Json | None:
-    """Give the last step of a walk on `window` to `moved`, its moved seat, since the mark.
+def carried_or_walked(shell: Shell, window: Json, seats: tuple[float, float], since: int) -> Json:
+    """Give the cat's first place on `window` as its column's move takes it, since the mark.
 
-    None when it took no such walk.
+    `seats` are its seat before the move and the one the move put it on. That place is the
+    first off its old seat that is no step of a walk, as a ride or a seat at once says, or the
+    first step of a walk bound for its moved seat, whichever is said first. A report as the
+    visit is cut, the cat not yet carried, keeps the seat it sat on, so that one is passed over.
 
     The visit ended mid-hop, the cat walks back to its seat (MarginCatScreen.qml's visitEnds),
     and a column's move catching that walk walks it on to the seat where niri moved it
     (Carried.caught), which no ride or seat at once says. Only a walk bound for the moved
     seat counts: a walk home over before the move, which a ride follows, is bound for the
     seat it left, and the walk the keys' rest sends to the second column, said on `window`
-    until it ends, is bound for that column, so neither passes a ride off as a walk.
+    until it ends, is bound for that column, so neither passes a ride off as a walk. The
+    keys' rest may send the cat on before its walk ends, so no rest on `window` is waited for.
     """
-    found, _ = reports(shell, since)
-    bound = [
-        at
-        for at in found
-        if walking(at)
-        and at.get("window") == window["id"]
-        and at["walk"].get("play") != "puppy"
-        and abs(at["walk"]["to"] - moved) <= 1
-    ]
-    return bound[-1] if bound else None
+    was, moved = seats
+    found: list[Json] = []
+
+    def taken(said: str) -> bool:
+        at = placed(said)
+        if at is None or at.get("window") != window["id"]:
+            return False
+        if walking(at):
+            bound = at["walk"].get("play") != "puppy" and abs(at["walk"]["to"] - moved) <= 1
+        else:
+            bound = abs(at["x"] - was) >= 1
+        if bound:
+            found.append(at)
+        return bound
+
+    reported_since_ask(shell, taken, since, launcher_on_niri.WAITING)
+    return found[0]
 
 
 def walked_or_dated(walk: Json, sent: float, motion: tuple[str, str, str]) -> str:
@@ -826,14 +837,11 @@ def walked_or_dated(walk: Json, sent: float, motion: tuple[str, str, str]) -> st
     return f"walked to its seat as the visit ended, {called} catching its walk"
 
 
-def first_off_its_seat(
-    shell: Shell, window: Json, seat: Json, since: int, *, resting: bool
-) -> Json:
-    """Give the cat's first place on `window` off `seat` said since the mark, at rest if asked.
+def first_off_its_seat(shell: Shell, window: Json, seat: Json, since: int) -> Json:
+    """Give the cat's first place on `window` off `seat` said at rest since the mark.
 
-    Never a step of the visit's walk; and a report as the visit is cut, the cat not yet
-    carried, keeps the seat it sat on, so that one is passed over. At rest, it's drawn at its
-    place: at once where it was put there at once, or as its ride ends, when it says so.
+    Never a step of a walk. At rest, it's drawn at its place: at once where it was put there
+    at once, or as its ride ends, when it says so.
     """
     found: list[Json] = []
 
@@ -841,7 +849,7 @@ def first_off_its_seat(
         at = placed(said)
         if at is None or walking(at) or at.get("window") != window["id"]:
             return False
-        if abs(at["x"] - seat["x"]) < 1 or (resting and at["drawn"]["x"] != at["x"]):
+        if abs(at["x"] - seat["x"]) < 1 or at["drawn"]["x"] != at["x"]:
             return False
         found.append(at)
         return True
