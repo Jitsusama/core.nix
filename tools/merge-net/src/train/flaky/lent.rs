@@ -174,7 +174,11 @@ fn needed_at(checkout: &Path, flake: &str, checks: &[String]) -> Option<BTreeSet
 /// would let a rider's red be excused as main's flake.
 pub(super) fn derivations_in(listed: &str) -> Option<BTreeSet<String>> {
     let mut names = BTreeSet::new();
-    for path in listed.lines().map(str::trim).filter(|path| !path.is_empty()) {
+    for path in listed
+        .lines()
+        .map(str::trim)
+        .filter(|path| !path.is_empty())
+    {
         let file = path.strip_prefix("/nix/store/")?;
         if file.contains('/') {
             return None;
