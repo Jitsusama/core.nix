@@ -70,6 +70,14 @@ pub enum Request {
         from: String,
         /// What it was asked to start.
         start: Start,
+        /// Whether the link's key proved `from` the machine asking, said
+        /// by the link's end. Only a room's node takes it, where no
+        /// person works and its sessions run as an account of their own,
+        /// so only its own account, as the link's end runs, opens its
+        /// socket. Left out when not, so an older node still reads the
+        /// start.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        proven: bool,
     },
     /// Start a session of new work, held in no window, as `mycelium
     /// sprout` says: the node finds its folder as the asker would see it,
@@ -817,6 +825,32 @@ mod tests {
                 .expect("a run writes")
                 .contains("asked_by"),
             "a run no node recast says nothing of it"
+        );
+    }
+
+    #[test]
+    fn a_relay_no_key_proved_says_nothing_of_it_so_an_older_node_reads_it() {
+        let start = |proven| Request::Relayed {
+            from: "tern".to_owned(),
+            start: serde_json::from_str(r#"{"work":{},"command":["pi"]}"#).expect("a start"),
+            proven,
+        };
+        let unproven = serde_json::to_value(start(false)).expect("a relay writes");
+        assert_eq!(
+            unproven["Relayed"].get("proven"),
+            None,
+            "a relay no key proved leaves it out: {unproven}"
+        );
+        assert_eq!(
+            serde_json::from_value::<Request>(unproven).expect("it reads back"),
+            start(false),
+            "and one that leaves it out reads as unproven"
+        );
+        let proven = serde_json::to_value(start(true)).expect("a relay writes");
+        assert_eq!(
+            proven["Relayed"]["proven"],
+            serde_json::Value::Bool(true),
+            "one a key proved says so"
         );
     }
 

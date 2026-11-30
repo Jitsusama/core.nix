@@ -83,6 +83,7 @@ mod idle;
 pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
 };
+mod link_end;
 mod network;
 mod once;
 pub use network::{Holding, Standing, records as network_records};
@@ -2892,6 +2893,10 @@ struct Shared<S> {
     /// Whether it starts an agent's held session through its fence's
     /// launcher, as it says it does.
     fences_held: bool,
+    /// Whether the sessions it starts run as an account of their own,
+    /// the worker's, so none of them reaches its own socket, which only
+    /// its own account opens ([`Worker::keeps_starts_apart`]).
+    starts_apart: bool,
     /// The links this node asks other machines' starts through.
     asks: Asks,
     inner: Arc<Mutex<Inner>>,
@@ -3098,6 +3103,7 @@ impl<S: Clone> Clone for Shared<S> {
             updater: self.updater.clone(),
             starter: self.starter.clone(),
             fences_held: self.fences_held,
+            starts_apart: self.starts_apart,
             asks: self.asks.clone(),
             inner: self.inner.clone(),
             said: self.said.clone(),
@@ -4599,10 +4605,12 @@ impl<S: Store> Shared<S> {
             settles,
             lends_from,
             lend: lender,
-            // Bound and served by `run` alone; only its account is kept.
+            // Bound and served by `run` alone; here only whose account
+            // its sessions run as is kept.
             worker,
             gates,
         } = given;
+        let starts_apart = worker.as_ref().is_some_and(Worker::keeps_starts_apart);
         let said = Arc::<Said>::default();
         let inner = Arc::new(Mutex::new(Inner::after(&flows, &hello.realm)));
         let forages: forage::Held = Arc::new(Mutex::new(forage::Shelf::with_waits(waiting)));
@@ -4669,6 +4677,7 @@ impl<S: Store> Shared<S> {
             realm: hello.realm,
             starter: starter.map(Arc::new),
             fences_held,
+            starts_apart,
             asks: Asks::default(),
             said,
             flows: Arc::new(flows),
@@ -9504,6 +9513,33 @@ impl<S: Store> Shared<S> {
         asked.work.fence.map(|declared| declared.kind.into())
     }
 
+    /// `asked`, declaring at least the strictest fence this node's book
+    /// says a start here ran the session it reopens in, as
+    /// [`starts::reopens`] reads it ([`starts::Starts::fence_of`]), and
+    /// strict where that session was never seen here in any fence. What a
+    /// session shows of its fence is looked at only now and then, so one
+    /// may have run strict and ended unseen, or be seen looser than it ran,
+    /// and an agent's relay reopening it can't be let looser than it ran.
+    /// The person's own reopenings aren't judged so, as their fence is
+    /// theirs to choose.
+    fn reopened_no_looser_than_it_ran(&self, mut asked: Start) -> Start {
+        use crate::declared::Kind;
+        let Some(session) = starts::reopens(&asked.command).map(str::to_owned) else {
+            return asked;
+        };
+        let unseen = self
+            .fences
+            .strictest(&session)
+            .is_ok_and(|kind| kind == Kind::None);
+        if unseen {
+            asked.work.fence = declaring_at_least(asked.work.fence, Some(Kind::Strict));
+        }
+        let sessions = self.lock().state.sessions();
+        let booked = self.starts.fence_of(&session, &self.machine, &sessions);
+        asked.work.fence = declaring_at_least(asked.work.fence, booked);
+        asked
+    }
+
     /// `asked` declaring at least the fence its session ran in here, where
     /// it brings one carried from here back ([`declaring_carried`]): the
     /// fence its carry was judged by, as the newest carry of it kept here
@@ -10016,6 +10052,169 @@ impl<S: Store> Shared<S> {
         self.starts.admit(asked)
     }
 
+    /// Starts what `from` relayed here as an agent's start, its asker
+    /// judged `by` under `claims` and charged to `charged`'s cell, since
+    /// that asker relays nothing as the person's ([`Self::relayed_start`]).
+    async fn relayed_as_an_agents(
+        &self,
+        (from, proven): (&str, bool),
+        (by, claims, charged): (By, &[String], Option<String>),
+        asked: Start,
+    ) -> Reply {
+        let unattended = self.processes.is_unattended();
+        if asked.carries && !unattended {
+            // Said here too, since the person reads the carry's
+            // failure on the machine it left.
+            let unclaimed = asker::unclaimed_because(self.client, &self.processes);
+            let why = judged_as(by, claims, unclaimed);
+            eprintln!("a carry relayed from {from:?} is refused: {why}");
+            // Where the node couldn't read the link's end, running it
+            // elsewhere changes nothing; reading it does.
+            let unread = [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed);
+            let when = if claims.is_empty() && unread {
+                "its node can read the process at this machine's end of the link"
+            } else {
+                "this machine's end of the link runs outside every agent's session"
+            };
+            return Err(format!(
+                "{} takes no carry from {from:?} here, so the carried session couldn't \
+                 stand as its cell: {why}. Its files stay in the handover, so the carry \
+                 can be taken again once {when}",
+                self.machine
+            ));
+        }
+        // A session that ran here, resumed or carried back, comes back no
+        // looser than it ran, as a start asked here does, so a room taking
+        // a proven relay's declaration never lets it down to that.
+        let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
+        let persons_carry = asked.carries;
+        let judged = judged_as(
+            by,
+            claims,
+            asker::unclaimed_because(self.client, &self.processes),
+        );
+        let why = if unattended {
+            "no person works on this machine, so its link's end can't be told from an \
+             agent's login"
+                .to_owned()
+        } else {
+            format!("this asker is judged {by}, so it relays nothing as the person's")
+        };
+        // Quoted, since an agent may have put anything in `from`.
+        eprintln!("a start relayed from {from:?} is taken as an agent's: {why}");
+        // A fence declared on another machine was weighed there, by the
+        // asker it judged; here the asker is the link's end, so the
+        // declaration is not kept. It still raises the judgement, as
+        // every declaration does, so a strict session sent here starts
+        // strict, never in the agent fence alone. On a room that opens
+        // nothing of the person's, over a link its key proved, the fence
+        // declared is kept (`relayed_to_a_room`). Only where the asker is
+        // a link's end, never a session, one a session's claim marks, or
+        // a fenced process, which could say `proven` of its own relay.
+        let speaks =
+            link_end::speaks_for_a_link(self.client, self.client_started, claims, &self.processes);
+        // A session reopened as `reopens` reads it was raised above to
+        // the strictest it ran in here, and a new one ran nowhere; one pi
+        // opened any other way, or any program but pi, which may run pi
+        // itself, can't be told, so its start keeps no looser fence than
+        // strict.
+        let told = starts::tells_what_it_opens(&asked.command);
+        let opens_nothing = self.opens_nothing();
+        let room = unattended && proven && speaks && told && opens_nothing;
+        let declares_looser = asked.work.fence.is_some_and(|fence| {
+            crate::declared::Kind::from(fence.kind) < crate::declared::Kind::Strict
+        });
+        if declares_looser && !room {
+            let why = [
+                (proven, "no link's key proved it"),
+                (speaks, "its asker isn't a link's end"),
+                (told, "the session it opens can't be told"),
+                (unattended, "a person works on this machine"),
+                (
+                    opens_nothing,
+                    "this machine's agent fence may open something of the person's",
+                ),
+            ]
+            .into_iter()
+            .find_map(|(holds, why)| (!holds).then_some(why))
+            .unwrap_or_default();
+            eprintln!(
+                "a start relayed from {from:?} declares a looser fence than strict, which \
+                 isn't kept, as {why}: {judged}"
+            );
+        }
+        let by = asker::relayed_to_a_room(by, asked.work.fence, room);
+        let looser = room && by == By::Agent(crate::declared::Kind::Fence);
+        let (program, once) = (asked.command.first().cloned(), asked.once.clone());
+        let charged_to = charged.clone();
+        let pinned = Start {
+            carries: false,
+            may_cost: false,
+            work: Work {
+                fence: None,
+                ..asked.work
+            },
+            ..asked
+        };
+        let counted = self.counted((by, charged), pinned, 0, Whither::Here, Some(from));
+        let started = counted.await;
+        if looser && let Ok(Response::Started(started)) = &started {
+            // Kept so each start a room takes looser than strict can be
+            // read back: which machine relayed it, under what name, and
+            // the session it holds, which that machine's book of starts
+            // names the asking cell of.
+            eprintln!(
+                "a start relayed from {from:?} runs in the agent fence it declares, as {} \
+                 opens no forge and no secret to it: {program:?}, named {once:?}, held {}; \
+                 {judged}, and it is charged to {charged_to:?}",
+                self.machine, started.held
+            );
+        }
+        started.map_err(|why| {
+            if persons_carry {
+                self.carry_refused(&why)
+            } else {
+                relay_refused(&self.machine, unattended, &judged, &why)
+            }
+        })
+    }
+
+    /// Whether a session in this machine's agent fence holds nothing of
+    /// the person's and can't speak as the link's end: the fence it
+    /// declares opens no forge and no secret, here or, as it accepts,
+    /// on a machine it reaches from here, and its sessions run as an
+    /// account of their own, which can't open this node's socket to say
+    /// a link proved what it didn't. Each such start goes through the
+    /// launcher the machine declares, which alone drops it to that
+    /// account ([`Self::start_here`]), so one declaring no launcher for it
+    /// keeps its relays strict rather than refusing them. One that can't
+    /// read what it declares, or declares no agent fence, opens what it
+    /// may.
+    fn opens_nothing(&self) -> bool {
+        type Names = std::collections::BTreeSet<String>;
+        let declared = crate::declared::read(&self.declared);
+        let fence = declared
+            .as_ref()
+            .and_then(|declared| declared.fence.as_ref())
+            .and_then(|fences| fences.get(&crate::declared::Kind::Fence));
+        let shut = |forges: &Names, secrets: &Names| forges.is_empty() && secrets.is_empty();
+        self.starts_apart
+            && self.launches(crate::declared::Kind::Fence)
+            && fence.is_some_and(|doors| {
+                shut(&doors.forges, &doors.secrets)
+                    && doors
+                        .accepts
+                        .values()
+                        .all(|more| shut(&more.forges, &more.secrets))
+            })
+    }
+
+    /// Whether this machine declares a launcher for `kind` that it may
+    /// run, sealed and in the store ([`crate::declared::launcher`]).
+    fn launches(&self, kind: crate::declared::Kind) -> bool {
+        crate::declared::launcher(&self.declared, kind, &self.runs.declarers).is_ok()
+    }
+
     /// Why the person's carry, taken as an agent's start where no person
     /// works and refused there as `why` says, didn't stand, said for the
     /// person rather than for an agent.
@@ -10062,8 +10261,10 @@ impl<S: Store> Shared<S> {
     /// agent ran, or one where the kernel can't say whose it is. There,
     /// one its node marked as the person's carry is refused instead, so
     /// the person hears the carry failed rather than seeing its session
-    /// stand as a cell nobody knows.
-    async fn relayed(&self, from: &str, asked: Start) -> Reply {
+    /// stand as a cell nobody knows. `proven` is the link's end's word
+    /// that its key proved `from`, which only a room takes
+    /// ([`Self::relayed_start`]).
+    async fn relayed_over(&self, from: &str, asked: Start, proven: bool) -> Reply {
         if asked.command.is_empty() {
             return Err("nothing to start: name a program".to_owned());
         }
@@ -10097,7 +10298,7 @@ impl<S: Store> Shared<S> {
             },
         };
         if sessions.is_empty() {
-            return self.relayed_start(from, asked).await;
+            return self.relayed_start((from, proven), asked).await;
         }
         // A resend under the name of a start that landed, or is landing,
         // is answered that start, which starts nothing more, rather than
@@ -10134,9 +10335,15 @@ impl<S: Store> Shared<S> {
         }
         // Held only across its start: once that answers, its holder's
         // record says it is held, or it failed and may be asked again.
-        let started = self.relayed_start(from, asked).await;
+        let started = self.relayed_start((from, proven), asked).await;
         self.let_reopenings_go(&holds);
         started
+    }
+
+    /// As [`Self::relayed_over`], over a link whose key proved nothing.
+    #[cfg(test)]
+    async fn relayed(&self, from: &str, asked: Start) -> Reply {
+        self.relayed_over(from, asked, false).await
     }
 
     /// Refuses a carry's arriving `sessions` where another start holds a
@@ -10372,71 +10579,14 @@ impl<S: Store> Shared<S> {
     }
 
     /// Starts what `from` relayed here, once any reopening in it is
-    /// judged ([`Self::relayed`]).
-    async fn relayed_start(&self, from: &str, asked: Start) -> Reply {
+    /// judged ([`Self::relayed_over`]), where `proven` says the link's
+    /// key proved `from`.
+    async fn relayed_start(&self, (from, proven): (&str, bool), asked: Start) -> Reply {
         let (by, claims, charged) = self.judged_charging().await?;
         if !asker::relays(self.client, by) {
-            let unattended = self.processes.is_unattended();
-            if asked.carries && !unattended {
-                // Said here too, since the person reads the carry's
-                // failure on the machine it left.
-                let unclaimed = asker::unclaimed_because(self.client, &self.processes);
-                let why = judged_as(by, &claims, unclaimed);
-                eprintln!("a carry relayed from {from:?} is refused: {why}");
-                // Where the node couldn't read the link's end, running it
-                // elsewhere changes nothing; reading it does.
-                let when =
-                    if claims.is_empty() && [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed) {
-                        "its node can read the process at this machine's end of the link"
-                    } else {
-                        "this machine's end of the link runs outside every agent's session"
-                    };
-                return Err(format!(
-                    "{} takes no carry from {from:?} here, so the carried session couldn't \
-                     stand as its cell: {why}. Its files stay in the handover, so the carry \
-                     can be taken again once {when}",
-                    self.machine
-                ));
-            }
-            let persons_carry = asked.carries;
-            let judged = judged_as(
-                by,
-                &claims,
-                asker::unclaimed_because(self.client, &self.processes),
-            );
-            let why = if unattended {
-                "no person works on this machine, so its link's end can't be told from an \
-                 agent's login"
-                    .to_owned()
-            } else {
-                format!("this asker is judged {by}, so it relays nothing as the person's")
-            };
-            // Quoted, since an agent may have put anything in `from`.
-            eprintln!("a start relayed from {from:?} is taken as an agent's: {why}");
-            // A fence declared on another machine was weighed there, by
-            // the asker it judged; here the asker is the link's end, so
-            // the declaration is not kept. It still raises the judgement,
-            // as every declaration does, so a strict session sent here
-            // starts strict, never in the agent fence alone.
-            let by = asker::declaring(by, asked.work.fence);
-            let pinned = Start {
-                carries: false,
-                may_cost: false,
-                work: Work {
-                    fence: None,
-                    ..asked.work
-                },
-                ..asked
-            };
-            let counted = self.counted((by, charged), pinned, 0, Whither::Here, Some(from));
-            let started = counted.await;
-            return started.map_err(|why| {
-                if persons_carry {
-                    self.carry_refused(&why)
-                } else {
-                    relay_refused(&self.machine, unattended, &judged, &why)
-                }
-            });
+            return self
+                .relayed_as_an_agents((from, proven), (by, &claims, charged), asked)
+                .await;
         }
         let carried = crate::carry::arrives(&asked.command)
             .filter(|arrives| asked.carries && arrives.from.eq_ignore_ascii_case(from))
@@ -11349,10 +11499,20 @@ impl<S: Store> Shared<S> {
         // A Mac whose pi lays its own fence round each command it runs,
         // as its configuration says, leaves pi to fence itself as Linux
         // does, since pi can't reach its own state within the launcher.
-        let fences = self.fences_held
-            && !declared
-                .as_ref()
-                .is_some_and(|declared| declared.pi_fences_itself);
+        // Where sessions run as an account of their own, only the
+        // launcher a machine declares drops a start to it: a pi fencing
+        // itself runs as this node's account, which can open its socket.
+        // So an agent fence there, the one a room loosens a relayed start
+        // to, starts within that launcher, never by pi alone (D53A5A27).
+        // A machine declaring none for it starts it as before, since
+        // `opens_nothing` loosens nothing there.
+        let pi_fences_itself = declared
+            .as_ref()
+            .is_some_and(|declared| declared.pi_fences_itself);
+        let dropped = self.starts_apart
+            && fence == Some(crate::declared::Kind::Fence)
+            && self.launches(crate::declared::Kind::Fence);
+        let fences = (self.fences_held && !pi_fences_itself) || dropped;
         // Whether it runs within the launcher this machine declares, which
         // may run it as another account than the node's.
         let mut launched = false;
@@ -12256,7 +12416,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
     match request {
         Ok(Request::Start(asked)) => shared.start(asked).await.into(),
         Ok(Request::Takes(asked)) => shared.would_take(&asked).await.into(),
-        Ok(Request::Relayed { from, start }) => shared.relayed(&from, start).await.into(),
+        Ok(Request::Relayed {
+            from,
+            start,
+            proven,
+        }) => shared.relayed_over(&from, start, proven).await.into(),
         Ok(Request::Sprout(asked)) => shared.sprout(asked).await,
         Ok(Request::Fork(asked)) => shared.fork(asked).await.into(),
         Ok(Request::Places {}) => shared.places().await.into(),
@@ -25569,6 +25733,7 @@ esac
         };
         let relayed = || Request::Relayed {
             from: "tern".to_owned(),
+            proven: false,
             start: start.clone(),
         };
         let unstarted = || Err("skiff's node starts no sessions".to_owned());
@@ -25587,6 +25752,7 @@ esac
         // whatever its work names, and no paid machine is made for it.
         let elsewhere = Request::Relayed {
             from: "tern".to_owned(),
+            proven: false,
             start: Start {
                 work: work(vec![Need::Machine("tern".to_owned())]),
                 may_cost: true,
@@ -25603,6 +25769,7 @@ esac
         // Judged by what skiff is now, not by what tern last heard of it.
         let lacking = Request::Relayed {
             from: "tern".to_owned(),
+            proven: false,
             start: Start {
                 work: work(vec![
                     Need::Machine("skiff".to_owned()),
@@ -25787,6 +25954,7 @@ esac
     fn reopening(command: &[&str], carries: bool) -> Request {
         Request::Relayed {
             from: "tern".to_owned(),
+            proven: false,
             start: Start {
                 title: None,
                 owner: None,
@@ -29110,6 +29278,7 @@ esac
         asks_as_person(&socket);
         let relayed = |once: &str| Request::Relayed {
             from: "tern".to_owned(),
+            proven: false,
             start: Start {
                 title: None,
                 owner: None,
@@ -32083,6 +32252,402 @@ esac
                 && !refused.contains("orchestrator"),
             "the person reads why, and isn't sent to an orchestrator: {refused}"
         );
+    }
+
+    /// Declares at `declared` an agent fence beside the strict one, its
+    /// launcher's stand-in saying so, opening what `opening` adds.
+    fn declares_agent_fence(declared: &Path, opening: impl FnOnce(&mut crate::declared::Doors)) {
+        let mut said = crate::declared::read(declared).expect("it declares");
+        let fences = said.fence.get_or_insert_with(BTreeMap::new);
+        let strict = fences
+            .get(&crate::declared::Kind::Strict)
+            .cloned()
+            .expect("a strict fence");
+        let mut fence = crate::declared::Doors {
+            runs: strict
+                .runs
+                .iter()
+                .map(|word| word.replace("FENCED=strict", "FENCED=fence"))
+                .collect(),
+            ..strict
+        };
+        opening(&mut fence);
+        fences.insert(crate::declared::Kind::Fence, fence);
+        fs::write(declared, serde_json::to_vec(&said).expect("it is JSON"))
+            .expect("this machine's declaration is written");
+    }
+
+    // ISXEG8's ruling of 27 November [4b97ff55], (c): a room whose agent
+    // fence opens no forge and no secret of the person's takes the fence
+    // a start relayed over a link its key proved declares, never looser
+    // than the agent fence. Every other relay to it starts strict. Its
+    // sessions run as an account of their own, so none of them can tell
+    // its node a link proved what it didn't.
+    #[tokio::test]
+    async fn a_room_opening_nothing_starts_a_proven_relay_in_the_fence_it_declares() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=fence"),
+            "over a link its key proved, in the agent fence declared"
+        );
+        assert_eq!(
+            fenced_as(&link, &given, false, fenced.clone()).await,
+            Some("FENCED=strict"),
+            "over one no key proved, strict"
+        );
+        let declaring_none = Start {
+            work: work(vec![Need::Machine("skiff".to_owned())]),
+            ..fenced.clone()
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, declaring_none).await,
+            Some("FENCED=strict"),
+            "a start declaring no fence, strict"
+        );
+        // Where pi fences itself, as on Linux, a pi fencing itself would
+        // run as the node's own account, so the agent fence still starts
+        // through the launcher, which alone drops it to the sessions' own
+        // (D53A5A27). A strict start fences itself as before.
+        link.fences_held = false;
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=fence"),
+            "a room whose pi fences itself starts the agent fence in its launcher"
+        );
+        // pi fences itself only by the name the login finds it by, where
+        // every start is strict.
+        let bare = Start {
+            command: vec!["pi".to_owned()],
+            ..fenced.clone()
+        };
+        assert_eq!(
+            fenced_as(&link, &given, false, bare).await,
+            Some("PI_SANDBOX=strict"),
+            "and a bare pi no key proved strict, fenced by pi itself"
+        );
+        // A session that ran strict here and ended here, as a relayed
+        // reopening must have, resumed over a proven link declaring the
+        // agent fence, comes back strict.
+        ended_in_the_room(&link, &["s-harbour"]);
+        let ran = ("s-harbour".to_owned(), crate::declared::Kind::Strict);
+        link.fences.raise(&BTreeMap::from([ran]));
+        let resumed = Start {
+            command: [PERSONS_PI, "--session", "s-harbour"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..fenced.clone()
+        };
+        // pi fences itself only named bare, so one by its path is fenced
+        // strict by its launcher.
+        assert_eq!(
+            fenced_as(&link, &given, true, resumed).await,
+            Some("FENCED=strict"),
+            "a resume of a session that ran strict here, strict"
+        );
+        // A session pi fenced as the node's own account can open its
+        // socket and say its own relay was proven; the fence's mark on it
+        // keeps it strict. Its start is read as it connected, so only the
+        // mark refuses it.
+        link.client = Some(50);
+        link.client_started = Some(500);
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced).await,
+            Some("FENCED=strict"),
+            "a fenced process saying its relay was proven, strict"
+        );
+    }
+
+    // A room keeps the fence a proven relay declares only where the
+    // session it opens is told: a new one, or one pi reopens as a bare
+    // `--session` reads. One pi picks itself, or any program but pi,
+    // which may run pi, starts strict. Apart from the test above, since
+    // a cell starts at most 8 an hour.
+    #[tokio::test]
+    async fn a_room_starts_a_proven_relay_strict_where_what_it_opens_is_untold() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        let running = |words: &[&str]| Start {
+            command: words.iter().map(|&word| word.to_owned()).collect(),
+            ..fenced.clone()
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, running(&[PERSONS_PI, "tidy the docs"])).await,
+            Some("FENCED=fence"),
+            "pi opening a new session, in the agent fence declared"
+        );
+        // A session seen here in the agent fence comes back in it; one
+        // never seen may have run strict unseen, so comes back strict.
+        ended_in_the_room(&link, &["s-tern", "s-wren"]);
+        let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
+        link.fences.raise(&BTreeMap::from([ran]));
+        assert_eq!(
+            fenced_as(
+                &link,
+                &given,
+                true,
+                running(&[PERSONS_PI, "--session", "s-tern"])
+            )
+            .await,
+            Some("FENCED=fence"),
+            "a reopening of a session seen in the agent fence, in it"
+        );
+        for (words, why) in [
+            (&["sh", "-c", "pi -c"][..], "a shell running pi"),
+            (&["pi", "--continue"], "pi picking its session"),
+            (&["pi", "-e", "ext.ts"], "pi loading an extension"),
+            (
+                &["/tmp/skiff/pi", "tidy the docs"],
+                "a pi an agent may have written",
+            ),
+            (
+                &[PERSONS_PI, "--session", "s-wren"],
+                "a reopening of a session never seen",
+            ),
+        ] {
+            assert_eq!(
+                fenced_as(&link, &given, true, running(words)).await,
+                Some("FENCED=strict"),
+                "{why}, strict"
+            );
+        }
+    }
+
+    // The login finds a bare pi on its path, whose first folder on a
+    // room is one its sessions' account may write, so a relay naming it
+    // starts strict, though the session it reopens was seen in the agent
+    // fence. Apart from the tests above, since a cell starts at most 8 an
+    // hour.
+    #[tokio::test]
+    async fn a_room_starts_a_bare_pi_strict() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        ended_in_the_room(&link, &["s-tern"]);
+        let ran = ("s-tern".to_owned(), crate::declared::Kind::Fence);
+        link.fences.raise(&BTreeMap::from([ran]));
+        for (words, why) in [
+            (
+                &["pi", "tidy the docs"][..],
+                "a bare pi opening a new session",
+            ),
+            (
+                &["pi", "--session", "s-tern"],
+                "a bare pi reopening a session seen in the agent fence",
+            ),
+        ] {
+            let bare = Start {
+                command: words.iter().map(|&word| word.to_owned()).collect(),
+                ..fenced.clone()
+            };
+            assert_eq!(
+                fenced_as(&link, &given, true, bare).await,
+                Some("FENCED=strict"),
+                "{why}, strict"
+            );
+        }
+    }
+
+    // What a session shows of its fence comes and goes, so one seen in
+    // the agent fence may have run strict unseen: a start this node's
+    // book says reopened it strict here brings it back strict over a
+    // proven relay declaring the agent fence. Apart from the tests above,
+    // since a cell starts at most 8 an hour.
+    #[tokio::test]
+    async fn a_room_reopens_a_session_no_looser_than_its_book_started_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        let book = dir.path().join("book").join("starts.jsonl");
+        fs::create_dir_all(dir.path().join("book")).expect("its folder");
+        // Long enough ago that the reopening below isn't its second.
+        let reopened = json!({
+            "at": jiff::Timestamp::now().as_millisecond() - 2 * 3_600_000,
+            "by": {"Agent": "strict"}, "program": "pi", "reopens": "s-osprey",
+            "machine": "skiff", "held": "e0d4",
+        });
+        fs::write(&book, format!("{reopened}\n")).expect("a book");
+        link.starts = Arc::new(starts::Starts::at(book));
+        ended_in_the_room(&link, &["s-osprey"]);
+        let seen = ("s-osprey".to_owned(), crate::declared::Kind::Fence);
+        link.fences.raise(&BTreeMap::from([seen]));
+        let resumed = Start {
+            command: [PERSONS_PI, "--session", "s-osprey"]
+                .map(str::to_owned)
+                .to_vec(),
+            ..fenced
+        };
+        assert_eq!(
+            fenced_as(&link, &given, true, resumed).await,
+            Some("FENCED=strict"),
+            "a reopening of a session the book reopened strict, strict"
+        );
+    }
+
+    // Each other room the ruling names starts that relay strict. Apart
+    // from the tests above, since a cell starts at most 8 an hour.
+    #[tokio::test]
+    async fn a_room_that_may_open_something_starts_a_proven_relay_strict() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, fenced) = a_room_opening_nothing(dir.path());
+        let given = dir.path().join("given");
+        link.starts_apart = false;
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=strict"),
+            "a room whose sessions run as its node's own account, which may say a link \
+             proved anything, strict"
+        );
+        link.starts_apart = true;
+        declares_agent_fence(&link.declared, |doors| {
+            doors.forges.insert("github".to_owned());
+        });
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=strict"),
+            "a room whose agent fence opens a forge, strict"
+        );
+        declares_agent_fence(&link.declared, |doors| {
+            doors.secrets.insert("github-token".to_owned());
+        });
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=strict"),
+            "one whose agent fence opens a secret, strict"
+        );
+        declares_agent_fence(&link.declared, |doors| {
+            let wider = crate::declared::Accepted {
+                forges: ["github".to_owned()].into(),
+                ..crate::declared::Accepted::default()
+            };
+            doors.accepts.insert("kestrel".to_owned(), wider);
+        });
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=strict"),
+            "one whose agent fence accepts a forge opened elsewhere, strict"
+        );
+        declares_agent_fence(&link.declared, |doors| doors.runs.clear());
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced.clone()).await,
+            Some("FENCED=strict"),
+            "one declaring no launcher for its agent fence, strict rather than refused"
+        );
+        declares_agent_fence(&link.declared, |_| {});
+        link.processes = Arc::new(Processes::Folder("/nowhere/proc".into()));
+        assert_eq!(
+            fenced_as(&link, &given, true, fenced).await,
+            Some("FENCED=strict"),
+            "and a machine a person works on, strict"
+        );
+    }
+
+    /// A room in `dir` whose sessions run apart from its node and whose
+    /// agent fence opens nothing, its starts fenced through the launcher,
+    /// asked over a link a `mycelium link` SSH started; and a start for it
+    /// declaring the agent fence.
+    /// The person's pi by a path a room's sessions can't write, the one
+    /// whose relay a room may keep looser than strict.
+    const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
+
+    /// Ends each of `sessions` on the room `link` is, on HARBOR's quest:
+    /// its presence in the store, which a start judges the sessions from
+    /// again before it reopens one, and the sessions the node last judged.
+    /// A presence saying no `at` reads as no session at all.
+    fn ended_in_the_room(link: &Shared<Memory>, sessions: &[&str]) {
+        let quest = "QEST-20261115-HARBOR";
+        let at = "2026-11-15T09:00:00Z";
+        for &id in sessions {
+            let ended = json!({"session": id, "addresses": ["HARBOR"], "quest": quest, "at": at});
+            link.store.start_here(id, ended, false);
+        }
+        let ended = sessions
+            .iter()
+            .map(|id| on_quest(id, "HARBOR", "skiff", "ended", quest));
+        link.lock().state.set_sessions(ended.collect());
+    }
+
+    fn a_room_opening_nothing(dir: &Path) -> (Shared<Memory>, Start) {
+        // The link's end, which SSH started, and a session's process
+        // forked away from the pi that fenced it, still barred from
+        // gaining privileges.
+        let procs = dir.join("proc");
+        for (pid, status) in [
+            (30, "Name:\tsshd\nPPid:\t1\n"),
+            (31, "Name:\tmycelium\nPPid:\t30\n"),
+            (50, "Name:\tmycelium\nPPid:\t1\nNoNewPrivs:\t1\n"),
+        ] {
+            let process = procs.join(pid.to_string());
+            fs::create_dir_all(&process).expect("its folder is made");
+            fs::write(process.join("status"), status).expect("its status is written");
+            // Below SSH's login session, as no service manager runs it.
+            fs::write(
+                process.join("cgroup"),
+                "0::/user.slice/user-1000.slice/session-4.scope\n",
+            )
+            .expect("its group is written");
+            // Its start, the twentieth field after its name, so the node
+            // can tell its id wasn't taken again since it connected.
+            let stat = format!("{pid} (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid}0 0\n");
+            fs::write(process.join("stat"), stat).expect("its stat is written");
+        }
+        let unattended = Processes::Folder(procs).unattended();
+        let mut link = holding_skiff(dir, Memory::default(), None, unattended);
+        runs_commands(&mut link, dir);
+        declares_agent_fence(&link.declared, |_| {});
+        // Where the fences each session was seen in can be kept, since
+        // one that can't be kept tells none, so every reopening comes
+        // back strict whatever it was seen in.
+        link.fences = Arc::new(fences::Seen::at(dir.join("fences.json")));
+        link.fences_held = true;
+        link.starts_apart = true;
+        // Never the node's own process.
+        link.client = Some(31);
+        link.client_started = Some(310);
+        let fenced = Start {
+            work: Work {
+                fence: Some(DeclaredFence {
+                    kind: FenceKind::Fence,
+                    from: FenceFrom::Spawn,
+                }),
+                ..work(vec![Need::Machine("skiff".to_owned())])
+            },
+            folder: Some(dir.to_owned()),
+            strict: false,
+            command: vec![PERSONS_PI.to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            title: None,
+            owner: None,
+        };
+        (link, fenced)
+    }
+
+    /// The fence `link` starts `start` in, relayed from tern over a link
+    /// its key proved or not, as `proven` says, by the words its holder's
+    /// stand-in keeps in `given`.
+    async fn fenced_as(
+        link: &Shared<Memory>,
+        given: &Path,
+        proven: bool,
+        start: Start,
+    ) -> Option<&'static str> {
+        link.relayed_over("tern", start, proven)
+            .await
+            .expect("it starts here");
+        let words = fs::read_to_string(given).expect("the holder was given its words");
+        [
+            "FENCED=fence",
+            "FENCED=strict",
+            "PI_SANDBOX=fence",
+            "PI_SANDBOX=strict",
+        ]
+        .into_iter()
+        .find(|fence| words.contains(fence))
     }
 
     // That ruling holds only where the cell's strict fence runs a

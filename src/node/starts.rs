@@ -339,14 +339,18 @@ pub fn begins_another(session: &Session, sessions: &[Session]) -> bool {
 /// Whether `program` is the person's pi: named bare, as the person's
 /// login finds it, or by a path in [`PIS_FOLDERS`].
 fn persons_pi(program: &str) -> bool {
-    let named_pi = Path::new(program)
-        .file_name()
-        .and_then(|name| name.to_str())
-        == Some(PI);
     let persons = program == PI
         || (PIS_FOLDERS.iter().any(|folder| program.starts_with(folder))
             && !program.contains("/../"));
-    named_pi && persons
+    named_pi(program) && persons
+}
+
+/// Whether `program` is named pi, by any path.
+fn named_pi(program: &str) -> bool {
+    Path::new(program)
+        .file_name()
+        .and_then(|name| name.to_str())
+        == Some(PI)
 }
 
 /// The session `command` reopens and does nothing more: the person's pi,
@@ -382,6 +386,53 @@ pub fn reopens(command: &[String]) -> Option<&str> {
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
     (persons_pi(program) && flag == "--session" && bare(session) && id && model)
         .then_some(session.as_str())
+}
+
+/// The flags a told new session may be given, each with its value: they
+/// choose its model, and nothing pi loads, reads or opens.
+const TOLD_FLAGS: [&str; 3] = ["--model", "--provider", "--thinking"];
+
+/// Whether the session `command` opens is told: it runs the person's pi
+/// by its path in [`PIS_FOLDERS`], reopening a session as [`reopens`]
+/// reads it, which is raised to the strictest it ran in, or opening a new
+/// one given only first words and [`TOLD_FLAGS`]. First words are plain
+/// words to it: none begins, past any space, `@`, which pi reads as a
+/// file, `/`, which it may read as a command, or `!`, which it may run,
+/// and none is only spaces. Anything else isn't, so its start keeps no
+/// looser fence than strict: a bare `pi`, which the login finds on a
+/// path a session there may write, a shell, `env` or another program,
+/// which may run pi itself, a program named pi elsewhere, which an agent
+/// may have written, or pi given any other flag, which may load an
+/// extension or open a session of its choosing.
+/// It tells only the session pi itself opens: one a session's own
+/// commands open runs within that session's fence, as all its commands
+/// do.
+#[must_use]
+pub fn tells_what_it_opens(command: &[String]) -> bool {
+    let Some((program, mut words)) = command.split_first() else {
+        return false;
+    };
+    if !persons_pi(program) || program == PI {
+        return false;
+    }
+    if reopens(command).is_some() {
+        return true;
+    }
+    while let Some((word, rest)) = words.split_first() {
+        words = if TOLD_FLAGS.contains(&word.as_str()) {
+            match rest.split_first() {
+                Some((value, after)) if !value.starts_with('-') => after,
+                _ => return false,
+            }
+        } else if word.trim_start().is_empty()
+            || word.trim_start().starts_with(['-', '@', '/', '!'])
+        {
+            return false;
+        } else {
+            rest
+        };
+    }
+    true
 }
 
 /// A start let go ahead, held as counted till it is kept.
@@ -1021,6 +1072,43 @@ impl Starts {
             .and_then(|one| one.relayed_from.clone())
     }
 
+    /// The strictest fence the book says an agent's start let go ahead on
+    /// `here` ran `session` in: one that reopened, resumed or carried it,
+    /// or one whose hold a session of that id on `here` among `sessions`
+    /// names. None where the book names none, or only the person's. A
+    /// hold is the session's own claim, so it only ever raises the fence.
+    #[must_use]
+    pub fn fence_of(
+        &self,
+        session: &str,
+        here: &str,
+        sessions: &[Session],
+    ) -> Option<crate::declared::Kind> {
+        let holds: Vec<&str> = sessions
+            .iter()
+            .filter(|one| one.id == session && one.machine == here)
+            .filter_map(|one| one.held.as_deref())
+            .collect();
+        self.lock()
+            .kept
+            .iter()
+            .filter(|one| one.refused.is_none() && one.machine.as_deref() == Some(here))
+            .filter(|one| {
+                [&one.reopens, &one.resumes, &one.carried]
+                    .into_iter()
+                    .any(|named| named.as_deref() == Some(session))
+                    || one
+                        .held
+                        .as_deref()
+                        .is_some_and(|held| holds.contains(&held))
+            })
+            .filter_map(|one| match one.by {
+                By::Agent(kind) => Some(kind),
+                By::Person => None,
+            })
+            .max()
+    }
+
     /// The machine the newest start the book keeps as `held` landed on,
     /// if it keeps one: the book is kept on disk, so a node started
     /// again still knows where it started each hold, as far back as
@@ -1147,6 +1235,103 @@ mod tests {
     use crate::declared::Kind;
 
     const NOW: i64 = 1_800_000_000_000;
+
+    /// The person's pi by a path in [`PIS_FOLDERS`].
+    const PERSONS_PI: &str = "/run/current-system/sw/bin/pi";
+
+    // The login finds a bare pi on its path, and on a room the first
+    // folder there is one its sessions' account may write, so a pi a
+    // session wrote could open what it likes: what it opens is untold.
+    #[test]
+    fn a_bare_pi_tells_nothing_of_what_it_opens() {
+        for words in [
+            &["pi"][..],
+            &["pi", "go on"],
+            &["pi", "--session", "s-gone_1"],
+        ] {
+            let command: Vec<String> = words.iter().map(|&word| word.to_owned()).collect();
+            assert!(!tells_what_it_opens(&command), "{words:?}");
+        }
+    }
+
+    #[test]
+    fn only_the_persons_pi_opening_a_new_session_or_a_reopening_tells_what_it_opens() {
+        // pi below is the person's by its path: a bare pi is judged apart.
+        let tells = |words: &[&str]| {
+            let command: Vec<String> = words
+                .iter()
+                .map(|&word| if word == PI { PERSONS_PI } else { word })
+                .map(str::to_owned)
+                .collect();
+            tells_what_it_opens(&command)
+        };
+        for (words, why) in [
+            (&["pi", "--session", "s-gone_1"][..], "a reopening"),
+            (&["pi", "go on"], "a new session"),
+            (&["pi"], "pi given nothing"),
+            (
+                &[
+                    "pi",
+                    "--model",
+                    "skiff/large",
+                    "--thinking",
+                    "high",
+                    "go on",
+                ],
+                "a new session choosing its model",
+            ),
+            (
+                &["/run/current-system/sw/bin/pi", "go on"],
+                "the person's pi by its path",
+            ),
+        ] {
+            assert!(tells(words), "{why}: {words:?}");
+        }
+        for (words, why) in [
+            (&["sh", "-c", "pi -c"][..], "a shell running pi"),
+            (
+                &["sh", "-c", "exec pi --session s-gone_1"],
+                "a shell reopening",
+            ),
+            (&["env", "pi", "--continue"], "env running pi"),
+            (&["agent"], "another program"),
+            (&["/opt/bin/pi", "go on"], "a program named pi elsewhere"),
+            (&["/tmp/skiff/pi"], "a pi an agent may have written"),
+            (&["pi", "-c"], "pi picking its session"),
+            (&["pi", "--session=s-gone_1"], "a session named another way"),
+            (
+                &["pi", "--session", "s-gone_1", "go on"],
+                "a reopening with more words",
+            ),
+            (
+                &["pi", "--session-id", "s-gone_1"],
+                "a session by its id flag",
+            ),
+            (&["pi", "--continue", "go on"], "pi continuing"),
+            (&["pi", "-r"], "pi resuming"),
+            (&["pi", "--fork", "s-gone_1"], "pi forking"),
+            (&["pi", "-e", "ext.ts"], "pi loading an extension"),
+            (&["pi", "@notes.md"], "pi reading a file"),
+            (&["pi", "/resume"], "pi given a command"),
+            (&["pi", "!pi --session s-gone_1"], "pi given a shell line"),
+            (&["pi", " /resume"], "a command behind a space"),
+            (
+                &["pi", "\t!pi --session s-gone_1"],
+                "a shell line behind a tab",
+            ),
+            (&["pi", "\n@notes.md"], "a file behind a new line"),
+            (&["pi", "  "], "words of nothing but spaces"),
+            (
+                &["pi", "go on", "--fork", "s-gone_1"],
+                "a flag after first words",
+            ),
+            (&["pi", "--model"], "a told flag without its value"),
+            (&["pi", "--model", "--continue"], "a told flag given a flag"),
+            (&[], "nothing"),
+        ] {
+            assert!(!tells(words), "{why}: {words:?}");
+        }
+    }
 
     // WCJQSG's ruling (2026-11-19): a strict cell may reopen a session
     // homed on looser ground with nothing carried into it.
