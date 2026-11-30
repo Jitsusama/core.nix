@@ -6,7 +6,7 @@
 //! machine already keeps; names the one biggest drag; files it and every
 //! other measure past its target with its owner in the loop's ledger, due
 //! a day on, put to each owner as one question; says the next hour
-//! whether it moved; and sends the card to the orchestrator. A miss Joel
+//! whether it moved; and keeps the card in its folder. A miss Joel
 //! found himself outranks every figure, and stays open until a check
 //! that would have caught it merges. The queues the work waits in show
 //! apart, and the worst is asked for its next change once a day.
@@ -54,7 +54,7 @@ use terminal_kit::Failure;
 use crate::findings;
 use crate::mesh::{Mesh, Presence, Rosters, running};
 use crate::tracking::Tracking;
-use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, wrongly};
+use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
 // names an ask's owner and reads its dates as the hour does
 // (axes/asked.rs).
@@ -79,8 +79,9 @@ const BUMPS: &str = "0FX11G";
 const SWITCHES: &str = "integration/switches.jsonl";
 
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
-/// prints the hour's card, and sends it to the address given, the
-/// orchestrator's; one without `--to` is a look, keeping nothing. Each
+/// prints the hour's card and, given the orchestrator's address, keeps it
+/// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
+/// keeping nothing. Each
 /// checkout is another repository whose main says which of the misses'
 /// checks merged, beside core's and the harness's; each realm's node says
 /// whether a machine is crowded beside one with room, and where its
@@ -107,6 +108,14 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
 
 /// What the hour kept, in its folder; the axes read it there too.
 pub(crate) const KEPT: &str = "hour.json";
+
+/// The hour's card, kept in its folder beside [`KEPT`] and sent into no
+/// session. Sent whole, it filled the orchestrator's turn with tens of
+/// thousands of tokens each hour, most of them lines no one there could
+/// act on (WCJQSG, 29 November, under Joel's word at 19:27: "have them
+/// all drinking from a fire hose prevents them from having focus"). Each
+/// owner is still asked its own lines, apart.
+pub(crate) const CARD: &str = "hour.txt";
 
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
@@ -230,7 +239,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // kept as any other, so one left as it stands isn't written over
         // (#7554's round, F5).
         Err(err) => {
-            send_card(&mesh, &reached, &state_home, to, &card)?;
+            write_whole(&folder.join(CARD), &card)?;
             kept.keep(&kept_at, &next)?;
             return Err(err);
         }
@@ -250,8 +259,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    send_card(&mesh, &reached, &state_home, to, &card)?;
-    // Kept whole once the card has gone, so a card that fails tells its
+    write_whole(&folder.join(CARD), &card)?;
+    // Kept whole once the card is kept, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never. The
     // asks about claims of his rule go once the ledger holding them is
     // kept, and hour.json is kept after, whether they went or not.
@@ -349,25 +358,6 @@ fn send_claims_and_keep(
     }
 }
 
-/// Sends `card` to `to`, and to the keeper the pain listener's routes
-/// under `state_home` name where `reached` says the mesh reaches it: a
-/// keeper gone leaves the card to the orchestrator alone, rather than a
-/// question waiting on no one.
-fn send_card(
-    mesh: &Mesh,
-    reached: &impl Fn(&str) -> bool,
-    state_home: &Path,
-    to: &str,
-    card: &str,
-) -> io::Result<()> {
-    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
-    for (whom, intent) in card_to(to, keeper.as_deref()) {
-        mesh.send(&message(whom, intent, card.to_owned()))?;
-    }
-    Ok(())
-}
-
 /// Asks each owner its lines, then keeps the lines of those whose
 /// questions went, as the hour left them, before anything else can fail.
 /// A send that fails keeps the questions gone before it, then says why.
@@ -435,18 +425,6 @@ fn unread_misses(measures: &mut [Measure]) {
             m.says.push_str(measures::UNREAD);
         }
     }
-}
-
-/// Whom the card goes to, and as what: the orchestrator for context, and
-/// the keeper of Joel's wish list, which re-ranks it each hour by what
-/// the card says (WCJQSG, 19 November), as a question, so its turn starts
-/// on it. A keeper who is the orchestrator is sent it once.
-fn card_to<'a>(to: &'a str, keeper: Option<&'a str>) -> Vec<(&'a str, &'static str)> {
-    let mut whom = vec![(to, "fyi")];
-    if let Some(keeper) = keeper.filter(|keeper| !keeper.is_empty() && *keeper != to) {
-        whom.push((keeper, "question"));
-    }
-    whom
 }
 
 /// The net's quarantine on core's main, or nothing when it can't be read.
@@ -999,7 +977,6 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::write_whole;
 
     #[test]
     fn a_merges_rounds_go_to_the_session_that_merged_it_not_its_quest() {
@@ -1023,17 +1000,6 @@ mod tests {
             BTreeMap::from([("core.nix#6020".to_owned(), "ZINAWZ".to_owned())]),
             "a merge's rounds went to a session that has ended rather than its quest"
         );
-    }
-
-    #[test]
-    fn the_card_asks_the_wish_lists_keeper_besides_telling_the_orchestrator() {
-        assert_eq!(
-            card_to("ORCH", Some("KEEPER")),
-            [("ORCH", "fyi"), ("KEEPER", "question")]
-        );
-        assert_eq!(card_to("ORCH", Some("ORCH")), [("ORCH", "fyi")], "once");
-        assert_eq!(card_to("ORCH", None), [("ORCH", "fyi")]);
-        assert_eq!(card_to("ORCH", Some("")), [("ORCH", "fyi")]);
     }
 
     #[test]

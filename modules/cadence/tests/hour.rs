@@ -362,15 +362,15 @@ fn an_hour_after_one_that_wont_read_still_keeps_what_it_saw_of_the_asks() {
     );
 }
 
-/// A card that can't be sent leaves last hour kept as it was, so the
+/// An ask that can't be sent leaves last hour kept as it was, so the
 /// "fixed" lines it held are told again next hour rather than never, and
 /// leaves the findings ledger as it was, so no owner's finding is lost.
 #[test]
-fn a_card_that_cant_be_sent_keeps_last_hour_as_it_was() {
+fn an_ask_that_cant_be_sent_keeps_last_hour_as_it_was() {
     let account = account();
     let kept = account.path().join("state/cadence");
     fs::create_dir_all(&kept).expect("cadence's folder");
-    let last = r#"{"open": ["the backup ran twice · 88LQC0"]}"#;
+    let last = r#"{"open": []}"#;
     fs::write(kept.join("hour.json"), last).expect("last hour");
     let messages = account
         .path()
@@ -382,10 +382,38 @@ fn a_card_that_cant_be_sent_keeps_last_hour_as_it_was() {
     let ran = hour(account.path(), &["--to", "WCJQSG"]);
     assert!(!ran.status.success(), "a send that couldn't go was said to");
     let after = fs::read_to_string(kept.join("hour.json")).expect("the hour kept");
-    assert_eq!(after, last, "an unsent card's hour was kept as told");
+    assert_eq!(after, last, "an unsent ask's hour was kept as told");
     assert!(
         !kept.join("findings.jsonl").exists(),
         "an unsent hour's findings were kept as told"
+    );
+}
+
+/// The run sending the asks keeps the card in its folder, the one place
+/// it's read, and sends it whole into no session: sent, it filled the
+/// orchestrator's turn each hour with lines no one there could act on
+/// (WCJQSG, 29 November). The owner's own lines still go, apart.
+#[test]
+fn the_card_is_kept_in_its_folder_and_sent_whole_to_no_session() {
+    let account = account();
+
+    let ran = hour(account.path(), &["--to", "WCJQSG"]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "cadence failed: {said}");
+    let card = String::from_utf8_lossy(&ran.stdout);
+    let kept = fs::read_to_string(account.path().join("state/cadence/hour.txt"))
+        .expect("the card wasn't kept in cadence's folder");
+    assert_eq!(kept, card, "the card kept isn't the card the hour printed");
+    let messages = account
+        .path()
+        .join("state/pi/agentic-harness.pi/mesh-workflow/messages");
+    let sent: Vec<String> = files(&messages)
+        .iter()
+        .filter_map(|file| fs::read_to_string(messages.join(file)).ok())
+        .collect();
+    assert!(
+        !sent.is_empty() && sent.iter().all(|text| !text.contains("His pains:")),
+        "the card went into a session whole, or no owner was asked its lines: {sent:?}"
     );
 }
 
@@ -412,11 +440,11 @@ fn a_ledger_that_cant_be_read_stops_the_filing_and_not_the_card() {
         ledger.is_dir(),
         "the ledger that couldn't be read was kept over"
     );
-    let sent = files(account.path());
+    let card =
+        fs::read_to_string(account.path().join("state/cadence/hour.txt")).unwrap_or_default();
     assert!(
-        sent.iter()
-            .any(|file| file.starts_with("state/pi/agentic-harness.pi/mesh-workflow/messages/")),
-        "the card wasn't sent: {sent:?}"
+        card.contains("the backup notice stayed up after later runs succeeded"),
+        "the card wasn't kept: {card}"
     );
 }
 
