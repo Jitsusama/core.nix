@@ -152,8 +152,10 @@ fn checks_main_quarantines_are_built_beside_each_other_each_alone() {
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
+    // A build that waited for another in vain fails, which quarantine
+    // excuses, so what it said is read too.
     assert!(
-        stand_in.path("builds-met").exists(),
+        stand_in.path("builds-met").exists() && !text(&ran.stderr).contains("built in turn"),
         "the quarantined checks were built in turn, not beside each other: {}",
         text(&ran.stderr)
     );

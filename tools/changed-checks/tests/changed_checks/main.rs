@@ -113,7 +113,9 @@ case "$1" in
           touch "$STAND_IN/builds-met"; break
         fi
         tries=$((tries + 1))
-        if [ "$tries" -ge 200 ]; then echo "built in turn" >&2; exit 1; fi
+        if [ "$tries" -ge 200 ]; then
+          rmdir "$STAND_IN/building.$$"; echo "built in turn" >&2; exit 1
+        fi
         sleep 0.05
       done
       rmdir "$STAND_IN/building.$$"

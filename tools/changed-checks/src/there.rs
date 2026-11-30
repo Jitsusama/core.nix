@@ -104,16 +104,26 @@ const UNSENT: i32 = 75;
 
 /// The journal's last line for a build of `attributes` of `flake`. The
 /// checks main quarantines are built beside each other from one flake, so
-/// a line is known for its build by what it built too; one from a
-/// nix-offload that doesn't journal that is known by its flake alone.
+/// a line is known for its build by what it built too: some of its
+/// attributes and none other, since nix-offload journals a build it splits
+/// a line a part, and those already passed a line of their own, while
+/// builds beside each other name none in common. One from a nix-offload
+/// that doesn't journal attributes is known by its flake alone.
 fn last_of(journal: &str, flake: &str, attributes: &[String]) -> Option<serde_json::Value> {
     journal.lines().rev().find_map(|line| {
         serde_json::from_str::<serde_json::Value>(line)
             .ok()
             .filter(|line| line["flake"] == flake)
             .filter(|line| {
-                line.get("attributes")
-                    .is_none_or(|said| *said == serde_json::json!(attributes))
+                line.get("attributes").is_none_or(|said| {
+                    said.as_array().is_some_and(|said| {
+                        !said.is_empty()
+                            && said.iter().all(|one| {
+                                one.as_str()
+                                    .is_some_and(|one| attributes.iter().any(|a| a == one))
+                            })
+                    })
+                })
             })
     })
 }
@@ -195,6 +205,22 @@ mod tests {
             read("checks.x.r"),
             None,
             "a build that journalled nothing read another's line"
+        );
+    }
+
+    #[test]
+    fn a_build_journalled_a_part_a_line_reads_its_last_part() {
+        let journal = [
+            r#"{"flake":"github:o/r/a","attributes":["checks.x.p"],"on":"far","sent":1}"#,
+            r#"{"flake":"github:o/r/a","attributes":["checks.x.q"],"on":"far","sent":2}"#,
+            r#"{"flake":"github:o/r/a","attributes":["checks.x.r"],"on":"far","sent":3}"#,
+        ]
+        .join("\n");
+        let asked = ["checks.x.p".to_owned(), "checks.x.q".to_owned()];
+        assert_eq!(
+            last_of(&journal, "github:o/r/a", &asked).expect("found")["sent"],
+            2,
+            "a split build lost its parts' lines, or read a line of another's"
         );
     }
 }
