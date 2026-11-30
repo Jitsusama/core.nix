@@ -136,6 +136,34 @@
       "verdict": "stop-asked"
     },
     {
+      "name": "a numbered list parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents keep doing this:\n1. Reopening our PRs\n2. Pushing to main\n3. Force pushing over reviews\nPlease stop them.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "an ellipsis parts no sentence, even before a capital",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents... They keep pushing... Can you stop them?",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "an abbreviation parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents touch everything, i.e. CI, docs etc. Then they broke main, so please stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a blank line still parts, so his robots a paragraph off ask nothing",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> should we stop the Friday deploys\n\nunrelated, but I asked around\n\nthe robots say you'd know",
+      "verdict": "nothing"
+    },
+    {
       "name": "a markdown link to his bots keeps their name",
       "platform": "markdown",
       "author": "someone",

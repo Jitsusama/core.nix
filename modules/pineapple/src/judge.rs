@@ -406,20 +406,27 @@ fn asks_to_stop(own: &str) -> bool {
 /// brackets as Slack sends one, keeping only a link's label after its
 /// bar. A span counts only when what it points at holds no space, as
 /// Slack's never do, so a stray `<` in prose, as "3 < 4", never runs to
-/// the next `>` and takes the words between.
+/// the next `>` and takes the words between. The target is read only up
+/// to the first space or `<`, so a run of brackets costs a step each.
 fn unlinked(text: &str) -> String {
     let mut kept = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(start) = rest.find('<') {
         kept.push_str(&rest[..start]);
         let after = &rest[start + 1..];
-        let span = after.find('>').map(|end| &after[..end]);
-        let marked = |span: &str| {
-            let target = span.split_once('|').map_or(span, |(target, _)| target);
-            !target.contains(char::is_whitespace)
-                && (target.starts_with(['@', '#', '!']) || target.contains(':'))
+        let target_end = after
+            .find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '|'))
+            .unwrap_or(after.len());
+        let target = &after[..target_end];
+        let marked = target.starts_with(['@', '#', '!']) || target.contains(':');
+        let span = match after[target_end..].chars().next() {
+            Some('>') => Some(target),
+            Some('|') => after[target_end..]
+                .find('>')
+                .map(|end| &after[..target_end + end]),
+            _ => None,
         };
-        if let Some(span) = span.filter(|span| marked(span)) {
+        if let Some(span) = span.filter(|_| marked) {
             kept.push(' ');
             kept.push_str(span.split_once('|').map_or("", |(_, label)| label));
             kept.push(' ');
@@ -433,20 +440,21 @@ fn unlinked(text: &str) -> String {
     kept
 }
 
-/// The sentences of `text`, parted at a full stop, a question or an
-/// exclamation mark with a space or the end after it, and at a blank line,
-/// holding only those with a word in them. A dot inside a word, as in
-/// v1.2.3, config.yaml or an address, parts nothing, nor does one line's
-/// end, as a wrapped comment or a list goes on, so "agents...they" and
-/// "agents. Can you stop them" are each two sentences side by side.
+/// The sentences of `text`, holding only those with a word in them. One
+/// ends only where a stop is plain: at a blank line, or at a run of full
+/// stops, question or exclamation marks with a space and then a capital
+/// after it, unless the word before is a list's number, a lone letter or
+/// already holds a dot, as "1.", "A." or "e.g." do. When unsure the
+/// words stay together, leaning toward telling Joel: a dot inside v1.2.3
+/// or config.yaml parts nothing, nor does a wrapped line, a list, an
+/// ellipsis before a small letter or an abbreviation, while "Fridays. I
+/// asked around. The robots" is three.
 fn sentences(text: &str) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     let mut found = Vec::new();
     let mut sentence = String::new();
     for (at, &mark) in chars.iter().enumerate() {
-        let next = chars.get(at + 1).copied();
-        let ends = matches!(mark, '.' | '!' | '?')
-            && next.is_none_or(|next| next.is_whitespace() || matches!(next, '.' | '!' | '?'));
+        let ends = matches!(mark, '.' | '!' | '?') && stops_here(&chars, at);
         let blank = mark == '\n'
             && chars[at + 1..]
                 .iter()
@@ -462,6 +470,45 @@ fn sentences(text: &str) -> Vec<String> {
         .into_iter()
         .filter(|sentence| sentence.chars().any(char::is_alphanumeric))
         .collect()
+}
+
+/// Whether the mark at `at` ends a sentence, as `sentences` says: the
+/// last of its run, a lone one or a single dot, with the text's end or a
+/// space and then a capital after it, and no list number, lone letter or
+/// dotted word before it. An ellipsis, two dots or more, ends nothing.
+fn stops_here(chars: &[char], at: usize) -> bool {
+    let marks = |c: &char| matches!(c, '.' | '!' | '?');
+    if chars.get(at + 1).is_some_and(marks) {
+        return false;
+    }
+    let first = chars[..at]
+        .iter()
+        .rposition(|c| !marks(c))
+        .map_or(0, |before| before + 1);
+    let run = &chars[first..=at];
+    if run.iter().filter(|c| **c == '.').count() > 1 {
+        return false;
+    }
+    let after: Vec<&char> = chars[at + 1..]
+        .iter()
+        .skip_while(|c| c.is_whitespace())
+        .collect();
+    let spaced = chars.get(at + 1).is_none_or(|c| c.is_whitespace());
+    if !spaced || after.first().is_some_and(|c| !c.is_uppercase()) {
+        return false;
+    }
+    if run[0] != '.' {
+        return true;
+    }
+    let word_start = chars[..first]
+        .iter()
+        .rposition(|c| c.is_whitespace())
+        .map_or(0, |space| space + 1);
+    let word = &chars[word_start..first];
+    let letters = word.iter().filter(|c| c.is_alphabetic()).count();
+    let numbered = !word.is_empty() && word.iter().all(char::is_ascii_digit);
+    let lone = letters == 1 && word.len() == 1;
+    !(numbered || lone || word.contains(&'.'))
 }
 
 /// The words of `text` in lower case, those joined by a lone dash or
