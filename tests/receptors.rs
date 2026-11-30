@@ -264,15 +264,56 @@ fn a_change_that_isnt_an_owned_one_by_number_is_refused_and_nothing_written() {
     let said = say(
         dir.path(),
         &[
-            "slack", "--state", "reading", "--every", "300", "--pid", &pid, "--owner", "jsama",
+            "mail", "--state", "reading", "--every", "300", "--pid", &pid, "--owner", "jsama",
         ],
     );
-    assert!(!said.status.success(), "only GitHub's receptor keeps items");
+    assert!(
+        !said.status.success(),
+        "only GitHub's and Slack's receptors keep changes"
+    );
     let refusal = String::from_utf8_lossy(&said.stderr);
     assert!(
-        refusal.contains("the slack receptor keeps no changes"),
+        refusal.contains("the mail receptor keeps no changes"),
         "{refusal}"
     );
+}
+
+#[test]
+fn slack_names_a_change_asking_review_and_never_an_event() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let pid = std::process::id().to_string();
+    let standing = [
+        "slack", "--state", "reading", "--every", "120", "--pid", &pid,
+    ];
+    let slack = |more: &[&str]| {
+        let words: Vec<&str> = standing
+            .iter()
+            .copied()
+            .chain(more.iter().copied())
+            .collect();
+        say(dir.path(), &words)
+    };
+    let said = slack(&["--owner", "jsama", "--item", "jsama/kestrel#12"]);
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    let file = dir.path().join("receptors").join("slack.items.json");
+    let written: serde_json::Value =
+        serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+    assert_eq!(written["items"][0]["repo"], "jsama/kestrel");
+    assert_eq!(written["items"][0]["reason"], "review-asked");
+
+    let said = slack(&["--event", "abc123defghi"]);
+    assert!(!said.status.success(), "slack named an event");
+    let refusal = String::from_utf8_lossy(&said.stderr);
+    assert!(
+        refusal.contains("the slack receptor keeps no events"),
+        "{refusal}"
+    );
+    let said = slack(&["--owner", "jsama", "--item", "tern/skiff#3"]);
+    assert!(!said.status.success(), "slack named another owner's change");
 }
 
 /// Calls' receptor saying it reads, with `more` after its standing words.

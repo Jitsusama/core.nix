@@ -5,7 +5,7 @@
 //! READMEs, never a session's own presence, so no session can draw the
 //! person's review notices to itself.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -20,9 +20,10 @@ use crate::stimuli::{self, Table};
 use crate::store::Store;
 use crate::wire::Draft;
 
-/// The sources whose receptors keep items to feed: GitHub's, the reviews
-/// asked of the person, and calls', the calls a summary is written of.
-const FED_BY: [Source; 2] = [Source::Github, Source::Calls];
+/// The sources whose receptors keep items to feed: GitHub's and Slack's,
+/// the reviews asked of the person, and calls', the calls a summary is
+/// written of.
+const FED_BY: [Source; 3] = [Source::Github, Source::Slack, Source::Calls];
 
 /// The sources fed from: those that keep items, of those the person's
 /// table `says`, so a source the table leaves out feeds no cell either.
@@ -75,17 +76,28 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         for (source, items) in items {
+            // What every other source fed already, so a change GitHub and
+            // Slack both name is said to its cell once.
+            let beside: BTreeSet<_> = feeders
+                .iter()
+                .filter(|(other, _)| **other != source)
+                .flat_map(|(_, feeder)| feeder.heard().iter().cloned())
+                .collect();
             let feeder = feeders.entry(source).or_default();
             // Each feeding is said before it's kept, so one that couldn't
             // be said is neither served nor marked fed, and is tried again.
-            let feeding = feeder.feed_saying(&items, &claimants, &self.realm, now, |each| {
-                let Some(draft) = fed_draft(source, &self.machine, &each.cell, &each.item) else {
-                    return false;
-                };
-                self.speak(&draft)
-                    .map_err(|why| eprintln!("mycelium: {} couldn't be said: {why}", draft.from))
-                    .is_ok()
-            });
+            let feeding =
+                feeder.feed_beside(&items, &claimants, &self.realm, now, &beside, |each| {
+                    let Some(draft) = fed_draft(source, &self.machine, &each.cell, &each.item)
+                    else {
+                        return false;
+                    };
+                    self.speak(&draft)
+                        .map_err(|why| {
+                            eprintln!("mycelium: {} couldn't be said: {why}", draft.from)
+                        })
+                        .is_ok()
+                });
             moved |= feeding.moved;
         }
         // A source left out above, its receptor off or its file unsound,
@@ -237,15 +249,22 @@ mod tests {
 
     #[test]
     fn only_a_source_the_table_says_is_fed_from() {
-        assert_eq!(feeding_sources(|_| true), [Source::Github, Source::Calls]);
+        assert_eq!(
+            feeding_sources(|_| true),
+            [Source::Github, Source::Slack, Source::Calls]
+        );
         assert_eq!(
             feeding_sources(|source| source != Source::Github),
-            [Source::Calls],
+            [Source::Slack, Source::Calls],
             "a table leaving GitHub out still fed from it"
         );
         assert!(
-            feeding_sources(|source| !matches!(source, Source::Github | Source::Calls)).is_empty(),
-            "a table leaving both out feeds"
+            feeding_sources(|source| !matches!(
+                source,
+                Source::Github | Source::Slack | Source::Calls
+            ))
+            .is_empty(),
+            "a table leaving all three out feeds"
         );
         assert!(
             feeding_sources(|_| false).is_empty(),
