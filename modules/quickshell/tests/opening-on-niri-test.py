@@ -2383,7 +2383,9 @@ def test_a_kept_openings_sources_wake_though_no_frame_comes(shell: Shell) -> Non
     Each slice waited for the frame drawing the one before, and Joel's at 04:56:30 waited
     6,962 ms for one niri never asked for, until a key drew it (2026-11-13). Niri is held from
     once the opening says it's filled in, so no frame comes while the rest wake; tried a few
-    times, as one that woke whole before niri was held shows nothing.
+    times, as one that woke whole before niri was held shows nothing. Each source charges its
+    slice the whole budget (wakeEachAlone), so a quick builder can't wake them all in one slice
+    that waits for no frame.
     """
 
     def woken_held(timed: int) -> Json:
@@ -2405,18 +2407,22 @@ def test_a_kept_openings_sources_wake_though_no_frame_comes(shell: Shell) -> Non
             shell.launcher_until(slept)
         return each[-1]
 
-    for _ in range(WAKES_HELD):
-        shell.launcher_until(lambda shown: shown.get("kept"))
-        timed = latest(openings(shell))
-        since = shell.mark()
-        told("toggle")
-        deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
-        while FILLED_SAID not in shell.log.read_bytes()[since:]:
-            assert time.monotonic() < deadline, "the opening never said it was filled in"
-            time.sleep(CLOSING_READ)
-        opening = woken_held(timed)
-        assert opening.get("kept"), f"the opening wasn't drawn from what was kept: {opening}"
-        shell.close_launcher()
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        for _ in range(WAKES_HELD):
+            shell.launcher_until(lambda shown: shown.get("kept"))
+            timed = latest(openings(shell))
+            since = shell.mark()
+            told("toggle")
+            deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+            while FILLED_SAID not in shell.log.read_bytes()[since:]:
+                assert time.monotonic() < deadline, "the opening never said it was filled in"
+                time.sleep(CLOSING_READ)
+            opening = woken_held(timed)
+            assert opening.get("kept"), f"the opening wasn't drawn from what was kept: {opening}"
+            shell.close_launcher()
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
 
 
 def test_the_closed_launcher_draws_nothing_as_windows_change(shell: Shell) -> None:

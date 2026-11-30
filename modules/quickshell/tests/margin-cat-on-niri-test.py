@@ -48,7 +48,7 @@ if TYPE_CHECKING:
 SITS = "sits cat "
 # What it says as the workspace changes under it: whether it moves, or what kept it still.
 MOVES = "moves cat "
-# How long the cat's last frame, or its hearing the lock's word, may take to land.
+# How long the cat's last frame may take to land.
 LANDS = 2.0
 # How long with no keys draws none of its frames, how long after the last key it may take to
 # be heard asleep, its 45 s doze here (modules/quickshell/checks/margin.nix) and some, and the
@@ -1073,9 +1073,16 @@ def test_the_cat_stretches_as_the_screen_unlocks(shell: Shell) -> None:
     assert not any(stretching(report[len(SITS) :]) for report in started), (
         f"the cat stretched with nothing unlocked: {started}"
     )
+    # The cat hears the lock's word by watching its file, a moment after it's written, and is
+    # held still once it has; anything else holding it still now would hide that.
+    level = f"qs -p {shell.folder} ipc call cat level"
+    before = shell.as_account(level).strip()
+    assert before not in {"", "still"}, f"the cat was {before or 'unsaid'} before the lock"
     marker.write_text("locked\n")
-    # The cat hears the lock's word by watching its file, a moment after it's written.
-    time.sleep(LANDS)
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while shell.as_account(level).strip() != "still":
+        assert time.monotonic() < deadline, f"the cat never heard the lock:\n{shell.tail()}"
+        time.sleep(POLL)
     since = shell.mark()
     marker.write_text("unlocked\n")
     stretched = False
