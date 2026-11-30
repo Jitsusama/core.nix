@@ -9,7 +9,9 @@
 //! claim was taken was once never seen, so both links went on, the older
 //! keeping the claim and the newer refused. An ask that can't be read as
 //! the claim is taken is kept as unknown, never as none, so the next
-//! read that goes through doesn't end a link no newer one asked for.
+//! read that goes through doesn't end a link no newer one asked for; but
+//! a mark read whole that holds none is none, since the next ask writes
+//! over it, so that ask isn't taken for the one before.
 
 use std::io;
 use std::time::Duration;
@@ -23,7 +25,8 @@ use crate::store::{Claim, Store};
 const TAKEN_OVER_WITHIN: Duration = Duration::from_secs(10);
 
 /// The newest ask for a claim as it stood when a link took it: none
-/// where none was ever made, or unknown where it couldn't be read.
+/// where none was ever made, or where its mark holds none, since the next
+/// ask writes over that; or unknown where it couldn't be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Asked {
     /// The read failed, so the first that goes through stands for it.
@@ -63,10 +66,19 @@ pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Cl
 /// read just before, so only an ask made since counts against it; this
 /// link's own ask, made before, never does.
 fn taken(store: &impl Store, machine: &str) -> io::Result<Option<(Claim, Asked)>> {
-    let asked = store
-        .superseded(machine)
-        .map_or(Asked::Unknown, Asked::Stood);
+    let asked = asked(store.superseded(machine));
     Ok(store.claim(machine)?.map(|claim| (claim, asked)))
+}
+
+/// The ask that stands for `read`: a mark that holds none is no ask, as
+/// the next ask writes its own over it, and any other failed read is
+/// unknown.
+fn asked(read: io::Result<Option<i64>>) -> Asked {
+    match read {
+        Ok(mark) => Asked::Stood(mark),
+        Err(error) if error.kind() == io::ErrorKind::InvalidData => Asked::Stood(None),
+        Err(_) => Asked::Unknown,
+    }
 }
 
 /// Waits until a newer link with `machine` asks for the claim this link
@@ -81,7 +93,7 @@ pub(super) async fn superseded(store: &impl Store, machine: &str, mut asked: Ask
         looking.tick().await;
         match (asked, store.superseded(machine)) {
             (Asked::Stood(before), Ok(Some(now))) if before != Some(now) => return,
-            (Asked::Unknown, Ok(now)) => asked = Asked::Stood(now),
+            (Asked::Unknown, read) => asked = self::asked(read),
             _ => {}
         }
     }
@@ -115,6 +127,46 @@ mod tests {
         assert!(seen.is_err(), "an ask older than the claim let it go");
     }
 
+    // Our round on #612 (F35, F61): an ask mark holding no mark was kept
+    // as unknown, so the first ask written over it stood for the one
+    // before, and the newer link that wrote it was refused.
+    #[tokio::test(start_paused = true)]
+    async fn the_first_ask_over_a_mark_holding_none_takes_the_claim_over() {
+        let skiff = Memory::default();
+        skiff.garble_ask("kestrel");
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        assert_eq!(
+            asked,
+            Asked::Stood(None),
+            "a mark that holds none is no ask, and the next ask writes over it"
+        );
+        skiff
+            .supersede("kestrel")
+            .expect("an ask writes over a mark holding none");
+        let seen = tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", asked)).await;
+        assert!(seen.is_ok(), "the newer ask went unseen for {PATIENCE:?}");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_mark_garbled_after_the_claim_was_taken_is_looked_past() {
+        let skiff = Memory::default();
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        skiff.garble_ask("kestrel");
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, superseded(&skiff, "kestrel", asked)).await;
+        assert!(
+            seen.is_err(),
+            "a mark holding none let go a claim no link asked for"
+        );
+        skiff
+            .supersede("kestrel")
+            .expect("an ask writes over a mark holding none");
+        let seen = tokio::time::timeout(PATIENCE, superseded(&skiff, "kestrel", asked)).await;
+        assert!(
+            seen.is_ok(),
+            "the ask written over it went unseen for {PATIENCE:?}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn an_ask_unread_as_the_claim_was_taken_never_takes_it_over() {
         let skiff = Memory::default();
@@ -127,6 +179,33 @@ mod tests {
         assert!(
             seen.is_err(),
             "the ask read again let go a claim no newer link asked for"
+        );
+    }
+
+    // #649's round (F7): the holder's wait, once an unknown ask meets a
+    // mark holding none, takes it as none too.
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_over_a_mark_garbled_while_the_ask_was_unknown_takes_the_claim_over() {
+        let skiff = Memory::default();
+        skiff.supersede("kestrel").expect("a memory store asks");
+        skiff.fail_ask_reads(true);
+        let (_claim, asked) = claimed(&skiff, "kestrel").await.expect("none holds it");
+        assert_eq!(asked, Asked::Unknown, "a failed read is no ask");
+        skiff.garble_ask("kestrel");
+        skiff.fail_ask_reads(false);
+        let mut waiting = std::pin::pin!(superseded(&skiff, "kestrel", asked));
+        let seen = tokio::time::timeout(3 * LOOK_EVERY, &mut waiting).await;
+        assert!(
+            seen.is_err(),
+            "a mark holding none let go a claim no link asked for"
+        );
+        skiff
+            .supersede("kestrel")
+            .expect("an ask writes over a mark holding none");
+        let seen = tokio::time::timeout(PATIENCE, waiting).await;
+        assert!(
+            seen.is_ok(),
+            "the ask written over it went unseen for {PATIENCE:?}"
         );
     }
 

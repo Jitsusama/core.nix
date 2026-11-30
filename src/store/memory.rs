@@ -3,6 +3,10 @@
 //! keeps the folders' rules: a copy never goes over a session not its
 //! machine's, but for one of this machine's that has ended, and one claim
 //! per machine at a time.
+//!
+//! Long because it stands in for the whole of [`Store`], each rule the
+//! folders keep kept here too, with the hooks tests use to fail or hold
+//! a read, and split it would scatter one store's rules across files.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -35,6 +39,9 @@ struct Held {
     /// Whether reading when a claim was last asked for fails, as a mark
     /// the folders can't read does.
     asks_unread: bool,
+    /// The machines whose ask mark reads whole but holds no mark, as a
+    /// file the folders can't parse, until an ask writes over it.
+    asks_garbled: BTreeSet<String>,
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
@@ -179,6 +186,12 @@ impl Memory {
         self.held().asks_unread = failing;
     }
 
+    /// Has `machine`'s ask mark read whole but hold no mark, as a file
+    /// the folders can't parse does, until the next ask writes over it.
+    pub fn garble_ask(&self, machine: &str) {
+        self.held().asks_garbled.insert(machine.to_owned());
+    }
+
     /// How many times a message has been read, as each is a file opened
     /// where the store is folders.
     pub fn messages_read(&self) -> usize {
@@ -251,6 +264,12 @@ impl Held {
             return Err(io::Error::other(format!(
                 "when {machine}'s claim was last asked for can't be read"
             )));
+        }
+        if self.asks_garbled.contains(machine) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{machine}'s ask holds no mark"),
+            ));
         }
         Ok(self.superseded.get(machine).copied())
     }
@@ -398,9 +417,14 @@ impl Store for Memory {
     fn supersede(&self, machine: &str) -> io::Result<()> {
         let now = jiff::Timestamp::now().as_millisecond();
         let mut held = self.held();
-        let at = held
-            .last_asked(machine)?
-            .map_or(now, |last| now.max(last + 1));
+        // As over folders, an ask writes its own mark over one that
+        // holds none.
+        let last = match held.last_asked(machine) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            read => read?,
+        };
+        let at = last.map_or(now, |last| now.max(last + 1));
+        held.asks_garbled.remove(machine);
         held.superseded.insert(machine.to_owned(), at);
         Ok(())
     }

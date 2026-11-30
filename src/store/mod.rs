@@ -177,9 +177,10 @@ pub trait Store: Clone + Send + Sync + 'static {
     fn supersede(&self, machine: &str) -> io::Result<()>;
 
     /// The mark of the last ask for `machine`'s claim, when a newer link
-    /// asked for it in milliseconds since the epoch, if one ever did; an
-    /// error where the mark is there but can't be read, so a read that
-    /// fails is never taken for no ask.
+    /// asked for it in milliseconds since the epoch, if one ever did. An
+    /// error of [`io::ErrorKind::InvalidData`] where the mark reads whole
+    /// but holds none, which the next ask writes over; any other where it
+    /// can't be read, which is never taken for no ask.
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>>;
 
     /// Until when this store was last linked with `machine`, in
