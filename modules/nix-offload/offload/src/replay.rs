@@ -30,8 +30,11 @@ use crate_reach::Crates;
 use crate::there;
 
 /// What a lent builder is asked, to list what its changed-checks keeps:
-/// each base's checks as `<base>-<system>.json`.
-pub const LISTING: &str = "ls \"${XDG_CACHE_HOME:-$HOME/.cache}/changed-checks\"";
+/// each base's checks as `<base>-<system>.json`, then each tree's as
+/// `trees/<tree>-<system>.json`. A builder keeping no tree yet still lists
+/// its bases.
+pub const LISTING: &str = "d=\"${XDG_CACHE_HOME:-$HOME/.cache}/changed-checks\"; ls \"$d\" && \
+     { ls \"$d/trees\" 2>/dev/null | sed 's|^|trees/|'; true; }";
 
 /// How far back along main a kept base is looked for. keep-main keeps a
 /// head every 11 minutes or so, and main merges about one a minute at its
@@ -82,6 +85,55 @@ pub fn kept_in(listing: &str, system: &str) -> HashSet<String> {
         .filter_map(|name| name.trim().strip_suffix(&ending))
         .filter(|base| base.len() == 40 && base.chars().all(|c| c.is_ascii_hexdigit()))
         .map(str::to_owned)
+        .collect()
+}
+
+/// The trees whose checks for `system` a builder's `listing` keeps.
+pub fn trees_kept_in(listing: &str, system: &str) -> HashSet<String> {
+    let trees: String = listing
+        .lines()
+        .filter_map(|name| name.trim().strip_prefix("trees/"))
+        .map(|name| format!("{name}\n"))
+        .collect();
+    kept_in(&trees, system)
+}
+
+/// `base` and the commits of main's `theirs` as far back as a kept base is
+/// looked for, whichever hold a tree in `trees`, in the git tree `top`:
+/// changed-checks keeps a run's checks by its tree too (its `by_tree.rs`),
+/// so a builder evaluates none of a commit holding a tree it kept. The
+/// train lands each candidate as a commit holding the candidate's tree,
+/// which no builder had kept by commit.
+pub fn kept_by_tree(
+    top: &Path,
+    base: &str,
+    theirs: &str,
+    trees: &HashSet<String>,
+) -> HashSet<String> {
+    if trees.is_empty() {
+        return HashSet::new();
+    }
+    let git = |arguments: &[&str]| there::git_with(top, arguments, None, &[]);
+    let along = git(&[
+        "log",
+        "--first-parent",
+        "-n",
+        LOOKS_BACK,
+        "--format=%H %T",
+        theirs,
+    ]);
+    let own = git(&["log", "-n", "1", "--format=%H %T", base]);
+    along
+        .into_iter()
+        .chain(own)
+        .flat_map(|listed| {
+            listed
+                .lines()
+                .filter_map(|line| line.split_once(' '))
+                .filter(|(_, tree)| trees.contains(tree.trim()))
+                .map(|(commit, _)| commit.to_owned())
+                .collect::<Vec<_>>()
+        })
         .collect()
 }
 
