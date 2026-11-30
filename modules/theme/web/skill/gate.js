@@ -153,17 +153,33 @@
     const before = page.activeElement;
     // A page that draws itself again on Escape hands focus back to the same
     // control as a new element, so a control gone from the page has come
-    // back when what holds focus now is its like: same tag, id, link and name.
+    // back when what holds focus now is its like: same tag, id, link, form
+    // name, label and words, the label telling icon-only controls apart.
+    // It can't tell a control handed back from the first control focused
+    // on every redraw, since the list is asked for from that control.
     const like = (element) =>
-      [element.localName, element.id, element.getAttribute("href"), named(element)].join("\n");
-    const cameBack = (was) => {
+      [
+        element.localName,
+        element.id,
+        element.getAttribute("href"),
+        element.getAttribute("name"),
+        element.getAttribute("aria-label"),
+        named(element),
+      ].join("\n");
+    // Read while it's on the page, since its words leave out what an
+    // aria-hidden ancestor hides, and a control taken off has none.
+    const was = before === null ? null : like(before);
+    const cameBack = () => {
       const now = page.activeElement;
-      if (now === was) {
+      if (now === before) {
         return true;
       }
-      const redrawn = was !== null && !was.isConnected && now !== null && now !== page.body;
-      return redrawn && like(now) === like(was);
+      const redrawn =
+        before !== null && !before.isConnected && now !== null && now !== page.body;
+      return redrawn && like(now) === was;
     };
+    const where = (element) =>
+      element === null || element === page.body ? "the body" : `<${element.localName}>`;
     press("?", "Slash");
     if (await within(() => shown(keysHeading()))) {
       keysList = keysHeading();
@@ -178,8 +194,9 @@
       }
       if (!(await within(() => !shown(keysList)))) {
         missing.push("Escape didn't close the Keys list");
-      } else if (!cameBack(before)) {
-        missing.push("focus didn't come back after Escape");
+      } else if (!(await within(cameBack))) {
+        // A page drawn again may hand focus back a frame or two later.
+        missing.push(`focus didn't come back after Escape: it's on ${where(page.activeElement)}`);
       }
     } else {
       missing.push("a Keys list, headed Keys, that ? opens");

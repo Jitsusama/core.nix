@@ -48,6 +48,13 @@ onLinux {
   # switch's icons, or no head at all is asked for, each rule pinned from
   # both sides.
   gate-probe-finds-the-sites-mark = probed "gate-probe-finds-the-sites-mark" ./gate-test.py { };
+  # The first probe's Keys list (gate-escape-test.py): focus kept by a list
+  # closed in place, or handed back to the same control drawn again, at
+  # once or a frame later, passes, and focus left on the body, or handed to
+  # another link or icon-only button, is asked for.
+  gate-probe-sees-focus-come-back =
+    probed "gate-probe-sees-focus-come-back" ./gate-escape-test.py
+      { };
   # The homes probe (homes-test.py): a pattern's names learned from the
   # page's links on the sites alone, each row and record the system reader
   # drops named, a kind's first claim kept, and a shortened name's tail read
