@@ -2950,6 +2950,30 @@ pub(super) mod tests {
         );
     }
 
+    // #646's last look: the samples above can't show a later change, or a
+    // new toolchain's tables, leaving one character raw that main coded.
+    #[test]
+    fn no_character_goes_rawer_than_main_quoted_it() {
+        for each in (0..=0x0010_FFFF).filter_map(char::from_u32) {
+            let code = format!("\\u{{{:x}}}", u32::from(each));
+            for said in [format!("a{each}"), format!("\\{each}")] {
+                let mains = format!("{:?}", crate::forage::one_line(&said));
+                let ours = one_line(&said);
+                let coded = mains.replacen(&each.escape_debug().to_string(), &code, 1);
+                assert!(
+                    ours == mains || ours == coded,
+                    "{each:?} after {:?} goes as {ours}, where main wrote {mains}",
+                    said.chars().next()
+                );
+            }
+        }
+        assert_eq!(
+            one_line("\u{309B}\u{FF9E}"),
+            r#""\u{309b}\u{ff9e}""#,
+            "both sound marks drawn as two ticks are written as codes"
+        );
+    }
+
     // #641 F20, #619 F25 and F37: the reason no carry goes holds the same
     // free text, so it reaches the look and the sleep quoted and plain.
     #[test]
