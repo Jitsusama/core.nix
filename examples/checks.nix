@@ -110,6 +110,29 @@
         ) (lib.attrNames unit.unitConfig)
         ++ lib.optional (unit.serviceConfig ? ExecCondition) "ExecCondition";
       ending = lib.filter (lib.flip lib.hasAttr unit.serviceConfig) [ "RestartPreventExitStatus" ];
+      # A unit it conflicts with stops it as that one starts, and systemd
+      # restarts nothing a job stopped; one stopped when unneeded, or that
+      # refuses a start by hand, the switch's own start among them, is as
+      # stopped.
+      stopping =
+        lib.optional (unit.conflicts != [ ]) "conflicts"
+        ++ lib.filter (lib.flip lib.hasAttr unit.unitConfig) [
+          "Conflicts"
+          "StopWhenUnneeded"
+          "RefuseManualStart"
+        ];
+      # The rest is read from the NixOS option alone, so a unit or drop-in
+      # written beside it, by a home's files, its own unit or the system's
+      # files, would add what's refused here unseen.
+      itsFiles = lib.filter (lib.hasPrefix "systemd/user/calls-heard.service");
+      homes = lib.attrValues exampleLaptop.config.home-manager.users;
+      beside =
+        itsFiles (lib.attrNames exampleLaptop.config.environment.etc)
+        ++ lib.concatMap (
+          home:
+          itsFiles (lib.attrNames home.xdg.configFile)
+          ++ lib.optional (home.systemd.user.services ? calls-heard) "a home's own calls-heard unit"
+        ) homes;
       # Each way a unit pulls another in, as an option and as written.
       pulling = {
         bindsTo = "BindsTo";
@@ -137,6 +160,12 @@
         ++ lib.optional (
           ending != [ ]
         ) "an exit status may end its restarts: ${lib.concatStringsSep ", " ending}"
+        ++ lib.optional (
+          stopping != [ ]
+        ) "it may be stopped for good by ${lib.concatStringsSep ", " stopping}"
+        ++ lib.optional (
+          beside != [ ]
+        ) "it's written beside its option, where this can't see: ${lib.concatStringsSep ", " beside}"
         ++ lib.optional (
           naming != [ starts ]
         ) "a switch doesn't only start it: ${lib.concatStringsSep "; " naming}";
