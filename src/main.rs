@@ -2910,7 +2910,8 @@ fn prove_apart(
         let taken = apart.block_on(mycelium::take::started::settle(&builds, &was, health));
         // A health that never answered is still being asked.
         apart.shutdown_background();
-        if taken.why.is_some() {
+        // Only a node whose link was pointed back was asked to stop.
+        if taken.ended == mycelium::take::POINTED_BACK {
             std::thread::sleep(STOPS_WITHIN);
             tell!("mycelium: it didn't stop within {STOPS_WITHIN:?} of being asked, so it ends");
             std::process::exit(1);

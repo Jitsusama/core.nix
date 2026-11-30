@@ -163,7 +163,8 @@ pub struct Machine {
     pub updated: Option<serde_json::Value>,
     /// How the last take of a signed build it was asked ended, as its
     /// node keeps it ([`crate::take::Taken`]): the build's kind and
-    /// path, and whether it took or was pointed back, and why. Unknown
+    /// path, and whether it took, was pointed back or stands unproved,
+    /// and why. Unknown
     /// where it has taken none, or its node is too old to say.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub taken: Option<serde_json::Value>,

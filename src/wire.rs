@@ -695,7 +695,7 @@ pub enum Response {
     Updated(serde_json::Value),
     /// How the take asked for ended, as the machine's `taken` fact says
     /// it ([`crate::take::Taken`]): its `kind`, its `path`, and `ended`
-    /// as `took` or `pointed back`, with `why` for the last; or
+    /// as `took`, or `pointed back` or `unproved` with `why`; or
     /// `restarting`, from a machine asked of its own node to take
     /// mycelium, whose fact says the rest once it has started again.
     Taken(serde_json::Value),

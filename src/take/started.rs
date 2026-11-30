@@ -28,14 +28,15 @@
 //!
 //! Either way how the take ended is kept as the machine's `taken` fact.
 //! A link that can't be pointed back is left naming the build taken,
-//! and the node runs on as that build, saying so in its log, rather
-//! than end to be started on it again.
+//! and the node runs on, rather than end to be started on that build
+//! again: its trial is over, so a later take isn't refused for it, and
+//! its fact says the build stands unproved ([`super::UNPROVED`]).
 
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use super::{Given, Kind, POINTED_BACK, TOOK, Take, Taken, keep, pointed};
+use super::{Given, Kind, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed};
 use crate::client::Client;
 use crate::wire::Request;
 
@@ -51,8 +52,8 @@ pub enum Started {
     /// It is the build a take pointed its link at, started the first
     /// time: its health proves it ([`prove`]).
     Proving(pointed::Was),
-    /// It is that build started again before it proved itself, so its
-    /// link is pointed back, and it ends for the build it ran before.
+    /// It is that build started again before it proved itself, and its
+    /// link is pointed back, so it ends for the build it ran before.
     PointedBack(Taken),
 }
 
@@ -97,9 +98,11 @@ pub fn started(given: &Given) -> Started {
         return Started::Proving(was);
     }
     if was.started {
-        return match back(given, &was, STARTED_TWICE.to_owned()) {
-            (taken, true) => Started::PointedBack(taken),
-            (_, false) => Started::Standing,
+        let taken = back(given, &was, STARTED_TWICE.to_owned());
+        return if taken.ended == POINTED_BACK {
+            Started::PointedBack(taken)
+        } else {
+            Started::Standing
         };
     }
     if let Err(error) = pointed::count(&given.links) {
@@ -113,8 +116,9 @@ pub fn started(given: &Given) -> Started {
 
 /// Proves the build `was` names by `health`, this node's own, answered
 /// within [`PROVEN_WITHIN`]: passed, the record is let go and the take
-/// stands; failed or unanswered, the link is pointed back. Answers how
-/// the take ended, as it is kept.
+/// stands; failed or unanswered, the link is pointed back, or the build
+/// stands unproved where it can't be. Answers how the take ended, as it
+/// is kept.
 pub async fn prove(
     given: &Given,
     was: &pointed::Was,
@@ -139,12 +143,13 @@ pub async fn prove(
         keep(&given.kept, &taken);
         return taken;
     };
-    back(given, was, why).0
+    back(given, was, why)
 }
 
 /// Proves the build `was` names as [`prove`] does, saying how it ended
 /// in the node's log, and asks for the node to be restarted where its
-/// health didn't pass. Answers how it ended.
+/// link was pointed back: one whose link still names the build would
+/// only start on it again. Answers how it ended.
 pub async fn settle(
     given: &Given,
     was: &pointed::Was,
@@ -152,12 +157,14 @@ pub async fn settle(
 ) -> Taken {
     let taken = prove(given, was, health).await;
     let path = taken.path.display();
-    match &taken.why {
-        None => eprintln!("mycelium: took {path}, its health passed"),
-        Some(why) => {
+    let why = taken.why.as_deref().unwrap_or_default();
+    match taken.ended.as_str() {
+        TOOK => eprintln!("mycelium: took {path}, its health passed"),
+        POINTED_BACK => {
             eprintln!("mycelium: pointing back from {path} and restarting: {why}");
             (given.restart)();
         }
+        _ => eprintln!("mycelium: {path} stands unproved, and the node runs on as it: {why}"),
     }
     taken
 }
@@ -203,25 +210,29 @@ fn take_of(was: &pointed::Was) -> Take {
 }
 
 /// Points the link back at what `was` says it named, for `why`, and
-/// keeps that as how the take ended. Answers that ending, and whether
-/// the link was moved: where it couldn't be, it still names the build
-/// taken, nothing is kept, and the node's log says why.
-fn back(given: &Given, was: &pointed::Was, why: String) -> (Taken, bool) {
+/// keeps that as how the take ended, which it answers. Where the link
+/// couldn't be moved it still names the build taken, and no start
+/// after would change that: the trial is let go, so a later take isn't
+/// refused for it, and the ending kept is that the build stands
+/// unproved, and why.
+fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
+    let path = was.path.display();
     if let Err(error) = pointed::back(&given.links, was) {
-        eprintln!(
-            "mycelium: the link isn't pointed back from {} as it should be: {error}",
-            was.path.display()
-        );
+        eprintln!("mycelium: the link isn't pointed back from {path} as it should be: {error}");
     }
-    let taken = Taken::now(&take_of(was), POINTED_BACK, Some(why));
-    let moved = pointed::named(&given.links).as_deref() != Some(was.path.as_path());
-    if moved {
-        keep(&given.kept, &taken);
+    let stays = pointed::named(&given.links).as_deref() == Some(was.path.as_path());
+    let taken = if stays {
+        if let Err(error) = pointed::proven(&given.links) {
+            eprintln!(
+                "mycelium: the record of the take of {path} isn't let go, so no build is \
+                 taken after it until it is: {error}"
+            );
+        }
+        let why = format!("{why}; its link couldn't be pointed back, and still names it");
+        Taken::now(&take_of(was), UNPROVED, Some(why))
     } else {
-        eprintln!(
-            "mycelium: the link still names {}, so the node runs on as that build, unproved",
-            was.path.display()
-        );
-    }
-    (taken, moved)
+        Taken::now(&take_of(was), POINTED_BACK, Some(why))
+    };
+    keep(&given.kept, &taken);
+    taken
 }

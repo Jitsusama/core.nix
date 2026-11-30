@@ -3776,10 +3776,15 @@ and `links/mycelium.started`, and the take stands. Refused, or
 unanswered by then, it points the link back and stops to be started
 on the build before, and is ended if it hasn't stopped a minute and
 a half later. A link that can't be pointed back is left, and the
-node runs on as the build taken, saying so in its log.
+node runs on as the build taken, never restarted onto it: it removes
+`links/mycelium.was` and `links/mycelium.started`, so a later take is
+not refused for a trial that can't end, and says the take ended
+`unproved`.
 
 `taken` is `{"kind", "path", "ended", "why"?, "at"}`: `ended` is
-`took`, or `pointed back` with `why`, and `at` when, to the second. It
+`took`, or `pointed back` or `unproved` with `why`, the last where
+the link couldn't be pointed back and still names the build, and `at`
+when, to the second. It
 is kept as the machine's `taken` fact, which is the record, since a
 node that restarts answers before it knows. An answer alone may say
 `restarting`, which is never kept. The node asked to have another

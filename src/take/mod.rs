@@ -79,6 +79,11 @@ pub const TOOK: &str = "took";
 /// named before.
 pub const POINTED_BACK: &str = "pointed back";
 
+/// How a take of mycelium ended that should have been pointed back and
+/// couldn't be: its link still names the build, which stands though
+/// nothing proved it.
+pub const UNPROVED: &str = "unproved";
+
 /// How long nix has to fetch a path, and again to check it, before the
 /// take is refused: a build and all it needs come from a cache in a few
 /// minutes, and a nix that hangs must not hold every later take.
@@ -165,10 +170,10 @@ pub struct Taken {
     pub kind: Kind,
     /// Its store path.
     pub path: PathBuf,
-    /// How it ended: [`TOOK`] or [`POINTED_BACK`], or [`RESTARTING`] in
-    /// an answer, which is never kept.
+    /// How it ended: [`TOOK`], [`POINTED_BACK`] or [`UNPROVED`], or
+    /// [`RESTARTING`] in an answer, which is never kept.
     pub ended: String,
-    /// Why, where it was pointed back.
+    /// Why, where it didn't take.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
     /// When it ended, to the second.
