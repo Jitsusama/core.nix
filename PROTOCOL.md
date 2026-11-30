@@ -2368,10 +2368,11 @@ placement ranks a machine meeting more of them first and spreads alike
 work among those meeting as many. A machine `prefers` names by name
 is named as work needing it names it, so a worker lent or paid for
 takes it, while preferring what a worker is, as `cloud`, names none.
-Only the first rule naming it applies. Where it names `begins_in`, within home unless whole, the
-sprout begins there instead, still strict, a folder each machine it
-would rather go to has, and its session is told where it was asked to
-begin; `told` is said to it after that. A preference never narrows
+Only the first rule naming it applies. Where it names `begins_in`,
+within home unless whole, the sprout begins there instead, still
+strict, a folder each machine it would rather go to has, and its
+session is told where it was asked to begin; `told` is said to it
+after that. A preference never narrows
 where work may go: where no machine it would rather takes it, it goes
 where placement chooses, or waits or is refused as it would have been
 anyway. A sprout naming a machine, or staying here, is started as
