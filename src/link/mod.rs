@@ -1986,13 +1986,7 @@ impl<S: Store> End<S> {
                 let reply = self.steered(&address, &steer, checked);
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
-            Frame::Update { ask } => self.update(ask),
-            Frame::Take {
-                ask,
-                from,
-                kind,
-                path,
-            } => self.take_build(ask, &from, crate::take::Take { kind, path }),
+            renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -2881,6 +2875,22 @@ impl<S: Store> End<S> {
                     })
             }
             None => Err(format!("{here} carries no steers over this link")),
+        }
+    }
+
+    /// Has this machine renew what it runs as the other end asks in
+    /// `frame`: rebuild itself ([`Self::update`]) or take a build
+    /// ([`Self::take_build`]). Any other frame asks neither.
+    fn renew(&self, frame: Frame) {
+        match frame {
+            Frame::Update { ask } => self.update(ask),
+            Frame::Take {
+                ask,
+                from,
+                kind,
+                path,
+            } => self.take_build(ask, &from, crate::take::Take { kind, path }),
+            _ => {}
         }
     }
 
