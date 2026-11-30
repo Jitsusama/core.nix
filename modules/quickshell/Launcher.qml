@@ -1057,8 +1057,8 @@ Scope {
     // opening comes before a closing's making and a search before it ends.
     property bool spotsHeld: false
     // Whether a making the hold stopped wants taking up once it lets go,
-    // so the release takes up only what an opening or a slice began, and
-    // a case shows the opening's own call making them.
+    // so the release takes up only what was asked while held: an
+    // opening's, a search's or a slice's.
     property bool spotsRefused: false
 
     // The spots, none made yet or left due by a closing, made after frames
@@ -1079,6 +1079,9 @@ Scope {
         }
         spotsSlicing = true;
         spotsSlices = 0;
+        // Said as it begins, so a check reading the rows made hears a
+        // making that's still going, not only one that ended.
+        Report.say("spots begun after frames");
         afterFrame(spotsNext);
     }
 
@@ -1086,6 +1089,13 @@ Scope {
         if ((spotsMade && !spotsDue) || spotsHeld || !(open || opening)) {
             spotsRefused = spotsHeld && !(spotsMade && !spotsDue) && (open || opening);
             spotsSlicing = false;
+            return;
+        }
+        // Never before an opening asked is drawn and timed, whose frame
+        // waits in the same list, or its rows count as the opening's
+        // (openDrawn): a reopening soon after a closing makes them now.
+        if (openAsked >= 0) {
+            afterFrame(spotsNext);
             return;
         }
         spots = spotsFrom(false, KeyTimes.now() + wakeBudget);

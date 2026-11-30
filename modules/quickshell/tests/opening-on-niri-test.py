@@ -57,9 +57,10 @@ SPOTS_LATER = timedelta(milliseconds=500)
 # What the shell says as it makes a closing's spots while shut, or makes them again a minute
 # after (Launcher.qml's spotsMadeClosed and spotsFreshened).
 SPOTS_MADE_SHUT = ("spots made while closed ", "spots freshened while closed ")
-# Those, and what it says as an opening that came before a closing's making makes the spots
-# after its frames (Launcher.qml's spotsNext): any of them in a try lands rows not its own.
-SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots made after frames ")
+# Those, and what it says as an opening that came before a closing's making begins making the
+# spots after its frames and ends (Launcher.qml's spotsBegin and spotsNext): any of them in a
+# try lands rows not its own, the first said before any row is made.
+SPOTS_MADE = (*SPOTS_MADE_SHUT, "spots begun after frames", "spots made after frames ")
 
 # How many closings and reopenings a case tries before a builder too busy to ask the reopening
 # within SPOTS_LATER fails it.
