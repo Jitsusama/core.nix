@@ -25,7 +25,10 @@ in
       The machines of the realm this machine dials and keeps linked through a
       provider's program, as `PROGRAM:PLACE` with the program by its absolute
       path, for a machine SSH can't reach, such as one a provider lent.
-      mycelium's PROTOCOL.md says what the program is asked.
+      They go in a file the node reads again every 30 seconds, so a switch
+      that adds one links it without the node starting again; one taken out
+      stays linked until it does. mycelium's PROTOCOL.md says what the
+      program is asked.
     '';
   };
   providers = lib.mkOption {
