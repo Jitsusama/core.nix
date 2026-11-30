@@ -437,6 +437,113 @@ fn unreadable(error: &rusqlite::Error) -> bool {
     )
 }
 
+/// Whether `error` says the file isn't a database at all: its header isn't
+/// SQLite's. Damage is the other half of `unreadable`, but a connection's
+/// first read of the schema says damaged too for a schema this SQLite
+/// can't parse, as an older system booted again would read a newer
+/// spend-watch's, so only this half sets a history aside as it connects.
+fn not_a_database(error: &rusqlite::Error) -> bool {
+    error.sqlite_error_code() == Some(rusqlite::ErrorCode::NotADatabase)
+}
+
+/// Why a history that failed to `read` is kept, naming where it is. A
+/// busy one keeps SQLite's words alone, since another connection writing
+/// it is waited out rather than stepped past, and moving a history another
+/// connection writes would split what it writes. A locked one does too:
+/// without a shared cache that's a clash inside this connection, which no
+/// move of the file mends. Any other failure may come again at every
+/// start, so it names the step out, the history with the two files a
+/// write-ahead log keeps beside it.
+fn kept(read: &str, path: &Path, error: &rusqlite::Error) -> String {
+    let locked = error.sqlite_error_code() == Some(rusqlite::ErrorCode::DatabaseLocked);
+    if held(error) || locked {
+        return format!("couldn't {read} {}: {error}", path.display());
+    }
+    format!(
+        "couldn't {read} {}: {error}. If it fails the same way again, moving it and its \
+         -wal and -shm aside lets spend-watch start a new one beside them",
+        path.display()
+    )
+}
+
+/// The files a history at `path` is kept in: itself, and the two a
+/// write-ahead log keeps beside it.
+fn kept_in(path: &Path) -> [std::path::PathBuf; 3] {
+    ["", "-wal", "-shm"].map(|suffix| format!("{}{suffix}", path.display()).into())
+}
+
+/// Moves the history at `path`, with its -wal and -shm, to `aside` by
+/// `rename`, which never replaces. A move that fails puts back what moved
+/// before it, the history first, so the next open finds the history where
+/// it was and fails the same way, named, rather than building a new one
+/// beside a log that stayed, which SQLite would replay into it. A history
+/// whose put-back is blocked, by one another opener built since, stays
+/// set aside with whichever of its logs moved with it.
+///
+/// A history already gone is another opener's to set aside, and what's
+/// beside it by then may be the new history's own log, so nothing else is
+/// moved. A -wal or -shm that isn't there is a history with no log open.
+fn set_aside(
+    path: &Path,
+    aside: &Path,
+    rename: impl Fn(&Path, &Path) -> std::io::Result<()>,
+) -> Result<(), String> {
+    let mut moved = Vec::new();
+    for (index, (from, to)) in kept_in(path).into_iter().zip(kept_in(aside)).enumerate() {
+        match rename(&from, &to) {
+            Ok(()) => moved.push((from, to)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && index == 0 => {
+                return Ok(());
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => {
+                let mut why = vec![format!(
+                    "couldn't set {} aside as {}: {error}",
+                    from.display(),
+                    to.display()
+                )];
+                // The history goes back first, and its logs only after it:
+                // a log put back beside a history another opener built
+                // since would be replayed into that one. A put-back that
+                // can't be made leaves the rest with the copy set aside.
+                for (from, to) in &moved {
+                    if let Err(back) = rename(to, from) {
+                        why.push(format!(
+                            "couldn't put {} back, so it's kept at {}, with what moved \
+                             with it: {back}",
+                            from.display(),
+                            to.display()
+                        ));
+                        break;
+                    }
+                }
+                return Err(why.join("; and "));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Moves `from` to `to` only where nothing is at `to`, in one step the
+/// kernel makes whole: a plain rename would replace a file at `to`
+/// unsaid, and with two openers about, that file can be the history the
+/// other just built or one set aside before. A link and an unlink would
+/// leave a moment where the old name, once another opener has taken it
+/// for a new history, is unlinked from under it. Only a filesystem that
+/// can't refuse to replace gets a look and a rename, which leaves the
+/// moment between the two.
+fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
+    use rustix::fs::{CWD, RenameFlags, renameat_with};
+    use rustix::io::Errno;
+    match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+        Err(Errno::INVAL | Errno::NOSYS) if to.symlink_metadata().is_ok() => {
+            Err(std::io::ErrorKind::AlreadyExists.into())
+        }
+        Err(Errno::INVAL | Errno::NOSYS) => std::fs::rename(from, to),
+        moved => moved.map_err(Into::into),
+    }
+}
+
 /// Runs `step` with SQLite's sorts going through files, then puts them back
 /// in memory whether it worked or not. A step sorts every turn at once,
 /// unlike a pass, and once rather than every few minutes: on a history of
@@ -476,45 +583,43 @@ impl History {
             return Err(kept_by_newer(path, shape));
         }
         let existing = path.exists();
-        let history = History::connect(path)?;
-        let read = history
-            .db
-            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |row| {
-                row.get::<_, String>(0)
-            })
-            .optional();
-        // Only a history that doesn't read is set aside; any other failure
-        // fails the open, named, since SQLite's words alone don't say which
-        // read it was. A busy one keeps its words, so it's tried again.
-        if let Err(error) = &read
-            && !unreadable(error)
-        {
-            return Err(format!("couldn't read the history's shape: {error}"));
-        }
-        let schema: Option<i64> = read.ok().flatten().and_then(|value| value.parse().ok());
+        // A file that isn't a database fails as the connection first reads
+        // it, before any shape is read, so it's set aside here. A schema
+        // that doesn't parse fails here too, as damage, but so does one a
+        // newer SQLite wrote, which `newer` can't read either, so that
+        // history is kept and named rather than lost to a rollback.
+        let history = match History::connected(path) {
+            Ok(history) => Some(history),
+            Err(error) if not_a_database(&error) => None,
+            Err(error) => return Err(kept("open the history at", path, &error)),
+        };
+        let schema = match &history {
+            Some(history) => history.shaped(path)?,
+            None => None,
+        };
         // The look before the connection takes any error for no answer, so
         // a history busy then passes it unread; a newer shape read here is
         // as much the newer spend-watch's, and is left as it is all the same.
         if let Some(shape) = schema.filter(|shape| *shape > SCHEMA) {
             return Err(kept_by_newer(path, shape));
         }
-        if schema == Some(SCHEMA) {
-            history.index_sessions()?;
-            return Ok(history);
+        if let Some(history) = history {
+            if schema == Some(SCHEMA) {
+                history.index_sessions()?;
+                return Ok(history);
+            }
+            if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from)) {
+                history.upgrade(from)?;
+                history.index_sessions()?;
+                return Ok(history);
+            }
+            // Closed before it's set aside, so its last close folds the
+            // write-ahead log into the file that's moved.
+            drop(history);
         }
-        if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from)) {
-            history.upgrade(from)?;
-            history.index_sessions()?;
-            return Ok(history);
-        }
-        drop(history);
         if existing {
             let aside = History::aside(path, schema.unwrap_or(0));
-            for suffix in ["", "-wal", "-shm"] {
-                let from = format!("{}{suffix}", path.display());
-                let to = format!("{}{suffix}", aside.display());
-                let _ = std::fs::rename(&from, &to);
-            }
+            set_aside(path, &aside, move_new)?;
         }
         let history = History::connect(path)?;
         history.db.execute_batch(TABLES).map_err(sql)?;
@@ -526,6 +631,24 @@ impl History {
             )
             .map_err(sql)?;
         Ok(history)
+    }
+
+    /// The shape this history says it has, or none when it says none or
+    /// says it in a way that doesn't read. Only a history that doesn't read
+    /// is taken as having none; any other failure fails the open, named,
+    /// since SQLite's words alone don't say which read it was, by `kept`.
+    fn shaped(&self, path: &Path) -> Result<Option<i64>, String> {
+        let read = self
+            .db
+            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |row| {
+                row.get::<_, String>(0)
+            })
+            .optional();
+        match read {
+            Ok(value) => Ok(value.and_then(|value| value.parse().ok())),
+            Err(error) if unreadable(&error) => Ok(None),
+            Err(error) => Err(kept("read the shape of the history at", path, &error)),
+        }
     }
 
     /// Indexes which session each log holds, in a history kept before the
@@ -588,7 +711,9 @@ impl History {
     }
 
     /// Where a history of `shape` is set aside: a name nothing holds yet,
-    /// since one set aside before may be all that's left of its bill.
+    /// for the history or either file beside it, a dangling link included,
+    /// since one set aside before may be all that's left of its bill, and a
+    /// move into a name half held would fail the open.
     fn aside(path: &Path, shape: i64) -> std::path::PathBuf {
         let named = |count: u32| {
             let tail = if count == 1 {
@@ -600,7 +725,11 @@ impl History {
         };
         (1..=u32::MAX)
             .map(named)
-            .find(|aside| !aside.exists())
+            .find(|aside| {
+                kept_in(aside)
+                    .iter()
+                    .all(|file| file.symlink_metadata().is_err())
+            })
             .expect("a free name")
     }
 
@@ -631,26 +760,29 @@ impl History {
     }
 
     fn connect(path: &Path) -> Result<History, String> {
-        let db = Connection::open(path).map_err(sql)?;
-        db.busy_timeout(WAIT).map_err(sql)?;
-        db.pragma_update(None, "journal_mode", "WAL").map_err(sql)?;
-        db.pragma_update(None, "journal_size_limit", WAL_LIMIT)
-            .map_err(sql)?;
-        db.pragma_update(None, "synchronous", "NORMAL")
-            .map_err(sql)?;
+        History::connected(path).map_err(sql)
+    }
+
+    /// A connection to the history at `path`, with SQLite's own error for
+    /// one that can't be made, so the open can tell a file that doesn't
+    /// read from one it can't reach for now.
+    fn connected(path: &Path) -> Result<History, rusqlite::Error> {
+        let db = Connection::open(path)?;
+        db.busy_timeout(WAIT)?;
+        db.pragma_update(None, "journal_mode", "WAL")?;
+        db.pragma_update(None, "journal_size_limit", WAL_LIMIT)?;
+        db.pragma_update(None, "synchronous", "NORMAL")?;
         // A pass's picture sorts and groups more turns than SQLite keeps in
         // memory, and by default it spills them to files in the temporary
         // folder: four of them, about 62 MB, every pass. Writeback reaches
         // them before they're deleted, so on a busy day the watch wrote
         // about 200 GB to the disk, ahead of Joel's own saves in its queue.
         // In memory they cost about that much RAM for the length of a pass.
-        db.pragma_update(None, "temp_store", "MEMORY")
-            .map_err(sql)?;
+        db.pragma_update(None, "temp_store", "MEMORY")?;
         // Without the table, the schema reads as none.
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);",
-        )
-        .map_err(sql)?;
+        )?;
         Ok(History { db })
     }
 
@@ -1191,31 +1323,366 @@ mod tests {
                 .db
                 .execute_batch(
                     "DROP TABLE meta; CREATE TABLE gone (key TEXT, value TEXT); \
-                     CREATE VIEW meta AS SELECT key, value FROM gone; DROP TABLE gone;",
+                     CREATE VIEW meta AS SELECT key, value FROM gone; DROP TABLE gone; \
+                     CREATE TABLE only_kept (x);",
                 )
                 .unwrap();
         }
         let opened = History::open(&path);
         let why = opened.as_ref().err().cloned().unwrap_or_default();
         assert!(
-            why.contains("couldn't read the history's shape") && why.contains("gone"),
+            why.contains("couldn't read the shape of the history") && why.contains("gone"),
             "a shape that failed to read didn't fail the open, named: {why:?}"
+        );
+        assert!(
+            why.contains(&path.display().to_string()) && why.contains("aside"),
+            "a shape that fails at every open didn't say where the history is and \
+             the step out: {why:?}"
         );
         assert!(
             !dir.path().join("history.db.schema-0").exists(),
             "a history whose shape failed to read was set aside"
         );
+        // Only the kept history has this table: one built again doesn't.
         let kept = Connection::open(&path).unwrap();
         let tables: i64 = kept
             .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'files'",
+                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'only_kept'",
                 [],
                 |row| row.get(0),
             )
             .unwrap();
+        assert_eq!(tables, 1, "the history was built again rather than kept");
+    }
+
+    // A schema that doesn't parse fails as the connection first reads it,
+    // as damage, the same as one a newer SQLite wrote reads to an older
+    // one, so it's kept as it is and named, where setting it aside would
+    // lose a newer system's bill to a rollback.
+    #[test]
+    fn a_schema_that_doesnt_parse_as_it_connects_keeps_the_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        drop(History::open(&path).unwrap());
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(
+                "PRAGMA writable_schema = ON; \
+                 UPDATE sqlite_master SET sql = 'a newer shape' WHERE name = 'files'; \
+                 PRAGMA writable_schema = OFF;",
+            )
+            .unwrap();
+        }
+        let before = fs::read(&path).unwrap();
+        let opened = History::open(&path);
+        let why = opened.as_ref().err().cloned().unwrap_or_default();
+        assert!(
+            opened.is_err(),
+            "a schema that doesn't parse opened rather than kept the history"
+        );
+        assert!(
+            why.contains(&path.display().to_string()) && why.contains("aside"),
+            "a history kept at every open didn't say where it is and the step out: {why:?}"
+        );
+        assert!(
+            !dir.path().join("history.db.schema-0").exists(),
+            "a schema that didn't parse as it connected was set aside"
+        );
         assert_eq!(
-            tables, 1,
-            "the history's tables didn't stay where they were"
+            fs::read(&path).unwrap(),
+            before,
+            "a history whose schema didn't parse wasn't left as it was"
+        );
+    }
+
+    // A writer holding the history is waited out, and a lock is a clash
+    // inside one connection that no move mends, so their words say where
+    // the history is but never to move it; any other failure names the
+    // step out.
+    #[test]
+    fn a_busy_or_locked_history_is_never_told_to_be_moved() {
+        let path = Path::new("/kept/history.db");
+        let failed = |code| rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None);
+        for code in [rusqlite::ffi::SQLITE_BUSY, rusqlite::ffi::SQLITE_LOCKED] {
+            let why = kept("open the history at", path, &failed(code));
+            assert!(
+                why.contains("/kept/history.db") && !why.contains("aside"),
+                "a busy or locked history, code {code}, was told to be moved: {why}"
+            );
+        }
+        // SQLite's own words for a busy history, which the daemon waits on.
+        let busy = rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+            Some("database is locked".to_owned()),
+        );
+        let why = kept("open the history at", path, &busy);
+        assert!(
+            crate::daemon::busy(&why),
+            "a busy history, named, wasn't tried again: {why}"
+        );
+        let why = kept(
+            "open the history at",
+            path,
+            &failed(rusqlite::ffi::SQLITE_IOERR),
+        );
+        assert!(
+            why.contains("/kept/history.db") && why.contains("-wal and -shm aside"),
+            "a failure that may come at every start didn't name the step out: {why}"
+        );
+    }
+
+    // A file that isn't a database fails as the connection first reads it,
+    // before any shape is read, and is set aside all the same.
+    #[test]
+    fn a_file_that_isnt_a_database_is_set_aside_and_built_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let history = History::open(&path);
+        let why = history.as_ref().err().cloned().unwrap_or_default();
+        assert!(
+            history.is_ok(),
+            "a file that isn't a database failed the open: {why:?}"
+        );
+        assert_eq!(
+            history.unwrap().meta("schema"),
+            Some(SCHEMA.to_string()),
+            "the history wasn't built again at this shape"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join("history.db.schema-0")).unwrap_or_default(),
+            words,
+            "the file that isn't a database wasn't set aside as it was"
+        );
+    }
+
+    // A shape that reads as damaged once connected, here the meta table's
+    // own page overwritten, is a history that doesn't read, so it's set
+    // aside and built again rather than failing every open.
+    #[test]
+    fn a_shape_that_reads_as_damaged_is_set_aside_and_built_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let (root, size): (i64, i64) = {
+            let history = History::open(&path).unwrap();
+            let root = history
+                .db
+                .query_row(
+                    "SELECT rootpage FROM sqlite_master WHERE name = 'meta'",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            let size = history
+                .db
+                .query_row("PRAGMA page_size", [], |row| row.get(0))
+                .unwrap();
+            (root, size)
+        };
+        let mut bytes = fs::read(&path).unwrap();
+        let start = usize::try_from((root - 1) * size).unwrap();
+        let end = start + usize::try_from(size).unwrap();
+        bytes[start..end].fill(0xff);
+        fs::write(&path, &bytes).unwrap();
+        let history = History::open(&path);
+        let why = history.as_ref().err().cloned().unwrap_or_default();
+        assert!(
+            history.is_ok(),
+            "a shape that read as damaged failed the open: {why:?}"
+        );
+        assert_eq!(
+            history.unwrap().meta("schema"),
+            Some(SCHEMA.to_string()),
+            "the history wasn't built again at this shape"
+        );
+        assert_eq!(
+            fs::read(dir.path().join("history.db.schema-0")).unwrap_or_default(),
+            bytes,
+            "the damaged history wasn't set aside as it was"
+        );
+    }
+
+    // A move that fails partway puts back what it moved, so the history is
+    // whole where it was and the next open meets the same failure.
+    #[test]
+    fn a_set_aside_that_fails_partway_puts_back_what_it_moved() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let wal = dir.path().join("history.db-wal");
+        let shm = dir.path().join("history.db-shm");
+        let aside = dir.path().join("history.db.schema-0");
+        fs::write(&path, "kept").unwrap();
+        fs::write(&wal, "its log").unwrap();
+        fs::write(&shm, "its index").unwrap();
+        let why = set_aside(&path, &aside, |from, to| {
+            if from == shm {
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            } else {
+                move_new(from, to)
+            }
+        })
+        .expect_err("a move that failed partway was taken as done");
+        assert!(
+            why.contains(&shm.display().to_string()) && why.contains("schema-0-shm"),
+            "the failed move didn't say what stayed and where it was going: {why}"
+        );
+        assert!(
+            !dir.path().join("history.db.schema-0-wal").exists(),
+            "the log moved before the failure wasn't put back"
+        );
+        assert_eq!(fs::read_to_string(&shm).unwrap(), "its index");
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "kept",
+            "the history wasn't put back"
+        );
+        assert_eq!(
+            fs::read_to_string(&wal).unwrap(),
+            "its log",
+            "its log was moved"
+        );
+        assert!(!aside.exists(), "the history was left set aside");
+    }
+
+    // A put-back that finds another's history where it was keeps the one it
+    // moved where it is, and says so, rather than replacing the other.
+    #[test]
+    fn a_put_back_never_replaces_a_history_built_since() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let wal = dir.path().join("history.db-wal");
+        let shm = dir.path().join("history.db-shm");
+        let aside = dir.path().join("history.db.schema-0");
+        fs::write(&path, "kept").unwrap();
+        fs::write(&wal, "its log").unwrap();
+        fs::write(&shm, "its index").unwrap();
+        let why = set_aside(&path, &aside, |from, to| {
+            if from == shm {
+                fs::write(&path, "another's new history").unwrap();
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            } else {
+                move_new(from, to)
+            }
+        })
+        .expect_err("a move that failed partway was taken as done");
+        assert!(
+            why.contains(&format!("so it's kept at {}", aside.display())),
+            "a put-back that couldn't be made didn't say where the history is: {why}"
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), "another's new history");
+        assert_eq!(fs::read_to_string(&aside).unwrap(), "kept");
+        assert!(
+            !wal.exists(),
+            "a log was put back beside a history another opener built"
+        );
+        assert_eq!(
+            fs::read_to_string(dir.path().join("history.db.schema-0-wal")).unwrap(),
+            "its log",
+            "the log wasn't kept with the history set aside"
+        );
+    }
+
+    // A dangling link holds its name as much as a file does, since a move
+    // that never replaces is refused onto it, so it's never chosen.
+    #[test]
+    fn a_set_aside_name_is_free_of_a_dangling_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        std::os::unix::fs::symlink(
+            dir.path().join("gone"),
+            dir.path().join("history.db.schema-0"),
+        )
+        .unwrap();
+        assert_eq!(
+            History::aside(&path, 0),
+            dir.path().join("history.db.schema-0.2"),
+            "a name a dangling link holds was chosen"
+        );
+    }
+
+    #[test]
+    fn a_move_never_replaces_what_is_there() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::write(&from, "moving").unwrap();
+        fs::write(&to, "there").unwrap();
+        let error = move_new(&from, &to).expect_err("a move replaced what was there");
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(fs::read_to_string(&to).unwrap(), "there");
+        assert_eq!(fs::read_to_string(&from).unwrap(), "moving");
+        fs::remove_file(&to).unwrap();
+        move_new(&from, &to).unwrap();
+        assert!(!from.exists(), "a move left its old name");
+        assert_eq!(fs::read_to_string(&to).unwrap(), "moving");
+    }
+
+    // The open's own guard: a history that doesn't read and can't be moved,
+    // here in a folder this user can't write, fails the open, named, and
+    // stays where it is rather than having a new one built beside it.
+    #[test]
+    fn a_history_that_wont_move_fails_the_open_and_stays() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let held = dir.path().join("held");
+        fs::create_dir(&held).unwrap();
+        let path = held.join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let mode = |bits| fs::set_permissions(&held, fs::Permissions::from_mode(bits)).unwrap();
+        mode(0o555);
+        // Where a folder's mode doesn't bind, as for root, nothing fails
+        // to move, so there's nothing here to show.
+        if fs::write(held.join("probe"), "").is_ok() {
+            mode(0o755);
+            return;
+        }
+        let opened = History::open(&path);
+        mode(0o755);
+        let why = opened.err().unwrap_or_default();
+        assert!(
+            why.contains("couldn't set") && why.contains(&path.display().to_string()),
+            "a history that wouldn't move didn't fail the open, named: {why:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            words,
+            "the history didn't stay"
+        );
+    }
+
+    // Another opener set the history aside first, so the log beside where
+    // it was may be the new history's own, and is left where it is.
+    #[test]
+    fn a_history_already_set_aside_moves_nothing_beside_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let wal = dir.path().join("history.db-wal");
+        let aside = dir.path().join("history.db.schema-0");
+        fs::write(&wal, "the new history's log").unwrap();
+        set_aside(&path, &aside, move_new).unwrap();
+        assert_eq!(
+            fs::read_to_string(&wal).unwrap(),
+            "the new history's log",
+            "a log beside a history already gone was moved"
+        );
+        assert!(
+            !dir.path().join("history.db.schema-0-wal").exists(),
+            "a log was set aside with a history it may not be"
+        );
+    }
+
+    // A log left from a set-aside whose history is gone still holds its
+    // name, since a move onto it would be refused.
+    #[test]
+    fn a_set_aside_name_is_free_for_the_files_beside_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        fs::write(dir.path().join("history.db.schema-0-wal"), "an older log").unwrap();
+        assert_eq!(
+            History::aside(&path, 0),
+            dir.path().join("history.db.schema-0.2"),
+            "a name whose -wal is taken was chosen"
         );
     }
 

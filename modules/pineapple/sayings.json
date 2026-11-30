@@ -80,6 +80,146 @@
       "verdict": "stop-asked"
     },
     {
+      "name": "a stop aimed at a program, his robots far off, asks nothing of them",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "Pitch: Stop using the console as the transport between host and guest, lets use vsock. <https://example.com/not-the-console>\n\n<@U0JOEL0001> esp interested in your opinion here. According to the robots, you said hard-no to vsock before, but I can't find any reasoning as to why. It seems like the right thing to use (see rationale on quicksite). wdyt?",
+      "verdict": "nothing"
+    },
+    {
+      "name": "his robots a sentence after the stop are still the ones asked of",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> please stop! Your robots keep pushing to our branch",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "his agents named first and asked to stop a sentence later still ask",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents have pushed to our release branch four times in the last hour and broke the build each time. Can you stop them?",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a link between his bots and the stop parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your bots keep reopening <https://github.com/example/repo/pull/12|this pr> and <https://github.com/example/repo/pull/13>, please stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a complaint about his bots, then what they did, then the stop, asks",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your bots reopened our PRs again. Here's the latest one. Please stop them.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a stop and his robots anywhere in one paragraph ask, leaning toward telling him",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> we should stop shipping on Fridays. I asked around. Most agree. The robots say you do.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "short angry sentences between his agents and the stop part nothing",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents broke main. Again. Seriously. Stop them.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a line holding only a link is no blank line",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your bots reopened our PRs again\n<https://github.com/example/repo/pull/12>\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a code block between his agents and the stop is no blank line",
+      "platform": "markdown",
+      "author": "colleague",
+      "text": "@jitsusama your agents keep failing the build with\n```\nerror: hash mismatch\n```\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a comment or a quote between his agents and the stop is no blank line",
+      "platform": "markdown",
+      "author": "colleague",
+      "text": "@jitsusama your bots replied to this again\n<!-- logs below -->\n> I will rebase now\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "quoted or inline-coded lines between his agents and the stop are no blank line",
+      "platform": "markdown",
+      "author": "colleague",
+      "text": "@jitsusama your bots replied again\n\"I will rebase now\"\n`git push --force`\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a line of spaces is a blank line, so his robots a paragraph off ask nothing",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> should we stop the Friday deploys\n \u00a0\t\nthe robots say you'd know",
+      "verdict": "nothing"
+    },
+    {
+      "name": "a dot inside a version, a file or a host parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents bumped us to v1.2.3 in config.yaml on build.example.com and it broke e.g. the deploy, stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a wrapped line or a list parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents keep\n- reopening our PRs\n- pushing to main\n- force pushing over reviews\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a numbered list parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents keep doing this:\n1. Reopening our PRs\n2. Pushing to main\n3. Force pushing over reviews\nPlease stop them.",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "an ellipsis parts no sentence, even before a capital",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents... They keep pushing... Can you stop them?",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "an abbreviation parts no sentence",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> your agents touch everything, i.e. CI, docs etc. Then they broke main, so please stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a blank line still parts, so his robots a paragraph off ask nothing",
+      "platform": "slack",
+      "author": "U0OTHER002",
+      "text": "<@U0JOEL0001> should we stop the Friday deploys\n\nunrelated, but I asked around\n\nthe robots say you'd know",
+      "verdict": "nothing"
+    },
+    {
+      "name": "a markdown link to his bots keeps their name",
+      "platform": "markdown",
+      "author": "someone",
+      "text": "@jitsusama your [bots](https://github.com/example/repo/pulls) keep pushing, stop them",
+      "verdict": "stop-asked"
+    },
+    {
+      "name": "a stray angle bracket takes no words with it",
+      "platform": "markdown",
+      "author": "someone",
+      "text": "@jitsusama with < 3 reviewers your agents merged https://example.com/x> again, stop them",
+      "verdict": "stop-asked"
+    },
+    {
       "name": "wondering whether the safe word still works",
       "platform": "slack",
       "author": "U0OTHER001",

@@ -2,8 +2,9 @@
 # Runs pi's settings program (modules/pi/settings.nix) over a settings file
 # as pi leaves it. Core's settings go in and every key pi wrote stays; a
 # file already holding them isn't written again; one that isn't JSON is
-# refused and left as it was; a missing one is made; and a machine's own
-# settings, given to the second program, go in beside core's.
+# refused and left as it was; a missing one is made; a machine's own
+# settings, given to the second program, go in beside core's; and one
+# dropped from the declaration goes, unless changed since or unrecorded.
 # usage: pi-keeps-its-own-settings.sh <core's program> <a machine's program>
 set -euo pipefail
 
@@ -53,3 +54,32 @@ echo '{"theme":"jitsusama","defaultModel":"picked-in-pi"}' > "$file"
 "$machines" "$file"
 holds '.theme == "jitsusama" and .defaultModel == "a-model"' "a machine's setting didn't go in"
 holds '.compaction.reserveTokens == 64000' "core's settings didn't go in beside a machine's"
+
+# A setting no longer declared, as after a revert, goes at the next switch,
+# every key pi wrote staying.
+holds '.aMachinesOwn == "here"' "a machine's own setting didn't go in"
+"$program" "$file"
+holds 'has("aMachinesOwn") | not' "a setting no longer declared outlived its declaration"
+holds '.theme == "jitsusama" and .compaction.reserveTokens == 64000' \
+  "a key pi wrote or one still declared went with a dropped setting"
+
+# One pi or a person changed since it was declared is theirs, and stays.
+"$machines" "$file"
+jq '.aMachinesOwn = "picked-in-pi"' "$file" > "$work/changed"
+mv "$work/changed" "$file"
+"$program" "$file"
+holds '.aMachinesOwn == "picked-in-pi"' "a value pi wrote over a dropped setting was taken away"
+
+# With no record of what was declared, as at the first switch keeping one,
+# nothing goes, though the setting was declared and is dropped now.
+"$machines" "$file"
+rm "$file.declared"
+"$program" "$file"
+holds '.aMachinesOwn == "here"' "a setting went with no record that it was ever declared"
+
+# A record that isn't one JSON object is no record: nothing goes, and the
+# switch carries on.
+"$machines" "$file"
+echo '{"aMachinesOwn":"here"} {}' > "$file.declared"
+"$program" "$file" || fail "a broken record of what was declared stopped the switch"
+holds '.aMachinesOwn == "here"' "a setting went on a broken record"

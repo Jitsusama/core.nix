@@ -21,14 +21,22 @@
 let
   inherit (pkgs) lib;
   server = "192.168.2.3";
-  # Stands in for a-call-is-on, which reads PipeWire, which the client
-  # hasn't got: a call is on while /run/call-is-on is there. It drops to
-  # another account first, as the real one does to read each account's
-  # PipeWire, so a shaper that can't drop one hears no call here either.
-  callIsOn = pkgs.writeShellScriptBin "a-call-is-on" ''
-    exec ${pkgs.util-linux}/bin/setpriv --reuid=65534 --regid=65534 --clear-groups \
-      ${pkgs.coreutils}/bin/test -e /run/call-is-on
-  '';
+  # Stands in for an account's calls-heard, which follows PipeWire, which
+  # the client hasn't got: it says on while /run/call-is-on is there, each
+  # second, in the runtime folder of an account other than root's, as the
+  # real one does, closed to others as a real one is, so a shaper that
+  # can't read that folder hears no call (calls-heard-stand-in.sh).
+  callsHeard = {
+    wantedBy = [ "multi-user.target" ];
+    before = [ "shaper.service" ];
+    serviceConfig = {
+      User = "nobody";
+      RuntimeDirectory = "user/65534";
+      RuntimeDirectoryMode = "0700";
+    };
+    path = [ pkgs.coreutils ];
+    script = "exec ${lib.getExe pkgs.bash} ${./calls-heard-stand-in.sh} /run/user/65534";
+  };
 in
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
   name = "shaper";
@@ -55,7 +63,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     # in; the tests count each class's downloads in its IFB's CAKE.
     systemd.services.shaper.environment.SHAPER_TURN_DOWNLOAD = "1";
     jitsusama.shaper.vpns = [ "wg0" ];
-    systemd.services.shaper.path = lib.mkBefore [ callIsOn ];
+    systemd.services.calls-heard = callsHeard;
     users.users.alice = {
       isNormalUser = true;
       linger = true;

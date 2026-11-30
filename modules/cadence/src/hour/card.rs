@@ -18,6 +18,7 @@ use super::lines::{figure, shown_lines};
 use super::measures::{Class, FINDINGS, FIRST_WORK, HELD, Measure, UNRUN, UNSEEN, drag, worst};
 use super::owing::by_owner;
 use super::stuck::Out;
+use crate::write_whole;
 
 /// How many hours a drag may stay unmoved before the orchestrator is
 /// asked to steer it.
@@ -72,26 +73,51 @@ pub struct Kept {
     /// kept: the hour after reads what this one saw.
     #[serde(skip)]
     pub unread: Option<String>,
+    /// Whether what the last hour kept is left as it stands: the disk
+    /// wouldn't give it, a cause that may pass, rather than it not
+    /// parsing, so this hour, kept from nothing, mustn't write over it.
+    #[serde(skip)]
+    pub left: bool,
 }
 
 impl Kept {
     /// What the last hour kept at `path`, or nothing kept when it isn't
     /// there. One there that won't read is said, as starting from nothing
     /// kept forgets what the hour saw of the asks list and so reads one
-    /// written over as whole, and leaves this hour's asks unread.
+    /// written over as whole, and leaves this hour's asks unread; one the
+    /// disk wouldn't give is [`left`](Self::left) as it stands. One that
+    /// isn't text won't parse, so this hour writes over it and it mends
+    /// (#7554's second round, F42).
     pub fn last(path: &Path) -> Self {
-        let read = match fs::read_to_string(path) {
+        let (read, left) = match fs::read_to_string(path) {
             Err(err) if err.kind() == io::ErrorKind::NotFound => return Self::default(),
-            Err(err) => Err(err.to_string()),
-            Ok(text) => serde_json::from_str(&text).map_err(|err| err.to_string()),
+            Err(err) => (
+                Err(err.to_string()),
+                err.kind() != io::ErrorKind::InvalidData,
+            ),
+            Ok(text) => (
+                serde_json::from_str(&text).map_err(|err| err.to_string()),
+                false,
+            ),
         };
         read.unwrap_or_else(|err| {
             eprintln!("cadence: the hour kept can't be read, so it starts from nothing: {err}");
             Self {
                 unread: Some("what the last hour saw of it can't be read".to_owned()),
+                left,
                 ..Self::default()
             }
         })
+    }
+
+    /// Keeps `next` at `path` for the hour after, unless what this hour
+    /// read from there is [`left`](Self::left) as it stands.
+    pub fn keep(&self, path: &Path, next: &Self) -> io::Result<()> {
+        if self.left {
+            eprintln!("cadence: the hour kept is left as it stands, as it couldn't be read");
+            return Ok(());
+        }
+        write_whole(path, &serde_json::to_string(next)?)
     }
 }
 
@@ -276,6 +302,7 @@ pub fn compose(
         asks: kept.asks,
         red: kept.red.clone(),
         unread: None,
+        left: false,
     };
     (card, next)
 }
@@ -902,6 +929,22 @@ mod tests {
         );
     }
 
+    /// Slipped dates and holds aren't files, so their drag names each
+    /// one's owner (#7532's whole round, F74, F83).
+    #[test]
+    fn a_slip_drag_with_owners_named_names_each_ones_owner() {
+        let mut slips = measure("slips-derived", Class::Slip, 2.0, Some(0.0));
+        slips.behind = vec![
+            "merge the fix · PN2VZC".to_owned(),
+            "land the guard · Y2YBTS".to_owned(),
+        ];
+        let (card, _) = compose("03:10", &[slips], &Kept::default(), &none(), "");
+        assert!(
+            card.contains("to each one's owner by"),
+            "a slip drag whose dates have owners named them as files' or one owner: {card}"
+        );
+    }
+
     /// What the hour saw of the asks list goes on to the next through
     /// `hour.json`, so a list written over is read as unread, not as none.
     #[test]
@@ -932,6 +975,46 @@ mod tests {
         assert_eq!(
             read.asks, kept.asks,
             "an hour.json as kept no longer reads what the hour saw of the asks"
+        );
+    }
+
+    #[test]
+    fn an_hour_kept_the_disk_wont_give_is_left_as_it_stands() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().expect("a scratch folder");
+        let path = folder.path().join("hour.json");
+        // These need no permissions, so root runs them too (#7554's third
+        // round, F60).
+        for (torn, how) in [
+            (&b"{\"asks\":"[..], "torn"),
+            (b"{\"open\": [\"\xff\"]}", "not text"),
+        ] {
+            fs::write(&path, torn).expect("an hour that won't parse");
+            let last = Kept::last(&path);
+            assert!(
+                !last.left && last.unread.is_some(),
+                "an hour {how} was left, so it never mends, or wasn't said unread: {last:?}"
+            );
+        }
+        let kept = r#"{"asks":{"most":853}}"#;
+        fs::write(&path, kept).expect("last hour");
+        let unreadable = fs::Permissions::from_mode(0o200);
+        fs::set_permissions(&path, unreadable).expect("the hour made unreadable");
+        // Root reads it all the same, so there's nothing to leave.
+        if fs::read_to_string(&path).is_ok() {
+            return;
+        }
+        let last = Kept::last(&path);
+        assert!(
+            last.left && last.unread.is_some(),
+            "an hour the disk wouldn't give wasn't left and said unread: {last:?}"
+        );
+        last.keep(&path, &Kept::default()).expect("the hour kept");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).expect("readable again");
+        assert_eq!(
+            fs::read_to_string(&path).expect("the hour kept"),
+            kept,
+            "an hour the disk wouldn't give was written over from nothing"
         );
     }
 }

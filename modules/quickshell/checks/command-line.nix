@@ -104,8 +104,9 @@
   # search matches; and launcher/Headings.js to how the rows' moves count past a
   # list's headings, and to which lists rest on a whole row; and KeyActs.js to
   # which keys act, the rest leaving the launcher's clock at the key before.
-  # Launcher.qml comes as text, which the folder's lint passes by, for its Ctrl+Y
-  # switch's case labels, held to KeyActs.completions.
+  # Launcher.qml comes too, as Launcher.qml.txt so the folder's lint passes it
+  # by, since the test reads its Ctrl+Y switch's case labels from its source and
+  # holds them to KeyActs.completions.
   the-query-field-takes-vi-modes =
     let
       qt = pkgs.qt6.qtdeclarative;

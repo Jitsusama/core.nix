@@ -67,6 +67,7 @@ mod transition;
 mod vault;
 mod warned;
 mod words;
+mod worse;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -112,6 +113,7 @@ use store::{Saved, Store};
 use supplicant::{InterfaceProxy, Join, JoinableProxy, Step, SupplicantProxy};
 use transition::{Heed, Request};
 use warned::{Boot, Warned};
+use worse::Worse;
 
 /// Where wifid keeps what it must remember between starts.
 const STATE: &str = "/var/lib/wifid";
@@ -348,12 +350,14 @@ async fn serve(
     }
     // How well each access point carries, measured from where the machine
     // is, and the card moved to one carrying better (moves.rs), with what
-    // each carried at each hour kept for a trusted network (learn.rs).
+    // each carried at each hour kept for a trusted network (learn.rs), and
+    // the points found worse on one kept past a restart (worse.rs).
     let measuring = tokio::spawn(measure::follow(
         state.subscribe(),
         calling.subscribe(),
         asks.clone(),
         Learned::kept_in(&Path::new(STATE).join(learn::FILE)),
+        found_worse_before(&Path::new(KEPT).join(worse::FILE)),
     ));
     let watching = watch::Sender::new(0);
     let wifi = Wifi {
@@ -2033,6 +2037,18 @@ fn take_in_warnings(
         println!("<6>{said}");
     }
     warned
+}
+
+/// The access points found worse that a wifid before kept in that file,
+/// saying where it forgot them, as a restart that forgets them would
+/// otherwise read as one that had none. Each card's chooser takes in its
+/// own as it's first made (`Worse::take_in`).
+fn found_worse_before(file: &Path) -> Worse {
+    let (worse, forgotten) = Worse::kept_in(file);
+    if let Some(said) = forgotten {
+        eprintln!("<4>wifid {said}");
+    }
+    worse
 }
 
 /// Now, by an `Instant` and on the boot clock, read together, as a

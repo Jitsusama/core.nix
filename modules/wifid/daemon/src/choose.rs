@@ -98,8 +98,11 @@ pub const SPURNED: Duration = Duration::from_secs(3600);
 /// carry well. It's kept by access point, not by where the laptop is:
 /// carried elsewhere awake, the card hears other access points, each
 /// counted afresh, so only one heard from both places stays kept off
-/// there, until its keep-off ends, a trial of it stands as the usual, or
-/// wifid restarts.
+/// there, until its keep-off ends or a trial of it stands as the usual.
+/// A trusted network's points stay kept off through a restart of wifid
+/// too (worse.rs), as a switch restarts it: from 25 to 29 Nov 2026 one
+/// radio's every try after a restart was kept off an hour again, where
+/// without the restarts it would have been kept off for up to 12.
 pub const SPURNED_MOST: Duration = Duration::from_hours(12);
 
 /// Past either, an access point carries badly enough to try another: a
@@ -328,10 +331,13 @@ pub struct Chooser {
     /// wider band's room, or worse than the usual a second time, as each
     /// is a trial that didn't pay. Like `spurned`, it lives as long as the
     /// card's chooser, through a drop, a resume and a change of network, as
-    /// points are named by address: only a restart of wifid starts every
-    /// point afresh. Its times, as every one the chooser keeps, are of the
-    /// boot clock, so a keep-off counts the hours the machine slept.
+    /// points are named by address. A trusted network's are kept past a
+    /// restart of wifid too (worse.rs); another's start afresh then. Its
+    /// times, as every one the chooser keeps, are of the boot clock, so a
+    /// keep-off counts the hours the machine slept.
     struck: HashMap<String, Struck>,
+    /// What of `struck` is kept past a restart of wifid (`found_worse`).
+    keeping: Keeping,
     /// What the card's access point carried over each of the last
     /// `JUDGED_MINUTES` minutes alone, where, and whether badly, as a trial
     /// is judged early by single minutes, not spans that share them.
@@ -429,6 +435,30 @@ pub struct Chooser {
     network: Option<String>,
 }
 
+/// How a chooser keeps the points it found worse past a restart of wifid.
+#[derive(Default)]
+struct Keeping {
+    /// Whether the network the card was last found on is saved as trusted,
+    /// so the points found worse on it are kept (`Struck::kept`).
+    trusted: bool,
+    /// Whether `struck` changed since it was last asked for what's kept
+    /// (`found_worse`), so it's written only then.
+    changed: bool,
+}
+
+/// An access point found worse, as a chooser keeps it past a restart of
+/// wifid (worse.rs): how many times running, until when its last keep-off
+/// for it lasts, and until when that holds against a failing link, and the
+/// point the trial that earned it left (`Kept`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct FoundWorse {
+    pub point: String,
+    pub times: u32,
+    pub until: Instant,
+    pub firm: Instant,
+    pub from: Option<String>,
+}
+
 /// A give-way during a call, which isn't judged against what it left as a
 /// trial is, but counts as no move where it never got there.
 struct Gave {
@@ -490,6 +520,9 @@ enum Carrying {
 struct Struck {
     times: u32,
     until: Instant,
+    /// Whether it's kept past a restart of wifid: the card was on a
+    /// trusted network when the point was last found worse.
+    kept: bool,
 }
 
 /// Why a trial went back.
@@ -767,13 +800,17 @@ impl Chooser {
     /// `usually`): its moves, give-ways, trials and the holds after them are
     /// of the last network's points, and a hold after two missed give-ways
     /// at home would otherwise hold a call's give-ways on a phone's hotspot.
-    pub fn on_network(&mut self, network: &str) {
+    /// Whether it's `trusted` says whether the points found worse on it are
+    /// kept past a restart (`Struck::kept`).
+    pub fn on_network(&mut self, network: &str, trusted: bool) {
+        self.keeping.trusted = trusted;
         match self.network.as_deref() {
             Some(last) if last == network => {}
             Some(_) => {
                 *self = Self {
                     spurned: std::mem::take(&mut self.spurned),
                     struck: std::mem::take(&mut self.struck),
+                    keeping: std::mem::take(&mut self.keeping),
                     usually: std::mem::take(&mut self.usually),
                     network: Some(network.to_owned()),
                     ..Self::default()
@@ -931,8 +968,87 @@ impl Chooser {
     /// each found worse whose last keep-off ended `SPURNED_MOST` ago.
     fn forget_kept_off(&mut self, now: Instant) {
         self.spurned.retain(|_, kept| now < kept.until);
+        let before = self.struck.len();
         self.struck
             .retain(|_, struck| now < struck.until + SPURNED_MOST);
+        if self.struck.len() != before {
+            self.keeping.changed = true;
+        }
+    }
+
+    /// How many times running an access point will have been found worse,
+    /// and how long it's kept off from now, should a trial go back from it
+    /// now (`spurn_for`).
+    fn spurned_next(&self, point: &str, now: Instant) -> (u32, Duration) {
+        let times = self
+            .struck
+            .get(point)
+            .filter(|struck| now < struck.until + SPURNED_MOST)
+            .map_or(1, |struck| struck.times.saturating_add(1));
+        let doubled = SPURNED.saturating_mul(2_u32.saturating_pow(times.saturating_sub(1)));
+        (times, doubled.min(SPURNED_MOST))
+    }
+
+    /// How long an access point is kept off from now should a trial go
+    /// back from it now, for the journal to say of one taken in.
+    pub fn kept_off_next(&self, point: &str, now: Instant) -> Duration {
+        self.spurned_next(point, now).1
+    }
+
+    /// Each access point found worse on a trusted network, to keep past a
+    /// restart of wifid, where any changed since this was last asked: a
+    /// point found worse, forgotten by a trial standing, or past
+    /// `SPURNED_MOST`. Another network's are left out, as which access
+    /// points a machine was near, and when, would say where it has been.
+    pub fn found_worse(&mut self) -> Option<Vec<FoundWorse>> {
+        if !std::mem::take(&mut self.keeping.changed) {
+            return None;
+        }
+        let mut found: Vec<FoundWorse> = self
+            .struck
+            .iter()
+            .filter(|(_, struck)| struck.kept)
+            .map(|(point, struck)| {
+                let kept = self.spurned.get(point);
+                FoundWorse {
+                    point: point.clone(),
+                    times: struck.times,
+                    until: struck.until,
+                    firm: kept.map_or(struck.until, |kept| kept.firm),
+                    from: kept.and_then(|kept| kept.from.clone()),
+                }
+            })
+            .collect();
+        found.sort_by(|one, other| one.point.cmp(&other.point));
+        Some(found)
+    }
+
+    /// Takes in the access points this card found worse before wifid
+    /// restarted, as `found_worse` gave them, `now` on the boot clock: each
+    /// is counted as found worse so many times, and kept off until its
+    /// keep-off's end where that's still to come, so one found worse again
+    /// is kept off twice as long, as it would have been with no restart.
+    /// One past `SPURNED_MOST` is forgotten, as `forget_kept_off` would.
+    pub fn took_in(&mut self, found: Vec<FoundWorse>, now: Instant) {
+        for found in found {
+            if now >= found.until + SPURNED_MOST {
+                continue;
+            }
+            if now < found.until {
+                let kept = Kept {
+                    until: found.until,
+                    firm: found.firm,
+                    from: found.from,
+                };
+                self.spurned.insert(found.point.clone(), kept);
+            }
+            let struck = Struck {
+                times: found.times,
+                until: found.until,
+                kept: true,
+            };
+            self.struck.insert(found.point, struck);
+        }
     }
 
     /// How long an access point a trial went back from is kept off from
@@ -941,16 +1057,12 @@ impl Chooser {
     /// to `SPURNED_MOST`. A trial of it standing carrying well forgets it
     /// (`stood`).
     fn spurn_for(&mut self, point: &str, now: Instant) -> Duration {
-        let times = self
-            .struck
-            .get(point)
-            .filter(|struck| now < struck.until + SPURNED_MOST)
-            .map_or(1, |struck| struck.times.saturating_add(1));
-        let doubled = SPURNED.saturating_mul(2_u32.saturating_pow(times - 1));
-        let lasts = doubled.min(SPURNED_MOST);
+        let (times, lasts) = self.spurned_next(point, now);
         let until = now + lasts;
+        let kept = self.keeping.trusted;
         self.struck
-            .insert(point.to_owned(), Struck { times, until });
+            .insert(point.to_owned(), Struck { times, until, kept });
+        self.keeping.changed = true;
         lasts
     }
 
@@ -997,8 +1109,8 @@ impl Chooser {
     /// with no usual can't, so it runs on; the next back starts at an
     /// hour.
     fn stood(&mut self, point: &str, measured: &Measured, as_usual: bool) {
-        if as_usual || !badly(measured) {
-            self.struck.remove(point);
+        if (as_usual || !badly(measured)) && self.struck.remove(point).is_some() {
+            self.keeping.changed = true;
         }
     }
 
@@ -1841,7 +1953,7 @@ pub(crate) mod tests {
         }
     }
 
-    const DESK: &str = "02:00:00:00:a4:00";
+    pub(crate) const DESK: &str = "02:00:00:00:a4:00";
     const HALL: &str = "02:00:00:00:a6:00";
     /// The desk's access point's own 2.4 GHz radio.
     const NEAR: &str = "02:00:00:00:a5:00";
@@ -3828,7 +3940,7 @@ pub(crate) mod tests {
     #[test]
     fn another_network_lifts_a_hold_but_keeps_each_point_kept_off() {
         let mut chooser = Chooser::default();
-        chooser.on_network("home");
+        chooser.on_network("home", true);
         let start = Instant::now();
         chooser.gave_way(start, (DESK, HALL), LOSING);
         chooser.answered(start, HALL, start);
@@ -3839,10 +3951,10 @@ pub(crate) mod tests {
         let second = first + fading::BETWEEN;
         chooser.followed(second, DESK);
         let later = second + fading::BETWEEN;
-        chooser.on_network("home");
+        chooser.on_network("home", true);
         let held_at_home = !chooser.may_give_way(later, false);
 
-        chooser.on_network("hotspot");
+        chooser.on_network("hotspot", false);
 
         assert!(held_at_home, "the same network's name lifted the hold");
         assert!(
@@ -6815,7 +6927,7 @@ pub(crate) mod tests {
     /// minute as it did on the night of 23 Nov 2026, try the ch52 radio
     /// untried at `at`, and judges the trial at its end on what ch52
     /// carried at 20:30 that night: when it went back.
-    fn tried_ch52_and_back(chooser: &mut Chooser, at: Instant) -> Instant {
+    pub(crate) fn tried_ch52_and_back(chooser: &mut Chooser, at: Instant) -> Instant {
         chooser.badly_on = Some(NEAR.into());
         let near = carried(201, 0.0);
         let ch52 = [desk_at(-48, None)];
@@ -6836,7 +6948,7 @@ pub(crate) mod tests {
         back
     }
 
-    const HOUR: Duration = Duration::from_hours(1);
+    pub(crate) const HOUR: Duration = Duration::from_hours(1);
 
     /// A chooser whose card tried ch52 off the desk's 2.4 GHz radio and
     /// went back this many times, each try as the last keep-off ended, and
@@ -7046,22 +7158,36 @@ pub(crate) mod tests {
     ) -> Option<Duration> {
         let (mut chooser, second) = found_worse_twice(Instant::now());
         let third = second + HOUR * 2;
+        let stood = stood_on_ch52(&mut chooser, third, stood_carrying, usual);
+        let later = tried_ch52_and_back(&mut chooser, stood + SETTLE);
+        chooser.kept_for(DESK, later)
+    }
+
+    /// Has a card on the desk's 2.4 GHz radio, carrying 201 ms at p95,
+    /// where it usually carries `usual`, if learned, try ch52 at `at`, and
+    /// judges the trial at its end carrying this, where it stands: when it
+    /// stood.
+    pub(crate) fn stood_on_ch52(
+        chooser: &mut Chooser,
+        at: Instant,
+        stood_carrying: &Measured,
+        usual: Option<Measured>,
+    ) -> Instant {
         chooser.badly_on = Some(NEAR.into());
         let ch52 = [desk_at(-48, None), near_at(-50, usual)];
-        let tried = chooser.choose(third, (NEAR, &carried(201, 0.0), -50, CH6), &ch52, false);
+        let tried = chooser.choose(at, (NEAR, &carried(201, 0.0), -50, CH6), &ch52, false);
         assert_eq!(
             tried,
             Choice::Try(DESK.into()),
-            "ch52 wasn't tried a third time"
+            "ch52 wasn't tried once its keep-off ended"
         );
         let there = (DESK, stood_carrying, -48, CH52);
-        let stood = chooser.choose(third + TRIAL, there, &[], false);
+        let stood = chooser.choose(at + TRIAL, there, &[], false);
         assert!(
             !matches!(stood, Choice::Back(_)),
             "ch52 carrying {stood_carrying:?} off 201 ms went back: {stood:?}"
         );
-        let later = tried_ch52_and_back(&mut chooser, third + TRIAL + SETTLE);
-        chooser.kept_for(DESK, later)
+        at + TRIAL
     }
 
     #[test]

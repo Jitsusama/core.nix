@@ -1,0 +1,133 @@
+use serde_json::Value;
+use terminal_kit::{Environment, Exit, run};
+
+use super::{Answer, answer, help};
+use crate::testing::{core, words};
+
+/// What the kit answers a line, never starting omni's body.
+fn helped(line: &str) -> terminal_kit::Ending {
+    let table = core();
+    run(
+        &help(&table),
+        "1.0",
+        &Environment::of([false; 3], &[]),
+        words(line),
+        |_| panic!("{line} started omni's body"),
+    )
+}
+
+/// What omni's body answers a line the kit has read.
+fn answered(line: &str) -> Result<Answer, (Exit, String)> {
+    let table = core();
+    let help = help(&table);
+    let mut seen = None;
+    let ending = run(
+        &help,
+        "1.0",
+        &Environment::of([false; 3], &[]),
+        words(line),
+        |context| {
+            seen = Some(answer(&table, &help, context)?);
+            Ok(())
+        },
+    );
+    seen.ok_or((ending.exit, ending.stderr))
+}
+
+#[test]
+fn every_action_answers_help_under_its_path_saying_what_it_runs() {
+    let table = core();
+    for part in &table.parts {
+        for noun in &part.nouns {
+            let path = if noun.name == part.name {
+                part.name.clone()
+            } else {
+                format!("{} {}", part.name, noun.name)
+            };
+            for action in &noun.actions {
+                let line = format!("{path} {} --help --format json", action.name);
+                let ending = helped(&line);
+                let json: Value = serde_json::from_str(&ending.stdout)
+                    .unwrap_or_else(|error| panic!("{line} answered no JSON: {error}"));
+                assert_eq!(
+                    json["name"],
+                    format!("omni {path} {}", action.name),
+                    "{line}"
+                );
+                let says = format!("runs {}", action.runs.join(" "));
+                assert!(
+                    json["examples"]
+                        .as_array()
+                        .is_some_and(|examples| examples.iter().any(|e| e["words"] == says)),
+                    "{line} doesn't say it {says}: {json}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_word_that_isnt_one_of_a_nouns_actions_is_refused_with_the_nearest() {
+    let ending = helped("cell lst");
+    assert_eq!(ending.exit, Exit::Usage, "{}", ending.stderr);
+    assert!(
+        ending.stderr.contains("list"),
+        "no nearest action: {}",
+        ending.stderr
+    );
+}
+
+#[test]
+fn bare_omni_runs_system_and_passes_on_the_answers_form() {
+    assert_eq!(answered(""), Ok(Answer::Run(words("system"))));
+    assert_eq!(
+        answered("--json"),
+        Ok(Answer::Run(words("system --format json")))
+    );
+}
+
+#[test]
+fn a_noun_alone_runs_its_list_else_its_show() {
+    assert_eq!(answered("cells"), Ok(Answer::Run(words("mycelium cells"))));
+    assert_eq!(
+        answered("mycelium cell"),
+        Ok(Answer::Run(words("mycelium cells")))
+    );
+    assert_eq!(
+        answered("disk"),
+        Ok(Answer::Run(words("disk-guard status")))
+    );
+    assert_eq!(answered("vita"), Ok(Answer::Run(words("health"))));
+    assert_eq!(answered("eero"), Ok(Answer::Run(words("eero"))));
+}
+
+#[test]
+fn a_part_alone_says_its_nouns() {
+    let Ok(Answer::Say(said)) = answered("radix") else {
+        panic!("radix alone said nothing");
+    };
+    assert!(
+        said.contains("eero") && said.contains("onepassword"),
+        "radix didn't list its nouns: {said}"
+    );
+}
+
+#[test]
+fn a_noun_with_no_list_or_show_says_its_actions() {
+    let Ok(Answer::Say(said)) = answered("flumen") else {
+        panic!("flumen alone said nothing");
+    };
+    assert!(
+        said.contains("span"),
+        "flumen didn't list its actions: {said}"
+    );
+}
+
+#[test]
+fn a_flag_that_would_seem_to_hold_before_a_bare_noun_is_refused() {
+    let refused = answered("-n disk");
+    assert!(
+        matches!(&refused, Err((Exit::Usage, said)) if said.contains("-n")),
+        "-n disk wasn't refused: {refused:?}"
+    );
+}

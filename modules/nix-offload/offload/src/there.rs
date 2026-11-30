@@ -1458,8 +1458,8 @@ fn stored_size(listing: &mut Command) -> u64 {
 /// many copies of derivations and held outputs at once: on Linux a copy
 /// ends with its run ([`dies_with_run`]), while on a Mac one whose run was
 /// killed alone goes on outside the count. Sends that take no turn, a
-/// run's inputs ([`inputs_up`]), `--copy` paths ([`paths_up`]) and every
-/// copy of a run sent first, aren't counted. With none free it keeps its
+/// run's inputs ([`inputs_up`]) and `--copy` paths ([`paths_up`]), aren't
+/// counted; a run sent first takes one too ([`uplink_turn`]). With none free it keeps its
 /// own until one is, saying so once and naming who holds them; with some
 /// of their files unopenable it waits on the rest, and with none it keeps
 /// it to the end, saying why each time. `about` says which copy, for the lines it `say`s.
@@ -1742,7 +1742,38 @@ const UPLOADS: u32 = 3;
 /// file is never read, only kept open, since its lock is the turn.
 struct Turn {
     _held: fs::File,
+    /// The net's own turn, held beside it by a copy of the net's.
+    _net: Option<fs::File>,
     folder: PathBuf,
+}
+
+/// The file of the net's one turn at sending, in the uplink's turns
+/// folder: a copy of the net's holds it as well as one of the [`UPLOADS`]
+/// shared turns, so the net's copies go up one at a time.
+const NET_TURN: &str = "uplink-net";
+
+/// The units the net runs in, the watch's and the train's, whose copies
+/// hold the net's turn ([`NET_TURN`]) as well as a shared one.
+const THE_NETS: [&str; 2] = ["merge-net.service", "merge-net-train.service"];
+
+/// Whether a process whose `/proc/self/cgroup` reads `cgroup` runs in one
+/// of the net's units, or a group within one: a part of its path names
+/// one whole, so a unit only named like one isn't.
+fn in_the_nets(cgroup: &str) -> bool {
+    cgroup
+        .lines()
+        .filter_map(|line| line.split_once("::").map(|(_, path)| path))
+        .any(|path| path.split('/').any(|unit| THE_NETS.contains(&unit)))
+}
+
+/// Whether this copy is the net's: a run sent first, or one from either
+/// of the net's units. Where there's no `/proc`, as on a Mac, only a run
+/// sent first is.
+fn the_nets(rank: Rank) -> bool {
+    rank == Rank::First
+        // No cgroup file to read, as on a Mac, puts this in no unit at all,
+        // so it isn't the net's unless it was sent first.
+        || fs::read_to_string("/proc/self/cgroup").is_ok_and(|cgroup| in_the_nets(&cgroup))
 }
 
 /// The seconds the variable `name` gives, if it's set to a whole number
@@ -1782,20 +1813,67 @@ fn seconds_in(set: &str) -> Option<u64> {
 }
 
 /// A turn at sending up from this machine, for the copy `about` names.
-/// A run sent first takes none, as the net's go ahead of sessions'. When
-/// none can be had, the copy goes on without one.
+/// When none can be had, the copy goes on without one.
+///
+/// A copy of the net's ([`the_nets`]) first holds the net's own turn
+/// ([`net_turn`]), so the watch's and the train's copies go up one at a
+/// time between them, holding one shared turn of the three. A run sent
+/// first once took no turn, to go ahead of sessions' copies, but the watch
+/// sends a dozen runs at once: on 27 November its copies went up beside
+/// every turn's, the uplink's resets stopped only once the watch was, and
+/// it stayed stopped until they could be paced.
 fn uplink_turn(rank: Rank, about: &str) -> Option<Turn> {
-    if rank == Rank::First {
-        return None;
-    }
     let folder = turns_folder()?;
-    let held = turn_in(&folder, about, TURN_SAID_EVERY, &mut |line| {
-        eprintln!("{line}");
-    })?;
+    let mut say = |line: String| eprintln!("{line}");
+    let net = if the_nets(rank) {
+        net_turn(&folder, about, &mut say)
+    } else {
+        None
+    };
+    let held = turn_in(&folder, about, TURN_SAID_EVERY, &mut say)?;
     Some(Turn {
         _held: held,
+        _net: net,
         folder,
     })
+}
+
+/// The net's one turn in `folder` ([`NET_TURN`]), for the copy `about`
+/// names, waited for while another of the net's copies holds it, which is
+/// said once. None when its file can't be opened or locked, also said, so
+/// the copy waits on the shared turns alone rather than for good.
+fn net_turn(folder: &Path, about: &str, say: &mut dyn FnMut(String)) -> Option<fs::File> {
+    let unheld = |why: &dyn std::fmt::Display| {
+        format!(
+            "nix-offload: the net's turn at sending can't be had ({why}), so this copy waits \
+             only on the shared turns"
+        )
+    };
+    let turn = match open_turn(&folder.join(NET_TURN), true) {
+        Ok(turn) => turn,
+        Err(why) => {
+            say(unheld(&why));
+            return None;
+        }
+    };
+    let locked = match turn.try_lock() {
+        Ok(()) => Ok(()),
+        Err(fs::TryLockError::WouldBlock) => {
+            say(
+                "nix-offload: another of the net's copies goes up, so this one waits for the \
+                 net's turn to send"
+                    .to_owned(),
+            );
+            turn.lock()
+        }
+        Err(fs::TryLockError::Error(error)) => Err(error),
+    };
+    if let Err(error) = locked {
+        say(unheld(&error));
+        return None;
+    }
+    holding(&turn, about);
+    Some(turn)
 }
 
 /// The folder the uplink's turns are kept in: the account's runtime
@@ -4260,6 +4338,40 @@ pub fn takes_spill(pressure: Option<f64>) -> bool {
     pressure.is_some_and(|pressure| pressure < FULL / 2.0)
 }
 
+/// What a builder prints of its build slots, for [`slots_full`]: the
+/// builds it runs, counted by their users as [`ROOM_SAID`] counts them,
+/// then its `max-jobs`.
+pub const SLOTS_READ: &str = "running=$(ps -eo uid= 2>/dev/null | awk '$1 >= 872415232 \
+     { print int(($1 - 872415232) / 65536) } $1 > 30000 && $1 < 31000 { print \"b\" $1 }' \
+     | sort -u | wc -l); echo \"$running $(nix config show max-jobs 2>/dev/null)\"";
+
+/// Whether a builder's slots, as [`SLOTS_READ`] printed them, all run
+/// builds, so a run sent there waits for room however few CPUs wait: on
+/// 29 November a lent builder said so through a gate whose 27 checks took
+/// 1671 s to build, while an idle VM builder built 27 in 202 s. Slots
+/// that can't be read, or a `max-jobs` of none, are no full ones.
+pub fn slots_full(printed: &str) -> bool {
+    let mut words = printed.split_whitespace().map(str::parse::<u32>);
+    matches!(
+        (words.next(), words.next()),
+        (Some(Ok(running)), Some(Ok(most))) if most > 0 && running >= most
+    )
+}
+
+/// The host of the builder a store names when it runs as many builds as
+/// it runs at once, read there, or none when it has room or that can't be
+/// read.
+pub fn full_slots(store: &str, scratch: &Path, ssh: &str) -> Option<String> {
+    let builder = store.lines().next().and_then(|line| builder(line.trim()))?;
+    let reading = Sending {
+        command: SLOTS_READ.to_owned(),
+        bundle: None,
+    };
+    printed_on(&builder, &reading, scratch, ssh)
+        .is_ok_and(|(ran, printed)| ran.status == 0 && slots_full(&printed))
+        .then_some(builder.host)
+}
+
 /// Whether a pid runs, as signal 0 says.
 fn runs(pid: i32) -> bool {
     // SAFETY: signal 0 only asks whether the process exists.
@@ -6663,6 +6775,7 @@ mod tests {
         turn.try_lock().expect("the turn, free");
         let turn = Turn {
             _held: turn,
+            _net: None,
             folder: folder.to_owned(),
         };
         (turn, fs::File::open(&at).expect("the turn, again"))
@@ -7215,6 +7328,68 @@ mod tests {
             "a waiter with no usable turn didn't say it takes none: {said:?}"
         );
         assert!(!elsewhere.exists(), "a turn's link was followed");
+    }
+
+    // Only a process in the watch's or the train's own unit, or a group
+    // within one, is the net's, read from its cgroup's path.
+    #[test]
+    fn only_the_nets_units_are_the_nets() {
+        let at = |unit: &str| format!("0::/user.slice/user@1000.service/app.slice/{unit}\n");
+        assert!(in_the_nets(&at("merge-net.service")), "the watch's unit");
+        assert!(
+            in_the_nets(&format!(
+                "0::/user.slice/jobs.slice/jobs-work.slice/{}\n",
+                "merge-net-train.service"
+            )),
+            "the train's unit, in a slice of its own"
+        );
+        assert!(
+            in_the_nets(&at("merge-net.service/inner.scope")),
+            "a group within the watch's unit"
+        );
+        for other in [
+            "not-merge-net.service",
+            "merge-net.service.d",
+            "work-1.scope",
+            "80eco2-rerun-merge-net.service",
+        ] {
+            assert!(!in_the_nets(&at(other)), "{other} was taken as the net's");
+        }
+    }
+
+    // The net's copies go up one at a time: one waits on the net's turn
+    // while another holds it, saying so once, and takes it once it's free.
+    #[test]
+    fn the_nets_copies_wait_on_the_nets_one_turn() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let at = folder.path().to_owned();
+        let held = net_turn(&at, "to b1", &mut |_| {}).expect("the net's turn, free");
+        let waiting = std::thread::spawn(move || {
+            let mut said = Vec::new();
+            let had = net_turn(&at, "to b2", &mut |line| said.push(line));
+            (had.is_some(), said)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(
+            !waiting.is_finished(),
+            "a second of the net's copies didn't wait on the first"
+        );
+        drop(held);
+        let (had, said) = waiting.join().expect("the waiter");
+        assert!(
+            had && said.len() == 1 && said[0].contains("waits for the net's turn"),
+            "the wait on the net's turn wasn't said once: {said:?}"
+        );
+        let elsewhere = folder.path().join("elsewhere");
+        let linked = tempfile::tempdir().expect("a folder");
+        std::os::unix::fs::symlink(&elsewhere, linked.path().join(NET_TURN)).expect("a link");
+        let mut said = Vec::new();
+        let had = net_turn(linked.path(), "to b", &mut |line| said.push(line));
+        assert!(
+            had.is_none() && said.len() == 1 && said[0].contains("only on the shared turns"),
+            "a net's turn that can't be had didn't say it waits on the shared alone: {said:?}"
+        );
+        assert!(!elsewhere.exists(), "the net's turn's link was followed");
     }
 
     // A waiter says again, every while it's given and no oftener, how
@@ -10107,6 +10282,53 @@ mod tests {
     }
 
     #[test]
+    fn a_builder_running_its_max_jobs_has_its_slots_full() {
+        assert!(slots_full("32 32\n"), "as many as it runs at once is full");
+        assert!(slots_full("33 32\n"), "more than that is full too");
+        assert!(!slots_full("31 32\n"), "one free slot is room");
+        assert!(!slots_full("4 0\n"), "a max-jobs of none is no bound");
+        assert!(!slots_full("4 \n"), "a max-jobs unread is no full one");
+        assert!(!slots_full(""), "nothing printed is no full one");
+    }
+
+    #[test]
+    fn the_slots_read_count_each_build_user_once_beside_max_jobs() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().expect("a folder");
+        for (name, script) in [
+            // Two builds by allocated range, one with two processes, and
+            // one by build user, also with two, beside a process of
+            // nobody's.
+            (
+                "ps",
+                "printf '872415232\\n872415300\\n872480768\\n30001\\n30001\\n1000\\n'",
+            ),
+            ("nix", "echo 5"),
+        ] {
+            let path = folder.path().join(name);
+            fs::write(&path, format!("#!/bin/sh\n{script}\n")).expect("written");
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("made runnable");
+        }
+        let path = format!(
+            "{}:{}",
+            folder.path().display(),
+            std::env::var("PATH").unwrap_or_default()
+        );
+        let read = Command::new("sh")
+            .args(["-c", SLOTS_READ])
+            .env("PATH", path)
+            .output()
+            .expect("the read runs");
+        let printed = String::from_utf8_lossy(&read.stdout);
+        assert_eq!(
+            printed.split_whitespace().collect::<Vec<_>>(),
+            ["3", "5"],
+            "three builds, then a max-jobs of 5, from {printed:?}"
+        );
+        assert!(!slots_full(&printed), "three of five is room");
+    }
+
+    #[test]
     fn a_spill_claims_a_whole_idle_lane_and_marks_it_taken() {
         let lane = tempfile::tempdir().expect("a folder");
         assert!(!spilled(lane.path()), "an empty lane holds no spill");
@@ -10146,6 +10368,42 @@ mod tests {
             claim_only_spill(&lanes, 1, VM_ROOM).is_some(),
             "once the spill ends, another lane must take the next"
         );
+    }
+
+    #[test]
+    fn runs_that_spill_at_once_take_one_lane_between_them() {
+        use std::sync::Barrier;
+        let folders: Vec<_> = (0..5)
+            .map(|_| tempfile::tempdir().expect("a folder"))
+            .collect();
+        let lanes: Vec<PathBuf> = folders.iter().map(|dir| dir.path().to_owned()).collect();
+        // Unlocked, each run found no spill before any claimed, so most
+        // rounds of runs let go together took a lane apiece.
+        for round in 0..50 {
+            let (asked, held) = (Barrier::new(4), Barrier::new(4));
+            let took = thread::scope(|scope| {
+                let runs: Vec<_> = (1..5)
+                    .map(|index| {
+                        let (lanes, asked, held) = (&lanes, &asked, &held);
+                        scope.spawn(move || {
+                            asked.wait();
+                            let claim = claim_only_spill(lanes, index, VM_ROOM);
+                            // Every claim stands until every run has asked.
+                            held.wait();
+                            claim.is_some()
+                        })
+                    })
+                    .collect();
+                runs.into_iter()
+                    .map(thread::ScopedJoinHandle::join)
+                    .filter(|took| matches!(took, Ok(true)))
+                    .count()
+            });
+            assert_eq!(
+                took, 1,
+                "round {round}: runs spilling at once took {took} lanes"
+            );
+        }
     }
 
     #[test]

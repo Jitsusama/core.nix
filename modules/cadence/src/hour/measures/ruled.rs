@@ -109,8 +109,9 @@ pub fn unasked(measures: &mut [Measure], asking: bool) {
 }
 
 /// Who answers for the measure when none is unsourced, or the mesh
-/// can't be read: the keeper of his rulings.
-const KEEPER: &str = "1JQPPC";
+/// can't be read: cadence's keeper, who keeps his rulings since 1JQPPC's
+/// session ended (#7498's round, F122, F136, F157).
+const KEEPER: &str = crate::KEEPER;
 
 /// The sender cadence's own messages go by, the one its asks are sent
 /// as, so the asks read back here are the ones sent.
@@ -919,16 +920,41 @@ fn uncarded(text: &str) -> String {
 /// double quotes or backticks put by its quotes around three dots, so no
 /// claim inside one is read and no stop inside one ends a sentence. A
 /// quote left open is put back as written, since a stray quote mark would
-/// otherwise hide every claim after it.
+/// otherwise hide every claim after it. On a line that opens as a JSON
+/// object, as a ledger line passed on, a double quote or backslash after
+/// a backslash in a double-quoted span is the span's text and doesn't
+/// close it, so a claim quoted inside the line stays quoted. Anywhere else
+/// a backslash is plain text, so prose reads as it always has. A ledger
+/// line is one line, so a quote still open at its end was cut and is put
+/// back as written, rather than hiding the prose below it.
 fn unquoted(text: &str) -> String {
+    let json = |rest: &str| rest.trim_start_matches([' ', '\t']).starts_with("{\"");
     let mut plain = String::new();
     let mut open: Option<(char, char, String)> = None;
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
+    let mut in_json = json(text);
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
+        if c == '\n' {
+            if in_json && let Some((opened, _, quote)) = open.take_if(|(opened, ..)| *opened == '"')
+            {
+                plain.push(opened);
+                plain.push_str(&quote);
+            }
+            in_json = json(&text[at + 1..]);
+        }
+        if in_json
+            && c == '\\'
+            && let Some(('"', _, quote)) = open.as_mut()
+        {
+            let escaped = chars.next_if(|(_, next)| ['"', '\\'].contains(next));
+            quote.push(c);
+            quote.extend(escaped.map(|(_, mark)| mark));
+            continue;
+        }
         // A mark with a space or nothing after it opens no quote, as the
         // stray one in `I typed " by mistake. Joel wants "dark" mode.`,
         // which would otherwise pair with the next and hide what's between.
-        let opens = chars.peek().is_some_and(|next| !next.is_whitespace());
+        let opens = chars.peek().is_some_and(|(_, next)| !next.is_whitespace());
         match open.as_mut() {
             Some((_, close, _)) if c == *close => {
                 plain.push(c);

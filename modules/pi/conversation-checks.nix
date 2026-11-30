@@ -327,6 +327,61 @@ in
         && !(refused 50)
       );
 
+  # A realm's cap on the young generation reaches its conversations' own
+  # processes as V8's semi-space size, beside the growth percent and before
+  # the harness's program, while its hosts and a realm that names none keep
+  # V8's own, and a cap V8 wouldn't keep as given, a size not a power of
+  # two or one past its own 16 MB, is refused.
+  pi-conversations-cap-the-young-generation =
+    let
+      servicesOf =
+        hosts:
+        (account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone.jitsusama.pi.hosts =
+              lib.recursiveUpdate
+                (growingHostsOf (_: "${pkgs.emptyDirectory}/node") (lib.mapAttrs (_: _: null) hosts))
+                (
+                  lib.mapAttrs (_: mb: { conversationSemiSpaceMb = mb; }) (lib.filterAttrs (_: mb: mb != null) hosts)
+                );
+          }
+        ])).systemd.user.services;
+      capped = servicesOf {
+        small = 8;
+        plain = null;
+      };
+      startIn = services: unit: startOf services unit;
+      keepsOwn = unit: capped ? ${unit} && !lib.hasInfix "--max-semi-space-size" (startIn capped unit);
+      refused =
+        mb:
+        let
+          start = startIn (servicesOf { one = mb; }) "pi-conversation-one-attended@";
+        in
+        !(builtins.tryEval (builtins.deepSeq start start)).success;
+    in
+    holds "pi-conversations-cap-the-young-generation"
+      "A realm's cap on its conversations' young generation doesn't reach their own processes as V8's semi-space size before the harness's program, or it reaches its hosts or a realm that names none, or 0, 12 or 32 MB isn't refused where 8 in its place is taken."
+      (
+        lib.all
+          (
+            kind:
+            lib.hasInfix " '--max-semi-space-size=8' /" (startIn capped "pi-conversation-small-${kind}@")
+            && lib.hasSuffix "/scripts/pi-host.ts --child" (startIn capped "pi-conversation-small-${kind}@")
+            && keepsOwn "pi-host-small-${kind}"
+            && keepsOwn "pi-conversation-plain-${kind}@"
+            && keepsOwn "pi-host-plain-${kind}"
+          )
+          [
+            "attended"
+            "background"
+          ]
+        && refused 0
+        && refused 12
+        && refused 32
+        && !(refused 8)
+      );
+
   # A realm whose node refuses the growing percent fails the generation's
   # build, naming the realm, the percent and the node, rather than ending
   # each conversation as it starts, as node 22 and this tree's own node

@@ -102,6 +102,24 @@ lib.types.submodule {
                 which may be some minutes after it was.
               '';
             };
+            hands = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              example = "models";
+              description = ''
+                The budget, in `budgets`, each machine is handed to lend its
+                own sessions from, its key with it, so their calls go
+                straight up from it rather than through this machine; or
+                null to carry every call through this machine. Its
+                `upstream` is read on the machine handed it, relative to
+                that machine's runtime folder, and a machine's own lend asks
+                by a budget's name, so the budget handed is the one it asks
+                by. A hand lapses 25 minutes after it was last sent, and
+                `mycelium lend cut` stops the machine lending from it at
+                once; the machine still knows the key, so only rotating it
+                recalls it. A machine handed one needs a `usd_a_day`.
+              '';
+            };
           };
         }
       );

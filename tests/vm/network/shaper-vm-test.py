@@ -98,7 +98,7 @@ def address(node_ip: str) -> str:
 
 def shaped(queues: list[Queue]) -> bool:
     """Say whether a link's queues are the shaper's HTB with its lanes beneath it."""
-    lanes = {("cake", "1:3"), ("fq_codel", "1:4"), ("cake", "1:5")}
+    lanes = {("cake", "1:3"), ("fq_codel", "1:4"), ("cake", "1:5"), ("cake", "1:6")}
     return ("htb", "root") in queues and lanes <= set(queues)
 
 
@@ -529,8 +529,8 @@ def test_pi_sessions(connection: Connection) -> None:
 
     The harness keeps /run/user/<uid>/pi/typed/<pid> while a pi runs a typed turn, so
     the shaper reads it through its sandbox. A send is run inside the window's cgroup, as
-    the window's own sockets are. The client's a-call-is-on says a call is on while
-    /run/call-is-on is there.
+    the window's own sockets are. The client's stand-in calls-heard says a call is on
+    while /run/call-is-on is there.
     """
     client = connection.client
     since = client.succeed("date +%s").strip()

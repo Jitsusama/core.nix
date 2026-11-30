@@ -55,7 +55,8 @@ pub(super) fn judged_whole(
     let mut built_again = |check: &str| again(check);
     let mut built_whole = |checks: &[String]| whole(checks);
     let mut judging = Judging {
-        named: &|_| BTreeMap::new(),
+        named: &|_| Some(BTreeMap::new()),
+        needs: &|_| Some(BTreeSet::new()),
         at_base: &mut base_build,
         again: &mut built_again,
         whole: &mut built_whole,
@@ -143,26 +144,52 @@ fn a_failed_derivation_is_placed_by_its_name_its_vm_run_or_what_nix_names_it() {
     let asked = std::cell::RefCell::new(Vec::new());
     let named = |checks: &[String]| {
         asked.borrow_mut().extend(checks.iter().cloned());
-        BTreeMap::from([("treefmt-check".to_owned(), "formatting".to_owned())])
+        Some(BTreeMap::from([(
+            "treefmt-check".to_owned(),
+            "formatting".to_owned(),
+        )]))
+    };
+    let unneeded = |_: &[String]| -> Option<BTreeSet<String>> {
+        panic!("nix was asked what checks need, though the riders added none")
     };
     assert_eq!(
-        checks_of(&failed, &built, &BTreeSet::new(), &named),
-        Some(
-            ["a-theme-changes-everything", "vm-pi", "formatting"]
-                .map(str::to_owned)
-                .to_vec()
-        )
+        checks_of(
+            &failed,
+            &built,
+            &BTreeSet::new(),
+            &asking(&named, &unneeded)
+        ),
+        Ok(["a-theme-changes-everything", "vm-pi", "formatting"]
+            .map(str::to_owned)
+            .to_vec()),
+        "a failed derivation wasn't placed by its name, its VM run or what nix names it"
     );
     assert_eq!(
         *asked.borrow(),
         ["formatting"],
         "nix was asked the names of checks already placed"
     );
-    let unnamed = |_: &[String]| BTreeMap::new();
+    let unknown = |_: &[String]| Some(BTreeMap::new());
     assert_eq!(
-        checks_of(&failed, &built, &BTreeSet::new(), &unnamed),
-        None,
+        checks_of(
+            &failed,
+            &built,
+            &BTreeSet::new(),
+            &asking(&unknown, &unneeded)
+        ),
+        Err(Unplaced::Unknown),
         "a failed derivation no check names was passed over, so the riders were excused for it"
+    );
+    let unnamed = |_: &[String]| -> Option<BTreeMap<String, String>> { None };
+    assert_eq!(
+        checks_of(
+            &failed,
+            &built,
+            &BTreeSet::new(),
+            &asking(&unnamed, &unneeded)
+        ),
+        Err(Unplaced::Unnamed),
+        "nix naming no check was taken for a failure no check builds"
     );
 }
 
@@ -285,7 +312,8 @@ fn mains_red_in_a_rule_the_riders_moved_is_theirs() {
     let mut built_again = passes;
     let mut built_whole = |_: &[String]| Gated::Passed;
     let mut judging = Judging {
-        named: &|_| BTreeMap::new(),
+        named: &|_| Some(BTreeMap::new()),
+        needs: &|_| Some(BTreeSet::new()),
         at_base: &mut base_build,
         again: &mut built_again,
         whole: &mut built_whole,
@@ -386,7 +414,13 @@ fn mains_formatting_red_is_never_mains() {
     let mut built_again = passes;
     let mut built_whole = |_: &[String]| Gated::Passed;
     let mut judging = Judging {
-        named: &|_| BTreeMap::from([("treefmt-check".to_owned(), "formatting".to_owned())]),
+        named: &|_| {
+            Some(BTreeMap::from([(
+                "treefmt-check".to_owned(),
+                "formatting".to_owned(),
+            )]))
+        },
+        needs: &|_| Some(BTreeSet::new()),
         at_base: &mut base_build,
         again: &mut built_again,
         whole: &mut built_whole,
@@ -717,4 +751,9 @@ fn only_a_plain_check_name_goes_into_nix() {
         "a name splicing an expression went into nix"
     );
     assert!(!plainly_named(""), "an empty name went into nix");
+}
+
+/// What nix is asked of checks, as `named` and `needs` answer.
+pub(super) fn asking<'a>(named: &'a Naming<'a>, needs: &'a Needing<'a>) -> Asked<'a> {
+    Asked { named, needs }
 }

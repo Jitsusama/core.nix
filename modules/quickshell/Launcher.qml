@@ -3315,9 +3315,9 @@ Scope {
     property real landedAt: 0
 
     // A landing a step left by itself had to guess, on a row other than
-    // the one Joel stepped in from (Held.onItsRow), or none: the next
-    // key, if it's Return, does nothing (the field's onAccepted, as
-    // Held.returnUnder says).
+    // the one Joel stepped in from (Held.onItsRow), or on that row until
+    // the selection leaves it, or none: the next key, if it's Return,
+    // does nothing (the field's onAccepted, as Held.returnUnder says).
     property var guessed: Held.unguessed()
 
     // A Return held under a guessed landing says so, and what another
@@ -3406,28 +3406,33 @@ Scope {
             .filter(key => key !== null);
     }
 
+    // Which way the foot goes, and where Return is dropped, is
+    // FootReturn.js's, where tests/safe-word-rows.qml holds it; the keys of
+    // each way are the launcher's own, since they read its state. A row
+    // whose thing has gone does nothing, so it says no key.
     function keysFor(choice) {
-        if (QueryKeys.paged(prompt.mode))
-            return drawerKeys(prompt.mode);
-        // A row whose thing has gone does nothing, so it says no key.
-        if (!choice || choice.gone)
-            return [];
+        return FootReturn.keysFor(choice, QueryKeys.paged(prompt.mode) ? prompt.mode : "",
+            visual, footWays);
+    }
+    readonly property var footWays: ({
+        drawerKeys: mode => drawerKeys(mode),
+        visualKeys: choice => visualKeys(choice),
+        rowKeys: choice => rowKeys(choice)
+    })
+
+    // Visual's foot, for the selection rather than the cursor row.
+    function visualKeys(choice) {
         // In visual, Return opens the selection's rows it can, by count,
         // and the rest is as normal's foot: :, d by the cursor row's ending,
         // y and Space ?, so the way to every key stays (VKCF3Z, 2026-11-05).
         // The colon is drawn furthest from Return, so it gives way first
         // where room is short: Space ? lists it, and d and y are what
         // visual is for.
-        if (visual) {
-            const hints = Words.field.hints ?? {};
-            const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
-            return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
-                [":", hints.commands ?? ""]]
-                .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
-        }
-        // A row whose Return does nothing says no Return, its other keys
-        // kept (FootReturn.js), as a safe-word stop with no link.
-        return FootReturn.keysOf(choice, rowKeys(choice));
+        const hints = Words.field.hints ?? {};
+        const opens = visualRows().filter(row => Catalogue.opens(row, commandNamed(row)));
+        return [["\u21b5", Operators.opensSaid(opens.length, Words.field.visual ?? {})],
+            [":", hints.commands ?? ""]]
+            .concat(operatorKeys(choice), [[hintKey("keys", "visual"), hints.keys ?? ""]]);
     }
 
     // A row's keys, as the foot says them outside a drawer and visual.
@@ -4509,7 +4514,7 @@ Scope {
             ask: collection.ask,
             lead: collection.glyph,
             leadHue: "voice",
-            verbs: () => source.everything()
+            verbs: () => root.everythingOf(source)
         };
         // A collection with a plate of its own, as Now's moment is
         // (Now.qml), shows it beside its row: by `placePlate` alone, since
@@ -5714,8 +5719,10 @@ Scope {
     // way to what was found since, and goes (Steady.js's standing).
     function steadied(found, gaveWay) {
         const shown = Steady.standing(matches, gaveWay === true);
-        const renamed = shown.filter(row => !row.gone && onOffer(row.key)
-            && !found.some(one => one.key === row.key)).map(row => onOffer(row.key));
+        // As onOffer finds each, but indexed once, so a change to one row
+        // isn't a walk of every row offered for every row shown.
+        const renamed = Steady.renamed(shown, found,
+            held.length > 0 ? Steady.onOfferIn(offered) : key => keyed[key]);
         if (!holdingRows) {
             waitingRows = 0;
             return Steady.kept(shown, found.concat(renamed), pairedId);
@@ -6133,6 +6140,16 @@ Scope {
     // before the rows read from them (choices, partsOfRows) have heard;
     // each source heard is made again once, in the order heard.
     property var refreshing: []
+    // While a refresh says its places again (refreshDue), each place's
+    // rows as it first listed them, so the step it makes again, the rows
+    // the step offers and the search over them read one listing
+    // (Steady.js's listedOnce); null between refreshes.
+    property var refreshListed: null
+    // A place's rows, all it holds, listed once a refresh (refreshListed).
+    function everythingOf(source) {
+        return Steady.listedOnce(refreshListed, { source, kind: "everything" },
+            () => source.everything(), held);
+    }
     // The source `enter` steps into, only while it puts the step in
     // `held`, when no step held that source before (Wanted.readByStep).
     property var newlyHeld: null
@@ -6481,32 +6498,42 @@ Scope {
         // not once each: at home, sessions and people changing together
         // composed it twice a refresh (keeps-up, 48 times in 46 refreshes,
         // 2026-11-09).
-        const done = due.map(source => {
-            const startedAt = Date.now();
-            const started = KeyTimes.now();
-            // One source that throws leaves the rest still refreshed, and
-            // says so, rather than leaving them waiting for a next change.
-            // What it changed before it threw is shown again, so the list
-            // never shows a step it may have left.
-            let shown = false;
-            let threw = false;
-            try {
-                shown = refreshNow(source);
-            } catch (error) {
-                threw = true;
-                console.warn(`launcher: refreshing ${source.settings.name} failed: `
-                    + Thrown.shown(error));
+        // And each place said again is listed once for all of it, so a
+        // change in Agents held open lists its sessions once, not three
+        // times (refreshListed), and only while it's said again, so no
+        // listing outlives the refresh, however it ends.
+        refreshListed = { due: due, listed: [] };
+        let done = [];
+        try {
+            done = due.map(source => {
+                const startedAt = Date.now();
+                const started = KeyTimes.now();
+                // One source that throws leaves the rest still refreshed, and
+                // says so, rather than leaving them waiting for a next change.
+                // What it changed before it threw is shown again, so the list
+                // never shows a step it may have left.
+                let shown = false;
+                let threw = false;
+                try {
+                    shown = refreshNow(source);
+                } catch (error) {
+                    threw = true;
+                    console.warn(`launcher: refreshing ${source.settings.name} failed: `
+                        + Thrown.shown(error));
+                }
+                // Asked first, so its name isn't built for every source with
+                // nothing listening, as the one fixed name below needn't be.
+                if (spansHeard)
+                    feltSpan(`${source.settings.name} changing`, started);
+                return { source, startedAt, shown, threw, tookMs: KeyTimes.now() - started };
+            });
+            if (done.some(one => one.shown || one.threw)) {
+                const reshown = KeyTimes.now();
+                reshow(held.length);
+                feltSpan("showing again", reshown);
             }
-            // Asked first, so its name isn't built for every source with
-            // nothing listening, as the one fixed name below needn't be.
-            if (spansHeard)
-                feltSpan(`${source.settings.name} changing`, started);
-            return { source, startedAt, shown, threw, tookMs: KeyTimes.now() - started };
-        });
-        if (done.some(one => one.shown || one.threw)) {
-            const reshown = KeyTimes.now();
-            reshow(held.length);
-            feltSpan("showing again", reshown);
+        } finally {
+            refreshListed = null;
         }
         for (const one of done)
             updateDrawn(one.source.settings.name, one.shown, begun);
@@ -11477,8 +11504,9 @@ Scope {
     // so the Keyboard's keyboards aren't below a hundred keys; a part it
     // lists itself is listed once, where it lists it (Parts.js).
     function listedWhole(from) {
-        return Parts.withParts(from.everything(), partsOf(from),
-            Words.of(from.settings.name).lead === "parts");
+        return Steady.listedOnce(refreshListed, { source: from, kind: "whole" },
+            () => Parts.withParts(everythingOf(from), partsOf(from),
+                Words.of(from.settings.name).lead === "parts"), held);
     }
 
     // A kept place whose rows its source lists afresh (`keptListed`), as
@@ -11803,6 +11831,8 @@ Scope {
         // takes forever to load).
         let lapped = KeyTimes.now();
         const parts = { before: open && openAsked >= 0 ? lapped - openAsked : 0 };
+        if (open)
+            leaveOpeningRoom();
         // A link's hold on the first keys lasts only the opening it made,
         // and a key listed without answers is late only while its
         // opening waits on them: kept, the next unheld answer, maybe hours
@@ -12110,18 +12140,31 @@ Scope {
     property var openWorkedClocks: null
     property var openingsTimed: []
     property int openingsDrawn: 0
+    // Leaves the opening's room over the one left while shut, as an opening
+    // is asked and again as `open` turns, since a walk from outside (a
+    // link, the terminal, the catalogue's run) opens without an ask and
+    // would otherwise open on shutRoom (#7587's council, 2026-11-29). A
+    // second ask moves no ceiling (heap.h's leaveRoom). An idle collection
+    // still running from before a closing whose own collection hasn't come
+    // yet leaves no room of its own over this one (idleCycleEnded). What
+    // the time shut cost is said at the first of them (shutFrom).
+    function leaveOpeningRoom() {
+        if (shutFrom !== null) {
+            console.info(Collector.shutSaid(shutFrom, KeyTimes.now(), Heap.collected(),
+                Heap.standing().chunks));
+            shutFrom = null;
+        }
+        Heap.leaveRoom(openingRoom);
+        if (idleCycle !== null && idleCycle.end < 0)
+            idleCycle = Object.assign({}, idleCycle, { leaves: false });
+    }
     function askedToOpen() {
         toldFromOutside += 1;
         // A chord into a place while it's open asks here and does the
         // place's work without opening again, so it counts as heard.
         idleShown = KeyTimes.now();
         if (!open && !opening) {
-            Heap.leaveRoom(openingRoom);
-            // An idle collection still running from before a closing whose
-            // own collection hasn't come yet leaves no room of its own over
-            // this one (idleCycleEnded).
-            if (idleCycle !== null && idleCycle.end < 0)
-                idleCycle = Object.assign({}, idleCycle, { leaves: false });
+            leaveOpeningRoom();
             openAskedHeap = Heap.standing();
             idleChunksFrom = openAskedHeap.chunks;
             openAsked = KeyTimes.now();
@@ -13341,18 +13384,20 @@ Scope {
     // resident, and freed but kept, since only the shell can read it and
     // its memory outside the heap is the larger part (heap.cpp).
     property bool collectDue: false
-    // How many megabytes the heap may grow by after the closing's
-    // collection before a miss in its free lists starts the collector
-    // again. Qt starts one at any miss while what's held is over twice
-    // what's live, which it always is once the launcher has closed, so
+    // How many megabytes the heap may grow by, from an opening's ask to its
+    // closing's collection, before a miss in its free lists starts the
+    // collector; the closing then leaves shutRoom. Qt starts one at any
+    // miss while what's held is over twice what's live, which it always is
+    // once the launcher has closed, so
     // Emoji's openings ran one to six passes, 47 to 204 ms of them, and
     // this leaves what the opening makes to the next closing's collection
     // (modules/quickshell/heap/heap.cpp). An opening grows what's held by
     // about 1 MB, so 32 is ample, and bounds what a launcher left open
-    // long may grow by before it collects. It's left again as an opening
-    // is asked, since what the shell makes while the launcher is shut can
-    // use the closing's room up: the lab's openings then began a collection
-    // of their own, 236 to 377 ms of it (cycle-r1, 2026-11-14). The heap
+    // long may grow by before it collects. It's left as an opening is
+    // asked, not at the closing, since what the shell makes while the
+    // launcher is shut can use a closing's room up: the lab's openings then
+    // began a collection of their own, 236 to 377 ms of it (cycle-r1,
+    // 2026-11-14). The heap
     // leaves room after every collection that ends later too, but no more
     // than twice the room past what its chunks held at the first ask since
     // one ended, and twice what its sweeps kept beyond what the last kept
@@ -13362,13 +13407,29 @@ Scope {
     // against where the collector would start, weighed before it collects,
     // so whether 32 is still ample is read there.
     readonly property real openingRoom: 32
+    // The room left while the launcher is shut, from the closing's
+    // collection to the next ask. Qt never moves what survives, so chunks
+    // the heap takes while shut stay held once a few survivors land in
+    // them: with the opening's 32 MB left over shut hours, Joel's shell
+    // grew from 201 to 311 MB held at 66 to 82 MB live in three hours,
+    // each closing finding about a room's worth of new chunks and
+    // emptying 3 to 9 MB of them (2026-11-29). A few megabytes keep Qt
+    // from collecting at every miss, as it would with none, while a
+    // collection while shut comes before much new heap is taken. The
+    // opening still asks its own room, so its allocations start none.
+    readonly property real shutRoom: 4
+    // Where the last closing's collection left the heap, read as the next
+    // opening is asked, or opens unasked, to say what the time shut cost
+    // (Collector.shutSaid).
+    property var shutFrom: null
     // While the launcher is open and nobody's at it, it collects once its
     // chunks have grown far enough past where the room was last left, at
     // the ask or its last such collection, so a long opening's collection
-    // comes between keys rather than inside one, and leaves the room again
-    // as collectClosed does (Collector.idleCollectionDue says when, and why
-    // then). KeyTimes hears every key, click and scroll however it reaches
-    // the launcher, so nothing here marks them, but not the chord that
+    // comes between keys rather than inside one, and leaves the opening's
+    // room again, where collectClosed leaves shutRoom
+    // (Collector.idleCollectionDue says when, and why then). KeyTimes hears
+    // every key, click and scroll however it reaches the launcher, so
+    // nothing here marks them, but not the chord that
     // opens it, a chord into a place while it's open, nor : in a viewer,
     // so its being shown and every ask count as heard too (idleShown).
     // Never while it opens or parts, nor until the opening's felt record
@@ -13426,9 +13487,9 @@ Scope {
         }
     }
     // An idle collection has ended, by its own slices or finished by what
-    // `finishedBy` names, so it leaves the room once, unless the room was
-    // left over it since by an ask or a closing (`leaves`), whose own room
-    // it would leave again, and says its line. Heard again for the same
+    // `finishedBy` names, so it leaves the opening's room once, unless a
+    // room was left over it since by an ask or a closing (`leaves`), whose
+    // own room, the opening's or shutRoom, stands, and says its line. Heard again for the same
     // one, as its end is heard after a closing finished it, it does nothing.
     function idleCycleEnded(finishedBy) {
         const cycle = idleCycle;
@@ -13466,8 +13527,10 @@ Scope {
         if (idleCycle !== null && idleCycle.end < 0)
             idleCycle = Object.assign({}, idleCycle, { leaves: false });
         gc();
-        Heap.leaveRoom(openingRoom);
+        Heap.leaveRoom(shutRoom);
         idleCycleEnded(reached.collecting ? "its closing" : "");
+        shutFrom = { at: KeyTimes.now(), collected: Heap.collected(),
+            chunks: Heap.standing().chunks };
         const collected = KeyTimes.now();
         const weight = Heap.weigh();
         const allocator = Heap.allocator();
@@ -13536,7 +13599,7 @@ Scope {
     // against 85 live at 09:00 on 17 Nov, in lines that called it all
     // live), so the first says what was made since the last sweep, and only
     // the second what's live (heap.cpp). The collection between them leaves
-    // the opening's room again, as the closing's does, and says how long it
+    // shutRoom again, as the closing's does, and says how long it
     // took, since a key pressed in those 200 or so milliseconds waits for
     // them, once an hour; no opening can begin between the three, which run
     // in one turn of the shell's thread. Mid-collection it counts nothing,
@@ -13561,7 +13624,7 @@ Scope {
             root.censusDue = KeyTimes.now() + 60 * 60 * 1000;
             const began = KeyTimes.now();
             gc();
-            Heap.leaveRoom(root.openingRoom);
+            Heap.leaveRoom(root.shutRoom);
             const took = Math.round(KeyTimes.now() - began);
             const live = Heap.census(12);
             console.info(`launcher: what's there before collecting, 5 s after a closing's`
@@ -15186,9 +15249,13 @@ Scope {
                             // Timed from the press, on its own clock, so
                             // a doubled Return is told by when it was
                             // pressed, not when the shell got to it.
+                            // The selection is read by key as the Return
+                            // comes, as a find searching again since the
+                            // leave may have taken the step's row.
                             const under = Held.returnUnder(root.guessed, {
                                 keys: prompt.keysTaken,
-                                at, depth: root.held.length, asking: !!root.asking
+                                at, depth: root.held.length, asking: !!root.asking,
+                                selected: one ? root.steadyId(one) : ""
                             }, Options.keyTiming.wait);
                             const broken = root.guessed.broken;
                             root.guessed = under.next;

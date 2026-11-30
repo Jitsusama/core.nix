@@ -8,6 +8,7 @@
     homeModules.prompt
     homeModules.git
     homeModules.repos
+    homeModules.omni
     homeModules.system
     homeModules.bat
     homeModules.delta

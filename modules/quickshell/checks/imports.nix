@@ -43,7 +43,10 @@
   "ModeMarks.js" = [ "QueryKeys.js" ];
   "Niri.qml" = [ "NiriRecords.js" ];
   "NoiseCancelling.qml" = [ "launcher/ByEar.js" ];
-  "NoticeLine.qml" = [ "NoticeLine.js" ];
+  "NoticeLine.qml" = [
+    "Asks.js"
+    "NoticeLine.js"
+  ];
   "NoticeRow.qml" = [ "Columns.js" ];
   "Pasting.qml" = [ "Pasting.js" ];
   "PiSource.qml" = [ "PiSource.js" ];

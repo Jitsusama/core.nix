@@ -1114,24 +1114,66 @@ pub(crate) fn owner_of(
     test: &str,
     tests: &[String],
 ) -> Option<u64> {
+    owner_read(world, base, head, test, tests).0
+}
+
+/// `owner_of`, and the first of what couldn't be read while looking: the
+/// merges git couldn't list, a merge whose parent it couldn't read, or a
+/// derivation that didn't evaluate at a merge, which leaves that merge
+/// unjudged. The train tells a search that couldn't look from one that
+/// looked and found no merge owning the test; the watch reads only the
+/// owner, as ever.
+pub(crate) fn owner_read(
+    world: &dyn World,
+    base: &str,
+    head: &str,
+    test: &str,
+    tests: &[String],
+) -> (Option<u64>, Option<String>) {
+    let unread = std::cell::RefCell::new(None);
+    let note = |why: String| {
+        unread.borrow_mut().get_or_insert(why);
+    };
     let other = tests.iter().find(|other| family(other) != family(test));
-    let merges = world.merges(base, head).ok()?;
-    merges.iter().rev().find_map(|merge| {
-        let before = world.parent(merge).ok()?;
-        let everything = other.is_some_and(|other| moved(world, merge, &before, other));
-        (moved(world, merge, &before, test) && !everything)
+    let merges = match world.merges(base, head) {
+        Ok(merges) => merges,
+        Err(why) => return (None, Some(format!("git couldn't list the merges: {why}"))),
+    };
+    let owner = merges.iter().rev().find_map(|merge| {
+        let before = world
+            .parent(merge)
+            .map_err(|why| {
+                note(format!(
+                    "git couldn't read {}'s parent: {why}",
+                    short(merge)
+                ));
+            })
+            .ok()?;
+        let moves = |which: &str| {
+            moved(world, merge, &before, which).unwrap_or_else(|why| {
+                note(format!(
+                    "{which} didn't evaluate at {}: {why}",
+                    short(merge)
+                ));
+                false
+            })
+        };
+        let everything = other.is_some_and(|other| moves(other));
+        (moves(test) && !everything)
             .then(|| pr_of(&world.subject(merge)))
             .flatten()
-    })
+    });
+    (owner, unread.into_inner())
 }
 
 /// Whether `merge` moved `test`'s derivation from the commit `before` it,
-/// or added the test.
-fn moved(world: &dyn World, merge: &str, before: &str, test: &str) -> bool {
+/// or added the test; why not where its derivation at `merge` didn't
+/// evaluate.
+fn moved(world: &dyn World, merge: &str, before: &str, test: &str) -> Result<bool, String> {
     match (world.drv(merge, test), world.drv(before, test)) {
-        (Ok(now), Ok(was)) => now != was,
-        (Ok(_), Err(_)) => true,
-        (Err(_), _) => false,
+        (Ok(now), Ok(was)) => Ok(now != was),
+        (Ok(_), Err(_)) => Ok(true),
+        (Err(why), _) => Err(why),
     }
 }
 

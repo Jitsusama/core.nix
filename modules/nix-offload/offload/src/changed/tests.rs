@@ -64,6 +64,29 @@ fn run_in(home: &Path, command: &str, given: &str) -> bool {
 }
 
 #[test]
+fn a_builder_keeping_a_bases_tree_alone_keeps_the_base() {
+    let home = tempfile::tempdir().expect("no folder for a home");
+    let asking = keeps_base_or_tree("abc123", Some("def456"), "x86_64-linux")
+        .expect("a plain base and tree refused");
+    assert!(
+        !run_in(home.path(), &asking, ""),
+        "a builder keeping nothing kept the base"
+    );
+    let trees = home.path().join(".cache/changed-checks/trees");
+    fs::create_dir_all(&trees).expect("no folder for trees");
+    fs::write(trees.join("def456-x86_64-linux.json"), "{}").expect("the tree wasn't kept");
+    assert!(
+        run_in(home.path(), &asking, ""),
+        "a builder keeping the base's tree didn't keep the base"
+    );
+    assert_eq!(
+        keeps_base_or_tree("abc123", Some("def; rm"), "x86_64-linux"),
+        keeps_base("abc123", "x86_64-linux"),
+        "a tree the shell would read as more was asked"
+    );
+}
+
+#[test]
 fn a_kept_base_is_taken_in_whole_and_never_over_one_kept() {
     let home = tempfile::tempdir().expect("no folder for a home");
     let read = reading_kept("abc123", "x86_64-linux", "json").expect("a plain base refused");

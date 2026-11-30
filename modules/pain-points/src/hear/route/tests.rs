@@ -268,6 +268,66 @@ fn a_hub_gives_the_narrowest_subjects_least_held_live_holder_never_one_refused()
     );
 }
 
+/// Only his words said where he wasn't in the void are kept in the misses
+/// ledger, and only his words are followed to a landing, so a finding
+/// tells each pain's owner how that pain closes; on 29 November an owner
+/// told to close a stall with `test --miss` found no line.
+#[test]
+fn each_pain_is_told_how_it_closes_and_only_ledgered_words_by_test_miss() {
+    let cells = cells(SESSIONS);
+    let words = pain("s-live", "e1", "why is the dock slow", 1);
+    let mut voided = pain("s-ended", "e2", "why is the bar slow", 1);
+    voided.void = true;
+    let mut stall = pain("s-live", "turn-1", "a turn of 391 s lost him 120 s", 1);
+    stall.kinds = vec![stalled::KIND.into()];
+    let close = "pain-points test --miss AT";
+    let landing = "reply to this with \"merged at\"";
+    let unkept = "What he said in the void has no misses line";
+    let answer = "A stall has no misses line";
+
+    let stalled = finding(&[&stall], &cells, 0);
+    assert!(
+        !stalled.contains(close),
+        "a stall's owner was told to close a misses line: {stalled}"
+    );
+    assert!(
+        !stalled.contains(landing),
+        "a stall's owner was told to wait on a landing: {stalled}"
+    );
+    assert!(
+        stalled.contains(answer),
+        "a stall's owner wasn't told its answer settles it: {stalled}"
+    );
+    let mut void_stall = stall.clone();
+    void_stall.void = true;
+    let void_stalled = finding(&[&void_stall], &cells, 0);
+    assert!(
+        void_stalled.contains(answer) && !void_stalled.contains(unkept),
+        "a stall in the void was told as his words in the void: {void_stalled}"
+    );
+    let said = finding(&[&words], &cells, 0);
+    assert!(
+        said.contains(close) && said.contains(landing),
+        "his words' owner wasn't told how they close: {said}"
+    );
+    assert!(
+        !said.contains(answer) && !said.contains(unkept),
+        "his words' owner was told of pains it wasn't sent: {said}"
+    );
+    let void = finding(&[&voided], &cells, 0);
+    assert!(
+        !void.contains(close) && void.contains(landing) && void.contains(unkept),
+        "words in the void were given a misses line to close: {void}"
+    );
+    let both = finding(&[&words, &voided, &stall], &cells, 0);
+    assert!(
+        [close, landing, unkept, answer]
+            .iter()
+            .all(|s| both.contains(s)),
+        "a finding of all three didn't say how each closes: {both}"
+    );
+}
+
 #[test]
 fn a_finding_is_short_carries_links_and_asks_for_a_time() {
     let cells = cells(SESSIONS);

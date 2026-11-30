@@ -485,6 +485,48 @@ in
       }
     ];
 
+  # Every account's session keeps whether a call is on in its runtime
+  # folder, where the shaper reads it (src/heard.rs in modules/calls says
+  # why). It's the shaper's own need, so the shaper brings it for every
+  # account, rather than a home module an account might lack and leave
+  # the shaper unsure for good. It follows PipeWire, as wifid-calls
+  # does, since it has nothing to read without it. The session starts it,
+  # since a PipeWire socket listening unstarted would otherwise leave the
+  # shaper unsure for good (round 4's F91), and its dump reaches PipeWire
+  # through that socket, which starts PipeWire. It's a person's, so not a
+  # system account's lingering manager's, where it would start a PipeWire
+  # nobody uses (round 3's F58). It names no PipeWire unit to bind to or
+  # require: systemd queues those before it checks ConditionUser, so a
+  # system account's manager would start PipeWire all the same (round 5's
+  # F116). When PipeWire goes, its dump ends, and it comes back every 2s
+  # with no limit to strand it, starting PipeWire again by its socket.
+  config.systemd.user.services.calls-heard = {
+    description = "Keeps whether a call is on where the shaper reads it";
+    after = [ "pipewire.service" ];
+    wantedBy = [ "default.target" ];
+    unitConfig = {
+      ConditionUser = "!@system";
+      StartLimitIntervalSec = 0;
+    };
+    serviceConfig = {
+      ExecStart = "${callIsOn}/bin/calls-heard";
+      Restart = "always";
+      RestartSec = 2;
+    };
+  };
+
+  # A switch starts no new user unit in a session already running, so
+  # the shaper would be unsure until the next login; each session's
+  # activation, which a switch runs, starts it, and ConditionUser keeps it
+  # out of system accounts' (round 3's F75). It starts rather than
+  # restarts, since a fresh calls-heard says no call until a recording has
+  # lasted, which would flap a call on at every switch (round 5's F118);
+  # a changed one is taken up at the next login instead. It never fails
+  # the switch.
+  config.system.userActivationScripts.calls-heard = ''
+    ${config.systemd.package}/bin/systemctl --user --no-block start calls-heard.service || true
+  '';
+
   # The shaper makes the IFBs it needs, one per link; the module's own two
   # would only sit there.
   config.boot.extraModprobeConfig = "options ifb numifbs=0";
@@ -522,8 +564,11 @@ in
     # overnight, found it as good or better on every bar, and a boot that
     # left it off left agents' uploads filling the router's queue until
     # someone started it. One that never named it isn't shaped by an
-    # update. A switch never starts a shaper someone stopped, so
-    # `systemctl stop shaper` stays the way to turn it off. The round
+    # update. A switch starts every unit its targets want that isn't
+    # running, so one stopped by hand starts again at the next switch, as
+    # at 11:45 on 29 November; a machine keeps it off across switches by
+    # naming no controller, and `systemctl stop shaper` turns it off only
+    # until then. The round
     # trip's controller, which set rates from pings, is gone: five faults
     # in four days came from guessing whose queue a round trip shows, and
     # on 3 November it held a 312 Mbit/s download at 81.
@@ -539,10 +584,10 @@ in
     before = [ "network-pre.target" ];
     after = [ "nftables.service" ];
     requires = [ "nftables.service" ];
-    # While a-call-is-on says a call is on, an app's UDP goes as video
-    # (shaper.nft says why).
+    # While an account's calls-heard says a call is on, an app's UDP goes
+    # as video (shaper.nft says why); the shaper reads its file, and runs
+    # nothing as the account.
     path = [
-      callIsOn
       config.systemd.package
       pkgs.iproute2
       pkgs.iputils
@@ -591,16 +636,14 @@ in
       # its mode, and it's the only part of the accounts' folders shown.
       # What's there is the account's, so a link isn't followed, at most
       # 16 names are read, and a name nft could misread is left out.
-      # a-call-is-on reads each account's PipeWire as that account, so it
-      # takes a uid and a gid to drop to. Without them it couldn't answer
-      # once, so a call made outside Meet never went as video and typed
-      # turns never did either.
+      # Whether a call is on is read the same way, from the calls-heard
+      # file each account's own user service keeps there (above), so the
+      # shaper never becomes an account: asking PipeWire itself took a uid
+      # and a gid to drop to, the means to act as anyone.
       CapabilityBoundingSet = [
         "CAP_NET_ADMIN"
         "CAP_NET_RAW"
         "CAP_DAC_READ_SEARCH"
-        "CAP_SETUID"
-        "CAP_SETGID"
       ];
       NoNewPrivileges = true;
       ProtectSystem = "strict";
