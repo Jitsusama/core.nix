@@ -3719,7 +3719,9 @@ itself must carry a signature of the one key the node was started
 with, `mycelium node --take-key NAME:KEY`, as nix writes a key it
 trusts, with no space in it. The node asks nix of the path alone with
 that key alone trusted (`nix store verify --sigs-needed 1 --option
-trusted-public-keys NAME:KEY`), after it has fetched it and before
+trusted-public-keys NAME:KEY --option secret-key-files ''`, the last
+since nix also trusts what the machine's own signing keys would
+sign), after it has fetched it and before
 the check of all it needs above, and a node started with no such key
 refuses every take of mycelium before nix runs. A unit starts
 whichever build its link names, and a build from before takes refuses
@@ -3752,10 +3754,14 @@ the machine: make `links/mycelium` a link to what
 link away where there is none, for the image's own mycelium; see that
 no `links/mycelium.was` is left, and restart the node.
 
-The node has nix root the build
+While it checks the path the node has nix root it as
+`links/mycelium.fetched` (`nix-store --add-root`), which it takes
+away once the check ends. Only where every check passed does it
+have nix root the build
 the link names as `links/mycelium.before`, and the build taken as
-`links/mycelium.taken` (`nix-store --add-root`), since nix collects
-a build nothing roots. It makes `links/mycelium.was` a link to the
+`links/mycelium.taken`, since nix collects
+a build nothing roots, so a build refused moves neither. It makes
+`links/mycelium.was` a link to the
 build the link named, or to the build the node runs where there was
 no link, or to `none` where that is no build of the store. Then it
 points the link at the path, by a sibling link moved over it,

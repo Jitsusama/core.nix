@@ -417,9 +417,9 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
     }
 }
 
-/// Fetches `take`'s build, held against nix's collection as the build
-/// the link names now is, points the node's link at it and asks the
-/// node to restart on it, answering that it does.
+/// Fetches `take`'s build and checks it, has nix hold it and the build
+/// the link names now against its collection, points the node's link
+/// at it and asks the node to restart on it, answering that it does.
 async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     let path = take.path.display();
     let Some(key) = given.key.as_deref() else {
@@ -437,25 +437,16 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     }
     std::fs::create_dir_all(&given.links)
         .map_err(|error| format!("{} can't be made: {error}", given.links.display()))?;
-    if let Some(named) = pointed::named(&given.links) {
-        let root = given.links.join(pointed::BEFORE);
-        let rooted = [
-            OsStr::new("--add-root"),
-            root.as_os_str(),
-            OsStr::new("--realise"),
-        ];
-        if let Err(why) = said(&given.realise, &rooted, &named, "hold").await {
-            // A link pointed by hand may name what nix can't hold.
-            eprintln!("mycelium: {why}; it is taken from all the same");
-        }
-    }
-    let root = given.links.join(pointed::TAKEN);
-    fetched(given, &take.path, Some(&root), Some(key)).await?;
     let ran = build_of(&given.store, &given.runs);
-    let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0);
-    // Before its own program is asked anything: the floor only reads.
-    floor(&take.path, ran.as_deref(), now)?;
-    takes_builds(&take.path).await?;
+    // Held apart while it is checked, so a build refused moves no root
+    // of the node's, and is held by nothing once it is.
+    let apart = given.links.join(pointed::FETCHED);
+    let passed = match passes(given, &take.path, (&apart, key), ran.as_deref()).await {
+        Ok(()) => held(given, &take.path).await,
+        refused => refused,
+    };
+    let _ = std::fs::remove_file(&apart);
+    passed?;
     pointed::point(&given.links, &take.path, ran.as_deref()).map_err(|error| {
         format!(
             "{} couldn't be pointed at {path}: {error}",
@@ -468,6 +459,51 @@ async fn mycelium(given: &Given, take: &Take) -> Result<Value, String> {
     let restarting = Taken::now(take, RESTARTING, None).value();
     (given.restart)();
     Ok(restarting)
+}
+
+/// Fetches the build of mycelium at `path`, held by the root `apart`
+/// while it is looked at, and says why it isn't one to take, if it
+/// isn't: nix doesn't find it signed by `key`, or all it needs signed;
+/// its revision is below the floor the build `ran` sets, or too far
+/// ahead; or it doesn't say it takes builds.
+async fn passes(
+    given: &Given,
+    path: &Path,
+    (apart, key): (&Path, &str),
+    ran: Option<&Path>,
+) -> Result<(), String> {
+    fetched(given, path, Some(apart), Some(key)).await?;
+    let now = u64::try_from(jiff::Timestamp::now().as_second()).unwrap_or(0);
+    // Before its own program is asked anything: the floor only reads.
+    floor(path, ran, now)?;
+    takes_builds(path).await
+}
+
+/// Has nix hold, against its collection, the build the node's link
+/// names now, as the build before the one taken, and then the build at
+/// `path`, as the one taken: in that order, so the build the node runs
+/// is never held by neither.
+async fn held(given: &Given, path: &Path) -> Result<(), String> {
+    if let Some(named) = pointed::named(&given.links) {
+        let root = given.links.join(pointed::BEFORE);
+        if let Err(why) = said(&given.realise, &held_by(&root), &named, "hold").await {
+            // A link pointed by hand may name what nix can't hold.
+            eprintln!("mycelium: {why}; it is taken from all the same");
+        }
+    }
+    let root = given.links.join(pointed::TAKEN);
+    said(&given.realise, &held_by(&root), path, "hold")
+        .await
+        .map(|_| ())
+}
+
+/// What nix's store is asked with to fetch a path and hold it by `root`.
+fn held_by(root: &Path) -> [&OsStr; 3] {
+    [
+        OsStr::new("--add-root"),
+        root.as_os_str(),
+        OsStr::new("--realise"),
+    ]
 }
 
 /// The build in `store` that holds the program `runs`, if one does.
@@ -580,17 +616,16 @@ async fn fetched(
     key: Option<&str>,
 ) -> Result<(), String> {
     let realise: Vec<&OsStr> = match root {
-        Some(root) => vec![
-            OsStr::new("--add-root"),
-            root.as_os_str(),
-            OsStr::new("--realise"),
-        ],
+        Some(root) => held_by(root).to_vec(),
         None => vec![OsStr::new("--realise")],
     };
     said(&given.realise, &realise, path, "fetch").await?;
     if let Some(key) = key {
+        // Nix also trusts what the machine's own signing keys would
+        // sign, so it is told it has none: the one key alone counts.
         let by_key = ["store", "verify", "--sigs-needed", "1", "--option"];
         let by_key = by_key.into_iter().chain(["trusted-public-keys", key]);
+        let by_key = by_key.chain(["--option", "secret-key-files", ""]);
         let by_key: Vec<&OsStr> = by_key.map(OsStr::new).collect();
         let name = key.split_once(':').map_or(key, |(name, _)| name);
         let could = format!("find a signature of {name} on");

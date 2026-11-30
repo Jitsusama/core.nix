@@ -22,7 +22,10 @@
 //! Nix collects a build nothing roots, and a link in a state folder
 //! roots none. So a take has nix make two roots beside the link,
 //! [`BEFORE`] naming the build the link named and [`TAKEN`] the build
-//! taken, and whichever the link ends up naming is held.
+//! taken, and whichever the link ends up naming is held. Both are made
+//! only once the build has passed every check, so a build refused
+//! moves neither; while it is checked it is held by [`FETCHED`], which
+//! is taken away once the check ends either way.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -36,6 +39,10 @@ pub const BEFORE: &str = "mycelium.before";
 
 /// The name beside it of nix's root for the build taken last.
 pub const TAKEN: &str = "mycelium.taken";
+
+/// The name beside it of nix's root for a build while a take checks
+/// it, there only as long as the check runs.
+pub const FETCHED: &str = "mycelium.fetched";
 
 /// The name beside it of the link to the build it named before a take
 /// that has yet to prove itself.
