@@ -23,6 +23,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::{Deserialize, Serialize};
 
+use crate::forage;
 use crate::record::{Session, State};
 use crate::wire::By;
 
@@ -40,13 +41,15 @@ const PIS_FOLDERS: [&str; 2] = ["/run/current-system/sw/bin/", "/etc/profiles/pe
 /// look like a session brought back.
 const RESUMING: [&str; 1] = ["--session"];
 
-/// The most sessions one cell may start in an hour.
-pub const CELL_AN_HOUR: usize = 8;
+/// The most sessions one cell may start in an hour: room for a hub
+/// starting its lanes in an hour, since a cell that sends each piece to a
+/// cloud room outgrew eight.
+pub const CELL_AN_HOUR: usize = 32;
 
 /// The most sessions agents together may start through one node in an
-/// hour: room for eight cells' whole hours at once, since a realm with a
-/// dozen cloud machines to start on outgrew four.
-pub const NODE_AN_HOUR: usize = 64;
+/// hour: room for sixteen cells' whole hours at once, since a realm
+/// whose cells start their work in cloud rooms outgrew eight.
+pub const NODE_AN_HOUR: usize = 128;
 
 /// What a refusal of an agent's start, while the person's stop stands,
 /// ends by telling it to do: only the person lifts it, and an agent is
@@ -73,8 +76,15 @@ pub const UNTOLD_FOR_AN_AGENT: &str =
 /// node in an hour uncounted: past it, each counts as new work. A
 /// machine's sessions coming back after a restart fit within it, and an
 /// agent that ends the sessions it starts to bring them back free gains
-/// at most this many an hour beside the [`NODE_AN_HOUR`].
-pub const RESUMED_AN_HOUR: usize = 128;
+/// at most this many an hour beside the [`NODE_AN_HOUR`]. It is set on
+/// its own, past the node's number, so a wave past that still comes
+/// back whole, and raising the node's pace widens it only by a choice.
+pub const RESUMED_AN_HOUR: usize = 256;
+
+const _: () = assert!(
+    NODE_AN_HOUR == 128 && RESUMED_AN_HOUR == 256 && CELL_AN_HOUR == 32,
+    "PROTOCOL.md tells clients these numbers, so change it with them"
+);
 
 /// How long after a start that brings a session back a second is
 /// refused, in milliseconds: the first may still be on its way, its pi
@@ -190,6 +200,18 @@ pub struct Kept {
     /// it for the cell its own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
+    /// What its cell is called on the map in place of its window's name,
+    /// as the start named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The cell its asker named as owning the work, by its address, its
+    /// word alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner: Option<String>,
+    /// The quest its starter worked on as it asked, by id, as that
+    /// session's presence said: none where no session was proven to ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quest: Option<String>,
 }
 
 /// Whether no ask joined a start, so its line says nothing of it.
@@ -202,6 +224,35 @@ fn is_none_joined(joined: &u32) -> bool {
 }
 
 impl Kept {
+    /// A line for `asked`, asked by `by` at `at`, keeping what its ask
+    /// says of itself and nothing of what the node judged of it: no
+    /// starter, quest, session it brings back or outcome yet.
+    #[must_use]
+    pub fn asked(at: i64, by: By, asked: &crate::wire::Start) -> Self {
+        Self {
+            at,
+            by,
+            started_by: None,
+            folder: asked.folder.clone(),
+            program: asked.command.first().cloned(),
+            resumes: None,
+            reopens: None,
+            carried: None,
+            machine: None,
+            held: None,
+            failed: None,
+            refused: None,
+            once: None,
+            joined: 0,
+            again: false,
+            declared: asked.work.fence,
+            relayed_from: None,
+            title: asked.title.clone(),
+            owner: asked.owner.clone(),
+            quest: None,
+        }
+    }
+
     /// Whether it counts toward its cell's number and agents' number
     /// through the node: an agent's start of new work the node let go
     /// ahead, started or not, since a start that fails can still have
@@ -408,17 +459,62 @@ impl Starters {
     /// can't say which of its claimants it started.
     #[must_use]
     pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
-        let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
-        for claim in claims {
-            *claimed.entry(claim).or_default() += 1;
-        }
-        self.0.retain(|(machine, held), _| {
-            claimed
-                .get(&(machine.as_str(), held.as_str()))
-                .is_none_or(|claimants| *claimants < 2)
-        });
+        unshared(&mut self.0, claims);
         self
     }
+}
+
+/// What the newest start of a session named of it, as its node's book
+/// keeps it: what it is called on the map, whose work it does as its
+/// asker said, and the quest its proven starter worked on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Naming {
+    /// What its cell is called in place of its window's name.
+    pub title: Option<String>,
+    /// The cell its asker named as owning the work.
+    pub owner: Option<String>,
+    /// The quest its starter worked on as it asked.
+    pub quest: Option<String>,
+}
+
+/// What each session a node's book of starts names, as
+/// [`Starts::named`] read it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Named(BTreeMap<(String, String), Naming>);
+
+impl Named {
+    /// What the start of the session held as `held` on `machine` named of
+    /// it, if the book keeps anything.
+    #[must_use]
+    pub fn of(&self, machine: &str, held: &str) -> Option<&Naming> {
+        self.0.get(&(machine.to_owned(), held.to_owned()))
+    }
+
+    /// These but for each hold that more than one of `claims` names, as
+    /// [`Starters::but_shared`] holds starters, since the book can't say
+    /// which of its claimants it started.
+    #[must_use]
+    pub fn but_shared<'a>(mut self, claims: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        unshared(&mut self.0, claims);
+        self
+    }
+}
+
+/// `booked` but for each hold that more than one of `claims`, each a
+/// living session's machine and hold, names.
+fn unshared<'a, V>(
+    booked: &mut BTreeMap<(String, String), V>,
+    claims: impl IntoIterator<Item = (&'a str, &'a str)>,
+) {
+    let mut claimed: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+    for claim in claims {
+        *claimed.entry(claim).or_default() += 1;
+    }
+    booked.retain(|(machine, held), _| {
+        claimed
+            .get(&(machine.as_str(), held.as_str()))
+            .is_none_or(|claimants| *claimants < 2)
+    });
 }
 
 /// The node's book of starts.
@@ -499,6 +595,18 @@ fn bounded(mut asked: Kept) -> Kept {
     asked.relayed_from = asked
         .relayed_from
         .map(|from| from.chars().take(PROGRAM_MOST).collect());
+    // A title only as a start may name one, since a refused start's
+    // line keeps what was asked, and one past the bound would grow the
+    // book or break its line.
+    asked.title = asked
+        .title
+        .filter(|title| crate::wire::title_refused(title).is_none());
+    // An owner and a quest only as they read, since either is the
+    // asker's or a presence's word and would otherwise grow the book.
+    asked.owner = asked.owner.filter(|owner| forage::is_address(owner));
+    asked.quest = asked
+        .quest
+        .filter(|quest| crate::wire::title_refused(quest).is_none());
     asked
 }
 
@@ -923,6 +1031,27 @@ impl Starts {
         Starters(starters)
     }
 
+    /// What each session this node started was named, as its book says,
+    /// by the machine and held id it landed as: the newest line for
+    /// each, as [`Self::starters`] reads them, so a start again under the
+    /// same hold that names no title leaves it its window's name.
+    #[must_use]
+    pub fn named(&self) -> Named {
+        let mut named = BTreeMap::new();
+        for one in &self.lock().kept {
+            let (Some(machine), Some(held)) = (&one.machine, &one.held) else {
+                continue;
+            };
+            let naming = Naming {
+                title: one.title.clone(),
+                owner: one.owner.clone(),
+                quest: one.quest.clone(),
+            };
+            named.insert((machine.clone(), held.clone()), naming);
+        }
+        Named(named)
+    }
+
     /// The machine that relayed the newest start the book keeps as `held`
     /// landed on `here`, where that start was an agent's it let go ahead
     /// as relayed from there: none for the person's, one refused, one
@@ -1286,6 +1415,9 @@ mod tests {
             again: false,
             declared: None,
             relayed_from: None,
+            title: None,
+            owner: None,
+            quest: None,
         }
     }
 
@@ -1300,11 +1432,11 @@ mod tests {
 
     // WCJQSG (2026-11-19): an orchestrator carrying its quest's sessions
     // to another machine begins no new work, so it spends none of its
-    // cell's eight; bringing one back and forth is still bounded.
+    // cell's number; bringing one back and forth is still bounded.
     #[test]
     fn a_carry_an_orchestrator_ordered_starts_its_sessions_uncounted_once_an_hour() {
         let (_dir, starts) = book();
-        // Past the cell's eight, as a quest of many sessions carries.
+        // Past the cell's number, as a quest of many sessions carries.
         for one in 0..=CELL_AN_HOUR {
             let at = NOW + i64::try_from(one).expect("few");
             started(&starts, carrying("OSPREY", &format!("s-{one}"), at), "h");
@@ -1358,7 +1490,7 @@ mod tests {
         ];
         let (third, why) = starts.would_refuse(&three, 0).expect("the third doesn't");
         assert_eq!(third, 2, "the third is the one refused");
-        assert!(why.contains("OSPREY started 8"), "{why}");
+        assert!(why.contains(&osprey_full()), "{why}");
         started(&starts, agent("OSPREY", NOW + 200), "h");
         started(&starts, agent("OSPREY", NOW + 201), "h");
         let late = agent("OSPREY", NOW + 300);
@@ -1403,7 +1535,7 @@ mod tests {
     #[test]
     fn each_start_asked_waits_its_minute_from_when_the_one_before_it_went() {
         let (_dir, starts) = book();
-        // The cell's eight: the oldest leaves the hour 30 s after the ask,
+        // The cell's number: the oldest leaves the hour 30 s after the ask,
         // the next 70 s after it, which is 40 s after the first asked goes,
         // and the rest twenty minutes on.
         started(&starts, agent("OSPREY", NOW), "h");
@@ -1571,7 +1703,7 @@ mod tests {
         let refused = starts
             .admit(resuming("OSPREY", "s-more", NOW + 201))
             .expect_err("one more resume in the hour counts");
-        assert!(refused.contains("OSPREY started 8"), "{refused}");
+        assert!(refused.contains(&osprey_full()), "{refused}");
         started(&starts, resuming("OSPREY", "s-more", NOW + HOUR + 1), "h");
     }
 
@@ -1607,8 +1739,8 @@ mod tests {
         let (_dir, starts) = ahead(HOUR / 2);
         let refused = starts
             .admit(resuming("OSPREY", "s-more", NOW))
-            .expect_err("a clock set back half an hour gains no fresh 128");
-        assert!(refused.contains("OSPREY started 8"), "{refused}");
+            .expect_err("a clock set back half an hour gains no fresh hour");
+        assert!(refused.contains(&osprey_full()), "{refused}");
         let (_dir, starts) = ahead(2 * HOUR);
         started(&starts, resuming("OSPREY", "s-more", NOW), "h");
     }
@@ -1900,6 +2032,11 @@ mod tests {
         (dir, starts)
     }
 
+    /// How a refusal names OSPREY once it has started its whole hour.
+    fn osprey_full() -> String {
+        format!("OSPREY started {CELL_AN_HOUR}")
+    }
+
     fn started(starts: &Starts, asked: Kept, held: &str) {
         let admitted = starts.admit(asked).expect("it may start");
         starts.keep(admitted, Ok(("kestrel".to_owned(), held.to_owned())), 0);
@@ -2000,7 +2137,7 @@ mod tests {
         let refused = starts
             .admit(agent("OSPREY", NOW + 100))
             .expect_err("past its number");
-        assert!(refused.contains("OSPREY started 8"), "{refused}");
+        assert!(refused.contains(&osprey_full()), "{refused}");
         started(&starts, agent("SKIFFS", NOW + 100), "h");
         started(&starts, agent("OSPREY", NOW + HOUR + 10), "h");
     }
@@ -2191,6 +2328,9 @@ mod tests {
         let (dir, starts) = book();
         let relayed = |by, from: &str| Kept {
             relayed_from: Some(from.to_owned()),
+            title: None,
+            owner: None,
+            quest: None,
             ..asked(by, Some("OSPREY"), NOW)
         };
         let fenced = By::Agent(Kind::Fence);

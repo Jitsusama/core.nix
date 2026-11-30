@@ -82,6 +82,13 @@ pub struct Hello {
     /// than this can't read who asks, and would end a link that asked.
     #[serde(default)]
     pub ends_starts: bool,
+    /// Whether it carries the end a starting cell's orchestrator asks of
+    /// that cell's start once the cell has ended, asking its node, which
+    /// ends it as a starter's end, but not while the session it holds is
+    /// at work or has steers unread; an end older than this can't read
+    /// who asks, and would end a link that asked.
+    #[serde(default)]
+    pub ends_orphans: bool,
     /// Whether its node judges a reopening relayed to it, taking pi's
     /// bare resume of a session only where that session ended there; an
     /// end older than this takes one as any start, so none is asked of it.
@@ -98,6 +105,19 @@ pub struct Hello {
     /// of one; an end older than this would take one as running.
     #[serde(default)]
     pub parks: bool,
+    /// Whether its node runs the person's run sent to it as an agent's
+    /// (`asked_by`) through a shell that reads no profile of its home and
+    /// finds no tool there; an end older than this drops `asked_by` and
+    /// runs it through the login shell, profile and all, so none is asked
+    /// of it.
+    #[serde(default)]
+    pub plain_runs: bool,
+    /// Whether it hands the lend it is handed on to its node, which lends
+    /// its own sessions from it where it came from the machine that node
+    /// borrows from; an end older than this would end a link that handed
+    /// it one.
+    #[serde(default)]
+    pub hands: bool,
 }
 
 /// Which machines a node links with.
@@ -142,9 +162,12 @@ impl Membership for Realm {
             shows: true,
             ends: true,
             ends_starts: true,
+            ends_orphans: true,
             reopens: true,
             lends: true,
             parks: true,
+            plain_runs: true,
+            hands: true,
         }
     }
 

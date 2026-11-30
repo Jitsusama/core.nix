@@ -29,6 +29,7 @@ impl Shape {
     /// What the tree heads its networks with.
     const fn heading(self) -> &'static str {
         match self {
+            Self::Ties => "tied by work",
             Self::Orchestration => "orchestrations",
             Self::Project => "projects",
             Self::Repository => "repositories",
@@ -45,6 +46,7 @@ impl Shape {
     /// What one network of it is called.
     const fn said(self) -> &'static str {
         match self {
+            Self::Ties => "network of ties",
             Self::Orchestration => "orchestration",
             Self::Project => "project",
             Self::Repository => "repository",
@@ -526,10 +528,15 @@ pub fn overview(mycelium: &Mycelium, look: &Look, with_cells: bool, all: bool) -
     ];
     for shape in Shape::EACH {
         // A realm whose machines sense nothing outside says nothing of it,
-        // and a tree or a folder is a network only while two cells share
-        // it, so none of their headings is drawn while no such network is.
+        // a tree or a folder is a network only while two cells share it,
+        // and a network of ties only while two cells are tied, so none of
+        // their headings is drawn while no such network is.
         let any = mycelium.networks.iter().any(|each| each.shape == shape);
-        if matches!(shape, Shape::Outside | Shape::Tree | Shape::Files) && !any {
+        if matches!(
+            shape,
+            Shape::Ties | Shape::Outside | Shape::Tree | Shape::Files
+        ) && !any
+        {
             continue;
         }
         lines.push(look.paint(BOLD, shape.heading()));

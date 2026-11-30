@@ -316,6 +316,8 @@ pub fn session(presence: &Presence, here: &str) -> Option<Session> {
             .as_ref()
             .and_then(|_| presence.body.get(STARTED_BY_AS)?.as_str())
             .map(str::to_owned),
+        owner: None,
+        starter_quest: None,
         attach: None,
         host: said.hosted["host"].as_str().map(str::to_owned),
         conversation: said.hosted["conversation"].as_str().map(str::to_owned),

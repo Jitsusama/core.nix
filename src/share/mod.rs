@@ -10,10 +10,12 @@
 //! own shape lets the two be merged, as a quest's journey's ([`journey`])
 //! and its harness log's ([`log`]) do.
 
+pub mod aside;
 pub mod clones;
 pub mod disk;
 pub mod ended;
 pub mod exchange;
+pub mod forget;
 pub mod journey;
 pub mod ledger;
 pub mod log;

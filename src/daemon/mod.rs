@@ -12,7 +12,8 @@
 //! Here is what a daemon holds and does, and the answering of one
 //! connection; what is asked is read in `ask`, a record's shape and its
 //! changes are `records`, a record's fields are told apart in its bytes
-//! in `split`, and a running watch is `watching`.
+//! in `split`, each kind's records built once for its watches is
+//! `built`, and a running watch is `watching`.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -23,18 +24,40 @@ use tokio::io::{AsyncBufRead, AsyncWrite, AsyncWriteExt, Lines};
 use tokio::sync::{mpsc, watch};
 
 mod ask;
+mod built;
 pub mod fields;
 mod records;
 mod split;
+#[cfg(test)]
+mod tests;
 mod watching;
 
 pub use ask::{Ask, Refusal, What, read, refused};
-pub use records::{Build, Built, Record, changes, key, record};
+pub use built::{Built, Given};
+pub use records::{Build, Record, changes, key, record};
 use watching::{Watching, keep_watching};
 
 /// How many answers wait for a slow reader before a watch waits too; a
 /// waiting watch then sends the latest, never what it missed.
 const WAITING_ANSWERS: usize = 16;
+
+/// How many gets and lists are made at once across every connection, so
+/// a burst of clients each asking for every session or the realm's ties
+/// woven takes turns rather than holding as many answers as it asks.
+const MAKING_AT_ONCE: usize = 4;
+
+/// The turns [`MAKING_AT_ONCE`] gives out.
+static MAKING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAKING_AT_ONCE);
+
+/// How many gets and lists are made ready at once across every
+/// connection, each holding a thread while it waits on what its kinds
+/// share, so a burst of readers of one slow weaving waits past these
+/// holding none, and leaves the node's other blocking work its threads.
+/// Waiting costs a thread and nothing more, so more wait than make.
+const READYING_AT_ONCE: usize = 16;
+
+/// The turns [`READYING_AT_ONCE`] gives out.
+static READYING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(READYING_AT_ONCE);
 
 /// What a daemon holds, by kind, which the interface serves.
 pub trait Holds: Send + Sync + 'static {
@@ -67,6 +90,17 @@ pub trait Holds: Send + Sync + 'static {
     fn newest_first(&self, _kind: &str) -> bool {
         false
     }
+    /// Whether `kind`'s records share something they may wait on, such
+    /// as the realm's ties woven, which [`Holds::ready`] makes ready
+    /// before a get or a list of it takes its turn; not, unless it says.
+    fn readies(&self, _kind: &str) -> bool {
+        false
+    }
+    /// Makes ready what `kind`'s records share, for a kind it
+    /// [`readies`](Holds::readies), before a get or a list of it takes
+    /// one of the [`MAKING_AT_ONCE`] turns: those waiting on it then hold
+    /// no turn, which a get or a list of any other kind takes meanwhile.
+    fn ready(&self, _kind: &str) {}
 }
 
 /// `records` in the order `kind`'s are listed: by key, or newest first
@@ -146,7 +180,43 @@ where
     let mut asked = Some(Ok(first));
     loop {
         let now = match asked.take() {
-            Some(Ok(ask)) => answer(&holds, ask, &answering, &mut watches),
+            Some(Ok(ask)) => match answer(&holds, ask, &answering, &mut watches) {
+                Some(Answer::Said(said)) => Some(said),
+                // Made off the node's one async thread, but awaited here,
+                // so the connection asks one at a time as it always did,
+                // each answered in turn before a hang-up is read, and a
+                // making that panics hangs up as an inline one did.
+                // What its kinds share is made ready before its turn, so
+                // those waiting on one weaving hold no turn meanwhile.
+                // A making that waits longer for its turn than a weaving
+                // stands weaves once more within it, which the next
+                // readers then share.
+                // Only those with something to make ready wait for that
+                // or hold a thread meanwhile, so readers of one slow
+                // weaving keep no other kind's read waiting.
+                Some(Answer::Made { mut kinds, making }) => {
+                    kinds.retain(|kind| holds.readies(kind));
+                    if !kinds.is_empty() {
+                        let Ok(readying) = READYING.acquire().await else {
+                            break;
+                        };
+                        let readier = Arc::clone(&holds);
+                        let ready = move || kinds.iter().for_each(|kind| readier.ready(kind));
+                        if tokio::task::spawn_blocking(ready).await.is_err() {
+                            break;
+                        }
+                        drop(readying);
+                    }
+                    let Ok(_turn) = MAKING.acquire().await else {
+                        break;
+                    };
+                    match tokio::task::spawn_blocking(making).await {
+                        Ok(said) => Some(said),
+                        Err(_) => break,
+                    }
+                }
+                None => None,
+            },
             Some(Err((id, refusal))) => Some(refused(&id, &refusal).to_string()),
             None => None,
         };
@@ -207,15 +277,19 @@ struct Listed<'a, R> {
 /// their `fields` if it names them, answered under `id` as begun at
 /// `begun`, serialized. The records are written from the bytes they are
 /// held as: whole, or cut down to their `fields`, splitting only the
-/// objects a field's path runs through.
+/// objects a field's path runs through. A kind not held is refused.
 fn list_answer(
     holds: &impl Holds,
     id: &Value,
     (kind, limit, fields): (String, Option<usize>, Option<&[String]>),
     begun: std::time::Instant,
-) -> Result<String, Refusal> {
+) -> String {
     let Some(records) = holds.records(&kind) else {
-        return Err(Refusal::UnknownKind(kind));
+        let mut refusal = refused(id, &Refusal::UnknownKind(kind));
+        if let Some(fields) = refusal.as_object_mut() {
+            fields.insert("took".to_owned(), took(begun));
+        }
+        return refusal.to_string();
     };
     let records = listed(holds, &kind, records, limit);
     let said = match fields {
@@ -234,19 +308,33 @@ fn list_answer(
         }),
     };
     // Records always serialize, being serialized already.
-    Ok(said.unwrap_or_default())
+    said.unwrap_or_default()
 }
 
-/// The answer to `ask`, now and serialized, or none for a watch, which
-/// answers through `answering` for as long as it lasts, a steer, which
-/// answers through it once its session's machine has it, or an unwatch,
-/// which answers not at all.
+/// What a connection answers an ask with in its turn.
+enum Answer {
+    /// The answer, serialized.
+    Said(String),
+    /// What makes the answer, serialized, from records that may take
+    /// every session, team and machine, or the realm's ties woven, to
+    /// make, so it is made off the node's one async thread once each of
+    /// the `kinds` it reads is ready.
+    Made {
+        kinds: Vec<String>,
+        making: Box<dyn FnOnce() -> String + Send>,
+    },
+}
+
+/// The answer to `ask`, said now or made in its turn, or none for a
+/// watch, which answers through `answering` for as long as it lasts, a
+/// steer, which answers through it once its session's machine has it,
+/// or an unwatch, which answers not at all.
 fn answer<H: Holds + Steers>(
     holds: &Arc<H>,
     ask: Ask,
     answering: &mpsc::Sender<String>,
     watches: &mut HashMap<String, Watching>,
-) -> Option<String> {
+) -> Option<Answer> {
     let begun = std::time::Instant::now();
     let Ask { id, what } = ask;
     let answered = match what {
@@ -256,15 +344,14 @@ fn answer<H: Holds + Steers>(
             health.insert("id".to_owned(), id.clone());
             Ok(Value::Object(health))
         }
-        What::Get(keys) => Ok(json!({"id": id, "records": got(holds.as_ref(), &keys)})),
-        What::List {
-            kind,
-            limit,
-            fields,
-        } => match list_answer(holds.as_ref(), &id, (kind, limit, fields.as_deref()), begun) {
-            Ok(said) => return Some(said),
-            Err(refusal) => Err(refusal),
-        },
+        what @ (What::Get(_) | What::List { .. }) => {
+            let kinds = read_kinds(&what);
+            let holds = Arc::clone(holds);
+            return Some(Answer::Made {
+                kinds,
+                making: Box::new(move || read_answer(holds.as_ref(), &id, what, begun)),
+            });
+        }
         What::Watch {
             kind,
             keys,
@@ -350,7 +437,39 @@ fn answer<H: Holds + Steers>(
     if let Some(fields) = answer.as_object_mut() {
         fields.insert("took".to_owned(), took(begun));
     }
-    Some(answer.to_string())
+    Some(Answer::Said(answer.to_string()))
+}
+
+/// The kinds a get or a list, `what`, reads: a list's own, or each a
+/// get's keys begin with, once each.
+fn read_kinds(what: &What) -> Vec<String> {
+    let mut kinds: Vec<String> = match what {
+        What::Get(keys) => keys
+            .iter()
+            .filter_map(|key| key.split_once(':'))
+            .map(|(kind, _)| kind.to_owned())
+            .collect(),
+        What::List { kind, .. } => vec![kind.clone()],
+        _ => Vec::new(),
+    };
+    kinds.sort_unstable();
+    kinds.dedup();
+    kinds
+}
+
+/// The answer to a get or a list, `what`, under `id`, serialized.
+fn read_answer(holds: &impl Holds, id: &Value, what: What, begun: std::time::Instant) -> String {
+    match what {
+        What::Get(keys) => {
+            json!({"id": id, "records": got(holds, &keys), "took": took(begun)}).to_string()
+        }
+        What::List {
+            kind,
+            limit,
+            fields,
+        } => list_answer(holds, id, (kind, limit, fields.as_deref()), begun),
+        _ => refused(id, &Refusal::Refused("neither a get nor a list".to_owned())).to_string(),
+    }
 }
 
 /// Answers `id` through `answering` once `answered` ends, under the field

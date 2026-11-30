@@ -405,3 +405,129 @@ fn a_watch_from_a_marker_hears_what_came_after_it() {
         "another peer"
     );
 }
+
+/// A worker socket in `dir` whose node holds `5e551011`, the program
+/// `4242`, and `b0b0d1ce`, the program `4343`, and whose stand-in for
+/// `/proc` says this process runs below `program`, if any.
+fn worker_within(dir: &Path, program: Option<u32>) -> Given {
+    let held = dir.join("held");
+    fs::create_dir(&held).expect("the held folder is made");
+    for (id, pid) in [("5e551011", 4242), ("b0b0d1ce", 4343)] {
+        let keeps = crate::hold::Held {
+            id: id.to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: dir.to_owned(),
+            holder: std::process::id(),
+            pid,
+            parked: false,
+            since: "2026-11-28T06:00:00Z".to_owned(),
+            windows: Vec::new(),
+        };
+        let record = serde_json::to_vec(&keeps).expect("a record");
+        fs::write(held.join(format!("{id}.json")), record).expect("the record is written");
+        // A file, not a socket, so an end signals nothing and only takes
+        // the record away.
+        fs::write(held.join(format!("{id}.sock")), "").expect("its socket stands");
+    }
+    let procs = dir.join("proc");
+    let client = procs.join(std::process::id().to_string());
+    fs::create_dir_all(&client).expect("its folder is made");
+    let parent = program.unwrap_or(1);
+    fs::write(
+        client.join("status"),
+        format!("Name:\tpi\nPPid:\t{parent}\n"),
+    )
+    .expect("its status is written");
+    Given {
+        held,
+        processes: Processes::Folder(procs),
+        ..worker_beside(dir, own_uid())
+    }
+}
+
+#[tokio::test]
+async fn a_worker_within_a_hold_is_listed_as_held_by_the_kernels_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let (stop, node) = alone_with(&store, &socket, worker_within(dir.path(), Some(4242)));
+    let present = tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        // It claims the other hold, which the node passes over.
+        let mut claims = presence("01b2", "7WRKR1");
+        claims["wake"] = json!("/elsewhere/b0b0d1ce.wake");
+        let said = present.ask(&json!({"Presence": {"presence": claims}}));
+        assert_eq!(said, json!({"Ok": "Present"}));
+        present
+    })
+    .await
+    .expect("the worker's run");
+    let listed = super::super::tests::listed_as(socket, "01b2", |one| one.held.is_some()).await;
+    assert_eq!(listed.held.as_deref(), Some("5e551011"), "{listed:?}");
+    drop(present);
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+#[tokio::test]
+async fn a_session_ends_its_own_hold_and_none_other() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let given = worker_within(dir.path(), Some(4242));
+    let held = given.held.clone();
+    let (stop, node) = alone_with(&store, &socket, given);
+    tokio::task::spawn_blocking(move || {
+        let mut present = Client::connect(&worker);
+        let said = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(said, json!({"Ok": "Present"}));
+        let refused = present.ask(&json!({"End": {"held": "b0b0d1ce"}}));
+        assert_eq!(
+            refused,
+            json!({"Err": "01b2 can't end b0b0d1ce: it doesn't run in b0b0d1ce"}),
+            "a session below one hold can't end another"
+        );
+        assert!(held.join("b0b0d1ce.json").exists(), "the other hold stands");
+        let mut ender = Client::connect(&worker);
+        let ending = ender.ask(&json!({"EndOwn": {}}));
+        assert_eq!(
+            ending,
+            json!({"Ok": "Ending"}),
+            "it names no hold, yet ends its own"
+        );
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}
+
+#[tokio::test]
+async fn a_process_below_no_hold_ends_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("mycelium").join("work.sock");
+    let store = Memory::default();
+    let worker = dir.path().join("worker").join("socket");
+    let given = worker_within(dir.path(), None);
+    let held = given.held.clone();
+    let (stop, node) = alone_with(&store, &socket, given);
+    tokio::task::spawn_blocking(move || {
+        let mut ender = Client::connect(&worker);
+        let refused = ender.ask(&json!({"EndOwn": {}}));
+        assert_eq!(refused, json!({"Err": "this process runs in no hold here"}));
+        let mut present = Client::connect(&worker);
+        let said = present.ask(&json!({"Presence": {"presence": presence("01b2", "7WRKR1")}}));
+        assert_eq!(said, json!({"Ok": "Present"}));
+        let refused = present.ask(&json!({"EndOwn": {}}));
+        assert_eq!(refused, json!({"Err": "this process runs in no hold here"}));
+        for id in ["5e551011", "b0b0d1ce"] {
+            assert!(held.join(format!("{id}.json")).exists(), "{id} stands");
+        }
+    })
+    .await
+    .expect("the worker's run");
+    let _ = stop.send(());
+    node.await.expect("the node's task").expect("the node ends");
+}

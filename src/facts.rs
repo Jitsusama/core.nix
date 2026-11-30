@@ -43,6 +43,50 @@ impl HeldFor {
     }
 }
 
+/// Whether a link has spoken of a machine since the node answering
+/// began, as that node alone says it. It crosses as `true` or `false`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Heard {
+    /// Not since that node began, as after its restart, or by a node too
+    /// old to say: what it is can't be told.
+    #[default]
+    Unheard,
+    /// By a link let in with it, or standing linked with it, this run, so
+    /// the node holds its worker mark.
+    ThisRun,
+}
+
+impl Heard {
+    /// Whether a link spoke of it this run.
+    #[must_use]
+    pub fn is_this_run(&self) -> bool {
+        *self == Self::ThisRun
+    }
+
+    /// Whether no link spoke of it this run, as a machine measured is.
+    #[must_use]
+    pub fn is_unheard(&self) -> bool {
+        *self == Self::Unheard
+    }
+}
+
+impl From<bool> for Heard {
+    fn from(this_run: bool) -> Self {
+        if this_run {
+            Self::ThisRun
+        } else {
+            Self::Unheard
+        }
+    }
+}
+
+impl From<Heard> for bool {
+    fn from(heard: Heard) -> Self {
+        heard.is_this_run()
+    }
+}
+
 /// This machine, as measured when asked.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Machine {
@@ -145,6 +189,21 @@ pub struct Machine {
     /// unset.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub worker: bool,
+    /// Whether a link has spoken of it since the node answering started,
+    /// one that node keeps or one another machine dialled: let in with it,
+    /// or standing linked with it, this run ([`crate::store::last_linked`]).
+    /// Only that node's answer to `"Machines"` says it, set both ways,
+    /// never taken from what the machine says nor from its record; unset
+    /// from a node too old to say, which reads as never spoken of, and
+    /// measuring leaves it unset. A machine a link spoke of this run is
+    /// one whose worker mark the node holds, so a carry to it out of reach
+    /// waits for its link to come back rather than being refused.
+    #[serde(
+        default,
+        rename = "heard_this_run",
+        skip_serializing_if = "Heard::is_unheard"
+    )]
+    pub heard: Heard,
     /// Whom the node deciding where work goes holds it for. Set by that
     /// node alone as it places, never taken from what the machine says;
     /// measuring leaves it [`HeldFor::AsBooked`].
@@ -252,6 +311,10 @@ pub struct Sources {
     /// stand-in, below which a ceiling names the groups its disk pressure
     /// is read from.
     pub cgroups: PathBuf,
+    /// Whether how busy its processors are is counted from what its system
+    /// says. Unlike its other facts the count moves with the work beside
+    /// it, so a machine measured to stand in for another leaves it unsaid.
+    pub busy: bool,
 }
 
 impl Sources {
@@ -267,12 +330,15 @@ impl Sources {
             updated: place::updated(),
             procs: "/proc".into(),
             cgroups: "/sys/fs/cgroup".into(),
+            busy: true,
         }
     }
 
     /// Nothing beyond the machine itself: no queue, guard, declaration,
     /// reached networks or update, and the root's disk. A machine
-    /// measured from them still says its own processors and memory.
+    /// measured from them still says its own processors and memory, but
+    /// not how busy those processors are, since a test's machine judged
+    /// by that would turn on whatever else its builder runs.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
@@ -284,6 +350,7 @@ impl Sources {
             updated: "/nowhere".into(),
             procs: "/nowhere/proc".into(),
             cgroups: "/nowhere/cgroup".into(),
+            busy: false,
         }
     }
 }
@@ -347,6 +414,12 @@ fn busy_now() -> Option<f64> {
         .take(std::time::Instant::now(), ticks)
 }
 
+/// How busy the machine measured from `sources` is, as `count` says, where
+/// they say it is counted.
+fn busy_of(sources: &Sources, count: impl FnOnce() -> Option<f64>) -> Option<f64> {
+    if sources.busy { count() } else { None }
+}
+
 /// A graphics or neural processor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Accelerator {
@@ -384,6 +457,45 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
     machine
 }
 
+/// This machine's room as of `now`: its queue's where a harness keeps one
+/// here, and its kernel's own, [`room::felt`], where no queue's record is
+/// written at all, so a machine no harness runs on, as a room made in the
+/// cloud, still says the memory it has free and the pressure it is under
+/// for work to be placed by. A record gone stale or of another shape says
+/// no room, as before, since a harness that stopped keeping its queue
+/// is a fault no kernel's reading should hide; and a machine within
+/// another never feels its own, since its kernel doesn't see its host's
+/// work, so it has its host's word or none. Nor has a machine whose
+/// kernel can't say all of its pressure and memory free, as a Mac's.
+/// A record that can't be looked for, as behind a fault of its folder's,
+/// is taken as written and so says no room. The record lives in the
+/// runtime folder, which a restart empties, so a harness that never came
+/// back from one reads as none kept: its kernel's room is said until a
+/// declaration says a harness keeps a queue there.
+fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp) -> Option<Room> {
+    let record = sources
+        .queue
+        .as_deref()
+        .filter(|queue| queue.try_exists().unwrap_or(true));
+    if let Some(queue) = record {
+        // The queue says the last ten seconds' pressure; the last minute's
+        // is the kernel's own, which no queue's record carries.
+        return room::read(queue, now.as_second()).map(|room| Room {
+            cpu_minute: room::cpu_minute(&sources.procs),
+            memory_full_minute: room::memory_full_minute(&sources.procs),
+            io_full_minute: io_full_minute(declared, sources),
+            ..room
+        });
+    }
+    if declared.is_some_and(|declared| declared.within.is_some()) {
+        return None;
+    }
+    room::felt(&sources.procs, &now.to_string()).map(|felt| Room {
+        io_full_minute: io_full_minute(declared, sources),
+        ..felt
+    })
+}
+
 /// The share of the last minute in which its disks held all its work at
 /// once, read from the groups its ceiling names where it names any, since
 /// machine-wide a task held back by a cap of its own counts, and from the
@@ -410,21 +522,10 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
             .as_ref()
             .and_then(|declared| declared.cores)
             .or(read.cpu.cores),
-        busy: busy_now(),
+        busy: busy_of(sources, busy_now),
         ..read.cpu
     };
-    // The queue says the last ten seconds' pressure; the last minute's is
-    // the kernel's own, which no queue's record carries.
-    let room = sources
-        .queue
-        .as_deref()
-        .and_then(|queue| room::read(queue, now.as_second()))
-        .map(|room| Room {
-            cpu_minute: room::cpu_minute(&sources.procs),
-            memory_full_minute: room::memory_full_minute(&sources.procs),
-            io_full_minute: io_full_minute(declared.as_ref(), sources),
-            ..room
-        });
+    let room = room_of(declared.as_ref(), sources, now);
     // A machine within another has its host's power and room while its
     // host's word stands, since it reads neither of its own truly.
     let host = declared
@@ -464,6 +565,8 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         health: None,
         kit: None,
         worker: false,
+        // Only a node's answer for its links says it.
+        heard: Heard::Unheard,
         held_for: HeldFor::AsBooked,
         fences_held: FENCES_HELD,
         holds: None,
@@ -1129,6 +1232,30 @@ mod tests {
     }
 
     #[test]
+    fn a_machine_heard_this_run_says_so_as_true_and_one_unheard_leaves_it_out() {
+        let heard = Machine {
+            heard: Heard::ThisRun,
+            ..measure("osprey", &Sources::nowhere())
+        };
+        let said = serde_json::to_value(&heard).expect("a machine says itself");
+        assert_eq!(
+            said["heard_this_run"], true,
+            "heard this run is said as true"
+        );
+        let back: Machine = serde_json::from_value(said).expect("and is heard back");
+        assert_eq!(back.heard, Heard::ThisRun, "as heard this run");
+        let mut said = serde_json::to_value(measure("osprey", &Sources::nowhere()))
+            .expect("a machine says itself");
+        assert!(
+            said.get("heard_this_run").is_none(),
+            "one unheard leaves it out, as a node too old to say does"
+        );
+        said["heard_this_run"] = false.into();
+        let back: Machine = serde_json::from_value(said).expect("heard");
+        assert_eq!(back.heard, Heard::Unheard, "and false reads as unheard");
+    }
+
+    #[test]
     fn a_machine_naming_a_band_this_build_doesnt_know_keeps_the_rest() {
         let mut said = serde_json::to_value(Machine {
             disk_band: Some(Band::Filling),
@@ -1182,19 +1309,26 @@ mod tests {
         );
     }
 
+    // A test's tern judged busy by its builder's load had no room on a
+    // busy builder, so a look at easing chose nothing it was to choose.
+    #[test]
+    fn only_a_machine_measured_where_it_is_says_how_busy_it_is() {
+        let builder = || Some(0.89);
+        assert_eq!(
+            busy_of(&Sources::nowhere(), builder),
+            None,
+            "how busy the machine running the test is isn't tern's"
+        );
+        assert_eq!(
+            busy_of(&Sources::here(), builder),
+            Some(0.89),
+            "but a node measuring itself says its own"
+        );
+    }
+
     #[test]
     fn a_machine_says_its_kit_only_where_it_has_one_as_an_older_node_reads_it() {
-        let nowhere = Sources {
-            home: "/".into(),
-            queue: None,
-            disk_guard: None,
-            declared: None,
-            reached: "/nowhere".into(),
-            updated: "/nowhere".into(),
-            procs: "/nowhere/proc".into(),
-            cgroups: "/nowhere/cgroup".into(),
-        };
-        let mut machine = measure("osprey", &nowhere);
+        let mut machine = measure("osprey", &Sources::nowhere());
         let said = serde_json::to_value(&machine).expect("it says itself");
         assert!(
             said.get("kit").is_none(),
@@ -1378,6 +1512,7 @@ mod tests {
                 updated: home.path().join("last.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
+                busy: true,
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -1418,7 +1553,7 @@ mod tests {
         );
         assert!(
             said["room"].is_null(),
-            "with no queue kept, its room is unknown"
+            "with no queue kept and no kernel to feel, its room is unknown"
         );
         assert!(
             said["declared"].is_null(),
@@ -1564,6 +1699,145 @@ mod tests {
         assert_eq!(unsaid.io_full_minute, None, "or its disks");
     }
 
+    /// The sources of a machine whose kernel, in `home`, feels pressure on
+    /// its processors, memory and disks, and half its memory free.
+    fn a_kernel_feeling_its_room(home: &Path) -> Sources {
+        let procs = home.join("proc");
+        std::fs::create_dir_all(procs.join("pressure")).expect("its pressure");
+        // Each window says its own number, so a reading taken from the
+        // wrong one shows.
+        let pressure = |some: f64, full: f64| {
+            let (some_minute, full_ten) = (some / 2.0, full * 2.0);
+            format!(
+                "some avg10={some:.2} avg60={some_minute:.2} avg300=0.00 total=1\n\
+                 full avg10={full_ten:.2} avg60={full:.2} avg300=0.00 total=1\n"
+            )
+        };
+        let write = |name: &str, said: &str| {
+            std::fs::write(procs.join(name), said).expect("its kernel says it");
+        };
+        write("pressure/cpu", &pressure(82.0, 0.0));
+        write("pressure/memory", &pressure(3.0, 1.5));
+        write("pressure/io", &pressure(6.0, 2.5));
+        write("meminfo", "MemTotal: 2048 kB\nMemAvailable: 1024 kB\n");
+        Sources {
+            procs,
+            ..Sources::nowhere()
+        }
+    }
+
+    #[test]
+    fn a_machine_no_queue_is_kept_on_says_the_room_its_kernel_feels() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let sources = a_kernel_feeling_its_room(home.path());
+        let room = measure("tern", &sources)
+            .room
+            .expect("a machine no harness runs on still feels its room");
+        assert_eq!(room.memory_available, 1024 * 1024, "the memory it has free");
+        assert!(
+            (room.pressure.cpu - 82.0).abs() < f64::EPSILON,
+            "and the pressure on its processors"
+        );
+        assert_eq!(
+            room.over,
+            Some(vec![room::Limit::Cpu]),
+            "judged over by the node's own lines, with no queue to judge it"
+        );
+        assert_eq!(
+            room.cpu_minute,
+            Some(41.0),
+            "and its processors' last minute"
+        );
+        assert_eq!(room.io_full_minute, Some(2.5), "and its disks' last minute");
+        assert_eq!(
+            (room.takes.builds, room.takes.vm_tests),
+            (0, 0),
+            "a room no queue keeps starts no build or VM test"
+        );
+        std::fs::remove_file(sources.procs.join("meminfo")).expect("removed");
+        assert_eq!(
+            measure("tern", &sources).room,
+            None,
+            "a kernel saying no memory free, as a Mac's, says no room"
+        );
+    }
+
+    #[test]
+    fn a_kernel_feels_its_room_only_with_no_queue_kept_and_within_no_other() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let sources = a_kernel_feeling_its_room(home.path());
+        let unwritten = Sources {
+            queue: Some(home.path().join("queue.json")),
+            ..sources.clone()
+        };
+        let unkept = measure("tern", &unwritten)
+            .room
+            .expect("a queue named but never written is no queue kept");
+        assert!(
+            (unkept.pressure.cpu - 82.0).abs() < f64::EPSILON,
+            "so its kernel's room is said"
+        );
+        std::fs::write(home.path().join("jobs"), "").expect("a file where a folder would be");
+        let unlooked = Sources {
+            queue: Some(home.path().join("jobs").join("queue.json")),
+            ..sources.clone()
+        };
+        assert_eq!(
+            measure("tern", &unlooked).room,
+            None,
+            "a record that can't be looked for is no proof none is kept, so no room"
+        );
+        let queue = |heartbeat: i64| {
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": heartbeat,
+                "machine": {"cores": 16, "availableGib": 23.5,
+                    "pressure": {"cpu": 44.0, "memory": 0.0, "io": 0.0}, "vms": 0},
+                "room": {"vms": 1, "builds": 8},
+                "quiet": null,
+                "jobs": []
+            })
+            .to_string()
+        };
+        let kept = unwritten.queue.clone().expect("a queue");
+        std::fs::write(&kept, queue(jiff::Timestamp::now().as_second())).expect("kept");
+        let queued = measure("tern", &unwritten)
+            .room
+            .expect("its queue says its room");
+        assert!(
+            (queued.pressure.cpu - 44.0).abs() < f64::EPSILON,
+            "a queue kept outranks the kernel, since the queue starts its work"
+        );
+        assert_eq!(queued.takes.builds, 8, "and says what it would start");
+        let long_ago = jiff::Timestamp::now().as_second() - 3600;
+        std::fs::write(&kept, queue(long_ago)).expect("kept");
+        assert_eq!(
+            measure("tern", &unwritten).room,
+            None,
+            "a queue gone stale says no room, so a harness stopped isn't hidden"
+        );
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": home.path().join("osprey.json")}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let within = Sources {
+            declared: Some(declared),
+            ..sources.clone()
+        };
+        assert_eq!(
+            measure("tern", &within).room,
+            None,
+            "a machine within another never feels its own, whose kernel misses its host's work"
+        );
+    }
+
     #[test]
     fn a_machine_declaring_its_processors_is_taken_at_its_word() {
         let home = tempfile::tempdir().expect("a temporary folder");
@@ -1585,6 +1859,7 @@ mod tests {
                 updated: home.path().join("last.json"),
                 procs: home.path().join("proc"),
                 cgroups: home.path().join("cgroup"),
+                busy: false,
             },
         );
         assert_eq!(
@@ -1617,6 +1892,7 @@ mod tests {
             updated: home.path().join("last.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            busy: false,
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -1662,6 +1938,7 @@ mod tests {
             updated: home.path().join("last.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            busy: false,
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -1699,6 +1976,7 @@ mod tests {
             updated: home.path().join("last.json"),
             procs: home.path().join("proc"),
             cgroups: home.path().join("cgroup"),
+            busy: false,
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

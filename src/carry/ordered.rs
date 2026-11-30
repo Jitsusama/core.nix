@@ -257,22 +257,29 @@ pub fn open(quest: &Value) -> bool {
 /// When none does, or more than one, since then which heads it can't be
 /// told.
 pub fn going_by<'a>(address: &str, quests: &'a [Value]) -> Result<&'a Value, String> {
+    match all_going_by(address, quests).as_slice() {
+        [one] => Ok(*one),
+        [] => Err(format!("no open quest goes by {address}")),
+        _ => Err(format!("more than one open quest goes by {address}")),
+    }
+}
+
+/// The records of every quest among `quests` whose id ends in
+/// `address`, for a reader that tells none apart from several, where
+/// [`going_by`] refuses both.
+#[must_use]
+pub fn all_going_by<'a>(address: &str, quests: &'a [Value]) -> Vec<&'a Value> {
     // By its id's last part, never its `address` field, since a quest's id
     // is what this node's record of orchestrations says a session heads,
     // and the field is the quests' record's word alone.
-    let going: Vec<&Value> = quests
+    quests
         .iter()
         .filter(|quest| {
             id_of(quest)
                 .and_then(|id| id.rsplit('-').next())
                 .is_some_and(|last| last.eq_ignore_ascii_case(address))
         })
-        .collect();
-    match going.as_slice() {
-        [one] => Ok(*one),
-        [] => Err(format!("no open quest goes by {address}")),
-        _ => Err(format!("more than one open quest goes by {address}")),
-    }
+        .collect()
 }
 
 /// The id of `quest`, as its record names it.

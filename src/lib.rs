@@ -27,6 +27,8 @@
 //! they are done and the machines it links with hold all it shares, a
 //! machine that can release it does, in [`handover`]. A quest the person
 //! takes to another machine goes there with its sessions, in [`carry`].
+//! A session begun anew from another's past, cut at its last finished
+//! turn, is forked in [`fork`].
 //!
 //! Around them:
 //!
@@ -62,12 +64,16 @@
 //! - [`watching`]: watches of folders that hear only what changes them
 //! - [`client`]: a client of the socket
 //! - [`health`]: how a realm's network stands, for a daily read
+//! - [`timings`]: how long each carry, resume and fork took, step by
+//!   step
 //! - [`place`]: where a node keeps things on its machine
 //! - [`places`]: where work can begin, each by the name it is said by
 //! - [`awake`]: keeping its machine awake while it holds sessions
 //! - [`open_files`]: raising its own limit on open files as far as it goes
 //! - [`install`]: whether the build a process runs is still installed
 //! - [`ssh`]: what another machine's link key may run on this one
+//! - [`stop`]: hearing it is asked to stop, and letting its lends end
+//!   first
 //! - [`update`]: its configuration's updater, asked to update it to main
 //! - [`murmur`]: what this machine's cells murmured in the quests' webs,
 //!   served as records
@@ -86,6 +92,7 @@ pub mod facts;
 pub mod feed;
 pub mod flow;
 pub mod forage;
+pub mod fork;
 pub mod gate;
 pub mod group;
 pub mod handover;
@@ -125,8 +132,10 @@ mod stand_in;
 pub mod state;
 pub mod steer;
 pub mod stimuli;
+pub mod stop;
 pub mod store;
 pub mod swarm;
+pub mod timings;
 pub mod unanswered;
 pub mod update;
 pub(crate) mod wake;

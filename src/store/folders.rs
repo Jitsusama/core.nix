@@ -39,9 +39,27 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 
 use super::ends::Ends;
-use super::folder::{Folder, Kind, Stamp};
-use super::{Change, Changes, Claim, Presence, Store};
+use super::folder::{Folder, Kind, Stamp, stamp_at};
+use super::reading::{Made, Shared};
+use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
+use crate::link::tally::Tally;
+
+/// A machine's claim, held as a lock on its file and let go when dropped.
+///
+/// A lock is the open file's, so a process this one starts meanwhile
+/// holds it too from its fork until its exec closes its copy, and under
+/// load that can be long after the claim is dropped. Unlocking as it is
+/// dropped lets go through every copy at once, so a claim let go is free
+/// the moment it is, and no link or put-away takes it for another's.
+struct Held(fs::File);
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        // Closing the file lets go anyway once every copy is closed.
+        let _ = rustix::fs::flock(&self.0, FlockOperation::Unlock);
+    }
+}
 
 /// How what another machine says it is ends, beside its claim.
 const SAID: &str = ".machine";
@@ -98,11 +116,15 @@ pub struct Folders {
     ended: Arc<Mutex<BTreeSet<i32>>>,
     /// Each reader of this store's changes, told of an end said here.
     told: Arc<Mutex<Vec<mpsc::UnboundedSender<Change>>>>,
-    /// Each presence as last read, by its path, kept until its file is
-    /// another: each session rewrites its own every 30 seconds, and the
+    /// Each presence as last read, by its file's name, kept until its file
+    /// is another: each session rewrites its own every 30 seconds, and the
     /// node reads them all as any one changes, so reading only those that
-    /// changed keeps an idle node from reading 150 files a second.
-    kept: Arc<Mutex<BTreeMap<PathBuf, Kept>>>,
+    /// changed keeps an idle node from reading 150 files a second. Kept by
+    /// name, not path, so walking it compares no path's parts.
+    kept: Arc<Mutex<BTreeMap<String, Kept>>>,
+    /// The one reading of every presence the links share, made again only
+    /// once presence has changed.
+    reading: Arc<Shared>,
     /// Whether each session's process lives, as last judged.
     judged: Arc<Judged>,
     /// The machines a link last said it reached as a worker since this
@@ -112,6 +134,54 @@ pub struct Folders {
     /// by its file, which any session running as this account could
     /// write.
     workers: Arc<Mutex<BTreeSet<String>>>,
+    /// When this store's node said each machine left, since it opened and
+    /// until it made one of that name again, the earliest kept: the
+    /// node's word alone, never a file's, as the workers are.
+    left: Arc<Mutex<BTreeMap<String, jiff::Timestamp>>>,
+    /// How often what costs most in reading presence was done, for the
+    /// tests that hold the store to doing it once.
+    #[cfg(test)]
+    counted: Arc<Counted>,
+}
+
+/// How often a store did what costs most in reading presence.
+#[cfg(test)]
+#[derive(Debug, Default)]
+struct Counted {
+    /// Each listing of the presence folder.
+    listed: AtomicU64,
+    /// Each presence's facts read from its body.
+    parsed: AtomicU64,
+    /// Whether the next presence read is refused, as for a while.
+    refusing: std::sync::atomic::AtomicBool,
+    /// Whether the next listing of the presence folder is refused, as for
+    /// a while.
+    refusing_listing: std::sync::atomic::AtomicBool,
+    /// Whether the next open of the presence folder is refused, as for a
+    /// while.
+    refusing_folder: std::sync::atomic::AtomicBool,
+}
+
+/// Each presence in the folder, with what it says of its session where
+/// that reads, and whether every file in it was read or found gone.
+struct Records {
+    read: Vec<(Arc<Value>, Option<Arc<Facts>>)>,
+    whole: bool,
+}
+
+#[cfg(test)]
+impl Folders {
+    /// How often this store, or any clone of it, listed the presence
+    /// folder.
+    pub(crate) fn presence_listings(&self) -> u64 {
+        self.counted.listed.load(Ordering::Relaxed)
+    }
+
+    /// How often this store, or any clone of it, read a presence's facts
+    /// from its body.
+    pub(crate) fn facts_parsed(&self) -> u64 {
+        self.counted.parsed.load(Ordering::Relaxed)
+    }
 }
 
 /// Whether each session's process lives, as last judged, kept until an end
@@ -136,11 +206,14 @@ struct Verdict {
     times: u32,
 }
 
-/// A presence as it was read, and the stamp of the file it was read from.
+/// A presence as it was read, what it says of its session, and the stamp
+/// of the file it was read from: its facts are read from its body once,
+/// not at every reading of the store.
 #[derive(Debug)]
 struct Kept {
     stamp: Stamp,
     body: Option<Arc<Value>>,
+    facts: Option<Arc<Facts>>,
 }
 
 impl Folders {
@@ -159,9 +232,23 @@ impl Folders {
             ended: Arc::default(),
             told: Arc::default(),
             kept: Arc::default(),
+            reading: Arc::default(),
             judged: Arc::default(),
             workers: Arc::default(),
+            left: Arc::default(),
+            #[cfg(test)]
+            counted: Arc::default(),
         })
+    }
+
+    /// `machine`'s claim, taken, or `None` while another holds it.
+    fn held(&self, machine: &str) -> io::Result<Option<Held>> {
+        let lock = fs::File::create(self.claims.join(format!("{}.lock", safe(machine)?)))?;
+        match rustix::fs::flock(&lock, FlockOperation::NonBlockingLockExclusive) {
+            Ok(()) => Ok(Some(Held(lock))),
+            Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
     }
 
     /// Keeps `body`, the presence of `session` that `machine` ran, among
@@ -187,39 +274,207 @@ impl Folders {
             .unwrap_or_default()
     }
 
-    /// Each presence in the folder, read again only where its file changed
-    /// since it was last read, and none kept of one gone; each shared, not
-    /// copied, with what reads it.
+    /// Each presence in the folder, as [`Self::presence_records`] reads it.
+    #[cfg(test)]
     fn presence_bodies(&self) -> Vec<Arc<Value>> {
+        self.presence_records()
+            .read
+            .into_iter()
+            .map(|(body, _)| body)
+            .collect()
+    }
+
+    /// Each presence in the folder, with what it says of its session where
+    /// that reads, read again only where its file changed since it was last
+    /// read, and none kept of one gone; each shared, not copied, with what
+    /// reads it.
+    fn presence_records(&self) -> Records {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let mut seen = BTreeMap::new();
         // A folder that can't be opened, such as a link put in its place,
-        // holds no presence.
-        let Ok(folder) = self.folder("presence") else {
-            kept.clear();
-            return Vec::new();
+        // holds no presence, though one that can't for a while may.
+        // As a test asks, the next open refused for a while.
+        #[cfg(test)]
+        let folder_refused = self.counted.refusing_folder.swap(false, Ordering::AcqRel);
+        #[cfg(not(test))]
+        let folder_refused = false;
+        let folder = if folder_refused {
+            Err(io::Error::from(io::ErrorKind::Interrupted))
+        } else {
+            self.folder("presence")
         };
-        let dir = self.presence();
+        let Ok(folder) = folder else {
+            kept.clear();
+            return Records {
+                read: Vec::new(),
+                whole: false,
+            };
+        };
+        let mut whole = true;
+        #[cfg(test)]
+        self.counted.listed.fetch_add(1, Ordering::Relaxed);
+        // A listing that fails says nothing of what the folder holds, so it
+        // is never read as empty: the presences last read stand, and the
+        // reading only until the next call, as one that missed a file does.
+        // As a test asks, the next listing refused for a while.
+        #[cfg(test)]
+        let listing_refused = self.counted.refusing_listing.swap(false, Ordering::AcqRel);
+        #[cfg(not(test))]
+        let listing_refused = false;
+        let names = if listing_refused {
+            Err(io::Error::from(io::ErrorKind::Interrupted))
+        } else {
+            folder.names()
+        };
+        let Ok(names) = names else {
+            return Records {
+                read: read_of(&kept),
+                whole: false,
+            };
+        };
+        // The one place what a presence says of its session is read from
+        // it: once as its file changes, and kept beside it.
+        let facts_of = |body: &Value| {
+            #[cfg(test)]
+            self.counted.parsed.fetch_add(1, Ordering::Relaxed);
+            Facts::deserialize(body).ok().map(Arc::new)
+        };
         // Each file is only looked at, never opened, unless its stamp moved:
         // the node reads presence on every change any session makes, so
         // opening every file each time opened the whole folder several
         // times a second.
-        for name in records_in(&folder) {
-            let Ok(Some(stamp)) = folder.stamp(&name) else {
+        for name in record_names(names) {
+            let stamp = match folder.stamp(&name) {
+                Ok(Some(stamp)) => stamp,
+                // Gone since it was listed, or not a plain file.
+                Ok(None) => continue,
+                Err(_) => {
+                    whole = false;
+                    continue;
+                }
+            };
+            if let Some(same) = kept.remove(&name).filter(|one| one.stamp == stamp) {
+                seen.insert(name, same);
+                continue;
+            }
+            // As a test asks, the next read refused for a while.
+            #[cfg(test)]
+            let refused = self.counted.refusing.swap(false, Ordering::AcqRel);
+            #[cfg(not(test))]
+            let refused = false;
+            let read = if refused {
+                Err(io::Error::from(io::ErrorKind::Interrupted))
+            } else {
+                folder.read(&name)
+            };
+            let Some(mut read) = kept_from(stamp, read) else {
+                // Gone since it was stamped, or refused for a while.
+                whole &= matches!(folder.stamp(&name), Ok(None));
                 continue;
             };
-            let path = dir.join(&name);
-            let one = match kept.remove(&path).filter(|one| one.stamp == stamp) {
-                Some(same) => same,
-                None => match kept_from(stamp, folder.read(&name)) {
-                    Some(read) => read,
-                    None => continue,
-                },
-            };
-            seen.insert(path, one);
+            read.facts = read.body.as_deref().and_then(facts_of);
+            seen.insert(name, read);
         }
         *kept = seen;
-        kept.values().filter_map(|one| one.body.clone()).collect()
+        Records {
+            read: read_of(&kept),
+            whole,
+        }
+    }
+
+    /// Every presence as it stands now, read from the folder, its owners
+    /// judged, and when the first verdict it holds is due again.
+    fn read_presences(&self) -> Made {
+        let boot = boot_id();
+        let ended = self.ended_processes().clone();
+        let Records { read, whole } = self.presence_records();
+        let read: Vec<(Arc<Facts>, Arc<Value>)> = read
+            .into_iter()
+            .filter_map(|(body, facts)| Some((facts?, body)))
+            .collect();
+        // A process said ended is never judged again, so a verdict kept on
+        // it would only age, and hold every reading to its age.
+        let owners = read
+            .iter()
+            .filter(|(facts, _)| facts.machine.is_none())
+            .filter_map(|(facts, _)| facts.owner.as_ref())
+            .filter(|owner| !ended.contains(&owner.pid))
+            .collect();
+        self.forget_judged(&owners);
+        let presences = read
+            .iter()
+            .map(|(facts, body)| {
+                let elsewhere = facts.machine.clone();
+                let lives = elsewhere.is_some() || self.own_lives(facts, &ended, boot.as_deref());
+                Presence {
+                    session: facts.session.clone(),
+                    unreachable_since: elsewhere.as_ref().and(facts.unreachable_since),
+                    elsewhere,
+                    lives,
+                    body: Arc::clone(body),
+                }
+            })
+            .collect();
+        Made {
+            reading: Reading::new(presences),
+            // A presence refused for a while is read again by the next to
+            // ask: a session parked never writes its own again, so no
+            // change would bring it back.
+            until: if whole {
+                self.judged_until()
+            } else {
+                Instant::now()
+            },
+        }
+    }
+
+    /// When `reading`'s verdicts are due again, where an end told since it
+    /// was made has ended none of the sessions it holds as living here:
+    /// each is judged again, once for every clone, as the verdicts are
+    /// shared. Those it holds as ended stay so, since an ended process
+    /// never lives again, and a process said present again moves the
+    /// generation.
+    fn still_judged(&self, reading: &Reading) -> Option<Instant> {
+        let boot = boot_id();
+        let unmoved = reading
+            .presences
+            .iter()
+            .filter(|presence| presence.elsewhere.is_none() && presence.lives)
+            .all(|presence| {
+                // The owner of one judged living was read from its body.
+                presence
+                    .body
+                    .get("owner")
+                    .and_then(|owner| Owner::deserialize(owner).ok())
+                    .is_some_and(|owner| self.lives(&owner, boot.as_deref()))
+            });
+        unmoved.then(|| self.judged_until())
+    }
+
+    /// When the earliest verdict kept on a process is due to be judged
+    /// again, or [`JUDGED_FOR`] from now where none is kept.
+    fn judged_until(&self) -> Instant {
+        let verdicts = self
+            .judged
+            .verdicts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        verdicts
+            .values()
+            .map(|verdict| verdict.at)
+            .min()
+            .unwrap_or_else(Instant::now)
+            + JUDGED_FOR
+    }
+
+    /// Says the node itself wrote the presence `file`, once the write has
+    /// landed, whether or not it took: no clone reads presence as it stood
+    /// before from here, and a watch that sees the write after finds it
+    /// seen.
+    fn wrote(&self, file: &str) {
+        let stamp = stamp_at(&self.presence().join(file)).ok().flatten();
+        self.reading.saw(file, stamp);
+        self.reading.moved();
     }
 
     /// Whether `owner`'s process lives, judged again only once an end may
@@ -291,6 +546,26 @@ impl Folders {
     fn ended_processes(&self) -> MutexGuard<'_, BTreeSet<i32>> {
         // Each change to the set is one insert or remove, whole either way.
         self.ended.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Marks `machine` a worker or not, telling nobody, and says whether
+    /// the mark moved.
+    fn mark(&self, machine: &str, worker: bool) -> bool {
+        let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+        if worker {
+            workers.insert(machine.to_owned())
+        } else {
+            workers.remove(machine)
+        }
+    }
+
+    /// Tells every reader `machine` should be read again.
+    fn tell_machine(&self, machine: &str) {
+        let change = Change::Machine(machine.to_owned());
+        self.told
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|told| told.send(change.clone()).is_ok());
     }
 
     /// Tells every reader the sessions should be judged again.
@@ -390,52 +665,47 @@ impl Store for Folders {
         write_in(&messages, &file, body).map(|()| true)
     }
 
-    fn presences(&self) -> Vec<Presence> {
-        let boot = boot_id();
-        let ended = self.ended_processes().clone();
-        let read: Vec<(Facts, Arc<Value>)> = self
-            .presence_bodies()
-            .into_iter()
-            .filter_map(|body| Some((Facts::deserialize(&*body).ok()?, body)))
-            .collect();
-        let owners = read
-            .iter()
-            .filter(|(facts, _)| facts.machine.is_none())
-            .filter_map(|(facts, _)| facts.owner.as_ref())
-            .collect();
-        self.forget_judged(&owners);
-        read.into_iter()
-            .map(|(facts, body)| {
-                let lives =
-                    facts.machine.is_some() || self.own_lives(&facts, &ended, boot.as_deref());
-                Presence {
-                    session: facts.session,
-                    unreachable_since: facts.machine.as_ref().and(facts.unreachable_since),
-                    elsewhere: facts.machine,
-                    lives,
-                    body,
-                }
-            })
-            .collect()
+    fn reading(&self) -> Arc<Reading> {
+        // One reading a generation, shared by every clone: the links told
+        // of one change read the folder once between them.
+        self.reading.reading(
+            &self.judged.ends,
+            || self.read_presences(),
+            |reading| self.still_judged(reading),
+        )
     }
 
     fn claim(&self, machine: &str) -> io::Result<Option<Claim>> {
-        let lock = fs::File::create(self.claims.join(format!("{}.lock", safe(machine)?)))?;
-        match rustix::fs::flock(&lock, FlockOperation::NonBlockingLockExclusive) {
-            Ok(()) => Ok(Some(Box::new(lock))),
-            Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
-            Err(error) => Err(error.into()),
-        }
+        Ok(self.held(machine)?.map(|held| Box::new(held) as Claim))
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
         let file = format!("{}.newer", safe(machine)?);
-        write_whole(&self.claims, &file, &Value::from(now()))
+        // A last mark that can't be read refuses the ask, as one written
+        // without it might equal the mark the link holding the claim keeps;
+        // a read that fails heals by itself. One read whole but no mark at
+        // all never will, and no link can hold what it never parsed, so the
+        // ask writes a mark of its own over it.
+        let last = match self.superseded(machine) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            read => read?,
+        };
+        let at = last.map_or_else(now, |last| now().max(last + 1));
+        write_whole(&self.claims, &file, &Value::from(at))
     }
 
-    fn superseded(&self, machine: &str) -> Option<i64> {
-        let file = self.claims.join(format!("{}.newer", safe(machine).ok()?));
-        fs::read_to_string(file).ok()?.trim().parse().ok()
+    fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
+        let file = self.claims.join(format!("{}.newer", safe(machine)?));
+        match fs::read_to_string(&file) {
+            Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}: {error}", file.display()),
+                )
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {
@@ -494,6 +764,16 @@ impl Store for Folders {
         }
     }
 
+    fn put_tally(&self, machine: &str, tally: &Tally) -> io::Result<()> {
+        let file = format!("{}.sent", safe(machine)?);
+        let body = serde_json::to_value(tally).map_err(io::Error::other)?;
+        write_whole(&self.claims, &file, &body)
+    }
+
+    fn tally(&self, machine: &str) -> Option<Tally> {
+        read(&self.claims.join(format!("{}.sent", safe(machine).ok()?)))
+    }
+
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let mut body = body.clone();
@@ -512,12 +792,12 @@ impl Store for Folders {
         // A session of this machine's that ended here and runs on
         // `machine` now, carried there, is that machine's to speak for:
         // the mesh keeps a session's file after it ends, which would
-        // otherwise stand for it here as ended for good.
+        // otherwise stand for it here as ended for good. One parked here
+        // this boot still stands here, for its holder to start again.
         let presence = self.folder("presence")?;
         if let Some(held) = read_in::<Facts>(&presence, &file)
             && held.machine.as_deref() != Some(machine)
-            && (held.machine.is_some()
-                || self.own_lives(&held, &self.ended_processes().clone(), boot_id().as_deref()))
+            && self.stands(&held, boot_id().as_deref())
         {
             let whose = held.machine.unwrap_or_else(|| "this machine".to_owned());
             return Err(io::Error::new(
@@ -532,7 +812,9 @@ impl Store for Folders {
         fields.remove(UNREACHABLE_SEEN);
         fields.remove(UNREACHABLE_SEEN_FOR);
         fields.insert(MACHINE.to_owned(), Value::String(machine.to_owned()));
-        write_in(&presence, &file, &body)
+        let written = write_in(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn mark_unreachable(
@@ -568,7 +850,9 @@ impl Store for Folders {
                 fields.insert(UNREACHABLE.to_owned(), Value::from(since));
             }
         }
-        rewrite_mark(&presence, &file, &body)
+        let written = rewrite_mark(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn put_away_unreachable(&self, session: &str, machine: &str, at: i64) -> io::Result<()> {
@@ -593,14 +877,18 @@ impl Store for Folders {
             .unwrap_or(0);
         let all = earlier.saturating_add(at.saturating_sub(seen).max(0));
         fields.insert(UNREACHABLE_SEEN_FOR.to_owned(), Value::from(all));
-        rewrite_mark(&presence, &file, &body)
+        let written = rewrite_mark(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn keep_presence(&self, session: &str, machine: &str) -> io::Result<()> {
-        match self.carried(session, machine)? {
-            Some((presence, file)) => presence.touch(&file, SystemTime::now()),
-            None => Ok(()),
-        }
+        let Some((presence, file)) = self.carried(session, machine)? else {
+            return Ok(());
+        };
+        let touched = presence.touch(&file, SystemTime::now());
+        self.wrote(&file);
+        touched
     }
 
     fn remove_presence(&self, session: &str, machine: &str) -> io::Result<()> {
@@ -614,7 +902,9 @@ impl Store for Folders {
         {
             eprintln!("couldn't keep {session} from {machine} as gone: {error}");
         }
-        presence.remove(&file)?;
+        let removed = presence.remove(&file);
+        self.wrote(&file);
+        removed?;
         self.put_leases(session, machine, &[])
     }
 
@@ -657,14 +947,20 @@ impl Store for Folders {
                 "startTicks": mine.start_ticks,
             }),
         );
-        write_in(&presence, &file, &body)
+        let written = write_in(&presence, &file, &body);
+        self.wrote(&file);
+        written
     }
 
     fn remove_own_presence(&self, session: &str) -> io::Result<()> {
         let file = format!("{}.json", safe(session)?);
         let presence = self.folder("presence")?;
         match read_in::<Facts>(&presence, &file) {
-            Some(held) if held.owner == Some(Owner::mine()) => presence.remove(&file),
+            Some(held) if held.owner == Some(Owner::mine()) => {
+                let removed = presence.remove(&file);
+                self.wrote(&file);
+                removed
+            }
             _ => Ok(()),
         }
     }
@@ -743,9 +1039,13 @@ impl Store for Folders {
             .filter_map(|entry| read(&entry.path()))
             .collect();
         let workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
+        let left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
         for machine in &mut machines {
             machine.worker = workers.contains(&machine.name);
+            let at = left.get(&machine.name).copied();
+            super::held_left(machine, at);
         }
+        drop(left);
         drop(workers);
         machines.sort_by(|a, b| a.name.cmp(&b.name));
         machines
@@ -753,26 +1053,38 @@ impl Store for Folders {
 
     fn put_machine(&self, machine: &Machine) -> io::Result<()> {
         let file = format!("{}{SAID}", safe(&machine.name)?);
-        self.mark_worker(&machine.name, machine.worker);
-        let body = serde_json::to_value(machine).map_err(io::Error::other)?;
-        write_whole(&self.claims, &file, &body)
+        // The mark moves first, so a watch the record's write wakes reads
+        // the machine as its link now says it, and a record that can't be
+        // written still leaves the mark the room gate reads as said.
+        let moved = self.mark(&machine.name, machine.worker);
+        let written = serde_json::to_value(machine)
+            .map_err(io::Error::other)
+            .and_then(|mut body| {
+                // Whether it is a worker is never read back from the record,
+                // which a session may write, so the record doesn't say it;
+                // one an older node wrote saying it still reads, its word
+                // passed over.
+                if let Some(record) = body.as_object_mut() {
+                    record.remove("worker");
+                }
+                write_whole(&self.claims, &file, &body)
+            });
+        // The mark's move is told once the write is done, not as it moves:
+        // a watch woken between the two would read the new mark beside the
+        // old record, or beside none for a machine new here. Told though
+        // the write failed, since the mark moved all the same.
+        if moved {
+            self.tell_machine(&machine.name);
+        }
+        written
     }
 
     fn mark_worker(&self, machine: &str, worker: bool) {
-        let mut workers = self.workers.lock().unwrap_or_else(PoisonError::into_inner);
-        let moved = if worker {
-            workers.insert(machine.to_owned())
-        } else {
-            workers.remove(machine)
-        };
-        drop(workers);
-        // The mark is in memory alone, so no file's watch tells it.
-        if moved {
-            let change = Change::Machine(machine.to_owned());
-            self.told
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .retain(|told| told.send(change.clone()).is_ok());
+        // The mark is in memory alone, so no file's watch tells it, and a
+        // worker admitted whose far end says nothing of itself changes only
+        // here: a watch of the machines would never hear of it.
+        if self.mark(machine, worker) {
+            self.tell_machine(machine);
         }
     }
 
@@ -781,6 +1093,41 @@ impl Store for Folders {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .contains(machine)
+    }
+
+    fn mark_left(&self, machine: &str, at: jiff::Timestamp) {
+        let new = {
+            let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
+            let new = left.get(machine).is_none_or(|kept| at < *kept);
+            if new {
+                left.insert(machine.to_owned(), at);
+            }
+            new
+        };
+        // As a worker's mark: in memory alone, so no file's watch tells it.
+        if new {
+            self.tell_machine(machine);
+        }
+    }
+
+    fn forget_left(&self, machine: &str) {
+        let forgot = self
+            .left
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(machine)
+            .is_some();
+        if forgot {
+            self.tell_machine(machine);
+        }
+    }
+
+    fn left_at(&self, machine: &str) -> Option<jiff::Timestamp> {
+        self.left
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(machine)
+            .copied()
     }
 
     fn told_carries(&self) -> BTreeMap<String, Vec<Value>> {
@@ -815,11 +1162,14 @@ impl Store for Folders {
             ended.retain(|&each| process_exists(each));
             ended.insert(pid);
         }
+        // Before telling, so no clone told reads the reading from before.
+        self.reading.moved();
         self.tell_presence();
     }
 
     fn present(&self, pid: i32) {
         if self.ended_processes().remove(&pid) {
+            self.reading.moved();
             self.tell_presence();
         }
     }
@@ -841,7 +1191,11 @@ impl Store for Folders {
             move |only: Option<Vec<String>>| watch_ends(&ends, &root, only)
         };
         watching(None);
+        let reading = Arc::clone(&self.reading);
         let mut watcher = crate::watching::watcher(move |event: notify::Result<notify::Event>| {
+            // Before any change is told, so no link told reads presence as
+            // it stood before it.
+            moves(&reading, &presence, &event);
             let written: Vec<String> = event.as_ref().map_or_else(
                 |_| Vec::new(),
                 |event| {
@@ -926,10 +1280,39 @@ impl Store for Folders {
                 folders[at].display()
             )));
         }
+        // Only now does a reading stand to be kept: this watch tells it
+        // of every change to presence the node doesn't make itself.
+        let watch = self.reading.watch();
         Ok(Changes {
             changes,
-            keep: Box::new((watcher, ends)),
+            // In this order, as a tuple drops: the watch stops standing
+            // before its watcher goes, so nothing it would see is missed.
+            keep: Box::new((watch, watcher, ends)),
         })
+    }
+}
+
+/// Moves `reading`'s generation where `event` may have changed a presence
+/// in `presence`, the folder: once for every watch that sees it, as each
+/// presence's stamp is new to only the first. A failed or overflowing
+/// watch may have missed one, so moves it outright. A stamp given new
+/// permissions moves it too, as a presence the store can't read reads as
+/// none.
+fn moves(reading: &Shared, presence: &Path, event: &notify::Result<notify::Event>) {
+    match event {
+        Err(_) => reading.moved(),
+        Ok(event) if event.need_rescan() => reading.moved(),
+        Ok(event) if matches!(event.kind, EventKind::Access(_)) => {}
+        Ok(event) => {
+            for path in &event.paths {
+                if path.parent() != Some(presence) || !is_record(path) {
+                    continue;
+                }
+                if let Some(name) = path.file_name().and_then(|name| name.to_str()) {
+                    reading.saw(name, stamp_at(path).ok().flatten());
+                }
+            }
+        }
     }
 }
 
@@ -944,7 +1327,7 @@ const fn alters(kind: EventKind) -> bool {
 }
 
 /// What a presence says of where its session runs and what holds it.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 struct Facts {
     session: String,
     owner: Option<Owner>,
@@ -1024,8 +1407,14 @@ fn kept_from(stamp: Stamp, read: io::Result<Option<Vec<u8>>>) -> Option<Kept> {
         Ok(Some(bytes)) => Some(Kept {
             stamp,
             body: serde_json::from_slice(&bytes).ok().map(Arc::new),
+            // Read by the store that keeps it, which counts each read.
+            facts: None,
         }),
-        Err(error) if fails_for_the_file(&error) => Some(Kept { stamp, body: None }),
+        Err(error) if fails_for_the_file(&error) => Some(Kept {
+            stamp,
+            body: None,
+            facts: None,
+        }),
         Ok(None) | Err(_) => None,
     }
 }
@@ -1076,12 +1465,24 @@ fn moved(messages: &Folder, id: &str) -> Option<Folder> {
 
 /// The name of each plain file in the mesh's `folder` that is a record.
 fn records_in(folder: &Folder) -> impl Iterator<Item = String> {
-    folder
-        .names()
-        .unwrap_or_default()
+    record_names(folder.names().unwrap_or_default())
+}
+
+/// The name of each plain file of `names`, a folder's listing, that is a
+/// record.
+fn record_names(names: Vec<(String, Kind)>) -> impl Iterator<Item = String> {
+    names
         .into_iter()
         .filter(|(name, kind)| *kind == Kind::File && is_record_name(name))
         .map(|(name, _)| name)
+}
+
+/// Each presence of `kept` with what it says of its session, shared, not
+/// copied, with what reads it.
+fn read_of(kept: &BTreeMap<String, Kept>) -> Vec<(Arc<Value>, Option<Arc<Facts>>)> {
+    kept.values()
+        .filter_map(|one| Some((one.body.clone()?, one.facts.clone())))
+        .collect()
 }
 
 /// A session another machine ran, as kept once let go here.
@@ -1765,6 +2166,269 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_write_the_node_makes_is_read_at_once_by_every_clone() {
+        // Proves no clone of the store serves a reading of presence older
+        // than a write the node itself made, while its changes are watched
+        // and one reading may be shared: each write is seen by the very
+        // next read on every clone, waiting on no watch.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let clones = [store.clone(), store.clone()];
+        let found = |session: &str| -> Vec<Option<Presence>> {
+            clones
+                .iter()
+                .map(|one| one.presences().into_iter().find(|p| p.session == session))
+                .collect()
+        };
+        assert_eq!(found("s-far"), [None, None], "nothing there yet");
+
+        let far = json!({"session": "s-far", "title": "far"});
+        store.put_presence("s-far", "tern", &far).expect("kept");
+        for one in found("s-far") {
+            let one = one.expect("a session put is read at once");
+            assert_eq!(one.elsewhere.as_deref(), Some("tern"));
+        }
+        store
+            .mark_unreachable("s-far", "tern", 1_000, Some(2_000))
+            .expect("marked");
+        for one in found("s-far") {
+            let one = one.expect("still there");
+            assert_eq!(one.unreachable_since, Some(1_000), "a mark is read at once");
+        }
+        store
+            .put_away_unreachable("s-far", "tern", 3_000)
+            .expect("put away");
+        for one in found("s-far") {
+            let one = one.expect("still there");
+            assert_eq!(
+                (
+                    one.body.get(UNREACHABLE_SEEN),
+                    one.body.get(UNREACHABLE_SEEN_FOR)
+                ),
+                (None, Some(&json!(1_000))),
+                "a put-away is read at once"
+            );
+        }
+        store.remove_presence("s-far", "tern").expect("let go");
+        assert_eq!(found("s-far"), [None, None], "a session let go, at once");
+
+        let own = json!({"session": "s-own"});
+        store.put_own_presence("s-own", &own).expect("kept");
+        let lives = || -> Vec<Option<bool>> {
+            found("s-own")
+                .into_iter()
+                .map(|one| one.map(|one| one.lives))
+                .collect()
+        };
+        assert_eq!(lives(), [Some(true), Some(true)], "the node's own, at once");
+        store.ended(me().pid);
+        assert_eq!(lives(), [Some(false), Some(false)], "an end said, at once");
+        store.present(me().pid);
+        assert_eq!(lives(), [Some(true), Some(true)], "present again, at once");
+        store.remove_own_presence("s-own").expect("let go");
+        assert_eq!(
+            found("s-own"),
+            [None, None],
+            "the node's own let go, at once"
+        );
+    }
+
+    #[test]
+    fn a_presence_whose_file_is_unchanged_has_its_facts_read_once() {
+        // Proves a presence's facts are read from its body once and kept
+        // until its file changes, rather than read again by every pass
+        // over the sessions.
+        let (_dir, store) = store();
+        for session in ["s-one", "s-two"] {
+            let body = json!({"session": session, "title": "first"});
+            write_whole(&store.presence(), &format!("{session}.json"), &body)
+                .expect("its presence written");
+        }
+        for _ in 0..3 {
+            assert_eq!(store.presences().len(), 2, "both read");
+        }
+        assert_eq!(
+            store.facts_parsed(),
+            2,
+            "each read once, however often asked"
+        );
+
+        let again = json!({"session": "s-one", "title": "again"});
+        write_whole(&store.presence(), "s-one.json", &again).expect("rewritten");
+        assert_eq!(store.presences().len(), 2, "both read again");
+        assert_eq!(store.facts_parsed(), 3, "only the changed one read again");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn an_end_told_is_judged_though_a_reading_is_shared() {
+        // Proves a reading of presence shared between the store's clones
+        // never keeps a session living past its process's end: once an
+        // end is told, the next read on any clone judges it again.
+        let (_dir, store) = store();
+        let mut child = present_sleeping(&store, "ending");
+        let _changes = store.changes().expect("the store tells its changes");
+        let other = store.clone();
+        let lives = |store: &Folders| store.presences().iter().any(|one| one.lives);
+        assert!(
+            lives(&store) && lives(&other),
+            "it lives while its process runs"
+        );
+
+        child.kill().expect("the child is killed");
+        child.wait().expect("the child is reaped");
+        // As the watch of its process tells it, whether or not that watch
+        // has told it yet.
+        store.judged.ends.fetch_add(1, Ordering::AcqRel);
+        assert!(!lives(&other), "an end told is judged on another clone");
+        assert!(!lives(&store), "and on the one it was told to");
+    }
+
+    #[tokio::test]
+    async fn a_presence_there_before_every_watch_is_gone_from_every_clone_once_removed() {
+        // Proves a presence that stood before any watch began, removed by
+        // its session unchanged, leaves the reading every clone shares:
+        // once both links' watches tell it gone, neither serves it.
+        let (_dir, store) = store();
+        let session = json!({"session": "s-old"});
+        write_whole(&store.presence(), "s-old.json", &session).expect("written");
+        let mut watches = [
+            store.changes().expect("the store tells its changes"),
+            store.changes().expect("the store tells its changes"),
+        ];
+        let other = store.clone();
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-old");
+        assert!(has(&store) && has(&other), "read while it stands");
+        for watch in &mut watches {
+            while watch.changes.try_recv().is_ok() {}
+        }
+
+        fs::remove_file(store.presence().join("s-old.json")).expect("removed");
+        // What is waited on is the presence gone, not the first change
+        // told: macOS may still tell a change made before its watch
+        // began, so the first told can come before the going. Each change
+        // is told only once the generation it moves has moved, so where
+        // the going never moves it, this waits out its patience.
+        let [watch, _] = &mut watches;
+        tokio::time::timeout(PATIENCE, async {
+            while has(&other) || has(&store) {
+                watch.changes.recv().await.expect("still told");
+            }
+        })
+        .await
+        .expect("gone from every clone's reading once its going is told");
+    }
+
+    #[tokio::test]
+    async fn a_presence_refused_for_a_while_is_read_again_by_the_next_to_ask() {
+        // Proves a presence whose read fails for a cause that may pass is
+        // read again by the next reading, though nothing about it changed
+        // and a reading is shared: a session parked never writes its own
+        // again, so no change would bring it back.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        let far = json!({"session": "s-far"});
+        store.put_presence("s-far", "tern", &far).expect("kept");
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-far");
+        store.counted.refusing.store(true, Ordering::Release);
+        assert!(!has(&store), "missing while its read is refused");
+        assert!(has(&store), "read again by the next to ask");
+    }
+
+    #[tokio::test]
+    async fn a_presence_listing_refused_for_a_while_keeps_what_was_last_read_for_one_call() {
+        // Proves a listing of the presence folder that fails, for a cause
+        // that may pass, is never read as an empty folder, and that the
+        // reading made of it isn't kept: the presences last read stand for
+        // that call, and the next reads the folder again.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        store
+            .put_presence("s-far", "tern", &json!({"session": "s-far"}))
+            .expect("kept");
+        let has = |store: &Folders, session: &str| {
+            store.presences().iter().any(|one| one.session == session)
+        };
+        assert!(has(&store, "s-far"), "read while it stands");
+        store
+            .put_presence("s-near", "tern", &json!({"session": "s-near"}))
+            .expect("kept");
+        store
+            .counted
+            .refusing_listing
+            .store(true, Ordering::Release);
+        assert!(
+            has(&store, "s-far"),
+            "what was last read stands while the listing is refused"
+        );
+        assert!(
+            has(&store, "s-near"),
+            "the next to ask reads the folder again"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_presence_folder_refused_for_a_while_keeps_no_reading() {
+        // Proves a reading made while the presence folder can't be opened,
+        // for a cause that may pass, isn't kept: that one call is left as
+        // it was on main, but the next opens the folder again.
+        let (_dir, store) = store();
+        let _changes = store.changes().expect("the store tells its changes");
+        store
+            .put_presence("s-far", "tern", &json!({"session": "s-far"}))
+            .expect("kept");
+        let has = |store: &Folders| store.presences().iter().any(|one| one.session == "s-far");
+        store.counted.refusing_folder.store(true, Ordering::Release);
+        store.presences();
+        assert!(has(&store), "the next to ask opens the folder again");
+    }
+
+    #[tokio::test]
+    async fn a_process_said_ended_holds_no_reading_to_its_verdict() {
+        // Proves a session whose process was said ended, its presence still
+        // standing, doesn't hold the shared reading to the age of its last
+        // verdict: past JUDGED_FOR, two readings still share one listing.
+        let (_dir, store) = store();
+        let owner = me();
+        let mine = json!({
+            "session": "s-mine",
+            "owner": {"pid": owner.pid, "bootId": owner.boot_id, "startTicks": owner.start_ticks},
+        });
+        write_whole(&store.presence(), "s-mine.json", &mine).expect("written");
+        let _changes = store.changes().expect("the store tells its changes");
+        assert!(
+            store.presences().iter().any(|one| one.lives),
+            "judged living first"
+        );
+        store.ended(owner.pid);
+        // As a verdict stands once JUDGED_FOR has passed.
+        let aged = Instant::now()
+            .checked_sub(JUDGED_FOR + Duration::from_secs(1))
+            .expect("a time that long ago");
+        for verdict in store
+            .judged
+            .verdicts
+            .lock()
+            .expect("unpoisoned")
+            .values_mut()
+        {
+            verdict.at = aged;
+        }
+        assert!(
+            !store.presences().iter().any(|one| one.lives),
+            "ended once said so"
+        );
+        let listed = store.presence_listings();
+        store.presences();
+        store.presences();
+        assert_eq!(
+            store.presence_listings() - listed,
+            0,
+            "both served the reading made once it was said ended"
+        );
+    }
+
     #[test]
     fn a_message_is_kept_once_and_found_by_when_it_was_sent() {
         let (_dir, store) = store();
@@ -2176,6 +2840,24 @@ mod tests {
         );
     }
 
+    /// A claim let go is free at once, though a process started while it
+    /// was held still has its file open, as one another test's thread
+    /// forks keeps it until its exec. Else a stop's put-away, claiming
+    /// wren just after its sweep let it go, judges a link to hold it.
+    #[test]
+    fn a_claim_let_go_is_free_though_a_process_started_meanwhile_holds_its_file() {
+        let (_dir, store) = store();
+        let held = store.held("wren").expect("claimed").expect("free");
+        // The copy a fork takes of each file open.
+        let forked = held.0.try_clone().expect("copied");
+        drop(held);
+        assert!(
+            store.claim("wren").expect("claimed").is_some(),
+            "wren, let go, is free while the fork's copy is still open"
+        );
+        drop(forked);
+    }
+
     /// A link running apart from the node marks only when the link went,
     /// keeping an older mark's time and the file's; a sight is never before
     /// the drop it kept.
@@ -2367,6 +3049,36 @@ mod tests {
     }
 
     #[test]
+    fn no_machine_speaks_for_a_session_parked_here_this_boot() {
+        let (_dir, store) = store();
+        let pid = std::process::id().cast_signed();
+        let parked = |boot: Option<String>| {
+            json!({"session": "dozing", "state": "parked",
+                   "owner": {"pid": pid, "bootId": boot}})
+        };
+        write_whole(&store.presence(), "dozing.json", &parked(boot_id()))
+            .expect("this machine's session is written");
+        store.ended(pid);
+        let there = json!({"session": "dozing", "title": "runs there"});
+        let refused = store.put_presence("dozing", "kestrel", &there);
+        assert_eq!(
+            refused.map_err(|error| error.kind()),
+            Err(io::ErrorKind::PermissionDenied),
+            "its holder starts it again here"
+        );
+
+        write_whole(
+            &store.presence(),
+            "dozing.json",
+            &parked(Some("an-earlier-boot".to_owned())),
+        )
+        .expect("parked before the machine restarted");
+        store
+            .put_presence("dozing", "kestrel", &there)
+            .expect("a park of an earlier boot has no holder left, so the Mac speaks for it");
+    }
+
+    #[test]
     fn a_sessions_leases_elsewhere_are_kept_apart_from_this_machines_and_go_with_it() {
         let (_dir, store) = store();
         let change = json!({"kind": "change", "subject": "core.nix:flake.nix",
@@ -2430,6 +3142,39 @@ mod tests {
             std::thread::yield_now();
         };
         assert!(again.is_some(), "a dropped claim is free again");
+    }
+
+    #[test]
+    fn an_ask_writes_over_a_mark_that_is_no_mark() {
+        let (_dir, store) = store();
+        fs::write(store.claims.join("kestrel.newer"), "torn").expect("a garbled mark");
+        assert_eq!(
+            store.superseded("kestrel").map_err(|error| error.kind()),
+            Err(io::ErrorKind::InvalidData),
+            "the garbled mark is told apart from no ask"
+        );
+        store
+            .supersede("kestrel")
+            .expect("the ask is kept, as no link holds a mark it never parsed");
+        assert!(
+            store
+                .superseded("kestrel")
+                .expect("the mark reads now")
+                .is_some(),
+            "the ask's own mark stands in its place"
+        );
+    }
+
+    #[test]
+    fn two_asks_for_a_claim_in_one_millisecond_are_told_apart() {
+        let (_dir, store) = store();
+        store.supersede("kestrel").expect("the first ask is kept");
+        let first = store.superseded("kestrel").expect("the first ask reads");
+        store.supersede("kestrel").expect("the second ask is kept");
+        assert!(
+            store.superseded("kestrel").expect("the second ask reads") > first,
+            "the second ask's mark is later than the first's"
+        );
     }
 
     #[test]
@@ -2597,6 +3342,62 @@ mod tests {
         );
     }
 
+    // A leaving is the node's word kept in memory: the earliest it said
+    // stands over what any record says after, until it makes the machine
+    // again, a record a session wrote says none, and a node opening again
+    // has heard none.
+    #[test]
+    fn a_leaving_is_kept_only_as_this_stores_node_said_it() {
+        let (dir, store) = store();
+        let at = |second| jiff::Timestamp::from_second(second).expect("a time");
+        let leaves = |store: &Folders| {
+            store
+                .machines()
+                .into_iter()
+                .find(|machine| machine.name == "tern")
+                .and_then(|machine| machine.declared)
+                .and_then(|declared| declared.leaves_at)
+        };
+        let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        tern.declared = Some(crate::declared::Declared {
+            leaves_at: Some(at(1_000)),
+            ..crate::declared::Declared::default()
+        });
+        let record = dir.path().join("claims").join(format!("tern{SAID}"));
+        fs::write(&record, serde_json::to_vec(&tern).expect("JSON")).expect("a session writes");
+        assert_eq!(store.left_at("tern"), None, "a record says no leaving");
+
+        // Its link, or one tern dialled in, puts it back saying it never
+        // leaves.
+        tern.declared = Some(crate::declared::Declared::default());
+        fs::write(&record, serde_json::to_vec(&tern).expect("JSON")).expect("a link writes");
+        store.mark_left("tern", at(2_000));
+        store.mark_left("tern", at(1_500));
+        store.mark_left("tern", at(3_000));
+        assert_eq!(
+            store.left_at("tern"),
+            Some(at(1_500)),
+            "the earliest stands"
+        );
+        assert_eq!(
+            leaves(&store),
+            Some(at(1_500)),
+            "tern reads left, whatever its record says"
+        );
+
+        store.forget_left("tern");
+        assert_eq!(store.left_at("tern"), None, "made again, it hasn't left");
+        assert_eq!(leaves(&store), None, "and its record's word stands");
+        store.mark_left("tern", at(3_000));
+        let again = Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+            .expect("the store opens again");
+        assert_eq!(
+            again.left_at("tern"),
+            None,
+            "a node opening again heard none"
+        );
+    }
+
     // A session may take away the record a link put, but the room gate asks
     // the link's mark, which stays.
     #[test]
@@ -2612,6 +3413,131 @@ mod tests {
             store.is_worker("tern"),
             "a worker its link put stays one, its record taken away"
         );
+        // Followup 542(e): with nothing it said to read, it isn't listed,
+        // as no machine is whose record is gone; its link puts it back.
+        assert!(
+            !store.machines().iter().any(|one| one.name == "tern"),
+            "a machine whose record is gone isn't listed, worker or not"
+        );
+    }
+
+    // Followup 542(a): a link's drop and its machine's leaving put its
+    // record back as they read it, so a worker stays one through both,
+    // by its mark alone, since the record doesn't say it.
+    #[test]
+    fn a_worker_stays_one_through_its_drop_and_its_leaving() {
+        let (dir, store) = store();
+        let mut tern = crate::placement::tests::machine("tern", "linux", 32, &[]);
+        tern.worker = true;
+        store.put_machine(&tern).expect("its link keeps it");
+        let worker = |store: &Folders| {
+            let machines = store.machines();
+            machines
+                .iter()
+                .find(|one| one.name == "tern")
+                .map(|one| one.worker)
+        };
+        crate::store::out_of_reach(&store, "tern", 1_793_305_804_647, None);
+        assert_eq!(worker(&store), Some(true), "its link's drop keeps it one");
+        crate::store::left(&store, "tern", jiff::Timestamp::UNIX_EPOCH);
+        assert_eq!(worker(&store), Some(true), "and so does its leaving");
+        let record: Value = serde_json::from_slice(
+            &fs::read(dir.path().join("claims").join(format!("tern{SAID}")))
+                .expect("its record is kept"),
+        )
+        .expect("JSON");
+        assert_eq!(
+            record.get("worker"),
+            None,
+            "the record doesn't say it, the mark does"
+        );
+    }
+
+    // Followup 544(6): a worker its admission alone made was told to no
+    // watch, which the file's watch can't see, being in memory alone.
+    // Followup 551(a): made and unmade each, and a repeat of each.
+    #[tokio::test]
+    async fn a_worker_mark_that_moves_is_told_and_one_that_doesnt_isnt() {
+        // Waits for `tern`'s change, passing over any other the watch tells.
+        async fn told(changes: &mut Changes, tern: &Change) -> bool {
+            let waited = tokio::time::timeout(PATIENCE, async {
+                loop {
+                    match changes.changes.recv().await {
+                        Some(change) if change == *tern => return,
+                        Some(_) => {}
+                        None => panic!("the store stopped telling"),
+                    }
+                }
+            });
+            waited.await.is_ok()
+        }
+        // The mark is told as it moves, so one a repeat told would be
+        // waiting already.
+        fn waiting(changes: &mut Changes) -> Vec<Change> {
+            let mut after = Vec::new();
+            while let Ok(change) = changes.changes.try_recv() {
+                after.push(change);
+            }
+            after
+        }
+        let (_dir, store) = store();
+        let mut changes = store.changes().expect("the store tells its changes");
+        let tern = Change::Machine("tern".to_owned());
+        for (worker, moved) in [(true, "made"), (false, "unmade")] {
+            store.mark_worker("tern", worker);
+            assert!(
+                told(&mut changes, &tern).await,
+                "the mark {moved} was told within {PATIENCE:?}"
+            );
+            store.mark_worker("tern", worker);
+            let after = waiting(&mut changes);
+            assert!(
+                !after.contains(&tern),
+                "a mark {moved} again moves nothing and tells nothing: {after:?}"
+            );
+        }
+    }
+
+    // Followup 570: the fake puts under one lock, so only the folders can
+    // show a put that moves the mark is told once its record is written.
+    #[tokio::test]
+    async fn a_put_that_moves_the_mark_is_told_only_once_its_record_is_written() {
+        let (_dir, store) = store();
+        let mut changes = store.changes().expect("the store tells its changes");
+        // A machine new each time, so a change told late of the one before
+        // is never taken for this one's.
+        for name in ["kestrel", "osprey", "skiff", "tern", "wren"] {
+            let mut machine = crate::placement::tests::machine(name, "linux", 32, &[]);
+            machine.worker = true;
+            let told = Change::Machine(name.to_owned());
+            let read = std::thread::scope(|scope| {
+                scope.spawn(|| store.put_machine(&machine).expect("its link keeps it"));
+                // Asked without pause rather than awaited, so the machines
+                // are read the moment the change is told, before a write
+                // still under way could end.
+                let patience = Instant::now() + PATIENCE;
+                loop {
+                    match changes.changes.try_recv() {
+                        Ok(change) if change == told => break store.machines(),
+                        Ok(_) | Err(mpsc::error::TryRecvError::Empty) => {
+                            assert!(
+                                Instant::now() < patience,
+                                "{name}'s put was told within {PATIENCE:?}"
+                            );
+                            std::hint::spin_loop();
+                        }
+                        Err(mpsc::error::TryRecvError::Disconnected) => {
+                            panic!("the store stopped telling")
+                        }
+                    }
+                }
+            });
+            let kept: Vec<_> = read.iter().map(|one| (&*one.name, one.worker)).collect();
+            assert!(
+                kept.contains(&(name, true)),
+                "the change woke a reader that read {name}'s record and mark both: {kept:?}"
+            );
+        }
     }
 
     #[tokio::test]
