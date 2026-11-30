@@ -286,9 +286,10 @@ impl Receptor {
     /// named even with no item, so mycelium clears what it kept. None is
     /// said while Slack couldn't be read, since a change then is missing
     /// rather than answered, and clearing it would feed its cell again
-    /// once Slack came back.
+    /// once Slack came back; nor while Slack answered only part of the
+    /// round, for the same reason.
     fn items(&self, said: &Said, state: State) -> Vec<OsString> {
-        if state == State::Failing {
+        if state == State::Failing || !said.whole {
             return Vec::new();
         }
         let asked = asked(said, &self.hosts, &self.owners);

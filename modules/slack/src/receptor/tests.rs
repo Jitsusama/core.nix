@@ -239,6 +239,20 @@ fn while_slack_cant_be_read_it_is_failing_and_names_no_change() {
 }
 
 #[test]
+fn a_round_slack_only_partly_answered_names_no_change() {
+    let mut round = said(Asked::Ok, vec![message("1.000100", NOW, REVIEW_ASKED)]);
+    round.whole = false;
+    let arguments = receptor("/bin/mycelium").arguments(&round, NOW, 7);
+    let words = words(&arguments);
+    assert_eq!(words[6], "reading", "the counts are still said");
+    assert_eq!(
+        words.len(),
+        17,
+        "no owner, so mycelium clears nothing it kept, and no item: {words:?}"
+    );
+}
+
+#[test]
 fn the_hour_counts_only_what_came_within_it() {
     let round = said(
         Asked::Ok,
