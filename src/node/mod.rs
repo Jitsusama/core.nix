@@ -31,7 +31,7 @@ use crate::group::{Group, Pattern, Routes};
 use crate::handover::{self, Sleeping, Told};
 use crate::hold::{self, start, start::Starter};
 use crate::hosted_attach;
-use crate::lend::lender::STOPPING;
+use crate::lend::lender::is_stopping;
 use crate::lend::{Lend, Lent};
 use crate::link::dial::{Dial, Program};
 use crate::link::refused::{self, Refusals};
@@ -13219,7 +13219,7 @@ async fn hand_on_lend<S: Store>(
                 return;
             }
         };
-        let (every, why) = asking_again(&why);
+        let (every, why) = asking_again(&why, &lender);
         if tokio::time::Instant::now() + every > until {
             let _ = write(&mut writing, &refused(503, why)).await;
             return;
@@ -13235,12 +13235,14 @@ async fn hand_on_lend<S: Store>(
 /// How soon a lend that went unsaid for `why` is asked again, and what pi
 /// is told if the wait ends first. A lender refusing it as stopping
 /// takes none until its node is back, so it is asked far less often
-/// than one no link reaches.
-fn asking_again(why: &str) -> (Duration, String) {
-    if why == STOPPING {
+/// than one no link reaches. Pi hears the `lender` named and this
+/// machine called fine, since an agent once read a lender's stop as its
+/// own machine going away.
+fn asking_again(why: &str, lender: &str) -> (Duration, String) {
+    if is_stopping(why) {
         let why = format!(
-            "its lender's node was stopping, and took no new lend within \
-             {LENDER_AWAITED_MOST:?}"
+            "{lender}, the machine lending this one its models, was restarting its node and \
+             took no new lend within {LENDER_AWAITED_MOST:?}; this machine is fine, so ask again"
         );
         (LENDER_STOPPING_ASKED_EVERY, why)
     } else {
@@ -13277,7 +13279,7 @@ async fn lent_on(
                 };
                 if !said_any
                     && let Lent::Refused { status: 503, why } = &said
-                    && why == STOPPING
+                    && is_stopping(why)
                 {
                     return Handed::Unsaid(why.clone());
                 }
@@ -13399,6 +13401,7 @@ mod tests {
     use super::*;
     use crate::client::Client;
     use crate::group::Group;
+    use crate::lend::lender::STOPPING;
     use crate::link::dial::{Connection, Ssh};
     use crate::link::discovery::Listed;
     use crate::link::membership::{Proven, Realm};
