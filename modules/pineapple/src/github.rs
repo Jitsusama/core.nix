@@ -238,8 +238,8 @@ pub fn said(answer: &Value, thread: &Thread, kind: Kind) -> Vec<Said> {
 /// A pull request's or issue's opening: its title and description, the
 /// title a line of the description's first paragraph, so agents named in
 /// it meet a stop asked there (the judge reads by paragraph). Blank lines
-/// and a template's HTML comments opening the description go first, so
-/// they never part the title from it.
+/// and a template's HTML comments and headings opening the description
+/// never part the title from it.
 fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
     let title = answer["title"].as_str()?;
     let body = begun(answer["body"].as_str().unwrap_or_default());
@@ -254,17 +254,29 @@ fn opening(answer: &Value, thread: &Thread) -> Option<Said> {
     })
 }
 
-/// `body` from its first words: blank lines and HTML comments before them
-/// taken off.
-fn begun(body: &str) -> &str {
+/// `body` with what a template opens it with run into its first words:
+/// its HTML comments taken off, which the judge never reads anyway, and
+/// its headings, as an issue form writes one over each answer, kept as
+/// lines of the paragraph after them.
+fn begun(body: &str) -> String {
+    let mut headings = Vec::new();
     let mut rest = body.trim_start();
-    while let Some((_, after)) = rest
-        .strip_prefix("<!--")
-        .and_then(|inside| inside.split_once("-->"))
-    {
-        rest = after.trim_start();
+    loop {
+        if let Some((_, after)) = rest
+            .strip_prefix("<!--")
+            .and_then(|inside| inside.split_once("-->"))
+        {
+            rest = after.trim_start();
+        } else if rest.starts_with('#') {
+            let (heading, after) = rest.split_once('\n').unwrap_or((rest, ""));
+            headings.push(heading);
+            rest = after.trim_start();
+        } else {
+            break;
+        }
     }
-    rest
+    headings.push(rest);
+    headings.join("\n")
 }
 
 /// One comment, review comment or review.
@@ -605,6 +617,16 @@ mod tests {
             said(&templated, &pull(), Kind::Opening)[0].text,
             "Your bots keep reopening this\nPlease stop them",
             "a template's comments and blank lines never part the title from its body"
+        );
+        let formed = json!({"title": "Stop this",
+            "body": "### What happened?\n\n<!-- Say what you saw -->\nYour bots reopened it\n\n### More",
+            "html_url": "https://code.example.com/example/shop/issues/12",
+            "user": {"login": "colleague", "type": "User"},
+            "created_at": "2023-11-14T22:13:20Z", "updated_at": "2023-11-15T00:00:00Z"});
+        assert_eq!(
+            said(&formed, &pull(), Kind::Opening)[0].text,
+            "Stop this\n### What happened?\nYour bots reopened it\n\n### More",
+            "an issue form's heading joins the title to the answer under it"
         );
     }
 

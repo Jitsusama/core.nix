@@ -150,6 +150,13 @@
       "verdict": "stop-asked"
     },
     {
+      "name": "quoted or inline-coded lines between his agents and the stop are no blank line",
+      "platform": "markdown",
+      "author": "colleague",
+      "text": "@jitsusama your bots replied again\n\"I will rebase now\"\n`git push --force`\nplease stop them",
+      "verdict": "stop-asked"
+    },
+    {
       "name": "a line of spaces is a blank line, so his robots a paragraph off ask nothing",
       "platform": "slack",
       "author": "U0OTHER002",
