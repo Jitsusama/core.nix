@@ -24061,24 +24061,40 @@ esac
         assert!(heard.is_empty(), "pi hears nothing of it yet: {heard:?}");
     }
 
+    #[tokio::test]
+    async fn a_lend_an_older_stopping_lender_refuses_is_asked_again_too() {
+        let stopping = Lent::Refused {
+            status: 503,
+            why: "this machine's node is stopping, so it takes no new lend; ask again soon"
+                .to_owned(),
+        };
+        let (outcome, heard) = handed(vec![stopping]).await;
+        assert!(
+            matches!(&outcome, Handed::Unsaid(_)),
+            "a lender on the words before this release is asked again as well: {outcome:?}"
+        );
+        assert!(heard.is_empty(), "pi hears nothing of it yet: {heard:?}");
+    }
+
     #[test]
     fn a_lend_its_lender_refused_as_stopping_is_asked_again_less_often() {
-        let stopping = "this machine's node is stopping, so it takes no new lend; ask again soon";
+        let stopping = "the lending machine's node is restarting, so it takes no new lend; \
+                        the borrowing machine is fine, so ask again soon";
         assert_eq!(
             STOPPING, stopping,
-            "the wire's words, as PROTOCOL.md says them"
+            "the wire's words, as PROTOCOL.md says them, never read as the borrower's own stop"
         );
-        assert_eq!(
-            asking_again(stopping, "skiff"),
-            (
-                LENDER_STOPPING_ASKED_EVERY,
-                "skiff, the machine lending this one its models, was restarting its node and \
-                 took no new lend within 1s; this machine is fine, so ask again"
-                    .to_owned()
-            ),
-            "a stopping lender is asked again at its own pace, and pi hears whose stop it was, \
-             so an agent never reads it as its own machine stopping"
-        );
+        let older = "this machine's node is stopping, so it takes no new lend; ask again soon";
+        let heard = "skiff, the machine lending this one its models, was restarting its node and \
+                     took no new lend within 1s; this machine is fine, so ask again";
+        for why in [stopping, older] {
+            assert_eq!(
+                asking_again(why, "skiff"),
+                (LENDER_STOPPING_ASKED_EVERY, heard.to_owned()),
+                "a stopping lender is asked again at its own pace, and pi hears whose stop it \
+                 was, so an agent never reads it as its own machine stopping: {why}"
+            );
+        }
         assert_eq!(
             asking_again("no link reaches skiff", "skiff"),
             (
