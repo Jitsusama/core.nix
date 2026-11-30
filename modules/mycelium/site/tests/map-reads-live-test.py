@@ -2913,11 +2913,21 @@ def test_the_map_answers_its_keys_at_ten_thousand(
         drew = page.evaluate("() => window.drawn")
         assert drew is not None, f"the map drew ten thousand cells with no {DRAW_MEASURE} measure"
         drawn, took = round(drew["at"]), round(drew["took"])
+        # The builders are watched apart, and their first answer lays the map out again, so
+        # the keys are counted only once m has shown them standing on it and hidden them again.
+        page.locator("#map-view").focus()
+        builders = page.locator(".labels .t-builder")
+        page.keyboard.press("m")
+        expect(builders, "the builders never stood on the map").to_have_count(len(BUILDERS))
+        page.keyboard.press("m")
+        expect(builders, "m didn't hide the builders").to_have_count(0)
+        page.evaluate(
+            "() => new Promise((done) => requestAnimationFrame(() => setTimeout(done, 0)))"
+        )
         marks = page.evaluate("() => document.querySelectorAll('#world *').length")
         page.evaluate(WATCH_LONG)
         page.evaluate(COUNT_MADE)
         where = page.locator("#where")
-        page.locator("#map-view").focus()
         # Return opens the network the walk starts on, and goes down to its middle cell.
         made = []
         first = answered_in(
