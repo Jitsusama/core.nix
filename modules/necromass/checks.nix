@@ -59,11 +59,14 @@ onLinux {
       inherit (account workstation) home jitsusama;
       isNecromass = package: lib.getName package == "necromass";
       behind = lib.filter isNecromass jitsusama.omni.behind;
+      # A regex refuses a string naming a store path, and hasInfix is one,
+      # so both are compared as plain text.
+      plain = builtins.unsafeDiscardStringContext;
       reaches =
         package:
         lib.getName package == "omni"
         && behind != [ ]
-        && lib.hasInfix (lib.makeBinPath behind) (package.postBuild or "");
+        && lib.hasInfix (plain (lib.makeBinPath behind)) (plain (package.postBuild or ""));
     in
     holds "necromass-is-reached-through-omni"
       "A workstation's account has necromass on its PATH, or its omni doesn't reach it."
