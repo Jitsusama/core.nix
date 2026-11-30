@@ -6609,7 +6609,7 @@ impl<S: Store> Shared<S> {
             Request::Rooms { .. } => Err("rooms are answered by `rooms_asked`".to_owned()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
-            Request::Take { .. } => Err("a take is answered by `take`".to_owned()),
+            Request::Take { .. } => Err("a take is answered by `take_build`".to_owned()),
             Request::Carry { .. } => Err("carrying is answered by `carried`".to_owned()),
             Request::Health => Err("health is answered by `own_health::tell`".to_owned()),
             Request::Turn { .. } => Err("a turn is answered by `take_turn`".to_owned()),
@@ -6795,7 +6795,7 @@ impl<S: Store> Shared<S> {
     /// ([`crate::take::here`]), and another through the link reaching it,
     /// answered by its `taken` fact once that says how the take ended
     /// ([`crate::take::asked::outcome`]).
-    async fn take(&self, machine: &str, take: crate::take::Take) -> Reply {
+    async fn take_build(&self, machine: &str, take: crate::take::Take) -> Reply {
         if machine == self.machine {
             let taken = crate::take::here(&self.builds, &take).await?;
             return Ok(Response::Taken(taken));
@@ -12728,7 +12728,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             path,
         }) => {
             let take = crate::take::Take { kind, path };
-            shared.take(&machine, take).await.into()
+            shared.take_build(&machine, take).await.into()
         }
         Ok(Request::Offers) => Answer::Ok(Response::Offers(shared.offers().await)),
         // A receptor's cell is named `<source>@<machine>`, and only the

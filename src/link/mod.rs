@@ -1992,7 +1992,7 @@ impl<S: Store> End<S> {
                 from,
                 kind,
                 path,
-            } => self.take(ask, &from, crate::take::Take { kind, path }),
+            } => self.take_build(ask, &from, crate::take::Take { kind, path }),
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.runs.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -2926,7 +2926,7 @@ impl<S: Store> End<S> {
     /// other end is proven to be its machine and says its own node was
     /// asked it: one it hands on for a third machine, over a second link,
     /// is refused.
-    fn take(&self, ask: u64, from: &str, take: crate::take::Take) {
+    fn take_build(&self, ask: u64, from: &str, take: crate::take::Take) {
         let answering = self.answering.clone();
         let refused = if !self.proven {
             Err(format!(
