@@ -4906,7 +4906,11 @@ mod tests {
         let unprovided = |checks: &[&str]| {
             ["s", "m1"]
                 .iter()
-                .flat_map(|commit| checks.iter().map(|check| ((*commit).into(), (*check).into())))
+                .flat_map(|commit| {
+                    checks
+                        .iter()
+                        .map(|check| ((*commit).into(), (*check).into()))
+                })
                 .collect()
         };
         let other_new = Stand {
