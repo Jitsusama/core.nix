@@ -12,9 +12,10 @@ use serde::de::{self, Visitor};
 use crate::link::Frame;
 use crate::share::exchange::Say;
 
-/// What a pinned key may ask, by the name [`Asked::name`] gives each. An
-/// ask added to [`Asked`] fails to compile in the pin test below until it
-/// is sampled there, and the test then fails until it is named here.
+/// What a pinned key may ask, by the name [`Asked::name`] gives each.
+/// [`asked`] refuses any ask not named here, so one added to [`Asked`]
+/// is never served unlisted: it is refused until it is named here, and
+/// naming it lists it in [`acts`].
 pub const ASKS: [&str; 3] = ["link", "attach", "attach-hosted"];
 
 /// Each kind of act a pinned key reaches on this machine, a line each:
@@ -142,7 +143,7 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         | [program, "--realm", asked, "holds", id, "attach"]
             if is_mycelium(program) =>
         {
-            realm_is(asked).map(|()| Asked::Attach((*id).to_owned()))
+            realm_is(asked).and_then(|()| held(id))
         }
         [
             program,
@@ -160,6 +161,31 @@ pub fn asked(original: Option<&str>, realm: &str) -> Result<Asked, String> {
         _ => Err(format!(
             "{original:?} isn't a link or an attach, all a link key may ask"
         )),
+    }
+    .and_then(|ask| listed(ask, &ASKS))
+}
+
+/// Joining the session held as `id`, if it names one in the realm's own
+/// hold folder: with no `/` it can't climb out to another realm's, and
+/// with no leading `.` it can't name the folder's parent or a hidden file.
+fn held(id: &str) -> Result<Asked, String> {
+    if id.contains('/') || id.starts_with('.') {
+        Err(format!("{id:?} names no session held in this realm"))
+    } else {
+        Ok(Asked::Attach(id.to_owned()))
+    }
+}
+
+/// `ask`, if `asks` names it, so an ask added to [`Asked`] but not to
+/// [`ASKS`] is refused rather than served unlisted.
+fn listed(ask: Asked, asks: &[&str]) -> Result<Asked, String> {
+    if asks.contains(&ask.name()) {
+        Ok(ask)
+    } else {
+        Err(format!(
+            "{} isn't among the asks a link key may make",
+            ask.name()
+        ))
     }
 }
 
@@ -224,13 +250,6 @@ mod tests {
                 session: "0193-ab".to_owned(),
             },
         ];
-        for ask in &asked {
-            // No wildcard: an ask added to Asked fails to compile here
-            // until it has an arm, which is where it is sampled above.
-            match ask {
-                Asked::Link | Asked::Attach(_) | Asked::AttachHosted { .. } => {}
-            }
-        }
         assert_eq!(
             asked.iter().map(Asked::name).collect::<Vec<_>>(),
             ASKS,
@@ -302,5 +321,32 @@ mod tests {
                 .is_some_and(|why| why.contains("isn't plain words")),
             "a quoted word is refused before it is read"
         );
+    }
+
+    #[test]
+    fn an_attach_can_reach_no_other_realms_sessions() {
+        for original in [
+            "mycelium --realm work attach ../personal.held/7bf12940",
+            "mycelium --realm work holds ../personal.held/7bf12940 attach",
+            "mycelium --realm work attach /run/user/1000/personal.held/7bf12940",
+            "mycelium --realm work attach ..",
+            "mycelium --realm work attach .hidden",
+        ] {
+            assert!(
+                asked(Some(original), "work")
+                    .is_err_and(|why| why.contains("names no session held in this realm")),
+                "{original:?} is refused"
+            );
+        }
+    }
+
+    #[test]
+    fn an_ask_left_off_the_list_is_refused() {
+        assert_eq!(
+            listed(Asked::Link, &["attach", "attach-hosted"]),
+            Err("link isn't among the asks a link key may make".to_owned()),
+            "an ask the list doesn't name"
+        );
+        assert_eq!(listed(Asked::Link, &ASKS), Ok(Asked::Link), "one it names");
     }
 }
