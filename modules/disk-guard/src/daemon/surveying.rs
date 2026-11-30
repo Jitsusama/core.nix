@@ -330,7 +330,7 @@ impl Guard {
             walked: 0,
             // Every walk that finished is whole, in a survey of part of
             // the sources or one a stop ended later, so all are kept.
-            targets: &mut self.marks.targets,
+            marks: &mut self.marks,
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
@@ -489,12 +489,19 @@ impl Guard {
 
     /// Journals a walk no pass took, `step` naming it, and tells of a
     /// journal that won't take it, as a pass's line does.
-    pub(super) fn journal_walk(&mut self, at: f64, step: &'static str, walked: Walked) {
+    pub(super) fn journal_walk(
+        &mut self,
+        at: f64,
+        step: &'static str,
+        walked: Walked,
+        spared: Option<usize>,
+    ) {
         let line = Line::Walk {
             at,
             step,
             seconds: walked.seconds,
             read: walked.read,
+            spared,
         };
         if let Err(error) = self.journal.write(&line) {
             say!("disk-guard: journalling a walk: {error}");

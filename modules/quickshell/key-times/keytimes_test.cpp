@@ -3,7 +3,8 @@
 // press's time (keytimes.cpp), and that a key, a button and the wheel are
 // each kept as the last input heard. Each event is sent as Qt delivers one, so
 // it passes the application's filters, and read while it's handled, as
-// the launcher reads it. And how long the thread ran and waited for a
+// the launcher reads it. And that each is said arriving before it's
+// handed on. And how long the thread ran and waited for a
 // CPU, read while it spins alone and then beside another thread held to
 // the same CPU. And that a WallTimer ends on its time, once a start, from
 // its latest start, and not at all once stopped. And that the thread's
@@ -98,6 +99,61 @@ bool inputsHeard(const KeyTimes &times, QObject &target) {
     if (!released)
         std::fprintf(stderr, "FAIL a key's release isn't kept as the last input heard\n");
     return keyed && pressed && wheeled && released;
+}
+
+// An object that keeps whether an input has reached it yet.
+class Reached : public QObject {
+public:
+    bool reached = false;
+
+protected:
+    bool event(QEvent *event) override {
+        const auto type = event->type();
+        if (type == QEvent::KeyPress || type == QEvent::MouseButtonPress || type == QEvent::Wheel)
+            reached = true;
+        return QObject::event(event);
+    }
+};
+
+// A key, a button's press and the wheel are each said arriving once, before
+// what they're sent to has them, and as the last input heard already; a
+// key's release isn't said at all.
+bool inputsArrive(const KeyTimes &times) {
+    Reached target;
+    int said = 0;
+    bool before = true;
+    bool kept = true;
+    double sent = 0;
+    // Heard as it's sent is heard no earlier than the clock read just
+    // before sending it, by order alone.
+    const auto arriving = QObject::connect(&times, &KeyTimes::inputArriving, [&] {
+        ++said;
+        before = before && !target.reached;
+        kept = kept && times.lastInputHeard() >= sent;
+    });
+    QKeyEvent key(QEvent::KeyPress, Qt::Key_J, Qt::NoModifier, QStringLiteral("j"));
+    sent = monotonicNow();
+    QCoreApplication::sendEvent(&target, &key);
+    const QPointF at(4, 4);
+    QMouseEvent press(QEvent::MouseButtonPress, at, at, Qt::LeftButton, Qt::LeftButton,
+                      Qt::NoModifier);
+    target.reached = false;
+    sent = monotonicNow();
+    QCoreApplication::sendEvent(&target, &press);
+    QWheelEvent wheel(at, at, QPoint(), QPoint(0, -120), Qt::NoButton, Qt::NoModifier,
+                      Qt::NoScrollPhase, false);
+    target.reached = false;
+    sent = monotonicNow();
+    QCoreApplication::sendEvent(&target, &wheel);
+    QKeyEvent release(QEvent::KeyRelease, Qt::Key_J, Qt::NoModifier, QStringLiteral("j"));
+    QCoreApplication::sendEvent(&target, &release);
+    QObject::disconnect(arriving);
+    const bool holds = said == 3 && before && kept;
+    if (!holds)
+        std::fprintf(stderr, "FAIL a key, a press and the wheel are said arriving once each,"
+                     " before they're handed on: said %d times, %s, %s\n", said,
+                     before ? "each before" : "one after", kept ? "heard" : "not yet heard");
+    return holds;
 }
 
 // How long the thread spins, by the monotonic clock, for each reading.
@@ -646,9 +702,10 @@ int main(int argc, char **argv) {
         expect("a held key's repeat is timed from when Qt made it, not its first press",
                repeated >= 0 && repeated < SLACK_MS, repeated);
     const bool heard = inputsHeard(times, target);
+    const bool arrive = inputsArrive(times);
     // Before the thread's clocks, which hold it to one CPU.
     const bool walled = wallTimed();
     const bool timed = threadTimed(times);
     const bool faults = faultsCounted(times);
-    return fromPress && fromRepeat && heard && timed && walled && faults ? 0 : 1;
+    return fromPress && fromRepeat && heard && arrive && timed && walled && faults ? 0 : 1;
 }

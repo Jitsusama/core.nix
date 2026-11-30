@@ -77,6 +77,104 @@
     holds "system-accounts-start-no-persons-services"
       "every account's manager starts these, a system account's too, with no ConditionUser saying whose they are: ${lib.concatStringsSep ", " found}"
       (found == [ ]);
+  # calls-heard's unit took five review rounds to shape (modules/shaper's
+  # nixos.nix says why each part is so), and each wrong shape still
+  # evaluates: one naming a PipeWire unit starts PipeWire in system
+  # accounts' managers, since systemd queues it before ConditionUser is
+  # read, and a unit it pulls in, as wireplumber's does, can pull PipeWire
+  # in turn; one restarting it at a switch flaps a call on; one that
+  # stops restarting leaves the shaper unsure for the whole session. A
+  # laptop with every stopping shape planted in it shows each of those
+  # clauses fail, and one with right shapes in systemd's other spellings
+  # shows they don't refuse what systemd would run.
+  calls-heard-starts-in-each-persons-session-pulling-in-nothing =
+    let
+      shapedWrong = import ./calls-heard-shape.nix { inherit lib; };
+      shapedWith = plant: shapedWrong (exampleLaptop.extendModules { modules = [ plant ]; }).config;
+      planted = shapedWith {
+        systemd.user.services = {
+          calls-heard = {
+            enable = false;
+            conflicts = [ "planted-a.service" ];
+            unitConfig = {
+              Conflicts = [ "planted-b.service\tshutdown.target" ];
+              # Its last line is one systemd skips, keeping the yes.
+              StopWhenUnneeded = [
+                "Y"
+                ""
+              ];
+              RefuseManualStart = "on";
+              StopPropagatedFrom = "planted-from.service";
+            };
+          };
+          planted-stopper.unitConfig.PropagatesStopTo = "calls-heard.service";
+          planted-conflicter.conflicts = [ "calls-heard.service" ];
+          planted-tabbed.unitConfig.Conflicts = "planted-x.service\tcalls-heard.service";
+        };
+        home-manager.users.joel.systemd.user.services = {
+          planted-rival.Unit.Conflicts = [ "calls-heard.service" ];
+          planted-passer.Unit.PropagatesStopTo = [ "calls-heard.service" ];
+        };
+      };
+      # Each part of what's said, so a part matches only the clause that
+      # says it rather than any sentence holding its words. Conflicts are
+      # listed in the order their definitions merge, which isn't pinned.
+      opening = "it may be stopped for good by ";
+      said = map (lib.removePrefix "conflicts with ") (
+        lib.concatMap (sentence: lib.splitString ", " (lib.removePrefix opening sentence)) planted
+      );
+      meant = [
+        "it's masked"
+        "planted-a.service"
+        "planted-b.service"
+        "StopWhenUnneeded"
+        "StopWhenUnneeded holds a line systemd skips"
+        "RefuseManualStart"
+        "StopPropagatedFrom"
+        "planted-stopper"
+        "planted-conflicter"
+        "planted-tabbed"
+        "planted-rival"
+        "planted-passer"
+      ];
+      missed = lib.filter (part: !lib.elem part said) meant;
+      # Turned off at last, conflicting only with the manager's end, and
+      # neighbours naming other units: what systemd runs as it should.
+      spelled = shapedWith {
+        systemd.user.services = {
+          calls-heard = {
+            conflicts = [
+              "shutdown.target"
+              "exit.target"
+            ];
+            unitConfig = {
+              StopWhenUnneeded = [
+                "yes"
+                "OFF"
+              ];
+              RefuseManualStart = false;
+            };
+          };
+          spelled-neighbour.unitConfig.Conflicts = "not-calls-heard.service\tcalls-heardx.service";
+        };
+        home-manager.users.joel.systemd.user.services.spelled-neighbour.Unit.Conflicts = [
+          "calls-heard.target"
+        ];
+      };
+      wrong = shapedWrong exampleLaptop.config;
+    in
+    holds "calls-heard-starts-in-each-persons-session-pulling-in-nothing" (lib.concatStringsSep " " (
+      lib.optional (
+        wrong != [ ]
+      ) "calls-heard's unit is shaped wrong: ${lib.concatStringsSep "; " wrong}."
+      ++ lib.optional (
+        missed != [ ]
+      ) "The check passes planted shapes that stop it: ${lib.concatStringsSep ", " missed}."
+      ++ lib.optional (
+        spelled != [ ]
+      ) "The check refuses right shapes systemd runs: ${lib.concatStringsSep "; " spelled}."
+    )) (wrong == [ ] && missed == [ ] && spelled == [ ]);
+
   example-apple-laptop = evaluates "example-apple-laptop" (
     import ./apple-laptop.nix {
       core = self;

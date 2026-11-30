@@ -181,6 +181,11 @@ pub fn keep(file: &Path, moment: &Moment) -> io::Result<()> {
         kept.push_str(&line);
         return record::write(file, &kept);
     }
+    // A state folder cleared under a running net is made again, as a whole
+    // write makes it, so the minute's figures don't stop until a restart.
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
     OpenOptions::new()
         .create(true)
         .append(true)
@@ -403,6 +408,18 @@ mod tests {
         let ats: Vec<u64> = day.iter().map(|moment| moment.at).collect();
         assert_eq!(ats, [100, 160, 220], "read back: {day:?}");
         assert_eq!(day[0], moment(100, 100), "a moment reads back whole");
+    }
+
+    #[test]
+    fn a_folder_cleared_away_is_made_again_for_the_next_minute() {
+        let file = day_file("cleared");
+        keep(&file, &moment(100, 1)).expect("a moment is kept");
+        let folder = file.parent().expect("the day file's folder");
+        fs::remove_dir_all(folder).expect("the folder cleared away");
+        keep(&file, &moment(160, 2)).expect("a minute after the folder went is kept");
+        let ats: Vec<u64> = read(&file, 160).iter().map(|moment| moment.at).collect();
+        assert_eq!(ats, [160], "the minute after the folder went wasn't kept");
+        let _ = fs::remove_dir_all(folder);
     }
 
     #[test]

@@ -190,6 +190,7 @@ mod standing;
 mod testing;
 mod there;
 mod vet;
+mod ways;
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read};
@@ -243,6 +244,11 @@ const VM_DIR: &str = "/run/nix-offload-vm";
 /// The folder of the lender whose builder takes what the first can't,
 /// when one runs, as `serve --dir` it with `--only-there`.
 const MORE_DIR: &str = "/run/nix-offload-more";
+
+/// The variable naming, as a path list, the lenders past the first two a
+/// keep's record is copied to, as gates sent to them read it
+/// (`Sent::share_kept`); changed-checks' keeper reads it too.
+const KEEP_ALSO: &str = "NIX_OFFLOAD_KEEP_ALSO";
 
 /// The second lender's folder, [`MORE_DIR`] unless `NIX_OFFLOAD_MORE_DIR`
 /// names another, as tests do.
@@ -552,6 +558,13 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
     serving(arguments, given)
 }
 
+/// How long a relay told to leave keeps its builder's own way once
+/// nothing passes through it: a copy back begins within a second or two
+/// of its build's end, and tries a way only once the shared port refused
+/// it, in about a second, so a minute is ample, and each builder handed
+/// over is held a minute longer.
+const OWN_LINGERS: Duration = Duration::from_secs(60);
+
 /// A relay from `listen` to `to`, a lender's tunnel's stand-in, until its
 /// helper tells it to leave or its callers are hung up on for too long.
 fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
@@ -571,6 +584,24 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
             format!("couldn't listen on {listen}"),
         ));
     }
+    // The builder's own way, a port of this machine's that only this
+    // relay listens on, noted once it's told to leave for a copy back that
+    // finds the shared port handed over to a successor (`ways.rs`), and
+    // removed as it ends. Only a lender's relay, which names a file for
+    // what moved, has a lender's folder to note it in.
+    let moved = env::var_os(relay::MOVED_UP).map(PathBuf::from);
+    let own = moved
+        .as_ref()
+        .and_then(|_| std::net::TcpListener::bind("127.0.0.1:0").ok())
+        .filter(|own| own.set_nonblocking(true).is_ok())
+        .and_then(|listener| {
+            let at = listener.local_addr().ok()?.to_string();
+            Some(relay::Own {
+                listener,
+                lingers: OWN_LINGERS,
+                noted: Box::new(move || ways::note(moved.as_deref(), &at)),
+            })
+        });
     // Said, so a helper offers its builder only once its way stands.
     println!("listening");
     let _ = std::io::Write::flush(&mut std::io::stdout());
@@ -588,8 +619,8 @@ fn relaying(listen: &str, to: &str) -> Result<(), Failure> {
         gives_up: Duration::from_secs(180),
         moved: relay::Moved::named(),
     }
-    .serve_all(listeners, &LEAVING);
-    // serve_all said why as it gave up, so the kit adds nothing.
+    .serve(listeners, own, &LEAVING);
+    // serve said why as it gave up, so the kit adds nothing.
     if gave_up {
         return Err(Failure::new(
             Exit::Failed,
@@ -852,6 +883,32 @@ fn nearby_listed() -> Vec<there::Nearby> {
     fs::read_to_string(config().join("nix-offload/nearby"))
         .map(|text| there::nearby(&text))
         .unwrap_or_default()
+}
+
+/// The stores a run that ran on `ran` copies its base's record to, of
+/// `stores`, those it could have gone to, and `also`, the lenders past
+/// them a keep reaches: the other of the first two for any run, and for
+/// a keep (`keeps`) every other that stands, each once.
+fn shared_to(
+    keeps: bool,
+    ran: Option<&str>,
+    stores: &[Option<String>],
+    also: &[Option<String>],
+) -> Vec<String> {
+    if !keeps {
+        return match stores {
+            [first, second, ..] if first.as_deref() == ran => second.iter().cloned().collect(),
+            [first, second, ..] if second.as_deref() == ran => first.iter().cloned().collect(),
+            _ => Vec::new(),
+        };
+    }
+    let mut others: Vec<String> = Vec::new();
+    for store in stores.iter().chain(also).flatten() {
+        if Some(store.as_str()) != ran && !others.contains(store) {
+            others.push(store.clone());
+        }
+    }
+    others
 }
 
 /// Who stands in for a builder that doesn't come: a VM builder past the
@@ -1679,6 +1736,43 @@ fn standing(dir: &Path) -> Option<String> {
     there::vouched_store(dir)
 }
 
+/// Whether `dir`'s lender names a builder root doesn't vouch for yet, so
+/// nothing is sent or copied to it.
+fn lent_unvouched(dir: &Path) -> bool {
+    // A store that can't be read names no builder at all.
+    let named = fs::read_to_string(dir.join("store")).is_ok_and(|store| !store.trim().is_empty());
+    named && standing(dir).is_none()
+}
+
+/// Where a `there --changed` run given `arguments` is looked up in, and
+/// noted in, the record of what passed: `at`, unless it's a keep, which
+/// is never answered from it (`changed_there`).
+fn recorded_at<T>(at: Option<T>, arguments: &[String]) -> Option<T> {
+    at.filter(|_| !arguments.iter().any(|word| word == "--keep-base"))
+}
+
+/// The lenders' folders `named`, a path list as `NIX_OFFLOAD_KEEP_ALSO`
+/// gives it, none empty: an empty list splits into one empty path, which
+/// would read a file named store wherever the keep runs as a lender's.
+fn keep_also(named: &std::ffi::OsStr) -> Vec<PathBuf> {
+    env::split_paths(named)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .collect()
+}
+
+/// Whether a run has the second lender make its builder: every run but
+/// a keep, whatever `--never-ask` says, since the Mac's gates run with it
+/// on the lender and would otherwise find neither builder once both were
+/// given back.
+fn asks_for_more(keeps: bool) -> bool {
+    !keeps
+}
+
+/// How a keep ends when a builder its keeper counts lacks its record,
+/// as one no builder answered does, which changed-checks' keeper sends
+/// again in minutes.
+const UNSHARED: i32 = 69;
+
 /// Says why a passing suite run in a warm target isn't kept as passed,
 /// which `keep_ran` sees to.
 fn say_a_warm_pass_isnt_kept(status: Option<i32>, words: &[String]) {
@@ -1944,9 +2038,11 @@ fn changed_there(
         }
     };
     // The same run at a commit where it passed passes again, so it's said
-    // again rather than evaluated and built anew (`passed.rs`).
+    // again rather than evaluated and built anew (`passed.rs`). A keep is
+    // never: what it leaves is on the builders it reached, which a builder
+    // lent afresh lacks, and the keeper sends a head again for just that.
     let passed = passed::Passed::here(&state());
-    let at = there::at_of(&source);
+    let at = recorded_at(there::at_of(&source), arguments);
     if passed_already(&passed, at.as_ref(), arguments) {
         forget();
         return Ok(());
@@ -2426,6 +2522,24 @@ impl Finished {
     fn of(status: i32, printed: Option<String>) -> Self {
         Self { status, printed }
     }
+
+    /// A run that passed as it was, unless it was a keep some builder
+    /// its keeper counts didn't take ([`Sent::share_kept`]): then it ends
+    /// as one nothing took, [`UNSHARED`], for the keeper to send it again
+    /// soon, where the builder that keeps it answers from what it kept.
+    fn shared(self, took: bool) -> Self {
+        if took || self.status != 0 {
+            return self;
+        }
+        eprintln!(
+            "nix-offload: a builder the keep is counted on lacks its record, so the keep ends \
+             {UNSHARED}, to be sent again"
+        );
+        Self {
+            status: UNSHARED,
+            ..self
+        }
+    }
 }
 
 /// What a `there --changed` run sends wherever it goes: the tree's
@@ -2633,18 +2747,16 @@ impl Sent<'_> {
                     busy = busy.or_else(|| Some((index, store.clone()?)));
                 }
                 Some(finished) => {
-                    self.share_kept(arguments, store.as_deref(), &stores);
-                    return Some(finished);
+                    let took = self.share_kept(arguments, store.as_deref(), &stores, lenders);
+                    return Some(finished.shared(took));
                 }
                 None => {}
             }
         }
         let (index, store) = busy?;
-        let finished = self.lent_to(arguments, vm_apart, Some(store.clone()), on_vm(index));
-        if finished.is_some() {
-            self.share_kept(arguments, Some(&store), &stores);
-        }
-        finished
+        let finished = self.lent_to(arguments, vm_apart, Some(store.clone()), on_vm(index))?;
+        let took = self.share_kept(arguments, Some(&store), &stores, lenders);
+        Some(finished.shared(took))
     }
 
     /// The host of the builder `store` names when it runs as many builds
@@ -2667,43 +2779,83 @@ impl Sent<'_> {
     /// it ran on, to the other lent builder of the first two `stores`, so
     /// a run sent there next evaluates its own tree alone
     /// ([`changed::reading_kept`]): its checks, then each other record
-    /// kept, which is no use without them. A copy that fails costs the
-    /// other an evaluation and nothing more, so it's said and the run goes
-    /// on.
-    fn share_kept(&self, arguments: &[String], ran: Option<&str>, stores: &[Option<String>]) {
+    /// kept, which is no use without them. A keep copies it to every other
+    /// builder standing in `stores` and in each lender `NIX_OFFLOAD_KEEP_ALSO`
+    /// names too, since gates go to those as well: on 29 November about
+    /// half went to one the keep never reached, and evaluated a median of
+    /// 1,212 s against 192 s. A copy that fails costs the other an
+    /// evaluation and nothing more, so it's said and the run goes on. A
+    /// keep says whether every builder its keeper counts, of `lenders`
+    /// and those past them, took it: one root doesn't vouch for yet gets
+    /// nothing, and one whose copy failed lacks it, so neither may be
+    /// counted kept ([`Finished::shared`]).
+    fn share_kept(
+        &self,
+        arguments: &[String],
+        ran: Option<&str>,
+        stores: &[Option<String>],
+        lenders: [&Path; 2],
+    ) -> bool {
         let lent = |store: Option<&str>| {
             store.and_then(|store| there::builder(store.lines().next()?.trim()))
         };
-        let other = match stores {
-            [first, second, ..] if first.as_deref() == ran => second.as_deref(),
-            [first, second, ..] if second.as_deref() == ran => first.as_deref(),
-            _ => return,
+        let keeps = arguments.iter().any(|word| word == "--keep-base");
+        let named = env::var_os(KEEP_ALSO).unwrap_or_default();
+        let also_dirs: Vec<PathBuf> = if keeps { keep_also(&named) } else { Vec::new() };
+        let Some(from) = lent(ran) else {
+            return !keeps;
         };
-        let (Some(from), Some(to)) = (lent(ran), lent(other)) else {
-            return;
-        };
+        let also: Vec<Option<String>> = also_dirs.iter().map(|dir| standing(dir)).collect();
+        let unvouched = lenders
+            .into_iter()
+            .chain(also_dirs.iter().map(PathBuf::as_path))
+            .filter(|dir| lent_unvouched(dir))
+            .count();
+        let mut took = unvouched == 0;
+        for to in shared_to(keeps, ran, stores, &also)
+            .iter()
+            .filter_map(|store| lent(Some(store)))
+        {
+            took &= self.share_kept_with(arguments, &from, &to);
+        }
+        !keeps || took
+    }
+
+    /// Copy what the run's base keeps evaluated from `from` to `to`, as
+    /// [`Self::share_kept`] says.
+    /// Whether `to` took every record.
+    fn share_kept_with(
+        &self,
+        arguments: &[String],
+        from: &there::Builder,
+        to: &there::Builder,
+    ) -> bool {
         let (there::Source::Pushed { commit, .. } | there::Source::Bundled { commit, .. }) =
             self.source;
         let (Some(base), Some(system)) = (
             changed::base_of(arguments, self.folder, commit),
             changed::wanted(arguments).system,
         ) else {
-            return;
+            return false;
         };
         let [checks, rest @ ..] = changed::KEPT_AS;
-        if !self.copy_kept(&from, &to, &base, &system, checks) {
-            return;
+        if !self.copy_kept(from, to, &base, &system, checks, true) {
+            return false;
         }
+        let mut took = true;
         for record in rest {
-            self.copy_kept(&from, &to, &base, &system, record);
+            took &= self.copy_kept(from, to, &base, &system, record, false);
         }
+        took
     }
 
     /// Copy one `record` of what `base` keeps for `system` from `from` to
-    /// `to`, saying so when it fails, and whether `from` kept it whole to
-    /// copy. A record that isn't whole JSON is never copied: it was cut
-    /// short on `from`, or on its way here, and taken in it would fail
-    /// every run based on `base` on `to` as well.
+    /// `to`, saying so when it fails, and whether `to` holds all `from`
+    /// kept of it. A record that isn't whole JSON is never copied: it was
+    /// cut short on `from`, or on its way here, and taken in it would fail
+    /// every run based on `base` on `to` as well. One `from` never kept
+    /// leaves nothing to copy, which is taken unless it's `needed`: a base
+    /// whose tracing failed keeps its checks and no reads.
     fn copy_kept(
         &self,
         from: &there::Builder,
@@ -2711,6 +2863,7 @@ impl Sent<'_> {
         base: &str,
         system: &str,
         record: &str,
+        needed: bool,
     ) -> bool {
         let Some(read) = changed::reading_kept(base, system, record) else {
             return false;
@@ -2723,6 +2876,9 @@ impl Sent<'_> {
         // A run that ended before its base was evaluated keeps nothing.
         let kept = match there::printed_on(from, &reading, self.scratch, "ssh") {
             Ok((ran, kept)) if ran.status == 0 && !kept.is_empty() => kept,
+            // cat ends 1 for a record that isn't there, and ssh 255 when
+            // it couldn't reach `from`, which says nothing of the record.
+            Ok((ran, _)) if ran.status == 0 || ran.status == 1 => return !needed,
             _ => return false,
         };
         if !changed::whole_json(&kept) {
@@ -2740,22 +2896,28 @@ impl Sent<'_> {
             .join(format!("kept-{}-{short}.{record}", std::process::id()));
         if let Err(error) = fs::write(&copy, kept) {
             eprintln!("nix-offload: couldn't hold {short}'s kept {record} to copy: {error}");
-            return true;
+            return false;
         }
         let taking = there::Sending {
             command: take,
             bundle: Some(copy.clone()),
         };
-        match there::printed_on(to, &taking, self.scratch, "ssh") {
-            Ok((ran, _)) if ran.status == 0 => {}
-            Ok((ran, _)) => eprintln!(
-                "nix-offload: {} didn't take {short}'s kept {record}: it ended {}",
-                to.host, ran.status
-            ),
-            Err(why) => eprintln!("nix-offload: couldn't copy {short}'s kept {record}: {why}"),
-        }
+        let took = match there::printed_on(to, &taking, self.scratch, "ssh") {
+            Ok((ran, _)) if ran.status == 0 => true,
+            Ok((ran, _)) => {
+                eprintln!(
+                    "nix-offload: {} didn't take {short}'s kept {record}: it ended {}",
+                    to.host, ran.status
+                );
+                false
+            }
+            Err(why) => {
+                eprintln!("nix-offload: couldn't copy {short}'s kept {record}: {why}");
+                false
+            }
+        };
         let _ = fs::remove_file(&copy);
-        true
+        took
     }
 
     /// Where `there --changed` runs, in its order, or none when nowhere
@@ -2773,14 +2935,38 @@ impl Sent<'_> {
             source, scratch, ..
         } = *self;
         let wanted = changed::wanted(arguments);
-        let on_builder = |store: Option<String>| self.lent_to(arguments, vm_apart, store, false);
+        let keeps = arguments.iter().any(|word| word == "--keep-base");
+        // A run any of these paths gives a builder shares its keep as one
+        // `lent_somewhere` gave does, so a keep that waited for a builder
+        // to stand again is never counted kept with nothing copied.
+        let on_builder = |store: Option<String>| {
+            let ran = store.clone();
+            let finished = self.lent_to(arguments, vm_apart, store, false)?;
+            if finished.status == there::BUSY {
+                return Some(finished);
+            }
+            let stores: Vec<Option<String>> = [dir, more]
+                .into_iter()
+                .map(standing)
+                .chain(
+                    vm.iter()
+                        .filter(|builder| there::warm(builder) && !there::named_only(builder))
+                        .map(|builder| standing(builder)),
+                )
+                .collect();
+            let took = self.share_kept(arguments, ran.as_deref(), &stores, [dir, more]);
+            Some(finished.shared(took))
+        };
         // The second lent builder stands in for the first, so one whose
         // tunnel died never leaves the run to an evaluator or this machine
         // while the other stands. Runs take the two in turn, and each asks
         // the second's lender for its builder while it lives, so a run's
         // evaluation never waits on the first for a turn while the second
         // could have given it one.
-        if there::lends(more) {
+        // A keep has nothing made for it, so it never holds a builder up
+        // alone; every other run asks, `--never-ask` gates included, or
+        // with both given back each gate would end 69.
+        if asks_for_more(keeps) && there::lends(more) {
             there::want(more);
         }
         // A warm VM builder that stands takes the run while no lent
@@ -2826,6 +3012,10 @@ impl Sent<'_> {
         let evaluators = fs::read_to_string(config().join("nix-offload/evaluators"))
             .ok()
             .filter(|_| !there::lent_only())
+            // A keep's evaluation on one reaches no builder, so it would
+            // be sent again and evaluated whole again while no lent
+            // builder answers: it ends as one nothing took instead.
+            .filter(|_| !keeps)
             .map(|text| changed::evaluators(&text))
             .unwrap_or_default();
         let github = match source {
@@ -4567,6 +4757,65 @@ mod tests {
     /// Held while a test hears a helper, so no stop is told meanwhile.
     fn unstopped() -> RwLockReadGuard<'static, ()> {
         STOPS.read().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    #[test]
+    fn a_run_shares_its_base_with_the_other_lent_builder_alone() {
+        let stores = [
+            Some("a".to_owned()),
+            Some("b".to_owned()),
+            Some("v".to_owned()),
+        ];
+        let also = [Some("s".to_owned())];
+        assert_eq!(shared_to(false, Some("a"), &stores, &also), ["b"]);
+        assert_eq!(shared_to(false, Some("b"), &stores, &also), ["a"]);
+        assert_eq!(
+            shared_to(false, Some("v"), &stores, &also),
+            Vec::<String>::new(),
+            "a run on a VM builder shares nothing"
+        );
+    }
+
+    #[test]
+    fn a_keep_shares_its_record_with_every_other_builder_once() {
+        let stores = [Some("a".to_owned()), None, Some("v".to_owned())];
+        let also = [Some("s".to_owned()), None, Some("v".to_owned())];
+        assert_eq!(shared_to(true, Some("v"), &stores, &also), ["a", "s"]);
+        assert_eq!(shared_to(true, Some("a"), &stores, &also), ["v", "s"]);
+    }
+
+    #[test]
+    fn a_keep_is_never_answered_from_what_passed() {
+        let words = |said: &str| -> Vec<String> { said.split(' ').map(str::to_owned).collect() };
+        assert_eq!(recorded_at(Some(1), &words("--changed --keep-base")), None);
+        assert_eq!(recorded_at(Some(1), &words("--changed")), Some(1));
+    }
+
+    #[test]
+    fn an_empty_keep_also_names_no_lender() {
+        assert_eq!(keep_also(std::ffi::OsStr::new("")), Vec::<PathBuf>::new());
+        assert_eq!(
+            keep_also(std::ffi::OsStr::new("/run/a::/run/b")),
+            [PathBuf::from("/run/a"), PathBuf::from("/run/b")]
+        );
+    }
+
+    #[test]
+    fn every_run_but_a_keep_asks_for_the_second_builder() {
+        assert!(asks_for_more(false), "a --never-ask gate still asks");
+        assert!(!asks_for_more(true), "a keep holds no builder up alone");
+    }
+
+    #[test]
+    fn a_keep_some_builder_lacks_ends_as_one_nothing_took() {
+        let lacking = Finished::of(0, None).shared(false);
+        assert_eq!(lacking.status, UNSHARED, "the keeper counts it kept");
+        assert_eq!(Finished::of(0, None).shared(true).status, 0);
+        assert_eq!(
+            Finished::of(1, None).shared(false).status,
+            1,
+            "a failed run says its own failure"
+        );
     }
 
     #[test]

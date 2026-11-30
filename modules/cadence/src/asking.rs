@@ -14,11 +14,6 @@ use serde::{Deserialize, Serialize};
 use crate::watch::Snapshot;
 use budgets::{budgeting, standing};
 
-/// The card is overdue when neither the watcher nor cadence sent one this
-/// long, in seconds; cadence then sends its own, since asking the watcher
-/// waits on that session's turn, and on 7 November three cards in a row
-/// went late that way.
-pub const CARD_EVERY: i64 = 65 * 60;
 /// How long the watcher has to answer before the orchestrator is asked.
 pub const ANSWER_WITHIN: i64 = 20 * 60;
 /// How long the watcher may be gone before the orchestrator is asked.
@@ -50,9 +45,6 @@ pub struct State {
     pub escalated: BTreeMap<String, i64>,
     #[serde(default)]
     pub down_since: Option<i64>,
-    /// When cadence last sent the orchestrator the card itself.
-    #[serde(default)]
-    pub carded: Option<i64>,
     /// For how many milliseconds of waking time no budget has been watched,
     /// as spend-watch's standing couldn't be read.
     #[serde(default)]
@@ -295,15 +287,6 @@ fn holding(key: &str) -> bool {
     key.starts_with("alarm:netheld:")
 }
 
-/// Whether the card is overdue, so cadence sends the orchestrator its own: no
-/// card from the watcher or from cadence within [`CARD_EVERY`].
-#[must_use]
-pub fn card_due(s: &Snapshot, state: &State) -> bool {
-    s.last_card
-        .max(state.carded)
-        .is_none_or(|at| s.now - at > CARD_EVERY)
-}
-
 impl State {
     /// Remembers that the question asked under `key` went as `id`, to the
     /// switcher `by` or else the watcher, so its answer is known.
@@ -330,22 +313,6 @@ impl State {
 mod tests {
     use super::*;
     use crate::watch::tests::calm;
-
-    #[test]
-    fn an_overdue_card_is_sent_by_cadence_once_an_hour_rather_than_asked_for() {
-        let mut s = calm(100_000);
-        s.last_card = Some(100_000 - CARD_EVERY - 1);
-        let mut state = State::default();
-        assert!(tick(&s, &mut state).is_empty(), "the watcher isn't asked");
-        assert!(card_due(&s, &state), "the watcher's card is late");
-        state.carded = Some(s.now);
-        s.now += 5 * 60;
-        assert!(!card_due(&s, &state), "cadence sent one this hour");
-        s.now += CARD_EVERY;
-        assert!(card_due(&s, &state), "and none since");
-        s.last_card = Some(s.now - 60);
-        assert!(!card_due(&s, &state), "the watcher's own card counts");
-    }
 
     #[test]
     fn an_alarm_only_a_switch_answers_is_one_of_three() {

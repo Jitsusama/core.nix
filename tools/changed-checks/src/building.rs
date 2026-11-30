@@ -13,6 +13,13 @@ use crate::quarantine::{self, Held};
 use crate::there::{self, Sent};
 use crate::{offload_dir, run, state};
 
+/// The seconds a check built here may print nothing before Nix fails it,
+/// as nix-offload's `there` gives every build it sends. A build here goes
+/// to the standing builders too, which a hung one would otherwise hold,
+/// with every run waiting on it, for good. An hour is chosen wide, so a
+/// check that's only slow isn't failed.
+const SILENT_LONGEST: &str = "3600";
+
 /// Set on the far side's run to the checks that passed at its commit
 /// already, which it builds none of again (`passed_at` says how).
 const PASSED: &str = "CHANGED_CHECKS_PASSED";
@@ -52,10 +59,17 @@ pub struct Built {
     pub sent: Sent,
 }
 
+/// How many checks main quarantines are built at once, each alone. On 30
+/// November one gate built five of them one after another, for 27 of its
+/// 39 minutes, while the builder had room for all five.
+const ALONE_AT_ONCE: usize = 6;
+
 /// Build `targets`, each that main quarantines alone after the rest, from
-/// the derivations `after` evaluated for them. A quarantined check's
-/// failure blocks nothing unless its entry names subtests and its log
-/// names a failure outside them, or none at all.
+/// the derivations `after` evaluated for them. They're built beside each
+/// other, `ALONE_AT_ONCE` at a time, after the rest, so what they share is
+/// built once by then. A quarantined check's failure blocks nothing unless
+/// its entry names subtests and its log names a failure outside them, or
+/// none at all.
 pub fn built(
     flake: &str,
     system: &str,
@@ -77,9 +91,7 @@ pub fn built(
     if !blocking.is_empty() {
         sent = build(flake, system, &blocking, after)?;
     }
-    // Each is built alone, so a failure is known for the check it was.
-    for name in quarantined {
-        let alone = build(flake, system, &[name], after)?;
+    for (name, alone) in each_alone(flake, system, &quarantined, after)? {
         if let Some(entry) = quarantine::find(held, name).filter(|_| !alone.passed) {
             if entry.excuses(&alone.failed) {
                 let why = entry.said(&alone.failed);
@@ -112,6 +124,39 @@ pub fn built(
     })
 }
 
+/// Build each of `names` alone, so a failure is known for the check it
+/// was, `ALONE_AT_ONCE` beside each other, and say how each ended in the
+/// order named. A build that can't be run ends it once those beside it
+/// have, so no later one is sent for a run that has already failed.
+fn each_alone<'a>(
+    flake: &str,
+    system: &str,
+    names: &[&'a str],
+    after: &Derivations,
+) -> Result<Vec<(&'a str, Sent)>, String> {
+    let mut ended = Vec::new();
+    for some in names.chunks(ALONE_AT_ONCE) {
+        let these = std::thread::scope(|scope| {
+            let started: Vec<_> = some
+                .iter()
+                .map(|name| scope.spawn(move || build(flake, system, &[name], after)))
+                .collect();
+            // Every one is joined, so none outlives the scope, before the
+            // first that couldn't be run ends the rest.
+            let joined: Vec<_> = started
+                .into_iter()
+                .map(|one| {
+                    one.join()
+                        .unwrap_or_else(|_| Err("a quarantined check's build panicked".to_owned()))
+                })
+                .collect();
+            joined.into_iter().collect::<Result<Vec<_>, _>>()
+        })?;
+        ended.extend(some.iter().copied().zip(these));
+    }
+    Ok(ended)
+}
+
 /// Build `targets` on the lent builder while one stands, and otherwise
 /// here, each from the derivation `after` evaluated for it.
 pub fn build(
@@ -134,7 +179,8 @@ pub fn build(
     let (built, failed) =
         quarantine::heard(
             Command::new("nix")
-                .args(["build", "--no-link", "--keep-going", "-L"])
+                .args(["build", "--no-link", "--max-silent-time", SILENT_LONGEST])
+                .args(["--keep-going", "-L"])
                 .args(PURE)
                 .args(standing())
                 .args(targets.iter().map(

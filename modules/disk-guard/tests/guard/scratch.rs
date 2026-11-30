@@ -87,9 +87,79 @@ fn a_quests_tmp_and_the_folders_right_in_it_are_heard_never_through_a_link() {
     fs::create_dir_all(&linked).unwrap();
     std::os::unix::fs::symlink(&elsewhere, linked.join("tmp")).unwrap();
     fs::create_dir_all(workspaces.join("QEST-20200101-NOTMPS")).unwrap();
-    let mut heard = heard_folders(&workspaces);
+    let mut heard = heard_folders(std::slice::from_ref(&workspaces));
     heard.sort();
     assert_eq!(heard, [tmp.clone(), tmp.join("lab")]);
+}
+
+// Fanotify groups run out before marks do, and the share goes to folders in
+// the order they're listed, so a quest written lately, likeliest live, must
+// come before one left for days. Six quests written in an order no listing
+// by name gives, so one in the directory's own order passes 1 time in 720,
+// and a seventh with nothing in its tmp/.
+#[test]
+fn the_quest_written_last_is_heard_first() {
+    let root = tempfile::tempdir().unwrap();
+    let workspaces = root.path().join("workspaces");
+    let tmp = |name: &str| workspaces.join(format!("QEST-20200101-{name}/tmp"));
+    // Made in one order and written in another, so the newest written
+    // first (B F A D C E) is neither the order they were made in, nor its
+    // reverse, as tmpfs lists them, nor their names' order either way.
+    for name in ["C", "F", "A", "E", "B", "D", "G"] {
+        fs::create_dir_all(tmp(name)).unwrap();
+    }
+    let mut newest_first = Vec::new();
+    let written = ["E", "C", "D", "A", "F", "B"];
+    for (at, name) in (1_000..).step_by(1_000).zip(written) {
+        let log = tmp(name).join("log");
+        fs::write(&log, "").unwrap();
+        touch(&log, at);
+        newest_first.insert(0, tmp(name));
+    }
+    // Each tmp/ itself is stamped the other way, as the guard's own
+    // deletes in an idle quest's tmp/ would leave it: the order is the
+    // entries'. G's tmp/ is the newest of all, but holds nothing, so it
+    // goes last.
+    for (at, name) in (10_000..).step_by(1_000).zip(written.iter().rev()) {
+        touch(&tmp(name), at);
+    }
+    touch(&tmp("G"), 20_000);
+    newest_first.push(tmp("G"));
+    assert_eq!(
+        heard_folders(std::slice::from_ref(&workspaces)),
+        newest_first,
+        "the quests' tmp/ folders weren't listed by their newest entry, newest first"
+    );
+}
+
+// The share goes in one order over every root, so a root's idle quest
+// mustn't claim a group before another root's quest at work.
+#[test]
+fn quests_are_heard_newest_first_across_their_roots() {
+    let root = tempfile::tempdir().unwrap();
+    let first = root.path().join("first");
+    let second = root.path().join("second");
+    let tmp = |workspaces: &Path, name: &str| workspaces.join(format!("QEST-20200101-{name}/tmp"));
+    let quests = [
+        (&first, "OLDEST", 1_000),
+        (&second, "MIDDLE", 2_000),
+        (&first, "NEWEST", 3_000),
+    ];
+    for (workspaces, name, at) in quests {
+        let log = tmp(workspaces, name).join("log");
+        fs::create_dir_all(tmp(workspaces, name)).unwrap();
+        fs::write(&log, "").unwrap();
+        touch(&log, at);
+    }
+    assert_eq!(
+        heard_folders(&[first.clone(), second.clone()]),
+        [
+            tmp(&first, "NEWEST"),
+            tmp(&second, "MIDDLE"),
+            tmp(&first, "OLDEST")
+        ],
+        "the roots' quests weren't heard newest first across both"
+    );
 }
 
 #[test]

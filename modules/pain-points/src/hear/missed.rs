@@ -267,7 +267,7 @@ fn owner<'a>(pain: &'a Heard, owning: &'a Owning, from_ms: i64) -> Option<&'a st
 
 /// The ledger at `ledger`'s lock, held, and the ledger's name: the lock
 /// is let go as it drops.
-fn held(ledger: &Path) -> Result<(File, String), String> {
+pub(super) fn held(ledger: &Path) -> Result<(File, String), String> {
     let name = ledger.file_name().map_or_else(
         || "misses.jsonl".to_owned(),
         |n| n.to_string_lossy().into_owned(),

@@ -341,6 +341,82 @@ fn saying_off_says_each_source_off_with_no_counts() {
 }
 
 #[test]
+fn a_realms_owners_are_its_own_alone_and_held_as_github_holds_them() {
+    let declared = "work=Acme,shared;personal=jsama,SHARED";
+    let work = Owners::of(declared, "work");
+    let held = ["acme", "ACME", "shared", "jsama", "osprey"].map(|owner| work.hold(owner));
+    assert_eq!(
+        held,
+        [true, true, false, false, false],
+        "an owner outside the realm, or listed for two, was held"
+    );
+    for split in [
+        "work=Acme personal=jsama",
+        "work=Acme,\tshared",
+        "work=Acme ",
+    ] {
+        assert!(
+            Owners::of(split, "work").is_empty(),
+            "owners declared with whitespace were held: {split:?}"
+        );
+    }
+    assert!(
+        Owners::of(declared, "elsewhere").is_empty(),
+        "a realm the machine didn't list held another's owners"
+    );
+}
+
+#[test]
+fn only_names_mycelium_takes_are_named() {
+    let long = "a".repeat(LONGEST_NAME);
+    let longer = "a".repeat(LONGEST_NAME + 1);
+    let cases = [
+        ("acme", true),
+        ("Kestrel-Co_2.x", true),
+        (long.as_str(), true),
+        (longer.as_str(), false),
+        ("", false),
+        ("-acme", false),
+        ("..", false),
+        ("acme/world", false),
+        ("acme world", false),
+        ("caf\u{e9}", false),
+    ];
+    for (word, takes) in cases {
+        assert_eq!(named(word), takes, "{word:?}");
+    }
+}
+
+#[test]
+fn owners_are_named_sorted_and_once_before_the_items_as_given() {
+    let owners = Owners::of("work=b,A,-x", "work");
+    let items = ["c/x#1", "a/y#2", "c/z#3"].map(str::to_owned);
+    let words: Vec<String> = owners
+        .naming(&items)
+        .into_iter()
+        .map(|word| word.into_string().expect("text"))
+        .collect();
+    assert_eq!(
+        words,
+        [
+            "--owner", "A", "--owner", "a", "--owner", "b", "--owner", "c", "--item", "c/x#1",
+            "--item", "a/y#2", "--item", "c/z#3",
+        ],
+        "the owners weren't each named once in byte order, a name mycelium refuses left out"
+    );
+    let none: Vec<String> = owners
+        .naming(&[])
+        .into_iter()
+        .map(|word| word.into_string().expect("text"))
+        .collect();
+    assert_eq!(
+        none,
+        ["--owner", "A", "--owner", "b"],
+        "with no item the declared owners weren't named, to clear what mycelium kept"
+    );
+}
+
+#[test]
 fn a_mycelium_that_refuses_is_said_as_failing_and_stops_there() {
     let folder = folder("refused");
     let (program, given) = stand_in(&folder);

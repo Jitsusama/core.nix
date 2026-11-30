@@ -824,6 +824,20 @@ def placed(said: str) -> Json | None:
     return None if at == "nowhere" else cast("Json", json.loads(at))
 
 
+# How long the keys rest on a column before the margin cat walks there, in seconds, as
+# MarginCat.RESTS in modules/margin-cat/MarginCat.js has it, which both of the cat's tests on
+# niri race or wait out.
+RESTS = 2.0
+# How long before the keys rest a case that must beat them sends its keys back by, for the
+# shell to hear them on a loaded builder.
+SPARE = 0.5
+# How far, in ms, the shell's date of a scroll or a column's move may fall before the keys that
+# set it off were sent, both read from the one wall clock. niri says how long ago it began to a
+# fraction of a millisecond, but the shell's clock, which it takes that from, reads in whole
+# ones, up to one short; the other is room for the clocks' reads on either side.
+CLOCKED = 2
+
+
 def layout_now(shell: Shell, window: Json) -> Json:
     """Give where niri lays this window out now, its target as it slides there.
 

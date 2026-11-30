@@ -37,7 +37,7 @@
   "modules/cadence/src/day/passed.rs" = 1;
   "modules/cadence/src/day/phases.rs" = 1;
   "modules/cadence/src/gate.rs" = 1;
-  "modules/cadence/src/hour.rs" = 10;
+  "modules/cadence/src/hour.rs" = 9;
   "modules/cadence/src/hour/measures/broken.rs" = 1;
   "modules/cadence/src/hour/measures/locked.rs" = 1;
   "modules/cadence/src/hour/measures/misses.rs" = 2;
@@ -305,7 +305,6 @@
   "tools/changed-checks/src/gathered.rs" = 1;
   "tools/changed-checks/src/main.rs" = 1;
   "tools/changed-checks/src/pressure.rs" = 2;
-  "tools/changed-checks/src/reads.rs" = 1;
   "tools/changed-checks/src/there.rs" = 2;
   "tools/merge-net/src/earlier/seen.rs" = 1;
   "tools/merge-net/src/gated.rs" = 1;

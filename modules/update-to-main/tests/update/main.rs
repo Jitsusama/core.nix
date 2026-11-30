@@ -2507,7 +2507,7 @@ fn a_host_timing_out_on_a_hold_says_so_rather_than_blaming_the_token() {
 fn a_host_refusing_the_token_on_a_hold_says_so() {
     for code in ["401", "403"] {
         let mut world = api_on(World::hosted_from(following(), counted_token));
-        world.config.tools.curl = refusing_curl(&world.root, code);
+        world.config.tools.curl = refusing_curl(&world.root, code, UNLIMITED);
         let pinned = world.core_commit("pinned", true);
         let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
         let one = world.hosted_commit("one", Some(&pinning(&pinned)));
@@ -2540,10 +2540,55 @@ fn a_host_refusing_the_token_on_a_hold_says_so() {
     }
 }
 
+/// A host that limits the account's token on the hold's comparison, and
+/// again on showing main, answers 403 as it does for a refused token, but
+/// says in its headers that the limit is spent: the hold stays untold, and
+/// the stop says the limit stopped it, never that the token was refused.
+#[test]
+fn a_host_limiting_the_token_on_a_hold_says_so_and_spares_the_token() {
+    for limit in ["remaining=0 retry-after=", "remaining= retry-after=60"] {
+        let mut world = api_on(World::hosted_from(following(), counted_token));
+        world.config.tools.curl = refusing_curl(&world.root, "403", limit);
+        let pinned = world.core_commit("pinned", true);
+        let zero = world.hosted_commit("zero", Some(&pinning(&pinned)));
+        let one = world.hosted_commit("one", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&one);
+        assert_eq!(world.update().1, following_done(&one, &pinned));
+        let origin = format!("file://{}", world.origin.display());
+        let copy = world.config.follows_folder().join("core.git");
+        git(&copy, &["fetch", "--quiet", &origin, "main"]);
+        held::ask(&world.config, &format!("hold {zero}"), Some(1000));
+        let two = world.hosted_commit("two", Some(&pinning(&pinned)));
+        world.answer();
+        world.system(&two);
+        let kept = world.config.reads().join(&two);
+        fs::write(world.root.join("refuse"), kept.display().to_string()).unwrap();
+        let Line::Refused { why, .. } = world.update().1 else {
+            panic!("a host that limited the token with {limit} lifted the hold of main's commit")
+        };
+        assert!(
+            why.contains(&format!(
+                "the host's rate limit stopped it showing main at {}",
+                &two[..12]
+            )),
+            "a host that limited the token with {limit} didn't say so: {why}"
+        );
+        assert!(
+            !why.contains("refused the account's token"),
+            "a host's rate limit with {limit} was blamed on the token: {why}"
+        );
+    }
+}
+
+/// What a host's rate-limit headers say when they say nothing is spent.
+const UNLIMITED: &str = "remaining=4999 retry-after=";
+
 /// A curl that, once the world's `refuse` file names where the read of a
 /// head's folder is kept and that read is there, is answered `code` for
-/// every ask, as a host refusing the account's token answers.
-fn refusing_curl(world_root: &Path, code: &str) -> PathBuf {
+/// every ask, with `limit` as its rate-limit headers, as a host refusing
+/// or limiting the account's token answers.
+fn refusing_curl(world_root: &Path, code: &str, limit: &str) -> PathBuf {
     let root = world_root.display();
     let refusing = world_root.join("refusing-curl");
     write_program(
@@ -2552,6 +2597,7 @@ fn refusing_curl(world_root: &Path, code: &str) -> PathBuf {
             "{}\nif [ -e {root}/refuse ]; then read -r kept < {root}/refuse; \
              if [ -e \"$kept\" ]; then \
              echo 'https://api.example/repos/kestrel/core answered {code}'; \
+             echo 'https://api.example/repos/kestrel/core rate limit {limit}'; \
              echo 'curl: (22) The requested URL returned error: {code}' >&2; exit 22; \
              fi; fi; exec {} \"$@\"\n",
             stand_in_head(),

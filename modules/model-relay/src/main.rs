@@ -173,15 +173,24 @@ fn help() -> Help {
     )
     .option(
         "--connect-within SECONDS",
-        "how long a connection to the origin may take to open, 10 if not told",
+        &format!(
+            "how long a connection to the origin may take to open, {} if not told",
+            CONNECT_WITHIN.as_secs()
+        ),
     )
     .option(
         "--idle-exit SECONDS",
-        "leave once asked nothing this long, 120 if not told, never at 0",
+        &format!(
+            "leave once asked nothing this long, {} if not told, never at 0",
+            IDLE_EXIT.as_secs()
+        ),
     )
     .option(
         "--drain-within SECONDS",
-        "once stopped, wait on the answers it holds this long, then cut them, 80 if not told",
+        &format!(
+            "once stopped, wait on the answers it holds this long, then cut them, {} if not told",
+            DRAINS_WITHIN.as_secs()
+        ),
     )
     .exit(
         Exit::Failed,

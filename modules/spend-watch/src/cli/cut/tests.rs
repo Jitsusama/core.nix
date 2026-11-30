@@ -440,3 +440,30 @@ fn a_cut_off_report_tries_again_with_words_it_takes() {
         );
     }
 }
+
+// The read under the deadline leaves a damaged history to the read with
+// none even where no watch holds the lock, since a build it began would be
+// cut off with it. One that took the lock there would build it here, and
+// the command would end the same.
+#[test]
+fn the_timed_read_leaves_a_damaged_history_with_the_lock_free() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = config_in(dir.path());
+    let path = config.history();
+    let state = path.parent().expect("a state folder");
+    std::fs::create_dir_all(state).expect("it's made");
+    let damaged = b"not a history".repeat(400);
+    std::fs::write(&path, &damaged).expect("it's written");
+    let read = timed_read(&config, Period::Today, Cut::Budget, crate::time::now());
+    assert!(read.is_none(), "the timed read read a damaged history");
+    assert_eq!(
+        std::fs::read(&path).expect("the history is still there"),
+        damaged,
+        "the timed read moved or wrote over the damaged history"
+    );
+    let left: Vec<_> = std::fs::read_dir(state)
+        .expect("the state folder reads")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(left, ["history.db"], "the timed read set the history aside");
+}

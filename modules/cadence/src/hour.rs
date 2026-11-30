@@ -6,7 +6,7 @@
 //! machine already keeps; names the one biggest drag; files it and every
 //! other measure past its target with its owner in the loop's ledger, due
 //! a day on, put to each owner as one question; says the next hour
-//! whether it moved; and sends the card to the orchestrator. A miss Joel
+//! whether it moved; and keeps the card in its folder. A miss Joel
 //! found himself outranks every figure, and stays open until a check
 //! that would have caught it merges. The queues the work waits in show
 //! apart, and the worst is asked for its next change once a day.
@@ -54,16 +54,16 @@ use terminal_kit::Failure;
 use crate::findings;
 use crate::mesh::{Mesh, Message, Presence, Rosters, running};
 use crate::tracking::Tracking;
-use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, wrongly};
+use crate::{DAY, axes, clock, command, failed, folders, message, now_ms, write_whole, wrongly};
 // Asked For reads the asks list against what the hour saw of it, and
 // names an ask's owner and reads its dates as the hour does
 // (axes/asked.rs).
 pub(crate) use card::Kept;
-use card::compose;
+use card::{compose, own_lines};
 use measures::{Class, Measure};
 pub(crate) use measures::{first_owner, promised};
 use moved::{HARNESS, moved};
-use owing::{ask_claims, file};
+use owing::{ask_claims, file_asking};
 pub use owing::{closed_together, held_to_a_fix, held_when_fixed};
 use records::{RECORD_READ, aboard, tail};
 
@@ -79,8 +79,9 @@ const BUMPS: &str = "0FX11G";
 const SWITCHES: &str = "integration/switches.jsonl";
 
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...`:
-/// prints the hour's card, and sends it to the address given, the
-/// orchestrator's; one without `--to` is a look, keeping nothing. Each
+/// prints the hour's card and, given the orchestrator's address, keeps it
+/// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
+/// keeping nothing. Each
 /// checkout is another repository whose main says which of the misses'
 /// checks merged, beside core's and the harness's; each realm's node says
 /// whether a machine is crowded beside one with room, and where its
@@ -108,6 +109,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
 /// What the hour kept, in its folder; the axes read it there too.
 pub(crate) const KEPT: &str = "hour.json";
 
+/// The hour's card, kept in its folder beside [`KEPT`] and sent into no
+/// session. Sent whole, it filled the orchestrator's turn with tens of
+/// thousands of tokens each hour, most of them lines no one there could
+/// act on (WCJQSG, 29 November, under Joel's word at 19:27: "have them
+/// all drinking from a fire hose prevents them from having focus"). Each
+/// owner is still asked its own lines, apart, and the orchestrator and
+/// the wish list's keeper are sent theirs.
+pub(crate) const CARD: &str = "hour.txt";
+
 fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let now = now_ms() / 1000;
@@ -126,10 +136,10 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     // none's why for a day, and the asks track a carried one's fix.
     measures::forget_unfixed(&misses, &mut kept.open);
     let mut measures = gather(&folder, &state_home, &misses, now, checkouts, &mut kept, to)?;
-    let asking = rulings_asked(&home, &mut measures);
     if !whole {
         unread_misses(&mut measures);
     }
+    let (asking, owners) = switches(&home, &mut measures);
     if !realms.is_empty() {
         read_realms(&mut measures, realms, to, &state_home, now);
     }
@@ -183,7 +193,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
         // kept as any other, so one left as it stands isn't written over
         // (#7554's round, F5).
         Err(err) => {
-            send_card(&mesh, &reached, &state_home, to, &card)?;
+            keep_card(&mesh, &reached, &state_home, &folder, to, &card)?;
             kept.keep(&kept_at, &next)?;
             return Err(err);
         }
@@ -191,7 +201,7 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     let before = ledger.clone();
     hear_fixes(&mesh, &mut ledger, &folder, &state_home, checkouts, now);
     let date = today(now);
-    let told = file(&mut ledger, &measures, &date, now);
+    let told = file_asking(&mut ledger, &measures, &date, now, owners);
     tell_shown(&ledger, now, &mut card);
     // A question, so the line wakes its owner and wants an answer. Its
     // lines carry its id only once it's gone. The asked owners' lines are
@@ -205,8 +215,8 @@ fn hour(to: Option<&str>, checkouts: &[String], realms: &[String]) -> io::Result
     };
     let asks = put::asks(told);
     ask_and_keep(&mesh, whom, &asks, &mut ledger, &before, &ledger_at, now)?;
-    send_card(&mesh, &reached, &state_home, to, &card)?;
-    // Kept whole once the card has gone, so a card that fails tells its
+    keep_card(&mesh, &reached, &state_home, &folder, to, &card)?;
+    // Kept whole once the card is kept, so a card that fails tells its
     // findings and "fixed" lines again next hour rather than never. The
     // asks about claims of his rule go once the ledger holding them is
     // kept, and hour.json is kept after, whether they went or not.
@@ -273,6 +283,49 @@ fn read_realms(
     measures.extend(spend_watch_measures());
 }
 
+/// Keeps `card` whole in `folder` as [`CARD`], then sends the orchestrator
+/// `to` and the wish list's keeper the pain listener's routes under
+/// `state_home` name only the lines each is the one to act on, where
+/// `reached` says the mesh reaches it: the orchestrator a finding, read
+/// with its next turn, and the keeper a question, so its turn starts on
+/// re-ranking his wish list. With no other keeper named and reached, as
+/// where it's the orchestrator or gone, his pains go to the orchestrator
+/// with its lines, rather than a question waiting on no one.
+fn keep_card(
+    mesh: &Mesh,
+    reached: &impl Fn(&str) -> bool,
+    state_home: &Path,
+    folder: &Path,
+    to: &str,
+    card: &str,
+) -> io::Result<()> {
+    write_whole(&folder.join(CARD), card)?;
+    let (mut orchestrators, pains) = own_lines(card);
+    let whole = format!("the whole card is in cadence's {CARD}");
+    // No routes, or none readable, name no keeper, as the measure reads them.
+    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
+    let keeper = measures::keeper(routes.as_deref())
+        .filter(|keeper| !keeper.is_empty() && keeper != to && reached(keeper));
+    if keeper.is_none() {
+        orchestrators.extend(&pains);
+    }
+    if !orchestrators.is_empty() {
+        let text = format!(
+            "cadence hour, yours to act on ({whole}):\n{}\n",
+            orchestrators.join("\n")
+        );
+        mesh.send(&message(to, "finding", text))?;
+    }
+    if let Some(keeper) = keeper.filter(|_| !pains.is_empty()) {
+        let text = format!(
+            "cadence hour, his pains, by which to re-rank Joel's wish list ({whole}):\n{}\n",
+            pains.join("\n")
+        );
+        mesh.send(&message(&keeper, "question", text))?;
+    }
+    Ok(())
+}
+
 /// Whether the hour asks senders about their claims of his rule, as the
 /// account's config folder under `home` says, so the timer's run and one
 /// by hand read the same switch; off, the count among `measures` says no
@@ -280,6 +333,23 @@ fn read_realms(
 fn rulings_asked(home: &Path, measures: &mut [Measure]) -> bool {
     let asking = measures::ruled::asking(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
     measures::ruled::unasked(measures, asking);
+    asking
+}
+
+/// Whether the hour asks senders about their claims of his rule, and whom
+/// it asks of Joel's misses and of dates, each switch read once.
+fn switches(home: &Path, measures: &mut [Measure]) -> (bool, measures::spared::Asking) {
+    (rulings_asked(home, measures), owners_asked(home, measures))
+}
+
+/// Whom the hour asks of Joel's misses and of slipped dates and dates at
+/// risk, as the account's config folder under `home` says, read as the
+/// rulings' switch is; each count among `measures` no one is asked of
+/// says so.
+fn owners_asked(home: &Path, measures: &mut [Measure]) -> measures::spared::Asking {
+    let asking =
+        measures::spared::Asking::read(&config_home(home, std::env::var_os("XDG_CONFIG_HOME")));
+    measures::spared::spared(measures, asking);
     asking
 }
 
@@ -424,25 +494,6 @@ fn hear_fixes(
     }
 }
 
-/// Sends `card` to `to`, and to the keeper the pain listener's routes
-/// under `state_home` name where `reached` says the mesh reaches it: a
-/// keeper gone leaves the card to the orchestrator alone, rather than a
-/// question waiting on no one.
-fn send_card(
-    mesh: &Mesh,
-    reached: &impl Fn(&str) -> bool,
-    state_home: &Path,
-    to: &str,
-    card: &str,
-) -> io::Result<()> {
-    let routes = fs::read_to_string(state_home.join("pain-points/routes.json")).ok();
-    let keeper = measures::keeper(routes.as_deref()).filter(|k| reached(k.as_str()));
-    for (whom, intent) in card_to(to, keeper.as_deref()) {
-        mesh.send(&message(whom, intent, card.to_owned()))?;
-    }
-    Ok(())
-}
-
 /// Asks each owner its lines, then keeps the lines of those whose
 /// questions went, as the hour left them, before anything else can fail.
 /// A send that fails keeps the questions gone before it, then says why.
@@ -510,18 +561,6 @@ fn unread_misses(measures: &mut [Measure]) {
             m.says.push_str(measures::UNREAD);
         }
     }
-}
-
-/// Whom the card goes to, and as what: the orchestrator for context, and
-/// the keeper of Joel's wish list, which re-ranks it each hour by what
-/// the card says (WCJQSG, 19 November), as a question, so its turn starts
-/// on it. A keeper who is the orchestrator is sent it once.
-fn card_to<'a>(to: &'a str, keeper: Option<&'a str>) -> Vec<(&'a str, &'static str)> {
-    let mut whom = vec![(to, "fyi")];
-    if let Some(keeper) = keeper.filter(|keeper| !keeper.is_empty() && *keeper != to) {
-        whom.push((keeper, "question"));
-    }
-    whom
 }
 
 /// The net's quarantine on core's main, or nothing when it can't be read.
@@ -1074,7 +1113,6 @@ fn landed(core: &str, harness: &str, machine: &str, now: i64) -> Measure {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::write_whole;
 
     #[test]
     fn a_merges_rounds_go_to_the_session_that_merged_it_not_its_quest() {
@@ -1098,17 +1136,6 @@ mod tests {
             BTreeMap::from([("core.nix#6020".to_owned(), "ZINAWZ".to_owned())]),
             "a merge's rounds went to a session that has ended rather than its quest"
         );
-    }
-
-    #[test]
-    fn the_card_asks_the_wish_lists_keeper_besides_telling_the_orchestrator() {
-        assert_eq!(
-            card_to("ORCH", Some("KEEPER")),
-            [("ORCH", "fyi"), ("KEEPER", "question")]
-        );
-        assert_eq!(card_to("ORCH", Some("ORCH")), [("ORCH", "fyi")], "once");
-        assert_eq!(card_to("ORCH", None), [("ORCH", "fyi")]);
-        assert_eq!(card_to("ORCH", Some("")), [("ORCH", "fyi")]);
     }
 
     #[test]

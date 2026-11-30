@@ -25,8 +25,8 @@ use super::measures::queues::{self, QUEUE};
 use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, Measure, SLIPS, UNRUN, UNSEEN, UNTESTED, apps,
-    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, told_late, unproven,
-    worst,
+    at_risk, causes, held_for_good, held_unseen, holds, rounds, ruled, site, spared, told_late,
+    unproven, worst,
 };
 
 /// How long a queue's ask has before it goes late: long enough for the
@@ -149,6 +149,38 @@ fn red(m: &Measure, lead: bool) -> bool {
 /// Whether the hour filed `entry` to ask its owner, a drag or a red line.
 pub(super) fn is_asked(entry: &Entry) -> bool {
     entry.kind.as_deref() == Some(DRAG)
+}
+
+/// Whether `entry` asks about what `asking` asks no one of: a slipped date
+/// or one at risk, a cite for a time told Joel, and one of Joel's misses.
+fn asks_of_no_one(entry: &Entry, asking: spared::Asking) -> bool {
+    let key = entry.key.strip_prefix("hour:");
+    let date = key.is_some_and(spared::of_dates_key);
+    let cite = key.is_some_and(spared::of_cites_key);
+    !asking.dates && entry.axis == Class::Slip.name() && date
+        || !asking.dates && entry.axis == Class::Cells.name() && cite
+        || !asking.misses && asks_of_a_miss(entry)
+}
+
+/// Whether `entry` asks about one of Joel's misses: one still open, or one
+/// whose check doesn't run yet.
+fn asks_of_a_miss(entry: &Entry) -> bool {
+    entry.axis == Class::Miss.name()
+        || entry
+            .key
+            .strip_prefix("hour:")
+            .is_some_and(|key| key == UNTESTED || key.starts_with(&format!("{UNTESTED}:")))
+}
+
+/// [`file_asking`] with every owner asked, as the tests file.
+#[cfg(test)]
+pub fn file(
+    ledger: &mut Vec<Entry>,
+    measures: &[Measure],
+    date: &str,
+    now: i64,
+) -> Vec<(String, String)> {
+    file_asking(ledger, measures, date, now, spared::Asking::ALL)
 }
 
 /// One drag as the ledger files it: its key, owner, words, what it names
@@ -1322,19 +1354,25 @@ fn owners_asked(
 /// which WCJQSG asked be filed to whoever landed it. A queue is asked
 /// instead once a day, its worst alone, and a pain by its hearer. Each is
 /// owed once while open, and asked at most once in the day it was given.
-pub fn file(
+/// Nobody keeps the dates or the asks list since 29 November, so a line
+/// left to their keeper is asked of no one; nor, unless `asking` says so,
+/// is a slipped date, a date at risk or a miss, and an ask about one still
+/// open closes. The card counts them all.
+pub fn file_asking(
     ledger: &mut Vec<Entry>,
     measures: &[Measure],
     date: &str,
     now: i64,
+    asking: spared::Asking,
 ) -> Vec<(String, String)> {
-    // A line whose subject is gone closes with nothing to show, but one
-    // held to a fix shown whose fix was named closes fixed; one held to a
-    // fix shown closes once back in with its fix shown, and any other once
-    // back in.
+    // A line asked of no one closes whatever holds it. A line whose
+    // subject is gone closes with nothing to show, but one held to a fix
+    // shown whose fix was named closes fixed; one held to a fix shown
+    // closes once back in with its fix shown, and any other once back in.
     for e in ledger.iter_mut().filter(|e| e.open && is_asked(e)) {
         let back = |e: &Entry| back_in(&e.key, measures);
         match e.key.strip_prefix("hour:") {
+            _ if asks_of_no_one(e, asking) => e.open = false,
             Some(key) if key.starts_with(QUEUE) => e.open = !queues::answered(key, measures),
             // An ask about a claim of his rule closes once its claim is out
             // of the count, or a day after it went, answered or not, since
@@ -1395,6 +1433,7 @@ pub fn file(
     let filings: Vec<(&Measure, Filed)> = dragging
         .into_iter()
         .flat_map(|m| filed(m, rank(m)).into_iter().map(move |f| (m, f)))
+        .filter(|(m, one)| one.owner != unproven::KEEPER && asking.of(m))
         .collect();
     let asked_now = owners_asked(ledger, measures, &filings, now);
     let mut told = Vec::new();
@@ -3271,6 +3310,151 @@ mod tests {
     }
 
     #[test]
+    fn with_the_misses_spared_no_owner_is_asked_of_one_and_those_asked_close() {
+        let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
+        misses.behind = vec!["History paused · RCTRF8".to_owned()];
+        let mut untested = measure(UNTESTED, Class::Cells, 1.0, Some(0.0));
+        untested.behind = vec!["the map had no network (2026-11-20 09:00) · KNURBN".to_owned()];
+        let mut idle = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
+        idle.owner = "Y2YBTS".to_owned();
+        let all = [misses, untested, idle];
+        let mut ledger = Vec::new();
+        let asked = file(&mut ledger, &all, "2026-11-29", 1000);
+        assert_eq!(
+            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["RCTRF8", "KNURBN", "Y2YBTS"],
+            "with the misses asked, their owners weren't, or another count's owner wasn't"
+        );
+        let misses_off = spared::Asking {
+            misses: false,
+            dates: true,
+        };
+        let spared = file_asking(&mut ledger, &all, "2026-11-29", 4600, misses_off);
+        assert!(
+            spared.is_empty(),
+            "spared, an owner was asked again: {spared:?}"
+        );
+        let open: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.owner.as_deref().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            open,
+            ["Y2YBTS"],
+            "spared, an ask about a miss stayed open to go late, or another count's closed"
+        );
+        let mut fresh = Vec::new();
+        assert_eq!(
+            file_asking(&mut fresh, &all, "2026-11-29", 1000, misses_off)
+                .iter()
+                .map(|(to, _)| to.as_str())
+                .collect::<Vec<_>>(),
+            ["Y2YBTS"],
+            "spared, a miss's owner was asked of it, or another count's owner wasn't"
+        );
+    }
+
+    #[test]
+    fn slipped_dates_and_dates_at_risk_are_asked_of_no_one_and_their_asks_close() {
+        let mut slips = measure(SLIPS, Class::Slip, 1.0, Some(0.0));
+        slips.behind = vec!["his own · Y2YBTS".to_owned()];
+        let mut risk = measure("dates-at-risk", Class::Slip, 1.0, Some(0.0));
+        risk.behind = vec!["a fix, 30 min before its date · RCTRF8".to_owned()];
+        let mut held = measure(holds::KEY, Class::Slip, 1.0, Some(0.0));
+        held.owner = "KNURBN".to_owned();
+        // The net's quarantined tests with no date aren't the asks list's
+        // dates, so their owner is still asked.
+        let mut quarantined = measure("quarantine-undated", Class::Slip, 1.0, Some(0.0));
+        quarantined.owner = "Q4RNET".to_owned();
+        let mut all = [slips, risk, held, quarantined];
+        let dates_off = spared::Asking {
+            misses: true,
+            dates: false,
+        };
+        spared::spared(&mut all, dates_off);
+        assert!(
+            drag(&all).is_some_and(|m| m.key == holds::KEY),
+            "a dates count no one is asked of led the drag, or the undated holds didn't"
+        );
+        let mut ledger = Vec::new();
+        let asked = file_asking(&mut ledger, &all, "2026-11-29", 1000, dates_off);
+        assert_eq!(
+            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["KNURBN", "Q4RNET"],
+            "a slipped date or one at risk was asked of its owner, or a hold or the net's \
+             undated quarantine wasn't"
+        );
+        // An ask about a date, filed before no one kept them, closes, so
+        // it never goes late; the hold's stays open.
+        let mut date = ledger[0].clone();
+        date.key = format!("hour:{SLIPS}:Y2YBTS");
+        date.axis = Class::Slip.name().to_owned();
+        date.owner = Some("Y2YBTS".to_owned());
+        ledger.push(date);
+        file_asking(&mut ledger, &all, "2026-11-29", 4600, dates_off);
+        let open: Vec<&str> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| e.owner.as_deref().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            open,
+            ["KNURBN", "Q4RNET"],
+            "an ask about a date stayed open to go late, or the hold's or the quarantine's closed"
+        );
+    }
+
+    #[test]
+    fn a_line_citing_no_one_is_asked_of_no_one_while_the_dates_asks_are_off_and_its_ask_closes() {
+        let mut uncited = measure(cited::KEY, Class::Cells, 1.0, Some(0.0));
+        uncited.behind =
+            vec!["for you this morning: merge it, naming no owner's message · WCJQSG".to_owned()];
+        let mut idle = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
+        idle.behind = vec!["AAAAAA idle 30 min · AAAAAA".to_owned()];
+        let mut ledger = Vec::new();
+        let asked = file_asking(
+            &mut ledger,
+            &[uncited.clone(), idle.clone()],
+            "2026-11-30",
+            1000,
+            spared::Asking::ALL,
+        );
+        assert!(
+            asked.iter().any(|(to, _)| to == "WCJQSG"),
+            "asking every owner, the writer wasn't asked to cite its line: {asked:?}"
+        );
+        let dates_off = spared::Asking {
+            misses: true,
+            dates: false,
+        };
+        let mut all = [uncited, idle];
+        spared::spared(&mut all, dates_off);
+        let mut fresh = Vec::new();
+        let asked = file_asking(&mut fresh, &all, "2026-11-30", 1000, dates_off);
+        assert_eq!(
+            asked.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["AAAAAA"],
+            "the dates' asks off, the writer was still asked to cite, or an idle cell wasn't asked"
+        );
+        // The cite asked before the switch closes, so it never goes late.
+        file_asking(&mut ledger, &all, "2026-11-30", 4600, dates_off);
+        assert!(
+            ledger
+                .iter()
+                .filter(|e| e.open)
+                .all(|e| e.owner.as_deref() != Some("WCJQSG")),
+            "an ask for a cite stayed open to go late: {ledger:?}"
+        );
+        assert!(
+            ledger
+                .iter()
+                .any(|e| e.open && e.owner.as_deref() == Some("AAAAAA")),
+            "the idle cell's ask closed with the cite's"
+        );
+    }
+
+    #[test]
     fn a_merge_whose_rounds_past_five_fixed_nothing_goes_to_who_landed_it() {
         let mut misses = measure("misses", Class::Miss, 1.0, Some(0.0));
         misses.behind = vec!["History paused · RCTRF8".to_owned()];
@@ -4301,9 +4485,32 @@ mod tests {
     }
 
     #[test]
+    fn lines_left_to_no_keeper_are_asked_of_no_one() {
+        let keeper = unproven::KEEPER;
+        let mut probes = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
+        probes.owner = keeper.to_owned();
+        probes.behind = vec![format!("{}; 2 of them · {keeper}", unproven::UNNAMED)];
+        let mut idle = measure("cells-idle", Class::Cells, 2.0, Some(0.0));
+        idle.owner = "Y2YBTS".to_owned();
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[probes, idle], "2026-11-29", 1000);
+        assert_eq!(
+            told.iter().map(|(to, _)| to.as_str()).collect::<Vec<_>>(),
+            ["Y2YBTS"],
+            "a line left to no keeper was asked of someone, or an owner's own wasn't"
+        );
+        assert!(
+            ledger.iter().all(|e| e.owner.as_deref() != Some(keeper)),
+            "a line left to no keeper was filed as owed: {ledger:?}"
+        );
+    }
+
+    #[test]
     fn the_weeks_asks_naming_no_probe_are_their_keepers_to_write_once_while_any_is_left() {
         let mut unproven = measure(unproven::KEY, Class::Functional, 3.0, Some(0.0));
-        let keeper = unproven::KEEPER;
+        // Nobody keeps the list since 29 November, so a cell keeping it
+        // again stands in for its keeper.
+        let keeper = "PROBES";
         unproven.behind = vec![
             format!("{}; 2 of them · {keeper}", unproven::UNNAMED),
             format!("9 older than a week, left to the probes' backfill · {keeper}"),

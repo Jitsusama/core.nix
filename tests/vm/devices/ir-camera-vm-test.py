@@ -33,6 +33,9 @@ NEXT_READ = dt.timedelta(seconds=5)
 TWO_LOOKS = dt.timedelta(seconds=2)
 # How many frames a reader takes, enough for the relay's first ones to pass.
 FRAMES = 10
+# How long udev may take with a new loopback on a loaded builder, as the other device tests give
+# it; the wait ends as soon as udev is done. It's the test's own loopback, which no unit waits on.
+SETTLING = dt.timedelta(minutes=2)
 
 
 class Camera:
@@ -72,7 +75,7 @@ def booted(machine: BaseMachine) -> BaseMachine:
 def camera(booted: BaseMachine) -> Camera:
     """Start the stand-in camera on a loopback of its own, which the relay finds by its name."""
     source = booted.succeed("v4l2loopback-ctl add -n 'Stand-in IR' -x 1 -b 2").strip()
-    booted.succeed(f"udevadm wait --timeout 10 {source}")
+    booted.succeed(f"udevadm wait --timeout {SETTLING.seconds} {source}")
     booted.succeed(f"systemd-run --unit=stand-in -p Type=exec stand-in-camera {source}")
     booted.wait_for_file("/run/stand-in-camera")
     relay = booted.succeed("systemctl show -P MainPID ir-camera.service").strip()
@@ -84,6 +87,13 @@ def test_the_relay_waits_for_udev(booted: BaseMachine) -> None:
     restarts = booted.succeed("systemctl show -P NRestarts ir-camera.service").strip()
     assert restarts == "0"
     booted.fail("journalctl -b -o cat -u ir-camera.service | grep -q 'Permission denied'")
+    # The device waits udev's two minutes and one more, and wants the relay.
+    waits = booted.succeed("systemctl show -P JobRunningTimeoutUSec /dev/ir-camera").strip()
+    assert waits == "3min", f"the device waits {waits}, not 3min"
+    # systemd keeps udev's wants on the device's own sysfs unit, not on the link's.
+    sysfs = booted.succeed("udevadm info -q path -n /dev/ir-camera").strip()
+    wants = booted.succeed(f"systemctl show -P Wants /sys{sysfs}").split()
+    assert "ir-camera.service" in wants, f"the device wants {wants}, not the relay"
 
 
 def test_the_camera_stays_closed_until_a_program_reads(camera: Camera) -> None:
@@ -179,7 +189,11 @@ def test_a_relay_whose_loopback_has_gone_waits_for_it(booted: BaseMachine) -> No
     assert restarts == "0", "The relay kept retrying a loopback that had gone"
     holders = booted.succeed("systemctl show -P NRestarts ir-camera-holders.service").strip()
     assert holders == "0", "Saying who holds the camera failed while it was gone"
-    booted.succeed("systemctl restart ir-camera-loopback.service ir-camera.service")
-    booted.wait_for_unit("ir-camera.service")
+    # With the relay stopped and no job for it, the loopback's new device alone starts it.
+    booted.succeed("systemctl stop ir-camera.service")
+    booted.succeed("systemctl restart ir-camera-loopback.service")
+    # The relay's job comes only once systemd hears the new device from udev, which may be a
+    # moment after the restart returns, so it's waited for rather than read at once.
+    booted.wait_until_succeeds("systemctl is-active --quiet ir-camera.service", timeout=LETTING_GO)
     booted.wait_for_unit("ir-camera-holders.service")
     assert booted.succeed("cat /run/camera-holders/ir-camera") == ""

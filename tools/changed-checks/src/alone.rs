@@ -68,6 +68,7 @@ use crate::evaluating;
 use crate::gathered;
 use crate::gating;
 use crate::reads::{self, Reads};
+use crate::reads::{inputs, touched};
 use crate::runs::{Evaluation, Run};
 
 /// How many checks are traced at once, each in a process of its own, far
@@ -337,6 +338,7 @@ fn traced<'a>(
 ) -> BTreeMap<&'a str, Reads> {
     let checks = format!("path:{source}#checks.{system}");
     let strace = reads::strace();
+    let known = inputs::known_at(source);
     let numbered: Vec<(usize, &String)> = names.iter().copied().enumerate().collect();
     let began = Instant::now();
     let asked = gating::Asked::default();
@@ -348,7 +350,14 @@ fn traced<'a>(
         }
         let trace = at.with_extension(format!("trace{number}"));
         let fresh = at.with_extension(format!("cache{number}"));
-        let traced = alone(&checks, &strace, source, &trace, &fresh, name);
+        let traced = alone(
+            &checks,
+            &strace,
+            (source, known.as_ref()),
+            &trace,
+            &fresh,
+            name,
+        );
         let _ = fs::remove_file(&trace);
         let _ = fs::remove_dir_all(&fresh);
         let reads = traced
@@ -401,12 +410,12 @@ fn written(
 
 /// Evaluate the check `name` alone from `checks`, a plain path's, under
 /// strace, writing its trace to `trace` with a cache at `fresh` that
-/// starts empty, giving its derivation and what it read; none when either
-/// can't be said.
+/// starts empty, giving its derivation and what it read of `source` and
+/// the inputs `known`; none when either can't be said.
 fn alone(
     checks: &str,
     strace: &str,
-    source: &str,
+    (source, known): (&str, Option<&BTreeSet<String>>),
     trace: &Path,
     fresh: &Path,
     name: &str,
@@ -435,7 +444,7 @@ fn alone(
     ]));
     let ran = reads::uncached(fresh, strace, &asked).ok()?;
     let mut said: Derivations = serde_json::from_str(&ran).ok()?;
-    let reads = Reads::traced(&fs::read_to_string(trace).ok()?, source).ok()?;
+    let reads = Reads::traced(&fs::read_to_string(trace).ok()?, source, known).ok()?;
     // Every evaluation of the flake reads its flake.nix, so a trace
     // without it didn't see the evaluation.
     reads.read.contains("flake.nix").then_some(())?;
@@ -465,11 +474,16 @@ fn kept<'a>(
     let checks: Map<String, Value> = each
         .iter()
         .map(|(name, reads)| {
-            let read = json!({
+            let mut read = json!({
                 "read": placed(&reads.read),
                 "missing": placed(&reads.missing),
                 "listed": placed(&reads.listed),
             });
+            // A check whose inputs can't be said keeps none, which a
+            // record kept before inputs were traced also reads as.
+            if let Some(inputs) = &reads.inputs {
+                read["inputs"] = json!(placed(inputs));
+            }
             ((*name).to_owned(), read)
         })
         .collect();
@@ -511,6 +525,7 @@ fn from_kept(text: &str, tree: &str) -> Option<BTreeMap<String, Reads>> {
                 read: placed(read.get("read")?)?,
                 missing: placed(read.get("missing")?)?,
                 listed: placed(read.get("listed")?)?,
+                inputs: read.get("inputs").and_then(placed),
             };
             Some((name.clone(), reads))
         })
@@ -556,7 +571,7 @@ pub fn note(root: &str, base: &str, recorded: Option<&(String, Derivations)>, no
     let Some((head, _)) = recorded else {
         return;
     };
-    let moved = |to| reads::touched_since(root, head, to).map(|touched| touched.len());
+    let moved = |to| touched::touched_since(root, head, to).map(|touched| touched.len());
     let main = if head == base {
         Some(0)
     } else {
@@ -582,14 +597,14 @@ fn partitioned(
 ) -> Option<(Vec<String>, Vec<String>)> {
     let text = fs::read_to_string(keeping(&crate::cache(), head, system)).ok()?;
     let each = from_kept(&text, &reads::tree(root, head).ok()?)?;
-    let touched = reads::touched_since(root, head, to)?;
+    let touched = touched::touched_since(root, head, to)?;
     // Each check asks of the same folders, so git is asked of each once.
     let seen: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     let came_or_went = |folder: &str| {
         if let Some(said) = seen.borrow().get(folder) {
             return *said;
         }
-        let said = reads::came_or_went(root, head, to, folder);
+        let said = touched::came_or_went(root, head, to, folder);
         seen.borrow_mut().insert(folder.to_owned(), said);
         said
     };
@@ -702,7 +717,7 @@ pub fn carry(
     let (unreached, left) = partitioned(root, (head, known), Some(base), system, &ordinary)?;
     let vm_read = reads::keeping(&crate::cache(), head, system);
     let vm_kept = vm.iter().all(|name| known.contains_key(name))
-        && reads::untouched(&vm_read, root, head, Some(base));
+        && touched::untouched(&vm_read, root, head, Some(base));
     // Short of all of them, each VM test main reached nothing it read alone
     // of keeps the head's derivation too.
     let (vm_unreached, vm_left) = if vm_kept {
@@ -763,28 +778,4 @@ fn short(commit: &str) -> &str {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_lent_builder_traces_twenty_at_once() {
-        assert_eq!(at_once(64, 500 << 30), 20);
-    }
-
-    #[test]
-    fn a_builder_traces_no_more_than_half_its_memory_has_room_for() {
-        assert_eq!(at_once(64, 72 << 30), 18);
-    }
-
-    #[test]
-    fn a_builder_traces_on_a_third_of_its_cores() {
-        assert_eq!(at_once(54, 500 << 30), 18);
-    }
-
-    #[test]
-    fn a_builder_traces_between_sixteen_and_twenty_at_once() {
-        assert_eq!(at_once(8, 16 << 30), AT_ONCE);
-        assert_eq!(at_once(0, 0), AT_ONCE);
-        assert_eq!(at_once(256, 2 << 40), AT_ONCE_MOST);
-    }
-}
+mod tests;

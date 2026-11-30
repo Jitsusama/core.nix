@@ -693,6 +693,12 @@
     portless, user-named, bracketed or http one; and the hour's unit always names CADENCE_SITE,
     empty where no feed is sampled, so the hour tells a timed run from one by hand
   '';
+  cadence-spares-the-misses-and-dates-owners-by-default = ''
+    cadence's `askMisses` and `askDates` left unset each write the file the hour reads as the asks
+    of Joel's misses' owners, or of owners of slipped dates and dates at risk, switched off, under
+    the name the hour gives it and forced over one made by hand, and each set true writes none, so
+    the suspension reaches every run and can be lifted
+  '';
   cadence-spec-passes-clippy = ''
     clippy finds nothing in cadence-spec or its tests
   '';
@@ -779,6 +785,17 @@
   calls-are-summed-up-only-where-the-model-runs = ''
     the XPS 14's account gives call-transcripts its summarizer, on the GPU, and a graphical machine
     whose hardware names no device for it gives none, so never fetches the model
+  '';
+  calls-heard-starts-in-each-persons-session-pulling-in-nothing = ''
+    calls-heard is switched on, wanted by each session alone, kept from system accounts, pulls in
+    no unit by any option or written key, restarts always with no limit, has no condition but
+    whose session it is, no exit status that prevents restarts, and none of its own settings that
+    stop it for good, read as systemd reads lists and booleans, the last line it can read winning
+    and one it would skip refused; no other user service, a system's or a home's, conflicts with
+    it or passes it its stop; no enabled file in the system's or a home's files is written as its
+    unit or a drop-in of it; a switch only starts it, by every line naming it; a laptop with each
+    stopping shape planted in it has each named by its own stopping clause, and one with right
+    shapes in systemd's other spellings passes
   '';
   calls-passes-clippy = ''
     clippy finds nothing in calls or its tests
@@ -972,11 +989,13 @@
     what no tofu test tests, from a ref's files, and writes the day's figures as cadence reads
     them, and the hour's against each target, the hour before and the owner
   '';
-  code-health-crowds-as-core-does = ''
-    code-health and core's rule that every crowded folder says why name the same planted folders
-    crowded, and the ones expected: a reason past a note's opening, wrapped, or in AGENTS.md
-    is read, one joined to a word isn't, and a folder at the limit, past it, nested or of
-    folders is counted alike
+  code-health-reads-reasons-as-core-does = ''
+    code-health and core's rule that every long file and crowded folder says why name the same
+    planted folders crowded and files long, and the ones expected: a reason past a note's
+    opening, wrapped, or in AGENTS.md is read, one joined to a word isn't, and a folder at the
+    limit, past it, nested or of folders is counted alike; a file's reason anywhere in its
+    opening comment, past a shebang or pragma, in a docstring, block or wrapped, is read, one
+    after code, joined to a word or not opening a sentence isn't, and a file at the limit is short
   '';
   code-health-finds-a-machines-programs-first = ''
     code-health finds a machine's own programs first on its PATH, such as a git that reads a
@@ -1719,6 +1738,13 @@
   formatting = ''
     everything is formatted and passes the linters
   '';
+  gate-probe-finds-focus-come-back = ''
+    the web-design skill's first probe passes a page whose Escape closes its Keys list with focus
+    kept, or handed back to the same control drawn again, at once, a frame later, past a head the
+    list hid or from markup spaced otherwise, and fails one that leaves focus on the body, hands it
+    to a twin kept on the page, or to a control apart by one field, naming where focus went and
+    that field
+  '';
   gate-probe-finds-the-sites-mark = ''
     the web-design skill's first probe passes a page whose mark is drawn in its head or in the one
     element just before it, and asks for the mark on a page whose mark sits only further up, only in
@@ -2003,6 +2029,12 @@
   '';
   ipu7-outlives-its-open-files = ''
     the XPS 14's capture side is freed when its last node closes, not when the IPU unbinds
+  '';
+  ir-camera-device-outlasts-udevs-wait = ''
+    the IR camera's device, which udev tags for systemd, is given at least a minute more than the
+    loopback waits for udev by a drop-in, not a whole unit, and the relay binds to it and starts
+    after it; every udev rule naming the camera matches only a virtual device, and one wants the
+    relay
   '';
   ir-camera-passes-clippy = ''
     clippy finds nothing in ir-camera or its tests
@@ -2562,7 +2594,8 @@
     serve and carries on, refuses one asked by any process but its reload and carries on, passes
     a hand-over with no relay to ask, one nothing takes, or one its systemctl can't vouch for,
     saying to restart the relay, which keeps its build, and logs nothing of a header or a body,
-    a failure included; and its own cases hold a ping from behind an upload, with little held
+    a failure included, but for the size of a body the origin reset or left out of its goodbye;
+    and its own cases hold a ping from behind an upload, with little held
     unsent in its sockets and short frames, retire a connection by its number alone, sparing one
     opened since, and at most once a minute for a reset, have the kernel probe by count alone
     each connection still open as a relay finds the machine slept, however it was retired, and
@@ -2704,6 +2737,16 @@
     alone to write; a further realm's node and a machine naming none serve no such socket, and a
     Mac naming one is refused
   '';
+  mycelium-link-key-reaches-what-core-names = ''
+    the acts a link key reaches, each ask a linked machine may make, each kind of frame its link
+    may carry and each kind of share word, as the locked mycelium's ssh --acts lists them with the
+    realm and action of the key lines a machine's system writes, are the ones core names, so an act
+    mycelium gains fails until it is named and one named that mycelium no longer lists fails too;
+    every key line, one for each machine linked, is held whole to its sshd options, the locked
+    mycelium's path, those words with its machine's --from and that machine's key, so a widening
+    option or flag, another program or a line more or less fails as well; each way of straying is
+    shown to fail first
+  '';
   mycelium-takes-its-link-key-s-words = ''
     the words a link key pins mycelium to, read from the line a machine's system writes, are ones
     the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
@@ -2794,9 +2837,9 @@
     and out about its middle, panned a step across and down and fitted whole again, -
     climbing from a cell to its network, the
     tree stepping, closing, opening, going in and out of a branch and opening a row, and the
-    theme switch wrapping), a realm of ten thousand cells drawn within 6 s and Return, j then
-    Return and Now each answered and painted within half a second, no task holding the page
-    past 400 ms,
+    theme switch wrapping), a realm of ten thousand cells drawn and Return, j then Return and
+    Now each answered without making the map again, no key adding a hub or the nodes' layer,
+    each time and count of elements said and none judged,
     the web-design skill's page checks and the map's own (each opened thing in view, its drawer
     saying what it is, no more names than it's engaged with) passing at a phone's width and a
     desk's in both looks, a first visit within its budget of files, bytes and elements, both
@@ -2843,7 +2886,9 @@
   '';
   mycelium-declares-what-a-machine-says = ''
     a machine declaring what mycelium's node can't measure (its reach, a probe saying whether a
-    call is on there through a-call-is-on alone, what a held session outlives, whether work
+    call is on there through a-call-is-on alone, named by the root-written profile's link, which
+    holds it, rather than a store path so a new build of it restarts no node, what a held
+    session outlives, whether work
     costs money, its taints, its agents by realm, the fences its agent sessions run in, whether
     pi fences each command itself) has it written where mycelium reads it, in mycelium's words;
     a fence it doesn't say is left out, pi_fences_itself is written only when a Mac says so,
@@ -2933,9 +2978,12 @@
   '';
   necromass-is-left-by-each-ended-cell = ''
     a sweep writes one line into the humus for each pi session that has ended, with what its log,
-    the harness's record and its presence say of it, leaves a live, a parked and a still-written
-    session alone, writes a newer line for one resumed and ended again, and counts a day's cells
-    ended against those that left one
+    the harness's record and its presence say of it and how it ended in the mycelium's words,
+    leaves a live, a parked and a still-written session alone until thirty days unwritten drop
+    it, writes a newer line for one resumed and ended again, keeps what an older line of the
+    same end held when it writes one anew, holds little however long a line runs, counts a
+    day's cells ended and those that left their own words, and writes the line of a log from
+    elsewhere when asked, reading none of this machine's state for it
   '';
   necromass-is-reached-through-omni = ''
     a workstation's account reaches necromass only through omni: its program is on omni's own
@@ -2943,7 +2991,7 @@
   '';
   necromass-sweeps-in-the-background = ''
     a workstation's account sweeps for necromass every quarter of an hour in background.slice,
-    catching up on a quarter slept through
+    under a bound on its memory, catching up on a quarter slept through
   '';
   needs-you-is-true = ''
     over the agents' own files as the node serves them, For You's to-dos hold now only what Joel
@@ -3979,7 +4027,9 @@
   '';
   pi-hosts-restart-waits-on-calls = ''
     a pi host's unit names the probes its own restart waits out, as JSON the host reads: a call
-    being on, always first, then what the machine adds, each with its words and its command
+    being on, always first and asked of a-call-is-on by the root-written profile's link, which
+    holds it, rather than a store path so a new build of it restarts no host, then what the machine adds, each with its words
+    and its command
   '';
   pi-hosts-refuse-an-unproven-runtime = ''
     a realm's pi reaches its hosts only with the proof that pnpm test:host passed on the runtime
@@ -4300,8 +4350,10 @@
   receptor-say-gives-mycelium-words-and-numbers-alone = ''
     a receptor is said by running mycelium's absolute path with fixed words, a realm of
     mycelium's letters and counts held to the most it takes, with any words its caller adds
-    put after its own and given as built; said off, each count is none; and only the account
-    or login declared, ASCII case aside, is taken as the source's own
+    put after its own and given as built; said off, each count is none; only the account
+    or login declared, ASCII case aside, is taken as the source's own; a realm's owners are
+    those it alone lists, none if declared with whitespace; and changes are named after the
+    realm's owners, each once in byte order, in names mycelium takes
   '';
   receptor-say-passes-clippy = ''
     clippy finds nothing in receptor-say, how the daemons say mycelium's receptors

@@ -171,9 +171,10 @@ pub struct World<'a> {
     pub sizes: RefCell<Sizes>,
     /// How many times the survey walked a root for targets and installs.
     pub walked: usize,
-    /// The targets each walk that finished found, by its root, kept for
-    /// the marks a daemon places hourly, so they walk only what changed.
-    pub targets: &'a mut crate::marks::Targets,
+    /// The targets each walk that finished found, by its root and by each
+    /// folder straight under it, kept for the marks a daemon places
+    /// hourly, so they walk only what changed.
+    pub marks: &'a mut crate::marks::Marks,
     /// Whether the daemon has been told to stop, asked as the survey walks,
     /// so a stop never waits on a walk. A stopped survey offers nothing
     /// more, and what it offered is acted on by nobody.

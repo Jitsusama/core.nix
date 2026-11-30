@@ -107,7 +107,7 @@ impl Guard {
                 began.took = walked.seconds;
                 began.at
             });
-            self.journal_walk(at, "holders", walked);
+            self.journal_walk(at, "holders", walked, None);
         }
         let budget = self.config.budget;
         let pressed = self.watched.values().any(|watched| {

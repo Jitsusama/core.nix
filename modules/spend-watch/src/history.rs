@@ -9,7 +9,7 @@
 //! The daemon writes it and the command line reads it, both at once, so it
 //! runs in WAL mode with a patient lock.
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, params};
 use std::path::Path;
 use std::time::Duration;
 
@@ -506,11 +506,18 @@ fn set_aside(
                 // a log put back beside a history another opener built
                 // since would be replayed into that one. A put-back that
                 // can't be made leaves the rest with the copy set aside.
-                for (from, to) in &moved {
+                for (put, (from, to)) in moved.iter().enumerate() {
                     if let Err(back) = rename(to, from) {
+                        // Only the history's own put-back keeps its logs
+                        // with it, and only when one moved after it; a
+                        // log's comes after the history is back.
+                        let with = match (put, moved.len()) {
+                            (0, 1) => "alone, as nothing moved with it",
+                            (0, _) => "with what moved with it",
+                            _ => "apart from its history, which is back",
+                        };
                         why.push(format!(
-                            "couldn't put {} back, so it's kept at {}, with what moved \
-                             with it: {back}",
+                            "couldn't put {} back, so it's kept at {}, {with}: {back}",
                             from.display(),
                             to.display()
                         ));
@@ -536,12 +543,27 @@ fn move_new(from: &Path, to: &Path) -> std::io::Result<()> {
     use rustix::fs::{CWD, RenameFlags, renameat_with};
     use rustix::io::Errno;
     match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
-        Err(Errno::INVAL | Errno::NOSYS) if to.symlink_metadata().is_ok() => {
-            Err(std::io::ErrorKind::AlreadyExists.into())
-        }
-        Err(Errno::INVAL | Errno::NOSYS) => std::fs::rename(from, to),
+        Err(Errno::INVAL | Errno::NOSYS) => move_looked(from, to),
         moved => moved.map_err(Into::into),
     }
+}
+
+/// Moves `from` to `to` after a look that nothing is at `to`, for a
+/// filesystem that can't refuse to replace. A `from` that's gone is said
+/// first, as the kernel says it, so a history another opener has moved
+/// reads as moved, not as blocked. Only a `to` found missing is clear: one
+/// the look can't read, such as for want of leave, is that error, since a
+/// rename past it could replace what's there. The look and the rename are
+/// two steps, so only the lock keeps another opener from filling `to`
+/// between them.
+fn move_looked(from: &Path, to: &Path) -> std::io::Result<()> {
+    from.symlink_metadata()?;
+    match to.symlink_metadata() {
+        Ok(_) => return Err(std::io::ErrorKind::AlreadyExists.into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
+    }
+    std::fs::rename(from, to)
 }
 
 /// Runs `step` with SQLite's sorts going through files, then puts them back
@@ -561,6 +583,10 @@ fn on_disk<T>(db: &Connection, step: impl FnOnce() -> Result<T, String>) -> Resu
 /// history is busy.
 const WAIT: Duration = Duration::from_secs(10);
 
+/// Why a reader without the lock leaves a history it would build or bring
+/// up, in the words a reader's failure is told apart by.
+pub const ONLY_THE_HOLDER: &str = "only the spend-watch holding its lock may, and another holds it";
+
 /// Why a history a newer spend-watch keeps, at `shape`, isn't opened.
 fn kept_by_newer(path: &Path, shape: i64) -> String {
     format!(
@@ -570,12 +596,58 @@ fn kept_by_newer(path: &Path, shape: i64) -> String {
     )
 }
 
+/// What an open found: a history that reads, or one that has to be built
+/// again, with the shape it said it had and whether a file was there to
+/// set aside.
+enum Opened {
+    Read(History),
+    Unread { schema: Option<i64>, existing: bool },
+}
+
 impl History {
     /// Opens the history, setting aside one that doesn't read so it's
     /// built again from the sources. One a newer spend-watch keeps is left
     /// as it is and refused: an older system booted again shouldn't cost
     /// the bill the newer one was told.
+    ///
+    /// Only whatever holds spend-watch's lock opens it this way, since a
+    /// set-aside is three moves and a build, and two openers making them
+    /// at once can each set aside or build over the other's. Anything else
+    /// opens it with `open_taking`.
     pub fn open(path: &Path) -> Result<History, String> {
+        match History::opened(path, true)? {
+            Opened::Read(history) => Ok(history),
+            Opened::Unread { schema, existing } => History::built(path, schema, existing),
+        }
+    }
+
+    /// Opens the history for one that doesn't hold spend-watch's lock, as
+    /// a reader beside the watch: one that reads at this shape is opened as
+    /// it is, and one to be built or brought up waits on `take`, which
+    /// takes the lock, or answers none while another holds it. The open is
+    /// then made again under it, since whatever held the lock may have
+    /// built the history meanwhile, and the lock is held until it's done.
+    pub fn open_taking<Held>(
+        path: &Path,
+        take: impl FnOnce() -> Result<Option<Held>, String>,
+    ) -> Result<History, String> {
+        if let Opened::Read(history) = History::opened(path, false)? {
+            return Ok(history);
+        }
+        let Some(_held) = take()? else {
+            return Err(format!(
+                "the history at {} has to be built or brought up, which {ONLY_THE_HOLDER}",
+                path.display()
+            ));
+        };
+        History::open(path)
+    }
+
+    /// The history at `path` when it reads, or what's to be built when it
+    /// doesn't. Only one that `holds` the lock brings an older shape up or
+    /// makes the file where none is; for anything else those are left for
+    /// the holder, as a history to be built.
+    fn opened(path: &Path, holds: bool) -> Result<Opened, String> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
@@ -588,8 +660,20 @@ impl History {
         // that doesn't parse fails here too, as damage, but so does one a
         // newer SQLite wrote, which `newer` can't read either, so that
         // history is kept and named rather than lost to a rollback.
-        let history = match History::connected(path) {
+        let history = match History::connected(path, holds) {
             Ok(history) => Some(history),
+            // Only where none was there to open, since the file isn't made;
+            // one that's there and can't be opened is the open's error.
+            Err(error)
+                if !holds
+                    && !existing
+                    && error.sqlite_error_code() == Some(ErrorCode::CannotOpen) =>
+            {
+                return Ok(Opened::Unread {
+                    schema: None,
+                    existing,
+                });
+            }
             Err(error) if not_a_database(&error) => None,
             Err(error) => return Err(kept("open the history at", path, &error)),
         };
@@ -606,17 +690,25 @@ impl History {
         if let Some(history) = history {
             if schema == Some(SCHEMA) {
                 history.index_sessions()?;
-                return Ok(history);
+                return Ok(Opened::Read(history));
             }
-            if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from)) {
+            if let Some(from) = schema.filter(|from| (1..SCHEMA).contains(from))
+                && holds
+            {
                 history.upgrade(from)?;
                 history.index_sessions()?;
-                return Ok(history);
+                return Ok(Opened::Read(history));
             }
-            // Closed before it's set aside, so its last close folds the
-            // write-ahead log into the file that's moved.
+            // Closed before it's set aside, or brought up by the holder, so
+            // its last close folds the write-ahead log into the file that's
+            // moved.
             drop(history);
         }
+        Ok(Opened::Unread { schema, existing })
+    }
+
+    /// A history built at `path`, with what was there set aside first.
+    fn built(path: &Path, schema: Option<i64>, existing: bool) -> Result<History, String> {
         if existing {
             let aside = History::aside(path, schema.unwrap_or(0));
             set_aside(path, &aside, move_new)?;
@@ -760,14 +852,20 @@ impl History {
     }
 
     fn connect(path: &Path) -> Result<History, String> {
-        History::connected(path).map_err(sql)
+        History::connected(path, true).map_err(sql)
     }
 
     /// A connection to the history at `path`, with SQLite's own error for
     /// one that can't be made, so the open can tell a file that doesn't
-    /// read from one it can't reach for now.
-    fn connected(path: &Path) -> Result<History, rusqlite::Error> {
-        let db = Connection::open(path)?;
+    /// read from one it can't reach for now. It makes the file only where
+    /// it may `create` it.
+    fn connected(path: &Path, create: bool) -> Result<History, rusqlite::Error> {
+        let flags = if create {
+            OpenFlags::default()
+        } else {
+            OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE
+        };
+        let db = Connection::open_with_flags(path, flags)?;
         db.busy_timeout(WAIT)?;
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "journal_size_limit", WAL_LIMIT)?;
@@ -1457,6 +1555,142 @@ mod tests {
         );
     }
 
+    // A reader beside the lock's holder leaves a history that doesn't read
+    // as it is, since only one may set it aside, and says so.
+    #[test]
+    fn a_reader_without_the_lock_leaves_a_damaged_history_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let why = History::open_taking(&path, || Ok::<Option<()>, String>(None))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains(ONLY_THE_HOLDER) && why.contains(&path.display().to_string()),
+            "a reader without the lock didn't say why it left the history: {why:?}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            words,
+            "the history moved"
+        );
+        assert!(
+            !dir.path().join("history.db.schema-0").exists(),
+            "a reader without the lock set the history aside"
+        );
+    }
+
+    // One that takes the lock sets it aside and builds it, as the holder
+    // would.
+    #[test]
+    fn a_reader_that_takes_the_lock_builds_the_history_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let words = "not a database, though it sits where the history goes".repeat(100);
+        fs::write(&path, &words).unwrap();
+        let history = History::open_taking(&path, || Ok::<_, String>(Some(()))).unwrap();
+        assert_eq!(history.meta("schema"), Some(SCHEMA.to_string()));
+        assert_eq!(
+            fs::read_to_string(dir.path().join("history.db.schema-0")).unwrap(),
+            words,
+            "the history wasn't set aside as it was"
+        );
+    }
+
+    // Nor does a reader build a history that isn't there, which would race
+    // the holder's own build, and it leaves no file behind.
+    #[test]
+    fn a_reader_without_the_lock_builds_no_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let why = History::open_taking(&path, || Ok::<Option<()>, String>(None))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains(ONLY_THE_HOLDER),
+            "not refused for the lock: {why:?}"
+        );
+        assert!(!path.exists(), "a reader without the lock made a history");
+    }
+
+    // A lock that can't be taken at all, as in a state folder that can't
+    // be made, is its own error, not one another holder ends.
+    #[test]
+    fn a_lock_that_cant_be_taken_says_its_own_why() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let why = History::open_taking(&path, || Err::<Option<()>, _>("no folder".into()))
+            .err()
+            .unwrap_or_default();
+        assert_eq!(why, "no folder");
+    }
+
+    // An older shape is brought up only by the lock's holder, since the
+    // step writes the whole history, so a reader without it leaves it be.
+    #[test]
+    fn a_reader_without_the_lock_brings_no_older_shape_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        {
+            let db = Connection::open(&path).unwrap();
+            db.execute_batch(&TABLES.replace(moves!(), "")).unwrap();
+            db.execute_batch("INSERT INTO meta VALUES ('schema', '11');")
+                .unwrap();
+        }
+        let why = History::open_taking(&path, || Ok::<Option<()>, String>(None))
+            .err()
+            .unwrap_or_default();
+        assert!(
+            why.contains(ONLY_THE_HOLDER),
+            "not refused for the lock: {why:?}"
+        );
+        assert_eq!(History::older(&path), Some(11), "the shape was brought up");
+    }
+
+    // The lock is held until the history is built, not let go as it's
+    // taken.
+    #[test]
+    fn the_lock_is_held_until_the_history_is_built() {
+        // Records the history's shape as the lock goes, which is none
+        // when it went before the build.
+        struct Guard(
+            std::path::PathBuf,
+            std::rc::Rc<std::cell::Cell<Option<i64>>>,
+        );
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                self.1.set(History::shape(&self.0));
+            }
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        let shape_as_let_go = std::rc::Rc::new(std::cell::Cell::new(None));
+        let history = History::open_taking(&path, || {
+            Ok::<_, String>(Some(Guard(path.clone(), shape_as_let_go.clone())))
+        })
+        .unwrap();
+        assert_eq!(
+            shape_as_let_go.get(),
+            Some(SCHEMA),
+            "the lock went before the history was built"
+        );
+        assert_eq!(history.meta("schema"), Some(SCHEMA.to_string()));
+    }
+
+    // A history that reads is opened without the lock, as every pi
+    // session's reader opens it beside the watch.
+    #[test]
+    fn a_history_that_reads_is_opened_without_the_lock() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.db");
+        drop(History::open(&path).unwrap());
+        let history = History::open_taking(&path, || -> Result<Option<()>, String> {
+            panic!("the lock was asked for a history that reads")
+        });
+        assert!(history.is_ok(), "a history that reads wasn't opened");
+    }
+
     // A shape that reads as damaged once connected, here the meta table's
     // own page overwritten, is a history that doesn't read, so it's set
     // aside and built again rather than failing every open.
@@ -1503,10 +1737,12 @@ mod tests {
         );
     }
 
-    // A move that fails partway puts back what it moved, so the history is
-    // whole where it was and the next open meets the same failure.
-    #[test]
-    fn a_set_aside_that_fails_partway_puts_back_what_it_moved() {
+    type Kept = std::path::PathBuf;
+
+    /// A folder holding a history, its log and its index, each with its
+    /// own words, and where a set-aside of it goes: the folder, the
+    /// history, its log, its index and the set-aside, in that order.
+    fn a_history_with_its_log() -> (tempfile::TempDir, Kept, Kept, Kept, Kept) {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("history.db");
         let wal = dir.path().join("history.db-wal");
@@ -1515,6 +1751,14 @@ mod tests {
         fs::write(&path, "kept").unwrap();
         fs::write(&wal, "its log").unwrap();
         fs::write(&shm, "its index").unwrap();
+        (dir, path, wal, shm, aside)
+    }
+
+    // A move that fails partway puts back what it moved, so the history is
+    // whole where it was and the next open meets the same failure.
+    #[test]
+    fn a_set_aside_that_fails_partway_puts_back_what_it_moved() {
+        let (dir, path, wal, shm, aside) = a_history_with_its_log();
         let why = set_aside(&path, &aside, |from, to| {
             if from == shm {
                 Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
@@ -1545,18 +1789,80 @@ mod tests {
         assert!(!aside.exists(), "the history was left set aside");
     }
 
+    // Where the filesystem can't refuse to replace, a move still never
+    // replaces, and one whose file is gone says so ahead of one in its way,
+    // so a set-aside another opener made reads as made.
+    #[test]
+    fn a_looked_move_says_gone_first_and_never_replaces() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("history.db");
+        let to = dir.path().join("history.db.schema-0");
+        fs::write(&to, "set aside before").unwrap();
+        let gone = move_looked(&from, &to).expect_err("a move with nothing to move was made");
+        assert_eq!(
+            gone.kind(),
+            std::io::ErrorKind::NotFound,
+            "a gone file was said as {gone}"
+        );
+        fs::write(&from, "kept").unwrap();
+        let blocked = move_looked(&from, &to).expect_err("a move replaced a file");
+        assert_eq!(
+            blocked.kind(),
+            std::io::ErrorKind::AlreadyExists,
+            "a move in another's way was said as {blocked}"
+        );
+        assert_eq!(
+            fs::read_to_string(&to).unwrap(),
+            "set aside before",
+            "a move replaced the file in its way"
+        );
+        fs::remove_file(&to).unwrap();
+        move_looked(&from, &to).expect("a move with its way clear wasn't made");
+        assert_eq!(
+            fs::read_to_string(&to).unwrap(),
+            "kept",
+            "the move didn't carry the file"
+        );
+        assert!(!from.exists(), "the file moved stayed where it was");
+    }
+
+    // A dangling link in a move's way is refused as a file would be, by the
+    // kernel's move and the looked one alike, and stays as it was.
+    #[test]
+    fn a_move_never_replaces_a_dangling_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("history.db");
+        let to = dir.path().join("history.db.schema-0");
+        fs::write(&from, "kept").unwrap();
+        std::os::unix::fs::symlink(dir.path().join("gone"), &to).unwrap();
+        for (way, moved) in [
+            ("kernel", move_new(&from, &to)),
+            ("looked", move_looked(&from, &to)),
+        ] {
+            let why = moved.expect_err("a move replaced a dangling link");
+            assert_eq!(
+                why.kind(),
+                std::io::ErrorKind::AlreadyExists,
+                "the {way} move said a link in its way as {why}"
+            );
+        }
+        assert!(
+            to.symlink_metadata()
+                .is_ok_and(|link| link.file_type().is_symlink()),
+            "the link in the way didn't stay"
+        );
+        assert_eq!(
+            fs::read_to_string(&from).unwrap(),
+            "kept",
+            "the file to move didn't stay"
+        );
+    }
+
     // A put-back that finds another's history where it was keeps the one it
     // moved where it is, and says so, rather than replacing the other.
     #[test]
     fn a_put_back_never_replaces_a_history_built_since() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("history.db");
-        let wal = dir.path().join("history.db-wal");
-        let shm = dir.path().join("history.db-shm");
-        let aside = dir.path().join("history.db.schema-0");
-        fs::write(&path, "kept").unwrap();
-        fs::write(&wal, "its log").unwrap();
-        fs::write(&shm, "its index").unwrap();
+        let (dir, path, wal, shm, aside) = a_history_with_its_log();
         let why = set_aside(&path, &aside, |from, to| {
             if from == shm {
                 fs::write(&path, "another's new history").unwrap();
@@ -1567,7 +1873,10 @@ mod tests {
         })
         .expect_err("a move that failed partway was taken as done");
         assert!(
-            why.contains(&format!("so it's kept at {}", aside.display())),
+            why.contains(&format!(
+                "so it's kept at {}, with what moved",
+                aside.display()
+            )),
             "a put-back that couldn't be made didn't say where the history is: {why}"
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), "another's new history");
@@ -1580,6 +1889,67 @@ mod tests {
             fs::read_to_string(dir.path().join("history.db.schema-0-wal")).unwrap(),
             "its log",
             "the log wasn't kept with the history set aside"
+        );
+    }
+
+    // A history whose put-back is blocked before any log moved is said as
+    // kept alone, never with what moved with it, as nothing did.
+    #[test]
+    fn a_history_kept_aside_before_its_log_moved_is_said_alone() {
+        let (_dir, path, wal, _shm, aside) = a_history_with_its_log();
+        let why = set_aside(&path, &aside, |from, to| match from {
+            from if from == wal => {
+                fs::write(&path, "another's new history").unwrap();
+                Err(std::io::ErrorKind::PermissionDenied.into())
+            }
+            _ => move_new(from, to),
+        })
+        .expect_err("a move whose log couldn't follow was taken as done");
+        assert!(
+            why.contains(&format!(
+                "so it's kept at {}, alone, as nothing moved with it",
+                aside.display()
+            )) && !why.contains("with what moved"),
+            "a history set aside alone was said as kept with what moved with it: {why}"
+        );
+        assert_eq!(
+            fs::read_to_string(&wal).unwrap(),
+            "its log",
+            "the log that never moved didn't stay where it was"
+        );
+    }
+
+    // A log whose put-back is blocked is said as apart from its history,
+    // which went back first, never as kept with it.
+    #[test]
+    fn a_log_kept_aside_is_said_apart_from_its_history() {
+        let (dir, path, wal, shm, aside) = a_history_with_its_log();
+        let why = set_aside(&path, &aside, |from, to| {
+            if from == shm {
+                fs::write(&wal, "another's log").unwrap();
+                Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+            } else {
+                move_new(from, to)
+            }
+        })
+        .expect_err("a move that failed partway was taken as done");
+        let aside_wal = dir.path().join("history.db.schema-0-wal");
+        assert!(
+            why.contains(&format!(
+                "so it's kept at {}, apart from its history, which is back",
+                aside_wal.display()
+            )),
+            "a log kept aside wasn't said as apart from its history: {why}"
+        );
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "kept",
+            "the history wasn't put back"
+        );
+        assert_eq!(
+            fs::read_to_string(&aside_wal).unwrap(),
+            "its log",
+            "the log wasn't kept where it was moved"
         );
     }
 
@@ -1632,11 +2002,20 @@ mod tests {
         let mode = |bits| fs::set_permissions(&held, fs::Permissions::from_mode(bits)).unwrap();
         mode(0o555);
         // Where a folder's mode doesn't bind, as for root, nothing fails
-        // to move, so there's nothing here to show.
-        if fs::write(held.join("probe"), "").is_ok() {
+        // to move, so the test fails saying so rather than passing unread.
+        // That fails the package's build as root too, as a single-user Nix
+        // with no build users would make it; every build here goes through
+        // the daemon's build users, so the trade is taken for a test that
+        // always runs where it builds.
+        let probed = fs::write(held.join("probe"), "");
+        if probed.is_ok() {
             mode(0o755);
-            return;
         }
+        assert!(
+            probed.is_err(),
+            "this user writes into a folder whose mode says it can't, so nothing here can \
+             fail to move: run it as a user a folder's mode binds, which the builders are"
+        );
         let opened = History::open(&path);
         mode(0o755);
         let why = opened.err().unwrap_or_default();

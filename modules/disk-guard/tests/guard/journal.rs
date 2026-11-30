@@ -75,6 +75,7 @@ fn each_line_is_one_json_record() {
             step: "holders",
             seconds: 61.5,
             read: None,
+            spared: None,
         })
         .unwrap();
     let read = lines(&path);

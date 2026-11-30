@@ -113,17 +113,21 @@ fn axes() -> Help {
 
 fn review() -> Help {
     Help::new("review", "the week's noise and blind spots")
-        .example("cadence review", "the week's review, sent to no one")
-        .example("cadence review --to O", "and sent to O")
-        .option("--to ADDRESS", "who it's sent to, again for each")
-        .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
-        .exit(Exit::Failed, "the week couldn't be read or sent")
+        .example(
+            "cadence review",
+            "the week's review, kept and sent to no one",
+        )
+        .exit(Exit::Usage, "a flag it doesn't take")
+        .exit(Exit::Failed, "the week couldn't be read or kept")
 }
 
 fn hour() -> Help {
     Help::new("hour", "the hour against its targets, and its drag")
         .example("cadence hour", "the hour's card, a look that keeps nothing")
-        .example("cadence hour --to O", "the card sent to O, its drag owed")
+        .example(
+            "cadence hour --to O",
+            "the card kept, each owner asked its lines",
+        )
         .example(
             "cadence hour --checkout mycelium=~/src/mycelium",
             "and a check named there closes once it merges",
@@ -223,7 +227,7 @@ mod tests {
             "--owner",
             "review=A",
         ],
-        &["review", "--to", "O", "--to", "A"],
+        &["review"],
         &["axes", "--served", "/run/words.json"],
         &["axes", "--asked", "/run/words.json"],
     ];

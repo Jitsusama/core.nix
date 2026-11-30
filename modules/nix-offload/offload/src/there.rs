@@ -385,7 +385,7 @@ impl Asked {
     /// is built as an expression, which a flake that isn't locked, as one
     /// here is, needs `--impure` to read.
     fn build_of(&self, flake: &str, locked: bool) -> Vec<String> {
-        let mut words: Vec<String> = ["build", "--no-link"]
+        let mut words: Vec<String> = ["build", "--no-link", "--max-silent-time", SILENT_LONGEST]
             .iter()
             .map(|word| (*word).to_owned())
             .collect();
@@ -505,6 +505,15 @@ pub fn builder(store: &str) -> Option<Builder> {
 /// ssh's own status when it couldn't reach the builder or lost it, which
 /// no build gives.
 pub const UNREACHED: i32 = 255;
+
+/// The seconds a build may print nothing before Nix fails it, wherever it
+/// runs, so one that hangs fails by name rather than holding its builder,
+/// and whatever waits on it, for good. On 26 November a VM test's disk
+/// image spun silent on a lent builder for 75 minutes and held the merge
+/// net's round, and a lender dropped for failing its proofs keeps the
+/// builds it already has. This is a fail-safe, not the hang's fix. An hour
+/// is chosen wide, so a build that's only slow isn't failed.
+pub const SILENT_LONGEST: &str = "3600";
 
 /// What a lent builder's gate ends a run marked [`MOVES`] with when the
 /// run would have to wait there: sysexits.h's protocol error, which
@@ -1423,7 +1432,7 @@ fn derivations_up(
         Some(0) => format!("to {}, of a size this machine couldn't read,", lent.host),
         Some(size) => format!("of {} to {}", sized(size), lent.host),
     };
-    let turn = uplink_turn(rank, &about);
+    let turn = uplink_turn(rank, &about, size);
     // ssh's control socket goes in TMPDIR, as when what's built comes back.
     let mut copied = Copying::start(copying.env("TMPDIR", "/tmp"))
         .map_err(|error| Uncopied::failed(format!("couldn't run {nix}: {error}")))?;
@@ -1492,7 +1501,7 @@ fn waited_giving_back(
         }
         if began.elapsed() >= within {
             let files = given.get_or_insert_with(|| {
-                let (files, unopened) = turn_files(&turn.folder, "uplink-given");
+                let (files, unopened) = turn_files(&turn.folder, "uplink-given", &every_turn());
                 if files.is_empty() {
                     return Err(unopened.join("; "));
                 }
@@ -1543,7 +1552,7 @@ fn waited_giving_back(
                         format!(
                             "{} already go on past theirs ({}), so it keeps it until one ends",
                             copies(files.len()),
-                            holders(&turn.folder, "uplink-given")
+                            holders(&turn.folder, "uplink-given", &every_turn())
                         )
                     }),
                 },
@@ -1644,8 +1653,10 @@ pub fn open_turn(at: &Path, make: bool) -> Result<fs::File, String> {
     Ok(file)
 }
 
-/// Who holds the turns in `folder` named `kind`, as each holder wrote it
-/// ([`holding`]), for a line saying why a copy waits on them. Only a turn
+/// Who holds the turns numbered `turns` in `folder` named `kind`, as each
+/// holder wrote it ([`holding`]), for a line saying why a copy waits on
+/// them: only those it may take, since a large copy doesn't wait on the
+/// holder of the turn kept from it. Only a turn
 /// held now is named, since one let go keeps its last holder's words, and
 /// only by a holder still running: a turn is taken before its holder
 /// writes its words, so for an instant it may hold the last holder's,
@@ -1653,9 +1664,10 @@ pub fn open_turn(at: &Path, make: bool) -> Result<fs::File, String> {
 /// holder is looked for with a shared lock, so two waiters looking at
 /// once don't take each other's look for a holder, and no turn's file
 /// that's a link is read.
-fn holders(folder: &Path, kind: &str) -> String {
+fn holders(folder: &Path, kind: &str, turns: &[u32]) -> String {
     use std::io::Read;
-    let named: Vec<String> = (1..=UPLOADS)
+    let named: Vec<String> = turns
+        .iter()
         .filter_map(|turn| {
             let mut file = open_turn(&folder.join(format!("{kind}-{turn}")), false).ok()?;
             if !matches!(file.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
@@ -1737,6 +1749,148 @@ fn turn_within_of(
 /// their turn and then go at its whole speed, rather than all crawling.
 const UPLOADS: u32 = 3;
 
+/// The bytes a copy up holds under which it's small, so it may take the
+/// last of the [`UPLOADS`] turns, which a large copy never takes. On 27
+/// November a copy of a few megabytes waited 25 minutes behind a copy of
+/// 589.6 MB, every turn taken by large ones.
+const SMALL_UNDER: u64 = 100_000_000;
+
+/// The marks `NIX_OFFLOAD_URGENT` may be set to that say a run isn't
+/// urgent, any case, as a person turning it off would write them.
+const NOT_URGENT: [&str; 4] = ["0", "false", "no", "off"];
+
+/// Which of the [`UPLOADS`] turns a copy up may take, and in what order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Open {
+    /// A copy of [`SMALL_UNDER`] bytes or more, or of a size unknown: all
+    /// but the last turn, so a small or urgent copy always has one that
+    /// no large copy holds.
+    Large,
+    /// A large copy marked urgent: every turn, the kept last one only once
+    /// the others are taken, so it never holds the turn kept for small
+    /// copies while another stands free.
+    Urgent,
+    /// A copy under [`SMALL_UNDER`] bytes: every turn, the kept last one
+    /// first, so it leaves the others free for large copies.
+    Small,
+}
+
+impl Open {
+    /// How many of the [`UPLOADS`] turns are open to the copy.
+    fn turns(self) -> u32 {
+        match self {
+            Self::Large => UPLOADS - 1,
+            Self::Urgent | Self::Small => UPLOADS,
+        }
+    }
+}
+
+/// Which turns a copy up of `bytes` may take: a small one is known by
+/// its size alone, so whether the run is `urgent` is asked only of a
+/// large one. A size unknown, or one that couldn't be read, counts as
+/// large.
+fn open_to(bytes: Option<u64>, urgent: &dyn Fn() -> bool) -> Open {
+    if bytes.is_some_and(|bytes| bytes > 0 && bytes < SMALL_UNDER) {
+        Open::Small
+    } else if urgent() {
+        Open::Urgent
+    } else {
+        Open::Large
+    }
+}
+
+/// The turns a copy up that `open` says of looks at, in the order it
+/// tries them.
+fn turn_numbers(open: Open) -> Vec<u32> {
+    match open {
+        Open::Large => (1..UPLOADS).collect(),
+        Open::Urgent => (1..=UPLOADS).collect(),
+        Open::Small => std::iter::once(UPLOADS).chain(1..UPLOADS).collect(),
+    }
+}
+
+/// Every one of the [`UPLOADS`] turns, from the first, as the given turns
+/// are looked at, since a copy past its time gives one back for any.
+fn every_turn() -> Vec<u32> {
+    (1..=UPLOADS).collect()
+}
+
+/// Whether this run's copies up are urgent ([`urgent_of`]): marked so by
+/// `NIX_OFFLOAD_URGENT`, or sent by the cell `NIX_OFFLOAD_CELL` names at
+/// class 0 in the classes file `NIX_OFFLOAD_CLASSES` names. The classes
+/// are read only when the mark doesn't settle it and a cell is named, so
+/// a file that can't be read is said of only when it matters.
+fn urgent() -> bool {
+    static WARNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let mark = std::env::var("NIX_OFFLOAD_URGENT").ok();
+    if urgent_of(mark.as_deref(), None, None) {
+        return true;
+    }
+    let cell = std::env::var("NIX_OFFLOAD_CELL").ok();
+    if cell.as_deref().is_none_or(|cell| cell.trim().is_empty()) {
+        return false;
+    }
+    let classes = std::env::var_os("NIX_OFFLOAD_CLASSES").and_then(|at| {
+        let (classes, warning) = classes_at(Path::new(&at), &WARNED);
+        if let Some(warning) = warning {
+            eprintln!("nix-offload: {warning}");
+        }
+        classes
+    });
+    urgent_of(None, cell.as_deref(), classes.as_deref())
+}
+
+/// The classes in the file at `at`, and what to say of it when it can't
+/// be read and `warned` doesn't yet say so, which it then does. Every copy
+/// reads it, so a run says it once rather than once a copy; a person who
+/// named it then sees why no copy went as urgent.
+fn classes_at(
+    at: &Path,
+    warned: &std::sync::atomic::AtomicBool,
+) -> (Option<String>, Option<String>) {
+    match fs::read_to_string(at) {
+        Ok(classes) => (Some(classes), None),
+        Err(error) => {
+            let first = !warned.swap(true, std::sync::atomic::Ordering::Relaxed);
+            let warning = first.then(|| {
+                format!(
+                    "NIX_OFFLOAD_CLASSES at {} doesn't read: {error}, so this run's copies \
+                     aren't urgent",
+                    at.display()
+                )
+            });
+            (None, warning)
+        }
+    }
+}
+
+/// Whether a copy is urgent: marked so by `mark`, any word that isn't
+/// blank or one of [`NOT_URGENT`], or sent by the cell `cell`, spaces around it aside, whose first
+/// line in `classes` gives it class 0, the most urgent. Classes are lines
+/// of a cell and its class, `#` starting a comment; a cell unlisted is of
+/// no urgent class.
+fn urgent_of(mark: Option<&str>, cell: Option<&str>, classes: Option<&str>) -> bool {
+    let marked = |mark: &str| {
+        let mark = mark.trim();
+        !mark.is_empty() && !NOT_URGENT.iter().any(|not| mark.eq_ignore_ascii_case(not))
+    };
+    if mark.is_some_and(marked) {
+        return true;
+    }
+    let (Some(cell), Some(classes)) = (cell.map(str::trim), classes) else {
+        return false;
+    };
+    !cell.is_empty()
+        && classes
+            .lines()
+            .filter_map(|line| {
+                let mut words = line.split('#').next()?.split_whitespace();
+                Some((words.next()?, words.next()?))
+            })
+            .find(|(listed, _)| *listed == cell)
+            .is_some_and(|(_, class)| class == "0")
+}
+
 /// A turn at sending up from this machine, had while its file is held,
 /// so one that dies frees it, and the folder its turns are kept in. The
 /// file is never read, only kept open, since its lock is the turn.
@@ -1812,8 +1966,9 @@ fn seconds_in(set: &str) -> Option<u64> {
     set.trim().parse().ok()
 }
 
-/// A turn at sending up from this machine, for the copy `about` names.
-/// When none can be had, the copy goes on without one.
+/// A turn at sending up from this machine, for the copy `about` names,
+/// of `bytes`, among those open to it ([`open_to`]). When none can
+/// be had, the copy goes on without one.
 ///
 /// A copy of the net's ([`the_nets`]) first holds the net's own turn
 /// ([`net_turn`]), so the watch's and the train's copies go up one at a
@@ -1822,7 +1977,7 @@ fn seconds_in(set: &str) -> Option<u64> {
 /// sends a dozen runs at once: on 27 November its copies went up beside
 /// every turn's, the uplink's resets stopped only once the watch was, and
 /// it stayed stopped until they could be paced.
-fn uplink_turn(rank: Rank, about: &str) -> Option<Turn> {
+fn uplink_turn(rank: Rank, about: &str, bytes: Option<u64>) -> Option<Turn> {
     let folder = turns_folder()?;
     let mut say = |line: String| eprintln!("{line}");
     let net = if the_nets(rank) {
@@ -1830,7 +1985,8 @@ fn uplink_turn(rank: Rank, about: &str) -> Option<Turn> {
     } else {
         None
     };
-    let held = turn_in(&folder, about, TURN_SAID_EVERY, &mut say)?;
+    let open = open_to(bytes, &urgent);
+    let held = turn_in(&folder, about, open, TURN_SAID_EVERY, &mut say)?;
     Some(Turn {
         _held: held,
         _net: net,
@@ -1957,12 +2113,14 @@ fn turn_folder_at(folder: &Path, uid: u32) -> Result<PathBuf, String> {
     Ok(folder)
 }
 
-/// One of the [`UPLOADS`] turns in `folder`, the first free, for the copy
-/// `about` names, waited for while all are taken, `say`ing so then and
-/// again `every` ([`TURN_SAID_EVERY`]) with how long it has waited. Each is looked at
-/// in turn 10 times a second, so a waiter takes whichever frees first,
-/// rather than waiting on one while another stands free: on 22 November a
-/// system build waited on its one while another copy's had ended. No
+/// One of the [`UPLOADS`] turns in `folder` that `open` says the copy
+/// `about` names may take, the first free in the order [`turn_numbers`] gives,
+/// waited for while all are taken, `say`ing so then and again `every`
+/// ([`TURN_SAID_EVERY`]) with how long it has waited, counting and naming
+/// only the turns open to it. Each is looked at in turn 10 times a
+/// second, so a waiter takes whichever frees first, rather than waiting
+/// on one while another stands free: on 22 November a system build
+/// waited on its one while another copy's had ended. No
 /// order is kept among waiters, so one that has waited longest can lose a
 /// freed turn to one just come, as the blocking lock before let any
 /// waiter have it. A turn whose file can't be opened or locked is said
@@ -1972,10 +2130,20 @@ fn turn_folder_at(folder: &Path, uid: u32) -> Result<PathBuf, String> {
 fn turn_in(
     folder: &Path,
     about: &str,
+    open: Open,
     every: std::time::Duration,
     say: &mut dyn FnMut(String),
 ) -> Option<fs::File> {
-    let (mut turns, unopened) = turn_files(folder, "uplink");
+    let numbers = turn_numbers(open);
+    let (mut turns, unopened) = turn_files(folder, "uplink", &numbers);
+    let kept = if open.turns() < UPLOADS {
+        format!(
+            ", the last kept for copies under {} MB or marked urgent",
+            SMALL_UNDER / 1_000_000
+        )
+    } else {
+        String::new()
+    };
     let mut unusable = unopened;
     let began = std::time::Instant::now();
     let mut said: Option<std::time::Instant> = None;
@@ -1991,7 +2159,9 @@ fn turn_in(
                 Err(fs::TryLockError::WouldBlock) => at += 1,
                 Err(fs::TryLockError::Error(error)) => {
                     unusable.push(format!("a turn can't be locked: {error}"));
-                    drop(turns.swap_remove(at));
+                    // Removed in place, so the rest keep the order they're
+                    // tried in and the kept turn stays first for a small copy.
+                    drop(turns.remove(at));
                 }
             }
         }
@@ -2015,15 +2185,15 @@ fn turn_in(
             if said.is_none() {
                 say(format!(
                     "nix-offload: {} already go up from this machine ({}), so this waits its \
-                     turn to send",
+                     turn to send{kept}",
                     copies(turns.len()),
-                    holders(folder, "uplink")
+                    holders(folder, "uplink", &numbers)
                 ));
             } else {
                 say(format!(
                     "nix-offload: this has waited {} for a turn to send, behind {}",
                     lasting(began.elapsed()),
-                    holders(folder, "uplink")
+                    holders(folder, "uplink", &numbers)
                 ));
             }
             said = Some(std::time::Instant::now());
@@ -2037,11 +2207,12 @@ fn turn_in(
 /// quiet.
 const TURN_SAID_EVERY: std::time::Duration = std::time::Duration::from_mins(5);
 
-/// The files of the [`UPLOADS`] turns in `folder` named `kind` that open,
-/// opened once, and why each of the rest can't be ([`open_turn`]).
-fn turn_files(folder: &Path, kind: &str) -> (Vec<fs::File>, Vec<String>) {
+/// The files of the turns numbered `turns` in `folder` named `kind` that
+/// open, in that order, opened once, and why each of the rest can't be
+/// ([`open_turn`]).
+fn turn_files(folder: &Path, kind: &str, turns: &[u32]) -> (Vec<fs::File>, Vec<String>) {
     let (mut opened, mut unopened) = (Vec::new(), Vec::new());
-    for turn in 1..=UPLOADS {
+    for turn in turns {
         match open_turn(&folder.join(format!("{kind}-{turn}")), true) {
             Ok(file) => opened.push(file),
             Err(why) => unopened.push(why),
@@ -2282,6 +2453,9 @@ fn sent_held(
     }
     let own: u64 = sending.iter().filter_map(|path| holds.get(*path)).sum();
     let size = held::sent_up(planned, fixed, &closure, &fetched).max(own);
+    // What they reference goes up too, so a closure that didn't read
+    // leaves the copy's size unknown, and it counts as large for a turn.
+    let measured = (!closure.is_empty()).then_some(size);
     let (outputs, them) = match sending.len() {
         1 => ("1 output".to_owned(), "it"),
         count => (format!("{count} outputs"), "them"),
@@ -2294,7 +2468,7 @@ fn sent_held(
     // ssh's control socket goes in TMPDIR, as when what's built comes back.
     let within = send_within(size);
     let about = format!("of {} of held outputs to {}", sized(size), lent.host);
-    let _turn = uplink_turn(rank, &about);
+    let _turn = uplink_turn(rank, &about, measured);
     let mut copying = upload(nix, COPY_ALIVE);
     let ended = dies_with_run(&mut copying)
         .args(["copy", "--to", &lent.store, "--substitute-on-destination"])
@@ -4194,19 +4368,31 @@ fn copied_back(
     use std::os::unix::process::ExitStatusExt;
     let mut tries = 1;
     loop {
-        // ssh's control socket goes in TMPDIR, and a long one is past what
-        // a socket's path may be.
-        let copied = Command::new(nix)
-            .arg("copy")
-            .args(match signatures {
-                Signatures::Checked => &[][..],
-                Signatures::Unchecked => &["--no-check-sigs"][..],
-            })
-            .args(["--from", store])
-            .args(paths)
-            .env("TMPDIR", "/tmp")
-            .status()?;
-        if copied.success() {
+        if copy_back(paths, store, nix, signatures, None)?.success() {
+            break;
+        }
+        // A builder that handed over still stands behind its own way,
+        // which only it gets through, its host key pinned (`ways.rs`).
+        let mut came = false;
+        let lender = std::env::var_os("NIX_OFFLOAD_DIR")
+            .map_or_else(|| PathBuf::from("/run/nix-offload"), PathBuf::from);
+        let host = relayed_host(store);
+        let ways = host
+            .as_ref()
+            .map(|_| crate::ways::ports(&lender))
+            .unwrap_or_default();
+        for port in ways {
+            eprintln!(
+                "nix-offload: bringing back what was built from {store} failed, so it's tried \
+                 through the builder's own way, on port {port}"
+            );
+            let way = host.as_deref().map(|host| (port, host));
+            if copy_back(paths, store, nix, signatures, way)?.success() {
+                came = true;
+                break;
+            }
+        }
+        if came {
             break;
         }
         if tries == COPY_TRIES {
@@ -4237,6 +4423,61 @@ fn copied_back(
         let _ = writeln!(stdout, "{path}");
     }
     Ok(built)
+}
+
+/// One copy of `paths` back from `store`, through a `way`'s port in place
+/// of the one ssh is told where one is given, its host key looked up as
+/// the way's host.
+fn copy_back(
+    paths: &[String],
+    store: &str,
+    nix: &str,
+    signatures: Signatures,
+    way: Option<(u16, &str)>,
+) -> std::io::Result<std::process::ExitStatus> {
+    let mut copy = Command::new(nix);
+    // ssh's control socket goes in TMPDIR, and a long one is past what
+    // a socket's path may be.
+    copy.arg("copy")
+        .args(match signatures {
+            Signatures::Checked => &[][..],
+            Signatures::Unchecked => &["--no-check-sigs"][..],
+        })
+        .args(["--from", store])
+        .args(paths)
+        .env("TMPDIR", "/tmp");
+    if let Some((port, host)) = way {
+        copy.env(
+            "NIX_SSHOPTS",
+            through_port(std::env::var("NIX_SSHOPTS").ok().as_deref(), port, host),
+        );
+    }
+    copy.status()
+}
+
+/// `NIX_SSHOPTS` as `given`, sending ssh to `port` on the host it's told,
+/// its host key looked up as `host`'s, the one the store pins, rather
+/// than under the port as ssh would: so it rests on no ssh config.
+fn through_port(given: Option<&str>, port: u16, host: &str) -> String {
+    format!(
+        "{} -o Port={port} -o HostKeyAlias={host}",
+        crate::asking::sshopts(given)
+    )
+}
+
+/// The host `store` names when a relay on this machine stands in for it
+/// and the store pins its host key: none for any other, whose copy back
+/// tries no way, since only a pinned key keeps a way from reaching
+/// another builder.
+fn relayed_host(store: &str) -> Option<String> {
+    let builder = builder(store)?;
+    builder.host_key.as_ref()?;
+    let host = builder.host.rsplit('@').next()?;
+    let relayed = host == crate::ways::RELAYED
+        || host
+            .strip_prefix(crate::ways::RELAYED)
+            .is_some_and(|rest| rest.starts_with('-'));
+    relayed.then(|| host.to_owned())
 }
 
 /// How a build waits for a builder when none stands: how long the lender
@@ -5499,8 +5740,9 @@ pub fn warmed(lent: &Builder, installables: &[String], scratch: &Path, ssh: &str
     let Ok((mut warming, known, said)) = reach(lent, scratch, ssh) else {
         return false;
     };
-    let command = ["nix", "build", "--no-link", "--keep-going"]
+    let command = ["nix", "build", "--no-link", "--max-silent-time"]
         .into_iter()
+        .chain([SILENT_LONGEST, "--keep-going"])
         .map(str::to_owned)
         .chain(installables.iter().map(|installable| quoted(installable)))
         .collect::<Vec<_>>()
@@ -6122,6 +6364,9 @@ pub fn note(journal: &Path, at: u64, seconds: u64, waited: Option<u64>, asked: &
     if let Some(waited) = waited {
         line["waited"] = waited.into();
     }
+    // One write of the whole line: `writeln!` on a file writes each piece
+    // the line formats into on its own, and runs beside each other append
+    // to the same journal, so their lines would tear into each other.
     let written = journal
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
@@ -6131,7 +6376,7 @@ pub fn note(journal: &Path, at: u64, seconds: u64, waited: Option<u64>, asked: &
                 .append(true)
                 .open(journal)
         })
-        .and_then(|mut file| writeln!(file, "{line}"));
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
     if let Err(error) = written {
         eprintln!(
             "nix-offload: couldn't journal the build in {}: {error}",
@@ -6153,6 +6398,7 @@ pub fn note_already(journal: &Path, at: u64, asked: &Asked, already: &[String]) 
         "sent": null,
         "already": true,
     });
+    // One write of the whole line, as `note` makes.
     let written = journal
         .parent()
         .map_or(Ok(()), fs::create_dir_all)
@@ -6162,7 +6408,7 @@ pub fn note_already(journal: &Path, at: u64, asked: &Asked, already: &[String]) 
                 .append(true)
                 .open(journal)
         })
-        .and_then(|mut file| writeln!(file, "{line}"));
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
     if let Err(error) = written {
         eprintln!(
             "nix-offload: couldn't journal the build in {}: {error}",
@@ -6257,6 +6503,53 @@ mod tests {
     /// [`NEARBY_AT_ONCE`] turns.
     fn in_turn_nearby(command: &str) -> String {
         in_one_of_turns(command, NEARBY_AT_ONCE)
+    }
+
+    #[test]
+    fn a_copy_back_through_a_way_keeps_never_asking_and_names_the_port() {
+        assert_eq!(
+            through_port(Some("-o ConnectTimeout=5"), 32933, "nix-offload"),
+            format!(
+                "{} -o ConnectTimeout=5 -o Port=32933 -o HostKeyAlias=nix-offload",
+                crate::asking::NEVER_ASKS
+            )
+        );
+        assert_eq!(
+            through_port(None, 1, "nix-offload-more"),
+            format!(
+                "{} -o Port=1 -o HostKeyAlias=nix-offload-more",
+                crate::asking::NEVER_ASKS
+            )
+        );
+    }
+
+    #[test]
+    fn only_a_pinned_builder_a_relay_here_stands_in_for_tries_the_ways_noted() {
+        let pinned = "base64-ssh-public-host-key=c3NoLWVkMjU1MTkgQUFBQQ==";
+        let host = |store: &str| relayed_host(store);
+        assert_eq!(
+            host(&format!("ssh-ng://nix-offload?compress=true&{pinned}")).as_deref(),
+            Some("nix-offload")
+        );
+        assert_eq!(
+            host(&format!("ssh-ng://builder@nix-offload-more?{pinned}")).as_deref(),
+            Some("nix-offload-more")
+        );
+        assert_eq!(
+            host("ssh-ng://nix-offload?compress=true"),
+            None,
+            "a way was tried for a store that pins no host key"
+        );
+        assert_eq!(
+            host(&format!("ssh-ng://nix-offloader.lan?{pinned}")),
+            None,
+            "a host only named like a relayed one tried the ways"
+        );
+        assert_eq!(
+            host(&format!("ssh-ng://mac.local?{pinned}")),
+            None,
+            "a machine nearby has no relay here"
+        );
     }
 
     #[test]
@@ -6947,7 +7240,7 @@ mod tests {
         let elsewhere = folder.path().join("elsewhere");
         std::os::unix::fs::symlink(&elsewhere, folder.path().join("uplink-given-2"))
             .expect("a link");
-        let (opened, unopened) = turn_files(folder.path(), "uplink-given");
+        let (opened, unopened) = turn_files(folder.path(), "uplink-given", &every_turn());
         assert!(
             opened.len() == 2 && unopened.len() == 1 && unopened[0].contains("uplink-given-2"),
             "a turn's file that links elsewhere was opened, or the rest weren't: {unopened:?}"
@@ -6966,7 +7259,7 @@ mod tests {
             holding(turn, about);
         }
         drop(held.remove(1));
-        let named = holders(folder.path(), "uplink");
+        let named = holders(folder.path(), "uplink", &every_turn());
         let pid = std::process::id();
         assert_eq!(
             named,
@@ -7018,10 +7311,10 @@ mod tests {
         // files open, and holds their locks until it execs, so a turn this
         // test let go may still read as held for a moment on a busy builder.
         let began = std::time::Instant::now();
-        let mut named = holders(folder.path(), "uplink");
+        let mut named = holders(folder.path(), "uplink", &every_turn());
         while named != "none of them named" && began.elapsed() < Duration::from_secs(5) {
             std::thread::sleep(Duration::from_millis(50));
-            named = holders(folder.path(), "uplink");
+            named = holders(folder.path(), "uplink", &every_turn());
         }
         assert_eq!(
             named, "none of them named",
@@ -7065,7 +7358,7 @@ mod tests {
         let elsewhere = folder.path().join("elsewhere");
         fs::write(&elsewhere, "kept").expect("a file elsewhere");
         fs::hard_link(&elsewhere, folder.path().join("uplink-given-3")).expect("a second name");
-        let (opened, unopened) = turn_files(folder.path(), "uplink-given");
+        let (opened, unopened) = turn_files(folder.path(), "uplink-given", &every_turn());
         assert!(
             opened.len() == 1
                 && unopened.len() == 2
@@ -7079,7 +7372,7 @@ mod tests {
             "a file with a turn's second name was changed"
         );
         assert_eq!(
-            holders(folder.path(), "uplink-given"),
+            holders(folder.path(), "uplink-given", &every_turn()),
             "none of them named",
             "a FIFO or a second name was read for a holder"
         );
@@ -7164,7 +7457,7 @@ mod tests {
         holding(&held[1], "to b2");
         fs::write(folder.path().join("uplink-3"), "").expect("no words");
         assert_eq!(
-            holders(folder.path(), "uplink"),
+            holders(folder.path(), "uplink", &every_turn()),
             format!("pid {}, copying up to b2", std::process::id()),
             "an ended run, or no words, was named as a holder"
         );
@@ -7295,7 +7588,9 @@ mod tests {
         let at = folder.path().to_owned();
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
-            let had = turn_in(&at, "to b", TURN_SAID_EVERY, &mut |line| said.push(line));
+            let had = turn_in(&at, "to b", Open::Small, TURN_SAID_EVERY, &mut |line| {
+                said.push(line);
+            });
             (had.is_some(), said)
         });
         std::thread::sleep(Duration::from_millis(300));
@@ -7320,9 +7615,15 @@ mod tests {
                 .expect("a link");
         }
         let mut said = Vec::new();
-        let had = turn_in(none.path(), "to b", TURN_SAID_EVERY, &mut |line| {
-            said.push(line);
-        });
+        let had = turn_in(
+            none.path(),
+            "to b",
+            Open::Small,
+            TURN_SAID_EVERY,
+            &mut |line| {
+                said.push(line);
+            },
+        );
         assert!(
             had.is_none() && said.len() == 1 && said[0].contains("takes no turn at sending"),
             "a waiter with no usable turn didn't say it takes none: {said:?}"
@@ -7408,7 +7709,7 @@ mod tests {
         let every = Duration::from_millis(200);
         let waiting = std::thread::spawn(move || {
             let mut said = Vec::new();
-            let had = turn_in(&at, "to b", every, &mut |line| {
+            let had = turn_in(&at, "to b", Open::Small, every, &mut |line| {
                 said.push((std::time::Instant::now(), line));
                 if said.len() == 3 {
                     let _ = thrice.send(());
@@ -7521,6 +7822,198 @@ mod tests {
         assert!(!elsewhere.exists(), "a given turn's link was followed");
     }
 
+    // The last turn is kept for copies under 100 MB or marked urgent, so
+    // a large copy, or one of a size unknown, never takes it.
+    #[test]
+    fn only_a_small_or_urgent_copy_may_take_the_last_turn() {
+        for (bytes, urgent, open) in [
+            (Some(4_200_000), false, Open::Small),
+            (Some(4_200_000), true, Open::Small),
+            (Some(SMALL_UNDER - 1), false, Open::Small),
+            (Some(SMALL_UNDER), false, Open::Large),
+            (Some(589_600_000), false, Open::Large),
+            (Some(0), false, Open::Large),
+            (None, false, Open::Large),
+            (Some(589_600_000), true, Open::Urgent),
+            (None, true, Open::Urgent),
+        ] {
+            assert_eq!(
+                open_to(bytes, &|| urgent),
+                open,
+                "a copy of {bytes:?} bytes, urgent {urgent}, had the wrong turns open"
+            );
+        }
+        assert_eq!(
+            [Open::Large, Open::Urgent, Open::Small].map(Open::turns),
+            [UPLOADS - 1, UPLOADS, UPLOADS],
+            "a copy had the wrong count of turns open"
+        );
+    }
+
+    // Whether the run is urgent is asked only of a copy its size doesn't
+    // settle, so a small one never reads the classes or warns of them.
+    #[test]
+    fn a_small_copy_never_asks_whether_the_run_is_urgent() {
+        let asked = std::cell::Cell::new(false);
+        let urgent = || {
+            asked.set(true);
+            true
+        };
+        assert_eq!(open_to(Some(4_200_000), &urgent), Open::Small);
+        assert!(
+            !asked.get(),
+            "a small copy asked whether the run was urgent"
+        );
+    }
+
+    // A copy is urgent when it's marked so, or when its cell's first line
+    // in the classes gives it class 0.
+    #[test]
+    fn a_copy_is_urgent_by_its_mark_or_its_cells_class() {
+        let classes = "# some cells\ncell-a 0\ncell-b 1\ncell-b 0\ncell-c 1 # a note\n";
+        assert!(
+            urgent_of(Some("yes"), None, None),
+            "a copy marked urgent wasn't"
+        );
+        for mark in [" ", "0", "false", "No", " off "] {
+            assert!(
+                !urgent_of(Some(mark), None, Some(classes)),
+                "the mark {mark:?} made a copy urgent"
+            );
+        }
+        for cell in ["cell-a", " cell-a\n"] {
+            assert!(
+                urgent_of(None, Some(cell), Some(classes)),
+                "the cell {cell:?}, of class 0, wasn't urgent"
+            );
+        }
+        for cell in ["cell-b", "cell-c", "cell-unlisted", "", " ", "#"] {
+            assert!(
+                !urgent_of(None, Some(cell), Some(classes)),
+                "the cell {cell:?}, not first listed at class 0, was urgent"
+            );
+        }
+        assert!(
+            !urgent_of(None, Some("cell-a"), None),
+            "a cell was urgent with no classes to read"
+        );
+    }
+
+    // A classes file named but unreadable is said once a run, however
+    // many copies read it, and one that reads is said of not at all.
+    #[test]
+    fn classes_that_dont_read_are_said_once() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let missing = folder.path().join("classes");
+        let warned = std::sync::atomic::AtomicBool::new(false);
+        let (classes, warning) = classes_at(&missing, &warned);
+        assert!(
+            classes.is_none()
+                && warning.as_deref().is_some_and(|warning| {
+                    warning.starts_with(&format!(
+                        "NIX_OFFLOAD_CLASSES at {} doesn't read: ",
+                        missing.display()
+                    )) && warning.ends_with(", so this run's copies aren't urgent")
+                }),
+            "classes that don't read weren't said so: {warning:?}"
+        );
+        assert_eq!(
+            classes_at(&missing, &warned),
+            (None, None),
+            "classes that don't read were said of twice in a run"
+        );
+        fs::write(&missing, "cell-a 0\n").expect("the classes");
+        assert_eq!(
+            classes_at(&missing, &warned),
+            (Some("cell-a 0\n".to_owned()), None),
+            "classes that read weren't read"
+        );
+    }
+
+    // A small copy tries the kept last turn first, so the turns large
+    // copies may take stay free for them; a large copy tries only those,
+    // from the first, and an urgent one takes the kept turn only last, so
+    // it never holds it while another stands free.
+    #[test]
+    fn a_small_copy_takes_the_kept_turn_before_the_others() {
+        assert_eq!(
+            [Open::Small, Open::Large, Open::Urgent].map(turn_numbers),
+            [vec![3, 1, 2], vec![1, 2], vec![1, 2, 3]],
+            "the turns weren't tried in the order kept for each copy"
+        );
+        let folder = tempfile::tempdir().expect("a folder");
+        let taken = |turn: u32| {
+            let file = fs::File::open(folder.path().join(format!("uplink-{turn}")))
+                .expect("a turn's file");
+            matches!(file.try_lock(), Err(fs::TryLockError::WouldBlock))
+        };
+        let small = turn_in(
+            folder.path(),
+            "to b",
+            Open::Small,
+            TURN_SAID_EVERY,
+            &mut |_| {},
+        );
+        assert!(
+            small.is_some() && taken(UPLOADS) && (1..UPLOADS).all(|turn| !taken(turn)),
+            "a small copy, every turn free, didn't take the kept one"
+        );
+        let large = turn_in(
+            folder.path(),
+            "to b",
+            Open::Large,
+            TURN_SAID_EVERY,
+            &mut |_| {},
+        );
+        assert!(
+            large.is_some() && taken(1) && (2..UPLOADS).all(|turn| !taken(turn)),
+            "a large copy didn't take the first turn open to it"
+        );
+        let second = turn_in(
+            folder.path(),
+            "to b",
+            Open::Small,
+            TURN_SAID_EVERY,
+            &mut |_| {},
+        );
+        assert!(
+            second.is_some() && taken(2),
+            "a small copy, the kept turn held, didn't take the next free"
+        );
+    }
+
+    // A large copy waits only on the turns open to it, so its line counts
+    // and names those alone, not the small copy holding the kept one.
+    #[test]
+    fn a_large_copys_wait_names_only_the_turns_open_to_it() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let mut held = all_held(folder.path(), "uplink");
+        for (turn, about) in held.iter().zip(["to b1", "to b2", "to b3"]) {
+            holding(turn, about);
+        }
+        let at = folder.path().to_owned();
+        let waiting = std::thread::spawn(move || {
+            let mut said = Vec::new();
+            let had = turn_in(&at, "to b", Open::Large, TURN_SAID_EVERY, &mut |line| {
+                said.push(line);
+            });
+            (had.is_some(), said)
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        drop(held.remove(0));
+        let (had, said) = waiting.join().expect("the waiter");
+        let pid = std::process::id();
+        assert!(
+            had && said.len() == 1
+                && said[0].contains(&format!("{} already go up", copies(2)))
+                && said[0].contains(&format!(
+                    "pid {pid}, copying up to b1; pid {pid}, copying up to b2)"
+                ))
+                && !said[0].contains("to b3"),
+            "a large copy's wait counted or named a turn not open to it: {said:?}"
+        );
+    }
+
     #[test]
     fn a_knob_takes_whole_seconds_alone() {
         assert_eq!(
@@ -7575,7 +8068,7 @@ mod tests {
         let mut held = all_held(folder.path(), "uplink");
         let at = folder.path().to_owned();
         let waiting = std::thread::spawn(move || {
-            turn_in(&at, "to b", TURN_SAID_EVERY, &mut |_| {}).is_some()
+            turn_in(&at, "to b", Open::Small, TURN_SAID_EVERY, &mut |_| {}).is_some()
         });
         // Long enough for the waiter to find every turn taken and wait.
         std::thread::sleep(Duration::from_millis(300));
@@ -9381,7 +9874,10 @@ mod tests {
         let both = asked(&words("-L /nix/store/aaaa-x.drv /nix/store/bbbb-y.drv^out")).unwrap();
         assert_eq!(
             both.build(),
-            words("build --no-link -L /nix/store/aaaa-x.drv^* /nix/store/bbbb-y.drv^out")
+            words(
+                "build --no-link --max-silent-time 3600 -L /nix/store/aaaa-x.drv^* \
+                 /nix/store/bbbb-y.drv^out"
+            )
         );
         assert_eq!(asked(&words("/nix/store/aaaa-x.drv checks.x.a")), None);
         assert_eq!(asked(&words("--apply f /nix/store/aaaa-x.drv")), None);
@@ -9419,6 +9915,8 @@ mod tests {
             [
                 "build",
                 "--no-link",
+                "--max-silent-time",
+                "3600",
                 "--impure",
                 "--expr",
                 r#"(c: c.extend {}) (builtins.getFlake "/t").checks.x.a"#,
@@ -9426,7 +9924,8 @@ mod tests {
         );
         assert_eq!(
             asked.command_of("github:o/r/abc"),
-            r#"nix build --no-link --expr '(c: c.extend {}) (builtins.getFlake "github:o/r/abc").checks.x.a'"#
+            "nix build --no-link --max-silent-time 3600 --expr '(c: c.extend {}) \
+             (builtins.getFlake \"github:o/r/abc\").checks.x.a'"
         );
     }
 
@@ -9435,7 +9934,8 @@ mod tests {
         let asked = asked(&words("--out /o github:o/r/abc checks.x.a")).unwrap();
         assert_eq!(
             asked.command(),
-            "out=$(nix build --no-link --print-out-paths 'github:o/r/abc#checks.x.a') \
+            "out=$(nix build --no-link --max-silent-time 3600 --print-out-paths \
+             'github:o/r/abc#checks.x.a') \
              && tar -czf - -C \"$out\" ."
         );
     }
@@ -9908,7 +10408,7 @@ mod tests {
         let asked = asked(&words("-L github:o/r/abc checks.x.it's")).unwrap();
         assert_eq!(
             asked.command(),
-            r"nix build --no-link -L 'github:o/r/abc#checks.x.it'\''s'"
+            r"nix build --no-link --max-silent-time 3600 -L 'github:o/r/abc#checks.x.it'\''s'"
         );
     }
 
@@ -10174,7 +10674,7 @@ mod tests {
         assert_eq!(near[0].0, &machines[0]);
         assert_eq!(
             near[0].1.command(),
-            "nix build --no-link -L 'path:/z#checks.aarch64-darwin.b' \
+            "nix build --no-link --max-silent-time 3600 -L 'path:/z#checks.aarch64-darwin.b' \
              'path:/z#checks.aarch64-linux.c'"
         );
         assert_eq!(
@@ -10510,7 +11010,8 @@ mod tests {
         assert!(warmed(&lent, &installables, &scratch, ssh));
         assert_eq!(
             fs::read_to_string(folder.path().join("told")).unwrap(),
-            "nix build --no-link --keep-going 'github:o/r#checks.x.vm-a.driver'\n"
+            "nix build --no-link --max-silent-time 3600 --keep-going \
+             'github:o/r#checks.x.vm-a.driver'\n"
         );
         fs::write(folder.path().join("fails"), "").unwrap();
         assert!(
@@ -10605,7 +11106,8 @@ mod tests {
         let vm = vm.unwrap();
         assert_eq!(
             vm.command(),
-            "nix build --no-link -L 'path:/z#checks.x86_64-linux.vm-desktop' \
+            "nix build --no-link --max-silent-time 3600 -L \
+             'path:/z#checks.x86_64-linux.vm-desktop' \
              'path:/z#usb-boots' 'path:/z#checks.x86_64-linux.vm-greeter'"
         );
         assert_eq!(
@@ -10641,11 +11143,12 @@ mod tests {
         let (vm, rest) = vm_tests(&drvs, &patterns, &featured);
         assert_eq!(
             vm.unwrap().command(),
-            "nix build --no-link -L '/nix/store/aaaa-vm-test-run-x.drv^out'"
+            "nix build --no-link --max-silent-time 3600 -L \
+             '/nix/store/aaaa-vm-test-run-x.drv^out'"
         );
         assert_eq!(
             rest.unwrap().command(),
-            "nix build --no-link -L '/nix/store/bbbb-kernel.drv^*'"
+            "nix build --no-link --max-silent-time 3600 -L '/nix/store/bbbb-kernel.drv^*'"
         );
         // Named like one, a derivation that needs no VM isn't one.
         let named = asked(&words("/nix/store/cccc-vm-test-run-y.drv")).unwrap();

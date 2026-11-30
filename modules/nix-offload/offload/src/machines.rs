@@ -1480,12 +1480,18 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let ssh = folder.path().join("ssh");
         let pid = folder.path().join("pid");
+        // The proxy writes its own pid once it's in a session of its own,
+        // and ssh ends only after that: one ending first left a loaded
+        // machine's proxy in ssh's group, where the group's end took it.
+        // The wait polls a hundredth of a second at a time, as nothing
+        // tells a shell when another process writes a file.
         executable(
             &ssh,
             &format!(
-                "#!/bin/sh\nsetsid sleep 30 &\necho $! > '{}'\n\
+                "#!/bin/sh\nsetsid sh -c \"echo \\$\\$ > '{pid}'; exec sleep 30\" &\n\
+                 while [ ! -s '{pid}' ]; do sleep 0.01; done\n\
                  echo 'Host key verification failed.' >&2\nexit 255\n",
-                pid.display()
+                pid = pid.display()
             ),
         );
         let began = Instant::now();
