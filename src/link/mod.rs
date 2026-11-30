@@ -514,6 +514,7 @@ pub async fn run(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        unproven: BTreeSet::new(),
         unsettled: 0,
         unsettled_next: tokio::time::Instant::now(),
         refusals: Refusals::default(),
@@ -1437,6 +1438,12 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// The unkept a worker said while what judges them couldn't be read:
+    /// each gets in only once the carries told say this machine's node
+    /// carried its session to the other end, and is dropped where they
+    /// say it didn't, since judged later, against what stands then, a
+    /// session that has ended here would let any worker take its name.
+    unproven: BTreeSet<String>,
     /// How many passes over a worker's unkept presences in a row left
     /// them as presence moved through each reading: while any did, each
     /// look puts them again, as the move may have told this end nothing.
@@ -1752,7 +1759,12 @@ impl<S: Store> End<S> {
             Change::Rescan => self.catch_up(writing).await,
             // A machine's facts and carries cross only from that machine
             // itself, and this end measures its own facts as it sends them.
-            Change::Carries(machine) if machine == self.here => self.send_carries(writing).await,
+            // A word held back owes a carry, so it is judged again as the
+            // carries change.
+            Change::Carries(machine) if machine == self.here => {
+                self.put_unkept().await;
+                self.send_carries(writing).await
+            }
             Change::Machine(_) | Change::Carries(_) => Ok(()),
         }
     }
@@ -1906,6 +1918,22 @@ impl<S: Store> End<S> {
                     eprintln!("{why}, so it isn't taken");
                     Ok(())
                 }
+                Refused::HeldBack(why) => {
+                    eprintln!("{why}, so it is held back until it can be judged");
+                    if let Frame::Presence {
+                        session,
+                        body,
+                        leases,
+                        held,
+                        started_by,
+                    } = frame
+                    {
+                        let body = self.stamped(body, held, started_by);
+                        self.unproven.insert(session.clone());
+                        self.unkept.insert(session, (body, leases));
+                    }
+                    Ok(())
+                }
             };
         }
         match frame {
@@ -2028,18 +2056,25 @@ impl<S: Store> End<S> {
                     "{other} spoke for {session}, a session of another machine's, which a worker can't"
                 )))
             }
+            // An idle session says its presence once, so one that can't
+            // be judged is held back to judge again. It owes a carry
+            // like any word held back, so one held only because the
+            // presences couldn't be read is dropped where the carries
+            // say this node never carried its session, as main drops it.
             Frame::Presence { session, body, .. } => {
                 let reading = match self.reading().await {
                     Ok(reading) => reading,
-                    Err(error) => return Some(unread_presences(other, session, &error)),
+                    Err(error) => return Some(unjudged(other, session, &error)),
                 };
-                self.taken_name(&reading.presences, session, body)
-                    .map(|name| {
+                match self.taken_name(&reading.presences, session, body) {
+                    Ok(taken) => taken.map(|name| {
                         Refused::Dropped(format!(
                             "{other} spoke for {session} as {name}, which a session living \
                              elsewhere answers to, so a worker can't"
                         ))
-                    })
+                    }),
+                    Err(error) => Some(unjudged(other, session, &error)),
+                }
             }
             Frame::Replies(replies) if !self.carries(&replies.address) => {
                 Some(Refused::Dropped(format!(
@@ -2161,43 +2196,45 @@ impl<S: Store> End<S> {
     /// back until it ends here, and an idle one says it only once, so
     /// dropping it would lose it. Any other worker saying that id would
     /// take the session's name the moment it ended here, so it is taken.
-    /// It is judged by `standing`, the presences the store holds.
+    /// It is judged by `standing`, the presences the store holds, and
+    /// can't be where the carries told can't be read.
     fn taken_name(
         &self,
         standing: &[store::Presence],
         session: &str,
         body: &Value,
-    ) -> Option<String> {
+    ) -> io::Result<Option<String>> {
         let its = names(session, body);
-        standing
-            .iter()
-            .filter(|presence| {
-                stands(presence)
-                    && presence.elsewhere.as_deref() != Some(self.other.as_str())
-                    && !(presence.session == session
-                        && presence.lives
-                        && presence.elsewhere.is_none()
-                        && self.carried_to_it(session))
-            })
-            .flat_map(|presence| names(&presence.session, &presence.body))
-            .find(|name| its.iter().any(|said| said.eq_ignore_ascii_case(name)))
+        for presence in standing.iter().filter(|presence| {
+            stands(presence) && presence.elsewhere.as_deref() != Some(self.other.as_str())
+        }) {
+            if presence.session == session
+                && presence.lives
+                && presence.elsewhere.is_none()
+                && self.carried_to_it(session)?
+            {
+                continue;
+            }
+            let taken = names(&presence.session, &presence.body)
+                .into_iter()
+                .find(|name| its.iter().any(|said| said.eq_ignore_ascii_case(name)));
+            if taken.is_some() {
+                return Ok(taken);
+            }
+        }
+        Ok(None)
     }
 
     /// Whether this machine's node carried `session` to the other end's
-    /// machine within the last day, as the carries it told of say. Those
-    /// are kept in the store before the carry's start is asked, and stand
-    /// through a link that drops, as an end's own word of the starts it
-    /// asked wouldn't.
-    fn carried_to_it(&self, session: &str) -> bool {
-        self.store
-            .told_carries()
-            .get(&self.here)
-            .is_some_and(|told| {
-                told.iter().any(|carry| {
-                    carry.get("session").and_then(Value::as_str) == Some(session)
-                        && carry.get("to").and_then(Value::as_str) == Some(self.other.as_str())
-                })
-            })
+    /// machine within the last day, as the carries it told of say, or why
+    /// they can't be read. Those are kept in the store before the carry's
+    /// start is asked, and stand through a link that drops, as an end's
+    /// own word of the starts it asked wouldn't.
+    fn carried_to_it(&self, session: &str) -> io::Result<bool> {
+        Ok(self.store.told_carries_of(&self.here)?.iter().any(|carry| {
+            carry.get("session").and_then(Value::as_str) == Some(session)
+                && carry.get("to").and_then(Value::as_str) == Some(self.other.as_str())
+        }))
     }
 
     /// Whether `address` is a session of the other end's own that this
@@ -2448,6 +2485,7 @@ impl<S: Store> End<S> {
         self.carried.remove(session);
         self.routes.remove(session);
         self.unkept.remove(session);
+        self.unproven.remove(session);
         self.refusals.forget(session);
         self.store.remove_presence(session, &self.other)
     }
@@ -2457,11 +2495,22 @@ impl<S: Store> End<S> {
     fn hear_presence(
         &mut self,
         session: &str,
-        mut body: Value,
+        body: Value,
         leases: Option<Vec<Value>>,
         held: Option<String>,
         started_by: Option<String>,
     ) {
+        self.unproven.remove(session);
+        let body = self.stamped(body, held, started_by);
+        let put = self.keep_presence(session, body, leases);
+        if self.refusals.first(session, &put) {
+            self.kept(session, put);
+        }
+    }
+
+    /// `body`, a presence the other end sent, with the held id and the
+    /// starter the link heard of it in place of any it says of itself.
+    fn stamped(&self, mut body: Value, held: Option<String>, started_by: Option<String>) -> Value {
         // A starter means something only for a hold, and a worker's node is
         // whoever runs on the machine lent, so its word is no book's.
         let started_by =
@@ -2479,10 +2528,7 @@ impl<S: Store> End<S> {
                 fields.insert(mesh::STARTED_BY_AS.to_owned(), Value::String(started_by));
             }
         }
-        let put = self.keep_presence(session, body, leases);
-        if self.refusals.first(session, &put) {
-            self.kept(session, put);
-        }
+        body
     }
 
     /// Keeps `body`, the presence the other end sent of `session`, with
@@ -2548,10 +2594,42 @@ impl<S: Store> End<S> {
         } else {
             None
         };
+        let mut unjudged = None;
         for (session, (body, leases)) in std::mem::take(&mut self.unkept) {
-            if let Some(standing) = &standing
-                && let Some(name) = self.taken_name(&standing.presences, &session, &body)
-            {
+            if self.unproven.contains(&session) {
+                match self.carried_to_it(&session) {
+                    Ok(true) => {
+                        self.unproven.remove(&session);
+                    }
+                    Ok(false) => {
+                        self.unproven.remove(&session);
+                        eprintln!(
+                            "{} spoke for {session}, which this machine's node didn't carry \
+                             to it, and it isn't taken",
+                            self.other
+                        );
+                        continue;
+                    }
+                    Err(error) => {
+                        unjudged.get_or_insert(error);
+                        self.unkept.insert(session, (body, leases));
+                        continue;
+                    }
+                }
+            }
+            let taken = match &standing {
+                Some(standing) => self.taken_name(&standing.presences, &session, &body),
+                None => Ok(None),
+            };
+            let taken = match taken {
+                Ok(taken) => taken,
+                Err(error) => {
+                    unjudged.get_or_insert(error);
+                    self.unkept.insert(session, (body, leases));
+                    continue;
+                }
+            };
+            if let Some(name) = taken {
                 eprintln!(
                     "{} spoke for {session} as {name}, which a session parked here or \
                      living elsewhere answers to, so a worker can't, and it isn't taken",
@@ -2564,6 +2642,9 @@ impl<S: Store> End<S> {
             {
                 self.kept(&session, Err(error));
             }
+        }
+        if let Some(error) = unjudged {
+            eprintln!("kept {}'s unkept as they were: {error}", self.other);
         }
     }
 
@@ -3713,6 +3794,16 @@ fn unread_presences(other: &str, what: &str, error: &io::Error) -> Refused {
     ))
 }
 
+/// What a worker's presence of `session` is refused with where what
+/// judges whose name it takes couldn't be read: held back, to be judged
+/// again as the sessions here move.
+fn unjudged(other: &str, session: &str, error: &io::Error) -> Refused {
+    Refused::HeldBack(format!(
+        "{other} spoke for {session}, which can't be judged while what says whose \
+         name it takes goes unread: {error}"
+    ))
+}
+
 /// Whether `presence` stands for a session: one living, or one parked this
 /// boot, here or, as its machine says, on another.
 fn stands(presence: &store::Presence) -> bool {
@@ -3911,6 +4002,9 @@ enum Refused {
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
+    /// A presence that can't be judged yet, kept among the unkept to be
+    /// judged again, and said here.
+    HeldBack(String),
 }
 
 fn refusal(reason: String) -> io::Error {
@@ -9281,6 +9375,67 @@ mod tests {
         );
     }
 
+    // Our round on #612 (F52): the carries told read as none where their
+    // file couldn't be read, so a worker's word of a session carried to
+    // it was dropped as taking that session's name, and an idle one never
+    // says it again.
+    #[tokio::test]
+    async fn a_workers_word_heard_while_the_carries_told_go_unread_is_held_back() {
+        let skiff = Memory::default();
+        let session = json!({"session": "moved", "addresses": ["MOVED1"]});
+        skiff.start_here("moved", session.clone(), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carries told");
+        skiff.fail_told_reads(true);
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str, body: Value| Frame::Presence {
+            session: id.to_owned(),
+            body,
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("moved", session.clone()),
+                said(
+                    "zz-after",
+                    json!({"session": "zz-after", "addresses": ["ZZAFTR"]}),
+                ),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+
+        // The carries read again, and the session ends here, its carry done.
+        skiff.fail_told_reads(false);
+        skiff.start_here("moved", session, false);
+        until(&skiff, |store| {
+            store
+                .presences()
+                .iter()
+                .any(|p| p.session == "moved" && p.elsewhere.as_deref() == Some("tern") && p.lives)
+        })
+        .await;
+    }
+
     // Our stack round on #559 (2026-11-28, F30): a session carried onto a
     // worker comes up there before it ends here, and an idle one says its
     // presence only once, so a worker's word of it dropped then was never
@@ -9549,6 +9704,68 @@ mod tests {
         assert!(
             !lives_on(&skiff, "moved", "wren"),
             "only the machine it was carried to stands as it"
+        );
+    }
+
+    // #650's round (F1, F5, F10): a word held back while the carries
+    // went unread was judged again once the session had ended here, so
+    // a worker nothing carried it to stood as it, as #600 found.
+    #[tokio::test]
+    async fn a_word_held_back_gets_in_only_once_its_carry_is_read() {
+        let skiff = Memory::default();
+        let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
+        skiff.start_here("moved", session("moved", "MOVED1"), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carry told");
+        skiff.fail_told_reads(true);
+        let worker = |connection: Connection| Connection {
+            worker: true,
+            ..connection
+        };
+        let (_wren_end, _wren_reading, mut wren_writing) = skiff_over(skiff.clone(), worker, None);
+        let (_tern_end, _tern_reading, mut tern_writing) = skiff_over(skiff.clone(), worker, None);
+        let said = |id: &str, address: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: session(id, address),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        let hello = |machine: &str| {
+            [
+                Frame::Hello(realm(machine).hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+            ]
+        };
+        says(&mut wren_writing, &hello("wren")).await;
+        says(&mut tern_writing, &hello("tern")).await;
+        says(
+            &mut wren_writing,
+            &[said("moved", "MOVED1"), said("zz-wren", "ZZWREN")],
+        )
+        .await;
+        says(&mut tern_writing, &[said("moved", "MOVED1")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren", "wren")).await;
+
+        skiff.start_here("moved", session("moved", "MOVED1"), false);
+        says(&mut wren_writing, &[said("zz-wren2", "ZZWRN2")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren2", "wren")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "wren"),
+            "a word held back takes no name once the session ends here"
+        );
+
+        skiff.fail_told_reads(false);
+        until(&skiff, |store| lives_on(store, "moved", "tern")).await;
+        says(&mut wren_writing, &[said("zz-wren3", "ZZWRN3")]).await;
+        until(&skiff, |store| lives_on(store, "zz-wren3", "wren")).await;
+        assert!(
+            !lives_on(&skiff, "moved", "wren"),
+            "once the carries read, only the machine it was carried to stands as it"
         );
     }
 
