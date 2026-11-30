@@ -2744,15 +2744,16 @@
     mycelium gains fails until it is named and one named that mycelium no longer lists fails too;
     every key line, one for each machine linked, is held whole to its sshd options, the locked
     mycelium's path, those words with its machine's --from and that machine's key, so a widening
-    option or flag, another program or a line more or less fails as well; each way of straying is
-    shown to fail first
+    option or flag, another program, two machines' keys swapped or a line more or less fails as
+    well, naming the lines written and owed; the key lines and --acts take their realm and action
+    from one list; each way of straying is shown to fail first
   '';
   mycelium-takes-its-link-key-s-words = ''
-    the words a link key pins mycelium to, read from the line a machine's system writes, are ones
-    the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
+    the words each link key pins mycelium to, read from every line a machine's system writes, are
+    ones the locked mycelium takes: run as sshd runs them for a login, with no command asked, they
     parse whole and reach the action, which refuses the login and keeps the refusal naming the
-    machine the key is from, so a renamed or newly required action or flag fails the check rather
-    than the first link or attach
+    machine that line names, so a renamed or newly required action or flag, or a line's words
+    naming another machine, fails the check rather than the first link or attach
   '';
   mycelium-map-check-answers-soon = ''
     mycelium-map-check says what its last reading found and when, with the day if not today, then

@@ -3516,62 +3516,86 @@ in
         && linked "${key}\n" == { personal.one = key; }
       );
 
-  # The words a link key is pinned to, read from the line a machine's system
-  # writes rather than typed again, are ones the locked mycelium takes, so a
-  # renamed action or flag, or one newly required, fails here rather than at
-  # the first link or attach. They're run as sshd runs them for a login, with
-  # no command asked, which the action refuses and keeps, naming the machine
-  # the key is from: so the words parsed whole, past clap's checks that a
-  # --help skips, and reached the action, which links nothing. The words
-  # alone, as the node's flags are, so a Mac's check never builds the Linux
+  # The words each link key is pinned to, read from every line a machine's
+  # system writes rather than typed again, are ones the locked mycelium
+  # takes, so a renamed action or flag, or one newly required, fails here
+  # rather than at the first link or attach. Each line's are run as sshd
+  # runs them for a login, with no command asked, which the action refuses
+  # and keeps, naming the machine that line names: so the words parsed
+  # whole, past clap's checks that a --help skips, and reached the action,
+  # which links nothing, as the machine its line is for. The words alone,
+  # as the node's flags are, so a Mac's check never builds the Linux
   # package the line names.
   mycelium-takes-its-link-key-s-words =
     let
-      line =
-        assert lib.assertMsg (keyLines != [ ]) "a machine linked from one is given no key line";
-        lib.head keyLines;
-      pinned = builtins.match ''.*command="([^ "]*)/bin/mycelium ([^"]*)".*'' line;
-      words = lib.filter (word: word != "") (lib.splitString " " (lib.elemAt pinned 1));
       # So the words run here are the ones sshd would run.
       linePins = builtins.unsafeDiscardStringContext "${keyedFor}";
       locked = lockedFor pkgs.stdenv.hostPlatform.system;
       mycelium = lib.getExe (locked.overrideAttrs { doCheck = false; });
+      # A key line's pinned words and the machine they name it from.
+      read =
+        line:
+        let
+          pinned = builtins.match ''.*command="([^ "]*)/bin/mycelium ([^"]*)".*'' line;
+          from = builtins.match ".*--from ([^ ]+).*" (lib.elemAt pinned 1);
+        in
+        assert lib.assertMsg (pinned != null) "no link key line pins mycelium: ${line}";
+        assert lib.assertMsg (
+          lib.head pinned == linePins
+        ) "the link key line pins ${lib.head pinned}, not the locked mycelium ${linePins}";
+        assert lib.assertMsg (from != null) "the link key line names no machine: ${line}";
+        {
+          words = lib.filter (word: word != "") (lib.splitString " " (lib.elemAt pinned 1));
+          from = lib.head from;
+        };
+      logins =
+        assert lib.assertMsg (keyLines != [ ]) "a machine linked from one is given no key line";
+        map read keyLines;
+      login =
+        { words, from }:
+        ''
+          log_in ${lib.escapeShellArg from} ${lib.escapeShellArgs words}
+        '';
     in
-    assert lib.assertMsg (pinned != null) "no link key line pins mycelium: ${line}";
-    assert lib.assertMsg (
-      lib.head pinned == linePins
-    ) "the link key line pins ${lib.head pinned}, not the locked mycelium ${linePins}";
-    # Kept in Nix because the locked mycelium and the words its key line
-    # pins come from this evaluation, and a script of its own would only be
+    # Kept in Nix because the locked mycelium and the words its key lines
+    # pin come from this evaluation, and a script of its own would only be
     # handed them back as words.
     pkgs.runCommandLocal "mycelium-takes-its-link-key-s-words" { } ''
-      mkdir -p home state/mycelium
-      ended=0
-      env -u SSH_ORIGINAL_COMMAND HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" \
-        timeout -k 10 60 ${mycelium} ${lib.escapeShellArgs words} < /dev/null > said 2> told \
-        || ended=$?
-      # mycelium's errors end 1, its refusal among them, and clap's refusal
-      # of the words 2; the record kept below says which error it was.
-      case $ended in
-        1) ;;
-        0) echo "mycelium took a login on its link key's words"; cat said told; exit 1 ;;
-        # timeout ends 124 on its TERM, and 137 once it kills a run that
-        # ignored that, as a kill from outside, the builder's memory say, also
-        # ends.
-        124 | 137) echo "mycelium hung, or was killed, on a login on its link key's words"; cat told; exit 1 ;;
-        *) echo "mycelium ended $ended on a login on its link key's words"; cat told; exit 1 ;;
-      esac
-      # Each refusal is a JSON object of its own line, read by its fields,
-      # so neither its layout nor another field's text decides. mycelium
-      # writes `asked` on every refusal, null where no command was asked.
-      # jq's own words on a file it can't read stay in the log.
-      kept=state/mycelium/refused-keys.jsonl
-      ${lib.getExe pkgs.jq} -e 'select(.from == "one" and has("asked") and .asked == null)' \
-        "$kept" > /dev/null || {
-        echo "mycelium didn't take its link key's words:" ${lib.escapeShellArgs words}
-        cat told
-        exit 1
+      # A login on one key line's words, its refusal held to the machine the
+      # line names, each in a home and state of its own.
+      log_in() {
+        from=$1
+        shift
+        rm -rf home state
+        mkdir -p home state/mycelium
+        ended=0
+        env -u SSH_ORIGINAL_COMMAND HOME="$PWD/home" XDG_STATE_HOME="$PWD/state" \
+          timeout -k 10 60 ${mycelium} "$@" < /dev/null > said 2> told \
+          || ended=$?
+        # mycelium's errors end 1, its refusal among them, and clap's refusal
+        # of the words 2; the record kept below says which error it was.
+        case $ended in
+          1) ;;
+          0) echo "mycelium took a login on $from's link key words"; cat said told; exit 1 ;;
+          # timeout ends 124 on its TERM, and 137 once it kills a run that
+          # ignored that, as a kill from outside, the builder's memory say,
+          # also ends.
+          124 | 137) echo "mycelium hung, or was killed, on a login on $from's link key words"; cat told; exit 1 ;;
+          *) echo "mycelium ended $ended on a login on $from's link key words"; cat told; exit 1 ;;
+        esac
+        # Each refusal is a JSON object of its own line, read by its fields,
+        # so neither its layout nor another field's text decides. mycelium
+        # writes `asked` on every refusal, null where no command was asked.
+        # jq's own words on a file it can't read stay in the log.
+        kept=state/mycelium/refused-keys.jsonl
+        ${lib.getExe pkgs.jq} -e --arg from "$from" \
+          'select(.from == $from and has("asked") and .asked == null)' "$kept" > /dev/null || {
+          echo "mycelium didn't take $from's link key words:" "$@"
+          cat told
+          exit 1
+        }
       }
+      ${lib.concatMapStrings login logins}
       touch $out
     '';
 
@@ -3596,17 +3620,20 @@ in
       program = builtins.unsafeDiscardStringContext (lib.getExe keyedFor);
       # The lines core owes the machines linked, in no order, since order
       # is not reach.
-      owed = lib.mapAttrsToList (
-        machine: key: ''restrict,pty,command="${program} --realm personal ssh --from ${machine}" ${key}''
-      ) linkKeys;
-      strays = lines: lib.sort lib.lessThan lines != lib.sort lib.lessThan owed;
-      widened = from: to: map (lib.replaceStrings [ from ] [ to ]);
-      acts = [
+      # The realm and action every key line runs mycelium with, which
+      # --acts is listed with too, so the two can't drift apart.
+      linkWords = [
         "--realm"
         "personal"
         "ssh"
-        "--acts"
       ];
+      owed = lib.mapAttrsToList (
+        machine: key:
+        ''restrict,pty,command="${program} ${lib.concatStringsSep " " linkWords} --from ${machine}" ${key}''
+      ) linkKeys;
+      strays = lines: lib.sort lib.lessThan lines != lib.sort lib.lessThan owed;
+      widened = from: to: map (lib.replaceStrings [ from ] [ to ]);
+      acts = linkWords ++ [ "--acts" ];
       named = [
         "ask link"
         "ask attach"
@@ -3661,9 +3688,14 @@ in
     assert lib.assertMsg (strays (
       owed ++ [ "ecdsa-sha2-nistp256 AAAAthree" ]
     )) "an unpinned key line went unseen";
+    assert lib.assertMsg (strays (
+      map (lib.replaceStrings [ linkKeys.one linkKeys.two ] [ linkKeys.two linkKeys.one ]) owed
+    )) "two machines' keys swapped went unseen";
     assert lib.assertMsg (!strays keyLines) ''
-      the link key lines reach past what core pins: sshd's options, the locked mycelium, the words and each machine's key:
-      ${lib.concatLines keyLines}'';
+      the link key lines reach past what core pins: sshd's options, the locked mycelium, the words and each machine's key. Written:
+      ${lib.concatLines keyLines}
+      Owed:
+      ${lib.concatLines owed}'';
     # Kept in Nix because the locked mycelium, its key line and the names
     # it's held to come from this evaluation, and a script of its own would
     # only be handed them back as words, beside a comparison of two lines.
