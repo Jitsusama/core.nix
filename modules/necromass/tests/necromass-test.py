@@ -32,6 +32,11 @@ WIDEST = 60
 # When every settled log was last written: two hours before the run.
 SETTLED = time.time() - 7200
 DAY = datetime.fromtimestamp(SETTLED, UTC).date().isoformat()
+# When a log nothing vouches for was last written, to have ended: two days before the run.
+LONG_QUIET = time.time() - 2 * 86400
+# A record that says nothing of how its session closed, as one that died leaves.
+KNOWN = {"quest": QUEST}
+PARENT = "/home/joel/.pi/agent/sessions/--home-joel-src--/2026-11-29T19-00-00-000Z_parent.jsonl"
 
 
 def entry(kind: str, at: str, **rest: object) -> dict[str, object]:
@@ -70,14 +75,27 @@ class Machine:
     root: Path
 
     def log(
-        self, session: str, *entries: dict[str, object] | str, written: float = SETTLED
+        self,
+        session: str,
+        *entries: dict[str, object] | str,
+        written: float = SETTLED,
+        parent: str | None = None,
     ) -> Path:
-        """Write a session's log, last written when `written` says; text is a line as it is."""
+        """Write a session's log, last written when `written` says; text is a line as it is.
+
+        One with a `parent` is a fork, whose header pi stamps when it was forked.
+        """
         folder = self.root / "sessions/--home-joel-src--"
         folder.mkdir(parents=True, exist_ok=True)
         path = folder / f"2026-11-29T19-50-00-000Z_{session}.jsonl"
-        header = {"type": "session", "version": 3, "id": session, "cwd": "/home/joel/src"}
-        lines = [header | {"timestamp": "2026-11-29T19:50:00.000Z"}, *entries]
+        header: dict[str, object] = {
+            "type": "session",
+            "version": 3,
+            "id": session,
+            "timestamp": "2026-11-29T19:50:00.000Z",
+            "cwd": "/home/joel/src",
+        }
+        lines = [header | ({"parentSession": parent} if parent else {}), *entries]
         path.write_text(
             "".join(
                 (line if isinstance(line, str) else json.dumps(line, separators=(",", ":"))) + "\n"
@@ -93,11 +111,11 @@ class Machine:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(held))
 
-    def process(self, pid: int, comm: str) -> None:
+    def process(self, pid: int, comm: str, script: str = "other.ts") -> None:
         """Have a process run in this boot."""
         (self.root / f"proc/{pid}").mkdir(parents=True, exist_ok=True)
         (self.root / f"proc/{pid}/comm").write_text(comm + "\n")
-        (self.root / f"proc/{pid}/cmdline").write_bytes(b"node\0/x/scripts/other.ts\0")
+        (self.root / f"proc/{pid}/cmdline").write_bytes(f"node\0/x/scripts/{script}\0".encode())
         boot = self.root / "proc/sys/kernel/random/boot_id"
         boot.parent.mkdir(parents=True, exist_ok=True)
         boot.write_text(BOOT + "\n")
@@ -106,7 +124,7 @@ class Machine:
         """Run the program over the machine, in a zone that's the same everywhere."""
         places = [f"--{name}={self.root / name}" for name in ("sessions", "state", "humus", "proc")]
         return subprocess.run(
-            [sys.executable, self.program, *asked, *places, "--machine=optimus"],
+            [sys.executable, self.program, *asked, *places, "--machine=a-machine"],
             capture_output=True,
             text=True,
             check=False,
@@ -122,8 +140,13 @@ class Machine:
 
     def humus(self) -> list[dict[str, object]]:
         """Every line in the humus, oldest day first."""
-        days = sorted((self.root / "humus/optimus").glob("*.jsonl"))
+        days = sorted((self.root / "humus/a-machine").glob("*.jsonl"))
         return [json.loads(line) for day in days for line in day.read_text().splitlines()]
+
+    def kept(self, *names: str) -> dict[str, object]:
+        """Give these fields of the one line in the humus."""
+        [line] = self.humus()
+        return {name: line[name] for name in names}
 
 
 def a_landed_cell_leaves_everything(machine: Machine) -> None:
@@ -139,6 +162,13 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
             data={"questId": QUEST},
         ),
         entry("session_info", "2026-11-29T19:50:02.000Z", name="Necromass"),
+        # A model call an extension made off the agent's loop.
+        entry(
+            "custom",
+            "2026-11-29T19:50:02.500Z",
+            customType="side",
+            data={"usage": {"cost": {"total": 0.5}}},
+        ),
         entry("message", "2026-11-29T19:50:03.000Z", message={"role": "user", "content": spore}),
         assistant(
             "2026-11-29T19:51:00.000Z", 1.25, call("c1", "work", action="record", tree="wt-a")
@@ -150,13 +180,20 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
             ok=True,
             commit="ba351c8fa26908003dfe275f5adb815830e69581",
         ),
-        assistant("2026-11-29T19:52:00.000Z", 2.5, call("c2", "review_offer", action="merge")),
+        assistant(
+            "2026-11-29T19:52:00.000Z",
+            2.5,
+            call("c2", "review_offer", action="merge"),
+            call("c4", "work", action="branch", tree="wt-b", name="jitsusama/refused"),
+        ),
         result(
             "2026-11-29T19:52:01.000Z",
             "c2",
             "⊘ Its checks haven't passed.",
             error="Its checks haven't passed.",
         ),
+        # A branch the work tool refused to make is no tip.
+        result("2026-11-29T19:52:02.000Z", "c4", "⊘ wt-b isn't held.", error="wt-b isn't held."),
         assistant("2026-11-29T19:53:00.000Z", 0.5, call("c3", "review_offer", action="merge")),
         result(
             "2026-11-29T19:53:01.000Z", "c3", "✔ merged", ok=True, change="Jitsusama/core.nix#7620"
@@ -197,7 +234,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
         "v": 1,
         "cell": "SJ9KW9",
         "session": session,
-        "machine": "optimus",
+        "machine": "a-machine",
         "hypha": QUEST,
         "before": None,
         "born": "2026-11-29T19:50:00+00:00",
@@ -205,7 +242,7 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
         "how": "landed",
         "end_reason": "quit",
         "turns": 4,
-        "eaten_usd": 6.0,
+        "eaten_usd": 6.5,
         "expected_usd": 60.0,
         "landings": ["core.nix#7601", "core.nix#7620"],
         "ticked": ["PLAN-20261129-27TE15#4"],
@@ -225,39 +262,97 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
 def a_cell_that_died_with_no_last_act_is_lost(machine: Machine) -> None:
     session = "01a17524-2348-7657-89f1-5d0587b80263"
     machine.log(
-        session, assistant("2026-11-29T20:00:00.000Z", 0.1), '{"type":"message","id":"cut sho'
+        session,
+        assistant("2026-11-29T20:00:00.000Z", 0.1, call("b1", "bash", command="true")),
+        # The last it wrote is a result nothing of a necromass waits on, and still its end.
+        result("2026-11-29T20:05:00.000Z", "b1", 'said "role":"toolResult" and "timestamp":"x"'),
+        '{"type":"message","id":"cut sho',
     )
     # Its record's close is from before it was resumed, so it says nothing of this end.
     record = {"quest": QUEST, "closedAt": "2026-11-29T19:00:00.000Z", "endReason": "quit"}
     machine.keep("quest-workflow/sessions", session, record)
     machine.sweep()
-    [line] = machine.humus()
-    kept = {name: line[name] for name in ("cell", "how", "end_reason", "ended", "learnt", "tip")}
+    kept = machine.kept("cell", "how", "end_reason", "ended", "learnt", "tip")
     assert kept == {
         "cell": "SJ9KW9",
         "how": "lost",
         "end_reason": None,
-        "ended": "2026-11-29T20:00:00+00:00",
+        "ended": "2026-11-29T20:05:00+00:00",
         "learnt": [],
         "tip": {"tree": "/home/joel/src", "branch": None, "commit": None},
     }, kept
 
 
-def a_cell_the_harness_never_knew_isnt_known(machine: Machine) -> None:
-    machine.log("01a1ecbf-f3f7-76e8-8e98-0c290fec91ef", assistant("2026-11-29T20:00:00.000Z", 0.1))
+def a_cell_the_harness_saw_die_is_lost(machine: Machine) -> None:
+    machine.log("died", assistant("2026-11-29T20:00:00.000Z", 0.1))
+    closed = datetime.fromtimestamp(SETTLED + 1, UTC).isoformat()
+    record = {"closedAt": closed, "endReason": "died", "process": {"pid": 41, "bootToken": BOOT}}
+    # The pid it ran as is another pi's by now, and its record's close still ends it.
+    machine.process(41, "pi")
+    machine.keep("quest-workflow/sessions", "died", record)
     machine.sweep()
-    [line] = machine.humus()
-    assert (line["cell"], line["how"], line["hypha"]) == ("0FEC91EF", "unknown", None), line
+    kept = machine.kept("how", "end_reason")
+    assert kept == {"how": "lost", "end_reason": "died"}, kept
+
+
+def a_cell_the_harness_never_knew_isnt_known(machine: Machine) -> None:
+    turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
+    machine.log("01a1ecbf-f3f7-76e8-8e98-0c290fec91ef", turn, written=LONG_QUIET)
+    # Nothing vouches for this one either, and two hours' quiet isn't an end.
+    machine.log("pausing", turn)
+    machine.sweep()
+    kept = machine.kept("cell", "how", "hypha")
+    assert kept == {"cell": "0FEC91EF", "how": "unknown", "hypha": None}, kept
+
+
+def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
+    machine.log(
+        "fork",
+        # What the parent did, copied in at the times it did it, before the fork's header's.
+        assistant("2026-11-29T19:40:00.000Z", 5.0, call("p1", "review_offer", action="merge")),
+        result("2026-11-29T19:40:01.000Z", "p1", "merged", ok=True, change="Jitsusama/x#1"),
+        entry("session_info", "2026-11-29T19:41:00.000Z", name="The Parent's"),
+        assistant("2026-11-29T19:55:00.000Z", 0.25),
+        parent=PARENT,
+    )
+    machine.keep("quest-workflow/sessions", "fork", KNOWN)
+    machine.sweep()
+    kept = machine.kept("before", "turns", "eaten_usd", "landings", "title", "ended")
+    assert kept == {
+        "before": "parent",
+        "turns": 1,
+        "eaten_usd": 0.25,
+        "landings": [],
+        "title": None,
+        "ended": "2026-11-29T19:55:00+00:00",
+    }, kept
 
 
 def only_an_ended_cell_leaves_one(machine: Machine) -> None:
     turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
     machine.process(41, "pi")
     machine.process(42, "zsh")
+    machine.process(43, "node", "pi-host.ts")
     machine.keep("mesh-workflow/presence", "parked", {"session": "parked", "state": "parked"})
     closed = datetime.fromtimestamp(SETTLED + 1, UTC).isoformat()
     machine.keep("quest-workflow/sessions", "asleep", {"closedAt": closed, "endReason": "parked"})
+    machine.keep("quest-workflow/sessions", "marked", KNOWN)
+    machine.keep("park-workflow/parked", "marked", {"session": "marked"})
     machine.keep("host-rosters", "work-background", {"sessions": [{"sessionId": "hosted"}]})
+    # A host that runs, and whose roster doesn't hold the session it once owned.
+    machine.keep(
+        "mesh-workflow/presence",
+        "unhosted",
+        {"session": "unhosted", "owner": {"pid": 43, "bootId": BOOT}},
+    )
+    # One the mesh mirrored from another machine, whose pid and boot are that machine's.
+    machine.keep(
+        "mesh-workflow/presence",
+        "elsewhere",
+        {"session": "elsewhere", "machine": "another", "owner": {"pid": 9, "bootId": "y"}},
+    )
+    # One the mesh doesn't know, whose record names the pi that runs it.
+    machine.keep("quest-workflow/sessions", "recorded", {"process": {"pid": 41, "bootToken": BOOT}})
     machine.keep(
         "mesh-workflow/presence", "live", {"session": "live", "owner": {"pid": 41, "bootId": BOOT}}
     )
@@ -271,17 +366,61 @@ def only_an_ended_cell_leaves_one(machine: Machine) -> None:
         "rebooted",
         {"session": "rebooted", "owner": {"pid": 41, "bootId": "x"}},
     )
-    for session in ("parked", "asleep", "hosted", "live", "reused", "rebooted"):
+    left_alone = ("parked", "asleep", "marked", "hosted", "live", "elsewhere", "recorded")
+    for session in (*left_alone, "unhosted", "reused", "rebooted"):
         machine.log(session, turn)
     machine.log("writing", turn, written=time.time())
     counted = machine.sweep()
-    assert sorted(str(line["session"]) for line in machine.humus()) == ["rebooted", "reused"]
-    assert (counted["ended"], counted["written"]) == (2, 2), counted
+    wrote = sorted(str(line["session"]) for line in machine.humus())
+    assert wrote == ["rebooted", "reused", "unhosted"], wrote
+    assert (counted["ended"], counted["written"]) == (3, 3), counted
+
+
+def a_torn_roster_ends_nothing_a_host_owns(machine: Machine) -> None:
+    machine.process(43, "node", "pi-host.ts")
+    machine.log("held", assistant("2026-11-29T20:00:00.000Z", 0.1))
+    machine.keep(
+        "mesh-workflow/presence", "held", {"session": "held", "owner": {"pid": 43, "bootId": BOOT}}
+    )
+    roster = machine.root / "state/host-rosters/work-background.json"
+    roster.parent.mkdir(parents=True)
+    roster.write_text('{"sessions": [{"sessionId": "he')
+    assert machine.sweep()["wrote"] == 0, "a roster caught mid-write ended what its host holds"
+    machine.keep("host-rosters", "work-background", {"sessions": []})
+    assert machine.sweep()["wrote"] == 1, "a host's roster let go of a session, and it lives"
+
+
+def what_cant_be_read_costs_only_itself(machine: Machine) -> None:
+    turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
+    # A title holding half a character, as a cut string leaves, which no UTF-8 can say.
+    halved = '{"type":"session_info","timestamp":"2026-11-29T20:01:00.000Z","name":"a \\ud83d"}'
+    machine.log("halved", turn, halved)
+    machine.log("whole", turn)
+    # A log that can't be opened at all: a folder by a log's name.
+    folder = machine.root / "sessions/--home-joel-src--/2026-11-29T19-50-00-000Z_folder.jsonl"
+    folder.mkdir()
+    os.utime(folder, (SETTLED, SETTLED))
+    for session in ("halved", "whole", "folder"):
+        machine.keep("quest-workflow/sessions", session, KNOWN)
+    # The day of the humus they ended on, whose last line a crash cut short, mid-character.
+    day = machine.root / "humus/a-machine/2026-11-29.jsonl"
+    day.parent.mkdir(parents=True)
+    day.write_bytes(b'{"log":"/gone","log_bytes":1}\n{"log":"/cut","title":"\xc3')
+    swept = machine.run("sweep", "--json", f"--day={DAY}")
+    assert swept.returncode == 0, swept.stderr
+    assert swept.stderr.startswith(f"unread  {folder}: "), swept.stderr
+    counted = json.loads(swept.stdout)
+    assert (counted["ended"], counted["written"], counted["wrote"]) == (3, 2, 2), counted
+    assert [cell["session"] for cell in counted["without"]] == ["folder"], counted
+    lines = day.read_bytes().splitlines()[2:]
+    assert sorted(json.loads(line)["session"] for line in lines) == ["halved", "whole"], lines
+    assert machine.sweep()["wrote"] == 0, "a line written after a cut one isn't read back"
 
 
 def a_cell_resumed_and_ended_again_leaves_a_newer_one(machine: Machine) -> None:
     turn = assistant("2026-11-29T20:00:00.000Z", 0.1)
     machine.log("again", turn)
+    machine.keep("quest-workflow/sessions", "again", KNOWN)
     before = machine.run("count", "--json", f"--day={DAY}")
     without = json.loads(before.stdout)
     assert (without["ended"], without["written"]) == (1, 0), without
@@ -305,9 +444,10 @@ def it_answers_as_a_command_does(machine: Machine) -> None:
     assert wrong.stderr.startswith("x necromass was asked wrongly\n"), wrong.stderr
     assert machine.run("count").returncode == NOT_FOUND, "no session logs, and it counted"
     machine.log("one", assistant("2026-11-29T20:00:00.000Z", 0.1))
+    machine.keep("quest-workflow/sessions", "one", KNOWN)
     said = machine.run("sweep", f"--day={DAY}").stdout.splitlines()
     assert said == [
-        f"{DAY} on optimus: 1 cell ended, 1 left a necromass",
+        f"{DAY} on a-machine: 1 cell ended, 1 left a necromass",
         "wrote  1, 0 logs unread",
     ], said
 
@@ -317,8 +457,12 @@ def main() -> None:
     cases = [
         a_landed_cell_leaves_everything,
         a_cell_that_died_with_no_last_act_is_lost,
+        a_cell_the_harness_saw_die_is_lost,
         a_cell_the_harness_never_knew_isnt_known,
+        a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
+        a_torn_roster_ends_nothing_a_host_owns,
+        what_cant_be_read_costs_only_itself,
         a_cell_resumed_and_ended_again_leaves_a_newer_one,
         it_answers_as_a_command_does,
     ]

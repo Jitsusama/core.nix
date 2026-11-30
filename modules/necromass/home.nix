@@ -6,8 +6,8 @@
 # ended against those that left one, for whoever tends the mycelium.
 #
 # It is a program a timer runs, with no daemon: a sweep after the first
-# reads only the logs written since, and whatever the account runs comes
-# first.
+# reads the humus once and then only the logs of sessions ended since, and
+# whatever the account runs comes first.
 {
   lib,
   pkgs,
@@ -21,7 +21,12 @@ in
 
   systemd.user = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     services.necromass = {
-      Unit.Description = "Writes a necromass for each pi session that has ended";
+      Unit = {
+        Description = "Writes a necromass for each pi session that has ended";
+        # An account that has never run pi has nothing to sweep, which is
+        # no failure.
+        ConditionPathExists = "%h/.pi/agent/sessions";
+      };
       Service = {
         # Started once it runs, not once it's done: the first sweep reads
         # every log the account has, and a oneshot's start job would hold
@@ -29,6 +34,9 @@ in
         Type = "exec";
         ExecStart = "${lib.getExe package} sweep";
         Slice = "background.slice";
+        # The first sweep reads every log and takes minutes; one still
+        # running after an hour is stuck, and the next quarter starts over.
+        RuntimeMaxSec = "1h";
       };
     };
     timers.necromass = {

@@ -3,6 +3,7 @@
 {
   account,
   holds,
+  lib,
   onLinux,
   pkgs,
   workstation,
@@ -12,8 +13,10 @@ onLinux {
   # A sweep writes one line for each session that has ended, with what its
   # log, its record and its presence say of it, leaves a live, a parked and
   # a still-written one alone, writes a newer line for one resumed and
-  # ended again, and counts a day's cells ended against those with a line
-  # (tests/necromass-test.py), as the command itself, built.
+  # ended again, counts a fork's own entries only, gets past a log or a
+  # humus line it can't read, and counts a day's cells ended against those
+  # with a line (tests/necromass-test.py), as the command itself, built.
+  # The test names /proc for the processes it makes up, so it runs on Linux.
   necromass-leaves-a-line-for-each-ended-cell =
     pkgs.runCommandLocal "necromass-leaves-a-line-for-each-ended-cell"
       { nativeBuildInputs = [ pkgs.python3 ]; }
@@ -23,16 +26,19 @@ onLinux {
       '';
 
   # A machine Joel writes code on sweeps every quarter of an hour, in the
-  # background, catching up on one slept through.
+  # background, catching up on one slept through, by a timer that starts
+  # with the account's others.
   necromass-sweeps-in-the-background =
     let
       inherit ((account workstation).systemd.user) services timers;
     in
     holds "necromass-sweeps-in-the-background"
-      "A workstation's account doesn't sweep for necromass every quarter of an hour, sweeps outside background.slice, or misses a quarter slept through."
+      "A workstation's account doesn't sweep for necromass every quarter of an hour, sweeps outside background.slice, misses a quarter slept through, or has a timer nothing starts."
       (
         services.necromass.Service.Slice == "background.slice"
+        && lib.hasSuffix " sweep" services.necromass.Service.ExecStart
         && timers.necromass.Timer.OnCalendar == "*:0/15"
         && timers.necromass.Timer.Persistent
+        && timers.necromass.Install.WantedBy == [ "timers.target" ]
       );
 }

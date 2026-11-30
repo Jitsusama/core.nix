@@ -8,11 +8,14 @@ each machine, `<humus>/<machine>/<day>.jsonl`, by the day the cell ended.
 
 A sweep reads the session logs and writes a line for each session that has ended and has none
 yet. A session has ended when its log hasn't been written for a while, it isn't parked, no pi
-host's roster holds it, and its presence on the mesh either says it ended or names an owner
-that isn't a pi or a pi host running in this boot. Dormancy isn't an end, so a parked session
-is left alone. A session resumed and ended again gets a newer line, and a reader takes the
-newest for a session. A log already read at its size isn't read again, so a sweep after the
-first is cheap.
+host's roster holds it, and either its presence on the mesh or the harness's record says it
+ended, or neither names a pi still running in this boot. One that neither knows at all has
+ended once its log has been quiet a day, and one whose presence came from another machine
+only when that presence says so. Dormancy isn't an end, so a parked session is left alone. A
+session resumed and ended again gets a newer line, and a reader takes the newest for a
+session. A log already read at its size isn't read again, so a sweep after the first is cheap.
+A session forked from another counts only its own entries, not the parent's it began with,
+and names the parent as `before`.
 
 The program fills everything but the cell's own words from three places: the log, the
 harness's record of the session (its hypha and how it closed) and its presence (its address,
@@ -71,7 +74,8 @@ OPTIONS
   --version                  its version
 
 EXIT
-  0 done · 1 a log couldn't be read, or a line written
+  0 done, with any log it couldn't read said on stderr
+  1 the humus couldn't be read or written
   64 asked wrongly · 66 the session logs aren't there
 """
 
@@ -91,7 +95,15 @@ OPENING = 400
 # How far a record's close may sit before the log's last write and still be that write's
 # close: the harness closes a session a moment after pi's last entry, never a minute before.
 SLACK = timedelta(minutes=1)
+# How long a session neither the harness nor the mesh knows must be quiet to have ended,
+# in seconds: a day.
+UNKNOWN_QUIET = 24 * 3600.0
+# How long a line of a cell's own words may run, in characters.
+LINE_AT_MOST = 300
 
+# How a tool's result opens, as pi writes a message: nowhere else does a line say so this
+# early, whatever it quotes further in.
+RESULT = '"message":{"role":"toolResult"'
 STAMPED = re.compile(r'"timestamp":"([^"]+)"')
 OWN_WORDS = re.compile(r"^necromass:\s*(\{.*\})\s*$", re.MULTILINE)
 DOLLARS = re.compile(r"\$\s?(\d+(?:\.\d+)?)")
@@ -158,6 +170,17 @@ def written(stamp: datetime | None) -> str | None:
     return stamp.isoformat(timespec="seconds") if stamp else None
 
 
+def still_there(pid: int) -> bool:
+    """Say whether a process is still there, by asking to signal it with nothing."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
 def change(named: object) -> str | None:
     """Name a change as a landing does, `repository#number`, without its owner."""
     return named.rsplit("/", 1)[-1] if isinstance(named, str) and "#" in named else None
@@ -188,9 +211,9 @@ class Tip:
 class Reading:
     """What a session's log says of it, taken a line at a time."""
 
-    session: str | None = None
     folder: str | None = None
     born: str | None = None
+    parent: str | None = None
     last: str | None = None
     title: str | None = None
     hypha: str | None = None
@@ -201,34 +224,49 @@ class Reading:
     landings: list[str] = field(default_factory=list)
     tip: Tip = field(default_factory=Tip)
     own: object = None
-    # The calls whose results say something, by id, each with the tool that was called.
-    waiting: dict[str, str] = field(default_factory=dict)
+    # The calls whose results say something, by id: the tool called, and what it was asked.
+    waiting: dict[str, tuple[str, object]] = field(default_factory=dict)
 
     def take(self, line: str) -> None:
         """Read one line of the log. One cut short says nothing, and the rest still does."""
-        if '"role":"toolResult"' in line and not any(call in line for call in self.waiting):
-            if stamped := STAMPED.search(line[:OPENING]):
+        if RESULT in line[:OPENING] and not any(call in line for call in self.waiting):
+            stamped = STAMPED.search(line[:OPENING])
+            if stamped and not self._copied(stamped[1]):
                 self.last = stamped[1]
             return
         try:
             entry = json.loads(line)
         except ValueError:
             return
-        self.last = words(within(entry, "timestamp")) or self.last
         kind = within(entry, "type")
-        if kind == "session" and self.session is None:
-            self.session = words(within(entry, "id"))
+        stamp = words(within(entry, "timestamp"))
+        if kind == "session" and self.born is None:
             self.folder = words(within(entry, "cwd"))
-            self.born = words(within(entry, "timestamp"))
-        elif kind == "session_info":
+            self.born = stamp
+            self.parent = words(within(entry, "parentSession"))
+        if self._copied(stamp):
+            return
+        self.last = stamp or self.last
+        if kind == "session_info":
             self.title = words(within(entry, "name")) or self.title
-        elif kind == "custom" and within(entry, "customType") == "quest-workflow":
-            self.hypha = words(within(entry, "data", "questId")) or self.hypha
+        elif kind == "custom":
+            # An extension's own model call, off the agent's loop, ate too.
+            self.eaten += figure(within(entry, "data", "usage", "cost", "total"))
+            if within(entry, "customType") == "quest-workflow":
+                self.hypha = words(within(entry, "data", "questId")) or self.hypha
         elif kind == "message":
             self._message(within(entry, "message"))
         else:
             # A compaction, a branch's summary and a usage entry each ate too.
             self.eaten += figure(within(entry, "usage", "cost", "total"))
+
+    def _copied(self, stamp: str | None) -> bool:
+        """Say whether an entry is the parent's, copied in when the session was forked.
+
+        pi starts a forked session's log with a copy of its parent's entries, at their own
+        times, under a header stamped after them all. They are counted once, by the parent.
+        """
+        return bool(self.parent and self.born and stamp and stamp < self.born)
 
     def _message(self, message: object) -> None:
         role = within(message, "role")
@@ -258,25 +296,22 @@ class Reading:
                     continue
 
     def _call(self, call: str, tool: str, arguments: object) -> None:
-        if tool == "review_offer" and within(arguments, "action") == "merge":
-            self.waiting[call] = tool
-        elif tool == "work":
-            self.tip.asked(arguments)
-            self.waiting[call] = tool
+        merges = tool == "review_offer" and within(arguments, "action") == "merge"
+        if merges or tool == "work":
+            self.waiting[call] = (tool, arguments)
 
     def _result(self, message: object) -> None:
-        tool = self.waiting.pop(words(within(message, "toolCallId")) or "", None)
+        tool, asked = self.waiting.pop(words(within(message, "toolCallId")) or "", ("", None))
         details = within(message, "details")
-        text = said(within(message, "content"))
-        # A tool that refuses says why under `error`, in words opening with its refusal's
-        # mark, and its result isn't an error.
-        refused = within(details, "error") is not None or text.startswith("⊘")
-        if tool is None or within(message, "isError") is True or refused:
+        # A tool that refuses says why under `error`, and its result isn't an error.
+        if within(message, "isError") is True or within(details, "error") is not None:
             return
         if tool == "work":
-            self.tip.answered(text, details)
-        elif within(details, "ok") is True and (merged := change(within(details, "change"))):
-            self.landings += [merged] if merged not in self.landings else []
+            self.tip.asked(asked)
+            self.tip.answered(said(within(message, "content")), details)
+        elif tool and within(details, "ok") is True:
+            merged = change(within(details, "change"))
+            self.landings += [merged] if merged and merged not in self.landings else []
 
 
 def read_log(path: Path) -> Reading:
@@ -324,20 +359,25 @@ class Standing:
     """How the machine's sessions stand now, read once a run."""
 
     places: Places
+    now: float
     presences: dict[str, object] = field(default_factory=dict)
     hosted: set[str] = field(default_factory=set)
+    # Whether a host's roster couldn't be read, as one caught mid-rewrite can't.
+    torn: bool = False
     boot: str = ""
 
     @classmethod
-    def read(cls, places: Places) -> Standing:
+    def read(cls, places: Places, now: float) -> Standing:
         """Read every presence, every pi host's roster and the boot's id."""
-        standing = cls(places)
+        standing = cls(places, now)
         for path in (places.state / "mesh-workflow/presence").glob("*.json"):
             presence = read_json(path)
             if session := words(within(presence, "session")):
                 standing.presences[session] = presence
         for path in (places.state / "host-rosters").glob("*.json"):
-            for held in each(within(read_json(path), "sessions")):
+            roster = read_json(path)
+            standing.torn = standing.torn or roster is None
+            for held in each(within(roster, "sessions")):
                 if session := words(within(held, "sessionId")):
                     standing.hosted.add(session)
         try:
@@ -346,34 +386,66 @@ class Standing:
             standing.boot = ""
         return standing
 
-    def _runs(self, presence: object) -> bool:
-        """Whether a presence's owner is a pi, or a pi host, running in this boot."""
-        pid = within(presence, "owner", "pid")
-        if not isinstance(pid, int) or within(presence, "owner", "bootId") != self.boot:
+    def _runs(self, pid: object, boot: object) -> bool:
+        """Whether the process a presence or a record names still runs a session.
+
+        It does when it's a pi of this boot. A pi host holds only what its roster lists,
+        which `hosted` already answers, so a host counts only while a roster is torn and
+        can't rule the session out. Where the boot can't be read, as off Linux, a pid that
+        is still there is taken to be the one named, since nothing says otherwise.
+        """
+        if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+            return False
+        if not self.boot:
+            return still_there(pid)
+        if boot != self.boot:
             return False
         process = self.places.proc / str(pid)
         try:
-            if (process / "comm").read_text().strip() == "pi":
-                return True
-            return b"/scripts/pi-host.ts" in (process / "cmdline").read_bytes()
+            pi = (process / "comm").read_text().strip() == "pi"
+            host = b"/scripts/pi-host.ts" in (process / "cmdline").read_bytes()
         except OSError:
             return False
+        return pi or (host and self.torn)
+
+    def _lives(self, presence: object, record: object, last_write: float) -> bool:
+        """Whether a session nothing says has ended may still be running."""
+        if presence is None and record is None:
+            # Nothing of the harness's vouches for it either way, so only a day's quiet
+            # ends it, rather than every pause of a pi the mesh never knew.
+            return self.now - last_write < UNKNOWN_QUIET
+        elsewhere = words(within(presence, "machine"))
+        if elsewhere and elsewhere != self.places.machine:
+            # A presence the mesh mirrored from another machine: its session lives there,
+            # its pid and boot are that machine's, and only its state says it ended.
+            return True
+        owner = within(presence, "owner")
+        process = within(record, "process")
+        return self._runs(within(owner, "pid"), within(owner, "bootId")) or self._runs(
+            within(process, "pid"), within(process, "bootToken")
+        )
 
     def of(self, session: str, last_write: float) -> str:
-        """How a session stands: `live`, `dormant` or `ended`."""
+        """Say how a session stands: `live`, `dormant` or `ended`.
+
+        A roster holding it means a host runs it or will resume it. Parked is dormant,
+        by its presence, its record's last close or the park's own mark. It ended when
+        its presence says so or its record closed since its last write. Otherwise it
+        lives while anything that vouches for it still runs.
+        """
         presence = self.presences.get(session)
         record = self.places.record(session)
         closed = moment(within(record, "closedAt"))
         wrote = datetime.fromtimestamp(last_write, UTC)
-        parked = within(record, "endReason") == "parked" and closed and closed + SLACK >= wrote
+        reason = within(record, "endReason") if closed and closed + SLACK >= wrote else None
         marked = self.places.state / "park-workflow/parked" / f"{session}.json"
         if session in self.hosted:
             return "live"
-        if within(presence, "state") == "parked" or parked or marked.exists():
+        if within(presence, "state") == "parked" or reason == "parked" or marked.exists():
             return "dormant"
-        if within(presence, "ended") is None and self._runs(presence):
-            return "live"
-        return "ended"
+        if within(presence, "ended") is not None or reason is not None:
+            return "ended"
+        return "live" if self._lives(presence, record, last_write) else "ended"
 
 
 def session_of(log: Path) -> str:
@@ -431,10 +503,19 @@ def tip(reading: Reading, presence: object) -> dict[str, str | None]:
     }
 
 
-def necromass(log: Path, places: Places, standing: Standing) -> dict[str, object]:
-    """Make the line for the session whose log this is."""
+def own_lines(own: object, named: str, at_most: int) -> list[str]:
+    """Take a cell's own lines under a name, as many and as long as a necromass keeps."""
+    lines = [line for line in each(within(own, named)) if isinstance(line, str)]
+    return [line[:LINE_AT_MOST] for line in lines[:at_most]]
+
+
+def necromass(
+    log: Path, found: os.stat_result, places: Places, standing: Standing
+) -> dict[str, object]:
+    """Make the line for the session whose log this is, as it was found."""
     reading = read_log(log)
-    session = reading.session or session_of(log)
+    # The log's name says which session it is, as every lookup of it is keyed.
+    session = session_of(log)
     record = places.record(session)
     presence = standing.presences.get(session)
     hypha = words(within(record, "quest")) or reading.hypha or words(within(presence, "quest"))
@@ -449,7 +530,8 @@ def necromass(log: Path, places: Places, standing: Standing) -> dict[str, object
         "session": session,
         "machine": places.machine,
         "hypha": hypha,
-        "before": None,
+        # The session it was forked from, the only forebear a log names.
+        "before": session_of(Path(reading.parent)) if reading.parent else None,
         "born": written(moment(reading.born)),
         "ended": ended,
         "how": how,
@@ -460,15 +542,13 @@ def necromass(log: Path, places: Places, standing: Standing) -> dict[str, object
         "landings": reading.landings,
         "ticked": ticked,
         "tip": tip(reading, presence),
-        "learnt": [line for line in each(within(reading.own, "learnt")) if isinstance(line, str)][
-            :LEARNT_AT_MOST
-        ],
-        "undone": [line for line in each(within(reading.own, "undone")) if isinstance(line, str)][
-            :UNDONE_AT_MOST
-        ],
+        "learnt": own_lines(reading.own, "learnt", LEARNT_AT_MOST),
+        "undone": own_lines(reading.own, "undone", UNDONE_AT_MOST),
         "title": reading.title or words(within(presence, "title")),
         "log": str(log),
-        "log_bytes": log.stat().st_size,
+        # The size it was found at, which the next run holds it against: a log that grew
+        # while it was read is read again.
+        "log_bytes": found.st_size,
     }
 
 
@@ -476,19 +556,37 @@ def already(places: Places) -> dict[str, int]:
     """Each log the humus has a line for, with the size it was last read at."""
     read: dict[str, int] = {}
     for day in sorted(places.lines.glob("*.jsonl")):
-        for line in day.read_text(encoding="utf-8").splitlines():
-            try:
-                kept = json.loads(line)
-            except ValueError:
-                continue
-            if (log := words(within(kept, "log"))) is not None:
-                read[log] = max(read.get(log, 0), int(figure(within(kept, "log_bytes"))))
+        # A line a crash cut short, even mid-character, says nothing, and the rest still do.
+        with day.open(encoding="utf-8", errors="replace") as lines:
+            for line in lines:
+                try:
+                    kept = json.loads(line)
+                except ValueError:
+                    continue
+                if (log := words(within(kept, "log"))) is not None:
+                    read[log] = max(read.get(log, 0), int(figure(within(kept, "log_bytes"))))
     return read
 
 
-def sweep(places: Places, standing: Standing, now: float) -> tuple[int, list[str]]:
-    """Write a line for each ended session without one: how many, and the logs unread."""
-    read = already(places)
+def keep(day: Path, line: str) -> None:
+    """Add a line to a day of the humus, on a line of its own."""
+    day.parent.mkdir(parents=True, exist_ok=True)
+    with day.open("ab+") as kept:
+        # A line a crash cut short has no end, and the next would be lost in it.
+        if kept.seek(0, os.SEEK_END):
+            kept.seek(-1, os.SEEK_END)
+            if kept.read(1) != b"\n":
+                kept.write(b"\n")
+        kept.write(line.encode("ascii") + b"\n")
+
+
+def sweep(
+    places: Places, standing: Standing, read: dict[str, int], now: float
+) -> tuple[int, list[str]]:
+    """Write a line for each ended session without one: how many, and the logs unread.
+
+    `read` is what the humus already holds, and gains each line written.
+    """
     wrote = 0
     unread: list[str] = []
     for log, found in places.logs(now):
@@ -497,23 +595,24 @@ def sweep(places: Places, standing: Standing, now: float) -> tuple[int, list[str
         if standing.of(session_of(log), found.st_mtime) != "ended":
             continue
         try:
-            line = necromass(log, places, standing)
-        except OSError as why:
-            unread.append(f"{log}: {why}")
+            line = necromass(log, found, places, standing)
+            kept = json.dumps(line, ensure_ascii=True)
+        except Exception as why:  # noqa: BLE001
+            # Whatever one log holds, it costs that log's line and no other's: a sweep
+            # that stopped at it would stop there every run.
+            unread.append(f"{log}: {type(why).__name__}: {why}")
             continue
         ended = moment(line["ended"]) or datetime.fromtimestamp(found.st_mtime, UTC).astimezone()
-        places.lines.mkdir(parents=True, exist_ok=True)
-        with (places.lines / f"{ended.date().isoformat()}.jsonl").open(
-            "a", encoding="utf-8"
-        ) as day:
-            day.write(json.dumps(line, ensure_ascii=False) + "\n")
+        keep(places.lines / f"{ended.date().isoformat()}.jsonl", kept)
+        read[str(log)] = found.st_size
         wrote += 1
     return wrote, unread
 
 
-def count(places: Places, standing: Standing, day: str, now: float) -> dict[str, object]:
+def count(
+    places: Places, standing: Standing, read: dict[str, int], day: str, now: float
+) -> dict[str, object]:
     """Count a day's cells ended, by each log's last write, against those with a line."""
-    read = already(places)
     ended = 0
     without: list[dict[str, str]] = []
     for log, found in places.logs(now):
@@ -599,22 +698,27 @@ def main(arguments: list[str]) -> int:
     if not places.sessions.is_dir():
         fail(NOT_FOUND, "the session logs aren't there", str(places.sessions))
     now = time.time()
-    standing = Standing.read(places)
+    standing = Standing.read(places, now)
+    try:
+        read = already(places)
+    except OSError as why:
+        fail(FAILED, "the humus couldn't be read", str(why))
     wrote = 0
     unread: list[str] = []
     if ask.command == "sweep":
         try:
-            wrote, unread = sweep(places, standing, now)
+            wrote, unread = sweep(places, standing, read, now)
         except OSError as why:
             fail(FAILED, "a necromass couldn't be written", str(why))
     day = ask.day or datetime.fromtimestamp(now, UTC).astimezone().date().isoformat()
-    counted = count(places, standing, day, now)
+    counted = count(places, standing, read, day, now)
     if ask.command == "sweep":
         counted |= {"wrote": wrote, "unread": unread}
-    print(json.dumps(counted, ensure_ascii=False) if ask.format == "json" else in_words(counted))
+    print(json.dumps(counted, ensure_ascii=True) if ask.format == "json" else in_words(counted))
+    # A log that couldn't be read is said, and tried again next run; it doesn't fail the run.
     for log in unread:
         print(f"unread  {log}", file=sys.stderr)
-    return FAILED if unread else 0
+    return 0
 
 
 if __name__ == "__main__":
