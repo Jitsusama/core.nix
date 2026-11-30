@@ -62,6 +62,10 @@ struct Held {
     /// How many changes to presence have been told, as the folders count
     /// their generation.
     presence_moved: u64,
+    /// Whether each reading made away from the node's thread moves
+    /// presence as it is made, as a session here parking while a link's
+    /// reading lists the folder does.
+    moves_as_read: bool,
     /// How many times a message has been read.
     messages_read: usize,
     /// Whether reading a message waits, as a slow disk's open does, until
@@ -161,6 +165,12 @@ impl Memory {
         });
         self.held().presences_gate = Some((Arc::clone(&gate), begun));
         ReadsHeld(gate)
+    }
+
+    /// Has each reading made away from the node's thread move presence
+    /// as it is made, or not, as `moving` says.
+    pub fn move_presence_as_read(&self, moving: bool) {
+        self.held().moves_as_read = moving;
     }
 
     /// Has every read of when a claim was last asked for fail, or read
@@ -318,6 +328,15 @@ impl Store for Memory {
 
     fn presence_moved(&self) -> u64 {
         self.held().presence_moved
+    }
+
+    fn reading_away(&self) -> Arc<Reading> {
+        let reading = self.reading();
+        let mut held = self.held();
+        if held.moves_as_read {
+            held.presence_moved += 1;
+        }
+        reading
     }
 
     fn reading(&self) -> Arc<Reading> {

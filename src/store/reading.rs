@@ -12,7 +12,7 @@
 //! reading is then never kept.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, TryLockError};
 use std::time::Instant;
 
@@ -44,6 +44,11 @@ pub(super) struct Shared {
     /// thread waits for the one under way and takes it, rather than list
     /// the folder beside it; one on the thread never waits for it.
     making: Mutex<()>,
+    /// Whether the last reading made could stand for none after it, as
+    /// one made while no watch stands or holding a verdict already due:
+    /// a caller away from the thread then makes its own beside one under
+    /// way, as waiting for one it couldn't take would only line them up.
+    fleeting: AtomicBool,
 }
 
 /// A reading kept, and what it was made at.
@@ -152,7 +157,7 @@ impl Shared {
         if let Some(kept) = self.standing(ends, &still) {
             return kept;
         }
-        let making = if waits {
+        let making = if waits && !self.fleeting.load(Ordering::Acquire) {
             Some(self.making.lock().unwrap_or_else(PoisonError::into_inner))
         } else {
             match self.making.try_lock() {
@@ -174,6 +179,8 @@ impl Shared {
         let ends = ends.load(Ordering::Acquire);
         let Made { reading, until } = read();
         let reading = Arc::new(reading);
+        let fleeting = !watched || until <= Instant::now();
+        self.fleeting.store(fleeting, Ordering::Release);
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         // Of two made at once, one of a later generation stands.
         if kept.as_ref().is_none_or(|one| one.generation <= generation) {
@@ -275,6 +282,61 @@ mod tests {
         read(&shared);
         read(&shared);
         assert_eq!(count.get(), 9, "nothing kept once no watch stands");
+    }
+
+    #[test]
+    fn one_away_takes_the_reading_being_made_and_one_on_the_thread_never_waits() {
+        // Proves that a caller on the node's thread makes its own reading
+        // while another is being made, and one away from the thread takes
+        // that reading once it is made rather than list the folder again.
+        let shared = Arc::new(Shared::default());
+        let _watching = shared.watch();
+        let ends = Arc::new(AtomicU64::new(0));
+        let later = || Instant::now() + Duration::from_secs(60);
+        let unmoved = |_: &Reading| Some(Instant::now() + Duration::from_secs(60));
+        let count = Cell::new(0);
+        let making = shared.making.lock().expect("the making lock");
+        let away = std::thread::spawn({
+            let (shared, ends) = (Arc::clone(&shared), Arc::clone(&ends));
+            move || shared.awaited(&ends, || unreachable!("made beside one"), unmoved)
+        });
+        let here = shared.reading(&ends, || made(&count, later()), unmoved);
+        assert_eq!(count.get(), 1, "one on the thread made its own beside one being made");
+        drop(making);
+        let taken = away.join().expect("the caller away from the thread");
+        assert!(Arc::ptr_eq(&here, &taken), "the one away took the reading made");
+    }
+
+    #[test]
+    fn one_away_never_waits_for_a_reading_none_could_take() {
+        // Proves that where the last reading made could stand for none
+        // after it, as while no watch stands, a caller away from the
+        // thread makes its own beside one being made, as it could take
+        // nothing by waiting.
+        let shared = Arc::new(Shared::default());
+        let ends = Arc::new(AtomicU64::new(0));
+        let later = || Instant::now() + Duration::from_secs(60);
+        let unmoved = |_: &Reading| Some(Instant::now() + Duration::from_secs(60));
+        let count = Cell::new(0);
+        shared.awaited(&ends, || made(&count, later()), unmoved);
+        let making = shared.making.lock().expect("the making lock");
+        let (made_one, was_made) = std::sync::mpsc::channel();
+        let away = std::thread::spawn({
+            let (shared, ends) = (Arc::clone(&shared), Arc::clone(&ends));
+            move || {
+                let fresh = || Made {
+                    reading: Reading::new(Vec::new()),
+                    until: later(),
+                };
+                shared.awaited(&ends, fresh, unmoved);
+                made_one.send(()).expect("the test listens");
+            }
+        });
+        was_made
+            .recv_timeout(Duration::from_secs(30))
+            .expect("made beside the reading being made, not waiting for it");
+        drop(making);
+        away.join().expect("the caller away from the thread");
     }
 
     #[test]

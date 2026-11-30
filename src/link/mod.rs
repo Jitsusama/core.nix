@@ -479,6 +479,7 @@ pub async fn run(
         cuts: interest::Cuts::default(),
         carried: HashSet::new(),
         unkept: BTreeMap::new(),
+        unsettled: 0,
         refusals: Refusals::default(),
         _claim: claim,
     };
@@ -1391,6 +1392,10 @@ struct End<S> {
     /// it changes, so each is put again as the sessions the store holds
     /// move, and stands once the record standing for it has gone.
     unkept: BTreeMap<String, (Value, Option<Vec<Value>>)>,
+    /// How many passes over a worker's unkept presences in a row left
+    /// them as presence moved through each reading: while any did, each
+    /// look puts them again, as the move may have told this end nothing.
+    unsettled: u32,
     /// The presences the other end sent that the store refused as not
     /// its to say, and that the log was told of.
     refusals: Refusals,
@@ -2438,6 +2443,7 @@ impl<S: Store> End<S> {
     /// stays taken.
     async fn put_unkept(&mut self) {
         if self.unkept.is_empty() {
+            self.unsettled = 0;
             return;
         }
         let standing = if self.worker {
@@ -2472,12 +2478,22 @@ impl<S: Store> End<S> {
     /// so presence may move while it is, as a session here parking, whose
     /// name a worker's word must then never take: one made as presence
     /// moved is made again, and where presence keeps moving, none is
-    /// taken, and the words wait for the pass the next change brings.
+    /// taken, and the words wait for the next look, or the pass the next
+    /// change brings, whichever comes first.
     async fn settled_reading(&mut self) -> Option<Arc<Reading>> {
         for _ in 0..SETTLING_READS {
             let moved = self.store.presence_moved();
             match self.reading().await {
-                Ok(reading) if self.store.presence_moved() == moved => return Some(reading),
+                Ok(reading) if self.store.presence_moved() == moved => {
+                    if self.unsettled > 0 {
+                        eprintln!(
+                            "put {}'s unkept again once presence settled, {} passes on",
+                            self.other, self.unsettled
+                        );
+                    }
+                    self.unsettled = 0;
+                    return Some(reading);
+                }
                 Ok(_) => {}
                 Err(error) => {
                     eprintln!("kept {}'s unkept as they were: {error}", self.other);
@@ -2485,6 +2501,15 @@ impl<S: Store> End<S> {
                 }
             }
         }
+        // Said once a run, as a busy machine may give up each look.
+        if self.unsettled == 0 {
+            eprintln!(
+                "kept {}'s unkept as they were, as presence moved through each of \
+                 {SETTLING_READS} readings; each look puts them again until it settles",
+                self.other
+            );
+        }
+        self.unsettled = self.unsettled.saturating_add(1);
         None
     }
 
@@ -2514,6 +2539,9 @@ impl<S: Store> End<S> {
     /// Looks for changes in the quests shared and the talks followed,
     /// away from the link's own work, and sends what it finds.
     async fn look(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {
+        if self.unsettled > 0 {
+            self.put_unkept().await;
+        }
         self.share(Exchange::look, writing).await?;
         let Some(mut following) = self.following.take() else {
             return Ok(());
@@ -3034,7 +3062,7 @@ impl<S: Store> End<S> {
         let (store, holder) = (self.store.clone(), self.held.clone());
         let (reading, held) = tokio::task::spawn_blocking(move || {
             let held = holder.as_deref().map(hold::held).unwrap_or_default();
-            (store.reading(), held)
+            (store.reading_away(), held)
         })
         .await
         .map_err(io::Error::other)?;
@@ -8846,6 +8874,77 @@ mod tests {
             !on_tern(&skiff, "dozing"),
             "a worker's word dropped for a parked name isn't held to put once the park ends"
         );
+    }
+
+    // Our round on the stall fix (2026-11-30, F4, F14 and F21): a pass whose
+    // every reading saw presence move left a worker's words to a change
+    // that might never come.
+    #[tokio::test]
+    async fn a_workers_words_left_as_presence_moved_are_put_again_by_the_next_look() {
+        let skiff = Memory::default();
+        let session = |id: &str, address: &str| json!({"session": id, "addresses": [address]});
+        skiff.start_here("moved", session("moved", "MOVED1"), true);
+        skiff
+            .put_told_carries("skiff", &[json!({"session": "moved", "to": "tern"})])
+            .expect("skiff's carry told");
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let said = |id: &str, address: &str| Frame::Presence {
+            session: id.to_owned(),
+            body: session(id, address),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                said("moved", "MOVED1"),
+                said("zz-after", "ZZAFTR"),
+            ],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "zz-after")
+        })
+        .await;
+        let on_tern = |store: &Memory| {
+            store
+                .presences()
+                .iter()
+                .any(|p| p.session == "moved" && p.elsewhere.as_deref() == Some("tern"))
+        };
+
+        // It ends here while presence moves through every reading, and a
+        // later session here crosses to tern only once that pass is done.
+        skiff.move_presence_as_read(true);
+        skiff.start_here("moved", session("moved", "MOVED1"), false);
+        skiff.start_here("zz-here", session("zz-here", "ZZHERE"), true);
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(
+            &mut lines,
+            |frame| matches!(frame, Frame::Presence { session, .. } if session == "zz-here"),
+        )
+        .await;
+        assert!(
+            !on_tern(&skiff),
+            "no worker's word is judged on a reading made as presence moved"
+        );
+
+        // Presence settles, which tells this end nothing.
+        skiff.move_presence_as_read(false);
+        until(&skiff, on_tern).await;
     }
 
     #[tokio::test]
