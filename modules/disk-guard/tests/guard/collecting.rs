@@ -23,12 +23,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 /// idle priority, and a test asserts it, so beside builds at normal priority
 /// each stand-in gets a sliver of a core: on 31 October, on a builder at
 /// load 97 to 135 on 32 cores, waits of 10 and 30 seconds ran out, and the
-/// five minutes waited since have held there. So it's a quarter of that,
-/// which the most pace stretches back to five minutes on a builder that
-/// busy, and an idle host fails a hung test in a little over a minute. The
-/// waits end as soon as what they wait on is seen, so this costs only a
-/// test that really hangs.
-const AT_IDLE: Duration = Duration::from_secs(75);
+/// five minutes waited since have held there. An idle-priority task slows
+/// by whether normal work fills the cores, not by load per processor, so
+/// pace can't say how far it falls behind: that builder's waits ran over
+/// 30 times their idle time, where pace stretches four at most, and a
+/// desktop filled by its own work at a load of one would pace them not at
+/// all. So the bound stays the five minutes that held. The waits end as
+/// soon as what they wait on is seen, so this costs only a test that
+/// really hangs.
+const AT_IDLE: Duration = Duration::from_secs(300);
 
 fn now() -> f64 {
     SystemTime::now()

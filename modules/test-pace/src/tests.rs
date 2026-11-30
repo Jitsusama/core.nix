@@ -67,33 +67,17 @@ fn the_host_says_how_many_tasks_were_ready() {
 }
 
 #[test]
-fn the_host_is_counted_whole_as_vm_helpers_counts_it() {
-    let processors = processors();
+fn only_the_processors_a_build_may_run_on_are_counted() {
+    // A build held to a few processors waits behind the tasks on those, so
+    // counting the host's whole would pace it as idle where it's most
+    // confined.
     let ours = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
 
-    assert!(
-        usize::try_from(processors).is_ok_and(|processors| processors >= ours),
-        "{processors} processors counted, fewer than the {ours} this test may run on"
+    assert_eq!(
+        usize::try_from(processors()).ok(),
+        Some(ours),
+        "processors counted besides the {ours} this test may run on"
     );
-    // Linux lists each processor online in /proc/stat, which a build
-    // sandbox leaves where it hides /sys, and from which glibc counts them
-    // for os.cpu_count() there.
-    #[cfg(not(target_os = "macos"))]
-    {
-        let stat = std::fs::read_to_string("/proc/stat").expect("the host's processors");
-        let listed = stat
-            .lines()
-            .filter(|line| {
-                line.strip_prefix("cpu")
-                    .is_some_and(|rest| rest.starts_with(|first: char| first.is_ascii_digit()))
-            })
-            .count();
-        assert_eq!(
-            usize::try_from(processors).ok(),
-            Some(listed),
-            "{listed} processors listed in /proc/stat"
-        );
-    }
 }
 
 #[test]

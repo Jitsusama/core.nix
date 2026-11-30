@@ -215,27 +215,19 @@ pub fn busyness() -> f64 {
     }
 }
 
-/// How many processors the host has online, as Python's `os.cpu_count()`
-/// says to `vm_helpers`, so a Rust step and a VM test's wait on one host
-/// share a pace. It's the host's count rather than those this process may
-/// run on, as `available_parallelism` says, since the load it divides
-/// counts every task on the host, not only those of a build held to a few
-/// processors.
+/// How many processors this process may run on, as `available_parallelism`
+/// says from its affinity and its cgroup's quota. A build held to a few,
+/// as core's build slice holds one to the efficient cores, waits behind
+/// every task on those, and the host's whole count would read it as idle
+/// just where it's most confined: eight tasks ready on 4 of 16 processors
+/// would pace at one, not two. Where a build isn't held, the two counts
+/// agree. `vm_helpers` counts the host whole, as `os.cpu_count()` does,
+/// so a confined build may pace a Rust step more than a VM test's wait;
+/// the step is only allowed longer, never cut shorter than idle.
 fn processors() -> u32 {
-    unsafe extern "C" {
-        fn sysconf(name: std::ffi::c_int) -> std::ffi::c_long;
-    }
-    // `_SC_NPROCESSORS_ONLN`, which each names by its own number.
-    #[cfg(target_os = "macos")]
-    const ONLINE: std::ffi::c_int = 58;
-    #[cfg(not(target_os = "macos"))]
-    const ONLINE: std::ffi::c_int = 84;
-    // SAFETY: sysconf reads a setting by its number, touching no memory of
-    // ours, and says -1 for one it doesn't know.
-    let online = unsafe { sysconf(ONLINE) };
-    u32::try_from(online)
+    std::thread::available_parallelism()
         .ok()
-        .filter(|&count| count > 0)
+        .and_then(|count| u32::try_from(count.get()).ok())
         .unwrap_or(1)
 }
 
