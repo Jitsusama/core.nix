@@ -1643,6 +1643,11 @@ impl Wrote {
     }
 }
 
+/// How many times an end saying it has handed over, for a machine that
+/// declares it stays, is heard between each time that is said: about an
+/// hour of it, as an end says so at each minute's machine.
+const KEPT_SAID_EVERY: u64 = 60;
+
 /// Where a machine's handover stands, at one end of a link.
 #[derive(Debug, Default)]
 struct Handover {
@@ -1657,6 +1662,13 @@ struct Handover {
     /// Whether the other end's machine has handed over, with this end
     /// holding all it said.
     done: bool,
+    /// When the other end's machine leaves, as it last declared, which
+    /// its word that it has handed over is judged by.
+    other_leaves: Option<jiff::Timestamp>,
+    /// How many times over this link the other end said it has handed
+    /// over though its machine declares it stays, so that is said only
+    /// every [`KEPT_SAID_EVERY`]th time.
+    kept_heard: u64,
     /// Whether this end skipped a share of a kind it doesn't know, which
     /// may have named a file it then never heard of.
     skipped_shares: Arc<AtomicBool>,
@@ -2997,6 +3009,10 @@ impl<S: Store> End<S> {
                 self.heard_declared.standing_in(),
             ));
         }
+        self.handover.other_leaves = said
+            .declared
+            .as_ref()
+            .and_then(|declared| declared.leaves_at);
         self.kept(&said.name, self.store.put_machine(&said));
     }
 
@@ -3170,10 +3186,31 @@ impl<S: Store> End<S> {
         send(writing, &Frame::HandedOver).await
     }
 
-    /// Takes the other end's word that its machine has handed over, if this
-    /// end holds all it said: frames cross in the order they are said, so
+    /// Takes the other end's word that its machine has handed over, if that
+    /// machine last declared it leaves ([`handover::leaving`]) and this end
+    /// holds all it said: frames cross in the order they are said, so
     /// every file it holds has been heard of, and asked for if wanted.
     fn heard_handed_over(&mut self) {
+        // An older end says it has handed over for a machine kept for
+        // good too, and one whose leaving went unheard may say anything,
+        // so this end lets go only of a machine it heard declare one.
+        let Some(leaves) = handover::leaving(self.handover.other_leaves) else {
+            if self.handover.kept_heard.is_multiple_of(KEPT_SAID_EVERY) {
+                let declares = self
+                    .handover
+                    .other_leaves
+                    .map_or_else(|| "no leaving".to_owned(), |at| format!("it stays ({at})"));
+                eprintln!(
+                    "{} says it has handed over, but it declares {declares}, so it isn't let go: \
+                     an older node hands over a machine kept for good too, and it stays held \
+                     until its maker declares a leaving",
+                    self.other
+                );
+            }
+            self.handover.kept_heard += 1;
+            return;
+        };
+        self.handover.kept_heard = 0;
         let (lacking, quests) = self
             .exchange
             .as_ref()
@@ -3185,6 +3222,11 @@ impl<S: Store> End<S> {
                 self.other
             );
         } else if lacking == 0 {
+            eprintln!(
+                "{} has handed over: it declares it leaves at {leaves}, and no work runs there \
+                 now after some ran or its handover began",
+                self.other
+            );
             self.handover.done = true;
         } else {
             eprintln!(
@@ -8694,7 +8736,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_link_that_can_release_ends_once_the_other_machine_hands_over() {
-        let (ended, skiff) = handed_over_after(&[]).await;
+        let (ended, skiff) = handed_over_after(&[lent_leaving(Some(in_an_hour()))], &[]).await;
         assert_eq!(
             ended.expect("the link doesn't fail"),
             Ending::HandedOver,
@@ -8703,12 +8745,48 @@ mod tests {
         assert_eq!(skiff.endings("lent", 0), 0, "a handover is no drop");
     }
 
+    /// An end of an older build says it has handed over for a machine
+    /// kept for good too, so its word is judged by what its machine last
+    /// declared: one that declares it stays, or declares no leaving, or
+    /// whose leaving went unheard, is never let go on it, and one that
+    /// declared it stays and then a leaving is.
+    #[tokio::test]
+    async fn a_handover_from_a_machine_that_stays_doesnt_release() {
+        let one_second_short = handover::KEPT_FROM - jiff::SignedDuration::from_secs(1);
+        let (kept, leaving) = (
+            lent_leaving(Some(handover::KEPT_FROM)),
+            lent_leaving(Some(one_second_short)),
+        );
+        for said in [vec![leaving.clone()], vec![kept.clone(), leaving.clone()]] {
+            let (ended, _) = handed_over_after(&said, &[]).await;
+            assert!(
+                matches!(ended, Ok(Ending::HandedOver)),
+                "one last leaving a second before the kept mark leaves: {ended:?}"
+            );
+        }
+        let staying = [
+            vec![kept.clone()],
+            vec![lent_leaving(Some(jiff::Timestamp::MAX))],
+            vec![lent_leaving(None)],
+            Vec::new(),
+            vec![leaving, kept],
+        ];
+        for said in staying {
+            let (ended, _) = handed_over_after(&said, &[]).await;
+            assert!(
+                matches!(ended, Ok(Ending::Left)),
+                "one last saying {said:?} isn't let go, but left: {ended:?}"
+            );
+        }
+    }
+
     /// A share this end skipped may have named a file it then never heard
     /// of, so a handover after one isn't taken as holding all the other
     /// machine said.
     #[tokio::test]
     async fn a_handover_after_a_skipped_share_doesnt_release() {
-        let (ended, _) = handed_over_after(&["{\"Share\":{\"Murmur\":{\"quest\":\"q\"}}}"]).await;
+        let skipped = ["{\"Share\":{\"Murmur\":{\"quest\":\"q\"}}}"];
+        let (ended, _) = handed_over_after(&[lent_leaving(Some(in_an_hour()))], &skipped).await;
         assert!(
             !matches!(ended, Ok(Ending::HandedOver)),
             "the link ends as the other end leaves, not as handed over: {ended:?}"
@@ -8817,10 +8895,26 @@ mod tests {
         );
     }
 
+    /// An hour from now.
+    fn in_an_hour() -> jiff::Timestamp {
+        jiff::Timestamp::now() + jiff::SignedDuration::from_hours(1)
+    }
+
+    /// What lent says of itself, declaring it leaves at `leaves_at`.
+    fn lent_leaving(leaves_at: Option<jiff::Timestamp>) -> Frame {
+        let mut lent = facts::measure("lent", &facts::Sources::nowhere());
+        lent.declared = Some(crate::declared::Declared {
+            leaves_at,
+            ..declares(true)
+        });
+        Frame::Machine(Box::new(lent))
+    }
+
     /// How a link that can release ends when the other machine says its
-    /// hello and what it has, then `before`, then that it has handed over,
+    /// hello and what it has, then `said`, such as what it declares of
+    /// its leaving, then the lines `before`, then that it has handed over,
     /// and leaves; and the store at this end.
-    async fn handed_over_after(before: &[&str]) -> (io::Result<Ending>, Memory) {
+    async fn handed_over_after(said: &[Frame], before: &[&str]) -> (io::Result<Ending>, Memory) {
         let skiff = Memory::default();
         let store = skiff.clone();
         let (skiff_end, far_reading, mut far_writing) = skiff_over(
@@ -8853,6 +8947,7 @@ mod tests {
             ],
         )
         .await;
+        says(&mut far_writing, said).await;
         for line in before {
             far_writing
                 .write_all(format!("{line}\n").as_bytes())
@@ -10881,6 +10976,7 @@ mod tests {
                 messages: Vec::new(),
                 living: Some(Vec::new()),
             },
+            lent_leaving(Some(in_an_hour())),
         ];
         frames.extend(
             exchange

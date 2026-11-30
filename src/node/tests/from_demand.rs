@@ -868,7 +868,8 @@ fn a_node_started_again_keeps_world_machines_off_ground_work() {
 }
 
 /// A way in to wren, whose far end says its hello, that it holds nothing,
-/// and that it has handed over, each time it is dialled, and which tells
+/// that it leaves within a day, and that it has handed over, each time it
+/// is dialled, and which tells
 /// `released` each time it lets wren go.
 struct HandsOver {
     dialled: mpsc::UnboundedSender<()>,
@@ -894,12 +895,22 @@ impl Dial for HandsOver {
                 name: "work".to_owned(),
                 machine: "wren".to_owned(),
             };
+            // Only a machine heard to declare its leaving is let go.
+            let mut leaving = facts::measure("wren", &facts::Sources::nowhere());
+            leaving.declared = Some(
+                serde_json::from_value(serde_json::json!({
+                    "reach": [], "outlives": [], "costs_money": true, "taints": [],
+                    "leaves_at": jiff::Timestamp::now() + jiff::SignedDuration::from_hours(24),
+                }))
+                .expect("a declaration"),
+            );
             let said = [
                 link::Frame::Hello(wren.hello()),
                 link::Frame::Have {
                     messages: Vec::new(),
                     living: Some(Vec::new()),
                 },
+                link::Frame::Machine(Box::new(leaving)),
                 link::Frame::HandedOver,
             ];
             for frame in said {
