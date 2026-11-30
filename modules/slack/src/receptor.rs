@@ -221,13 +221,13 @@ impl Receptor {
             .arguments_with(told, EVERY, pid, self.items(said, told.state))
     }
 
-    /// The words naming the changes, after the counts, as
-    /// `Owners::naming` words them. None is said while Slack couldn't be
-    /// read, since a change then is missing
-    /// rather than answered, and clearing it would feed its cell again
-    /// once Slack came back. A round Slack answered only in part still
-    /// names them, since every message held is kept across rounds until
-    /// it's read, so what it names is never less than the last round's.
+    /// The words naming the changes, after the counts, as `Owners::naming`
+    /// words them. None is said while Slack couldn't be read, since a
+    /// change then is missing rather than answered, and clearing it would
+    /// feed its cell again once Slack came back. A round Slack answered
+    /// only in part still names them, since every message held is kept
+    /// across rounds until it's read, so what it names is never less than
+    /// the last round's.
     fn items(&self, said: &Said, state: State) -> Vec<OsString> {
         if state == State::Failing {
             return Vec::new();

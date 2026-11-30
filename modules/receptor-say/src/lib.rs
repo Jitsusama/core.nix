@@ -295,10 +295,13 @@ impl Owners {
 
     /// The words naming `items`, each `owner/name#N`, after a receptor's
     /// counts: each owner that may be named, the declared ones mycelium
-    /// takes and those the items spell, as `--owner`, then each item as
-    /// `--item`. The owners are named even with no item, so mycelium
-    /// clears what it kept. A declared owner mycelium wouldn't take would
-    /// make it refuse the counts too, so it's left out rather than said.
+    /// takes and those the items spell, as `--owner` in byte order and
+    /// each once, then each item as `--item` in the order given. The
+    /// owners are named even with no item, so mycelium clears what it
+    /// kept. A declared owner mycelium wouldn't take would make it refuse
+    /// the counts too, so it's left out rather than said. The items are
+    /// passed on as given, so the caller keeps only the realm's own and
+    /// names mycelium takes, as `hold` and `named` tell.
     pub fn naming(&self, items: &[String]) -> Vec<OsString> {
         let mut owners: Vec<&str> = self
             .0
