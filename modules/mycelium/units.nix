@@ -39,10 +39,11 @@
         # folder, replacing the last start's root, so the files stay until
         # the next start reads newer ones. A failed root is said in the
         # journal and the node starts anyway, as it did before; one held
-        # up by a stuck daemon is given up after 30 s, inside systemd's
-        # start timeout, rather than keeping the node down. Its stop lets
-        # the root go, so a node that has stopped keeps nothing alive.
-        ExecStartPre = "-${timeout} 30 ${store} --add-root ${root} --realise ${holds}";
+        # up by a stuck daemon is asked to end after 30 s and killed 5 s
+        # on, inside systemd's start timeout, rather than keeping the node
+        # down. Its stop lets the root go, so a node that has stopped keeps
+        # nothing alive.
+        ExecStartPre = "-${timeout} -k 5 30 ${store} --add-root ${root} --realise ${holds}";
         ExecStopPost = "-${lib.getExe' pkgs.coreutils "rm"} -f ${root}";
         ExecStart = start;
         Environment = lib.optional (key != null) "SSH_AUTH_SOCK=%t/${key}.sock";
