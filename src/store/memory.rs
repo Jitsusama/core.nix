@@ -804,6 +804,16 @@ impl Store for Memory {
         held.carries.clone()
     }
 
+    fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
+        let held = self.held();
+        if held.told_unread {
+            return Err(io::Error::other(format!(
+                "the carries {machine} told can't be read"
+            )));
+        }
+        Ok(held.carries.get(machine).cloned().unwrap_or_default())
+    }
+
     fn put_told_carries(&self, machine: &str, told: &[Value]) -> io::Result<()> {
         let mut held = self.held();
         if told.is_empty() {

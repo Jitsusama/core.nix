@@ -1225,6 +1225,23 @@ impl Store for Folders {
             .collect()
     }
 
+    fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>> {
+        let file = self.claims.join(format!("{}{TOLD}", safe(machine)?));
+        match fs::read(&file) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}: {error}", file.display()),
+                )
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(error) => Err(io::Error::new(
+                error.kind(),
+                format!("{}: {error}", file.display()),
+            )),
+        }
+    }
+
     fn put_told_carries(&self, machine: &str, told: &[Value]) -> io::Result<()> {
         let file = format!("{}{TOLD}", safe(machine)?);
         if told.is_empty() {

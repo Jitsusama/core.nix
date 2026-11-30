@@ -367,6 +367,11 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// heard them.
     fn told_carries(&self) -> BTreeMap<String, Vec<Value>>;
 
+    /// The carries `machine`'s node last told of, none where it told of
+    /// none, or why they can't be read, which [`Store::told_carries`]
+    /// reads as none told.
+    fn told_carries_of(&self, machine: &str) -> io::Result<Vec<Value>>;
+
     /// Keeps `told`, the carries `machine`'s node ordered, in place of
     /// what it told before; none lets go of them.
     fn put_told_carries(&self, machine: &str, told: &[Value]) -> io::Result<()>;
