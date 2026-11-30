@@ -5,7 +5,6 @@
 
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 
-use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 
 use super::*;
@@ -82,7 +81,11 @@ async fn a_token_is_minted_once_and_fed_while_it_stands() {
         token: Key(lasting(NOW + DAY)),
         until: NOW + DAY,
     };
-    assert_eq!(fed, [wanted.clone()], "the token is fed as its exp says");
+    assert_eq!(
+        fed,
+        std::slice::from_ref(&wanted),
+        "the token is fed as its exp says"
+    );
     let standing = NOW + DAY - feeds::MINTED_AGAIN_WITHIN;
     assert_eq!(
         feeding.feeds.fed(standing).await,
@@ -126,6 +129,30 @@ async fn a_failed_mint_waits_before_it_is_tried_again() {
     let (state, why) = feeding.health(NOW + 300);
     assert_eq!(state, "refused", "{why}");
     assert!(why.contains("delta can't be minted"), "{why}");
+    assert!(why.contains("its command ended"), "it says how: {why}");
+}
+
+#[tokio::test]
+async fn hands_said_at_once_mint_once() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    let (first, second) = tokio::join!(feeding.feeds.fed(NOW), feeding.feeds.fed(NOW));
+    assert_eq!(first, second, "both are fed the one token");
+    assert_eq!(feeding.mints(), 1, "it is minted once");
+}
+
+#[tokio::test]
+async fn a_short_lived_token_is_minted_again_halfway() {
+    let hour = 60 * 60;
+    let feeding = Feeding::printing(&lasting(NOW + hour));
+    feeding.feeds.fed(NOW).await;
+    feeding.feeds.fed(NOW + hour / 2).await;
+    assert_eq!(feeding.mints(), 1, "it isn't minted at every hand");
+    assert_eq!(feeding.health(NOW + hour / 2).0, "answering");
+    let (state, why) = feeding.health(NOW + hour * 3 / 4 + 1);
+    assert_eq!(state, "refused", "a quarter left, health warns");
+    assert!(why.contains("delta runs out within"), "{why}");
+    feeding.feeds.fed(NOW + hour / 2 + 1).await;
+    assert_eq!(feeding.mints(), 2, "it is minted again past halfway");
 }
 
 #[tokio::test]
@@ -140,7 +167,9 @@ async fn a_failed_mint_keeps_the_token_standing() {
         "the token held is fed while it stands, though no new one can be had"
     );
     let (state, why) = feeding.health(short);
-    assert!(why.contains("within the hour"), "{state}: {why}");
+    assert_eq!(state, "refused", "{why}");
+    assert!(why.contains("delta runs out within 60 s"), "{why}");
+    assert!(why.contains("and its mint failed"), "{why}");
 }
 
 #[tokio::test]
@@ -165,7 +194,8 @@ async fn a_token_whose_end_cant_be_read_is_never_fed() {
 #[tokio::test]
 async fn a_feeds_file_that_isnt_taken_feeds_nothing() {
     let feeding = Feeding::printing(&lasting(NOW + DAY));
-    let program = json!(["/bin/sh", "-c", "printf . >> mints"]);
+    let counted = format!("printf . >> '{}'", feeding.mints_file().display());
+    let program = json!(["/bin/sh", "-c", counted]);
     for said in [
         json!({"Delta": {"command": program}}),
         json!({"../delta": {"command": program}}),
@@ -287,4 +317,45 @@ fn a_fed_token_is_written_for_its_folders_group_alone() {
         ["delta"],
         "nothing run out, out of place or half written"
     );
+    let above = folder.path().parent().expect("a parent").join("out");
+    assert!(!above.exists(), "nothing climbs out of the folder");
+}
+
+#[test]
+fn a_token_another_group_would_take_is_never_put_in_place() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let group = fs::metadata(folder.path()).expect("there").gid();
+    let fed = [Fed {
+        name: "delta".to_owned(),
+        token: Key("minted".to_owned()),
+        until: NOW + DAY,
+    }];
+    let why = feeds::write_for(folder.path(), group ^ 1, &fed, NOW).expect_err("refused");
+    assert!(why.contains("set-group bit"), "{why}");
+    let left = fs::read_dir(folder.path()).expect("listed").count();
+    assert_eq!(left, 0, "neither the token nor what was beside it is left");
+}
+
+#[test]
+fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
+    let feeding = Feeding::printing(&lasting(NOW + DAY));
+    let folder = feeding.folder.path();
+    let file = folder.join("lend.json");
+    let said = json!({
+        "vms": [{"prefix": "tern", "budget": "models"}],
+        "budgets": {"models": {"upstream": "relay/models.sock", "host": "models.example",
+                                "paths": ["/v1/messages"], "auth_header": "authorization",
+                                "key": ["/bin/sh", "-c", "printf key"]}},
+    });
+    fs::write(&file, said.to_string()).expect("the lend written");
+    let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
+    let lend = folder.join("lend");
+    let unfed = Lender::new(file.clone(), declarers.clone(), lend.clone(), None);
+    assert!(!unfed.feeds_to("tern-1"), "nothing is fed without feeds");
+    let fed = feeds::Feeds::new(feeding.feeds.file().to_owned(), declarers.clone());
+    let lender = Lender::new(file, declarers, lend.clone(), None).feeding(Some(fed));
+    assert!(lender.feeds_to("tern-1"), "a machine it lends to is fed");
+    assert!(!lender.feeds_to("wren-1"), "one it doesn't lend to isn't");
+    cut(&lend, &Cut::Machine("tern-1".to_owned())).expect("cut");
+    assert!(!lender.feeds_to("tern-1"), "nor one cut off");
 }

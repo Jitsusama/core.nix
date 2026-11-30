@@ -14,9 +14,11 @@
 //! takes it only from there, and only from the machine it borrows from,
 //! and keeps it in memory alone, for
 //! [`crate::lend::lender::HANDED_LASTS`] past the last it was handed.
-//! To a worker, each hand, a budget or a take-back alike, carries the
-//! tokens the lender feeds too ([`crate::lend::lender::feeds`]), which
-//! the worker writes where its node is told to.
+//! To a worker its lend file names and that isn't cut off, each hand, a
+//! budget or a take-back alike, carries the tokens the lender feeds too
+//! ([`crate::lend::lender::feeds`]), which the worker writes where its
+//! node is told to. Feeds ride only a hand said, so while none can be
+//! made (its key not had, its lend file unread) none is fed.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -110,7 +112,13 @@ impl Handing {
                     Err(why) => unhanded(&machine, why, (&mut said_last, &mut said_why), every),
                 };
                 if let Some(mut said) = said {
-                    if feeding && let Some(feeds) = lender.feeds() {
+                    // A mint runs only when a token is due, within its
+                    // command's 30 s, and the hand waits for it. A cut
+                    // machine's take-back is fed nothing.
+                    if feeding
+                        && lender.feeds_to(&machine)
+                        && let Some(feeds) = lender.feeds()
+                    {
                         said.feeds = feeds.fed(jiff::Timestamp::now().as_second()).await;
                     }
                     if saying.send(RunSaid::Hands(said)).is_err() {

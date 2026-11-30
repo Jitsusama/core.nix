@@ -10396,10 +10396,7 @@ mod tests {
             cut(&dir.path().join("lend"), &Cut::Machine("tern".to_owned())).expect("cut");
             let taken = handed_next(&mut said).await;
             assert!(taken.is_taken_back(), "a cut takes it back");
-            assert_eq!(
-                taken.feeds, handed.feeds,
-                "and a take-back feeds as a hand does"
-            );
+            assert!(taken.feeds.is_empty(), "and a cut machine is fed nothing");
         }
     }
 

@@ -633,6 +633,31 @@ impl Lender {
         self.to_hand(machine).map(|to_hand| to_hand.is_some())
     }
 
+    /// Whether `machine` is fed what this machine feeds, beside its hand:
+    /// only while the lend file reads and names one lend for it, and it
+    /// isn't cut off here, so a cut stops its tokens as it stops its
+    /// model calls, and a machine the file doesn't lend to is fed nothing.
+    #[must_use]
+    pub fn feeds_to(&self, machine: &str) -> bool {
+        let Source::File(file, declarers) = &self.source else {
+            return false;
+        };
+        if self.feeds.is_none() || self.cut_off_why(machine).is_some() {
+            return false;
+        }
+        let Ok(written) = raw(file, declarers).and_then(|raw| {
+            serde_json::from_value::<Written>(raw).map_err(|error| unparsed(&error))
+        }) else {
+            return false;
+        };
+        written
+            .vms
+            .iter()
+            .filter(|vm| machine.starts_with(vm.prefix.as_str()))
+            .count()
+            == 1
+    }
+
     /// The key command and the lend [`Self::handing`] hands `machine`,
     /// before the key is had; none where it hands it nothing.
     fn to_hand(&self, machine: &str) -> Result<Option<(Vec<String>, serde_json::Value)>, Unhanded> {
@@ -1753,28 +1778,39 @@ async fn asked(
 async fn key(command: &[String]) -> Result<String, Refusal> {
     printed(command)
         .await
-        .ok_or_else(|| refused(502, "this machine's key for the budget couldn't be had"))
+        .map_err(|_| refused(502, "this machine's key for the budget couldn't be had"))
 }
 
 /// What `command` prints, run from its program named whole within
 /// [`KEY_WITHIN`], where it succeeds and prints one line that can stand
-/// in a request's head; none otherwise, saying nothing of what it
+/// in a request's head; why not otherwise, saying nothing of what it
 /// printed, which may be a secret.
-async fn printed(command: &[String]) -> Option<String> {
-    let (program, words) = command.split_first()?;
-    if !Path::new(program).is_absolute() {
-        return None;
-    }
+async fn printed(command: &[String]) -> Result<String, String> {
+    let Some((program, words)) = command
+        .split_first()
+        .filter(|(program, _)| Path::new(program).is_absolute())
+    else {
+        return Err("its command names no program whole".to_owned());
+    };
     let run = tokio::process::Command::new(program)
         .args(words)
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .kill_on_drop(true)
         .output();
-    let output = tokio::time::timeout(KEY_WITHIN, run).await.ok()?.ok()?;
-    let printed = String::from_utf8(output.stdout).ok()?;
+    let output = tokio::time::timeout(KEY_WITHIN, run)
+        .await
+        .map_err(|_| format!("its command ran past {} s", KEY_WITHIN.as_secs()))?
+        .map_err(|error| format!("its command couldn't be run: {error}"))?;
+    if !output.status.success() {
+        return Err(format!("its command ended {}", output.status));
+    }
+    let printed = String::from_utf8(output.stdout).unwrap_or_default();
     let key = printed.trim_end_matches(['\r', '\n']);
-    (output.status.success() && !key.is_empty() && spoken(key)).then(|| key.to_owned())
+    if key.is_empty() || !spoken(key) {
+        return Err("its command printed nothing that can stand as one line".to_owned());
+    }
+    Ok(key.to_owned())
 }
 
 /// How an answer's body is told apart from what follows it.

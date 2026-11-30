@@ -24,10 +24,13 @@ use crate::lend::{Fed, Key};
 
 /// How long before a token runs out one is minted in its place: time for
 /// a few of the handings said every ten minutes to carry it, and for a
-/// mint that fails to be tried again a while.
+/// mint that fails to be tried again a while. A token lasting less than
+/// twice this is minted again halfway through its life instead, so one
+/// short-lived is never minted at every hand.
 pub const MINTED_AGAIN_WITHIN: i64 = 2 * 60 * 60;
 
-/// How little time left of a token has health say it runs out soon.
+/// How little time left of a token has health say it runs out soon; a
+/// quarter of its life for one lasting less than four times this.
 pub const WARNED_WITHIN: i64 = 60 * 60;
 
 /// How long a mint that failed waits before it is tried again, in seconds.
@@ -61,10 +64,23 @@ pub struct Feeds {
 /// What is held of one feed.
 #[derive(Debug, Default)]
 struct Held {
-    /// Its token, while one was minted.
-    fed: Option<Fed>,
+    /// Its token, while one was minted, and when it was, in seconds since
+    /// the epoch.
+    fed: Option<(Fed, i64)>,
     /// When its last mint failed, in seconds since the epoch, and why.
     failed: Option<(i64, String)>,
+}
+
+impl Held {
+    /// How long the token held has left at `now`; none where none is held.
+    fn left(&self, now: i64) -> Option<i64> {
+        self.fed.as_ref().map(|(fed, _)| fed.until - now)
+    }
+
+    /// The token held's whole life, from its mint to its end.
+    fn life(&self) -> Option<i64> {
+        self.fed.as_ref().map(|(fed, minted)| fed.until - minted)
+    }
 }
 
 impl Feeds {
@@ -123,43 +139,53 @@ impl Feeds {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         held.retain(|name, _| written.contains_key(name));
         held.values()
-            .filter_map(|one| one.fed.clone())
+            .filter_map(|one| one.fed.as_ref().map(|(fed, _)| fed.clone()))
             .filter(|fed| fed.until > now)
             .collect()
     }
 
     /// How the feeds stand at `now`, as the daemon interface's `health`
-    /// names a source: `refused` with why while the file wasn't taken
-    /// when last read, a token held runs out within [`WARNED_WITHIN`], or
-    /// a mint failed with none standing, and `answering` otherwise, with
-    /// when each token held runs out. Only what was last read is told: a
-    /// feed not minted yet, since no worker was handed one, stands as
-    /// answering.
+    /// names a source, the file read afresh: `refused` with why while the
+    /// file isn't taken, a token held runs out soon (within
+    /// [`WARNED_WITHIN`], or a quarter of its life), or a mint failed with
+    /// none standing, and `answering` otherwise, with when each token held
+    /// runs out. A feed not minted yet, since no worker was handed one,
+    /// stands as answering.
     #[must_use]
     pub fn health(&self, now: i64) -> serde_json::Value {
-        let mut why = self
-            .unread
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
+        let written = self.written();
+        let mut why = written
             .as_ref()
+            .err()
             .map(|why| format!("its file isn't taken: {why}"));
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut said = serde_json::Map::new();
-        for (name, one) in held.iter() {
-            let left = one.fed.as_ref().map(|fed| fed.until - now);
+        let named = |name: &String| {
+            written
+                .as_ref()
+                .is_ok_and(|written| written.contains_key(name))
+        };
+        for (name, one) in held.iter().filter(|(name, _)| named(name)) {
+            let left = one.left(now);
+            let warned = one
+                .life()
+                .map_or(WARNED_WITHIN, |life| WARNED_WITHIN.min(life / 4));
+            let failing = one.failed.as_ref().map_or_else(String::new, |(_, failed)| {
+                format!(", and its mint failed: {failed}")
+            });
             match (left, &one.failed) {
                 (Some(left), _) if left <= 0 => {
-                    why.get_or_insert_with(|| format!("{name} has run out"));
+                    why.get_or_insert_with(|| format!("{name} has run out{failing}"));
                 }
-                (Some(left), _) if left < WARNED_WITHIN => {
-                    why.get_or_insert_with(|| format!("{name} runs out within the hour"));
+                (Some(left), _) if left < warned => {
+                    why.get_or_insert_with(|| format!("{name} runs out within {left} s{failing}"));
                 }
                 (None, Some((_, failed))) => {
                     why.get_or_insert_with(|| format!("{name} can't be minted: {failed}"));
                 }
                 _ => {}
             }
-            let until = one.fed.as_ref().map(|fed| fed.until);
+            let until = one.fed.as_ref().map(|(fed, _)| fed.until);
             said.insert(name.clone(), json!({"until": until, "left_s": left}));
         }
         let file = self.file.display().to_string();
@@ -172,17 +198,17 @@ impl Feeds {
     }
 
     /// Whether `name` is minted at `now`: none is held, or the one held
-    /// runs out within [`MINTED_AGAIN_WITHIN`], and no mint failed within
-    /// [`TRIED_AGAIN_AFTER`].
+    /// runs out within [`MINTED_AGAIN_WITHIN`], or half its life where
+    /// that is less, and no mint failed within [`TRIED_AGAIN_AFTER`].
     fn due(&self, name: &str, now: i64) -> bool {
         let held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(one) = held.get(name) else {
             return true;
         };
-        let runs_short = one
-            .fed
-            .as_ref()
-            .is_none_or(|fed| fed.until - now < MINTED_AGAIN_WITHIN);
+        let again = one.life().map_or(MINTED_AGAIN_WITHIN, |life| {
+            MINTED_AGAIN_WITHIN.min(life / 2)
+        });
+        let runs_short = one.left(now).is_none_or(|left| left < again);
         let rested = one
             .failed
             .as_ref()
@@ -202,7 +228,7 @@ impl Feeds {
                     "mycelium: minted the {name} feed, which runs out at {}",
                     stamp(fed.until)
                 );
-                one.fed = Some(fed);
+                one.fed = Some((fed, now));
                 one.failed = None;
             }
             Err(why) => {
@@ -252,9 +278,7 @@ pub fn fits(name: &str) -> bool {
 /// The token `command` mints for `name` at `now`, standing until its own
 /// `exp`; why not, saying nothing of what it printed.
 async fn minted(name: &str, command: &[String], now: i64) -> Result<Fed, String> {
-    let token = super::printed(command)
-        .await
-        .ok_or_else(|| "its command printed no token in time".to_owned())?;
+    let token = super::printed(command).await?;
     let until = runs_out(&token).ok_or_else(|| "its token says no exp".to_owned())?;
     if until <= now {
         return Err(format!("its token ran out at {}", stamp(until)));
@@ -292,8 +316,10 @@ fn stamp(second: i64) -> String {
 /// saying in the log why they can't be written once a change.
 #[derive(Debug)]
 pub struct Writing {
-    folder: PathBuf,
-    /// Why the last tokens fed weren't written, if they weren't.
+    /// The folder, where the node was given one.
+    folder: Option<PathBuf>,
+    /// Why the last tokens fed weren't written, if they weren't; held
+    /// while they are written, so two hands never write at once.
     unwritten: Mutex<Option<String>>,
 }
 
@@ -303,7 +329,17 @@ impl Writing {
     #[must_use]
     pub fn to(folder: PathBuf) -> Self {
         Self {
-            folder,
+            folder: Some(folder),
+            unwritten: Mutex::new(None),
+        }
+    }
+
+    /// Writing nowhere, for a node given no folder, which says so in its
+    /// log once it is fed, rather than dropping what it is fed unsaid.
+    #[must_use]
+    pub fn nowhere() -> Self {
+        Self {
+            folder: None,
             unwritten: Mutex::new(None),
         }
     }
@@ -315,11 +351,14 @@ impl Writing {
         if fed.is_empty() {
             return;
         }
-        let why = write(&self.folder, fed, now).err();
         let mut unwritten = self
             .unwritten
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        let why = match &self.folder {
+            Some(folder) => write(folder, fed, now).err(),
+            None => Some("this node was given no --feeds-dir".to_owned()),
+        };
         match (&why, unwritten.as_ref()) {
             (Some(why), said) if said != Some(why) => {
                 eprintln!("mycelium: what this machine is fed isn't written: {why}");
@@ -334,53 +373,83 @@ impl Writing {
 /// Writes each of `fed` standing at `now` into `folder`, as a file of its
 /// name readable by the folder's group, through a file beside it renamed
 /// into place, so a reader never meets half a token. A token already
-/// written is left as it is. A feed named as no file may be, or one run
-/// out, is passed over, and one fed no more is left to run out.
+/// written for that group is left as it is. A feed named as no file may
+/// be, or one run out, is passed over, and one fed no more is left to
+/// run out. One that can't be written never stops the rest.
 ///
 /// # Errors
 ///
-/// When a token can't be written, or is written to a group other than
-/// the folder's, so the folder's readers can't read it: the folder needs
-/// its set-group bit for that, as `2750` gives it.
+/// When a token can't be written, or would be written to a group other
+/// than the folder's, so the folder's readers couldn't read it: the
+/// folder needs its set-group bit for that, as `2750` gives it, and
+/// without it nothing is put in place.
 pub fn write(folder: &Path, fed: &[Fed], now: i64) -> Result<(), String> {
     let group = fs::metadata(folder)
         .map_err(|error| format!("{} can't be looked at: {error}", folder.display()))?
         .gid();
-    for one in fed.iter().filter(|one| fits(&one.name) && one.until > now) {
-        let file = folder.join(&one.name);
-        if fs::read(&file).is_ok_and(|held| held == one.token.0.as_bytes()) {
-            continue;
-        }
-        let beside = folder.join(format!("{}.new", one.name));
-        let written = written_beside(&beside, one.token.0.as_bytes())
-            .and_then(|()| fs::rename(&beside, &file));
-        written.map_err(|error| format!("{} can't be written: {error}", file.display()))?;
-        let mine = fs::metadata(&file)
-            .map_err(|error| error.to_string())?
-            .gid();
-        if mine != group {
-            return Err(format!(
-                "{} is written to the group {mine}, not its folder's, {group}, so the folder's \
-                 readers can't read it; give the folder its set-group bit",
-                file.display()
-            ));
-        }
+    write_for(folder, group, fed, now)
+}
+
+/// Writes as [`write`] does, for the readers of `group`.
+pub(super) fn write_for(folder: &Path, group: u32, fed: &[Fed], now: i64) -> Result<(), String> {
+    let unwritten: Vec<String> = fed
+        .iter()
+        .filter(|one| fits(&one.name) && one.until > now)
+        .filter_map(|one| written_one(folder, group, one).err())
+        .collect();
+    if unwritten.is_empty() {
+        Ok(())
+    } else {
+        Err(unwritten.join("; "))
     }
-    Ok(())
+}
+
+/// Writes `one` into `folder` for the readers of `group`, leaving nothing
+/// beside it where it can't.
+fn written_one(folder: &Path, group: u32, one: &Fed) -> Result<(), String> {
+    let file = folder.join(&one.name);
+    let held = fs::metadata(&file).is_ok_and(|held| held.gid() == group)
+        && super::plain_file::read(&file).is_ok_and(|held| held == one.token.0.as_bytes());
+    if held {
+        return Ok(());
+    }
+    // Hidden, as no feed's name is, so it never takes a feed's place.
+    let beside = folder.join(format!(".{}.new", one.name));
+    let written = written_beside(&beside, one.token.0.as_bytes()).and_then(|mine| {
+        if mine == group {
+            fs::rename(&beside, &file).map_err(|error| error.to_string())
+        } else {
+            Err(format!(
+                "it would take the group {mine}, not its folder's, {group}, so the folder's \
+                 readers couldn't read it; give the folder its set-group bit"
+            ))
+        }
+    });
+    written.map_err(|why| {
+        let _ = fs::remove_file(&beside);
+        format!("{} can't be written: {why}", file.display())
+    })
 }
 
 /// Writes `token` alone to `file`, made anew, readable by its owner and
-/// group alone.
-fn written_beside(file: &Path, token: &[u8]) -> std::io::Result<()> {
+/// group alone; the group it took.
+fn written_beside(file: &Path, token: &[u8]) -> Result<u32, String> {
     let _ = fs::remove_file(file);
     let mut opened = fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(0o640)
-        .open(file)?;
+        .open(file)
+        .map_err(|error| error.to_string())?;
     // Set after opening, since the process's mask may have taken the
     // group's read away.
-    opened.set_permissions(fs::Permissions::from_mode(0o640))?;
-    opened.write_all(token)?;
-    opened.sync_all()
+    opened
+        .set_permissions(fs::Permissions::from_mode(0o640))
+        .and_then(|()| opened.write_all(token))
+        .and_then(|()| opened.sync_all())
+        .map_err(|error| error.to_string())?;
+    opened
+        .metadata()
+        .map(|made| made.gid())
+        .map_err(|error| error.to_string())
 }

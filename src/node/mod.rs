@@ -2968,8 +2968,9 @@ struct Shared<S> {
     stimuli: Option<PathBuf>,
     /// The machine this one borrows model calls from, if any.
     lends_from: Option<Arc<str>>,
-    /// Where the tokens that machine feeds this one are written, if any.
-    feeds_to: Option<Arc<crate::lend::lender::feeds::Writing>>,
+    /// Where the tokens that machine feeds this one are written: nowhere,
+    /// said once in the log, where the node is given no folder.
+    feeds_to: Arc<crate::lend::lender::feeds::Writing>,
     /// What this machine lends the machines it made, if it lends any.
     lender: Option<Arc<crate::lend::lender::Lender>>,
     /// What the machine this one borrows from handed it to lend its own
@@ -3155,7 +3156,7 @@ impl<S: Clone> Clone for Shared<S> {
             receptors: self.receptors.clone(),
             stimuli: self.stimuli.clone(),
             lends_from: self.lends_from.clone(),
-            feeds_to: self.feeds_to.clone(),
+            feeds_to: Arc::clone(&self.feeds_to),
             lender: self.lender.clone(),
             handed: Arc::clone(&self.handed),
             gates: self.gates.clone(),
@@ -4735,8 +4736,10 @@ impl<S: Store> Shared<S> {
             receptors: held,
             stimuli,
             lends_from: lends_from.map(Into::into),
-            feeds_to: feeds_to
-                .map(|folder| Arc::new(crate::lend::lender::feeds::Writing::to(folder))),
+            feeds_to: Arc::new(feeds_to.map_or_else(
+                crate::lend::lender::feeds::Writing::nowhere,
+                crate::lend::lender::feeds::Writing::to,
+            )),
             lender,
             handed: Arc::new(crate::lend::lender::Lender::handed()),
             gates,
@@ -6571,9 +6574,7 @@ impl<S: Store> Shared<S> {
             ));
         }
         let fed = std::mem::take(&mut hands.feeds);
-        if let Some(writing) = &self.feeds_to {
-            writing.take(&fed, jiff::Timestamp::now().as_second());
-        }
+        self.feeds_to.take(&fed, jiff::Timestamp::now().as_second());
         let held = self.handed.lends();
         // What isn't a lend replaces what was handed with nothing, so it
         // fails closed, said once as it goes rather than each time after.
