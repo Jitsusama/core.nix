@@ -11,6 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
+use super::folders::sent_since;
 use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
@@ -37,6 +38,8 @@ struct Held {
     linked: BTreeMap<String, i64>,
     /// When a link with each machine was last let in.
     admitted: BTreeMap<String, i64>,
+    /// The messages held back from each machine, kept for its next link.
+    kept_back: BTreeMap<String, BTreeSet<String>>,
     /// When each machine's links ended, every one kept.
     links_ended: BTreeMap<String, Vec<i64>>,
     /// Why each machine's last link was refused, until one was admitted.
@@ -388,6 +391,21 @@ impl Store for Memory {
 
     fn admitted_at(&self, machine: &str) -> Option<i64> {
         self.held().admitted.get(machine).copied()
+    }
+
+    fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String> {
+        let mut held = self.held();
+        let ids = held.kept_back.entry(machine.to_owned()).or_default();
+        ids.retain(|id| sent_since(id, since));
+        ids.clone()
+    }
+
+    fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {
+        let kept = ids.iter().filter(|id| sent_since(id, since)).cloned();
+        self.held()
+            .kept_back
+            .insert(machine.to_owned(), kept.collect());
+        Ok(())
     }
 
     fn mark_admitted(&self, machine: &str, at: i64) -> io::Result<()> {
