@@ -504,6 +504,15 @@ struct Counts {
     /// What the counts were when last said, but for how many connections
     /// were taking requests.
     said_as: Held<[u64; 9]>,
+    /// Plain bodies the relay coded, so what coding saved the uplink reads
+    /// from its journal: how many, their bytes plain and coded, and how
+    /// many the origin refused coded and took plain.
+    coded: AtomicU64,
+    coded_from: AtomicU64,
+    coded_to: AtomicU64,
+    refused_coded: AtomicU64,
+    /// What the coding counts were when last said.
+    coding_said_as: Held<[u64; 4]>,
 }
 
 impl Counts {
@@ -513,6 +522,45 @@ impl Counts {
         if let Some(line) = self.line() {
             eprintln!("{line}");
         }
+        if let Some(line) = self.coding_line() {
+            eprintln!("{line}");
+        }
+    }
+
+    /// A plain body of `from` bytes coded as `to`.
+    fn coded(&self, from: usize, to: usize) {
+        self.coded.fetch_add(1, Ordering::Relaxed);
+        self.coded_from
+            .fetch_add(u64::try_from(from).unwrap_or(u64::MAX), Ordering::Relaxed);
+        self.coded_to
+            .fetch_add(u64::try_from(to).unwrap_or(u64::MAX), Ordering::Relaxed);
+    }
+
+    /// What coding has done, said on a line of its own so the counts' line
+    /// reads as it did, or none when none has moved since it last was.
+    fn coding_line(&self) -> Option<String> {
+        let now = [
+            &self.coded,
+            &self.coded_from,
+            &self.coded_to,
+            &self.refused_coded,
+        ]
+        .map(|count| count.load(Ordering::Relaxed));
+        {
+            let mut said_as = self
+                .coding_said_as
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if *said_as == now {
+                return None;
+            }
+            *said_as = now;
+        }
+        let [coded, from, to, refused] = now;
+        Some(format!(
+            "model-relay: {coded} plain bodies coded, {from} bytes going as {to}; {refused} of \
+             them refused coded and sent plain"
+        ))
     }
 
     /// The counts as said, or none when none has moved since they last
@@ -1940,11 +1988,13 @@ impl Relay {
         // A plain body goes coded, as pi codes its own; the origin refusing
         // the coding has the plain one go after it, once.
         if let Some((coded_parts, coded_whole)) = coded(&parts, &whole).await {
+            self.counts.coded(whole.len(), coded_whole.len());
             match self.carry(&coded_parts, &coded_whole, lends).await {
                 Ok((answer, on_the_way))
                     if answer.status() == StatusCode::UNSUPPORTED_MEDIA_TYPE =>
                 {
                     on_the_way.end();
+                    self.counts.refused_coded.fetch_add(1, Ordering::Relaxed);
                     eprintln!(
                         "model-relay: the origin refused a body the relay coded, so it goes \
                          again plain"
@@ -3331,6 +3381,33 @@ mod tests {
             !goes_once_more(&begun_broken) && fails_the_path(&begun_broken),
             "a request a protocol error's goodbye had begun was read as left out of it: {}",
             with_causes(&begun_broken)
+        );
+    }
+
+    #[test]
+    fn what_coding_did_is_said_apart_once_each_time_it_moves() {
+        let counts = Counts::default();
+        assert_eq!(counts.coding_line(), None, "coding that never ran was said");
+        counts.coded(3000, 1000);
+        counts.coded(600, 200);
+        counts.refused_coded.store(1, Ordering::Relaxed);
+        assert_eq!(
+            counts.coding_line().as_deref(),
+            Some(
+                "model-relay: 2 plain bodies coded, 3600 bytes going as 1200; 1 of them refused \
+                 coded and sent plain"
+            ),
+            "what coding did wasn't said as its counts read"
+        );
+        assert_eq!(
+            counts.coding_line(),
+            None,
+            "coding that hadn't moved was said again"
+        );
+        assert_eq!(
+            counts.line(),
+            None,
+            "coding alone moved the counts' own line"
         );
     }
 
