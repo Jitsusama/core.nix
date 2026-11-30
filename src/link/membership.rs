@@ -268,6 +268,20 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_older_hello_takes_no_patches() {
+        // Proves a hello from a build before patches, which names none,
+        // reads as taking none, so it is sent each presence whole.
+        let mut older =
+            serde_json::to_value(realm("work", "kestrel").hello()).expect("a hello is written");
+        let said = older
+            .as_object_mut()
+            .and_then(|fields| fields.remove("patches"));
+        assert_eq!(said, Some(serde_json::Value::Bool(true)));
+        let older: Hello = serde_json::from_value(older).expect("an older hello is read");
+        assert!(!older.patches, "{older:?}");
+    }
+
     fn realm(name: &str, machine: &str) -> Realm {
         Realm {
             name: name.to_owned(),

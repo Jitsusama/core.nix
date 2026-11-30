@@ -1821,7 +1821,11 @@ impl<S: Store> End<S> {
     }
 
     /// Takes `frame` as [`Self::take`] does, a patch weighed as the
-    /// presence it stands for, made whole ([`patch::Heard`]).
+    /// presence it stands for, made whole ([`patch::Heard`]). One that
+    /// can't be made whole ends the link as a line unread does, since
+    /// the two ends no longer agree on its session: the redial begins
+    /// afresh and sends every presence whole, rather than leave that
+    /// one as it last stood here.
     async fn hear(
         &mut self,
         frame: Frame,
@@ -1829,11 +1833,10 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         match self.heard_bodies.whole(frame) {
             Ok(frame) => self.take(frame, writing).await,
-            Err(why) => {
-                self.hearing.heard = now();
-                eprintln!("mycelium: {} sent {why}, which is dropped", self.other);
-                Ok(())
-            }
+            Err(why) => Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{} sent {why}", self.other),
+            )),
         }
     }
 
@@ -3908,7 +3911,8 @@ mod tests {
 
     /// A machine of the work realm, as [`Realm`] but taking no patches, so
     /// a test reading a link's own lines reads each presence whole; a test
-    /// of patches says it takes them ([`patching`]).
+    /// of patches says it takes them ([`patching`]), and two ends a test
+    /// runs take them as nodes do ([`sharing_end`]).
     #[derive(Debug, Clone)]
     struct Whole(Realm);
 
@@ -3932,12 +3936,17 @@ mod tests {
         })
     }
 
+    /// `machine` of the work realm as a node runs it, taking patches.
+    fn member(machine: &str) -> Realm {
+        Realm {
+            name: "work".to_owned(),
+            machine: machine.to_owned(),
+        }
+    }
+
     /// What `machine` of the work realm says, taking patches.
     fn patching(machine: &str) -> Hello {
-        Hello {
-            patches: true,
-            ..realm(machine).hello()
-        }
+        member(machine).hello()
     }
 
     /// Skiff's end of a link run over a pipe, on `store`, its connection
@@ -4408,7 +4417,7 @@ mod tests {
     }
 
     /// Runs `machine`'s end of a link over `pipe`, sharing the quests kept
-    /// in `shares`.
+    /// in `shares`, as a node does, patches and all.
     fn sharing_end(
         store: &Memory,
         machine: &'static str,
@@ -4420,7 +4429,7 @@ mod tests {
         tokio::spawn(async move {
             run(
                 store,
-                &realm(machine),
+                &member(machine),
                 connection(reading, writing),
                 shares,
                 None,
@@ -4817,13 +4826,21 @@ mod tests {
             "its leases go as a presence's do"
         );
 
+        // A tick the pace holds back, then a move: the patch is of what
+        // moved since the last send, so it carries the held tick too.
+        skiff.start_here(
+            "16V6F4",
+            body("2026-11-28T18:01:05Z", Some("reading")),
+            true,
+        );
         tokio::time::advance(paced::PACE).await;
-        skiff.start_here("16V6F4", body("2026-11-28T18:01:00Z", None), true);
+        skiff.start_here("16V6F4", body("2026-11-28T18:01:05Z", None), true);
         let moved = heard_until(&mut lines, |frame| patch_of(frame, "16V6F4")).await;
         assert!(
             matches!(moved.last(), Some(Frame::Patch { set, unset, .. })
-                if set.is_empty() && unset == &["doing".to_owned()]),
-            "a field gone goes by its name alone: {moved:?}"
+                if Value::Object(set.clone()) == json!({"at": "2026-11-28T18:01:05Z"})
+                    && unset == &["doing".to_owned()]),
+            "a field gone goes by its name, beside the tick held back: {moved:?}"
         );
         assert!(
             !ticked
@@ -4834,22 +4851,45 @@ mod tests {
         );
     }
 
-    /// Runs `machine`'s end of a link over `pipe` as a node's does, taking
-    /// patches.
-    fn patching_end(
-        store: &Memory,
-        machine: &'static str,
-        pipe: DuplexStream,
-    ) -> tokio::task::JoinHandle<io::Result<Ending>> {
-        let store = store.clone();
-        let (reading, writing) = tokio::io::split(pipe);
-        let membership = Realm {
-            name: "work".to_owned(),
-            machine: machine.to_owned(),
-        };
-        tokio::spawn(async move {
-            run(store, &membership, connection(reading, writing), None, None).await
-        })
+    #[tokio::test]
+    async fn a_patch_that_cant_be_made_whole_ends_the_link_to_begin_afresh() {
+        // Proves a patch of a session this end never heard ends the link,
+        // so the redial sends every presence whole again, rather than
+        // leave that session as it last stood here.
+        let skiff = Memory::default();
+        let (skiff_end, _far_reading, mut far_writing) = skiff_over(skiff, |c| c, None);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(patching("kestrel")),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Patch {
+                    session: "16V6F4".to_owned(),
+                    set: serde_json::Map::from_iter([(
+                        "at".to_owned(),
+                        json!("2026-11-28T18:01:00Z"),
+                    )]),
+                    unset: Vec::new(),
+                    leases: None,
+                    held: None,
+                    started_by: None,
+                },
+            ],
+        )
+        .await;
+        let ended = tokio::time::timeout(PATIENCE, skiff_end)
+            .await
+            .expect("skiff's end ends")
+            .expect("skiff's end runs");
+        let error = ended.expect_err("a patch unmade ends the link");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "{error}");
+        assert!(
+            error.to_string().contains("never heard"),
+            "it says why: {error}"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -4865,10 +4905,7 @@ mod tests {
             true,
         );
         let (near, far) = tokio::io::duplex(1 << 16);
-        let _ends = (
-            patching_end(&skiff, "skiff", near),
-            patching_end(&kestrel, "kestrel", far),
-        );
+        let _ends = (end(&skiff, "skiff", near), end(&kestrel, "kestrel", far));
         let carried = |store: &Memory| {
             store
                 .presences()
@@ -4894,6 +4931,12 @@ mod tests {
 
         kestrel.start_here("lane", json!({"session": "lane"}), false);
         until(&skiff, |store| carried(store).is_none()).await;
+        // The pass that sent the move kept its tally before the end went.
+        let tally = kestrel.tally("skiff").expect("kestrel's link kept a tally");
+        assert!(
+            tally.kinds.contains_key("Patch"),
+            "the move crossed as a patch: {tally:?}"
+        );
     }
 
     #[tokio::test(start_paused = true)]

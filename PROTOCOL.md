@@ -337,10 +337,11 @@ same code, each line a JSON value:
    as in a `Presence`. A field that moved goes whole, so a tick goes as
    its `at` alone. The end keeps, of each session, the body last heard
    over the link, until it ends, and makes each patch whole against it
-   before weighing it as the presence it stands for; it drops a patch
-   of a session it holds no body of, saying so on its standard error.
-   Both ends begin with no bodies at each link, so a session's first
-   presence over a link always goes whole.
+   before weighing it as the presence it stands for. A patch of a
+   session it holds no body of ends the link, as a line unread does,
+   since the two ends no longer agree on it. Both ends begin with no
+   bodies at each link, so a session's first presence over a link
+   always goes whole, and the redial sends every one whole again.
 5. `{"Ended": {"session"}}`: a session of the sending end's machine has
    ended.
 6. `{"Share": say}`: talk about shared quests, as below. An end that
