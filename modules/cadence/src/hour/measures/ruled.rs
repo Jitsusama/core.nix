@@ -920,21 +920,50 @@ fn uncarded(text: &str) -> String {
 /// double quotes or backticks put by its quotes around three dots, so no
 /// claim inside one is read and no stop inside one ends a sentence. A
 /// quote left open is put back as written, since a stray quote mark would
-/// otherwise hide every claim after it. A double quote or backslash after
-/// a backslash, as a JSON line's `\"`, is text and neither opens nor
-/// closes a quote, so a claim quoted inside a ledger line passed on stays
-/// quoted. In a backtick span a backslash is plain text, as code spans
-/// read it, so a span ending in one still closes.
+/// otherwise hide every claim after it. Inside a double-quoted span, as a
+/// JSON string, a double quote or backslash after a backslash is the
+/// span's text and doesn't close it, so a claim quoted inside a ledger
+/// line passed on stays quoted. Outside one, an escaped `\"` is a quote
+/// mark of its own, opened and closed by its like, so the line's words
+/// passed on without their outer quotes still quote the claim. In a code
+/// span a backslash is plain text, so a span ending in one closes. A
+/// prose quote ending in a backslash runs on to the next quote mark.
 fn unquoted(text: &str) -> String {
     let mut plain = String::new();
+    // A span opened by an escaped mark is marked opened by its backslash.
     let mut open: Option<(char, char, String)> = None;
     let mut chars = text.chars().peekable();
     while let Some(c) = chars.next() {
-        if c == '\\' && !open.as_ref().is_some_and(|(opened, _, _)| *opened == '`') {
-            let escaped = chars.next_if(|next| ['"', '\\'].contains(next));
-            let into = open.as_mut().map_or(&mut plain, |(_, _, quote)| quote);
-            into.push(c);
-            into.extend(escaped);
+        if c == '\\'
+            && let Some(mark) = chars.next_if_eq(&'"')
+        {
+            let opens = chars.peek().is_some_and(|next| !next.is_whitespace());
+            match open.as_mut() {
+                Some(('\\', ..)) => {
+                    plain.push_str("\"...\"");
+                    open = None;
+                }
+                // In a double-quoted span it's the span's text; in a code
+                // span or a curly quote, text too.
+                Some((_, _, quote)) => {
+                    quote.push(c);
+                    quote.push(mark);
+                }
+                None if opens => open = Some((c, mark, String::new())),
+                None => {
+                    plain.push(c);
+                    plain.push(mark);
+                }
+            }
+            continue;
+        }
+        if let Some(('"', _, quote)) = open.as_mut()
+            && c == '\\'
+        {
+            // An escaped backslash is the span's text, so the mark after
+            // it still closes the span.
+            quote.push(c);
+            quote.extend(chars.next_if_eq(&'\\'));
             continue;
         }
         // A mark with a space or nothing after it opens no quote, as the
@@ -960,8 +989,11 @@ fn unquoted(text: &str) -> String {
             },
         }
     }
-    if let Some((opened, _, quote)) = open {
+    if let Some((opened, close, quote)) = open {
         plain.push(opened);
+        if opened == '\\' {
+            plain.push(close);
+        }
         plain.push_str(&quote);
     }
     plain
