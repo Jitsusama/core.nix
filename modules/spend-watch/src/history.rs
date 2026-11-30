@@ -1809,6 +1809,38 @@ mod tests {
         assert!(!from.exists(), "the file moved stayed where it was");
     }
 
+    // A dangling link in a move's way is refused as a file would be, by the
+    // kernel's move and the looked one alike, and stays as it was.
+    #[test]
+    fn a_move_never_replaces_a_dangling_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("history.db");
+        let to = dir.path().join("history.db.schema-0");
+        fs::write(&from, "kept").unwrap();
+        std::os::unix::fs::symlink(dir.path().join("gone"), &to).unwrap();
+        for (way, moved) in [
+            ("kernel", move_new(&from, &to)),
+            ("looked", move_looked(&from, &to)),
+        ] {
+            let why = moved.expect_err("a move replaced a dangling link");
+            assert_eq!(
+                why.kind(),
+                std::io::ErrorKind::AlreadyExists,
+                "the {way} move said a link in its way as {why}"
+            );
+        }
+        assert!(
+            to.symlink_metadata()
+                .is_ok_and(|link| link.file_type().is_symlink()),
+            "the link in the way didn't stay"
+        );
+        assert_eq!(
+            fs::read_to_string(&from).unwrap(),
+            "kept",
+            "the file to move didn't stay"
+        );
+    }
+
     // A put-back that finds another's history where it was keeps the one it
     // moved where it is, and says so, rather than replacing the other.
     #[test]
@@ -1940,9 +1972,11 @@ mod tests {
         let mode = |bits| fs::set_permissions(&held, fs::Permissions::from_mode(bits)).unwrap();
         mode(0o555);
         // Where a folder's mode doesn't bind, as for root, nothing fails
-        // to move, so there's nothing here to show.
+        // to move, so there's nothing here to show, which it says rather
+        // than passing unread.
         if fs::write(held.join("probe"), "").is_ok() {
             mode(0o755);
+            eprintln!("skipped: this user writes into a folder whose mode says it can't");
             return;
         }
         let opened = History::open(&path);
