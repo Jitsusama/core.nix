@@ -38,7 +38,7 @@ from typing import TYPE_CHECKING, TypeGuard
 
 import launcher_on_niri
 import pytest
-from launcher_on_niri import layout_now, placed
+from launcher_on_niri import CLOCKED, RESTS, SPARE, layout_now, placed
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -58,18 +58,6 @@ IDLE, DOZES, POSED = 30.0, 60, 2
 # How long the cat's stretch holds as the lock lets go: about half a second, and no less than
 # a glance, nor so long that it's in the way of the keys pressed next.
 STRETCHES = (0.3, 1.0)
-# How long the keys rest on a column before the cat walks there
-# (modules/margin-cat/MarginCatScreen.qml), and the longest the shell may take to sync and
-# render one of its frames, a quarter of a frame at 60, so its own work never costs one.
-RESTS = 2.0
-# How long before the keys rest a case that must beat them sends its keys back by, for the
-# shell to hear them on a loaded builder.
-SPARE = 0.5
-# How far, in ms, the shell's date of a scroll may fall before the keys that set it off were
-# sent, both read from the one wall clock. niri says how long ago it began to a fraction of a
-# millisecond, but the shell's clock, which it takes that from, reads in whole ones, up to one
-# short; the other is room for the clocks' reads on either side.
-CLOCKED = 2
 # The shortest of a walk's beats, its crouch, in ms: a frame of the nested niri's longer than
 # it may hide it.
 SHORTEST_BEAT = 110

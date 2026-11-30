@@ -456,9 +456,21 @@ PanelWindow {
             // window from where it's drawn (walkOnTo, Carried.caught). A
             // play plays on, as before: a key ends one (stroll), but for
             // a puppy's visit, which ends where niri carries its window
-            // away (takeMoved).
+            // away (takeMoved), or as the keys leave that window.
+            // The keys gone from the window it visits over end the visit
+            // now, in the turn that heard them go, before any move of
+            // that window heard in the same turn is taken, not as the
+            // scene moves on a turn or two later (endStroll, then sits'
+            // beat): one word of niri's can carry both the focus and the
+            // move, and a move taken first cut a visit the keys had
+            // already ended (margin-cat-plays-on-niri-test.py's column
+            // moved past). The visit over, the move catches its walk home
+            // or carries it, as it would any walk or seat.
+            if (going?.kind === "puppy" && wanted !== sat)
+                visitEnds();
             takeMoved(saw, true);
-            if (going !== null || !resting.running || wanted !== waitingOn) {
+            const restarts = going !== null || !resting.running || wanted !== waitingOn;
+            if (restarts) {
                 // Its wander forgotten a moment later, outside this
                 // change of `there`, which forgetting it changes again.
                 Qt.callLater(endStroll);
@@ -483,6 +495,12 @@ PanelWindow {
         const tiles = tilesOf(space?.id);
         const moved = Carried.moveTaken(saw, tiles, movingAs(seated));
         if (moved?.how === "cuts") {
+            // Whether the keys were still on the window it visited over,
+            // as the shell had heard them: only a window scrolled wholly
+            // off under them cuts a visit so (follow, with no seat), since
+            // the keys leaving end it before a move heard with them is
+            // taken (follow's last branch).
+            cutVisit = { window: moved.on, at: Date.now(), keysOn: wanted === moved.on };
             tell("puppy");
             halt();
             // The screen read through `present`, since an event woke
@@ -656,6 +674,12 @@ PanelWindow {
     // a move, a leave or a drop does (walks, halt). Named, not a flag, so
     // keys back on another window never read it as held short of theirs.
     property var heldShortOn: null
+    // The window niri carried away as it last cut a puppy's visit
+    // (takeMoved, Carried.moveTaken), and when on the wall clock, or null
+    // for none, which it says in its reports (say). A visit already over
+    // rides its window the same way (carried), so a check can't tell the
+    // two apart by where the cat goes.
+    property var cutVisit: null
     // Under the launcher's card it draws none of the ride, as it draws no
     // walk (stilled, below), apart from one his hand set off, which runs
     // on as his walks do; every other is put at its place as the card
@@ -1136,6 +1160,31 @@ PanelWindow {
         sits();
     }
 
+    // The puppy's visit is his being away, so a key ends it, as does the
+    // keys going to another column (follow): the puppy fades where it is
+    // and the cat sits from where it's got to, never playing on while he
+    // types and wanting every tile. With nowhere to walk to, as niri says
+    // its column nowhere for a moment, the visit still ends where it is.
+    // With the keys gone to another column, it goes back over the window
+    // it sat on, and follow()'s rest sends it on once they rest there, as
+    // after any play, never at once to a column the focus passed through.
+    // Dozing off is still his being away, so the visit plays on.
+    function visitEnds(): void {
+        const home = wanted === sat ? there : seat(tile(sat));
+        const cut = going?.kind === "puppy" && window.scene.lively !== "asleep";
+        if (cut && !(wanted !== sat && home !== null && placedAt(home))) {
+            walkTo(true, null, home);
+            if (going !== null && going.kind !== "puppy" && wanted !== sat) {
+                goingTo = sat;
+                under = tile(sat);
+            }
+        }
+        if (cut && going?.kind === "puppy") {
+            tell("puppy");
+            halt();
+        }
+    }
+
     // A stroll's walk, where the scene says, taken only by the screen
     // whose cat sits still over the column the keys are in: a few
     // cells along the margin, then back over it, each with a thought and a
@@ -1144,28 +1193,7 @@ PanelWindow {
     function stroll(to: string): void {
         if (to === "") {
             handsBack = false;
-            // The puppy's visit is his being away, so a key ends it: the
-            // puppy fades where it is and the cat sits from where it's got
-            // to, never playing on while he types and wanting every tile.
-            // With nowhere to walk to, as niri says its column nowhere for
-            // a moment, the visit still ends where it is. With the keys gone
-            // to another column, it goes back over the window it sat on, and
-            // follow()'s rest sends it on once they rest there, as after any
-            // play, never at once to a column the focus passed through.
-            // Dozing off is still his being away, so the visit plays on.
-            const home = wanted === sat ? there : seat(tile(sat));
-            const cut = going?.kind === "puppy" && window.scene.lively !== "asleep";
-            if (cut && !(wanted !== sat && home !== null && placedAt(home))) {
-                walkTo(true, null, home);
-                if (going !== null && going.kind !== "puppy" && wanted !== sat) {
-                    goingTo = sat;
-                    under = tile(sat);
-                }
-            }
-            if (cut && going?.kind === "puppy") {
-                tell("puppy");
-                halt();
-            }
+            visitEnds();
             if (strolled !== null) {
                 roams = true;
                 strolled = null;
@@ -1851,6 +1879,11 @@ PanelWindow {
             // way, as `scrolled` tells of a scroll.
             columnMoved: columnBegan === null ? null : Math.round(Date.now() - columnBegan),
             slides: window.slideMs,
+            // The window whose carrying away last cut a puppy's visit,
+            // when, and whether the keys were on it as the shell had heard
+            // them, null for none, so a check can tell a ride that cut a
+            // visit from one after a visit already over.
+            cutVisit: window.cutVisit,
             // Whether it's held still under the launcher's card, which
             // what Joel's hand set off never is.
             stilled: window.stilled && !window.byHand,

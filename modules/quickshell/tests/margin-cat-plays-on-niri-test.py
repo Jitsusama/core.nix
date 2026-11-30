@@ -10,22 +10,28 @@ and draws a frame each way, plays in place once they stop, and once they've been
 a hop that rises and lands where it sat, a wander a few cells along the margin, a key
 ending it at once, the cat walking back, and a ball of yarn batted off and a pounce on
 nothing, each shown whole and each walking it back after, and the puppy's visit, the cat
-hopping where it sits and riding its window as a column moved past it cuts the visit. How a
-hop, the yarn, a pounce and the puppy move is held in Qt's engine too
-(modules/margin-cat/tests/margin-cat-games.qml and margin-cat-puppy.qml). Each case asks the
-shell for the play it watches, so none waits on chance.
+hopping where it sits, and riding its window as a column moved past it after the keys' going
+ended the visit. How a hop, the yarn, a
+pounce and the puppy move is held in Qt's engine too (modules/margin-cat/tests/margin-cat-games.qml
+and margin-cat-puppy.qml). Each case asks the shell for the play it watches, so none waits on
+chance.
+
+Long because every case shares the one shell, started with the cat's quick pauses and scenes,
+and the readers of what it reports and of the cat's story; the case of a carried visit could
+go to a check of its own, which would start a second shell and carry those readers twice.
 """
 
 from __future__ import annotations
 
 import json
 import time
+import warnings
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
 import launcher_on_niri
 import pytest
-from launcher_on_niri import layout_now, placed
+from launcher_on_niri import CLOCKED, RESTS, SPARE, layout_now, placed
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
@@ -89,17 +95,9 @@ HEARS = timedelta(seconds=10)
 HOPPING = {"pouncing", "leaping", "tucked", "falling"}
 PLAYS = timedelta(seconds=20)
 POLL = 0.05
-# How long the keys rest on a column before the cat walks there
-# (modules/margin-cat/MarginCatScreen.qml), as margin-cat-on-niri-test.py has it.
-RESTS = 2.0
-# How long before the keys rest a case that must beat them sends its keys back by, for the
-# shell to hear them on a loaded builder.
-SPARE = 0.5
-# How far, in ms, the shell's date of a column's move may fall before the keys that set it off
-# were sent, both read from the one wall clock. niri says how long ago it began to a fraction
-# of a millisecond, but the shell's clock, which it takes that from, reads in whole ones, up to
-# one short; the other is room for the clocks' reads on either side.
-CLOCKED = 2
+# How the cat's report dates the motion that carries its window: when on the wall clock it
+# began, how long before the report, and what to call it in a failure and the run's warning.
+COLUMN = ("columnBegan", "columnMoved", "niri's move of its column")
 
 
 @pytest.fixture(scope="module")
@@ -658,20 +656,12 @@ def moved_from(shell: Shell, window: Json, left: float) -> Json:
         time.sleep(POLL)
 
 
-def test_a_cut_puppy_visit_rides_a_column_moved_past_it(shell: Shell) -> None:
-    """Its window slid aside mid-visit for a column moved past it, the cat rides with it.
+def side_by_side(shell: Shell) -> tuple[Json, Json, Json, Json]:
+    """Open two columns of half the screen, side by side, the keys and the cat on the left one.
 
-    niri carrying the cat's window away cuts the puppy's visit, and the cat goes to its seat
-    on that window on niri's spring as it slides, never sat there at once ahead of it nor
-    left on the air where the window was (MarginCatScreen.qml's follow, Carried.visitCut).
-    niri says that slide as the column's move (modules/niri/tiled-positions.patch's
-    ColumnMove), which move-column-left gives the column it swaps past. Qt's engine holds
-    which word is heard and where the cat goes; here, only that niri's word reaches it,
-    unless the shell heard of the move only once niri's spring was done, as a loaded
-    builder's can, which its report says.
-
-    Both columns are half the screen and niri centres no column, so neither the focus nor
-    the move scrolls the strip: only the column's move carries the cat's window.
+    It gives both windows, where the cat sits, and how niri lays the left one out. Neither
+    column is centred and both are wholly on the screen, so neither a focus nor a move between
+    them scrolls the strip.
     """
     first = shell.opened("a column a cut visit rides with")
     second, _ = sitting_over(shell, "a column moved past a cut visit")
@@ -687,7 +677,6 @@ def test_a_cut_puppy_visit_rides_a_column_moved_past_it(shell: Shell) -> None:
         return True
 
     shell.reported(SITS, sits, since)
-    seat = seats[-1]
     across = json.loads(shell.as_account("niri msg --json focused-output"))["logical"]["width"]
     before, beside = layout_now(shell, first), layout_now(shell, second)
     left, width = before["tile_pos_in_workspace_view"][0], before["tile_size"][0]
@@ -703,7 +692,37 @@ def test_a_cut_puppy_visit_rides_a_column_moved_past_it(shell: Shell) -> None:
         f"niri laid the second column out at {other}, {wide} wide, past a screen {across} wide:"
         " the case's own"
     )
+    return first, second, seats[-1], before
 
+
+def test_a_column_moved_past_its_window_after_a_focus_ended_the_visit_is_ridden(
+    shell: Shell,
+) -> None:
+    """The keys gone to the column beside it end a visit; moved past its window, it rides.
+
+    niri says a focus and a move of the focused column as two words, the focus first. The keys
+    gone to another column end the visit in the turn the shell hears them go, before a move
+    heard in that turn is taken (MarginCatScreen.qml's follow, through visitEnds), so the move
+    finds no visit to cut, and the cat rides that window as niri slides it aside (carried), or
+    its walk home from the visit is caught and walks on to its seat where niri moved it. The
+    two words come over two of the daemon's connections, so a loaded shell may take the move
+    first, while the keys are still on that window as it heard them, which walks the visit on
+    to the moved seat and cuts nothing; only a cut after the keys' going fails.
+
+    niri says that slide as the column's move (modules/niri/tiled-positions.patch's
+    ColumnMove), which move-column-left gives the column it swaps past. Qt's engine holds
+    which word is heard and where the cat goes; here, that niri's word of the move reached the
+    shell and that the cat comes to rest on its seat where the move put it, or walks there,
+    which the keys' rest may cut short. The shell may hear of the move only once niri's
+    spring is done, as a loaded builder's can, and then sits the cat there at once, which its
+    report says; the run says which it took, as a warning, so a builder that only ever sits
+    late is seen.
+
+    Both columns are half the screen and niri centres no column, so neither the focus nor
+    the move scrolls the strip: only the column's move carries the cat's window.
+    """
+    first, second, seat, before = side_by_side(shell)
+    left = before["tile_pos_in_workspace_view"][0]
     since = leaves_then_asks(shell, "puppy")
     reported_since_ask(shell, puppy_in_sight, since, VISITS)
     since = shell.mark()
@@ -712,7 +731,7 @@ def test_a_cut_puppy_visit_rides_a_column_moved_past_it(shell: Shell) -> None:
     # On the wall clock, the shell's own, which dates the move it heard by niri's begin.
     sent = time.time() * 1000
     # In one command, so the keys are on the second column for as short a time as can be before
-    # it moves, and the visit is cut by the move, not by the keys resting there.
+    # it moves, well short of their rest there.
     shell.as_account(
         f"niri msg action focus-window --id {second['id']} && niri msg action move-column-left"
     )
@@ -720,9 +739,8 @@ def test_a_cut_puppy_visit_rides_a_column_moved_past_it(shell: Shell) -> None:
     took = time.monotonic() - focused
     # The keys must have moved the column before they rest on it, or the cat walks there.
     assert took < RESTS - SPARE, f"the case spent {took:.1f} s of the rest: the case's own"
-    moved = layout_now(shell, second)
+    put = layout_now(shell, second)["tile_pos_in_workspace_view"][0]
     move = after["tile_pos_in_workspace_view"][0] - left
-    put = moved["tile_pos_in_workspace_view"][0]
     # Where the view comes to rest is where niri says each tile goes, so a moved column put
     # anywhere but where the first was says niri scrolled the strip too.
     assert abs(put - left) < 1, (
@@ -730,50 +748,156 @@ def test_a_cut_puppy_visit_rides_a_column_moved_past_it(shell: Shell) -> None:
         " the strip: the case's own"
     )
     assert move > 0, f"niri moved the first column {move}, not right: the case's own"
+    # Its seat moves as far as its window then, which only a window that kept its width and
+    # top gives.
+    kept = (after["tile_size"][0], after["tile_pos_in_workspace_view"][1])
+    was = (before["tile_size"][0], before["tile_pos_in_workspace_view"][1])
+    assert kept == pytest.approx(was, abs=1), (
+        f"niri made the first column {kept[0]} wide at {kept[1]}, not {was[0]} at {was[1]}:"
+        " the case's own"
+    )
     assert after.get("tile_animation") == "ColumnMove", (
         f"niri said {after.get('tile_animation')} of the column moved past, not ColumnMove:"
         " the case's own"
     )
-    gone: list[Json] = []
+    there = seat["x"] + move
+    carried = carried_or_walked(shell, first, (seat["x"], there), since)
+    cut = carried.get("cutVisit")
+    # Cut by the move after the shell heard the keys go, the visit would have outlasted their
+    # going, which ends it.
+    assert cut is None or cut["at"] < sent - CLOCKED, (
+        f"the column's move cut a visit the keys going before it should have ended: {carried}"
+    )
+    if walking(carried):
+        # Walked on from where it's drawn, it may still be walking as the keys' rest sends it
+        # to the second column, so the walk bound for its moved seat is what shows it, with no
+        # wait for a rest on this window that it may never take.
+        took_the_way = walked_or_dated(carried, sent, COLUMN)
+    else:
+        rested = first_off_its_seat(shell, first, seat, since)
+        took_the_way = rode_or_sat((carried, rested), seat, sent, COLUMN)
+        rest = rested["x"]
+        assert abs(rest - there) <= 1, (
+            f"the cat came to rest at {rest}, not on its seat at {there}, where the column's"
+            f" move of {move} put it from {seat['x']}"
+        )
+    # A loaded builder may hear of every move late, which passes, so the run says which way it
+    # took, where the summary of a passing run shows it.
+    warnings.warn(f"the column moved past {took_the_way}", stacklevel=1)
 
-    # Its first place on its window off where it sat, not a step of the visit's walk: a report
-    # as the visit is cut, the cat not yet carried, keeps the seat it sat on.
-    def off_its_seat(said: str) -> bool:
+
+def carried_or_walked(shell: Shell, window: Json, seats: tuple[float, float], since: int) -> Json:
+    """Give the cat's first place on `window` as its column's move takes it, since the mark.
+
+    `seats` are its seat before the move and the one the move put it on. That place is the
+    first off its old seat that is no step of a walk, as a ride or a seat at once says, or the
+    first step of a walk bound for its moved seat, whichever is said first. A report as the
+    visit is cut, the cat not yet carried, keeps the seat it sat on, so that one is passed over.
+
+    The visit ended mid-hop, the cat walks back to its seat (MarginCatScreen.qml's visitEnds),
+    and a column's move catching that walk walks it on to the seat where niri moved it
+    (Carried.caught), which no ride or seat at once says. Only a walk bound for the moved
+    seat counts: a walk home over before the move, which a ride follows, is bound for the
+    seat it left, and the walk the keys' rest sends to the second column, said on `window`
+    until it ends, is bound for that column, so neither passes a ride off as a walk. The
+    keys' rest may send the cat on before its walk ends, so no rest on `window` is waited for.
+    """
+    was, moved = seats
+    found: list[Json] = []
+
+    def taken(said: str) -> bool:
         at = placed(said)
-        if at is None or walking(at) or at.get("window") != first["id"]:
+        if at is None or at.get("window") != window["id"]:
             return False
-        if abs(at["x"] - seat["x"]) < 1:
+        bound: bool
+        if walking(at):
+            bound = at["walk"].get("play") != "puppy" and abs(at["walk"]["to"] - moved) <= 1
+        else:
+            bound = abs(at["x"] - was) >= 1
+        if bound:
+            found.append(at)
+        return bound
+
+    reported_since_ask(shell, taken, since, launcher_on_niri.WAITING)
+    return found[0]
+
+
+def walked_or_dated(walk: Json, sent: float, motion: tuple[str, str, str]) -> str:
+    """Fail unless the cat's walk to its moved seat dates `motion` from after `sent`.
+
+    The shell sends that walk as it takes the motion's word (MarginCatScreen.qml's
+    takeMoved, through walkOnTo), so every step of it dates the motion.
+    """
+    began, _, called = motion
+    dated = walk[began]
+    assert dated is not None, f"the cat walked to its moved seat, dating no {called}: {walk}"
+    assert dated >= sent - CLOCKED, (
+        f"the cat walked to its seat, the last of {called} it heard of begun at {dated}, before it"
+        f" was set off at {sent:.0f}"
+    )
+    return f"walked to its seat as the visit ended, {called} catching its walk"
+
+
+def first_off_its_seat(shell: Shell, window: Json, seat: Json, since: int) -> Json:
+    """Give the cat's first place on `window` off `seat` said at rest since the mark.
+
+    Never a step of a walk. At rest, it's drawn at its place: at once where it was put there
+    at once, or as its ride ends, when it says so.
+    """
+    found: list[Json] = []
+
+    def off_it(said: str) -> bool:
+        at = placed(said)
+        if at is None or walking(at) or at.get("window") != window["id"]:
             return False
-        gone.append(at)
+        if abs(at["x"] - seat["x"]) < 1 or at["drawn"]["x"] != at["x"]:
+            return False
+        found.append(at)
         return True
 
-    reported_since_ask(shell, off_its_seat, since, launcher_on_niri.WAITING)
-    carried = gone[0]
-    if carried["drawn"]["x"] != carried["x"]:
-        # Drawn short of its seat by what's left of the slide, as its window is, from where it
-        # sat: never set off from elsewhere, nor ahead of its window.
-        short = (carried["x"] - carried["drawn"]["x"]) / move
-        assert 0 < short <= 1, f"drawn {short:.2f} of the column's move short of its place"
-        return
-    moved_late(carried, sent)
+    reported_since_ask(shell, off_it, since, launcher_on_niri.WAITING)
+    return found[0]
 
 
-def moved_late(seated: Json, sent: float) -> None:
-    """Fail unless the cat, put on its seat at once, heard of niri's column move late.
+def rode_or_sat(
+    reports: tuple[Json, Json], seat: Json, sent: float, motion: tuple[str, str, str]
+) -> str:
+    """Fail unless the cat rode `motion` from its seat, or sat at once as it heard it late.
 
-    A shell that hears of the move only once niri's spring is done finds its window at rest
-    and sits on it at once, as it should. Its report says when the move of the column it's
-    carried by began, so one that never heard this move, or heard none, fails; and how long
-    before, so one that missed a move still under way fails too.
+    `reports` are its first place off its seat, as it's carried, and its first at rest.
+    Drawn short of its place, it rides: by a part of the way from its seat, never set off
+    from elsewhere nor ahead of its window. Drawn at its place, it was put there at once,
+    which only a shell that heard the motion once niri's spring was done should do. Either
+    way it must date the motion from after `sent`, so a cat that heard none, or only an
+    older one, fails; read at rest, since the report as a ride sets off can come before the
+    shell has read the rest of the layout that set it off: riding on niri's scroll, it dates
+    no column's move yet (MarginCatScreen.qml's rideTo asks scrolling() first, and the
+    column's word is read with each revision after). It gives which it took, for the run.
     """
-    began = seated["columnBegan"]
-    assert began is not None, "the cat was put on its seat at once, dating no column's move"
-    assert began >= sent - CLOCKED, (
-        f"the cat was put on its seat at once, the last move of its column it heard of begun at"
-        f" {began}, before the column was moved at {sent:.0f}"
+    carried, rested = reports
+    began, ago, called = motion
+    rode = carried["drawn"]["x"] != carried["x"]
+    went = "rode to its seat" if rode else "was put on its seat at once"
+    dated = rested[began]
+    assert dated is not None, f"the cat {went}, dating no {called} at rest: {rested}"
+    assert dated >= sent - CLOCKED, (
+        f"the cat {went}, the last of {called} it heard of begun at {dated}, before it was set"
+        f" off at {sent:.0f}"
     )
-    heard_late = seated["columnMoved"] >= seated["slides"]
-    assert heard_late, (
-        "niri moved a column past its window and the cat was put on its seat at once, "
-        f"{seated['columnMoved']} ms into a move of {seated['slides']}"
+    if rode:
+        short = (carried["x"] - carried["drawn"]["x"]) / (carried["x"] - seat["x"])
+        assert 0 < short <= 1, f"drawn {short:.2f} of the way from its seat short of its place"
+        return f"rode {called}, heard as it slid"
+    # How far into the motion dated at rest the cat was put there, from when the report as it
+    # was carried was said: a report said before the shell read the motion's word dates none,
+    # or an older motion, so its own age of the motion would judge the wrong one.
+    assert carried[began] is not None, (
+        f"{called} carried its window and the cat was put on its seat at once, dating no"
+        f" motion as it was carried: {carried}"
     )
+    into = carried[began] + carried[ago] - dated
+    assert into >= carried["slides"], (
+        f"{called} carried its window and the cat was put on its seat at once,"
+        f" {into} ms into a motion of {carried['slides']}: {carried}"
+    )
+    return f"sat at once, {called} heard once its spring was done"
