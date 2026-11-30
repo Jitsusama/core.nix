@@ -41,9 +41,14 @@ judgement, which is why this is a skill and not a script.
    mycelium's package runs no tests, since its own gate runs them on the
    nixpkgs its lock names, so core takes it only on core's own nixpkgs,
    which `mycelium-is-tested-on-core-s-nixpkgs` holds. When nixpkgs moved,
-   start at once a mycelium change moving its `flake.lock`'s nixpkgs node
-   to core's new one, and its gate, which builds the package core then
-   fetches; the check fails until core locks a mycelium carrying it.
+   start at once a mycelium change whose `flake.lock` takes core's new
+   `nixpkgs` node's `locked` (its `rev`, `narHash` and `lastModified`)
+   exactly, and its gate, which builds the package core then fetches. The
+   check fails until core locks a mycelium carrying it, so the branch
+   takes mycelium's main with `nix flake update mycelium` once that lands,
+   before step 6 runs everything. Until this branch merges, core's main
+   can take no mycelium on the new nixpkgs: a mycelium change that must
+   reach core sooner rides this branch.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -120,7 +125,9 @@ judgement, which is why this is a skill and not a script.
 A security fix announced for something the machines run (the kernel,
 OpenSSH, systemd, a browser, the Nix daemon) doesn't wait for the weekend.
 Take only that input, or only the kernel's point release, and if
-it's nixpkgs, move mycelium's lock with it as step 2 says; and if
+it's nixpkgs, move mycelium's lock with it as step 2 says. That waits on
+mycelium's own gate, about half an hour, and core takes mycelium's main
+with it, whose every commit passed that gate; and if
 `merge-net needs` names no VM test, `changed-checks` alone gates it
 ([docs/delivery.md][delivery]).
 

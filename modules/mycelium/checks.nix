@@ -687,25 +687,56 @@ in
   # mycelium's package runs no tests: its gate's own check runs them, on the
   # nixpkgs mycelium's lock names, and builds the package beside them for
   # the builders' cache. Core makes mycelium follow core's nixpkgs, so the
-  # two locks must name one: where they part, core ships a mycelium no test
-  # ran on that toolchain, and builds it rather than fetching it. Read from
-  # mycelium's own lock, which the follows leaves unread; a stand-in lock on
-  # another nixpkgs must part, so the reading can't pass whatever it reads.
+  # two locks must name one: where they part, core ships a mycelium its gate
+  # never built on that toolchain, and builds it rather than fetching it.
+  # Read from mycelium's own lock, which the follows leaves unread. The
+  # package must run no tests, so that core's copies with tests off are that
+  # same derivation rather than one no gate builds. Stand-in locks prove the
+  # reading follows the root's own nixpkgs, not a node named nixpkgs.
   mycelium-is-tested-on-core-s-nixpkgs =
     let
-      testedOn = lock: lock.nodes.${lock.nodes.root.inputs.nixpkgs or ""}.locked.rev or null;
+      gatedOn =
+        lock:
+        let
+          named = lock.nodes.root.inputs.nixpkgs or null;
+        in
+        if builtins.isString named then lock.nodes.${named}.locked.rev or null else null;
       ours = self.inputs.nixpkgs.rev;
-      theirs = testedOn (lib.importJSON "${self.inputs.mycelium}/flake.lock");
+      theirs = gatedOn (lib.importJSON "${self.inputs.mycelium}/flake.lock");
+      locked = self.inputs.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      untested = locked.overrideAttrs { doCheck = false; };
+      # A root input that follows another's, as a lock writes it.
+      followed = [
+        "other"
+        "nixpkgs"
+      ];
+      gate = if theirs == null then "(none its lock names)" else theirs;
+      parted = lib.concatStringsSep " " [
+        "Core's locked mycelium has its gate on nixpkgs ${gate}, but core builds it on ${ours},"
+        "so core would ship a build its gate never made and build it rather than fetch it;"
+        "or its package runs tests again, so core's tests-off copies are builds no gate makes."
+        "Move mycelium's own lock to ${ours} through its gate, then lock that mycelium here"
+        "(the take-new-inputs skill, step 2)."
+      ];
+      # A node named nixpkgs on core's revision that the root doesn't name.
       elsewhere = {
         nodes = {
           root.inputs.nixpkgs = "nixpkgs_2";
+          nixpkgs.locked.rev = ours;
           nixpkgs_2.locked.rev = "0000000000000000000000000000000000000000";
         };
       };
     in
-    holds "mycelium-is-tested-on-core-s-nixpkgs"
-      "Core's locked mycelium was tested on nixpkgs ${toString theirs}, but core builds it on ${ours}, so it would ship untested on core's toolchain and be built rather than fetched: move mycelium's own lock to ${ours} through its gate, then lock that mycelium here (the take-new-inputs skill, step 2)."
-      (theirs == ours && testedOn elsewhere != ours && testedOn { nodes.root.inputs = { }; } == null);
+    assert lib.assertMsg (
+      gatedOn elsewhere == "0000000000000000000000000000000000000000"
+    ) "mycelium-is-tested-on-core-s-nixpkgs: the reading didn't follow the root's nixpkgs";
+    assert lib.assertMsg (
+      gatedOn { nodes.root.inputs = { }; } == null
+      && gatedOn { nodes.root.inputs.nixpkgs = followed; } == null
+    ) "mycelium-is-tested-on-core-s-nixpkgs: a lock naming no nixpkgs node didn't read as none";
+    holds "mycelium-is-tested-on-core-s-nixpkgs" parted (
+      theirs == ours && !(locked.doCheck or false) && untested.drvPath == locked.drvPath
+    );
 
   # Core's own lock keeps carry-guards.nix's guards, so a lock moving to
   # a mycelium that wrote either line in a form the patterns don't accept

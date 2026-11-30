@@ -2684,9 +2684,10 @@
     realm nor a node
   '';
   mycelium-is-tested-on-core-s-nixpkgs = ''
-    the mycelium core locks names in its own lock the nixpkgs core builds it on, so core ships
-    only a mycelium whose gate ran its tests on that toolchain and fetches the package that gate
-    built; a stand-in lock on another nixpkgs, and one naming none, each part
+    the mycelium core locks names in its own lock the nixpkgs core builds it on, and its package
+    runs no tests, so core's mycelium and its tests-off copies are the one package mycelium's gate
+    built and tested on that toolchain, which core fetches; stand-in locks prove the reading
+    follows the root's own nixpkgs, and that a lock naming none reads as none
   '';
   mycelium-carry-guards-match-its-lock = ''
     the mycelium core locks has a line of code matching each of carry-guards.nix's patterns, so
