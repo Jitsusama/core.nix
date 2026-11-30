@@ -4,9 +4,11 @@
 # tests they run alone. pi's build names its package folder with a word
 # only a checks.nix may say, so pi's checks.nix gives it as folder.
 {
+  account,
   lib,
   pkgs,
   folder,
+  workstation,
   ...
 }:
 let
@@ -16,6 +18,18 @@ let
   };
 in
 {
+  # pi reads the idle timeout the workstation declares for it, by the name
+  # core writes it under, so a model call slow to start answering isn't cut
+  # at pi's own default.
+  pi-reads-the-idle-timeout-it-is-given =
+    pkgs.runCommandLocal "pi-reads-the-idle-timeout-it-is-given" { }
+      ''
+        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+          ${./tests/pi-reads-the-idle-timeout-it-is-given.mjs} ${hostedPi}/lib/node_modules/${folder} \
+          ${pkgs.writeText "pi-settings.json" (builtins.toJSON (account workstation).jitsusama.pi.settings)}
+        touch $out
+      '';
+
   # A hosted pi's seams are there to detect, a turn its durable generation
   # commits is the host's to end or continue, and words the host's agent
   # queued show as pending until a dequeue clears them.

@@ -3648,7 +3648,8 @@
   '';
   pi-keeps-its-own-settings = ''
     pi's settings take core's at a switch and keep pi's own keys; a file holding them isn't
-    rewritten, a missing one is made, and one not JSON is refused untouched
+    rewritten, a missing one is made, one not JSON is refused untouched, and a setting dropped
+    from the declaration goes unless changed since or never recorded
   '';
   pi-keys-models-a-key-s-waits = ''
     pi-keys times a thread's bursts from its schedstat and stat, keeping the solid ones a key would
@@ -3767,6 +3768,10 @@
     session's agent from pi's own options through the host, and a turn its durable generation
     commits waits for the host to end or continue it, once, across recovery; words the host's agent
     queued show as pending, never queued on the agent again, until a dequeue clears them
+  '';
+  pi-reads-the-idle-timeout-it-is-given = ''
+    pi as a host runs it reads the HTTP idle timeout the workstation declares for it, under the name
+    core writes it by, from its own settings file, rather than falling back to its own default
   '';
   pi-hosted-builds-boundary-context-when-read = ''
     pi built with the host's patches, applied exactly, builds a turn's boundary context only when a
