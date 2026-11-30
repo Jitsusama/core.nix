@@ -536,6 +536,163 @@ fn a_torn_probe_line_leaves_the_runs_unread_rather_than_skipped() {
 }
 
 #[test]
+fn records_unread_while_an_ask_names_a_probe_are_asked_of_their_keeper() {
+    let asks = [landed("torn", 5 * 3600, "A", &json!({}))];
+    let text = list(&asks);
+    let torn = read(
+        &asks,
+        &[
+            run("torn", 7200, true, 1199),
+            r#"{"ask": "torn", "at": "#.to_owned(),
+        ],
+    );
+    let [owed, switches] = records_unread(&torn, &text, NOW);
+    assert_eq!(
+        (
+            owed.now,
+            owed.target,
+            owed.owner.as_str(),
+            owed.key.as_str()
+        ),
+        (1.0, Some(0.0), KEEPER, RUNS_UNREAD_KEY),
+        "torn probe runs, which stop every cell's clock, weren't owed by their keeper: {:?}",
+        owed.behind
+    );
+    assert!(
+        owed.says
+            .starts_with("asks-unproven judges no ask, the probe runs unread: line 2"),
+        "what the keeper is asked doesn't say why its record is unread: {}",
+        owed.says
+    );
+    assert_eq!(
+        (switches.now, switches.key.as_str()),
+        (0.0, SWITCHES_UNREAD_KEY),
+        "torn probe runs were owed by who runs the switches: {}",
+        switches.says
+    );
+    let whole = read(&asks, &[run("torn", 3600, true, 1200)]);
+    assert_eq!(
+        records_unread(&whole, &text, NOW).map(|m| (m.now, m.behind.len())),
+        [(0.0, 0), (0.0, 0)],
+        "records read whole were owed as unread: {}",
+        whole.says
+    );
+}
+
+#[test]
+fn a_switch_record_unread_is_asked_of_who_runs_the_switches() {
+    let asks = list(&[landed("switched", 5 * 3600, "A", &json!({}))]);
+    let probes = run("switched", 3600, true, 1200);
+    let untimed = json!({"generation": 1200}).to_string();
+    for (switches, why) in [
+        (Err("permission denied"), "permission denied"),
+        (Ok(untimed.as_str()), "no line names when it ran"),
+    ] {
+        let m = unproven(&asks, Ok(&probes), switches, &ANY, NOW);
+        let [runs, owed] = records_unread(&m, &asks, NOW);
+        assert_eq!(
+            (
+                runs.now,
+                owed.now,
+                owed.owner.as_str(),
+                owed.key.as_str(),
+                owed.says.as_str()
+            ),
+            (
+                0.0,
+                1.0,
+                cited::SWITCHES,
+                SWITCHES_UNREAD_KEY,
+                format!("asks-unproven judges no ask, the switch record unread: {why}").as_str()
+            ),
+            "a switch record unread ({why}) wasn't asked of its writer alone, saying why: {}",
+            m.says
+        );
+    }
+}
+
+#[test]
+fn no_record_is_owed_before_any_ask_names_a_probe() {
+    let unprobed = list(&[landed("unprobed", 5 * 3600, "A", &json!({"probe": null}))]);
+    let gone = unproven(&unprobed, Err("permission denied"), Ok(""), &ANY, NOW);
+    assert_eq!(
+        (gone.target, records_unread(&gone, &unprobed, NOW)[0].now),
+        (None, 0.0),
+        "probe runs unread were owed before any ask named a probe: {}",
+        gone.says
+    );
+}
+
+#[test]
+fn probe_runs_none_has_written_are_owed_once_a_probed_ask_is_past_the_grace() {
+    for (ago, owed) in [(3600, 0.0), (3 * 3600, 1.0)] {
+        let probed = list(&[landed("probed", ago, "A", &json!({}))]);
+        let unwritten = unproven(&probed, Err(NONE_KEPT), Ok(""), &ANY, NOW);
+        assert_eq!(
+            (
+                unwritten.target,
+                records_unread(&unwritten, &probed, NOW)[0].now
+            ),
+            (None, owed),
+            "probe runs none had written, with a probed ask landed {ago} s ago, owed {owed} \
+             wrongly: {}",
+            unwritten.says
+        );
+        let torn = unproven(&probed, Err("permission denied"), Ok(""), &ANY, NOW);
+        assert_eq!(
+            records_unread(&torn, &probed, NOW)[0].now,
+            1.0,
+            "probe runs torn, with a probed ask landed {ago} s ago, weren't owed at once: {}",
+            torn.says
+        );
+    }
+}
+
+#[test]
+fn a_switch_record_unknown_while_the_probe_runs_are_unread_is_left_unjudged() {
+    let asks = list(&[landed("both", 5 * 3600, "A", &json!({}))]);
+    let both = unproven(
+        &asks,
+        Err("permission denied"),
+        Err("permission denied"),
+        &ANY,
+        NOW,
+    );
+    let [runs, switches] = records_unread(&both, &asks, NOW);
+    assert_eq!(
+        (runs.now, runs.target, switches.now, switches.target),
+        (1.0, Some(0.0), 0.0, None),
+        "with both records unread, the switch record's ask could close as mended: {}",
+        switches.says
+    );
+}
+
+#[test]
+fn cadences_own_blindness_is_not_owed_by_a_records_writer() {
+    let ago = 3 * 3600;
+    let asks = list(&[landed("card", ago, "A", &json!({"pr": "core.nix#6835"}))]);
+    let unjudged = |_: &Value, _: Repo, _: u32| None;
+    let blind = unproven(
+        &asks,
+        Ok(&run("card", 600, true, 1199)),
+        Ok(&named(ago + 30, 1199)),
+        &unjudged,
+        NOW,
+    );
+    assert!(
+        sightless(&blind),
+        "the case meant to leave cadence blind didn't: {}",
+        blind.says
+    );
+    assert_eq!(
+        records_unread(&blind, &asks, NOW).map(|m| m.now),
+        [0.0, 0.0],
+        "cadence's own blindness was owed by a record's writer: {}",
+        blind.says
+    );
+}
+
+#[test]
 fn a_line_that_parses_but_isnt_a_run_leaves_the_runs_unread_rather_than_skipped() {
     let asks = [landed("odd", 5 * 3600, "A", &json!({}))];
     for (odd, why) in [
